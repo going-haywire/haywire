@@ -87,6 +87,17 @@ class InputBackend(Protocol):
         ...
 
 
+class DeviceWatch(Protocol):
+    """A sound system's own report of devices coming and going, while it is ``alive``."""
+
+    @property
+    def alive(self) -> bool:
+        """Whether the watch still reports: ``False`` once the sound server stopped."""
+        ...
+
+    def close(self) -> None: ...
+
+
 class SoundSystem(Protocol):
     """One way of reaching this computer's sound devices: the device menus and the streams."""
 
@@ -96,6 +107,14 @@ class SoundSystem(Protocol):
 
     def refresh(self) -> bool:
         """Read the devices again; return whether ``entries`` now lists them as they are."""
+        ...
+
+    def watch(self, on_change: Callable[[], None]) -> DeviceWatch | None:
+        """Call ``on_change`` whenever a device may have come or gone; ``None`` if the system cannot.
+
+        ``on_change`` runs on a thread of the sound system's own and must only take note: it may
+        not call back into the sound system.
+        """
         ...
 
     def output_backend(self) -> OutputBackend: ...

@@ -15,7 +15,7 @@ reads, less the monitor, and its output channels the ports one writes.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import numpy as np
@@ -83,11 +83,53 @@ class JackSystem:
     def refresh(self) -> bool:
         return True  # JACK lists the ports as they are
 
+    def watch(self, on_change: Callable[[], None]) -> JackWatch | None:
+        """Watch the server's ports through a client of its own; ``None`` when no server answers."""
+        client = connect(f"{CLIENT_PREFIX} watch")
+        if client is None:
+            return None
+        return JackWatch(client, on_change)
+
     def output_backend(self) -> JackOutputBackend:
         return JackOutputBackend()
 
     def input_backend(self) -> JackInputBackend:
         return JackInputBackend()
+
+
+class JackWatch:
+    """A client with no ports that calls ``on_change`` when any port comes or goes, or the server stops.
+
+    JACK calls it on its notification thread. The client is active, so the server tells it.
+    """
+
+    def __init__(self, client: Any, on_change: Callable[[], None]) -> None:
+        self._client = client
+        self._on_change = on_change
+        self._alive = True
+        client.set_port_registration_callback(self._on_port, only_available=False)
+        client.set_shutdown_callback(self._on_shutdown)
+        client.activate()
+
+    @property
+    def alive(self) -> bool:
+        return self._alive
+
+    def close(self) -> None:
+        self._alive = False
+        try:
+            self._client.deactivate()
+            self._client.close()
+        except Exception:
+            # Teardown: a client whose server is gone cannot be closed, and dies with the process.
+            logger.debug("closing the JACK watch failed", exc_info=True)
+
+    def _on_port(self, port: Any, register: bool) -> None:
+        self._on_change()
+
+    def _on_shutdown(self, status: Any, reason: str) -> None:
+        self._alive = False
+        self._on_change()
 
 
 def catalogue(

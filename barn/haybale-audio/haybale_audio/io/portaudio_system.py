@@ -16,13 +16,13 @@ import gc
 import logging
 import sys
 import threading
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Literal
 
 import numpy as np
 
 from haybale_audio.io.devices import DeviceEntry, Kind, SoundServer, find, sound_server
-from haybale_audio.io.streams import InputCallback, InputStream, OutputStream
+from haybale_audio.io.streams import DeviceWatch, InputCallback, InputStream, OutputStream
 from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,10 @@ class PortAudioSystem:
             sd._terminate()
             sd._initialize()
         return True
+
+    def watch(self, on_change: Callable[[], None]) -> DeviceWatch | None:
+        """Return ``None``: PortAudio reports no devices coming or going; ``refresh`` reads them again."""
+        return None
 
     def output_backend(self) -> PortAudioOutputBackend:
         return PortAudioOutputBackend()

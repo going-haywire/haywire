@@ -1,0 +1,277 @@
+"""AudioDevicesEditor — this machine's audio devices and whether each works now (ACTION slot).
+
+Everyone who can view sees the devices; adding, editing and removing one changes this machine, so
+it needs ADMIN. A device that does not work shows red with the reason, and puts a red dot on the
+editor's icon.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+from typing import Any
+
+from nicegui import ui
+
+from haybale_audio.icons import icon as icons
+from haybale_audio.io.device import DEFAULT_DEVICE
+from haybale_audio.io.devices import Kind, label
+from haybale_audio.manager.device_list import AudioDevice
+from haybale_audio.manager.health import DeviceHealth
+from haybale_audio.signals import AudioDevicesChanged
+from haybale_audio.states.devices_state import KINDS, AudioDevicesState
+from haywire.api import Refusal
+from haywire.api.workbench import AccessTier, BaseEditor, SessionContext, SlotName, editor, hui, react_on
+
+logger = logging.getLogger(__name__)
+
+#: A small round dot in the current text colour (the tone's theme class sets the colour).
+_DOT = "display: inline-block; border-radius: 50%; background: currentColor; flex-shrink: 0"
+#: Content as wide as the scroll area, so rows truncate instead of overflowing.
+_CONTENT_WIDTH = 'content-style="width: 100%" content-active-style="width: 100%"'
+#: A list entry of several lines (design guide §8.4): its controls first, its details below.
+_LIST_BLOCK = "w-full px-2 py-1.5 gap-0 rounded hw-list-item-hover"
+#: The tag of each direction on a row.
+_SIDE = {"input": "in", "output": "out"}
+#: The Input and Output menus' entry for a device without that side.
+_NONE = ""
+
+NEEDS_ADMIN = "Adding a device changes this machine: it needs an admin."
+
+
+@editor(
+    label="Audio Devices",
+    icon=icons.devices,
+    default_slot=SlotName.ACTION,
+    requires=AccessTier.VIEW,
+    description="This machine's audio devices and whether each works now",
+)
+class AudioDevicesEditor(BaseEditor):
+    """System default and each added device, with its input and output and whether each works now.
+
+    A row shows the device's name, a tag per side (`in`, `out`) and, below, what the sound system
+    lists for each side now or why it does not work: not plugged in, not added on this machine, or
+    the device list cannot be read. With ADMIN a device can be added, edited and removed. The
+    refresh button reads the devices again at once.
+    """
+
+    def __init__(self, wrapper: Any) -> None:
+        super().__init__(wrapper)
+        self._context: SessionContext | None = None
+        self._rows: ui.column | None = None
+        self._dialog_host: ui.element | None = None
+        self._dialog: ui.dialog | None = None
+
+    @react_on(AudioDevicesChanged)
+    def _on_change(self, context: SessionContext, signal: Any) -> None:
+        """Refresh the rows and the icon's dot; only the rows, so an open dialog keeps what was typed."""
+        self._context = context
+        self._draw_rows()
+        self.wrapper.refresh_tab_bar()
+
+    def draw_tab(self, context: SessionContext, *, orientation: str) -> None:
+        """The icon (and label in a tab slot), with a red dot while a device does not work."""
+        name = self.wrapper.label or self.class_identity.label
+        try:
+            broken = context.app_data[AudioDevicesState].unhealthy()
+        except Exception:
+            # Best effort: haybale-audio not ready yet; the icon shows without its dot.
+            logger.debug("audio device health unreadable", exc_info=True)
+            broken = False
+        with ui.row().classes("items-center gap-1 no-wrap"):
+            with ui.element("div").classes("relative inline-flex"):
+                if orientation == "vertical":
+                    ui.icon(self.class_identity.icon).tooltip(name)
+                else:
+                    ui.icon(self.class_identity.icon, size="14px")
+                if broken:
+                    ui.element("span").classes("hw-text-danger absolute").style(
+                        f"{_DOT}; width: 7px; height: 7px; top: -1px; right: -2px"
+                    ).tooltip("A device does not work").mark("audio-devices-tab-dot")
+            if orientation != "vertical":
+                ui.label(name)
+
+    def draw(self, context: SessionContext, container: ui.element) -> None:
+        self._context = context
+        container.clear()
+        with container:
+            with ui.column().classes("w-full h-full gap-0") as root:
+                with hui.slot_header("Audio Devices", icon=icons.devices):
+                    hui.icon_action(
+                        hui.icon.refresh, tooltip="Read the devices again", on_click=self._refresh
+                    ).mark("audio-devices-refresh")
+                    if self._can_admin():
+                        hui.icon_action(
+                            hui.icon.add, tooltip="Add a device", on_click=lambda: self._open_form(None)
+                        ).mark("audio-devices-add")
+                with ui.scroll_area().classes("flex-1 w-full").props(_CONTENT_WIDTH):
+                    self._rows = ui.column().classes("w-full gap-0 p-1").mark("audio-devices-rows")
+            self._dialog_host = root
+        self._draw_rows()
+
+    # -- rows ---------------------------------------------------------------------------
+
+    def _state(self) -> AudioDevicesState:
+        assert self._context is not None
+        return self._context.app_data[AudioDevicesState]
+
+    def _can_admin(self) -> bool:
+        return self._context is not None and bool(self._context.can_access(AccessTier.ADMIN))
+
+    def _draw_rows(self) -> None:
+        if self._rows is None or self._rows.is_deleted:
+            return
+        self._rows.clear()
+        state = self._state()
+        devices = state.devices()
+        with self._rows:
+            if state.device_list_error is not None:
+                hui.error_label(f"device list: {state.device_list_error}").mark("audio-devices-list-error")
+            if not state.notices_changes:
+                hui.hint(
+                    "This sound system does not report devices plugged in or out: press refresh."
+                ).classes("px-2").mark("audio-devices-refresh-hint")
+            if state.stale:
+                hui.hint(
+                    "The devices could not be read again while a sound device is in use: stop it, "
+                    "then press refresh."
+                ).classes("px-2 hw-text-warning").mark("audio-devices-stale")
+            self._draw_row(
+                DEFAULT_DEVICE, [(kind, state.health(DEFAULT_DEVICE, kind)) for kind in KINDS], None
+            )
+            for name in sorted(devices, key=str.casefold):
+                device = devices[name]
+                sides = [
+                    (kind, state.health(name, kind))
+                    for kind in KINDS
+                    if device.system_name(kind) is not None
+                ]
+                self._draw_row(name, sides, device)
+            if not devices:
+                hui.hint(
+                    "No devices added yet. Add one to give it a name your graphs use; System default "
+                    "needs no setup."
+                ).classes("px-2 pt-2").mark("audio-devices-empty")
+
+    def _draw_row(
+        self, name: str, sides: list[tuple[Kind, DeviceHealth]], device: AudioDevice | None
+    ) -> None:
+        """A health dot, the name, a tag per side and the actions; each side's health on a line below."""
+        key = "-".join(name.split())  # a marker is one word
+        healthy = all(health.healthy for _, health in sides)
+        with ui.column().classes(_LIST_BLOCK).mark(f"audio-device-row-{key}"):
+            with ui.row().classes("w-full items-center gap-1 no-wrap"):
+                ui.element("span").classes("hw-text-success" if healthy else "hw-text-danger").style(
+                    f"{_DOT}; width: 6px; height: 6px"
+                ).mark(f"audio-device-health-{key}")
+                hui.subject(name).classes("truncate min-w-0")
+                for kind, _health in sides:
+                    hui.tag(_SIDE[kind])
+                ui.space()
+                if device is not None and self._can_admin():
+                    hui.icon_action(
+                        hui.icon.edit, tooltip="Edit", on_click=lambda d=device: self._open_form(d)
+                    ).mark(f"audio-device-edit-{key}")
+                    hui.icon_action(
+                        hui.icon.delete, tooltip="Remove", on_click=lambda n=name: self._confirm_delete(n)
+                    ).mark(f"audio-device-delete-{key}")
+            for kind, health in sides:
+                text = f"{_SIDE[kind]} · {health.reason}"
+                hint = hui.hint(text).classes("truncate w-full").tooltip(f"{health.state}: {health.reason}")
+                if not health.healthy:
+                    hint.classes("hw-text-danger")
+                hint.mark(f"audio-device-status-{key}-{kind}")
+
+    def _refresh(self) -> None:
+        self._state().refresh()
+        self._draw_rows()
+        self.wrapper.refresh_tab_bar()
+
+    # -- dialogs ------------------------------------------------------------------------
+
+    def _new_dialog(self) -> ui.dialog:
+        if self._dialog is not None and not self._dialog.is_deleted:
+            self._dialog.delete()
+        assert self._dialog_host is not None
+        with self._dialog_host:
+            self._dialog = ui.dialog().mark("audio-device-dialog")
+        return self._dialog
+
+    def _open_form(self, device: AudioDevice | None) -> None:
+        """The dialog that adds a device, or edits ``device``: its name, its input and its output."""
+        state = self._state()
+        dialog = self._new_dialog()
+        values: dict[str, str] = {
+            kind: (device.system_name(kind) or _NONE) if device is not None else _NONE for kind in KINDS
+        }
+        with dialog, hui.dialog_card("w-[480px] max-w-full"):
+            hui.heading("Edit device" if device is not None else "Add a device")
+            name = (
+                hui.input_field(label="Name", value=device.name if device is not None else "")
+                .props('autocomplete="off"')
+                .mark("audio-device-form-name")
+            )
+            for kind in KINDS:
+                hui.select_field(
+                    label="Input" if kind == "input" else "Output",
+                    options=_side_options(state, kind, values[kind]),
+                    value=values[kind],
+                    on_change=lambda e, k=kind: values.__setitem__(k, e.value or _NONE),
+                ).classes("w-full").mark(f"audio-device-form-{kind}")
+            error = hui.error_label("").classes("whitespace-pre-line").mark("audio-device-dialog-error")
+            error.set_visibility(False)
+
+            def save() -> None:
+                if not self._can_admin():
+                    _show(error, NEEDS_ADMIN)
+                    return
+                changed = AudioDevice(
+                    str(name.value or "").strip(), values["input"] or None, values["output"] or None
+                )
+                try:
+                    state.save_device(changed, replaces=device.name if device is not None else None)
+                except Refusal as exc:
+                    _show(error, exc.message)
+                    return
+                dialog.close()
+                self._draw_rows()
+                self.wrapper.refresh_tab_bar()
+
+            with hui.action_row().classes("mt-2"):
+                ui.button("Cancel", on_click=dialog.close).props("flat dense")
+                hui.confirm_button("Save", on_click=save).mark("audio-device-dialog-save")
+        dialog.open()
+
+    def _confirm_delete(self, name: str) -> None:
+        dialog = self._new_dialog()
+        with dialog, hui.dialog_card("w-[360px] max-w-full"):
+            hui.heading(f"Remove device '{name}'?")
+            hui.hint("Graphs that use it show it as not added on this machine until it is added again.")
+            with hui.action_row().classes("mt-2"):
+                ui.button("Cancel", on_click=dialog.close).props("flat dense")
+                ui.button("Remove", on_click=lambda: self._delete(dialog, name)).props("flat dense").classes(
+                    "hw-text-danger"
+                ).mark("audio-device-delete-confirm")
+        dialog.open()
+
+    def _delete(self, dialog: ui.dialog, name: str) -> None:
+        if self._can_admin():
+            self._state().delete_device(name)
+        dialog.close()
+        self._draw_rows()
+        self.wrapper.refresh_tab_bar()
+
+
+def _side_options(state: AudioDevicesState, kind: Kind, current: str) -> dict[str, str]:
+    """The Input or Output menu: none, each device the sound system lists now, and ``current``."""
+    options = {_NONE: "None"}
+    for entry in state.entries(kind):
+        options.setdefault(entry.name, label(entry, kind, sys.platform))
+    if current and current not in options:
+        options[current] = f"{current} (not plugged in)"
+    return options
+
+
+def _show(error: ui.label, message: str) -> None:
+    error.set_text(message)
+    error.set_visibility(True)

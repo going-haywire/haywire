@@ -20,6 +20,7 @@ from tests.access_stubs import TierStub
 #: Editors a principal below edit may open: each reads, or gates its own actions.
 VIEW_EDITORS = {
     "ActivityEditor",
+    "AudioDevicesEditor",
     "ComponentDocsEditor",
     "ErrorsEditor",
     "FileViewerEditor",

@@ -1,0 +1,101 @@
+"""This machine's audio device list, ``~/.haywire/audio-devices.toml``.
+
+A device is a sound card or interface under a name the user chose, mapped to what this machine's
+sound system calls its input and its output (``DeviceEntry.name``). Graphs name the device; every
+project on the machine shares the list, so a graph opened on another machine finds its devices
+under the same names once they are added there::
+
+    [devices."Desk mic"]
+    input = "HyperX Virtual Surround Sound Analog Stereo"
+
+    [devices.Speakers]
+    output = "Built-in Audio Analog Stereo"
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+from haybale_audio.io.devices import Kind
+from haywire.api import read_toml, to_builtin, write_toml
+
+
+class DeviceListError(ValueError):
+    """The device list cannot be read; the message names the file and, where known, the device."""
+
+
+@dataclass(frozen=True)
+class AudioDevice:
+    """A sound device under the user's name for it.
+
+    Attributes:
+        name: The name graphs and the device menus use.
+        input: The sound system's name of its input, ``None`` for a device without one here.
+        output: The sound system's name of its output, ``None`` for a device without one here.
+    """
+
+    name: str
+    input: str | None = None
+    output: str | None = None
+
+    def system_name(self, kind: Kind) -> str | None:
+        """Return the sound system's name of the device's ``kind`` side; ``None`` if it has none."""
+        return self.input if kind == "input" else self.output
+
+
+def device_list_path() -> Path:
+    """Return where this machine's device list lives (read at call time, so HOME may change)."""
+    return Path.home() / ".haywire" / "audio-devices.toml"
+
+
+def load_devices(path: Path) -> dict[str, AudioDevice]:
+    """Read every device in ``path``, by name; a missing file has none.
+
+    Raises:
+        DeviceListError: The file is not valid TOML, or a device is malformed.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        data = to_builtin(read_toml(path))
+    except (ValueError, OSError) as exc:  # read_toml raises toml.TomlDecodeError, a ValueError
+        raise DeviceListError(f"{path}: {exc}") from exc
+    tables = data.get("devices", {})
+    if not isinstance(tables, dict):
+        raise DeviceListError(f"{path}: [devices] must be a table")
+    devices: dict[str, AudioDevice] = {}
+    for name, table in tables.items():
+        if not isinstance(table, dict):
+            raise DeviceListError(f"{path}: device '{name}' must be a table")
+        sides = {kind: table.get(kind) for kind in ("input", "output")}
+        for kind, value in sides.items():
+            if value is not None and (not isinstance(value, str) or not value):
+                raise DeviceListError(f"{path}: device '{name}': {kind} must be a device name")
+        if sides["input"] is None and sides["output"] is None:
+            raise DeviceListError(f"{path}: device '{name}' needs an input or an output")
+        devices[name] = AudioDevice(name, sides["input"], sides["output"])
+    return devices
+
+
+def save_devices(path: Path, devices: Iterable[AudioDevice]) -> None:
+    """Write ``devices`` to ``path`` as the whole device list, keeping the file's comments."""
+    document = read_toml(path) if path.is_file() else {}
+    if "devices" not in document:
+        document["devices"] = {}
+    tables = document["devices"]
+    wanted = {device.name: device for device in devices}
+    for name in [name for name in tables if name not in wanted]:
+        del tables[name]
+    for name, device in wanted.items():
+        if name not in tables:
+            tables[name] = {}
+        for kind in ("input", "output"):
+            value = device.system_name(kind)
+            if value is None:
+                tables[name].pop(kind, None)
+            else:
+                tables[name][kind] = value
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_toml(path, document)

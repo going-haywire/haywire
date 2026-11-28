@@ -8,6 +8,7 @@ text the menu shows for it. The sound systems that make the entries are
 from __future__ import annotations
 
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,8 @@ from typing import Literal
 Kind = Literal["input", "output"]
 #: The sound server that holds the cards on Linux, if one runs.
 SoundServer = Literal["pipewire", "pulseaudio"] | None
+#: A number at the end of a name, as a sound system appends one to a device it lists twice.
+_TRAILING_NUMBER = re.compile(r"\s+\d+$")
 
 
 @dataclass(frozen=True)
@@ -76,3 +79,18 @@ def find(name: str, entries: list[DeviceEntry]) -> DeviceEntry | None:
     """Return the entry named ``name``, an offered one before one that is not; ``None`` if none is."""
     named = [entry for entry in entries if entry.name == name]
     return next((entry for entry in named if entry.offered), named[0] if named else None)
+
+
+def match(name: str, entries: list[DeviceEntry]) -> DeviceEntry | None:
+    """Return the offered entry that the device saved as ``name`` is now; ``None`` if none is.
+
+    The entry named ``name`` first; else the one entry whose name is ``name`` once a number at the
+    end of either is left out (``Headset 2`` for ``Headset``). Two such entries match neither.
+    """
+    offered = [entry for entry in entries if entry.offered]
+    exact = next((entry for entry in offered if entry.name == name), None)
+    if exact is not None:
+        return exact
+    base = _TRAILING_NUMBER.sub("", name)
+    alike = [entry for entry in offered if _TRAILING_NUMBER.sub("", entry.name) == base]
+    return alike[0] if len(alike) == 1 else None

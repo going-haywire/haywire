@@ -26,3 +26,12 @@
 - `haybale-audio:type:AUDIO_CLIP` — Audio Clip — A whole audio clip, such as one utterance, as one block. Never saved with the graph.
 - `haybale-audio:type:AUDIO_EXEC` — Audio Execution Signal — Signal for sequencing the nodes of an audio flow
 - `haybale-audio:type:CLIP_CALLBACK` — Clip Callback — Subscription for emitters that deliver whole audio clips
+
+## setting
+- `haybale-audio:setting:AudioSettings` — Audio — The audio device manager
+
+## state
+- `haybale-audio:state:AudioDevicesState` — Audio devices — This machine's audio devices: their names, and whether each works now
+
+## editor
+- `haybale-audio:editor:AudioDevicesEditor` — Audio Devices — This machine's audio devices and whether each works now

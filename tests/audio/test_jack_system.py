@@ -146,6 +146,11 @@ def _jack_module(server: FakeServer) -> types.ModuleType:
         def set_port_connect_callback(self, callback: Any, only_available: bool = True) -> None:
             self.callbacks["connect"] = callback
 
+        def set_port_registration_callback(self, callback: Any, only_available: bool = True) -> None:
+            if self.active:
+                raise RuntimeError("JACK takes callbacks only before activate()")
+            self.callbacks["registration"] = callback
+
         def activate(self) -> None:
             self.active = True
 
@@ -259,6 +264,33 @@ def test_menus_list_what_jack_lists_now_without_a_refresh(server):
     server.ports = [port for port in server.ports if not port.name.startswith(HEADSET)]
     assert HEADSET not in device_options("input"), "unplugged: gone from the next menu"
     assert JackSystem().refresh()
+
+
+def test_the_watch_reports_each_port_coming_or_going_and_the_server_stopping(server):
+    changes: list[bool] = []
+    watch = JackSystem().watch(lambda: changes.append(True))
+    assert watch is not None
+    assert watch.alive
+    client = server.clients[-1]
+    assert client.active, "the server tells only an active client"
+    assert not client.own, "a client with no ports of its own"
+    client.callbacks["registration"](None, True)
+    client.callbacks["registration"](None, False)
+    assert changes == [True, True]
+    client.callbacks["shutdown"](None, "server stopped")
+    assert not watch.alive
+    assert len(changes) == 3, "a server that stops is a change too"
+    watch.close()
+    assert client.closed
+
+
+def test_no_watch_without_a_jack_server(server):
+    server.answers = False
+    assert JackSystem().watch(lambda: None) is None
+
+
+def test_portaudio_has_no_watch():
+    assert PortAudioSystem().watch(lambda: None) is None
 
 
 # --- opening a stream ---------------------------------------------------------------

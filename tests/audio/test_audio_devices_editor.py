@@ -1,0 +1,227 @@
+"""The Audio Devices editor: rows with health, admin gating, adding and removing a device."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncGenerator
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest.mock import MagicMock
+
+import pytest
+from nicegui import ui
+from nicegui.testing import User
+from nicegui.testing.user_simulation import user_simulation
+
+from haybale_audio.editors.devices_editor import AudioDevicesEditor
+from haybale_audio.manager.device_list import AudioDevice
+from haybale_audio.states.devices_state import AudioDevicesState
+from haywire.core.access import AccessTier
+from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET, FakeSystem
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+async def user() -> AsyncGenerator[User, None]:
+    async with user_simulation() as u:
+        yield u
+
+
+class _Harness:
+    def __init__(self, tmp_path: Path, tier: AccessTier) -> None:
+        self.tier = tier
+        self.system = FakeSystem(BUILT_IN, HEADSET)
+        self.state = AudioDevicesState()
+        self.state.system = lambda: self.system
+        self.state.list_path = lambda: tmp_path / "audio-devices.toml"
+        self.state.watch_s = lambda: 60.0
+        self.ctx = SimpleNamespace(
+            data={},
+            app_data={AudioDevicesState: self.state},
+            principal="alice",
+            can_access=lambda required: self.tier.satisfies(required),
+        )
+        self.wrapper = MagicMock()
+        self.wrapper.label = None
+        self.editor = AudioDevicesEditor(self.wrapper)
+        self.container: ui.element | None = None
+        self.tab: ui.element | None = None
+
+    def mount(self) -> None:
+        self.container = ui.column()
+        self.tab = ui.row()
+        self.redraw()
+
+    def redraw(self) -> None:
+        assert self.container is not None
+        assert self.tab is not None
+        self.container.clear()
+        self.editor.draw(cast(Any, self.ctx), self.container)
+        self.tab.clear()
+        with self.tab:
+            self.editor.draw_tab(cast(Any, self.ctx), orientation="vertical")
+
+    def marked(self, mark: str, root: ui.element | None = None) -> list[ui.element]:
+        root = root or self.container
+        assert root is not None
+        return [el for el in root.descendants() if mark in el._markers]
+
+    def text(self, mark: str) -> str:
+        return cast(ui.label, self.marked(mark)[0]).text
+
+
+@pytest.fixture
+def env(tmp_path: Path) -> Any:
+    harnesses: list[_Harness] = []
+
+    def make(tier: AccessTier = AccessTier.ADMIN) -> _Harness:
+        harnesses.append(_Harness(tmp_path, tier))
+        return harnesses[-1]
+
+    yield make
+    for harness in harnesses:
+        harness.state.on_disable()
+
+
+async def _open(user: User, harness: _Harness) -> None:
+    @ui.page("/")
+    def page() -> None:
+        harness.mount()
+
+    await user.open("/")
+
+
+def _one(user: User, marker: str, kind: type[Any]) -> Any:
+    """The one element ``marker`` marks on the page; a dialog is not inside the editor's container."""
+    elements = [el for el in user.find(marker=marker).elements if isinstance(el, kind)]
+    assert len(elements) == 1, marker
+    return elements[0]
+
+
+def test_identity() -> None:
+    identity = AudioDevicesEditor.class_identity
+    assert identity.requires is AccessTier.VIEW
+    assert identity.default_slot == "action"
+
+
+@pytest.mark.anyio
+async def test_system_default_is_a_row_with_both_sides_and_needs_no_setup(user: User, env: Any) -> None:
+    h = env(AccessTier.VIEW)
+    await _open(user, h)
+    assert h.marked("audio-device-row-System-default")
+    assert BUILT_IN in h.text("audio-device-status-System-default-input")
+    assert BUILT_IN in h.text("audio-device-status-System-default-output")
+    assert h.marked("audio-devices-empty")
+    assert not h.marked("audio-device-edit-System-default"), "System default cannot be edited or removed"
+
+
+@pytest.mark.anyio
+async def test_each_added_device_shows_its_sides_and_their_health(user: User, env: Any) -> None:
+    h = env(AccessTier.VIEW)
+    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
+    await _open(user, h)
+    assert HEADSET in h.text("audio-device-status-Headset-output")
+    assert "USB Microphone Mono" in h.text("audio-device-status-Mic-input")
+    assert not h.marked("audio-device-status-Mic-output"), "Mic has no output"
+    assert "hw-text-danger" in h.marked("audio-device-status-Mic-input")[0].classes
+    assert "hw-text-danger" not in h.marked("audio-device-status-Headset-input")[0].classes
+
+
+@pytest.mark.anyio
+async def test_the_icon_has_a_dot_only_while_a_device_does_not_work(user: User, env: Any) -> None:
+    h = env(AccessTier.VIEW)
+    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
+    await _open(user, h)
+    assert h.marked("audio-devices-tab-dot", h.tab)
+    h.system.devices.append("USB Microphone Mono")
+    h.state.refresh()
+    h.redraw()
+    assert not h.marked("audio-devices-tab-dot", h.tab)
+
+
+@pytest.mark.anyio
+async def test_adding_editing_and_removing_need_admin(user: User, env: Any) -> None:
+    h = env(AccessTier.EDIT)
+    h.state.save_device(AudioDevice("Mic", input=HEADSET))
+    await _open(user, h)
+    assert h.marked("audio-devices-refresh")
+    assert not h.marked("audio-devices-add")
+    assert not h.marked("audio-device-edit-Mic")
+    assert not h.marked("audio-device-delete-Mic")
+
+
+@pytest.mark.anyio
+async def test_an_admin_adds_a_device_from_what_the_sound_system_lists(user: User, env: Any) -> None:
+    h = env()
+    await _open(user, h)
+    user.find(marker="audio-devices-add").click()
+    user.find(marker="audio-device-form-name").type("Headset")
+    select = _one(user, "audio-device-form-input", ui.select)
+    assert HEADSET in select.options
+    select.set_value(HEADSET)
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices() == {"Headset": AudioDevice("Headset", HEADSET, None)}
+    assert h.marked("audio-device-row-Headset")
+
+
+@pytest.mark.anyio
+async def test_a_refused_device_says_why_and_saves_nothing(user: User, env: Any) -> None:
+    h = env()
+    await _open(user, h)
+    user.find(marker="audio-devices-add").click()
+    user.find(marker="audio-device-form-name").type("Mic")
+    user.find(marker="audio-device-dialog-save").click()
+    error = _one(user, "audio-device-dialog-error", ui.label)
+    assert error.visible, "a device needs an input or an output"
+    assert error.text
+    assert h.state.devices() == {}
+
+
+@pytest.mark.anyio
+async def test_save_rechecks_admin_at_the_click(user: User, env: Any) -> None:
+    h = env()
+    await _open(user, h)
+    user.find(marker="audio-devices-add").click()
+    user.find(marker="audio-device-form-name").type("Headset")
+    _one(user, "audio-device-form-input", ui.select).set_value(HEADSET)
+    h.tier = AccessTier.EDIT  # demoted while the dialog is open
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices() == {}
+
+
+@pytest.mark.anyio
+async def test_an_admin_removes_a_device(user: User, env: Any) -> None:
+    h = env()
+    h.state.save_device(AudioDevice("Mic", input=HEADSET))
+    await _open(user, h)
+    user.find(marker="audio-device-delete-Mic").click()
+    user.find(marker="audio-device-delete-confirm").click()
+    assert h.state.devices() == {}
+    assert not h.marked("audio-device-row-Mic")
+
+
+@pytest.mark.anyio
+async def test_a_sound_system_without_a_watch_asks_for_refresh(user: User, env: Any) -> None:
+    h = env(AccessTier.VIEW)
+    await _open(user, h)
+    assert h.marked("audio-devices-refresh-hint"), "no watch running: refresh reads the devices"
+    h.state._watching = True
+    h.redraw()
+    assert not h.marked("audio-devices-refresh-hint")
+
+
+@pytest.mark.anyio
+async def test_refresh_reads_the_devices_again(user: User, env: Any) -> None:
+    h = env(AccessTier.VIEW)
+    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
+    await _open(user, h)
+    h.system.devices.append("USB Microphone Mono")
+    user.find(marker="audio-devices-refresh").click()
+    assert "hw-text-danger" not in h.marked("audio-device-status-Mic-input")[0].classes

@@ -29,3 +29,12 @@ Audio blocks, events and routing shared by speech and streaming libraries
 - **Audio Clip** — A whole audio clip, such as one utterance, as one block. Never saved with the graph.
 - **Audio Execution Signal** — Signal for sequencing the nodes of an audio flow
 - **Clip Callback** — Subscription for emitters that deliver whole audio clips
+
+## Settings
+- **Audio** — The audio device manager
+
+## States
+- **Audio devices** — This machine's audio devices: their names, and whether each works now
+
+## Editors
+- **Audio Devices** — This machine's audio devices and whether each works now
