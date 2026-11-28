@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | proposed; the decisions below are the user's (2026-11-28), the open questions need a design round |
+| Status | decided (the owner, 2026-11-28); slice 1 in progress on `feat/audio-device-manager` |
 |---|---|
 
 ## Why
@@ -104,3 +104,87 @@ For the meters:
    manager's.
 8. The meters' stream: one route per editor or per device; binary or text frames; how the route
    is cleaned up when the editor closes (the image viewer removes its routes in `cleanup()`).
+
+## Design round (2026-11-28)
+
+### Findings
+
+- Only haybale-audio uses `DeviceInput`, `DeviceOutput` and `sound_system`; haybale-speech,
+  haybale-stream and haybale-agents don't. haybale-audio has no state, editor or library settings
+  yet; each has an equivalent in protokol (`ProtokolState`, the Gates editor, its settings) or
+  haystack (the meters).
+- JACK (PipeWire) mixes several clients on one device, as CoreAudio and WASAPI's shared mode do;
+  ASIO is exclusive, so a second stream on one device fails there. `DeviceOutput(threaded=False)`
+  already lets a caller pull each user's audio with `render`.
+- PortAudio reads its device list again only by restarting, and only while no stream of the
+  process is open: on macOS and Windows a plug or unplug cannot be seen while a Line is open,
+  short of the system's notifications.
+- A device PipeWire leaves silent after a replug shows only once a stream is open (it runs no
+  cycle); seeing it without one would take `pw-dump`.
+- Access has an OPERATE tier between VIEW and EDIT.
+
+### Decided (the owner, 2026-11-28)
+
+1. **The device list is per machine**, `~/.haywire/audio-devices.toml` (user name → the sound
+   system's name, per direction). Graphs store the user name; on another machine the node shows
+   "not added on this machine" and the editor binds it. (Open question 1.)
+2. **The Line sums its outputs**: each Device Out on a device keeps its own queue and drift
+   control, and the Line's feeder sums their renders. Works across graphs and on ASIO. (Open
+   question 2.)
+3. **Revive is automatic and a button**: once each time an open Line goes silent or opens silent
+   (no cycle for 2 s), and a *Revive* button in the fold-out; through `pactl suspend-source/sink
+   <name> 1`, then `0`, only when PipeWire or PulseAudio runs and `pactl` is there. No probe of a
+   device nobody uses. (Open question 4.)
+4. **Access tiers**: viewing health and meters VIEW; listen, test tone and revive OPERATE;
+   editing the device list ADMIN. (Open question 6.)
+
+5. **Saved graphs keep working without a migration.** A saved name that is not a managed device
+   but matches a device the sound system lists opens it directly, as before; its badge says it is
+   not added in Audio devices, and the editor offers *Add* with that text as the name, so the
+   graph needs no change. (Open question 1, its second half.)
+6. **Per-node settings on a shared stream.** The Line opens all of the device's channels at the
+   device's rate (PortAudio) or the server's (JACK). Channels and Block Size stay on each node,
+   which picks its channels and reblocks for itself; Device In's Sample Rate stays on the node and
+   is converted when it differs. Device Out's Device Buffer moves to the device in the manager;
+   Prefill stays on the node. (Open question 3.)
+7. **Noticing plug and unplug.** JACK: a client of the manager's own, with no ports, reports every
+   port registered or unregistered, and the server stopping. PortAudio: a check about once a
+   second while no Line is open (it cannot read its list again while one is), and the editor says
+   so. A refresh button on both. The systems' own notifications can replace the polling later.
+   (Open question 5.)
+8. **Node badges from the manager's health**, as protokol's `GateBadge` (§10.3 there); the status
+   line keeps the node's own numbers (lost, overflow, queue) and is cleared when a graph loads.
+   (Open question 7.)
+9. **Both Device In and Device Out carry on when a device comes back**, without a graph restart;
+   while it is away Device Out drops what it is given. Neither stops the run.
+10. **Matching a saved name**: the exact name first, else the one name that differs only by a
+    number at the end; never a guess between two.
+11. **System default**: two fixed rows in the editor, always watched, never removed. Its Line is
+    keyed by the device it resolves to when it opens, so it shares a managed device's Line.
+12. **The meters' stream**: one route per open editor, the peaks of every open fold-out as binary
+    frames (one byte per channel and frame, about 25 frames a second, only while a fold-out is
+    open), behind the login gate and removed in the editor's `cleanup()`. (Open question 8.)
+13. **Public names**: state "Audio devices", editor "Audio Devices" (ACTION slot, a red dot while a
+    device does not work), settings "Grace period", "Device watch", "Meters".
+14. **One pull request per slice**, each built on the one before.
+
+## Slices
+
+| Slice | What | Live check |
+|---|---|---|
+| 1 | `AudioDevicesState`: the device list file, health (closed, not added, not plugged in, error), the JACK watch; the Audio Devices editor: System default rows, the added devices with health, add, edit, remove (ADMIN), refresh; the `Device watch` setting. Nodes unchanged. | replug a device while the editor is open |
+| 2 | The Device menus offer System default and the added devices; graphs store the user's name; saved machine names keep working (decision 5); node badges (decision 8). Generated docs, OVERVIEW, QUICKREF. | a graph on a device not added; adding it from the badge |
+| 3 | Lines: one stream per device and direction, counted by its users, with the `Grace period`; the Line sums its outputs; per-node settings (decision 6); `working` and `silent`; carrying on (decision 9); PortAudio's once-a-second check (decision 7). | a device that comes back while a graph runs |
+| 4 | Revive (decision 3). | a silent device revived after a replug |
+| 5 | The monitoring fold-out: counters on the audio thread, the meters' route and canvas (decision 12), listen, test tone; the `Meters` setting. Measured as `.insights/project_browser_rendering_cost.md` says. | the fold-out |
+
+### Slice 1 notes
+
+- **PortAudio's check moves to slice 3.** PortAudio tells whether a stream is open only by a full
+  garbage collection over every live object (`_a_stream_is_open`), too costly once a second. Once
+  every stream is a Line (slice 3), the manager knows which are open and the check is free. Until
+  then PortAudio reads its devices again on refresh only, and the editor says so.
+- **The watch starts at the first read of the devices**, not when the state is enabled, so the
+  docs command and tests that enable every state open no sound-system client.
+- Component files are named `devices_state.py` and `devices_editor.py`: the registry folder scan
+  skips any file whose name contains `_dev` (`.insights/project_folder_scan_skips_dev_names.md`).
