@@ -30,6 +30,7 @@ class FakeStream:
         self.size = 4800
         self.queued = 0  # frames the device holds; a test sets it to model a filled device buffer
         self.fail: Exception | None = None
+        self.failure: str | None = None
 
     def start(self) -> None:
         self.state = "started"
@@ -244,6 +245,33 @@ def test_a_failing_device_is_reported():
     out.close()
 
 
+def test_a_device_that_takes_no_audio_is_reported_with_what_to_try(monkeypatch):
+    from haywire.api import Refusal
+
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "NO_AUDIO_SECONDS", 0.2)
+    backend = FakeBackend()
+    out = DeviceOutput(None, backend=backend)
+    out.write(_block(0.1))
+    stream = backend.stream
+    assert stream is not None
+    stream.queued = stream.size  # full, and it never plays
+    assert wait_until(lambda: out.error is not None)
+    assert isinstance(out.error, Refusal)
+    assert out.error.message.startswith("The default output device takes no audio. Is it plugged in")
+    out.close()
+
+
+def test_a_stream_the_sound_system_ended_is_reported():
+    backend = FakeBackend()
+    out = DeviceOutput(None, backend=backend)
+    out.write(_block(0.1))
+    assert backend.stream is not None
+    backend.stream.failure = "the sound server stopped"
+    assert wait_until(lambda: out.error is not None)
+    assert str(out.error) == "Playing on the default output device ended: the sound server stopped."
+    out.close()
+
+
 def _sounddevice(devices: list[dict[str, Any]], host_apis: list[str], default: int = 0) -> Any:
     sd = MagicMock()
     sd.query_devices.return_value = [{"hostapi": 0, "default_samplerate": 48000.0, **d} for d in devices]
@@ -324,6 +352,34 @@ def test_node_plays_blocks_and_stops(graph_with_library_system, monkeypatch):
     assert backend.stream is not None
     assert backend.stream.state == "closed"
     assert node.ports["status"].get_value() == "Stopped"
+
+
+@pytest.mark.integration
+def test_node_shows_why_playing_ended(graph_with_library_system, monkeypatch):
+    from haywire.api import Refusal
+
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(
+        mod,
+        "DeviceOutput",
+        lambda device, prefill, latency=None: DeviceOutput(
+            device, prefill, backend, latency, threaded=False
+        ),
+    )
+    cls = mod.DeviceOutNode
+    node = make_node(graph_with_library_system, cls.class_identity.registry_key, position=(0, 0)).node
+    assert isinstance(node, cls)
+    write = MagicMock()
+    write.control_pin = "write"
+    node.worker(write, audio=_block(0.5))
+    node.hb_output.error = Refusal("Playing on the default output device ended: the sound server stopped.")
+    with pytest.raises(Refusal, match="the sound server stopped"):
+        node.worker(write, audio=_block(0.5))
+    assert node.ports["status"].get_value() == (
+        "Error: Playing on the default output device ended: the sound server stopped."
+    )
+    assert node.hb_output is None, "closed"
 
 
 def test_node_write_without_a_block_is_an_error(graph_with_library_system):

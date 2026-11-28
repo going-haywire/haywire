@@ -12,6 +12,7 @@ dependencies = [
     "samplerate>=0.2.4",
     "soundfile>=0.12",
     "sounddevice>=0.5",
+    "JACK-Client>=0.5; sys_platform == 'linux'",
 ]
 keywords = ["audio"]
 

@@ -39,8 +39,9 @@ class DeviceOutSettings(NodeSettings):
         category="Output",
         description=(
             "Output device to play on, with its channels and sample rate. Only the devices that work "
-            "are listed. The refresh button reads the devices again, for one plugged in since the "
-            "studio started; it works only while no audio node of the studio is running."
+            "are listed. On Linux the list is always current. On macOS and Windows the refresh button "
+            "reads the devices again, for one plugged in since the studio started; it works only while "
+            "no audio node of the studio is running."
         ),
         widget_config={
             "options": lambda bag=None: device_options("output", _saved_device(bag)),
@@ -56,9 +57,9 @@ class DeviceOutSettings(NodeSettings):
         category="Output",
         description=(
             "Audio the sound device holds ahead. It keeps playing when the program is busy for "
-            "less than this, for example while a large graph loads; 0 uses the device's default. "
-            "Some devices keep a buffer of their own, whatever is asked: PipeWire's card entries on "
-            "Linux hold about 11 ms."
+            "less than this, for example while a large graph loads, and delays the sound as much; 0 "
+            "uses the device's default. On Linux it is at least two of PipeWire's periods: 43 ms at "
+            "1024 frames and 48 kHz."
         ),
         promotable=Promotable.CONFIG,
     )
@@ -98,10 +99,12 @@ class DeviceOutNode(BaseNode):
     `stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late` are times
     the sound device ran dry because the program was busy longer than the Device Buffer (raise it).
 
-    The device takes a whole period at once, so the queue and the device's own buffer must hold one
-    period and about 20 ms of the flow's jitter, or playback stalls on every period. Under PipeWire's
-    1024-frame period at 48 kHz (21 ms) a card's entry needs Prefill 6 or more with 256-sample blocks;
-    Prefill 2 stalls about 40 times a second. The status ends in `raise Prefill` while it is too small.
+    The device takes a whole period at once, so the queue and the Device Buffer must hold one period
+    and about 20 ms of the flow's jitter, or playback stalls on every period; the status then ends in
+    `raise Prefill`. On Linux the Device Buffer is at least two of PipeWire's periods, which holds it.
+
+    A device that takes no audio for 2 s, or goes away, stops playback with an error on the status
+    that says what to try. On Linux a device plugged in is listed at once, without a refresh.
 
     Inputs:
         write: Queue the block on `audio` (wire it to an Audio Event's Block Ready)
@@ -158,6 +161,9 @@ class DeviceOutNode(BaseNode):
         if self.hb_output.error is not None:
             error = self.hb_output.error
             self.hb_close()
+            if isinstance(error, Refusal):  # the device went silent or away: say so, as on open
+                set_status(self, f"Error: {error.message}")
+                raise error
             raise RuntimeError(f"the sound device failed: {error}") from error
         self.out("depth", self.hb_output.depth)
         now = time.monotonic()

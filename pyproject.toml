@@ -130,6 +130,7 @@ module = [
     "soundfile",
     "samplerate",
     "sounddevice",
+    "jack",
 ]
 ignore_missing_imports = true
 

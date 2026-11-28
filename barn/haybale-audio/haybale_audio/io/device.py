@@ -1,50 +1,29 @@
-"""Playing AudioBlocks on a sound device, and taking them from one."""
+"""Playing AudioBlocks on a sound device, and taking them from one.
+
+The devices are reached through this computer's sound system (``sound_system``): JACK on Linux,
+PortAudio on macOS and Windows.
+"""
 
 from __future__ import annotations
 
-import gc
-import logging
 import math
 import queue
 import statistics
 import sys
 import threading
+import time
 from collections import deque
-from collections.abc import Callable, Sequence
-from typing import Any, Literal, Protocol
+from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 
 from haybale_audio.dsp.buffer import PullBuffer
-from haybale_audio.io.devices import (
-    WASAPI,
-    catalogue,
-    current_entries,
-    default_index,
-    find,
-    label,
-    sound_server,
-)
+from haybale_audio.io.devices import Kind, find, label
+from haybale_audio.io.sound_system import sound_system
+from haybale_audio.io.streams import InputBackend, InputStream, OutputBackend, OutputStream
 from haybale_audio.value import AudioBlock
 from haywire.api import Refusal
-
-logger = logging.getLogger(__name__)
-
-#: What a PortAudio error code means for the person who chose the device.
-_PORTAUDIO_ADVICE = {
-    -9985: (
-        "it is unavailable: another program or the sound server holds it. On Linux an entry with "
-        "'hw:' in its name is the sound card itself, which PipeWire or PulseAudio keeps; choose the "
-        "entry without 'hw:'"
-    ),
-    -9996: "no such device: plug it in, then press refresh beside the device list",
-    -9997: "it does not support this sample rate; choose another or the device default",
-    -9998: "it does not have this many channels; choose fewer",
-}
-
-#: Held while a stream opens and while PortAudio restarts, so a refresh cannot pull the device list
-#: from under a stream being opened.
-_PORTAUDIO = threading.Lock()
 
 #: Frames written to the device at a time.
 CHUNK_FRAMES = 256
@@ -55,126 +34,21 @@ WAIT_SECONDS = 0.002
 PERIOD_SAMPLES = 32
 #: Seconds of the flow's jitter the queue covers beyond one device period (spikes S2b, S7).
 JITTER_SECONDS = 0.020
-
-
-class OutputStream(Protocol):
-    def start(self) -> None: ...
-    def stop(self) -> None: ...
-    def close(self) -> None: ...
-
-    @property
-    def buffer_frames(self) -> int:
-        """Frames the device holds ahead of playback when its buffer is full."""
-        ...
-
-    @property
-    def write_available(self) -> int:
-        """Frames the device can take without blocking."""
-        ...
-
-    def write(self, data: np.ndarray) -> bool:
-        """Block until the device has room for ``data`` (frames, channels); return ``True`` if it ran dry."""
-        ...
-
-
-class OutputBackend(Protocol):
-    def device_info(self, device: str | int | None) -> tuple[int, int]:
-        """Return the device's default sample rate and its output channel count."""
-        ...
-
-    def open(
-        self, device: str | int | None, sample_rate: int, channels: int, latency: float | None = None
-    ) -> OutputStream:
-        """Open a stream; ``latency`` is the device buffer in seconds, ``None`` for the device's default."""
-        ...
-
-
-class SoundDeviceBackend:
-    """Output through PortAudio; ``sounddevice`` loads on first use."""
-
-    def device_info(self, device: str | int | None) -> tuple[int, int]:
-        import sounddevice as sd
-
-        try:
-            info = sd.query_devices(_index(device, "output"), "output")
-        except ValueError as exc:  # no device of that name
-            raise _open_refusal("output", device, exc) from exc.with_traceback(None)
-        return int(info["default_samplerate"]), int(info["max_output_channels"])
-
-    def open(
-        self, device: str | int | None, sample_rate: int, channels: int, latency: float | None = None
-    ) -> OutputStream:
-        import sounddevice as sd
-
-        index = _index(device, "output")
-        with _PORTAUDIO:
-            try:
-                stream = sd.OutputStream(
-                    device=index,
-                    samplerate=sample_rate,
-                    channels=channels,
-                    dtype="float32",
-                    latency=latency if latency is not None else "high",
-                    extra_settings=_extra_settings(sd, index, "output"),
-                )
-            except sd.PortAudioError as exc:
-                # Without its traceback: the traceback holds the stream that failed to open, which
-                # would count as open, and so block a refresh, for as long as the Refusal is kept.
-                raise _open_refusal("output", device, exc) from exc.with_traceback(None)
-        return _PortAudioOutput(stream, sample_rate)
-
-
-class _PortAudioOutput:
-    """An ``sounddevice`` output stream with the buffer size in frames."""
-
-    def __init__(self, stream: Any, sample_rate: int) -> None:
-        self._stream = stream
-        self._sample_rate = sample_rate
-
-    def start(self) -> None:
-        self._stream.start()
-
-    def stop(self) -> None:
-        self._stream.stop()
-
-    def close(self) -> None:
-        self._stream.close()
-
-    @property
-    def buffer_frames(self) -> int:
-        return round(self._stream.latency * self._sample_rate)
-
-    @property
-    def write_available(self) -> int:
-        return int(self._stream.write_available)
-
-    def write(self, data: np.ndarray) -> bool:
-        return bool(self._stream.write(data))
-
-
-def _open_refusal(kind: Literal["input", "output"], device: str | int | None, exc: Exception) -> Refusal:
-    """Say in plain words why ``device`` did not open, from the sound system's error ``exc``."""
-    what = f"the default {kind} device" if device is None else f"the {kind} device '{device}'"
-    code = exc.args[1] if len(exc.args) > 1 else None  # PortAudioError carries (message, code, ...)
-    advice = _PORTAUDIO_ADVICE.get(code) if isinstance(code, int) else None
-    if advice is None and isinstance(exc, ValueError):
-        advice = _PORTAUDIO_ADVICE[-9996]
-    reason = advice or str(exc.args[0] if exc.args else exc)
-    return Refusal(f"Cannot open {what}: {reason}.")
-
+#: Seconds a running device may deliver, or take, no audio before it is reported silent.
+NO_AUDIO_SECONDS = 2.0
 
 #: The Device setting's entry for the device the sound system chooses.
 DEFAULT_DEVICE = "System default"
 
 
-def device_options(kind: Literal["input", "output"], current: str | None = None) -> dict[str, str]:
+def device_options(kind: Kind, current: str | None = None) -> dict[str, str]:
     """Return the Device menu: each entry's name, the value saved, with what it delivers as its label.
 
-    The first entry is ``DEFAULT_DEVICE``. Only the entries that work on this system are listed
-    (``devices.catalogue``); ``current``, a saved name no longer listed, stays in the menu marked
-    as such. Only ``DEFAULT_DEVICE`` (and ``current``) without a sound system.
+    The first entry is ``DEFAULT_DEVICE``. Only the entries that work on this system are listed;
+    ``current``, a saved name no longer listed, stays in the menu marked as such. Only
+    ``DEFAULT_DEVICE`` (and ``current``) without a sound system.
     """
-    entries, default = current_entries(kind)
+    entries, default = sound_system().entries(kind)
     options = {DEFAULT_DEVICE: _default_label(default, kind)}
     for entry in entries:
         if entry.offered and entry.name not in options:
@@ -184,85 +58,40 @@ def device_options(kind: Literal["input", "output"], current: str | None = None)
     return options
 
 
-def refreshed_device_options(kind: Literal["input", "output"], current: str | None = None) -> dict[str, str]:
+def refreshed_device_options(kind: Kind, current: str | None = None) -> dict[str, str]:
     """Read the sound devices again (see ``refresh_devices``), then return ``device_options``."""
     refresh_devices()
     return device_options(kind, current)
 
 
-def _default_label(default: Any, kind: Literal["input", "output"]) -> str:
+def _default_label(default: Any, kind: Kind) -> str:
     if default is None:
         return DEFAULT_DEVICE
     return label(default, kind, sys.platform).replace(default.name, DEFAULT_DEVICE, 1)
 
 
 def refresh_devices() -> bool:
-    """Restart PortAudio so it reads the sound devices again; return whether it did.
+    """Read the sound devices again; return whether the menus now list them as they are.
 
-    PortAudio reads its device list once, when it starts, so a device plugged in later is missing
-    until it restarts. A restart ends every open stream of the process, so while any stream is open
-    nothing happens and ``False`` is returned.
+    Through JACK the list is always current. PortAudio reads its list once, when it starts, so a
+    device plugged in later is missing until it restarts, which it can only while no stream is open.
     """
-    try:
-        import sounddevice as sd
-    except Exception:
-        # Optional feature: without PortAudio there is no device list to refresh.
-        logger.debug("sound devices not refreshed", exc_info=True)
-        return False
-    with _PORTAUDIO:
-        if _a_stream_is_open(sd):
-            logger.warning("Sound devices not refreshed: a sound device is in use; stop it first")
-            return False
-        sd._terminate()
-        sd._initialize()
-    return True
+    return sound_system().refresh()
 
 
-def _a_stream_is_open(sd: Any) -> bool:
-    # The open streams are found among the live objects, not counted: a counter in this module would
-    # start again at 0 on a hot reload while the streams it counted stay open.
-    # A stream that failed to open is left in a cycle with its callback, never closed: collect it
-    # first. Only a refresh click pays for the collection.
-    gc.collect()
-    kinds = (sd.InputStream, sd.OutputStream, sd.RawInputStream, sd.RawOutputStream)
-    return any(isinstance(obj, kinds) and not obj.closed for obj in gc.get_objects())
+def _device_text(kind: Kind, device: str | int | None) -> str:
+    return f"the default {kind} device" if device is None else f"the {kind} device '{device}'"
 
 
-def _entries(sd: Any, kind: Literal["input", "output"]) -> list[Any]:
-    return catalogue(kind, sd.query_devices(), list(sd.query_hostapis()), sys.platform, sound_server())
-
-
-def _index(device: str | int | None, kind: Literal["input", "output"]) -> str | int | None:
-    """Turn a device name into the index of its ``kind`` entry, an offered one first.
-
-    ``None`` is the System default: PortAudio's default device, except where the menus do not offer
-    that one (``devices.default_index``).
-    """
-    import sounddevice as sd
-
-    if device is None:
-        return default_index(kind, list(sd.query_hostapis()), sys.platform)
-    if not isinstance(device, str):
-        return device
-    entry = find(device, _entries(sd, kind))
-    return entry.index if entry is not None else device  # PortAudio matches a part of a name
-
-
-def _capture_channels(sd: Any, info: Any) -> int:
-    """Return the channels the input entry ``info`` delivers, without a sound server's monitor."""
-    entry = next((e for e in _entries(sd, "input") if e.index == info["index"]), None)
-    if entry is None or entry.channels <= 0:  # an entry not offered: what it reports
-        return int(info["max_input_channels"])
-    return entry.channels
-
-
-def _extra_settings(sd: Any, index: str | int | None, kind: Literal["input", "output"]) -> Any:
-    """Return the host API settings the stream needs: WASAPI converts the sample rate."""
-    if not isinstance(index, int):
-        return None
-    api = sd.query_hostapis(sd.query_devices(index, kind)["hostapi"])["name"]
-    # WASAPI's shared mode refuses any rate but the device's own unless it converts.
-    return sd.WasapiSettings(auto_convert=True) if api == WASAPI else None
+def _silence_advice() -> str:
+    """Say what to try for a device that runs but delivers or takes no audio."""
+    if sys.platform.startswith("linux"):
+        return (
+            "Is it plugged in? PipeWire sometimes leaves a USB device silent after it is plugged in "
+            "again: switch the card's profile off and on again (pavucontrol, Configuration), or "
+            "restart PipeWire (systemctl --user restart pipewire)."
+        )
+    return "Is it plugged in, and not taken by another program?"
 
 
 class DeviceOutput:
@@ -277,7 +106,9 @@ class DeviceOutput:
 
     The thread measures the device's period, the frames it takes at once, in ``period_frames``. The
     queue and the device's buffer together have to hold one period and the flow's jitter, or
-    playback stalls on every period (``queue_short``).
+    playback stalls on every period (``queue_short``). A device that takes no audio for
+    ``NO_AUDIO_SECONDS``, or that the sound system ends, ends the thread with a ``Refusal`` in
+    ``error``.
 
     With ``threaded=False`` nothing feeds the device: the caller pulls audio with ``render``.
     """
@@ -296,7 +127,7 @@ class DeviceOutput:
         self._latency = latency
         self._threaded = threaded
         self._prefill_blocks = prefill_blocks
-        self._backend: OutputBackend = backend or SoundDeviceBackend()
+        self._backend: OutputBackend = backend or sound_system().output_backend()
         self._stream: OutputStream | None = None
         self._buffer: PullBuffer | None = None
         self._thread: threading.Thread | None = None
@@ -394,13 +225,20 @@ class DeviceOutput:
             size = stream.buffer_frames
             room: int | None = None  # the device's room when last looked at
             capacity = 0  # the most room seen: the device empty
+            taken_at = time.monotonic()  # when the device last took audio
             while not self._stop.is_set():
+                if stream.failure is not None:
+                    what = _device_text("output", self._device)
+                    raise Refusal(f"Playing on {what} ended: {stream.failure}.")
                 available = stream.write_available
                 capacity = max(capacity, available)
-                if room is not None and available > room and (room < CHUNK_FRAMES or available < capacity):
-                    # The device took this much at once, from full or leaving some: one period. When
-                    # it took all it had, it may have had less than a period, which measures nothing.
-                    self._periods.append(available - room)
+                if room is not None and available > room:
+                    taken_at = time.monotonic()
+                    if room < CHUNK_FRAMES or available < capacity:
+                        # The device took this much at once, from full or leaving some: one period.
+                        # When it took all it had, it may have had less than a period, which measures
+                        # nothing.
+                        self._periods.append(available - room)
                 room = available
                 buffer = self._buffer
                 bridged = size - available > 2 * CHUNK_FRAMES
@@ -409,6 +247,9 @@ class DeviceOutput:
                     # No room yet, or the audio is late but the device still has some: wait rather than
                     # play silence. The thread waits here rather than in a blocking write, which would
                     # hide how much the device takes at once.
+                    if available < CHUNK_FRAMES and time.monotonic() - taken_at > NO_AUDIO_SECONDS:
+                        what = _device_text("output", self._device)
+                        raise Refusal(f"{what[0].upper()}{what[1:]} takes no audio. {_silence_advice()}")
                     self._stop.wait(WAIT_SECONDS)
                     continue
                 if stream.write(self.render(CHUNK_FRAMES)):
@@ -418,8 +259,6 @@ class DeviceOutput:
             self.error = exc
 
 
-#: Called on the device's thread with (frames, channels) float32 and whether the device lost input.
-InputCallback = Callable[[np.ndarray, bool], None]
 #: The input channels to record: ``None`` all of them, a count the first ones, a sequence those
 #: (counted from 0).
 ChannelChoice = int | Sequence[int] | None
@@ -429,78 +268,6 @@ QUEUE_SECONDS = 0.5
 MIN_QUEUE_BLOCKS = 8
 #: Seconds ``DeviceInput.read`` waits before it looks again whether the input was closed.
 READ_POLL_SECONDS = 0.1
-
-
-class InputStream(Protocol):
-    def start(self) -> None: ...
-    def stop(self) -> None: ...
-    def close(self) -> None: ...
-
-    @property
-    def latency(self) -> float:
-        """Seconds from the device's input to the callback, as the device reports them."""
-        ...
-
-
-class InputBackend(Protocol):
-    def device_info(self, device: str | int | None) -> tuple[int, int]:
-        """Return the device's default sample rate and its input channel count."""
-        ...
-
-    def open(
-        self,
-        device: str | int | None,
-        sample_rate: int,
-        channels: int,
-        block_size: int,
-        callback: InputCallback,
-    ) -> InputStream:
-        """Open a stream that calls ``callback`` with each block of ``block_size`` frames it records."""
-        ...
-
-
-class SoundDeviceInputBackend:
-    """Input through PortAudio; ``sounddevice`` loads on first use."""
-
-    def device_info(self, device: str | int | None) -> tuple[int, int]:
-        import sounddevice as sd
-
-        try:
-            info = sd.query_devices(_index(device, "input"), "input")
-        except ValueError as exc:  # no device of that name
-            raise _open_refusal("input", device, exc) from exc.with_traceback(None)
-        return int(info["default_samplerate"]), _capture_channels(sd, info)
-
-    def open(
-        self,
-        device: str | int | None,
-        sample_rate: int,
-        channels: int,
-        block_size: int,
-        callback: InputCallback,
-    ) -> InputStream:
-        import sounddevice as sd
-
-        def on_audio(indata: np.ndarray, frames: int, time: Any, status: Any) -> None:
-            callback(indata, bool(status.input_overflow))
-
-        index = _index(device, "input")
-        with _PORTAUDIO:
-            try:
-                stream: InputStream = sd.InputStream(
-                    device=index,
-                    samplerate=sample_rate,
-                    channels=channels,
-                    dtype="float32",
-                    blocksize=block_size,
-                    latency="low",
-                    callback=on_audio,
-                    extra_settings=_extra_settings(sd, index, "input"),
-                )
-            except sd.PortAudioError as exc:
-                # Without its traceback, as on output: the failed stream would block a refresh.
-                raise _open_refusal("input", device, exc) from exc.with_traceback(None)
-        return stream
 
 
 class DeviceInput:
@@ -531,10 +298,11 @@ class DeviceInput:
         self._requested_rate = sample_rate
         self._requested_channels = channels
         self.block_size = block_size
-        self._backend: InputBackend = backend or SoundDeviceInputBackend()
+        self._backend: InputBackend = backend or sound_system().input_backend()
         self._stream: InputStream | None = None
         self._queue: queue.Queue[np.ndarray] = queue.Queue()
         self._closed = threading.Event()
+        self._audio_at = 0.0  # when the last block was read, or the device opened
         self.sample_rate = 0
         self.channels = 0  # channels of each block
         self.device_channels = 0  # channels the device delivers
@@ -570,6 +338,7 @@ class DeviceInput:
         self.lost = self.overflows = self.block_frames = 0
         stream = self._backend.open(self._device, self.sample_rate, opened, self.block_size, self._on_audio)
         self._stream = stream
+        self._audio_at = time.monotonic()
         stream.start()
 
     def _choose_channels(self, max_channels: int) -> int:
@@ -597,12 +366,27 @@ class DeviceInput:
         return max(wanted) + 1
 
     def read(self) -> AudioBlock | None:
-        """Wait for the next block; ``None`` once the input is closed."""
+        """Wait for the next block; ``None`` once the input is closed.
+
+        Raises:
+            Refusal: The sound system ended the stream, or the device delivered nothing for
+                ``NO_AUDIO_SECONDS``.
+        """
         while not self._closed.is_set():
+            stream = self._stream
+            if stream is not None and stream.failure is not None:
+                what = _device_text("input", self._device)
+                raise Refusal(f"Recording from {what} ended: {stream.failure}.")
             try:
                 data = self._queue.get(timeout=READ_POLL_SECONDS)
             except queue.Empty:
+                if stream is not None and time.monotonic() - self._audio_at > NO_AUDIO_SECONDS:
+                    raise Refusal(
+                        f"No audio from {_device_text('input', self._device)} for {NO_AUDIO_SECONDS:g} s. "
+                        f"{_silence_advice()}"
+                    ) from None
                 continue
+            self._audio_at = time.monotonic()
             return AudioBlock(data, self.sample_rate)
         return None
 
@@ -638,7 +422,7 @@ def channel_text(channels: Sequence[int]) -> str:
 
 def input_channel_count(device: str | None) -> int:
     """Return the channels the input entry ``device`` delivers (``None``: System default); 0 if unknown."""
-    entries, default = current_entries("input")
+    entries, default = sound_system().entries("input")
     entry = default if device is None or device == DEFAULT_DEVICE else find(device, entries)
     if entry is None:
         return 0

@@ -19,8 +19,8 @@ Plays audio blocks on a sound device
 
 | name | bag | default | description |
 |---|---|---|---|
-| `device` | output | `'System default'` | Output device to play on, with its channels and sample rate. Only the devices that work are listed. The refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
-| `buffer_ms` | output | `300` | Audio the sound device holds ahead. It keeps playing when the program is busy for less than this, for example while a large graph loads; 0 uses the device's default. Some devices keep a buffer of their own, whatever is asked: PipeWire's card entries on Linux hold about 11 ms. |
+| `device` | output | `'System default'` | Output device to play on, with its channels and sample rate. Only the devices that work are listed. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
+| `buffer_ms` | output | `300` | Audio the sound device holds ahead. It keeps playing when the program is busy for less than this, for example while a large graph loads, and delays the sound as much; 0 uses the device's default. On Linux it is at least two of PipeWire's periods: 43 ms at 1024 frames and 48 kHz. |
 | `prefill` | output | `8` | Blocks queued before playback starts and kept queued. More blocks ride out longer stalls of the flow, with more delay. With the device's buffer they must hold one device period and about 20 ms more; the status says when they don't. |
 
 ## Notes
@@ -38,10 +38,12 @@ queue in ms and the device's period, the frames it takes at once, as measured, t
 `stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late` are times
 the sound device ran dry because the program was busy longer than the Device Buffer (raise it).
 
-The device takes a whole period at once, so the queue and the device's own buffer must hold one
-period and about 20 ms of the flow's jitter, or playback stalls on every period. Under PipeWire's
-1024-frame period at 48 kHz (21 ms) a card's entry needs Prefill 6 or more with 256-sample blocks;
-Prefill 2 stalls about 40 times a second. The status ends in `raise Prefill` while it is too small.
+The device takes a whole period at once, so the queue and the Device Buffer must hold one period
+and about 20 ms of the flow's jitter, or playback stalls on every period; the status then ends in
+`raise Prefill`. On Linux the Device Buffer is at least two of PipeWire's periods, which holds it.
+
+A device that takes no audio for 2 s, or goes away, stops playback with an error on the status
+that says what to try. On Linux a device plugged in is listed at once, without a refresh.
 
 Inputs:
     write: Queue the block on `audio` (wire it to an Audio Event's Block Ready)

@@ -1015,6 +1015,7 @@ source = { editable = "barn/haybale-audio" }
 dependencies = [
     { name = "haybale-core" },
     { name = "haywire-core" },
+    { name = "jack-client", marker = "sys_platform == 'linux'" },
     { name = "numpy" },
     { name = "samplerate" },
     { name = "sounddevice" },
@@ -1025,6 +1026,7 @@ dependencies = [
 requires-dist = [
     { name = "haybale-core", editable = "barn/haybale-core" },
     { name = "haywire-core", editable = "packages/haywire-core" },
+    { name = "jack-client", marker = "sys_platform == 'linux'", specifier = ">=0.5" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "samplerate", specifier = ">=0.2.4" },
     { name = "sounddevice", specifier = ">=0.5" },
@@ -1570,6 +1572,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9c/cb/8ac0172223afbccb63986cc25049b154ecfb5e85932587206f42317be31d/itsdangerous-2.2.0.tar.gz", hash = "sha256:e0050c0b7da1eea53ffaf149c0cfbb5c6e2e2b69c4bef22c81fa6eb73e5f6173", size = 54410, upload-time = "2024-04-16T21:28:15.614Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl", hash = "sha256:c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef", size = 16234, upload-time = "2024-04-16T21:28:14.499Z" },
+]
+
+[[package]]
+name = "jack-client"
+version = "0.5.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cffi" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0c/d9/f960dec29e0d2719abf3b995e4925e1885ce7c95c8082ace0e626c0d9238/jack_client-0.5.7.tar.gz", hash = "sha256:573b13b2c231b671ffa3f9dddc5ed53fe534744190c1ff27a62e3915846067e5", size = 131205, upload-time = "2026-09-23T18:31:57.144Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/54/dd/ba4f56992e958a2b6a4a0603a7bf69f5de275538eee4041e77e1f9882719/jack_client-0.5.7-py3-none-any.whl", hash = "sha256:395c4c6d095a95c4fde588ba3675df2d72683737c38c8790810c73bf6629dfb6", size = 28854, upload-time = "2026-09-23T18:31:55.94Z" },
 ]
 
 [[package]]

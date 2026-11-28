@@ -14,10 +14,10 @@ import pytest
 from haybale_audio.io.device import (
     MIN_QUEUE_BLOCKS,
     DeviceInput,
-    InputCallback,
     channel_text,
     device_options,
 )
+from haybale_audio.io.streams import InputCallback
 from tests.conftest import make_node
 from tests.wait import wait_until
 
@@ -33,6 +33,7 @@ class FakeInputStream:
         self.block_size = block_size
         self.callback = callback
         self.latency = 0.0053
+        self.failure: str | None = None
 
     def start(self) -> None:
         self.state = "started"
@@ -179,6 +180,33 @@ def test_channels_the_device_does_not_have_are_refused():
         DeviceInput(None, channels=tuple(range(3, 10)), backend=FakeInputBackend(channels=8)).open()
 
 
+@pytest.mark.parametrize(
+    ("platform", "advice"),
+    [("linux", "switch the card's profile off and on"), ("darwin", "not taken by another program")],
+)
+def test_a_device_that_delivers_nothing_is_reported_with_what_to_try(monkeypatch, platform, advice):
+    from haywire.api import Refusal
+
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "NO_AUDIO_SECONDS", 0.2)
+    monkeypatch.setattr(sys, "platform", platform)
+    device, _ = _opened(FakeInputBackend())
+    with pytest.raises(Refusal, match="No audio from the default input device for 0.2 s") as silent:
+        device.read()
+    assert advice in silent.value.message
+    device.close()
+
+
+def test_a_stream_the_sound_system_ended_is_reported_even_while_blocks_come():
+    from haywire.api import Refusal
+
+    device, stream = _opened(FakeInputBackend())
+    stream.feed(0.1)
+    stream.failure = "the device went away (was it unplugged?)"
+    with pytest.raises(Refusal, match="Recording from the default input device ended: the device went away"):
+        device.read()
+    device.close()
+
+
 def test_channel_text_counts_from_one_and_joins_runs():
     assert channel_text((3, 4, 5, 6, 7)) == "4–8"
     assert channel_text((0, 2, 3)) == "1, 3–4"
@@ -301,6 +329,23 @@ def test_status_shows_the_real_block_size_latency_and_losses():
     device.close()
 
 
+@pytest.mark.integration
+def test_a_recording_that_ends_on_its_own_frees_the_device(graph_with_library_system, monkeypatch):
+    backend = FakeInputBackend()
+    node = _node(graph_with_library_system, monkeypatch, backend)
+    _subscribed(node)
+    assert node.worker(_context("start")) == "started"
+    stream = backend.stream
+    assert stream is not None
+    stream.failure = "the device went away (was it unplugged?)"
+    assert wait_until(lambda: stream.state == "closed"), "closed at once, not at the next stop"
+    status = node.ports["status"].get_value()
+    assert status.startswith("Error: Recording from the default input device ended: the device went away")
+    assert node.worker(_context("start")) == "started", "a new start opens the device again"
+    assert backend.stream is not stream
+    node.worker(_context("stop"))
+
+
 # --- refreshing the device list -----------------------------------------------
 
 
@@ -345,7 +390,8 @@ def test_a_failed_open_does_not_block_the_refresh(monkeypatch):
     """A stream that fails to open stays reachable from the error and from its callback; the
     refresh must not count it, even while the node keeps the Refusal (#279).
     """
-    from haybale_audio.io.device import SoundDeviceBackend, SoundDeviceInputBackend, refresh_devices
+    from haybale_audio.io.device import refresh_devices
+    from haybale_audio.io.portaudio_system import PortAudioInputBackend, PortAudioOutputBackend
     from haywire.api import Refusal
 
     sd = _fake_sounddevice()
@@ -365,10 +411,10 @@ def test_a_failed_open_does_not_block_the_refresh(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
     kept = []
     with pytest.raises(Refusal) as into:
-        SoundDeviceInputBackend().open(None, 48000, 2, 256, lambda data, overflowed: None)
+        PortAudioInputBackend().open(None, 48000, 2, 256, lambda data, overflowed: None)
     kept.append(into.value)
     with pytest.raises(Refusal) as out:
-        SoundDeviceBackend().open(None, 48000, 2)
+        PortAudioOutputBackend().open(None, 48000, 2)
     kept.append(out.value)
     assert refresh_devices(), "the streams never opened"
     assert all(isinstance(refusal.__cause__, _PortAudioError) for refusal in kept), "the cause stays"
@@ -423,27 +469,27 @@ def _failing_sounddevice(error: Exception) -> Any:
     ids=["unavailable", "sample rate", "channels", "other"],
 )
 def test_a_device_that_does_not_open_is_refused_in_plain_words(monkeypatch, error, expected):
-    from haybale_audio.io.device import SoundDeviceBackend, SoundDeviceInputBackend
+    from haybale_audio.io.portaudio_system import PortAudioInputBackend, PortAudioOutputBackend
     from haywire.api import Refusal
 
     monkeypatch.setitem(sys.modules, "sounddevice", _failing_sounddevice(error))
     with pytest.raises(Refusal, match="Cannot open the output device 'Speakers'") as out:
-        SoundDeviceBackend().open("Speakers", 48000, 2)
+        PortAudioOutputBackend().open("Speakers", 48000, 2)
     assert expected in out.value.message
     with pytest.raises(Refusal, match="Cannot open the default input device") as into:
-        SoundDeviceInputBackend().open(None, 48000, 2, 256, lambda data, overflowed: None)
+        PortAudioInputBackend().open(None, 48000, 2, 256, lambda data, overflowed: None)
     assert expected in into.value.message
 
 
 def test_a_device_name_that_is_not_there_says_to_refresh(monkeypatch):
-    from haybale_audio.io.device import SoundDeviceInputBackend
+    from haybale_audio.io.portaudio_system import PortAudioInputBackend
     from haywire.api import Refusal
 
     sd = _failing_sounddevice(_PortAudioError("unused", -1))
     sd.query_devices.side_effect = ValueError("No input device matching 'Headset'")
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
     with pytest.raises(Refusal, match="press refresh"):
-        SoundDeviceInputBackend().device_info("Headset")
+        PortAudioInputBackend().device_info("Headset")
 
 
 @pytest.mark.integration

@@ -30,6 +30,7 @@ from haywire.api import (
     Refusal,
     bag,
     node,
+    report_failure,
     setting,
 )
 
@@ -65,8 +66,9 @@ class DeviceInSettings(NodeSettings):
         category="Input",
         description=(
             "Input device to record from, with the channels it delivers and its sample rate. Only the "
-            "devices that work are listed. The refresh button reads the devices again, for one plugged "
-            "in since the studio started; it works only while no audio node of the studio is running."
+            "devices that work are listed. On Linux the list is always current. On macOS and Windows "
+            "the refresh button reads the devices again, for one plugged in since the studio started; "
+            "it works only while no audio node of the studio is running."
         ),
         widget_config={
             "options": lambda bag=None: device_options("input", _saved_device(bag)),
@@ -90,7 +92,10 @@ class DeviceInSettings(NodeSettings):
         _DEVICE_RATE,
         label="Sample Rate",
         category="Input",
-        description="Samples per second. The device's own rate needs no conversion by the sound system.",
+        description=(
+            "Samples per second. The device's own rate needs no conversion by the sound system. On "
+            "Linux every device runs at PipeWire's rate, and another is refused."
+        ),
         widget_config={"options": [_DEVICE_RATE, "44100", "48000", "96000"]},
         promotable=Promotable.CONFIG,
     )
@@ -119,6 +124,11 @@ class DeviceInNode(BaseNode):
     The Device menu lists the devices that work on this computer, each with the channels it
     delivers and its sample rate. On Linux with PipeWire that is System default and one entry per
     sound card; a card's entry records its microphone, never what the card plays.
+
+    On Linux the devices are reached through PipeWire's JACK layer (pipewire-jack): a device
+    plugged in is listed at once, without a refresh, and every device runs at PipeWire's sample
+    rate. A device that delivers no audio for 2 s, or goes away, ends the recording with an error
+    on the status that says what to try.
 
     Channels picks what to record: a number records that many from the first (`2` is channels 1
     and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
@@ -183,6 +193,7 @@ class DeviceInNode(BaseNode):
     def hb_start(self, context: ExecutionContext) -> str | None:
         if self.hb_pump is not None and self.hb_pump.running:
             return "started"
+        self.hb_stop()  # a recording that ended on its own may still hold its device
         if not (self.value("callbacks") or {}):
             set_status(self, "No subscriber")
             return None
@@ -209,7 +220,12 @@ class DeviceInNode(BaseNode):
             deliver_to_subscribers(context, self.value("callbacks"), block, number, seconds)
             self.hb_report(device)
 
-        self.hb_pump = BlockPump(produce=device.read, deliver=deliver, on_end=self.hb_on_end, paced=False)
+        self.hb_pump = BlockPump(
+            produce=device.read,
+            deliver=deliver,
+            on_end=lambda error: self.hb_on_end(device, error),
+            paced=False,
+        )
         self.hb_pump.start()
         set_status(self, f"Listening {_recorded(device)} at {device.sample_rate} Hz")
         return "started"
@@ -221,9 +237,16 @@ class DeviceInNode(BaseNode):
         self.hb_status_at = now
         set_status(self, status_text(device))
 
-    def hb_on_end(self, error: Exception | None) -> None:
-        if error is not None:
-            set_status(self, f"Error: {error}")
+    def hb_on_end(self, device: DeviceInput, error: Exception | None) -> None:
+        # The pump's thread, when the recording of ``device`` ends on its own: free the device now.
+        if error is None:
+            return
+        device.close()
+        set_status(self, f"Error: {error}")
+        # A device that went silent or away is a Refusal: shown in the error list all the same.
+        report_failure(
+            error, operation="Record from a sound device", refusals_fail=True, node_id=self.node_id
+        )
 
     def hb_stop(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).

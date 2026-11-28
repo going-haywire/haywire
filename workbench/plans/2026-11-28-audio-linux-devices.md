@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Branch: `fix/audio-linux-devices` · Issues: [#288](https://github.com/going-haywire/haywire/issues/288) (main), [#279](https://github.com/going-haywire/haywire/issues/279), [#234](https://github.com/going-haywire/haywire/issues/234); context [#232](https://github.com/going-haywire/haywire/issues/232).
 
-| Status | decided 2026-11-28 (1a–8a, 9b, 10a); built, live check pending |
+| Status | decided 2026-11-28 (1a–8a, 9b, 10a, 11a, 12a); built: JACK sound system on Linux; live check round 1: 5 of 6 passed (hot-plug failed); round 4 pending |
 |---|---|
 
 ## Findings (measured on this machine, 2026-11-28)
@@ -73,6 +73,41 @@ The issue's status `Listening …` (the short form, which `hb_report` replaces a
 block) means the PortAudio callback never ran. That session had a hot-plug that PortAudio never saw,
 because every refresh was refused: likely stale PortAudio state, which the #279 fix lets a refresh clear.
 The live check repeats the hot-plug (below).
+
+**Found in the live check (2026-11-28).** The user ran the graph on the headset, stopped it, unplugged
+the headset, started (refused, as it should be), stopped, plugged it in and started without a
+refresh: no error, no audio, and then the run hung. After the plug-in, PipeWire left the headset's
+microphone stopped (`pw-record` from it: 0 bytes; kernel: `cannot get freq at ep 0x81`). It was
+the default source, so no JACK client of any program got a cycle (a raw libjack client linked to it:
+0 process calls). PortAudio's JACK host API waits for the server's next cycle to open, start and stop
+a stream, and that wait never ends. A stack dump of the studio showed Device In's start inside
+`Pa_OpenStream`, holding `_PORTAUDIO`, with every refresh waiting behind it, and the next start
+refused as "a previous run is still stuck". This is the "no blocks after first run" of #279.
+A fence came first: every call into PortAudio on a thread of its own, given up after 5 s.
+
+**Round 2.** `systemctl --user restart pipewire` followed by a refresh crashed the studio. PortAudio's
+JACK host API ends by calling `jack_deactivate` on its client, which fails once the old server is
+gone, and `pa_jack.c:867` asserts. It asserts too (`:869`) while a call still waits in it. A second
+fence followed (no PortAudio restart after a server restart, or while a call waits).
+
+**Round 3, and why the fences were dropped.** With the fences, a replug still left the studio's
+sound blocked: a given-up call holds PortAudio for up to 10 minutes (`pa_jack.c` `WaitCondition`),
+and after a PipeWire restart only a new process reaches the server. Every failure needed a new
+special case, and none made the device work again. Two findings settled it:
+
+- The dead headset is PipeWire's or the USB device's, not Haywire's: with no Haywire process
+  running, `pw-record` from it got 0 bytes and quickshell stalled on it. This happened after every
+  replug that day. Switching the card's profile off and on revives it (`pactl set-card-profile
+  … off`, then back), as does restarting PipeWire.
+- PortAudio's JACK host API turns one dead device into a dead process. It holds one JACK client
+  for the whole process, and `OpenStream` (`AddStream`), `StartStream`, `StopStream` and
+  `CloseStream` (`RemoveStream`) each wait for that client's next cycle. It waits on open, before it
+  links any port, so the client follows PipeWire's default device. A fresh process hung opening the
+  *built-in* card while the dead headset was the default source. A raw libjack client opened,
+  activated, linked and closed in 0.00 s each in the same state, and linked to the built-in mic it
+  ran.
+
+Decided (11 a, 12 a below): JACK directly on Linux, one client per stream; the fences dropped.
 
 ### Device Out's period and queue (#234)
 
@@ -186,3 +221,39 @@ Recommended: 1 a · 2 a · 3 a · 4 a
   `raise Prefill` shows while prefill + the device's buffer < period + 20 ms.
 - A bare number in Channels stays a count (`2` = channels 1–2), so saved graphs keep their meaning
   and nothing needs migrating; ranges and lists name channels. Decision 10 a, the user, 2026-11-28.
+
+## Decided (2026-11-28, round 2, the user)
+
+11. a: on Linux, a JACK sound system wherever a JACK server answers (PipeWire's JACK layer or
+    JACK), through JACK-Client, with one client per stream. PortAudio stays for macOS, Windows, and
+    Linux without a JACK server. This reverses the brief's "no second mechanism for device
+    listing" on Linux. The user, on the layer: "it is fine if we need an abstraction layer that
+    gives three different approaches for the three os we want to support."
+12. a: one PR. The two fence commits are dropped and never merged.
+
+## Design: one sound system per operating system
+
+`haybale_audio.io`:
+
+| Module | What it holds |
+|---|---|
+| `streams.py` | The protocols: `OutputStream`/`OutputBackend`, `InputStream`/`InputBackend` (as before, plus `failure`), and `SoundSystem` (`entries`, `refresh`, the two backends). |
+| `sound_system.py` | `sound_system()`: Linux → `JackSystem` when a JACK server answers (a 3 ms probe, made at each call, no state kept), else `PortAudioSystem`; macOS and Windows → `PortAudioSystem`. |
+| `jack_system.py` | JACK: entries from the live port list (one per client; input channels are the ports one reads, less `monitor_*`; this library's own `Haywire …` clients left out; System default is the first physical port's client, which PipeWire lists first). One client per stream: input re-cut to the asked block size whatever the period; output plays from a lock-free ring the feeder fills, holding the Device Buffer and at least two periods, so the room grows a period at a time and the period is measured as before. A stream's `failure` is set when the server stops or the device's ports go away (PipeWire runs an unlinked client on another clock, so an unplugged device would otherwise deliver silence). |
+| `portaudio_system.py` | PortAudio, moved unchanged from `device.py` and `devices.py`: the catalogue per platform, the #279 refresh, the WASAPI filter. |
+| `devices.py` | What both share: `DeviceEntry`, `label`, `find`, `sound_server`. |
+| `device.py` | `DeviceInput`, `DeviceOutput` and the menus, on the chosen system. New: a device that delivers or takes no audio for 2 s, or whose stream the sound system ends, raises a `Refusal` saying what to try (on Linux: switch the card's profile off and on, or restart PipeWire). |
+
+Nodes: Device In closes a recording that ended on its own at once, shows the reason on its status
+and records it in the error list (`report_failure(..., refusals_fail=True)`); a new start first
+frees what an ended recording held. Device Out shows such a `Refusal` on its status and raises it.
+
+Measured on this machine through JACK: a stream opens in 11 ms and closes in 1–2 ms; 189 blocks of
+256 a second; period 1024. With the card switched off during a run, both streams end within 0.5 s
+with "the device went away (was it unplugged?)"; a start while it is gone is refused ("no such
+device. Is it plugged in?"); once it is back the next start works without a refresh. No
+`Haywire …` client is left in PipeWire afterwards.
+
+Changed for users: on Linux the Device Buffer is honoured (PortAudio's JACK entries held about
+11 ms whatever was asked), so the default 300 ms delays the sound by that much; 0 gives two
+periods (43 ms). Every device runs at PipeWire's rate, and Device In refuses another.

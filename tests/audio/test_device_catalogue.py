@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 
-from haybale_audio.io.devices import catalogue, default_index, label
+from haybale_audio.io.devices import label
+from haybale_audio.io.portaudio_system import catalogue, default_index
 
 pytestmark = pytest.mark.unit
 
