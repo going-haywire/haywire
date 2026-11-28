@@ -472,25 +472,27 @@ moved to round 2.
 | 2.5 | **Nodes use LLM endpoints** (the term, chosen because the glossary's "model" belongs to haybale-models): an OpenAI-compatible base URL, a model name and the name of the environment variable holding the key; a second kind of profile in the Agents editor. No tools, no MCP, no studio. A graph names an endpoint by profile name, resolved per machine; a missing one is a node error, never a fallback. The tier rule cannot protect nodes (a node runs whoever watches, ADR 0027), which is acceptable only because an endpoint cannot touch the studio. |
 | 2.6 | **Subscriptions (Claude, Codex) from nodes are a requirement**, met later by a second backend: an ACP agent profile started with no MCP servers and its own tools off. Endpoints come first; the node-facing interface stays open for that backend. |
 
+| 2.7 | **Core gains a read-only roster read** for agent principals, `agent_principals()` or similar, in the Workbench API: names and tiers, never tokens or hashes. Called in-process by the Agents editor (its principal picker), by the chat at every redraw (the tier comparison of 2.3, so a demotion takes effect at the next redraw) and before an agent starts (an unknown principal fails in the studio). It amends ADR 0027 and is its own core task before the slice that brings visibility (S2). The alternative, the tier typed into the profile, would drift when the principal is demoted. |
+| 2.8 | **What ACP lets the studio control, whatever the harness:** the MCP servers it hands over (it can only add, never remove the agent's own), its answers to the permission requests the agent chooses to send, the process environment (which credentials exist), the starting folder, and cancel or kill. Not the agent's built-in tools (shell, file edit, web) or the MCP servers in its own config. Spike run 3 (OpenCode with `edit`, `bash`, `webfetch` denied): the write tools were gone, the agent searched its tool index for another way to write, then started a subagent; the turn ended before the subagent did, and no file was written. |
+| 2.9 | **The Agents editor offers only what ACP guarantees.** It hands the agent the Farmhand bridge and nothing else: no extra MCP servers and no per-tool switches. More access (web, GitLab, …) is set up by the user in the harness's own config. The profile holds the harness command, its principal, the names of the environment variables it passes, and its starting folder. |
+| 2.10 | **Starting folder:** the agent's own empty folder by default, or the project, at the user's responsibility (project files are then something the agent reads, R1). The starting folder does not confine the agent. |
+| 2.11 | **Trust and sandboxing belong to the harness.** Haywire does not need to trust the harness for the studio, because the tier caps everything it does there; for the machine it is the same trust the user gives that harness in a terminal. Real isolation is a sandbox the harness provides (Claude Code and Codex have their own), not something haybale-agents builds. The library uses a harness's sandbox where it has one and never passes a flag that weakens it; the profile records, as the admin's declaration, whether the harness runs with its own tools locked or sandboxed, and one that does not counts as at least `edit` (2.3). Full isolation today: the whole studio in a container or VM (security guide §11). If ACP standardises sandboxing, the library adopts it. Haywire wrapping the agent in a sandbox of its own is out of scope, and with it the question of the bridge reading the roster from inside one. |
+
 **Open:**
 
-- **2.7 Reading the roster from the library.** The visibility rule needs the agent principal's
-  tier, and the roster is not in the Author API. A read-only `agent_principals()` returning
-  names and tiers, never tokens or hashes, would be called in-process by the Agents editor
-  (its principal picker), by the chat at every redraw (the tier comparison, so a demotion takes
-  effect at the next redraw), and before starting an agent (an unknown principal fails in the
-  studio, not in the bridge). Without it the tier is typed into the profile: a second copy that
-  drifts when the principal is demoted. A core change, the owner's.
-- **2.8 Farmhand-only agents.** ACP has no switch for an agent's own tools; each harness has its
-  own, and the agent enforces it. Spike run 3 (OpenCode, `edit`, `bash` and `webfetch` set to
-  `deny`): the write tools were gone, the agent searched its tool index for a way to write
-  ("write file", "shell command execute", "edit", then every tool), then started a subagent to
-  write the file; the turn ended before the subagent did and no file was written. Proposed:
-  lockdown recipes per harness shipped as data (OpenCode's `permission`, verified; Claude's
-  disallowed tools, goose without its developer extension, Codex's read-only sandbox,
-  unverified); the agent's `cwd` an empty folder of its own, not the project, so a leaky
-  lockdown finds nothing; a profile flag *own tools: locked / open*, open counting as `edit`
-  (2.3); an OS sandbox (bubblewrap, `sandbox-exec`) as real enforcement in a later slice.
+- **2.12 The project as starting folder:** the studio's workspace root (portable across machines)
+  or any path the admin chooses.
+
+**Later ideas:**
+
+- **Prompt-injection screening** in the Farmhand host, the one place that sees every tool result
+  the agent reads from Haywire, with a local classifier (Llama Prompt Guard 2,
+  [protectai/deberta-v3-base-prompt-injection-v2](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2),
+  [Sentinel](https://arxiv.org/abs/2506.05446),
+  [NeuralTrust prompt-guard-oss-small](https://huggingface.co/NeuralTrust/prompt-guard-oss-small)) or
+  a hosted one ([Jev](https://developers.cloudflare.com/ai/models/typesafe/jev/), closed, text sent
+  to TypeSafe). Probabilistic, so a layer that lowers the risk, never a boundary; a core change.
+  It cannot see what the agent reads with its own tools.
 
 ## Proposed issue
 
