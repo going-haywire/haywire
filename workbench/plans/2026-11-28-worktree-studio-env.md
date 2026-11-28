@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Branch: `fix/worktree-studio-env` · Issue: [#299](https://github.com/going-haywire/haywire/issues/299) (and its comment)
 
-| Status | needs a decision |
+| Status | decided 2026-11-28 (1a–5a); built; checked live by the agent (below) |
 |---|---|
 
 ## Reproduced (this machine, 2026-11-28)
@@ -28,7 +28,7 @@ folder that is gone: everything that runs them later fails.
 Prototype (not committed, umbrella untouched): `<worktree>/.haywire/studio-env`.
 
 1. `UV_PROJECT_ENVIRONMENT=<env> uv sync --project <umbrella> --frozen`
-2. `uv pip install --python <env>/bin/python --no-deps -e packages/* -e barn/*`
+2. `uv pip install --python <env>/bin/python -e packages/* -e barn/*` (built without `--no-deps`: it resolves in 2.2 s and still installs a dependency a worktree added, as `--with-editable` did)
 3. `exec <env>/bin/haywire "$@"`
 
 Result: `haywire_studio` imports from the worktree; the env's scripts' shebangs name
@@ -84,3 +84,14 @@ starts), an `.insights/` entry only if 1 b or c, and the live check (start a wor
 interpreter still on disk, a dry-run marketplace install runs `sys.executable`).
 
 Recommended: 1 a · 2 a · 3 a · 4 a · 5 a
+
+## Checked (2026-11-28)
+
+- New `bin/haywire-studio`, from a scratch umbrella linking this machine's repositories:
+  `studio start` up in 15 s (was 60 s); the studio's `cmdline` and `VIRTUAL_ENV` name
+  `<worktree>/.haywire/studio-env`, the sidecar records its `bin/python`, which exists after
+  start and runs `-m haywire_studio farmhand bridge --help`; the marketplace dry run of
+  `haybale-protokol-osc==0.0.4` (`uv pip … --python <sys.prefix>`) answered.
+- The current umbrella script: `studio.py start` now prints "the studio runs from an
+  environment that no longer exists (~/.cache/uv/builds-v0/.tmpELfsGl)" and exits 1;
+  `haywire studio status` says the same.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import psutil
@@ -12,6 +13,7 @@ import pytest
 from haywire_studio.farmhand.identity import (
     IDENTITY_FILENAME,
     identity_status,
+    missing_interpreter,
     read_identity,
     write_identity,
 )
@@ -32,6 +34,7 @@ def test_write_creates_sidecar_with_expected_fields(tmp_path):
     assert ident["url"] == "http://127.0.0.1:8124"
     assert ident["role"] == "haywire-studio"
     assert isinstance(ident["started_at"], float)
+    assert ident["executable"] == sys.executable
 
 
 def test_write_makes_the_haywire_folder_ignore_itself(tmp_path):
@@ -88,3 +91,13 @@ def test_identity_records_auth_required(tmp_path):
 
 def test_identity_defaults_auth_required_false(tmp_path):
     assert write_identity(tmp_path, 8124)["auth_required"] is False
+
+
+def test_missing_interpreter_names_a_recorded_interpreter_that_is_gone(tmp_path):
+    gone = str(tmp_path / ".tmpX" / "bin" / "python")
+    assert missing_interpreter({"executable": gone}) == gone
+
+
+def test_missing_interpreter_passes_a_present_or_unrecorded_interpreter():
+    assert missing_interpreter({"executable": sys.executable}) is None
+    assert missing_interpreter({}) is None

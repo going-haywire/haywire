@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import socket
+import sys
 from pathlib import Path
 
 import psutil
@@ -52,6 +53,8 @@ def write_identity(workspace_root: Path | str, port: int, *, auth_required: bool
         "role": "haywire-studio",
         "url": f"http://127.0.0.1:{port}",
         "auth_required": auth_required,
+        # The interpreter that runs the studio, so a later check sees an environment deleted under it.
+        "executable": sys.executable,
     }
     (haywire_dir / IDENTITY_FILENAME).write_text(json.dumps(ident, indent=2), encoding="utf-8")
     return ident
@@ -66,6 +69,19 @@ def read_identity(workspace_root: Path | str) -> dict | None:
         return json.loads(sidecar.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return None
+
+
+def missing_interpreter(ident: dict) -> str | None:
+    """Return the identity's recorded interpreter when it no longer exists, else ``None``.
+
+    A studio started from a temporary environment (``uv run --with-editable``) keeps
+    running after that environment is deleted, but whatever later runs its
+    ``sys.executable`` fails. A sidecar without the key (an older studio) passes.
+    """
+    executable = ident.get("executable")
+    if isinstance(executable, str) and executable and not Path(executable).exists():
+        return executable
+    return None
 
 
 def _pid_alive(pid: int) -> bool:

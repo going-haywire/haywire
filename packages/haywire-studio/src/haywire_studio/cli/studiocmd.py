@@ -29,7 +29,7 @@ import psutil
 
 from haywire.core.storage import ensure_haywire_dir
 from haywire_studio.farmhand.bridge import find_project_root
-from haywire_studio.farmhand.identity import identity_status, read_identity
+from haywire_studio.farmhand.identity import identity_status, missing_interpreter, read_identity
 
 DEFAULT_PORT = 8124
 HOST = "127.0.0.1"
@@ -302,6 +302,10 @@ def _status(args: argparse.Namespace) -> int:
             "started by 'haywire studio start'" if _started_pid(project) == state.pid else "started by hand"
         )
         print(f"Studio: running, pid {state.pid}, {started}: http://{HOST}:{port}")
+        ident = read_identity(project)
+        gone = missing_interpreter(ident) if ident is not None else None
+        if gone is not None:
+            print(f"Studio: it runs from an environment that no longer exists ({Path(gone).parent.parent})")
     else:
         print(f"Studio: the port is held by {_describe(state)}; 'haywire studio start' picks another one")
     return 0
