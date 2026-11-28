@@ -34,7 +34,7 @@ on 2026-11-28.
   endpoint). The first slice needs no agent loop of Haywire's own. Writing one is a later,
   optional slice.
 - **Shape:** an ordinary haybale with an ASIDE-slot *Chat* editor, a `ChatState` (AppState)
-  that owns the agent subprocesses, and `LibrarySettings` for agent definitions. It reuses the
+  that owns the agent subprocesses, and agent profiles made by an admin in an Agents editor (design round 2). It reuses the
   Questionnaire's pattern: an editor in the ASIDE slot, an AppState that persists to
   `library_storage_dir`, and cross-session broadcast.
 - **Home:** an org repository, `going-haywire/haybale-agents`. The protocol SDK, agent binaries
@@ -321,8 +321,8 @@ sends a prompt from a graph is a separate, later idea (decision 8).
 | Agent processes and sessions | `ChatState(AppState)`: owns the ACP connections, spawned with `asyncio.create_subprocess_exec` (as `library_manager.py` and `publishing/git.py` already do); `on_disable` kills them | `QuestionnaireState` (AppState, storage, broadcast) |
 | Streaming into every open tab | session signals published by the state, `@redraw_on` in the editor | signal bus ([editor canon](../../docs/components/editors/editor-canon.md)) |
 | History | JSON lines under `library_storage_dir(__name__) / "sessions"`; plus the agent's own `session/load` and `resume` where advertised | `QuestionnaireState` storage |
-| Agent definitions (command, args, env names, model) | `AgentSettings(LibrarySettings)`, user scope | `LibrarySettings` |
-| Who the agent acts as | the agent principal in the roster; its tier caps the tools | ADR 0027, `FARMHAND_PRINCIPAL` (ADR 0093) |
+| Agent definitions (command, args, env names, model) | profiles in a per-user file under `library_storage_dir`, edited in an admin Agents editor (round 2, 2.1: not `LibrarySettings`, which a workspace can override) | Volumes editor (admin) |
+| Who the agent acts as | the agent principal its profile names (round 2, 2.2); its tier caps the tools | ADR 0027, `FARMHAND_PRINCIPAL` (ADR 0093) |
 | Approval prompts | an inline card in the chat; the user picks one of the agent's options | Questionnaire answers (structured user input) |
 | Reaching the studio | the Farmhand bridge as a stdio MCP server in `session/new` | `.mcp.json`'s command, unchanged (§0) |
 | Errors | `FarmhandError`-style codes in the state's events | Farmhand canon |
