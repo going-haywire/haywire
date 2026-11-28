@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Branch: `fix/audio-linux-devices` · Issues: [#288](https://github.com/going-haywire/haywire/issues/288) (main), [#279](https://github.com/going-haywire/haywire/issues/279), [#234](https://github.com/going-haywire/haywire/issues/234); context [#232](https://github.com/going-haywire/haywire/issues/232).
 
-| Status | decided 2026-11-28 (1a–8a, 9b, 10a, 11a, 12a, 13a–17a); built: JACK sound system on Linux; live check round 1: 5 of 6 passed (hot-plug failed); round 4 pending |
+| Status | decided 2026-11-28 (1a–8a, 9b, 10a, 11a, 12a, 13a–17a); built; live-checked: round 4b 5 passed, replug blocked by PipeWire's silent headset (#297) — [PR #298, *Live check*](https://github.com/going-haywire/haywire/pull/298) |
 |---|---|
 
 ## Findings (measured on this machine, 2026-11-28)
