@@ -196,7 +196,7 @@ def test_the_class_name_follows_the_label_until_edited(env):
     assert flow.fields.class_name == "Smear"
 
 
-@pytest.mark.parametrize("class_name", ["", "1Bad", "DevNode"])
+@pytest.mark.parametrize("class_name", ["", "1Bad"])
 def test_an_unusable_class_name_is_refused_live(env, class_name):
     flow = _flow(env, source_cls=env["single"])
     flow.set_class_name(class_name)

@@ -58,9 +58,6 @@ _OWNED_KEYWORDS = ("label", "description", "menu", "search_tags")
 #: ``@node`` keywords a clone never inherits from its source.
 _DROPPED_KEYWORDS = ("registry_id", "template", "hidden", "deprecation_warning")
 
-#: Filename fragments the folder scan skips (see ``FolderScanMixin.folder_scan_for_pyfiles``).
-_DEV_FRAGMENTS = ("dev_", "_dev")
-
 _FALLBACK_CLASS_NAME = "MyNode"
 
 CopyMode = Literal["whole", "extract"]
@@ -144,11 +141,6 @@ def class_name_refusal(class_name: str) -> str | None:
     if not class_name.isidentifier() or keyword.iskeyword(class_name) or not class_name.isascii():
         return (
             "A class name must be a Python identifier: letters, digits and '_', not starting with a digit."
-        )
-    if any(fragment in module_stem(class_name) for fragment in _DEV_FRAGMENTS):
-        return (
-            f"'{module_stem(class_name)}.py' would not register: files whose name contains "
-            f"'dev_' or '_dev' are skipped by the library scan."
         )
     return None
 

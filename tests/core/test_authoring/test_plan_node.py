@@ -69,10 +69,8 @@ def test_an_invalid_class_name_is_refused(name):
 
 
 @pytest.mark.parametrize("name", ["DevTools", "BlurDev", "MyDevice"])
-def test_a_class_name_whose_file_the_scan_skips_is_refused(name):
-    refusal = class_name_refusal(name)
-    assert refusal is not None
-    assert "would not register" in refusal
+def test_a_class_name_with_dev_in_its_file_name_is_accepted(name):
+    assert class_name_refusal(name) is None
 
 
 def test_default_fields_come_from_the_resolved_identity(src_modules):
@@ -235,7 +233,7 @@ def test_an_existing_file_is_refused(src_modules, target, libraries):
     assert "already exists" in plan.refusal
 
 
-@pytest.mark.parametrize("class_name", ["", "1Bad", "DevNode"])
+@pytest.mark.parametrize("class_name", ["", "1Bad"])
 def test_an_unusable_class_name_is_refused(src_modules, target, libraries, class_name):
     single, _multi = src_modules
     plan = plan_node(single.SingleNode, _fields(class_name=class_name), target, libraries)
