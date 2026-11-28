@@ -368,44 +368,62 @@ which are now one command and one script.
 
 ## Recommended architecture
 
+Updated after design round 2 (below); the round's numbers are cited in brackets.
+
 ```text
-studio process (haybale-agents)                         agent process (any ACP agent)
-┌──────────────────────────────────┐   ACP v1, stdio   ┌──────────────────────────┐
-│ ChatEditor (ASIDE)  ⇄ ChatState  │ ───────────────►  │ goose / OpenCode / Claude │
-│   stream, approval cards  (App-  │ ◄─── updates,     │ (adapter) / Codex / …     │
-│   cancel, history         State) │     permission    │  own model: cloud or      │
-│ AgentSettings (agent commands)   │                   │  Ollama / llama-server    │
-└──────────────┬───────────────────┘                   └────────────┬─────────────┘
-               │ /mcp (gate, roster token)                          │ spawns (mcpServers)
-               ▼                                                    ▼
-        FarmhandHost ◄──────────── HTTP ───────────── haywire farmhand bridge (stdio)
-        tools filtered by the chat principal's tier      sends that principal's token
+studio process (haybale-agents)                          agent process (any ACP agent)
+┌───────────────────────────────────────┐  ACP v1, stdio ┌───────────────────────────┐
+│ ChatEditor (ASIDE) ⇄ ChatState        │ ─────────────► │ goose / OpenCode / Claude  │
+│   stream, approval cards,  (AppState) │ ◄── updates,   │ (adapter) / Codex / …      │
+│   cancel, shared history              │    permission  │ own model: cloud, or       │
+│ AgentsEditor (admin) → profiles file  │                │ Ollama / llama-server      │
+│   agent profiles · LLM endpoints      │                │ starts in a volume [2.12]  │
+│ LLM node ──► LLM endpoint (HTTP)      │                └─────────────┬─────────────┘
+└───────────────┬───────────────────────┘                              │ spawns (mcpServers:
+                │ /mcp (gate, roster token)                            │  the bridge only)
+                ▼                                                      ▼
+         FarmhandHost ◄─────────────── HTTP ─────────────── haywire farmhand bridge (stdio)
+         tools filtered by the profile's principal [2.2]    FARMHAND_PRINCIPAL from the profile
 ```
 
 - **One protocol: ACP v1 through `agent-client-protocol`**, with v2 later behind the same state.
   The client advertises no `fs` or `terminal` capabilities (v2 drops them, and agents ignore
-  them anyway, §0). The studio's tools reach the agent only through the bridge.
-- **Agents are configured, not coded.** An agent is a command line plus env names. Optionally
-  it comes from the ACP registry, pinned with its sha256. No per-agent code (T3's "strict ACP"
-  rule).
+  them anyway, §0). The studio hands the agent the Farmhand bridge and nothing else [2.9].
+- **Profiles, made by an admin** [2.1]: in the Agents editor, stored in a per-user file under
+  `library_storage_dir`. An *agent profile* is the harness command, the names of the
+  environment variables it passes, its agent principal [2.2], its starting volume [2.12], and
+  whether its own tools are locked or sandboxed [2.11]. An *LLM endpoint* is an
+  OpenAI-compatible base URL, a model name and the name of the variable holding the key
+  [2.5]. No per-agent code (T3's "strict ACP" rule).
+- **Who sees an agent** [2.3, 2.7]: a user whose tier is at least the agent's, read live from
+  the roster through a core read; an agent whose own tools are not locked counts as at least
+  `edit`. Conversations are shared by everyone who may see the agent [2.4].
 - **Local first:** the first recipe is goose or OpenCode on Ollama, with the context length set.
   The cloud agents (Claude, Codex, Gemini) work the same way with the user's own login.
-- **Security:** the principal caps the tools; approval prompts are shown, never faked; no keys
-  in settings; binaries pinned and hashed.
+- **Security:** the principal's tier is Haywire's boundary; approval prompts are shown, never
+  faked; trust and sandboxing of the machine belong to the harness [2.11]; no keys in settings;
+  binaries pinned and hashed.
 
 ## Slice plan
 
-| Slice | What | Testable by |
-|---|---|---|
-| **S1** | The library skeleton (org repository); `ChatState` spawns **one** configured agent command with the bridge as its MCP server; the ASIDE `ChatEditor` sends a prompt, streams text and tool calls, cancels; approval requests show as cards. No history, no installer | unit tests against the SDK's `echo_agent.py` (no network, no model); one live check with `opencode acp` or goose on Ollama |
-| S2 | Agent profiles in `AgentSettings` (several agents, choose per chat); per-chat principal capped by the user's tier (R3), `requires=EDIT`; refusal from a non-loopback session (R6) | tests with two fake agents; tier tests through the host's `list_tools` |
-| S3 | History on disk, `session/load` and resume where the agent supports them, several chats as tabs | tests; live check |
-| S4 | Registry install: pinned version, sha256, tools folder, shown before first run (R7) | tests with a fixture registry |
-| S5 | Local-model help: a context-budget check, recipes for Ollama and llama-server | tests on the budget arithmetic |
-| S6 | ACP v2 when it leaves preview; modes and config options in the UI | the SDK's v2 runtime |
-| later | an *Agent node* for graphs; a Haywire-maintained local ACP agent; a reduced tool set in the bridge | each its own plan |
+Updated after design round 2. **C** is a task in core (`going-haywire/haywire`), **S** a task in
+`going-haywire/haybale-agents`.
 
-S1 is small: one state, one editor, one setting, tests against a scripted agent.
+| Slice | What | Needs | Testable by |
+|---|---|---|---|
+| **S0** | The org repository: `haywire init haybale-agents --dev --distname haybale-agents --org-files`, then the owner's steps ①–③ of [new-org-library](../../docs/collaboration/new-org-library.md) (repository, settings, PyPI) | the owner | its first CI run |
+| **C1** | A read-only `agent_principals()` in the Workbench API (names and tiers, never tokens or hashes), amending ADR 0027 [2.7] | — | core tests; runs beside S0 and S1 |
+| **S1** | `ChatState` (AppState) starts the one agent profile in the profiles file (written by hand for now): `FARMHAND_PRINCIPAL` from the profile, the bridge as its only MCP server, the library's own volume as starting folder. The ASIDE `ChatEditor` sends a prompt, streams text and tool calls, cancels; approval requests show as cards. The chat is `requires=ADMIN` until S2 brings the visibility rule. No history, no installer | S0 | unit tests against the SDK's `echo_agent.py` (no network, no model); a live check with `opencode acp` or goose on Ollama |
+| S2 | The **Agents editor** (`requires=ADMIN`): agent profiles made and edited, the principal picker, the volume picker, the *own tools locked / sandboxed* flag. The chat shows the agents a user may see [2.3]; a chat from a non-loopback session needs `admin` (R6) | C1 released, S1 | tests with two scripted agents and principals of different tiers |
+| S3 | Shared conversations [2.4]: history on disk under `library_storage_dir`, `session/load` or resume where the agent supports it, several chats as tabs, *Delete history* | S2 | tests; a live check |
+| S4 | **LLM endpoints** [2.5]: the second kind of profile in the Agents editor, and an LLM node (a prompt in, text out) naming an endpoint by profile name; a missing endpoint is a node error | S2 | tests against a fake OpenAI-compatible server |
+| S5 | The ACP backend for the LLM node [2.6]: an agent profile started with no MCP servers and its own tools locked, so a Claude or Codex subscription serves a node | S4 | tests against a scripted agent |
+| S6 | Registry install: pinned version, sha256, a tools folder, shown before the first run (R7) | S2 | tests with a fixture registry |
+| S7 | Recipes: per-harness lockdown (OpenCode's `permission`, Claude's disallowed tools, goose's extensions, Codex's sandbox) and local models (Ollama, llama-server, the context-budget check) | S2 | tests on the budget arithmetic; each recipe checked once live |
+| S8 | ACP v2 when it leaves preview; config options (mode, model) in the chat | the SDK's v2 runtime | tests |
+| later | a Haywire-maintained local ACP agent; prompt-injection screening in the Farmhand host (a core change) | — | each its own plan |
+
+S1 is small: one state, one editor, one hand-written profile, tests against a scripted agent.
 
 ## Needs a decision
 
