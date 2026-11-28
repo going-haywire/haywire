@@ -1,6 +1,6 @@
 # haybale-agents: research before design
 
-Branch `docs/haybale-agents-research`, 2026-11-28. No issue yet (proposed text at the end).
+Branch `docs/haybale-agents-research`, 2026-11-28. Issue: [#292](https://github.com/going-haywire/haywire/issues/292).
 
 **Goal.** A new library, *haybale-agents* (working name), that runs an agent chat inside the
 studio. The agent reaches Haywire through MCP (the Farmhand bridge), and the library connects
@@ -425,57 +425,19 @@ Updated after design round 2. **C** is a task in core (`going-haywire/haywire`),
 
 S1 is small: one state, one editor, one hand-written profile, tests against a scripted agent.
 
-## Needs a decision
-
-1. **The library's name.**
-   a. `haybale-agents`. b. `haybale-chat`. c. `haybale-acp`.
-   Recommended **a**: it names what the user gets (agents), not the wire protocol (c), and
-   leaves room for an agent node (b is too narrow).
-2. **Its home.**
-   a. Its own repository `going-haywire/haybale-agents`. b. `barn/haybale-agents` in the
-   monorepo.
-   Recommended **a**: optional, fast-moving dependency and external binaries, and the Author
-   API suffices (§6).
-3. **The protocol.**
-   a. ACP only (v1 now, v2 later). b. ACP plus Haywire's own loop on an OpenAI-compatible
-   endpoint from the start. c. Vendor SDKs (Claude Agent SDK, Codex app-server) like T3.
-   Recommended **a**: one protocol reaches ~50 agents, local ones included through goose,
-   OpenCode and fast-agent; an own loop can come later as an ACP agent without changing the
-   client.
-4. **Where the chat lives.**
-   a. An editor in the ASIDE slot. b. An EDIT-slot tab. c. A node.
-   Recommended **a**: beside the canvas, the Questionnaire's proven place; a node comes later
-   for prompts from graphs.
-5. **The chat agent's principal.**
-   a. A separate agent principal per chat, capped at the starting user's tier, default `view`
-   for new profiles. b. The existing `farmhand` principal.
-   Recommended **a**: it closes the escalation (R3) with the existing `FARMHAND_PRINCIPAL`
-   mechanism; it is a use of the roster, not a change to the security model. Confirm that it
-   is not a change you reserve.
-6. **Changes to the bridge or core** (reserved for you).
-   a. None for S1–S5; revisit a reduced tool set and a per-session principal binding only if
-   S2 shows a need. b. Plan a bridge change now (tool filtering per profile).
-   Recommended **a**: the spike shows the bridge works unchanged.
-7. **New dependency** `agent-client-protocol` (Apache-2.0, pydantic only) in the library, not in
-   core.
-   a. Yes, pinned. b. Write the JSON-RPC client ourselves.
-   Recommended **a**: it is 1.x, maintained by the protocol's own organisation, and small.
-8. **An Agent node** (a prompt sent from a graph).
-   a. Out of scope now, a later plan. b. In S1.
-   Recommended **a**: a chat proves the plumbing first.
-9. **File the issue** below in `going-haywire/haywire` now (it moves to the new repository once
-   that exists).
-   a. Yes. b. Wait for the repository.
-   Recommended **a**.
-
-Recommended: 1 a · 2 a · 3 a · 4 a · 5 a · 6 a · 7 a · 8 a · 9 a
-
 ## Decisions, round 1 (2026-11-28)
 
-1 a `haybale-agents` · 2 a its own org repository · 3 a ACP only · 4 a an ASIDE editor ·
-6 a no bridge or core change for S1–S5 · 7 a `agent-client-protocol`, pinned · 9 a issue filed:
-[#292](https://github.com/going-haywire/haywire/issues/292). Questions 5 (the principal) and 8 (nodes)
-moved to round 2.
+| # | Question | Decision |
+|---|---|---|
+| 1 | The library's name | `haybale-agents` |
+| 2 | Its home | its own org repository, `going-haywire/haybale-agents` (§6) |
+| 3 | The protocol | ACP only, v1 now and v2 later (§2) |
+| 4 | Where the chat lives | an editor in the ASIDE slot (§5) |
+| 5 | The chat agent's principal | moved to design round 2 (2.2, 2.3, 2.7) |
+| 6 | Changes to the bridge or core | none to the bridge; the one core change, a read-only roster read, came out of round 2 (2.7) |
+| 7 | The dependency `agent-client-protocol` | yes, pinned, in the library only |
+| 8 | An Agent node | moved to design round 2 (2.5, 2.6) |
+| 9 | The issue | filed: [#292](https://github.com/going-haywire/haywire/issues/292) |
 
 ## Design round 2: setting agents up, principals, nodes
 
@@ -506,27 +468,3 @@ moved to round 2.
   a hosted one ([Jev](https://developers.cloudflare.com/ai/models/typesafe/jev/), closed, text sent
   to TypeSafe). Probabilistic, so a layer that lowers the risk, never a boundary; a core change.
   It cannot see what the agent reads with its own tools.
-
-## Proposed issue
-
-**Title:** feat: haybale-agents: an agent chat in the studio over ACP, local models first
-
-**Body:**
-
-> An ASIDE-slot chat in the studio that runs any Agent Client Protocol agent (goose, OpenCode,
-> Claude through `claude-agent-acp`, Codex through `codex-acp`, Gemini CLI, …) as a subprocess
-> and hands it the Farmhand bridge as its MCP server, so the agent drives the running studio
-> through the existing Farmhand tools. Local, open-source models are a first-class target,
-> through agents that support Ollama, llama-server, vLLM or LM Studio.
->
-> Research and plan: `workbench/plans/2026-11-28-haybale-agents-research.md`.
->
-> - New library `haybale-agents` in its own org repository; Author API only; dependency
->   `agent-client-protocol` (Apache-2.0).
-> - Slice 1: one configured agent, streamed text and tool calls, cancel, approval cards; tested
->   against a scripted ACP agent; a live check on a local model.
-> - Security: the agent's principal caps its tools (never above the user's tier); ACP approvals
->   are shown, never presented as a guarantee; no API keys in settings; agent binaries pinned
->   with sha256.
-> - Not in scope: changes to core or to the bridge's security model; an Agent node; an agent
->   loop of Haywire's own.
