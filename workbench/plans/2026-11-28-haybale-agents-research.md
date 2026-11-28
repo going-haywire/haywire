@@ -452,6 +452,46 @@ S1 is small: one state, one editor, one setting, tests against a scripted agent.
 
 Recommended: 1 a · 2 a · 3 a · 4 a · 5 a · 6 a · 7 a · 8 a · 9 a
 
+## Decisions, round 1 (2026-11-28)
+
+1 a `haybale-agents` · 2 a its own org repository · 3 a ACP only · 4 a an ASIDE editor ·
+6 a no bridge or core change for S1–S5 · 7 a `agent-client-protocol`, pinned · 9 a issue filed:
+[#292](https://github.com/going-haywire/haywire/issues/292). Questions 5 (the principal) and 8 (nodes)
+moved to round 2.
+
+## Design round 2: setting agents up, principals, nodes
+
+**Decided (2026-11-28):**
+
+| # | Decision |
+|---|---|
+| 2.1 | Agents are app-level **profiles**, made and managed in an **Agents editor** with `requires=ADMIN` (precedent: the Volumes editor). They are stored in a per-user file under `library_storage_dir`, never in `LibrarySettings`, which a workspace's `settings.toml` can override: a cloned project must not be able to set a command line the studio runs. |
+| 2.2 | **One static agent principal per agent profile**, a roster entry (`haywire user add <name> --agent --tier <t>`). The library sets `FARMHAND_PRINCIPAL` in the environment of the agent process it starts, and the bridge sends that principal's token: the existing mechanism, unchanged. `farmhand` stays the terminal harnesses' principal. |
+| 2.3 | **Visibility:** an agent appears to a user when its tier is equal to or below the user's tier, the shape of `requires=` (a denied surface vanishes, ADR 0027). A profile whose agent keeps its own shell or file tools counts as at least `edit`: a shell holds the machine authority a Python node does. |
+| 2.4 | **Conversations are shared** by everyone who may see the agent, as graphs and the Questionnaire are. |
+| 2.5 | **Nodes use LLM endpoints** (the term, chosen because the glossary's "model" belongs to haybale-models): an OpenAI-compatible base URL, a model name and the name of the environment variable holding the key; a second kind of profile in the Agents editor. No tools, no MCP, no studio. A graph names an endpoint by profile name, resolved per machine; a missing one is a node error, never a fallback. The tier rule cannot protect nodes (a node runs whoever watches, ADR 0027), which is acceptable only because an endpoint cannot touch the studio. |
+| 2.6 | **Subscriptions (Claude, Codex) from nodes are a requirement**, met later by a second backend: an ACP agent profile started with no MCP servers and its own tools off. Endpoints come first; the node-facing interface stays open for that backend. |
+
+**Open:**
+
+- **2.7 Reading the roster from the library.** The visibility rule needs the agent principal's
+  tier, and the roster is not in the Author API. A read-only `agent_principals()` returning
+  names and tiers, never tokens or hashes, would be called in-process by the Agents editor
+  (its principal picker), by the chat at every redraw (the tier comparison, so a demotion takes
+  effect at the next redraw), and before starting an agent (an unknown principal fails in the
+  studio, not in the bridge). Without it the tier is typed into the profile: a second copy that
+  drifts when the principal is demoted. A core change, the owner's.
+- **2.8 Farmhand-only agents.** ACP has no switch for an agent's own tools; each harness has its
+  own, and the agent enforces it. Spike run 3 (OpenCode, `edit`, `bash` and `webfetch` set to
+  `deny`): the write tools were gone, the agent searched its tool index for a way to write
+  ("write file", "shell command execute", "edit", then every tool), then started a subagent to
+  write the file; the turn ended before the subagent did and no file was written. Proposed:
+  lockdown recipes per harness shipped as data (OpenCode's `permission`, verified; Claude's
+  disallowed tools, goose without its developer extension, Codex's read-only sandbox,
+  unverified); the agent's `cwd` an empty folder of its own, not the project, so a leaky
+  lockdown finds nothing; a profile flag *own tools: locked / open*, open counting as `edit`
+  (2.3); an OS sandbox (bubblewrap, `sandbox-exec`) as real enforcement in a later slice.
+
 ## Proposed issue
 
 **Title:** feat: haybale-agents: an agent chat in the studio over ACP, local models first
