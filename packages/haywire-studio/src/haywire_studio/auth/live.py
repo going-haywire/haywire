@@ -1,8 +1,8 @@
-"""Live document reads behind core's resolver hook (ADR 0027, ADR 0028).
+"""Live document reads behind core's access provider (ADR 0027, ADR 0028).
 
 The cookie carries identity; it never carries authority. So every
-``ctx.can_edit()`` and every gate check asks the roster *now* rather than
-trusting a tier stamped at login. That is what makes "remove a principal" an
+``ctx.can_edit()``, every gate check and every ``agent_principals()`` call asks
+the roster *now*, never a tier stamped at login. That is what makes "remove a principal" an
 actual revocation instead of a request — but it would be wasteful to re-parse
 JSON on every call, so reads are cached against the file's mtime.
 
@@ -15,10 +15,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from haywire.core.access import AccessTier, set_access_resolver
+from haywire.core.access import AccessTier, AgentPrincipal, set_access_provider
 from haywire_studio.security.document import load_document, security_path
 from haywire_studio.security.errors import SecurityError
-from haywire_studio.security.roster import Roster
+from haywire_studio.security.roster import Principal, Roster
 
 logger = logging.getLogger(__name__)
 
@@ -74,22 +74,64 @@ class RosterCache:
         return (info.st_mtime, info.st_size)
 
 
-def install_resolver(cache: RosterCache) -> None:
-    """Point core's ``resolve_tier`` at ``cache``.
+def workspace_allows(agent: Principal, workspace_root: str) -> bool:
+    """Whether ``agent`` may authenticate in the studio serving ``workspace_root``.
 
-    When the roster is disabled every principal resolves to ADMIN, which is what
-    keeps an auth-off install behaving exactly as it did before. When enabled, an
-    unknown principal resolves to VIEW rather than raising, so a stale cookie
-    degrades to the least privilege instead of erroring inside a render.
+    An agent with no ``workspace`` works anywhere; a scoped one only in its own
+    workspace. ``workspace_root`` is the resolved path of this studio's
+    workspace, or ``""`` when it has none, which admits only unscoped agents.
+    """
+    if not agent.workspace or not workspace_root:
+        return not agent.workspace
+    return str(Path(agent.workspace).resolve()) == workspace_root
+
+
+class RosterAccessProvider:
+    """Core's :class:`~haywire.core.access.AccessProvider`, answered from a :class:`RosterCache`.
+
+    When the roster is disabled every principal resolves to ADMIN and the agent
+    list is ``None``, which is what keeps an auth-off install behaving exactly
+    as it did before. When enabled, an unknown principal resolves to VIEW, so a
+    stale cookie degrades to the least privilege instead of erroring inside a
+    render, and the agent list holds the agents that can authenticate here.
+
+    Example::
+
+        provider = RosterAccessProvider(RosterCache(path), workspace_root="/work/show")
+        provider.tier("alice")       # AccessTier.EDIT, read from the roster now
+        provider.agent_principals()  # [AgentPrincipal("builder", AccessTier.EDIT)]
     """
 
-    def _resolve(name: str | None) -> AccessTier:
-        roster = cache.roster()
+    def __init__(self, cache: RosterCache, *, workspace_root: str = "") -> None:
+        self._cache = cache
+        self._workspace_root = str(Path(workspace_root).resolve()) if workspace_root else ""
+
+    def tier(self, principal: str | None) -> AccessTier:
+        """The tier ``principal`` holds in the roster now."""
+        roster = self._cache.roster()
         if not roster.enabled:
             return AccessTier.ADMIN
-        if name is None:
+        if principal is None:
             return AccessTier.VIEW
-        principal = roster.find(name)
-        return principal.tier if principal is not None else AccessTier.VIEW
+        entry = roster.find(principal)
+        return entry.tier if entry is not None else AccessTier.VIEW
 
-    set_access_resolver(_resolve)
+    def agent_principals(self) -> list[AgentPrincipal] | None:
+        """The roster's agents that may authenticate in this workspace, or ``None`` with auth off."""
+        roster = self._cache.roster()
+        if not roster.enabled:
+            return None
+        return [
+            AgentPrincipal(name=p.name, tier=p.tier)
+            for p in roster.principals
+            if p.is_agent and workspace_allows(p, self._workspace_root)
+        ]
+
+
+def install_access_provider(cache: RosterCache, *, workspace_root: str = "") -> None:
+    """Point core's ``resolve_tier`` and ``agent_principals`` at ``cache``.
+
+    ``workspace_root`` is this studio's workspace: an agent scoped to another
+    one cannot authenticate here, so it is left out of ``agent_principals()``.
+    """
+    set_access_provider(RosterAccessProvider(cache, workspace_root=workspace_root))

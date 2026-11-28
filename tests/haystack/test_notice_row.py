@@ -18,10 +18,11 @@ from haybale_haystack.editors import haystack_editor as haystack_editor_module
 from haybale_haystack.editors.haystack_editor import HaystackEditor
 from haybale_haystack.graph_entry import EntryKind
 from haybale_haystack.states.haystack_state import HaystackState
-from haywire.core.access import AccessTier, access_resolver, set_access_resolver
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.session.context import SessionContext
 from haywire.core.undo.no_op_history_manager import NoOpHistoryManager
 from haywire.ui.editor.wrapper import EditorWrapper
+from tests.access_stubs import TierStub
 
 pytestmark = pytest.mark.unit
 
@@ -40,9 +41,9 @@ class _Container:
 
 @pytest.fixture(autouse=True)
 def _restore_resolver():
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 def _noop_page() -> None:
@@ -54,7 +55,7 @@ def setup(monkeypatch):
     from nicegui import core
 
     monkeypatch.setattr(core, "loop", None)  # no signal emission needed
-    set_access_resolver(lambda name: AccessTier.ADMIN)
+    set_access_provider(TierStub(lambda name: AccessTier.ADMIN))
     gas = GraphAppState()
     gas.register(cast(Any, _Container("id")))
     entry = SimpleNamespace(
@@ -120,7 +121,7 @@ def test_no_icon_without_notices(setup):
 def test_action_hidden_below_requires(setup):
     editor, context, gas = setup
     gas.post_notice("id", GraphNotice("t:a", "x", "Show", lambda c: None, AccessTier.ADMIN))
-    set_access_resolver(lambda name: AccessTier.VIEW)
+    set_access_provider(TierStub(lambda name: AccessTier.VIEW))
     elements = _render(editor, context)
     assert _marked(elements, "graph-notice-action") == []
     assert any(isinstance(el, ui.label) and el.text == "x" for el in elements)

@@ -28,6 +28,7 @@ from haywire.core.signals import (
     Undo,
 )
 from haywire.core.undo.origin import StepOrigin
+from tests.access_stubs import TierStub
 
 pytestmark = pytest.mark.unit
 
@@ -119,10 +120,10 @@ def test_commands_no_op_before_the_first_draw():
 
 
 def _real_context(tier: Any) -> Any:
-    from haywire.core.access import set_access_resolver
+    from haywire.core.access import set_access_provider
     from haywire.core.session.context import SessionContext
 
-    set_access_resolver(lambda name: tier)
+    set_access_provider(TierStub(lambda name: tier))
     ctx = SessionContext(session_id="s1", app=MagicMock())
     ctx.principal = "someone"
     return ctx
@@ -130,11 +131,11 @@ def _real_context(tier: Any) -> Any:
 
 @pytest.fixture(autouse=True)
 def _restore_resolver():
-    from haywire.core.access import access_resolver, set_access_resolver
+    from haywire.core.access import access_provider, set_access_provider
 
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 def _route_for(editor: GraphEditor, ctx: Any) -> None:

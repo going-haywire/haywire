@@ -7,9 +7,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haywire.core.access import AccessTier, presence, set_access_resolver
+from haywire.core.access import AccessTier, presence, set_access_provider
 from haywire.core.access.presence import agents_seen, collect_presence
-from haywire_studio.auth.live import RosterCache, install_resolver
+from haywire_studio.auth.live import RosterCache, install_access_provider
 from haywire_studio.auth.operations import add_agent, add_user, enable_auth
 
 STRONG = "Correct-Horse9"
@@ -20,9 +20,9 @@ def path(tmp_path):
     target = tmp_path / "auth.json"
     add_user("alice", STRONG, AccessTier.ADMIN, path=target)
     enable_auth("alice", STRONG, path=target)
-    install_resolver(RosterCache(target))
+    install_access_provider(RosterCache(target))
     yield target
-    set_access_resolver(None)
+    set_access_provider(None)
 
 
 @pytest.fixture(autouse=True)

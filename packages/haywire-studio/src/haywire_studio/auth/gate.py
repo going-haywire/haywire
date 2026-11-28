@@ -33,7 +33,7 @@ from pathlib import Path
 
 from haywire.core.access.presence import record_agent_seen
 from haywire_studio.auth.cookies import COOKIE_NAME, verify_session
-from haywire_studio.auth.live import RosterCache
+from haywire_studio.auth.live import RosterCache, workspace_allows
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ class AuthGateMiddleware:
         token = self._bearer_token(scope)
         if token:
             agent = roster.find_by_token(token)
-            if agent is not None and self._workspace_allows(agent):
+            if agent is not None and workspace_allows(agent, self._workspace_root):
                 return agent.name
             logger.warning("Rejecting unknown or out-of-scope bearer token from %s", scope.get("client"))
 
@@ -118,12 +118,6 @@ class AuthGateMiddleware:
             logger.warning("Rejecting cookie for unknown principal %r", name)
             return None
         return name
-
-    def _workspace_allows(self, agent) -> bool:
-        """An agent with no ``workspace`` works anywhere; a scoped one only at home."""
-        if not agent.workspace or not self._workspace_root:
-            return not agent.workspace
-        return str(Path(agent.workspace).resolve()) == self._workspace_root
 
     @staticmethod
     def _header(scope, name: bytes) -> str:

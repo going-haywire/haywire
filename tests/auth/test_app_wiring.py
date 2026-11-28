@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from haywire.core.access import AccessTier, access_resolver, set_access_resolver
+from haywire.core.access import (
+    AccessTier,
+    access_provider,
+    agent_principals,
+    resolve_tier,
+    set_access_provider,
+)
 from haywire_studio.auth.operations import add_user, enable_auth
 from haywire_studio.security.document import SecurityDocument, save_document
 from haywire_studio.security.roster import Roster
@@ -18,15 +24,15 @@ STRONG = "Correct-Horse9"
 
 
 @pytest.fixture(autouse=True)
-def _restore_resolver():
-    """``_install_auth`` calls ``install_resolver``, which sets the module-level
-    global resolver — same leak this pattern guards against in
-    tests/auth/test_live.py, tests/core/test_access/test_resolver.py, and
+def _restore_provider():
+    """``_install_auth`` calls ``install_access_provider``, which sets the module-level
+    global access provider — same leak this pattern guards against in
+    tests/auth/test_live.py, tests/core/test_access/test_provider.py, and
     tests/core/test_session/test_context_access.py.
     """
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 @pytest.fixture
@@ -122,9 +128,13 @@ def test_disabled_document_installs_nothing_and_returns_false(tmp_path, monkeypa
     security_path().write_bytes(disabled.read_bytes())
     document = load_document(security_path())
 
+    set_access_provider(None)
     instance = _bare_app()
     assert instance._install_auth(document) is False
     assert not hasattr(instance, "_auth_cache")
+    # ADR 0027: auth off resolves everybody to admin and puts no roster in force.
+    assert resolve_tier("anyone") is AccessTier.ADMIN
+    assert agent_principals() is None
 
 
 def test_enabled_document_with_admin_installs_gate_and_returns_true(tmp_path, monkeypatch, enabled):
@@ -147,6 +157,7 @@ def test_enabled_document_with_admin_installs_gate_and_returns_true(tmp_path, mo
     assert hasattr(instance, "_auth_cache")
     assert installed["middleware_cls"].__name__ == "AuthGateMiddleware"
     assert installed["kwargs"]["cache"] is instance._auth_cache
+    assert agent_principals() == ()
 
 
 def test_no_admin_disables_auth_instead_of_exiting(tmp_path, monkeypatch):

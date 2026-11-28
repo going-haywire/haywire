@@ -96,7 +96,7 @@ class SessionContext(SignalSource):
         self.app_data = AppDataNamespace(app.library_state_container)
         self.data = SessionDataNamespace(app.library_state_container, session_id)
         # None means "authentication is not in play for this session" — the
-        # resolver then answers ADMIN. The studio's page handler sets this from
+        # access provider then answers ADMIN. The studio's page handler sets this from
         # the verified cookie when authentication is enabled.
         self.principal = None
 
@@ -120,7 +120,7 @@ class SessionContext(SignalSource):
     def can_access(self, required: AccessTier) -> bool:
         """Whether this session's principal currently holds at least ``required``.
 
-        Reads live authority through the resolver on every call rather than a
+        Reads live authority through the access provider on every call, not a
         tier stamped at login, so removing or demoting a principal takes effect
         on their next action with no eviction and no re-login. Use this when the
         tier arrives as data (e.g. ``editor.class_identity.requires``); use
@@ -133,7 +133,7 @@ class SessionContext(SignalSource):
 
         This is an authorization check, not an authentication one: it presumes
         identity was already established at the ASGI gate. With authentication
-        disabled (no resolver installed, the state of every existing install)
+        disabled (no access provider installed, the state of every existing install)
         this is always True, including for ``principal is None``.
         """
         return self.can_access(AccessTier.VIEW)

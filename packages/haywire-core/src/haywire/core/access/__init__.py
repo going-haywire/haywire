@@ -1,4 +1,4 @@
-"""Access vocabulary — the tier and level-mode enums and the resolver hook the studio fills in.
+"""Access vocabulary — the tier and level-mode enums and the access provider the studio installs.
 
 Core owns this because ``@panel(requires=...)`` / ``@editor(requires=...)`` /
 ``@farmhand(requires=...)`` are core decorators. Core deliberately knows nothing
@@ -9,22 +9,26 @@ See ADR 0027.
 from __future__ import annotations
 
 from haywire.core.access.level_mode import LevelMode, required_mode
-from haywire.core.access.resolver import (
-    AccessResolver,
-    access_resolver,
+from haywire.core.access.provider import (
+    AccessProvider,
+    AgentPrincipal,
+    access_provider,
+    agent_principals,
     resolve_tier,
-    set_access_resolver,
+    set_access_provider,
 )
 from haywire.core.access.tier import AccessTier, coerce_requirement, required_tier
 
 __all__ = [
-    "AccessResolver",
+    "AccessProvider",
     "AccessTier",
+    "AgentPrincipal",
     "LevelMode",
-    "access_resolver",
+    "access_provider",
+    "agent_principals",
     "coerce_requirement",
     "required_tier",
     "required_mode",
     "resolve_tier",
-    "set_access_resolver",
+    "set_access_provider",
 ]

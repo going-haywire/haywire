@@ -12,22 +12,23 @@ import pytest
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_haystack.editors import haystack_editor as haystack_editor_module
 from haybale_haystack.editors.haystack_editor import HaystackEditor
-from haywire.core.access import AccessTier, access_resolver, set_access_resolver
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.session.context import SessionContext
 from haywire.ui.editor.wrapper import EditorWrapper
+from tests.access_stubs import TierStub
 
 pytestmark = pytest.mark.unit
 
 
 @pytest.fixture(autouse=True)
 def _restore_resolver():
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 def _setup(tier: AccessTier, monkeypatch: pytest.MonkeyPatch) -> tuple[HaystackEditor, Any, Any, MagicMock]:
-    set_access_resolver(lambda name: tier)
+    set_access_provider(TierStub(lambda name: tier))
     haystack = MagicMock()
     haystack.save_graph = MagicMock(return_value=True)
     entry = SimpleNamespace(path=Path("/tmp/a.haywire"), unsaved=True, graph=object())

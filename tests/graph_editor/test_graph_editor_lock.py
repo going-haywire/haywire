@@ -11,9 +11,10 @@ import pytest
 from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haywire.core.access import AccessTier, LevelMode, access_resolver, set_access_resolver
+from haywire.core.access import AccessTier, LevelMode, access_provider, set_access_provider
 from haywire.core.session.context import SessionContext
 from haywire.core.signals import ActiveGraphMoved
+from tests.access_stubs import TierStub
 
 from .test_graph_editor_levels import _definition, _editor, _FakeDocument, _FakeGraph
 
@@ -22,13 +23,13 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture(autouse=True)
 def _restore_resolver():
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 def _session_context(tier: AccessTier) -> SessionContext:
-    set_access_resolver(lambda name: tier)
+    set_access_provider(TierStub(lambda name: tier))
     app = MagicMock()
     app.library_state_container = MagicMock()
     ctx = SessionContext(session_id="s1", app=app)

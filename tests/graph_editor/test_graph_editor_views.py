@@ -14,7 +14,7 @@ from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event
 from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
 from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor
 from haybale_graph_editor.states.edit_state import EditState
-from haywire.core.access import AccessTier, LevelMode, access_resolver, set_access_resolver
+from haywire.core.access import AccessTier, LevelMode, access_provider, set_access_provider
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.node.layout import STAGE
 from haywire.core.session.handlers import _REACT_ON_ATTR
@@ -33,6 +33,7 @@ from haywire.core.signals import (
 )
 from haywire.ui.components.graph.event_definitions import BaseGraphEvent, SelectionChangedEvent
 from haywire.ui.components.zoom.pan import Viewport
+from tests.access_stubs import TierStub
 
 from .test_graph_editor_levels import _editor, _FakeDocument, _FakeGraph
 
@@ -43,15 +44,15 @@ BINDING = "/tmp/graphs/main.haywire"
 
 @pytest.fixture(autouse=True)
 def _restore_resolver():
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 def _real_context(tier: AccessTier) -> Any:
     from haywire.core.session.context import SessionContext
 
-    set_access_resolver(lambda name: tier)
+    set_access_provider(TierStub(lambda name: tier))
     app = MagicMock()
     app.library_state_container = MagicMock()
     ctx = SessionContext(session_id="s1", app=app)

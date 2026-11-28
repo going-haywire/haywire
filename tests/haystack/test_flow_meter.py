@@ -17,7 +17,7 @@ from haybale_haystack.editors.haystack_editor import HaystackEditor
 from haybale_haystack.flow_meter import FlowMeterView, bar_signature, describe, fill_step
 from haybale_haystack.graph_entry import EntryKind
 from haybale_haystack.states.haystack_state import HaystackState
-from haywire.core.access import AccessTier, access_resolver, set_access_resolver
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.execution.flow_metrics import (
     FlowMeterSampler,
     FlowReading,
@@ -29,6 +29,7 @@ from haywire.core.execution.flow_metrics import (
 from haywire.core.session.context import SessionContext
 from haywire.core.undo.no_op_history_manager import NoOpHistoryManager
 from haywire.ui.editor.wrapper import EditorWrapper
+from tests.access_stubs import TierStub
 
 pytestmark = pytest.mark.unit
 
@@ -202,16 +203,16 @@ class _Interpreter:
 
 @pytest.fixture(autouse=True)
 def _restore_resolver():
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 def _row_editor(monkeypatch, *, executing: bool, enabled: bool = True):
     from nicegui import core
 
     monkeypatch.setattr(core, "loop", None)
-    set_access_resolver(lambda name: AccessTier.ADMIN)
+    set_access_provider(TierStub(lambda name: AccessTier.ADMIN))
     interpreter = _Interpreter()
     node = SimpleNamespace(display_label="Block Ready")
     graph = SimpleNamespace(get_node_wrapper=lambda node_id: SimpleNamespace(node=node))

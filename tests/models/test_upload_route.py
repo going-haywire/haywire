@@ -14,9 +14,10 @@ from fastapi import FastAPI
 from starlette.testclient import TestClient
 
 from haybale_models.upload_route import NAME_HEADER, mount_upload_route
-from haywire.core.access import AccessTier, access_resolver, set_access_resolver
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.farmhand.activity import get_activity_tracker
 from haywire.core.volumes import VolumeStore
+from tests.access_stubs import TierStub
 from tests.models.test_download import DATA, SHA, Env, spec, wait_until
 
 
@@ -33,10 +34,10 @@ def env(models_env: VolumeStore, tmp_path: Path) -> Iterator[Env]:
 @pytest.fixture(autouse=True)
 def _everyone_is_admin() -> Iterator[None]:
     """Start from no resolver, whatever an earlier test in this process installed."""
-    previous = access_resolver()
-    set_access_resolver(None)
+    previous = access_provider()
+    set_access_provider(None)
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 @pytest.fixture
@@ -88,7 +89,7 @@ def test_a_missing_name_header_falls_back(env, http_server, app):
 
 def test_demoted_principal_gets_403_and_writes_nothing(env, http_server, app):
     route = mount_upload_route(env.queue, failed(env, http_server), "tester", app=app)
-    set_access_resolver(lambda _name: AccessTier.VIEW)
+    set_access_provider(TierStub(lambda _name: AccessTier.VIEW))
     response = post(app, route.url, DATA)
     assert response.status_code == 403
     assert not list((env.tmp / "models").rglob("w.pth*"))

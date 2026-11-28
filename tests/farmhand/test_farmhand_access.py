@@ -6,6 +6,7 @@ from typing import Any, cast
 from unittest.mock import MagicMock
 
 from haywire.core.access import AccessTier
+from tests.access_stubs import TierStub
 
 
 def _tool(name: str, access: AccessTier):
@@ -41,30 +42,30 @@ def test_a_tool_without_identity_requires_edit():
 
 
 def test_caller_tier_reads_the_principal_off_the_asgi_scope(monkeypatch):
-    from haywire.core.access import access_resolver, set_access_resolver
+    from haywire.core.access import access_provider, set_access_provider
     from haywire_studio.auth.gate import PRINCIPAL_SCOPE_KEY
     from haywire_studio.farmhand.host import caller_tier
 
-    previous = access_resolver()
+    previous = access_provider()
     try:
-        set_access_resolver(lambda name: AccessTier.EDIT if name == "builder" else AccessTier.VIEW)
+        set_access_provider(TierStub(lambda name: AccessTier.EDIT if name == "builder" else AccessTier.VIEW))
         request = MagicMock()
         request.scope = {PRINCIPAL_SCOPE_KEY: "builder"}
         assert caller_tier(request) is AccessTier.EDIT
     finally:
-        set_access_resolver(previous)
+        set_access_provider(previous)
 
 
 def test_caller_tier_with_no_request_is_admin_when_auth_is_off():
-    from haywire.core.access import access_resolver, set_access_resolver
+    from haywire.core.access import access_provider, set_access_provider
     from haywire_studio.farmhand.host import caller_tier
 
-    previous = access_resolver()
+    previous = access_provider()
     try:
-        set_access_resolver(None)
+        set_access_provider(None)
         assert caller_tier(None) is AccessTier.ADMIN
     finally:
-        set_access_resolver(previous)
+        set_access_provider(previous)
 
 
 def test_operate_listed_for_operate_not_view():

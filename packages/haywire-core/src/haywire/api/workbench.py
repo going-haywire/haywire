@@ -22,7 +22,7 @@ from haywire.barn.builtin.surfaces import (
     DebugSurface,
     ExecutionInspectorSurface,
 )
-from haywire.core.access import AccessTier, LevelMode, resolve_tier
+from haywire.core.access import AccessTier, AgentPrincipal, LevelMode, agent_principals, resolve_tier
 from haywire.core.di.context import (
     get_activity_tracker,
     get_catalog_registry,
@@ -167,7 +167,9 @@ __all__ = [
     "state",
     # Access
     "AccessTier",
+    "AgentPrincipal",
     "LevelMode",
+    "agent_principals",
     "resolve_tier",
     "stamp_requires",
     # Farmhand

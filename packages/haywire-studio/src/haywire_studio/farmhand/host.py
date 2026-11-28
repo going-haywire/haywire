@@ -113,7 +113,7 @@ def caller_principal(request: Any) -> str | None:
 
     The gate stamped the resolved principal onto the ASGI scope, and the MCP
     SDK's ``RequestContext.request`` carries that same scope through. ``None``
-    means authentication is off — the resolver then answers ADMIN, which is what
+    means authentication is off — the access provider then answers ADMIN, which is what
     keeps Farmhand behaving exactly as it did before authentication existed.
     """
     from haywire_studio.auth.gate import PRINCIPAL_SCOPE_KEY

@@ -381,7 +381,7 @@ class HaywireApp:
         self.on_app_shutdown()
 
     def _install_auth(self, document: SecurityDocument) -> bool:
-        """Install the gate, the login routes and the tier resolver, if enabled.
+        """Install the gate, the login routes and the access provider, if enabled.
 
         Returns whether authentication is on. Everything here is skipped when
         the document says disabled, so an auth-off install runs exactly the code
@@ -395,7 +395,7 @@ class HaywireApp:
 
         from haywire_studio.auth.cookies import load_or_create_secret
         from haywire_studio.auth.gate import AuthGateMiddleware
-        from haywire_studio.auth.live import RosterCache, install_resolver
+        from haywire_studio.auth.live import RosterCache, install_access_provider
         from haywire_studio.auth.login import register_login_routes
 
         if not document.auth.enabled:
@@ -403,7 +403,7 @@ class HaywireApp:
 
         cache: RosterCache = RosterCache()
         secret: bytes = load_or_create_secret()
-        install_resolver(cache)
+        install_access_provider(cache, workspace_root=self.workspace_root)
         register_login_routes(cache=cache, secret=secret)
         nicegui_app.add_middleware(
             AuthGateMiddleware,

@@ -426,7 +426,7 @@ take services as arguments; each accessor is process-wide state.
 A module-level variable that changes after import is allowed only for a process-wide
 fact, named by its kind and commented with why it is process-wide: an
 [observable store](glossary.md) (error ledger, activity tracker), a strategy hook (a
-module-level callable whose absence is a valid mode, such as the access resolver), or a
+module-level strategy whose absence is a valid mode, such as the access provider), or a
 process switch (GC freeze, GIL switch). A new one is an architecture decision for the
 maintainer.
 **Why**: module state outlives sessions and survives or resets across hot reload in ways

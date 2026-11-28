@@ -1,21 +1,28 @@
-"""Live tier resolution — mtime-cached roster reads behind the core resolver hook."""
+"""Live roster reads — mtime-cached, behind core's access provider."""
 
 from __future__ import annotations
 
 import pytest
 
-from haywire.core.access import AccessTier, access_resolver, resolve_tier, set_access_resolver
-from haywire_studio.auth.live import RosterCache, install_resolver
-from haywire_studio.auth.operations import add_agent, add_user, enable_auth, set_tier
+from haywire.core.access import (
+    AccessTier,
+    AgentPrincipal,
+    access_provider,
+    agent_principals,
+    resolve_tier,
+    set_access_provider,
+)
+from haywire_studio.auth.live import RosterCache, install_access_provider
+from haywire_studio.auth.operations import add_agent, add_user, enable_auth, remove_principal, set_tier
 
 STRONG = "Correct-Horse9"
 
 
 @pytest.fixture(autouse=True)
-def _restore_resolver():
-    previous = access_resolver()
+def _restore_provider():
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 @pytest.fixture
@@ -77,27 +84,27 @@ def test_resolver_answers_the_principals_tier(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     add_user("bob", STRONG + "z", AccessTier.EDIT, path=path)
     enable_auth("alice", STRONG, path=path)
-    install_resolver(RosterCache(path))
+    install_access_provider(RosterCache(path))
     assert resolve_tier("bob") is AccessTier.EDIT
 
 
 def test_resolver_denies_an_unknown_principal_to_view(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     enable_auth("alice", STRONG, path=path)
-    install_resolver(RosterCache(path))
+    install_access_provider(RosterCache(path))
     assert resolve_tier("ghost") is AccessTier.VIEW
 
 
 def test_resolver_denies_none_principal_to_view_when_auth_is_on(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     enable_auth("alice", STRONG, path=path)
-    install_resolver(RosterCache(path))
+    install_access_provider(RosterCache(path))
     assert resolve_tier(None) is AccessTier.VIEW
 
 
 def test_resolver_answers_admin_when_auth_is_disabled(path):
     add_user("alice", STRONG, AccessTier.VIEW, path=path)  # roster.enabled stays False
-    install_resolver(RosterCache(path))
+    install_access_provider(RosterCache(path))
     assert resolve_tier("alice") is AccessTier.ADMIN
     assert resolve_tier(None) is AccessTier.ADMIN
 
@@ -105,7 +112,7 @@ def test_resolver_answers_admin_when_auth_is_disabled(path):
 def test_demotion_is_visible_to_the_resolver_without_reinstalling(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     add_user("root", STRONG + "z", AccessTier.ADMIN, path=path)
-    install_resolver(RosterCache(path))
+    install_access_provider(RosterCache(path))
     enable_auth("alice", STRONG, path=path)
     assert resolve_tier("alice") is AccessTier.ADMIN
 
@@ -117,5 +124,72 @@ def test_agents_resolve_like_users(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     add_agent("builder", AccessTier.EDIT, path=path)
     enable_auth("alice", STRONG, path=path)
-    install_resolver(RosterCache(path))
+    install_access_provider(RosterCache(path))
     assert resolve_tier("builder") is AccessTier.EDIT
+
+
+# -- agent_principals --------------------------------------------------------
+
+
+@pytest.fixture
+def enabled(path):
+    add_user("alice", STRONG, AccessTier.ADMIN, path=path)
+    enable_auth("alice", STRONG, path=path)
+    return path
+
+
+def test_agent_principals_lists_agents_not_users(enabled):
+    add_agent("builder", AccessTier.EDIT, path=enabled)
+    add_agent("watcher", AccessTier.VIEW, path=enabled)
+    install_access_provider(RosterCache(enabled))
+    assert agent_principals() == (
+        AgentPrincipal("builder", AccessTier.EDIT),
+        AgentPrincipal("watcher", AccessTier.VIEW),
+    )
+
+
+def test_agent_principals_never_carry_a_token(enabled):
+    agent = add_agent("builder", AccessTier.EDIT, path=enabled)
+    install_access_provider(RosterCache(enabled))
+    listed = agent_principals()
+    assert listed is not None
+    assert agent.token
+    assert agent.token not in repr(listed)
+
+
+def test_a_demoted_agent_shows_at_the_next_read(enabled):
+    add_agent("builder", AccessTier.EDIT, path=enabled)
+    install_access_provider(RosterCache(enabled))
+    assert agent_principals() == (AgentPrincipal("builder", AccessTier.EDIT),)
+
+    set_tier("builder", AccessTier.VIEW, path=enabled)
+    assert agent_principals() == (AgentPrincipal("builder", AccessTier.VIEW),)
+
+
+def test_a_removed_agent_is_gone_at_the_next_read(enabled):
+    add_agent("builder", AccessTier.EDIT, path=enabled)
+    install_access_provider(RosterCache(enabled))
+    assert agent_principals() == (AgentPrincipal("builder", AccessTier.EDIT),)
+
+    remove_principal("builder", path=enabled)
+    assert agent_principals() == ()
+
+
+def test_an_agent_scoped_to_another_workspace_is_left_out(enabled, tmp_path):
+    here = tmp_path / "here"
+    elsewhere = tmp_path / "elsewhere"
+    here.mkdir()
+    elsewhere.mkdir()
+    add_agent("anywhere", AccessTier.EDIT, path=enabled)
+    add_agent("home", AccessTier.EDIT, workspace=str(here), path=enabled)
+    add_agent("away", AccessTier.EDIT, workspace=str(elsewhere), path=enabled)
+    install_access_provider(RosterCache(enabled), workspace_root=str(here))
+    listed = agent_principals()
+    assert listed is not None
+    assert [a.name for a in listed] == ["anywhere", "home"]
+
+
+def test_agent_principals_is_none_when_the_roster_is_disabled(path):
+    add_agent("builder", AccessTier.EDIT, path=path)  # roster.enabled stays False
+    install_access_provider(RosterCache(path))
+    assert agent_principals() is None

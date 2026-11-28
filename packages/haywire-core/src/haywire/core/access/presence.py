@@ -19,7 +19,7 @@ import logging
 import time
 from dataclasses import dataclass
 
-from haywire.core.access.resolver import resolve_tier
+from haywire.core.access.provider import resolve_tier
 from haywire.core.access.tier import AccessTier
 from haywire.core.farmhand.activity import get_activity_tracker
 from haywire.core.signals import AgentDisconnected

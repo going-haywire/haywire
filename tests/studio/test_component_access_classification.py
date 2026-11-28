@@ -13,8 +13,9 @@ from haybale_graph_editor.surfaces.edge import EdgeInspector
 from haybale_graph_editor.surfaces.graph import GraphInspector
 from haybale_graph_editor.surfaces.node import NodeInspector, SettingsInspector
 from haybale_graph_editor.surfaces.ports import PortInspector
-from haywire.core.access import AccessTier, access_resolver, required_tier, set_access_resolver
+from haywire.core.access import AccessTier, access_provider, required_tier, set_access_provider
 from haywire.core.session.context import SessionContext
+from tests.access_stubs import TierStub
 
 #: Editors a principal below edit may open: each reads, or gates its own actions.
 VIEW_EDITORS = {
@@ -260,9 +261,9 @@ def test_the_file_menu_offers_only_the_viewer_below_edit(panels) -> None:
 
 @pytest.fixture
 def restore_resolver() -> Iterator[None]:
-    previous = access_resolver()
+    previous = access_provider()
     yield
-    set_access_resolver(previous)
+    set_access_provider(previous)
 
 
 @pytest.mark.integration
@@ -271,7 +272,7 @@ def test_a_view_principal_is_not_shown_an_edit_editor(
     editors, restore_resolver, tier: AccessTier, sees_share: bool
 ) -> None:
     """The expression ``Slot._editor_accessible`` evaluates for each binding."""
-    set_access_resolver(lambda _name: tier)
+    set_access_provider(TierStub(lambda _name: tier))
     context = SessionContext(session_id="s1", app=MagicMock())
     context.principal = "someone"
 
@@ -287,7 +288,7 @@ def test_a_view_principal_sees_the_inspector_tabs_but_not_the_app_settings(
     """Every Properties tab's panel reaches a viewer only if it is an inspector panel."""
     from haywire.ui.panel.registry import PanelRegistry
 
-    set_access_resolver(lambda _name: AccessTier.VIEW)
+    set_access_provider(TierStub(lambda _name: AccessTier.VIEW))
     context = SessionContext(session_id="s1", app=MagicMock())
     context.principal = "someone"
     registry = library_system.injector.get(PanelRegistry)
@@ -312,7 +313,7 @@ def _properties_editor(library_system, tier: AccessTier):
     from haywire.ui.editor.wrapper import EditorWrapper
     from haywire.ui.panel.registry import PanelRegistry
 
-    set_access_resolver(lambda _name: tier)
+    set_access_provider(TierStub(lambda _name: tier))
     app = MagicMock()
     app.library_service.get_panel_registry.return_value = library_system.injector.get(PanelRegistry)
     context = SessionContext(session_id="s1", app=app)
@@ -360,7 +361,7 @@ def test_an_active_tab_that_stops_being_offered_falls_back_to_one_that_is(
     editor._resolve_active_surface(context, editor._offered_surfaces(context))
     assert editor._active_surface_id == "app"
 
-    set_access_resolver(lambda _name: AccessTier.VIEW)
+    set_access_provider(TierStub(lambda _name: AccessTier.VIEW))
     editor._resolve_active_surface(context, editor._offered_surfaces(context))
     assert editor._active_surface_id not in APP_SETTINGS_TABS
     assert editor._active_surface_id in {surface.id for surface in editor._offered_surfaces(context)}
