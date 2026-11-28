@@ -1,4 +1,4 @@
-# haybale-studio — component index (v0.6.6)
+# haybale-studio — component index (v0.6.7)
 
 ## setting
 - `haybale-studio:setting:NetworkSettings` — Network — Where the studio's web server listens.

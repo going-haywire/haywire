@@ -1,4 +1,4 @@
-# haybale-core — component index (v0.6.6)
+# haybale-core — component index (v0.6.7)
 
 ## node
 - `haybale-core:node:BeginPlayEventNode` — Begin Play Event — Triggered once when execution starts  _tags: start, init, begin, event_
