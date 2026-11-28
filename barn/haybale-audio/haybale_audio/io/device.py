@@ -252,7 +252,9 @@ class DeviceOutput:
                         raise Refusal(f"{what[0].upper()}{what[1:]} takes no audio. {_silence_advice()}")
                     self._stop.wait(WAIT_SECONDS)
                     continue
-                if stream.write(self.render(CHUNK_FRAMES)):
+                # The device running dry is late only while audio plays: before the prefill is queued, and
+                # after a stall, it plays silence on purpose (a stall counts in ``underruns``).
+                if stream.write(self.render(CHUNK_FRAMES)) and buffer is not None and buffer.playing:
                     self.late_writes += 1
                 room = stream.write_available
         except Exception as exc:

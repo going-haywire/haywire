@@ -223,13 +223,17 @@ def test_late_audio_is_waited_for_while_the_device_still_holds_some():
     out.close()
 
 
-def test_a_write_after_which_the_device_ran_dry_is_counted():
+def test_a_write_after_which_the_device_ran_dry_while_audio_played_is_counted():
     backend = FakeBackend()
-    out = DeviceOutput(None, backend=backend)
+    out = DeviceOutput(None, prefill_blocks=4, backend=backend)
     out.write(_block(0.1))
     stream = backend.stream
     assert stream is not None
     stream.underflow = True
+    assert wait_until(lambda: len(stream.written) > 4)
+    assert out.late_writes == 0, "before the prefill is queued the device plays silence on purpose"
+    for _ in range(4):  # the prefill, with the resampler's delay
+        out.write(_block(0.1))
     assert wait_until(lambda: out.late_writes > 0)
     out.close()
 
