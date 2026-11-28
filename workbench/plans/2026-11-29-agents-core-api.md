@@ -2,9 +2,10 @@
 
 Core side of haybale-agents' S2, decisions 4b, 6b, 9a. Status: **plan, needs a decision.**
 
-**Hold (lead, 2026-11-29):** Change 2 waits on the owner's S2 decisions 14–16 (a per-profile
-"write from this machine only" flag); if those drop it, 6b may not be needed. Only decision 1
-is open now; decisions 2–4 wait for the lead's *Decided*.
+**Lifted (lead, 2026-11-29):** the owner decided S2's 14a 15a 16a: a per-profile `local_only`
+flag, on by default, binding admins too. haybale-agents refuses a chat on a `local_only` profile
+when `from_loopback` is false, whatever the tier, so the flag is an authorization input and
+fails closed everywhere below.
 
 ## What is there today
 
@@ -39,7 +40,7 @@ is open now; decisions 2–4 wait for the lead's *Decided*.
 - Tests: `owner` for the three key kinds; `haywire.api.list_volumes is haywire.core.volumes.list_volumes`
   (the name-list test covers the rest).
 
-## Change 2: `SessionContext.from_loopback` (on hold)
+## Change 2: `SessionContext.from_loopback`
 
 - A plain field `from_loopback: bool`, set to `False` in `SessionContext.__init__` (fail closed:
   a test, headless or future session that nobody sets is not local), set in `main_page` beside
@@ -64,8 +65,10 @@ is open now; decisions 2–4 wait for the lead's *Decided*.
     browser by address. See decision 3.
   - A process on this machine that forges `X-Forwarded-For: <remote>` only makes its own session
     non-loopback: fail closed.
-- Docs: ADR 0027 gets a section (what the flag means, the rule above, that it is not an
-  authorization boundary by itself), `docs/guides/security.md` §4 a sentence for proxy setups,
+- **Per page load.** The flag is read once from the page request that makes the session; a
+  reconnect keeps the session and its flag. A new page load makes a new session and reads it again.
+- Docs: ADR 0027 gets a section (what the flag means, the rule above, that a library may gate on
+  it, as `local_only` does, and what it cannot see: decision 3), `docs/guides/security.md` §4 a sentence for proxy setups,
   the `SessionContext` docstring. A new `.insights/` entry for the uvicorn `proxy_headers` default,
   which already affects the allowlist and which nobody wrote down.
 - Tests: `client_address` / `is_loopback_client` for 127.0.0.1, 127.5.5.5, ::1, ::ffff:127.0.0.1,
@@ -94,7 +97,5 @@ No UI changes, so no live check.
 4. **Trusted proxies when not exposed.**
    a. Apply `network.trusted_proxies` to the flag always.
    b. Only when exposed, like the allowlist.
-
-Open now: 1. On hold: 2–4.
 
 Recommended: 1a, 2a, 3b, 4a.
