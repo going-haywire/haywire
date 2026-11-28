@@ -28,9 +28,10 @@ Two PipeWire behaviours the JACK sound system handles:
   `DeviceInput`/`DeviceOutput` raise it.
 - After a USB device is plugged in again, PipeWire can leave it running no cycle: `pw-record` from
   it gets 0 bytes, `pw-top` shows the node running with quantum 0, and the kernel log says
-  `cannot get freq at ep 0x81`. It happens with no Haywire process at all. Switching the card's
-  profile off and on revives it (`pactl set-card-profile <card> off`, then the old profile;
-  pavucontrol's Configuration tab), as does restarting PipeWire. `DeviceInput` and `DeviceOutput`
+  `cannot get freq at ep 0x81`. It happens with no Haywire process at all. Suspending and
+  resuming the source revives it (`pactl suspend-source <name> 1`, then `0`; `pactl list sources
+  short` names it), as does switching the card's profile off and on (pavucontrol's
+  Configuration tab) or restarting PipeWire. `DeviceInput` and `DeviceOutput`
   report a device that delivers or takes no audio for 2 s, with that advice.
 
 To see where a studio thread hangs without root (ptrace is restricted): start the studio with a

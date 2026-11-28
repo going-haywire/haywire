@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Branch: `fix/audio-linux-devices` · Issues: [#288](https://github.com/going-haywire/haywire/issues/288) (main), [#279](https://github.com/going-haywire/haywire/issues/279), [#234](https://github.com/going-haywire/haywire/issues/234); context [#232](https://github.com/going-haywire/haywire/issues/232).
 
-| Status | decided 2026-11-28 (1a–8a, 9b, 10a, 11a, 12a); built: JACK sound system on Linux; live check round 1: 5 of 6 passed (hot-plug failed); round 4 pending |
+| Status | decided 2026-11-28 (1a–8a, 9b, 10a, 11a, 12a, 13a–17a); built: JACK sound system on Linux; live check round 1: 5 of 6 passed (hot-plug failed); round 4 pending |
 |---|---|
 
 ## Findings (measured on this machine, 2026-11-28)
@@ -257,3 +257,21 @@ device. Is it plugged in?"); once it is back the next start works without a refr
 Changed for users: on Linux the Device Buffer is honoured (PortAudio's JACK entries held about
 11 ms whatever was asked), so the default 300 ms delays the sound by that much; 0 gives two
 periods (43 ms). Every device runs at PipeWire's rate, and Device In refuses another.
+
+## Decided (2026-11-28, round 3, the user)
+
+After the round 4 live check: every replug left the headset silent in PipeWire itself (`pw-record`:
+0 bytes, no Haywire process involved). **Suspending and resuming the source revives it**
+(`pactl suspend-source <name> 1`, then `0`), lighter than switching the card's profile; the graph
+then played again in the same studio without a refresh or a restart.
+
+13. a: this PR finishes as it is; an audio device manager, like haybale-protokol's, follows in its
+    own design round, pull request and issue:
+    [2026-11-28-audio-device-manager.md](2026-11-28-audio-device-manager.md).
+14. a: in the manager, System default needs no setup; named devices are added there.
+15. a: the revive lives in the manager, with health, badges and reconnecting. This PR only advises:
+    the no-audio error now names suspend and resume (`pactl suspend-source`/`suspend-sink`) beside
+    the profile switch.
+16. a: the Device Buffer is honoured on Linux, as on macOS and Windows.
+17. a: monitoring is a fold-out per device in the manager's editor (health, meters per channel,
+    listen, test tone), modelled on haystack's flow meters.

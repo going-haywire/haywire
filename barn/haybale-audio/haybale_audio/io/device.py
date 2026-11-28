@@ -83,13 +83,15 @@ def _device_text(kind: Kind, device: str | int | None) -> str:
     return f"the default {kind} device" if device is None else f"the {kind} device '{device}'"
 
 
-def _silence_advice() -> str:
-    """Say what to try for a device that runs but delivers or takes no audio."""
+def _silence_advice(kind: Kind) -> str:
+    """Say what to try for a ``kind`` device that runs but delivers or takes no audio."""
     if sys.platform.startswith("linux"):
+        node = "source" if kind == "input" else "sink"
         return (
             "Is it plugged in? PipeWire sometimes leaves a USB device silent after it is plugged in "
-            "again: switch the card's profile off and on again (pavucontrol, Configuration), or "
-            "restart PipeWire (systemctl --user restart pipewire)."
+            f"again: suspend and resume it (pactl suspend-{node} <name> 1, then 0; pactl list "
+            f"{node}s short names it), or switch the card's profile off and on again (pavucontrol, "
+            "Configuration)."
         )
     return "Is it plugged in, and not taken by another program?"
 
@@ -249,7 +251,8 @@ class DeviceOutput:
                     # hide how much the device takes at once.
                     if available < CHUNK_FRAMES and time.monotonic() - taken_at > NO_AUDIO_SECONDS:
                         what = _device_text("output", self._device)
-                        raise Refusal(f"{what[0].upper()}{what[1:]} takes no audio. {_silence_advice()}")
+                        advice = _silence_advice("output")
+                        raise Refusal(f"{what[0].upper()}{what[1:]} takes no audio. {advice}")
                     self._stop.wait(WAIT_SECONDS)
                     continue
                 # The device running dry is late only while audio plays: before the prefill is queued, and
@@ -385,7 +388,7 @@ class DeviceInput:
                 if stream is not None and time.monotonic() - self._audio_at > NO_AUDIO_SECONDS:
                     raise Refusal(
                         f"No audio from {_device_text('input', self._device)} for {NO_AUDIO_SECONDS:g} s. "
-                        f"{_silence_advice()}"
+                        f"{_silence_advice('input')}"
                     ) from None
                 continue
             self._audio_at = time.monotonic()

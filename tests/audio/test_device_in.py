@@ -182,7 +182,7 @@ def test_channels_the_device_does_not_have_are_refused():
 
 @pytest.mark.parametrize(
     ("platform", "advice"),
-    [("linux", "switch the card's profile off and on"), ("darwin", "not taken by another program")],
+    [("linux", "pactl suspend-source <name> 1, then 0"), ("darwin", "not taken by another program")],
 )
 def test_a_device_that_delivers_nothing_is_reported_with_what_to_try(monkeypatch, platform, advice):
     from haywire.api import Refusal
