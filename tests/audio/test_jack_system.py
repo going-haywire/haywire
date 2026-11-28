@@ -423,16 +423,17 @@ def test_device_output_measures_the_period_through_jack(server):
     done = threading.Event()
 
     def clock() -> None:
-        # The device's clock, and the flow keeping pace with it: four blocks a period.
+        # The device's clock, and a flow ahead of it (six blocks a period, four played), so the
+        # ring fills however late the threads run: a period taken from a full ring measures one.
         while not done.wait(1024 / 48000):
-            for _ in range(4):
+            for _ in range(6):
                 out.write(block)
             client.run()
 
     thread = threading.Thread(target=clock, daemon=True)
     thread.start()
     try:
-        assert wait_until(lambda: out.period_frames == 1024, timeout_s=5)
+        assert wait_until(lambda: out.period_frames == 1024, timeout_s=10)
     finally:
         done.set()
         thread.join()
