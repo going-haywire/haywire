@@ -476,11 +476,7 @@ moved to round 2.
 | 2.9 | **The Agents editor offers only what ACP guarantees.** It hands the agent the Farmhand bridge and nothing else: no extra MCP servers and no per-tool switches. More access (web, GitLab, …) is set up by the user in the harness's own config. The profile holds the harness command, its principal, the names of the environment variables it passes, and its starting folder. |
 | 2.10 | **Starting folder:** the agent's own empty folder by default, or the project, at the user's responsibility (project files are then something the agent reads, R1). The starting folder does not confine the agent. |
 | 2.11 | **Trust and sandboxing belong to the harness.** Haywire does not need to trust the harness for the studio, because the tier caps everything it does there; for the machine it is the same trust the user gives that harness in a terminal. Real isolation is a sandbox the harness provides (Claude Code and Codex have their own), not something haybale-agents builds. The library uses a harness's sandbox where it has one and never passes a flag that weakens it; the profile records, as the admin's declaration, whether the harness runs with its own tools locked or sandboxed, and one that does not counts as at least `edit` (2.3). Full isolation today: the whole studio in a container or VM (security guide §11). If ACP standardises sandboxing, the library adopts it. Haywire wrapping the agent in a sandbox of its own is out of scope, and with it the question of the bridge reading the roster from inside one. |
-
-**Open:**
-
-- **2.12 The project as starting folder:** the studio's workspace root (portable across machines)
-  or any path the admin chooses.
+| 2.12 | **The starting folder is a volume** (ADR 0065), chosen by the admin in the profile: the library's own per-profile volume `haybale-agents:volume:<profile>` (added with `ensure_volume`, the default), the project volume `haywire-core:volume:project`, or any other volume. The profile stores the volume key, resolved per machine like a graph's; a profile whose volume is missing does not start. Supersedes the two choices of 2.10. |
 
 **Later ideas:**
 
