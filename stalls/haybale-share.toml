@@ -6,11 +6,11 @@
 [[haybales]]
 name = "haybale-share"
 label = "Share"
-version = "0.6.6"
-require = "haywire-core>=0.6.6"
+version = "0.6.7"
+require = "haywire-core>=0.6.7"
 description = "Publish this project: dependencies, version, docs, commit, tag, push"
 source = "pypi"
-install_spec = "haybale-share==0.6.6"
+install_spec = "haybale-share==0.6.7"
 tags = ["publishing"]
 on_reload = "none"
 origin = "https://github.com/going-haywire/haywire"
