@@ -2,6 +2,10 @@
 
 Core side of haybale-agents' S2, decisions 4b, 6b, 9a. Status: **plan, needs a decision.**
 
+**Hold (lead, 2026-11-29):** Change 2 waits on the owner's S2 decisions 14–16 (a per-profile
+"write from this machine only" flag); if those drop it, 6b may not be needed. Only decision 1
+is open now; decisions 2–4 wait for the lead's *Decided*.
+
 ## What is there today
 
 - `haywire.core.volumes` already has `list_volumes(store=None) -> list[VolumeStatus]`, used by
@@ -35,7 +39,7 @@ Core side of haybale-agents' S2, decisions 4b, 6b, 9a. Status: **plan, needs a d
 - Tests: `owner` for the three key kinds; `haywire.api.list_volumes is haywire.core.volumes.list_volumes`
   (the name-list test covers the rest).
 
-## Change 2: `SessionContext.from_loopback`
+## Change 2: `SessionContext.from_loopback` (on hold)
 
 - A plain field `from_loopback: bool`, set to `False` in `SessionContext.__init__` (fail closed:
   a test, headless or future session that nobody sets is not local), set in `main_page` beside
@@ -90,5 +94,7 @@ No UI changes, so no live check.
 4. **Trusted proxies when not exposed.**
    a. Apply `network.trusted_proxies` to the flag always.
    b. Only when exposed, like the allowlist.
+
+Open now: 1. On hold: 2–4.
 
 Recommended: 1a, 2a, 3b, 4a.
