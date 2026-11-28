@@ -6,7 +6,9 @@ import time
 from typing import Any
 
 from haybale_audio.emitter import STATUS_INTERVAL, set_status
-from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, device_options, refreshed_device_options
+from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput
+from haybale_audio.manager.badge import AudioDeviceBadge
+from haybale_audio.manager.node_devices import device_menu, device_to_open, refreshed_device_menu
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -20,6 +22,7 @@ from haywire.api import (
     NodeType,
     Promotable,
     Refusal,
+    StoreStrategy,
     bag,
     node,
     setting,
@@ -38,14 +41,15 @@ class DeviceOutSettings(NodeSettings):
         label="Device",
         category="Output",
         description=(
-            "Output device to play on, with its channels and sample rate. Only the devices that work "
-            "are listed. On Linux the list is always current. On macOS and Windows the refresh button "
-            "reads the devices again, for one plugged in since the studio started; it works only while "
-            "no audio node of the studio is running."
+            "Output device to play on: System default, or a device added in Audio devices, with its "
+            "channels and sample rate. The graph saves the device's name, so it finds the device on "
+            "another machine once it is added there. On Linux the list is always current. On macOS "
+            "and Windows the refresh button reads the devices again, for one plugged in since the "
+            "studio started; it works only while no audio node of the studio is running."
         ),
         widget_config={
-            "options": lambda bag=None: device_options("output", _saved_device(bag)),
-            "refresh": lambda bag=None: refreshed_device_options("output", _saved_device(bag)),
+            "options": lambda bag=None: device_menu("output", _saved_device(bag)),
+            "refresh": lambda bag=None: refreshed_device_menu("output", _saved_device(bag)),
         },
         promotable=Promotable.CONFIG,
     )
@@ -91,6 +95,14 @@ class DeviceOutNode(BaseNode):
     The first block opens the device at its own sample rate;
     blocks are converted to it, and a mono block plays on both speakers of a stereo device.
 
+    The Device menu lists System default and the devices added in Audio devices. The graph saves
+    the name the device has there, so on another machine it plays on the device added there under
+    that name. A graph saved before devices were added names the sound card itself: it still plays
+    on it, and the badge says to add it in Audio devices.
+
+    A badge on the node says when its device does not work now: not plugged in, or not added on
+    this machine. It follows the device while the graph is open, running or not.
+
     Playback starts once the prefill is queued and restarts after a stall. A producer clock that
     differs slightly from the device clock is absorbed by adjusting the conversion ratio.
 
@@ -125,19 +137,40 @@ class DeviceOutNode(BaseNode):
         self.add(AUDIO_EXEC.as_inlet("write", label="Write"))
         self.add(EXEC.as_inlet("stop", label="Stop"))
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to play"))
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
+        self.add(
+            STRING.as_config(
+                "status",
+                default="Idle",
+                label="Status",
+                widget=LabelWidget.config(),
+                store_strategy=StoreStrategy.NEVER,
+            )
+        )
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
         self.add(INT.as_outlet("depth", label="Depth"))
 
     def post_init(self) -> None:
         self.hb_output: DeviceOutput | None = None
         self.hb_status_at = 0.0
+        self.hb_badge = AudioDeviceBadge(self, "output", lambda: str(self.output.device))
+        self.hb_badge.start()
+        self.output._subscribe_field("device", self.hb_device_changed)
+
+    def on_assembly(self) -> tuple[bool, str | None]:
+        self.hb_badge.refresh()
+        return True, None
+
+    def hb_device_changed(self, value: Any, old: Any) -> None:
+        self.hb_badge.refresh()
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_close()
 
     def on_teardown(self) -> None:
         self.hb_close()
+        badge = getattr(self, "hb_badge", None)  # post_init() may never have run
+        if badge is not None:
+            badge.stop()
 
     def worker(self, context: ExecutionContext, audio: AudioBlock | None = None) -> str | None:
         if context.control_pin == "stop":
@@ -147,8 +180,14 @@ class DeviceOutNode(BaseNode):
         if audio is None:
             raise ValueError("write needs an audio block")
         if self.hb_output is None:
+            self.hb_badge.refresh()
+            try:
+                name = device_to_open("output", str(self.output.device))
+            except Refusal as exc:
+                set_status(self, f"Error: {exc.message}")
+                raise
             self.hb_output = DeviceOutput(
-                _device(str(self.output.device)),
+                name,
                 int(self.output.prefill),
                 latency=int(self.output.buffer_ms) / 1000 or None,
             )
@@ -178,13 +217,6 @@ class DeviceOutNode(BaseNode):
         if output is not None:
             output.close()
             self.hb_output = None
-
-
-def _device(text: str) -> str | int | None:
-    text = text.strip()
-    if not text or text == DEFAULT_DEVICE:
-        return None
-    return int(text) if text.isdigit() else text
 
 
 def status_text(out: DeviceOutput) -> str:

@@ -53,6 +53,11 @@ class AudioDevicesEditor(BaseEditor):
     lists for each side now or why it does not work: not plugged in, not added on this machine, or
     the device list cannot be read. With ADMIN a device can be added, edited and removed. The
     refresh button reads the devices again at once.
+
+    Below, *Used by graphs, not added* lists each name a Device In or Device Out uses that is no
+    device here: a graph from another machine, or one saved before its devices were added, which
+    names the sound card itself. *Add* adds it under that name, on the device the sound system
+    lists under it, so the graph needs no change.
     """
 
     def __init__(self, wrapper: Any) -> None:
@@ -147,7 +152,14 @@ class AudioDevicesEditor(BaseEditor):
                     if device.system_name(kind) is not None
                 ]
                 self._draw_row(name, sides, device)
-            if not devices:
+            unadded = state.unadded()
+            if unadded:
+                hui.section_label("Used by graphs, not added").classes("px-2 pt-2").mark(
+                    "audio-devices-unadded"
+                )
+                for name, kinds in unadded.items():
+                    self._draw_unadded(name, [(kind, state.health(name, kind)) for kind in kinds])
+            if not devices and not unadded:
                 hui.hint(
                     "No devices added yet. Add one to give it a name your graphs use; System default "
                     "needs no setup."
@@ -182,6 +194,25 @@ class AudioDevicesEditor(BaseEditor):
                     hint.classes("hw-text-danger")
                 hint.mark(f"audio-device-status-{key}-{kind}")
 
+    def _draw_unadded(self, name: str, sides: list[tuple[Kind, DeviceHealth]]) -> None:
+        """A name a node uses that is no device here: why, and *Add* with that name (ADMIN)."""
+        key = "-".join(name.split())
+        with ui.column().classes(_LIST_BLOCK).mark(f"audio-device-unadded-{key}"):
+            with ui.row().classes("w-full items-center gap-1 no-wrap"):
+                ui.element("span").classes("hw-text-danger").style(f"{_DOT}; width: 6px; height: 6px")
+                hui.subject(name).classes("truncate min-w-0")
+                for kind, _health in sides:
+                    hui.tag(_SIDE[kind])
+                ui.space()
+                if self._can_admin():
+                    ui.button("Add", on_click=lambda n=name: self._open_form(None, suggested=n)).props(
+                        "flat dense no-caps"
+                    ).mark(f"audio-device-add-{key}")
+            for kind, health in sides:
+                hui.hint(f"{_SIDE[kind]} · {health.reason}").classes("truncate w-full hw-text-danger").mark(
+                    f"audio-device-unadded-status-{key}-{kind}"
+                )
+
     def _refresh(self) -> None:
         self._state().refresh()
         self._draw_rows()
@@ -197,17 +228,25 @@ class AudioDevicesEditor(BaseEditor):
             self._dialog = ui.dialog().mark("audio-device-dialog")
         return self._dialog
 
-    def _open_form(self, device: AudioDevice | None) -> None:
-        """The dialog that adds a device, or edits ``device``: its name, its input and its output."""
+    def _open_form(self, device: AudioDevice | None, *, suggested: str | None = None) -> None:
+        """The dialog that adds a device, or edits ``device``: its name, its input and its output.
+
+        ``suggested``, a name a graph uses, is the new device's name, and each side starts on the
+        device the sound system lists under that name, if any.
+        """
         state = self._state()
         dialog = self._new_dialog()
         values: dict[str, str] = {
             kind: (device.system_name(kind) or _NONE) if device is not None else _NONE for kind in KINDS
         }
+        if device is None and suggested is not None:
+            for kind in KINDS:
+                entry = state.entry_for(suggested, kind)
+                values[kind] = entry.name if entry is not None else _NONE
         with dialog, hui.dialog_card("w-[480px] max-w-full"):
             hui.heading("Edit device" if device is not None else "Add a device")
             name = (
-                hui.input_field(label="Name", value=device.name if device is not None else "")
+                hui.input_field(label="Name", value=device.name if device is not None else suggested or "")
                 .props('autocomplete="off"')
                 .mark("audio-device-form-name")
             )

@@ -178,7 +178,7 @@ def test_channels_setting_refuses_text_that_names_no_channels(text):
 
 def test_channels_menu_follows_the_device(monkeypatch):
     mod = importlib.import_module("haybale_audio.nodes.device_in")
-    monkeypatch.setattr(mod, "input_channel_count", lambda device: {"Interface": 8, "Headset": 2}[device])
+    monkeypatch.setattr(mod, "input_channels", lambda device: {"Interface": 8, "Headset": 2}[device])
 
     class _Bag:
         device = "Interface"
@@ -200,7 +200,7 @@ def test_channels_menu_follows_the_device(monkeypatch):
 
 def test_channels_menu_of_a_large_interface_stays_short(monkeypatch):
     mod = importlib.import_module("haybale_audio.nodes.device_in")
-    monkeypatch.setattr(mod, "input_channel_count", lambda device: 64)
+    monkeypatch.setattr(mod, "input_channels", lambda device: 64)
     keys = list(mod.channel_options(None))
     assert keys == [
         "All device channels",

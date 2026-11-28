@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +37,9 @@ DEFAULT_WATCH_S = 1.0
 WATCH_THREAD = "audio-device-watch"
 #: The longest name a device may have.
 MAX_NAME = 64
+
+#: Called after any change that may change a device's health.
+HealthListener = Callable[[], None]
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,8 @@ class AudioDevicesState(AppState):
         self._disabled = False
         self._poke = threading.Event()
         """Set by the sound system's watch when a device may have come or gone."""
+        self._listeners: list[weakref.WeakMethod[HealthListener] | HealthListener] = []
+        self._used: weakref.WeakKeyDictionary[object, tuple[str, Kind]] = weakref.WeakKeyDictionary()
 
     def on_disable(self) -> None:
         self._disabled = True
@@ -179,6 +185,8 @@ class AudioDevicesState(AppState):
             return DeviceHealth("error", f"device list: {self.device_list_error}")
         device = devices.get(name)
         if device is None:
+            if match(name, list(self._listing(kind).entries)) is not None:
+                return DeviceHealth("not added", f"'{name}' is not added in Audio devices")
             return DeviceHealth("not added", f"'{name}' is not added on this machine")
         system_name = device.system_name(kind)
         if system_name is None:
@@ -208,6 +216,112 @@ class AudioDevicesState(AppState):
         if listing.default is None:
             return DeviceHealth("not plugged in", f"the sound system has no {kind} device now")
         return DeviceHealth("closed", label(listing.default, kind, sys.platform))
+
+    # -- what the nodes use ---------------------------------------------------------------
+
+    def menu(self, kind: Kind, current: str | None = None) -> dict[str, str]:
+        """The Device menu of a ``kind`` node: each value a graph saves, with the text shown for it.
+
+        System default first, then every added device with a ``kind`` side, by name. ``current``, a
+        saved name that is neither (a machine name saved before devices were added, or a device not
+        added on this machine), stays in the menu, marked as such.
+        """
+        options = {DEFAULT_DEVICE: _named_label(DEFAULT_DEVICE, self.default_entry(kind), kind)}
+        entries = list(self._listing(kind).entries)
+        devices = self.devices()
+        for name in sorted(devices, key=str.casefold):
+            system_name = devices[name].system_name(kind)
+            if system_name is not None:
+                options[name] = _named_label(name, match(system_name, entries), kind)
+        if current and current not in options:
+            known = match(current, entries) is not None
+            options[current] = f"{current} ({'not added in Audio devices' if known else 'not added here'})"
+        return options
+
+    def entry_for(self, name: str | None, kind: Kind) -> DeviceEntry | None:
+        """The listed ``kind`` entry the saved ``name`` opens now; ``None`` if none does.
+
+        ``None`` or System default is the entry System default opens. A name that is not an added
+        device is matched against what the sound system lists, as graphs saved before devices were
+        added name the device itself.
+        """
+        if name is None or name == DEFAULT_DEVICE:
+            return self.default_entry(kind)
+        entries = list(self._listing(kind).entries)
+        device = self.devices().get(name)
+        if device is None:
+            return match(name, entries)
+        system_name = device.system_name(kind)
+        return match(system_name, entries) if system_name is not None else None
+
+    def resolve(self, name: str, kind: Kind) -> str | None:
+        """The name a ``kind`` stream of the saved ``name`` opens; ``None`` for System default.
+
+        Raises:
+            Refusal: The device is not added on this machine, has no ``kind`` side, is not plugged
+                in, or the device list cannot be read.
+        """
+        if not name or name == DEFAULT_DEVICE:
+            return None
+        entry = self.entry_for(name, kind)
+        if entry is not None:
+            return entry.name
+        health = self.health(name, kind)
+        advice = {
+            "not added": " Add it in Audio devices.",
+            "not plugged in": " Plug it in, or press refresh in Audio devices.",
+        }.get(health.state, "")
+        raise Refusal(f"Device '{name}': {health.reason}.{advice}")
+
+    def watch_health(self, callback: HealthListener) -> Callable[[], None]:
+        """Call ``callback`` after any change that may change a device's health; returns ``unwatch``.
+
+        Called on the watch thread or the event loop, outside the state's lock, so it may call
+        ``health``; it must not block. A bound method is held weakly, so a deleted node does not stay
+        alive through it.
+        """
+        entry: weakref.WeakMethod[HealthListener] | HealthListener
+        entry = weakref.WeakMethod(callback) if hasattr(callback, "__self__") else callback
+        with self._lock:
+            self._listeners.append(entry)
+
+        def unwatch() -> None:
+            with self._lock:
+                if entry in self._listeners:
+                    self._listeners.remove(entry)
+
+        return unwatch
+
+    def note_use(self, user: object, name: str | None, kind: Kind) -> None:
+        """Record that ``user`` (a node's badge) uses the saved ``name`` as a ``kind``; ``None`` forgets it.
+
+        ``unadded`` lists the names in use that are not added; ``user`` is held weakly.
+        """
+        with self._lock:
+            before = self._used.get(user)
+            if name is None:
+                self._used.pop(user, None)
+            else:
+                self._used[user] = (name, kind)
+            changed = before != self._used.get(user)
+        if changed:
+            self._signal()  # the editor's list of names to add; health itself did not change
+
+    def unadded(self) -> dict[str, tuple[Kind, ...]]:
+        """The names nodes use that are not added devices, by name, with the directions they are used in."""
+        with self._lock:
+            used = list(self._used.values())
+        devices = self.devices()
+        if self.device_list_error is not None:
+            return {}
+        names: dict[str, set[Kind]] = {}
+        for name, kind in used:
+            if name and name != DEFAULT_DEVICE and name not in devices:
+                names.setdefault(name, set()).add(kind)
+        return {
+            name: tuple(kind for kind in KINDS if kind in names[name])
+            for name in sorted(names, key=str.casefold)
+        }
 
     # -- the watch ------------------------------------------------------------------------
 
@@ -295,9 +409,30 @@ class AudioDevicesState(AppState):
             logger.exception("listing the sound devices failed")
 
     def _changed(self) -> None:
+        """Tell the health listeners, then publish ``AudioDevicesChanged`` (``_signal``).
+
+        Called from the watch thread and the event loop, outside the state's lock.
+        """
+        with self._lock:
+            entries = list(self._listeners)
+        for entry in entries:
+            callback = entry() if isinstance(entry, weakref.WeakMethod) else entry
+            if callback is None:
+                with self._lock:
+                    if entry in self._listeners:
+                        self._listeners.remove(entry)
+                continue
+            try:
+                callback()
+            except Exception:
+                # Best effort: one listener's failure must not stop the others, or the watch.
+                logger.exception("an audio device health listener failed")
+        self._signal()
+
+    def _signal(self) -> None:
         """Publish ``AudioDevicesChanged`` on the event loop; dropped while no loop runs or unbound.
 
-        Called from the watch thread and under locks, so it only schedules.
+        Only schedules, so any thread may call it.
         """
         if not hasattr(self, "_dispatcher"):
             return  # not bound to an app (a standalone instance): nobody to tell
@@ -305,6 +440,13 @@ class AudioDevicesState(AppState):
         if loop is None or not loop.is_running():
             return
         loop.call_soon_threadsafe(self._signal_emit, AudioDevicesChanged())
+
+
+def _named_label(name: str, entry: DeviceEntry | None, kind: Kind) -> str:
+    """The menu text of the device ``name`` that opens ``entry``: what it delivers, or why it can't."""
+    if entry is None:
+        return name if name == DEFAULT_DEVICE else f"{name} (not plugged in)"
+    return label(entry, kind, sys.platform).replace(entry.name, name, 1)
 
 
 def _watch_from_settings() -> float:

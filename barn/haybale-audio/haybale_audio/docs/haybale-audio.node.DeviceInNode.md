@@ -19,7 +19,7 @@ Records a sound device's input as audio blocks
 
 | name | bag | default | description |
 |---|---|---|---|
-| `device` | recording | `'System default'` | Input device to record from, with the channels it delivers and its sample rate. Only the devices that work are listed. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
+| `device` | recording | `'System default'` | Input device to record from: System default, or a device added in Audio devices, with the channels it delivers and its sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
 | `channels` | recording | `'All device channels'` | Channels to record. A number records that many from the first: 2 is channels 1 and 2. Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the device's records all of them; channels it doesn't have are an error. |
 | `sample_rate` | recording | `'Device default'` | Samples per second. The device's own rate needs no conversion by the sound system. On Linux every device runs at PipeWire's rate, and another is refused. |
 | `block_size` | recording | `256` | Samples per block. 256 at 48 kHz is a block every 5.3 ms. |
@@ -29,9 +29,14 @@ Records a sound device's input as audio blocks
 Records from an input device and delivers its blocks to every Audio Event listening.
 
 The device is a microphone or an audio interface; the blocks come at the pace of its own clock.
-The Device menu lists the devices that work on this computer, each with the channels it
-delivers and its sample rate. On Linux with PipeWire that is System default and one entry per
-sound card; a card's entry records its microphone, never what the card plays.
+The Device menu lists System default and the devices added in Audio devices, each with the
+channels it delivers and its sample rate. The graph saves the name the device has there, so on
+another machine it records from the device added there under that name. A graph saved before
+devices were added names the sound card itself: it still records from it, and the badge says
+to add it in Audio devices.
+
+A badge on the node says when its device does not work now: not plugged in, or not added on
+this machine. It follows the device while the graph is open, running or not.
 
 On Linux the devices are reached through PipeWire's JACK layer (pipewire-jack): a device
 plugged in is listed at once, without a refresh, and every device runs at PipeWire's sample

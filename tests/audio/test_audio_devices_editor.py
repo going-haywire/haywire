@@ -225,3 +225,36 @@ async def test_refresh_reads_the_devices_again(user: User, env: Any) -> None:
     h.system.devices.append("USB Microphone Mono")
     user.find(marker="audio-devices-refresh").click()
     assert "hw-text-danger" not in h.marked("audio-device-status-Mic-input")[0].classes
+
+
+class _User:
+    """Stands in for a node's badge: something that uses a device name."""
+
+
+@pytest.mark.anyio
+async def test_a_machine_name_a_graph_uses_is_offered_for_adding_under_that_name(
+    user: User, env: Any
+) -> None:
+    h = env()
+    node = _User()
+    h.state.note_use(node, HEADSET, "input")
+    await _open(user, h)
+    key = "-".join(HEADSET.split())
+    assert "not added in Audio devices" in h.text(f"audio-device-unadded-status-{key}-input")
+    user.find(marker=f"audio-device-add-{key}").click()
+    assert _one(user, "audio-device-form-name", ui.input).value == HEADSET
+    assert _one(user, "audio-device-form-input", ui.select).value == HEADSET
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()[HEADSET].input == HEADSET
+    assert h.state.unadded() == {}
+    assert not h.marked(f"audio-device-unadded-{key}")
+
+
+@pytest.mark.anyio
+async def test_names_in_use_offer_add_only_to_an_admin(user: User, env: Any) -> None:
+    h = env(AccessTier.EDIT)
+    node = _User()
+    h.state.note_use(node, "Desk mic", "output")
+    await _open(user, h)
+    assert "not added on this machine" in h.text("audio-device-unadded-status-Desk-mic-output")
+    assert not h.marked("audio-device-add-Desk-mic")

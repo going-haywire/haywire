@@ -11,9 +11,13 @@ from haybale_audio.io.device import (
     ChannelChoice,
     DeviceInput,
     channel_text,
-    device_options,
-    input_channel_count,
-    refreshed_device_options,
+)
+from haybale_audio.manager.badge import AudioDeviceBadge
+from haybale_audio.manager.node_devices import (
+    device_menu,
+    device_to_open,
+    input_channels,
+    refreshed_device_menu,
 )
 from haybale_audio.value import AudioBlock
 from haywire.api import (
@@ -28,6 +32,7 @@ from haywire.api import (
     NodeType,
     Promotable,
     Refusal,
+    StoreStrategy,
     bag,
     node,
     report_failure,
@@ -46,7 +51,7 @@ def _saved_device(bag: Any) -> str | None:
 
 def channel_options(bag: Any = None) -> dict[str, str]:
     """Return the Channels menu for the device ``bag`` names: all, the first ones, and pairs."""
-    count = input_channel_count(_saved_device(bag))
+    count = input_channels(_saved_device(bag))
     options = {_DEVICE_CHANNELS: f"All ({count})" if count else "All"}
     counts = [n for n in range(1, min(count, _LISTED_COUNTS) + 1)]
     counts += [n for n in (16, 32, 64, 128) if n < count] + ([count] if count > _LISTED_COUNTS else [])
@@ -65,14 +70,16 @@ class DeviceInSettings(NodeSettings):
         label="Device",
         category="Input",
         description=(
-            "Input device to record from, with the channels it delivers and its sample rate. Only the "
-            "devices that work are listed. On Linux the list is always current. On macOS and Windows "
-            "the refresh button reads the devices again, for one plugged in since the studio started; "
-            "it works only while no audio node of the studio is running."
+            "Input device to record from: System default, or a device added in Audio devices, with "
+            "the channels it delivers and its sample rate. The graph saves the device's name, so it "
+            "finds the device on another machine once it is added there. On Linux the list is always "
+            "current. On macOS and Windows the refresh button reads the devices again, for one "
+            "plugged in since the studio started; it works only while no audio node of the studio "
+            "is running."
         ),
         widget_config={
-            "options": lambda bag=None: device_options("input", _saved_device(bag)),
-            "refresh": lambda bag=None: refreshed_device_options("input", _saved_device(bag)),
+            "options": lambda bag=None: device_menu("input", _saved_device(bag)),
+            "refresh": lambda bag=None: refreshed_device_menu("input", _saved_device(bag)),
         },
         promotable=Promotable.CONFIG,
     )
@@ -121,9 +128,14 @@ class DeviceInNode(BaseNode):
     """Records from an input device and delivers its blocks to every Audio Event listening.
 
     The device is a microphone or an audio interface; the blocks come at the pace of its own clock.
-    The Device menu lists the devices that work on this computer, each with the channels it
-    delivers and its sample rate. On Linux with PipeWire that is System default and one entry per
-    sound card; a card's entry records its microphone, never what the card plays.
+    The Device menu lists System default and the devices added in Audio devices, each with the
+    channels it delivers and its sample rate. The graph saves the name the device has there, so on
+    another machine it records from the device added there under that name. A graph saved before
+    devices were added names the sound card itself: it still records from it, and the badge says
+    to add it in Audio devices.
+
+    A badge on the node says when its device does not work now: not plugged in, or not added on
+    this machine. It follows the device while the graph is open, running or not.
 
     On Linux the devices are reached through PipeWire's JACK layer (pipewire-jack): a device
     plugged in is listed at once, without a refresh, and every device runs at PipeWire's sample
@@ -166,7 +178,15 @@ class DeviceInNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(STRING.as_config("status", default="Idle", label="Status", widget=LabelWidget.config()))
+        self.add(
+            STRING.as_config(
+                "status",
+                default="Idle",
+                label="Status",
+                widget=LabelWidget.config(),
+                store_strategy=StoreStrategy.NEVER,
+            )
+        )
         self.add(EXEC.as_outlet("started", label="Started"))
         self.add(EXEC.as_outlet("stopped", label="Stopped"))
 
@@ -174,12 +194,25 @@ class DeviceInNode(BaseNode):
         self.hb_input: DeviceInput | None = None
         self.hb_pump: BlockPump | None = None
         self.hb_status_at = 0.0
+        self.hb_badge = AudioDeviceBadge(self, "input", lambda: str(self.recording.device))
+        self.hb_badge.start()
+        self.recording._subscribe_field("device", self.hb_device_changed)
+
+    def on_assembly(self) -> tuple[bool, str | None]:
+        self.hb_badge.refresh()
+        return True, None
+
+    def hb_device_changed(self, value: Any, old: Any) -> None:
+        self.hb_badge.refresh()
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_stop()
 
     def on_teardown(self) -> None:
         self.hb_stop()
+        badge = getattr(self, "hb_badge", None)  # post_init() may never have run
+        if badge is not None:
+            badge.stop()
 
     def worker(self, context: ExecutionContext) -> str | None:
         if context.control_pin == "start":
@@ -194,16 +227,18 @@ class DeviceInNode(BaseNode):
         if self.hb_pump is not None and self.hb_pump.running:
             return "started"
         self.hb_stop()  # a recording that ended on its own may still hold its device
+        self.hb_badge.refresh()
         if not (self.value("callbacks") or {}):
             set_status(self, "No subscriber")
             return None
         try:
             channels = parse_channels(str(self.recording.channels))
+            name = device_to_open("input", str(self.recording.device))
         except Refusal as exc:
             set_status(self, f"Error: {exc.message}")
             raise
         device = DeviceInput(
-            _device(str(self.recording.device)),
+            name,
             _number(str(self.recording.sample_rate)),
             channels,
             int(self.recording.block_size),
@@ -303,13 +338,6 @@ def parse_channels(text: str) -> ChannelChoice:
             )
         channels += range(int(first) - 1, int(last))
     return tuple(channels)
-
-
-def _device(text: str) -> str | int | None:
-    text = text.strip()
-    if not text or text == DEFAULT_DEVICE:
-        return None
-    return int(text) if text.isdigit() else text
 
 
 def _number(text: str) -> int | None:

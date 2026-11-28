@@ -1,0 +1,96 @@
+"""The device badge: a Device In or Device Out node shows why its device does not work.
+
+One ``NodeWarning`` with the health reason of the node's device while it does not work, kept up to
+date while the node exists: when its Device setting changes, when its graph assembles or starts,
+and on every health change (a device unplugged, plugged back in or added). Health is the manager's
+(``AudioDevicesState.health``), so the badge and the Audio Devices editor never disagree; the
+node's status keeps its own numbers.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from haybale_audio.io.devices import Kind
+from haybale_audio.states.devices_state import AudioDevicesState
+from haywire.api import NodeWarning
+from haywire.api.workbench import get_library_state_container
+
+logger = logging.getLogger(__name__)
+
+#: The ``NodeWarning.kind`` of the device badge.
+DEVICE_WARNING = "audio-device"
+
+
+class AudioDeviceBadge:
+    """Keeps a node's device badge in step with its device's health; the node owns one.
+
+    The node calls ``start()`` in ``post_init``, ``refresh()`` when its Device setting changes or its
+    graph assembles or starts, and ``stop()`` in ``on_teardown``. The state holds ``refresh`` weakly,
+    so a node that is gone without ``stop()`` is not kept alive by it.
+
+    Args:
+        node: The node; its badge goes on ``node.wrapper``.
+        kind: The direction the node uses its device in.
+        device: Returns the device the node names now, as saved.
+        state: Returns the app's ``AudioDevicesState``; the app's own by default.
+    """
+
+    def __init__(
+        self,
+        node: Any,
+        kind: Kind,
+        device: Callable[[], str],
+        state: Callable[[], AudioDevicesState | None] | None = None,
+    ) -> None:
+        self._node = node
+        self._kind: Kind = kind
+        self._device = device
+        self._get_state = state or audio_devices_state
+        self._unwatch: Callable[[], None] | None = None
+
+    def start(self) -> None:
+        """Follow the device's health from now on.
+
+        Draws no badge yet: that reads the devices, which starts the manager's watch, and a node
+        made outside a graph the studio opens (the docs command) must open no sound-system client.
+        The graph's assembly, which follows its loading, draws the first one.
+        """
+        state = self._get_state()
+        if state is not None and self._unwatch is None:
+            self._unwatch = state.watch_health(self.refresh)
+
+    def stop(self) -> None:
+        if self._unwatch is not None:
+            self._unwatch()
+            self._unwatch = None
+        state = self._get_state()
+        if state is not None:
+            state.note_use(self, None, self._kind)
+
+    def refresh(self) -> None:
+        """Set the node's device badge from its device's health now; does nothing without a wrapper."""
+        wrapper = getattr(self._node, "wrapper", None)
+        state = self._get_state()
+        if wrapper is None or state is None:
+            return
+        try:
+            name = self._device()
+            state.note_use(self, name, self._kind)
+            health = state.health(name, self._kind)
+        except Exception:
+            # Best effort: a node half torn down, or the device list mid-write: try again next change.
+            logger.debug("audio device badge refresh failed", exc_info=True)
+            return
+        warnings = [] if health.healthy else [NodeWarning(health.reason, None, kind=DEVICE_WARNING)]
+        wrapper.replace_warnings(DEVICE_WARNING, warnings)
+
+
+def audio_devices_state() -> AudioDevicesState | None:
+    """The app's ``AudioDevicesState``; ``None`` outside an app (a node made by a test or the docs)."""
+    try:
+        return get_library_state_container().get(AudioDevicesState)
+    except RuntimeError:  # no app: no library states
+        return None
