@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Branch: `fix/audio-linux-devices` · Issues: [#288](https://github.com/going-haywire/haywire/issues/288) (main), [#279](https://github.com/going-haywire/haywire/issues/279), [#234](https://github.com/going-haywire/haywire/issues/234); context [#232](https://github.com/going-haywire/haywire/issues/232).
 
-| Status | decided 2026-11-28 (1a–8a, 9b); built, live check pending |
+| Status | decided 2026-11-28 (1a–8a, 9b, 10a); built, live check pending |
 |---|---|
 
 ## Findings (measured on this machine, 2026-11-28)
@@ -185,4 +185,4 @@ Recommended: 1 a · 2 a · 3 a · 4 a
   while it still holds audio (ALSA with a large buffer). Room freed while it drains says nothing.
   `raise Prefill` shows while prefill + the device's buffer < period + 20 ms.
 - A bare number in Channels stays a count (`2` = channels 1–2), so saved graphs keep their meaning
-  and nothing needs migrating; ranges and lists name channels. (Asked as decision 10.)
+  and nothing needs migrating; ranges and lists name channels. Decision 10 a, the user, 2026-11-28.
