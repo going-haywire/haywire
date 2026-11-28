@@ -14,7 +14,7 @@ import pytest
 
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.fifo import FrameFifo
-from haybale_audio.io.device import DeviceOutput, output_device_names
+from haybale_audio.io.device import DeviceOutput, device_options
 from haybale_audio.value import AudioBlock
 from tests.conftest import make_node
 from tests.wait import wait_until
@@ -244,21 +244,53 @@ def test_a_failing_device_is_reported():
     out.close()
 
 
-def test_device_names_are_listed_without_repeats(monkeypatch):
+def _sounddevice(devices: list[dict[str, Any]], host_apis: list[str], default: int = 0) -> Any:
     sd = MagicMock()
-    sd.query_devices.return_value = [
-        {"name": "Speakers", "max_output_channels": 2},
-        {"name": "Microphone", "max_output_channels": 0},
-        {"name": "Speakers", "max_output_channels": 2},
-        {"name": "Headphones", "max_output_channels": 2},
+    sd.query_devices.return_value = [{"hostapi": 0, "default_samplerate": 48000.0, **d} for d in devices]
+    sd.query_hostapis.return_value = [
+        {"name": name, "default_input_device": -1, "default_output_device": -1} for name in host_apis
     ]
+    sd.default.device = [default, default]
+    return sd
+
+
+def test_device_menu_lists_each_device_once_with_what_it_delivers(monkeypatch):
+    sd = _sounddevice(
+        [
+            {"name": "Speakers", "max_input_channels": 0, "max_output_channels": 2},
+            {"name": "Microphone", "max_input_channels": 1, "max_output_channels": 0},
+            {"name": "Speakers", "max_input_channels": 0, "max_output_channels": 2},
+            {
+                "name": "Interface",
+                "max_input_channels": 8,
+                "max_output_channels": 6,
+                "default_samplerate": 96000.0,
+            },
+        ],
+        ["Core Audio"],
+    )
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
-    assert output_device_names() == ["Speakers", "Headphones"]
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert device_options("output") == {
+        "System default": "System default — 2 out · 48 kHz",
+        "Speakers": "Speakers — 2 out · 48 kHz",
+        "Interface": "Interface — 6 out · 96 kHz",
+    }
 
 
-def test_device_names_are_empty_without_a_sound_system(monkeypatch):
+def test_a_saved_device_no_longer_listed_stays_in_the_menu_marked(monkeypatch):
+    sd = _sounddevice(
+        [{"name": "Speakers", "max_input_channels": 0, "max_output_channels": 2}], ["Core Audio"]
+    )
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    options = device_options("output", "USB Headset")
+    assert options["USB Headset"] == "USB Headset (not listed: may not work)"
+
+
+def test_device_menu_without_a_sound_system_is_the_default_alone(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", None)  # makes the import raise ImportError
-    assert output_device_names() == []
+    assert device_options("output") == {"System default": "System default"}
 
 
 def test_invalid_prefill_is_rejected():
@@ -330,3 +362,86 @@ def test_output_absorbs_an_input_device_clock_offset(ppm):
     # Without the controller, 100 ppm over five minutes moves the queue by 1440 frames, past these.
     assert max(tail) < 1.5 * target, "the queue holds near its target"
     assert min(tail) > 0.5 * target, "the queue holds near its target"
+
+
+class _PeriodStream(FakeStream):
+    """A device that takes ``period`` frames at once, every period; it reports a buffer of ``size``.
+
+    Its room can exceed ``size`` by up to a period, as PortAudio's JACK ring does under PipeWire.
+    """
+
+    def __init__(self, period: int, size: int) -> None:
+        super().__init__()
+        self.period, self.size = period, size
+        self._room = size
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        threading.Thread(target=self._clock, daemon=True).start()
+
+    def _clock(self) -> None:
+        while not self._stop.wait(self.period / 48000):  # a period at a time, in real time
+            with self._lock:
+                self._room = min(max(self.size, self.period), self._room + self.period)
+
+    @property
+    def write_available(self) -> int:
+        with self._lock:
+            return self._room
+
+    def write(self, data: np.ndarray) -> bool:
+        with self._lock:
+            self._room -= data.shape[0]
+        self.written.append(data)
+        return False
+
+    def close(self) -> None:
+        self._stop.set()
+        super().close()
+
+
+class _PeriodBackend(FakeBackend):
+    def __init__(self, period: int, size: int) -> None:
+        super().__init__()
+        self.period, self.size = period, size
+
+    def open(self, device: str | int | None, sample_rate: int, channels: int, latency: float | None = None):
+        self.opened = (device, sample_rate, channels)
+        self.stream = _PeriodStream(self.period, self.size)
+        return self.stream
+
+
+def _measured_period(out: DeviceOutput, period: int) -> bool:
+    """Feed ``out`` 256-frame blocks in real time, as a flow does, until it has measured ``period``."""
+    started = time.monotonic()
+    written = 0
+    while time.monotonic() - started < 10:
+        while written * 256 / 48000 < time.monotonic() - started + 0.01:
+            out.write(_block(0.1))
+            written += 1
+        if out.period_frames == period:
+            return True
+        time.sleep(0.002)
+    return False
+
+
+@pytest.mark.parametrize(
+    ("period", "size", "prefill", "short"),
+    [(1024, 512, 2, True), (1024, 512, 8, False), (2048, 14400, 2, False)],
+    ids=["JACK, prefill 2", "JACK, prefill 8", "ALSA's 300 ms buffer, prefill 2"],
+)
+def test_the_device_period_is_measured_and_a_too_small_prefill_flagged(period, size, prefill, short):
+    """The queue (prefill × 256) and the device's buffer must hold a period and 20 ms (960 frames)."""
+    status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
+    out = DeviceOutput(None, prefill_blocks=prefill, backend=_PeriodBackend(period=period, size=size))
+    assert _measured_period(out, period), "the frames the device takes at once"
+    assert out.queue_short is short
+    assert f"period {period}" in status_text(out)
+    assert status_text(out).endswith("— raise Prefill") is short
+    out.close()
+
+
+def test_status_before_the_period_is_measured():
+    status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
+    out = _output(FakeBackend())
+    out.write(_block(0.1))
+    assert status_text(out).startswith("Playing 2 ch at 48000 Hz, queue 5 ms, period –, stalls 0")

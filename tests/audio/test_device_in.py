@@ -11,7 +11,13 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from haybale_audio.io.device import MIN_QUEUE_BLOCKS, DeviceInput, InputCallback, input_device_names
+from haybale_audio.io.device import (
+    MIN_QUEUE_BLOCKS,
+    DeviceInput,
+    InputCallback,
+    channel_text,
+    device_options,
+)
 from tests.conftest import make_node
 from tests.wait import wait_until
 
@@ -134,21 +140,53 @@ def test_close_stops_the_stream_and_ends_a_waiting_read():
     assert stream.state == "closed"
 
 
-def test_input_device_names_are_listed_without_repeats(monkeypatch):
-    sd = MagicMock()
-    sd.query_devices.return_value = [
-        {"name": "Speakers", "max_input_channels": 0, "max_output_channels": 2},
-        {"name": "Microphone", "max_input_channels": 1, "max_output_channels": 0},
-        {"name": "Microphone", "max_input_channels": 1, "max_output_channels": 0},
-        {"name": "Interface", "max_input_channels": 8, "max_output_channels": 8},
-    ]
-    monkeypatch.setitem(sys.modules, "sounddevice", sd)
-    assert input_device_names() == ["Microphone", "Interface"]
+def test_named_channels_open_the_device_up_to_the_highest_and_keep_those():
+    backend = FakeInputBackend(channels=8)
+    device, stream = _opened(backend, channels=(3, 4, 5, 6, 7))  # 4-8, counted from 1
+    assert backend.opened == (None, 48000, 8, 256)
+    assert device.channels == 5
+    data = np.tile(np.arange(8, dtype=np.float32), (256, 1))  # each channel holds its own number
+    stream.callback(data, False)
+    block = device.read()
+    assert block is not None
+    assert block.data[:, 0].tolist() == [3, 4, 5, 6, 7]
+    assert block.data.flags.c_contiguous
+    device.close()
 
 
-def test_input_device_names_are_empty_without_a_sound_system(monkeypatch):
+def test_channels_in_any_order_are_kept_in_that_order():
+    device, stream = _opened(FakeInputBackend(channels=4), channels=(2, 0))
+    stream.callback(np.tile(np.arange(4, dtype=np.float32), (256, 1)), False)
+    block = device.read()
+    assert block is not None
+    assert block.data[:, 0].tolist() == [2, 0]
+    assert block.data.flags.c_contiguous
+    device.close()
+
+
+def test_the_first_channels_named_open_only_those():
+    backend = FakeInputBackend(channels=8)
+    device, _ = _opened(backend, channels=(0, 1))
+    assert backend.opened == (None, 48000, 2, 256)
+    assert device.selected is None
+    device.close()
+
+
+def test_channels_the_device_does_not_have_are_refused():
+    from haywire.api import Refusal
+
+    with pytest.raises(Refusal, match="channels 4–10: the device has 8 input channels"):
+        DeviceInput(None, channels=tuple(range(3, 10)), backend=FakeInputBackend(channels=8)).open()
+
+
+def test_channel_text_counts_from_one_and_joins_runs():
+    assert channel_text((3, 4, 5, 6, 7)) == "4–8"
+    assert channel_text((0, 2, 3)) == "1, 3–4"
+
+
+def test_input_menu_without_a_sound_system_is_the_default_alone(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", None)  # makes the import raise ImportError
-    assert input_device_names() == []
+    assert device_options("input") == {"System default": "System default"}
 
 
 # --- the node ----------------------------------------------------------------
@@ -301,6 +339,39 @@ def test_refresh_leaves_portaudio_running_while_a_stream_is_open(monkeypatch):
     stream.closed = True
     assert refresh_devices()
     sd._terminate.assert_called_once()
+
+
+def test_a_failed_open_does_not_block_the_refresh(monkeypatch):
+    """A stream that fails to open stays reachable from the error and from its callback; the
+    refresh must not count it, even while the node keeps the Refusal (#279).
+    """
+    from haybale_audio.io.device import SoundDeviceBackend, SoundDeviceInputBackend, refresh_devices
+    from haywire.api import Refusal
+
+    sd = _fake_sounddevice()
+    sd.PortAudioError = _PortAudioError
+    sd.query_devices.return_value = []
+
+    def half_made(base: type) -> type:
+        def __init__(self: Any, **kwargs: Any) -> None:
+            _FakeStream.__init__(self)
+            self.callback = lambda: self  # sounddevice's callback closure refers to the stream
+            raise _HOST_ERROR
+
+        return type(base.__name__, (base,), {"__init__": __init__})
+
+    sd.InputStream = half_made(sd.InputStream)
+    sd.OutputStream = half_made(sd.OutputStream)
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    kept = []
+    with pytest.raises(Refusal) as into:
+        SoundDeviceInputBackend().open(None, 48000, 2, 256, lambda data, overflowed: None)
+    kept.append(into.value)
+    with pytest.raises(Refusal) as out:
+        SoundDeviceBackend().open(None, 48000, 2)
+    kept.append(out.value)
+    assert refresh_devices(), "the streams never opened"
+    assert all(isinstance(refusal.__cause__, _PortAudioError) for refusal in kept), "the cause stays"
 
 
 def test_refresh_without_a_sound_system_does_nothing(monkeypatch):

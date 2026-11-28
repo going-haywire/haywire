@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import time
+from typing import Any
 
 from haybale_audio.emitter import STATUS_INTERVAL, set_status
-from haybale_audio.io.device import DeviceOutput, output_device_names, refreshed_output_device_names
+from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, device_options, refreshed_device_options
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -24,23 +25,26 @@ from haywire.api import (
     setting,
 )
 
-_DEFAULT_DEVICE = "System default"
+
+def _saved_device(bag: Any) -> str | None:
+    return str(bag.device) if bag is not None else None
 
 
 class DeviceOutSettings(NodeSettings):
     """Where and how the sound is played. Applies on the next start."""
 
     device = setting[CHOICES](
-        _DEFAULT_DEVICE,
+        DEFAULT_DEVICE,
         label="Device",
         category="Output",
         description=(
-            "Output device to play on. The refresh button reads the devices again, for one plugged in "
-            "since the studio started; it works only while no audio node of the studio is running."
+            "Output device to play on, with its channels and sample rate. Only the devices that work "
+            "are listed. The refresh button reads the devices again, for one plugged in since the "
+            "studio started; it works only while no audio node of the studio is running."
         ),
         widget_config={
-            "options": lambda: [_DEFAULT_DEVICE, *output_device_names()],
-            "refresh": lambda: [_DEFAULT_DEVICE, *refreshed_output_device_names()],
+            "options": lambda bag=None: device_options("output", _saved_device(bag)),
+            "refresh": lambda bag=None: refreshed_device_options("output", _saved_device(bag)),
         },
         promotable=Promotable.CONFIG,
     )
@@ -52,7 +56,9 @@ class DeviceOutSettings(NodeSettings):
         category="Output",
         description=(
             "Audio the sound device holds ahead. It keeps playing when the program is busy for "
-            "less than this, for example while a large graph loads; 0 uses the device's default."
+            "less than this, for example while a large graph loads; 0 uses the device's default. "
+            "Some devices keep a buffer of their own, whatever is asked: PipeWire's card entries on "
+            "Linux hold about 11 ms."
         ),
         promotable=Promotable.CONFIG,
     )
@@ -64,7 +70,8 @@ class DeviceOutSettings(NodeSettings):
         category="Output",
         description=(
             "Blocks queued before playback starts and kept queued. More blocks ride out longer "
-            "stalls of the flow, with more delay."
+            "stalls of the flow, with more delay. With the device's buffer they must hold one device "
+            "period and about 20 ms more; the status says when they don't."
         ),
         promotable=Promotable.CONFIG,
     )
@@ -86,9 +93,15 @@ class DeviceOutNode(BaseNode):
     Playback starts once the prefill is queued and restarts after a stall. A producer clock that
     differs slightly from the device clock is absorbed by adjusting the conversion ratio.
 
-    Crackling means the computer was too busy to feed the device in time. The status shows two
-    counters: `stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late`
-    are times the sound device ran dry because the program was busy longer than the Device Buffer (raise it).
+    Crackling means the computer was too busy to feed the device in time. The status shows the
+    queue in ms and the device's period, the frames it takes at once, as measured, then two counters:
+    `stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late` are times
+    the sound device ran dry because the program was busy longer than the Device Buffer (raise it).
+
+    The device takes a whole period at once, so the queue and the device's own buffer must hold one
+    period and about 20 ms of the flow's jitter, or playback stalls on every period. Under PipeWire's
+    1024-frame period at 48 kHz (21 ms) a card's entry needs Prefill 6 or more with 256-sample blocks;
+    Prefill 2 stalls about 40 times a second. The status ends in `raise Prefill` while it is too small.
 
     Inputs:
         write: Queue the block on `audio` (wire it to an Audio Event's Block Ready)
@@ -150,12 +163,7 @@ class DeviceOutNode(BaseNode):
         now = time.monotonic()
         if now - self.hb_status_at >= STATUS_INTERVAL:
             self.hb_status_at = now
-            out = self.hb_output
-            set_status(
-                self,
-                f"Playing {out.channels} ch at {out.sample_rate} Hz, "
-                f"stalls {out.underruns}, late {out.late_writes}, dropped {out.overruns}",
-            )
+            set_status(self, status_text(self.hb_output))
         return "next"
 
     def hb_close(self) -> None:
@@ -168,6 +176,16 @@ class DeviceOutNode(BaseNode):
 
 def _device(text: str) -> str | int | None:
     text = text.strip()
-    if not text or text == _DEFAULT_DEVICE:
+    if not text or text == DEFAULT_DEVICE:
         return None
     return int(text) if text.isdigit() else text
+
+
+def status_text(out: DeviceOutput) -> str:
+    """Return the status line of a playing ``out``: its queue and period, and what went wrong."""
+    period = str(out.period_frames) if out.period_frames else "–"
+    text = (
+        f"Playing {out.channels} ch at {out.sample_rate} Hz, queue {out.queue_ms:.0f} ms, period {period}, "
+        f"stalls {out.underruns}, late {out.late_writes}, dropped {out.overruns}"
+    )
+    return f"{text} — raise Prefill" if out.queue_short else text

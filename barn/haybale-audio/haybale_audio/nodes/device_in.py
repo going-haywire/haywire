@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 import time
+from typing import Any
 
 from haybale_audio.emitter import STATUS_INTERVAL, BlockPump, deliver_to_subscribers, set_status
-from haybale_audio.io.device import DeviceInput, input_device_names, refreshed_input_device_names
+from haybale_audio.io.device import (
+    DEFAULT_DEVICE,
+    ChannelChoice,
+    DeviceInput,
+    channel_text,
+    device_options,
+    input_channel_count,
+    refreshed_device_options,
+)
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -24,25 +33,44 @@ from haywire.api import (
     setting,
 )
 
-_DEFAULT_DEVICE = "System default"
 _DEVICE_RATE = "Device default"
 _DEVICE_CHANNELS = "All device channels"
+#: Most counts the Channels menu suggests one by one; larger ones go up in powers of two.
+_LISTED_COUNTS = 8
+
+
+def _saved_device(bag: Any) -> str | None:
+    return str(bag.device) if bag is not None else None
+
+
+def channel_options(bag: Any = None) -> dict[str, str]:
+    """Return the Channels menu for the device ``bag`` names: all, the first ones, and pairs."""
+    count = input_channel_count(_saved_device(bag))
+    options = {_DEVICE_CHANNELS: f"All ({count})" if count else "All"}
+    counts = [n for n in range(1, min(count, _LISTED_COUNTS) + 1)]
+    counts += [n for n in (16, 32, 64, 128) if n < count] + ([count] if count > _LISTED_COUNTS else [])
+    for n in counts or [1, 2]:
+        options[str(n)] = f"{n} (ch 1)" if n == 1 else f"{n} (ch 1–{n})"
+    for first in range(3, min(count, _LISTED_COUNTS), 2):
+        options[f"{first}-{first + 1}"] = f"{first}-{first + 1} (ch {first}–{first + 1})"
+    return options
 
 
 class DeviceInSettings(NodeSettings):
     """Where and how the sound is recorded. Applies on the next start."""
 
     device = setting[CHOICES](
-        _DEFAULT_DEVICE,
+        DEFAULT_DEVICE,
         label="Device",
         category="Input",
         description=(
-            "Input device to record from. The refresh button reads the devices again, for one plugged "
+            "Input device to record from, with the channels it delivers and its sample rate. Only the "
+            "devices that work are listed. The refresh button reads the devices again, for one plugged "
             "in since the studio started; it works only while no audio node of the studio is running."
         ),
         widget_config={
-            "options": lambda: [_DEFAULT_DEVICE, *input_device_names()],
-            "refresh": lambda: [_DEFAULT_DEVICE, *refreshed_input_device_names()],
+            "options": lambda bag=None: device_options("input", _saved_device(bag)),
+            "refresh": lambda bag=None: refreshed_device_options("input", _saved_device(bag)),
         },
         promotable=Promotable.CONFIG,
     )
@@ -50,8 +78,12 @@ class DeviceInSettings(NodeSettings):
         _DEVICE_CHANNELS,
         label="Channels",
         category="Input",
-        description="Channels to record. More than the device has records all of the device's.",
-        widget_config={"options": [_DEVICE_CHANNELS, "1", "2"]},
+        description=(
+            "Channels to record. A number records that many from the first: 2 is channels 1 and 2. "
+            "Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the "
+            "device's records all of them; channels it doesn't have are an error."
+        ),
+        widget_config={"options": channel_options, "new_value_mode": "add-unique"},
         promotable=Promotable.CONFIG,
     )
     sample_rate = setting[CHOICES](
@@ -84,6 +116,13 @@ class DeviceInNode(BaseNode):
     """Records from an input device and delivers its blocks to every Audio Event listening.
 
     The device is a microphone or an audio interface; the blocks come at the pace of its own clock.
+    The Device menu lists the devices that work on this computer, each with the channels it
+    delivers and its sample rate. On Linux with PipeWire that is System default and one entry per
+    sound card; a card's entry records its microphone, never what the card plays.
+
+    Channels picks what to record: a number records that many from the first (`2` is channels 1
+    and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
+    `ch 4–8 of 8`.
 
     The status shows what the device really delivers: channels, sample rate, block size and its
     input latency. A device can impose its own block size: the status then shows the size asked
@@ -147,10 +186,15 @@ class DeviceInNode(BaseNode):
         if not (self.value("callbacks") or {}):
             set_status(self, "No subscriber")
             return None
+        try:
+            channels = parse_channels(str(self.recording.channels))
+        except Refusal as exc:
+            set_status(self, f"Error: {exc.message}")
+            raise
         device = DeviceInput(
             _device(str(self.recording.device)),
             _number(str(self.recording.sample_rate)),
-            _number(str(self.recording.channels)),
+            channels,
             int(self.recording.block_size),
         )
         self.hb_input = device  # set first: a stream that opens and then fails to start is still closed
@@ -167,7 +211,7 @@ class DeviceInNode(BaseNode):
 
         self.hb_pump = BlockPump(produce=device.read, deliver=deliver, on_end=self.hb_on_end, paced=False)
         self.hb_pump.start()
-        set_status(self, f"Listening {device.channels} ch at {device.sample_rate} Hz")
+        set_status(self, f"Listening {_recorded(device)} at {device.sample_rate} Hz")
         return "started"
 
     def hb_report(self, device: DeviceInput) -> None:
@@ -199,14 +243,48 @@ def status_text(device: DeviceInput) -> str:
     if device.block_frames != device.block_size:
         blocks += f" (asked {device.block_size})"
     return (
-        f"Listening {device.channels} ch at {device.sample_rate} Hz, {blocks}, "
+        f"Listening {_recorded(device)} at {device.sample_rate} Hz, {blocks}, "
         f"latency {device.latency * 1000:.1f} ms, lost {device.lost}, overflow {device.overflows}"
     )
 
 
+def _recorded(device: DeviceInput) -> str:
+    """Say which channels ``device`` records: ``2 ch``, or ``ch 4–8 of 8`` for channels named."""
+    if device.selected is None:
+        return f"{device.channels} ch"
+    return f"ch {channel_text(device.selected)} of {device.device_channels}"
+
+
+def parse_channels(text: str) -> ChannelChoice:
+    """Read the Channels setting: ``None`` for all, a count for the first ones, or the channels named.
+
+    A bare number is a count (``2`` is channels 1 and 2); ranges and lists name channels counted
+    from 1 (``4-8``, ``1,3``), returned counted from 0.
+
+    Raises:
+        Refusal: Text that is neither.
+    """
+    text = text.strip()
+    if not text or text == _DEVICE_CHANNELS or text.lower().startswith("all"):
+        return None
+    if text.isdigit() and int(text) > 0:
+        return int(text)
+    channels: list[int] = []
+    for part in text.replace("–", "-").replace(" ", "").split(","):
+        first, dash, last = part.partition("-")
+        last = last if dash else first
+        if not (first.isdigit() and last.isdigit() and 1 <= int(first) <= int(last)):
+            raise Refusal(
+                f"Channels '{text}' names no channels: write a count (2), a range (4-8) or a list "
+                f"(1,3), counted from 1."
+            )
+        channels += range(int(first) - 1, int(last))
+    return tuple(channels)
+
+
 def _device(text: str) -> str | int | None:
     text = text.strip()
-    if not text or text == _DEFAULT_DEVICE:
+    if not text or text == DEFAULT_DEVICE:
         return None
     return int(text) if text.isdigit() else text
 

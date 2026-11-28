@@ -19,8 +19,8 @@ Records a sound device's input as audio blocks
 
 | name | bag | default | description |
 |---|---|---|---|
-| `device` | recording | `'System default'` | Input device to record from. The refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
-| `channels` | recording | `'All device channels'` | Channels to record. More than the device has records all of the device's. |
+| `device` | recording | `'System default'` | Input device to record from, with the channels it delivers and its sample rate. Only the devices that work are listed. The refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
+| `channels` | recording | `'All device channels'` | Channels to record. A number records that many from the first: 2 is channels 1 and 2. Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the device's records all of them; channels it doesn't have are an error. |
 | `sample_rate` | recording | `'Device default'` | Samples per second. The device's own rate needs no conversion by the sound system. |
 | `block_size` | recording | `256` | Samples per block. 256 at 48 kHz is a block every 5.3 ms. |
 
@@ -29,6 +29,13 @@ Records a sound device's input as audio blocks
 Records from an input device and delivers its blocks to every Audio Event listening.
 
 The device is a microphone or an audio interface; the blocks come at the pace of its own clock.
+The Device menu lists the devices that work on this computer, each with the channels it
+delivers and its sample rate. On Linux with PipeWire that is System default and one entry per
+sound card; a card's entry records its microphone, never what the card plays.
+
+Channels picks what to record: a number records that many from the first (`2` is channels 1
+and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
+`ch 4–8 of 8`.
 
 The status shows what the device really delivers: channels, sample rate, block size and its
 input latency. A device can impose its own block size: the status then shows the size asked

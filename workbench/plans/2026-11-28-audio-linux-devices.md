@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Branch: `fix/audio-linux-devices` · Issues: [#288](https://github.com/going-haywire/haywire/issues/288) (main), [#279](https://github.com/going-haywire/haywire/issues/279), [#234](https://github.com/going-haywire/haywire/issues/234); context [#232](https://github.com/going-haywire/haywire/issues/232).
 
-| Status | needs a decision (1–4 below) |
+| Status | decided 2026-11-28 (1a–8a, 9b); built, live check pending |
 |---|---|
 
 ## Findings (measured on this machine, 2026-11-28)
@@ -163,3 +163,26 @@ app clients like Quickshell); Prefill → `Queue (ms)`.
    Recommended **a**: one line per backend, and the scan stays right across reloads.
 
 Recommended: 1 a · 2 a · 3 a · 4 a
+
+## Decided (2026-11-28, the user)
+
+1 a · 2 a · 3 a · 4 a, and after the follow-up questions:
+
+5. a: while a Linux sound server runs, the menus offer System default and the server's entries
+   (JACK, PulseAudio host APIs) only; a saved entry no longer listed stays, marked *not listed*.
+6. a: each entry's label says what it delivers (`— 2 in · 48 kHz`); the saved value stays the name.
+7. a: Channels is a menu you can type into, following the device: counts, pairs, typed ranges and
+   lists counted from 1 (`4-8`, `1,3`). The device opens up to the highest; Device In keeps those.
+8. a: no channel names (they need PipeWire itself, a second listing mechanism).
+9. b: the Windows filter is built now (WASAPI and ASIO only, System default is WASAPI's, WASAPI
+   converts the rate), with an issue for testing it on a Windows machine.
+
+**Built differently from the plan:**
+
+- #279 needed two things: the traceback drop, and a `gc.collect()` before the scan. sounddevice's
+  callback closure keeps the failed stream in a reference cycle until the collector runs.
+- The period is measured from the room the device frees after the feeder found it full (JACK), or
+  while it still holds audio (ALSA with a large buffer). Room freed while it drains says nothing.
+  `raise Prefill` shows while prefill + the device's buffer < period + 20 ms.
+- A bare number in Channels stays a count (`2` = channels 1–2), so saved graphs keep their meaning
+  and nothing needs migrating; ranges and lists name channels. (Asked as decision 10.)
