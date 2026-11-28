@@ -292,7 +292,9 @@ def _generate_project_pyproject(
     }
 
     if org_library:
-        data["dependency-groups"] = {"dev": ["pytest>=8", "pytest-timeout", "ruff==0.12.12"]}
+        # Every entry has a floor: CI's floors job resolves the lowest allowed versions, and
+        # an unbounded pytest-timeout resolves to 0.1, which pytest 8 refuses to load.
+        data["dependency-groups"] = {"dev": ["pytest>=8", "pytest-timeout>=2.4", "ruff==0.12.12"]}
         # The tests build a library system from core's internals, which libraries may not import.
         data["tool"]["ruff"]["lint"]["per-file-ignores"] = {"tests/**": ["TID251"]}
         data["tool"]["pytest"] = {

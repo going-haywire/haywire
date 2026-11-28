@@ -61,6 +61,18 @@ def test_an_org_library_s_pyproject_carries_what_its_ci_runs() -> None:
 
 
 @pytest.mark.unit
+def test_every_dev_dependency_of_an_org_library_has_a_floor() -> None:
+    """The floors job resolves the lowest allowed versions; an unbounded entry resolves to 0.x."""
+    import tomllib
+
+    from haywire_studio.init import _generate_project_pyproject
+
+    org = tomllib.loads(_generate_project_pyproject("p", "haybale-p", org_library=True))
+    unbounded = [d for d in org["dependency-groups"]["dev"] if ">=" not in d and "==" not in d]
+    assert unbounded == []
+
+
+@pytest.mark.unit
 def test_the_pin_follows_the_highest_release_and_an_annotated_tag_s_commit() -> None:
     from haywire_studio.agents import _latest_release
 
