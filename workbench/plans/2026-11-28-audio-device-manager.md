@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slice 1 in progress on `feat/audio-device-manager` |
+| Status | decided (the owner, 2026-11-28); slice 1 live-checked (below), not pushed yet |
 |---|---|
 
 ## Why
@@ -177,6 +177,19 @@ For the meters:
 | 3 | Lines: one stream per device and direction, counted by its users, with the `Grace period`; the Line sums its outputs; per-node settings (decision 6); `working` and `silent`; carrying on (decision 9); PortAudio's once-a-second check (decision 7). | a device that comes back while a graph runs |
 | 4 | Revive (decision 3). | a silent device revived after a replug |
 | 5 | The monitoring fold-out: counters on the audio thread, the meters' route and canvas (decision 12), listen, test tone; the `Meters` setting. Measured as `.insights/project_browser_rendering_cost.md` says. | the fold-out |
+
+### Slice 1 live check
+
+Round 1, 2026-11-28, studio at 16a5b7cc7 (Linux, PipeWire's JACK layer, the HyperX USB headset):
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| open: System default rows, no refresh hint | pass | | |
+| add: Headset with its input and output | pass | | |
+| unplug: Headset red, dot on the icon, System default moves | pass | | |
+| replug: Headset green again, dot gone | pass | | |
+
+No errors in the ledger during the round.
 
 ### Slice 1 notes
 
