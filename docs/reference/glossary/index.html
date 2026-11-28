@@ -7216,7 +7216,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Observable store</strong></td>
-<td>Process-wide mutable state reached through an ambient <code>get_</code>/<code>set_</code> accessor in <code>core/di/context.py</code>, which fires a zero-arg listener on every state change (the <strong>Error ledger</strong> skips a repeat merged into an unseen entry, since nothing new appeared); an app-side bridge turns those fires into a cross-session <strong>Signal</strong>. The store never broadcasts itself — not a layering rule (core <em>can</em> reach the dispatcher) but a safety one: <code>SignalDispatcher.broadcast</code> dispatches into the single-threaded bus, and a store like the <strong>Error ledger</strong> fires from watchdog threads with no running loop to hop from. The bridge owns that hop, so the pattern is safe wherever it is copied. It also keeps the store inert in tests and leaves the choice of <em>which</em> signal to the application. Instances: <strong>Error ledger</strong>, <strong>Activity tracker</strong>. Distinct from a <strong>strategy hook</strong> (e.g. <code>access_resolver</code>), which holds a <em>callable</em> whose absence is a valid operating mode.</td>
+<td>Process-wide mutable state reached through an ambient <code>get_</code>/<code>set_</code> accessor in <code>core/di/context.py</code>, which fires a zero-arg listener on every state change (the <strong>Error ledger</strong> skips a repeat merged into an unseen entry, since nothing new appeared); an app-side bridge turns those fires into a cross-session <strong>Signal</strong>. The store never broadcasts itself — not a layering rule (core <em>can</em> reach the dispatcher) but a safety one: <code>SignalDispatcher.broadcast</code> dispatches into the single-threaded bus, and a store like the <strong>Error ledger</strong> fires from watchdog threads with no running loop to hop from. The bridge owns that hop, so the pattern is safe wherever it is copied. It also keeps the store inert in tests and leaves the choice of <em>which</em> signal to the application. Instances: <strong>Error ledger</strong>, <strong>Activity tracker</strong>. Distinct from a <strong>strategy hook</strong> (e.g. the access provider, <code>set_access_provider</code>), which holds a strategy whose absence is a valid operating mode.</td>
 <td>global, singleton (both true but they miss the listener/bridge half)</td>
 </tr>
 <tr>
@@ -7920,7 +7920,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Agent Principal</strong></td>
-<td>A <strong>Principal</strong> that authenticates with a bearer token; reaches the studio through the Farmhand <code>/mcp</code> mount. May be scoped to one workspace</td>
+<td>A <strong>Principal</strong> that authenticates with a bearer token; reaches the studio through the Farmhand <code>/mcp</code> mount. May be scoped to one workspace. A library reads the ones that can reach this studio, names and tiers only, with <code>agent_principals()</code> (<code>None</code> with authentication off)</td>
 <td>Bot, service account, API key</td>
 </tr>
 <tr>
@@ -7940,7 +7940,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Access right</strong></td>
-<td>The <strong>Access Tier</strong> a <strong>Principal</strong> holds, from the <strong>Roster</strong>; <code>view</code> when the resolver knows no tier for it. Read live by <code>ctx.can_access(tier)</code>, which answers whether the access right satisfies an <strong>Access requirement</strong>. The "has" side of the tier axis</td>
+<td>The <strong>Access Tier</strong> a <strong>Principal</strong> holds, from the <strong>Roster</strong>; <code>view</code> when the roster knows no tier for it. Read live by <code>ctx.can_access(tier)</code>, which answers whether the access right satisfies an <strong>Access requirement</strong>. The "has" side of the tier axis</td>
 <td>Role, clearance, effective tier</td>
 </tr>
 <tr>

@@ -5433,6 +5433,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#amendment-the-agent-principals-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (the agent principals read)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#references" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5745,8 +5756,15 @@ silently promote one project's agent credential into a machine-wide key.</p>
 <ul>
 <li><strong>The keyword is <code>requires=</code>.</strong> The access requirement of a panel, editor or Farmhand tool is declared as <code>requires=</code> (identity field <code>class_identity.requires</code>, read by <code>required_tier()</code>), and an <code>EditorCommand</code> declares <code>requires: ClassVar[AccessTier]</code>. The keyword was <code>access=</code>, and the field and helpers were <code>access</code>, <code>required_access()</code> and <code>coerce_access()</code>; they were renamed with no alias.</li>
 <li><strong>Every access requirement defaults to <code>edit</code>.</strong> Panels and editors already did. Farmhand tools defaulted to <code>view</code> and now default to <code>edit</code>, so a read-only tool declares <code>requires=AccessTier.VIEW</code>. <code>required_tier()</code> also answers <code>edit</code> for a class with no identity or no <code>requires</code> field, and for a value that is not a tier name; it answered <code>view</code> before, so a bare tool double failed open.</li>
-<li><strong>An access right defaults to <code>view</code>.</strong> A principal the resolver knows no tier for holds <code>view</code>, unchanged.</li>
+<li><strong>An access right defaults to <code>view</code>.</strong> A principal the roster knows no tier for holds <code>view</code>, unchanged.</li>
 <li>The vocabulary has two axes, each with a "has" and a "requires" side: the access right against the access requirement (<code>AccessTier</code>), and the level mode against the mode requirement (<code>LevelMode</code>, ADR 0060). See the glossary.</li>
+</ul>
+<h2 id="amendment-the-agent-principals-read">Amendment (the agent principals read)<a class="headerlink" href="#amendment-the-agent-principals-read" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Core reads the roster through one access provider.</strong> <code>haywire.core.access</code> holds an <code>AccessProvider</code> the studio installs once with authentication on (<code>set_access_provider</code>, from <code>install_access_provider</code> in <code>haywire_studio.auth.live</code>). It answers two questions, each read live from the roster: a principal's tier (<code>resolve_tier</code>) and the agent principals (<code>agent_principals</code>). The single hook <code>set_access_resolver</code> it replaces answered only the first; a second question would have needed a second hook the studio could forget to install. Authentication stays in the studio: the layering above holds, and core asks rather than reads.</li>
+<li><strong><code>agent_principals()</code> is in the Workbench API</strong>, beside <code>resolve_tier</code>, with <code>AgentPrincipal</code>. It returns the agent principals that can authenticate in this studio, sorted by name, as <code>AgentPrincipal(name, tier)</code>: never a token, a hash or a workspace path, and the type has no field to hold one. An agent scoped to another workspace is left out, since the gate refuses it here. It is read-only; nothing in the Author API writes the roster.</li>
+<li><strong>Why it exists:</strong> haybale-agents runs each agent profile as one agent principal (design round 2 of the <a href="../../workbench/plans/2026-11-28-haybale-agents-research.md">haybale-agents research</a>, 2.2, 2.3, 2.7). Its Agents editor picks a profile's principal from this list; its chat shows an agent only to a user whose tier is at least the agent's, compared at every redraw so a demotion takes effect at the next one; and it refuses to start an agent whose principal is not listed. A tier typed into the profile would drift when the principal is demoted, so the tier is read live, as every other tier is.</li>
+<li><strong>With authentication off</strong> no provider is installed and <code>agent_principals()</code> returns <code>None</code>: no roster is in force, every principal holds <code>admin</code>, and a caller treats every agent as allowed. <code>()</code> means a roster in force with no agent that can reach this studio, which is also the answer when the provider raises, so a roster that cannot be read shows no agent and starts none.</li>
 </ul>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <ul>
