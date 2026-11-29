@@ -120,7 +120,7 @@ class PropertiesEditor(BaseEditor):
                 self._coordinator = PanelRedrawCoordinator(
                     registry=registry,
                     session=context.session,
-                    on_redraw=self.wrapper.redraw,
+                    on_redraw=self._redraw_panels,
                     surface_provider=lambda: self._compute_toolbar_surfaces(registry),
                 )
                 self._coordinator.start()
@@ -185,6 +185,16 @@ class PropertiesEditor(BaseEditor):
     # ------------------------------------------------------------------
     # Refresh (called on every relevant context change)
     # ------------------------------------------------------------------
+
+    def _redraw_panels(self) -> None:
+        """Rebuild the toolbar and the panels inside the drawn layout, keeping the content's scroll position.
+
+        Before the first draw, or once the layout's page is gone, the whole editor redraws instead.
+        """
+        if self._context is None or self._content is None or self._content.is_deleted:
+            self.wrapper.redraw()
+            return
+        self._refresh(self._context)
 
     def _refresh(self, context: SessionContext) -> None:
         """Recompute the active surface and redraw both toolbar and content."""

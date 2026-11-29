@@ -211,6 +211,13 @@ class ValidationResult:
     canvas_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)
     """Map of layout channel name -> new (width, height), for each channel resized in this batch."""
 
+    edited_nodes: frozenset[str] = frozenset()
+    """Ids of the nodes a user edited a value of in this batch (``NODE_VALUE_CHANGED``).
+
+    A node is listed even when a stronger reason, such as a redraw its own setting
+    asked for, is what ``nodes`` holds for it.
+    """
+
     validation_time_ms: float = 0.0
     """Time taken for validation in milliseconds"""
 

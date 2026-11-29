@@ -4,7 +4,10 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from haywire.core.graph.scheduler import LoopScheduler
+
 if TYPE_CHECKING:
+    from haywire.core.graph.scheduler import ScheduleHandle, ValidationScheduler
     from haywire.core.session.session import Session
     from haywire.core.signals import Signal
     from haywire.ui.panel.registry import PanelRegistry
@@ -35,9 +38,13 @@ class PanelRedrawCoordinator:
 
     1. Per-signal bus subscriptions: one ``session.subscribe`` per signal
        type in the union of ``redraw_on`` across the host's surfaces. Each
-       fires ``on_redraw`` (the host re-mounts its panels).
+       asks for a redraw (the host re-mounts its panels).
     2. The panel registry's batch lifecycle channel: reconciles (1)
        whenever the catalog changes.
+
+    Requests coalesce: however many arrive in one turn of the event loop,
+    ``on_redraw`` runs once, after them. With no event loop running, it runs
+    at each request.
 
     Construction is inert. Call :meth:`start` to wire everything and
     :meth:`cleanup` to tear it down. Owned by the host editor; not shared.
@@ -49,6 +56,7 @@ class PanelRedrawCoordinator:
         session: Session,
         on_redraw: Callable[[], None],
         surface_provider: Callable[[], list[type[Surface]]],
+        scheduler: ValidationScheduler | None = None,
     ) -> None:
         """Construct (inert — no subscriptions until ``start``).
 
@@ -56,15 +64,21 @@ class PanelRedrawCoordinator:
             registry: PanelRegistry to query for ``redraw_on`` unions and
                 to attach to for catalog-change reconciliation.
             session: Session whose signal bus carries the redraw signals.
-            on_redraw: Called (no args) when a subscribed signal fires.
+            on_redraw: Called (no args) once for the subscribed signals that
+                fire in one turn of the event loop.
             surface_provider: Returns the host's current surface list.
                 Called on every (re)build so the host stays the single
                 source of truth for "which surfaces do I show".
+            scheduler: Runs the coalesced redraw; a ``LoopScheduler`` when
+                ``None``.
         """
         self._registry = registry
         self._session = session
         self._on_redraw = on_redraw
         self._surface_provider = surface_provider
+        self._scheduler: ValidationScheduler = scheduler or LoopScheduler()
+        self._requested = False
+        self._pending: ScheduleHandle | None = None
         self._unsubscribes: list[Callable[[], None]] = []
         self._attached = False
 
@@ -88,8 +102,12 @@ class PanelRedrawCoordinator:
     def cleanup(self) -> None:
         """Drop all per-signal subscriptions and detach from the registry lifecycle channel.
 
-        Safe to call multiple times.
+        Safe to call multiple times. A redraw still pending is dropped.
         """
+        if self._pending is not None:
+            self._pending.cancel()
+        self._requested = False
+        self._pending = None
         self._unsubscribe_all()
         if self._attached:
             try:
@@ -131,9 +149,25 @@ class PanelRedrawCoordinator:
 
         def _on_signal(signal: Signal) -> None:
             del signal  # forwarded, not inspected
-            self._on_redraw()
+            self._request_redraw()
 
         return _on_signal
+
+    def _request_redraw(self) -> None:
+        """Schedule one redraw, unless one is already pending."""
+        if self._requested:
+            return
+        self._requested = True
+        handle = self._scheduler.schedule(0, self._flush)
+        # A scheduler with no loop to run on has already flushed inline.
+        if self._requested:
+            self._pending = handle
+
+    def _flush(self) -> None:
+        """Run the pending redraw."""
+        self._requested = False
+        self._pending = None
+        self._on_redraw()
 
     def _unsubscribe_all(self) -> None:
         """Call every held unsubscribe handle, then clear. Idempotent."""
@@ -155,4 +189,4 @@ class PanelRedrawCoordinator:
         """
         del events  # consumed by the LifeCycleBatchCallback interface
         self._rebuild()
-        self._on_redraw()
+        self._request_redraw()

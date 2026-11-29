@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -1930,6 +1930,119 @@ def register_routes(library_service) -> None:
             .style("width: 800px; height: 600px; position: relative; border: 1px solid #666;")
         )
         graph_editor._mount_level(context, level)
+        _stamp_synced()
+
+    # -------------------------------------------------------------------------
+    # GET /redraw-panels?surface=settings|node&promote=false|true
+    #
+    # A real GraphEditor level over one selected Settings Probe, and a real
+    # Properties editor in a slot of the same session, on its ``surface`` tab.
+    # ``redraw-found`` stands in for a library whose state changed: it gives
+    # Example Source's menu a new choice (``found-<n>``, read only when the
+    # widget is built) and calls the node's ``redraw()`` from another thread.
+    # ``redraw-count`` shows how many times it ran. ``promote`` puts Example
+    # Source on the card as a config port. ``ping`` counts up ``pong``: a
+    # server round trip that lands after work the loop already had queued.
+    # Backs test_redraw_panels.py.
+    # -------------------------------------------------------------------------
+
+    @ui.page("/redraw-panels")
+    async def redraw_panels_page(surface: str = "settings", promote: bool = False):
+        import threading
+        from types import SimpleNamespace
+
+        from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor
+        from haybale_graph_editor.protocols import GraphContainer
+        from haybale_graph_editor.states.edit_state import EditState
+        from haybale_studio.editors.properties_editor import PropertiesEditor
+        from haybale_testing.nodes.testbed import settings_probe
+        from haywire.core.graph.editor import Editor
+        from haywire.ui.app.tab_slot import TabSlot
+        from haywire.ui.editor.identity import SlotName
+        from haywire.ui.editor.registry import EditorRegistry
+
+        if theme_css:
+            ui.add_css(theme_css)
+        # The session in edit, so the panels' writers take input.
+        _access_gate().set_session_mode(LevelMode.EDIT)
+        graph = _harness_graph("Redraw Panels Fixture")
+        editor = Editor(graph, library_service.get_node_factory())
+        wrapper = graph.create_node_wrapper(
+            "haybale-testing:node:SettingsProbeNode", position=(3600.0, 3700.0)
+        )
+        assert wrapper is not None, "could not create SettingsProbeNode"
+        settings_probe._found_sources.clear()
+        if promote:
+            from haywire.core.node.promotion import promote_setting
+            from haywire.core.types.enums import PortType
+
+            promote_setting(wrapper.node, "example", "example_source", direction=PortType.CONFIG)
+        ui.label(wrapper.node_id).props(f'data-testid="node-id" data-node="{wrapper.node_id}"')
+
+        class _Container(GraphContainer):
+            binding_id = "graph::redraw-panels"
+            display_name = "redraw-panels"
+            path = None
+            unsaved = False
+
+            def __init__(self) -> None:
+                self.editor = editor
+
+            def save(self, save_as=None):
+                return None
+
+        graph_editor = GraphEditor(
+            SimpleNamespace(_binding_id="graph::redraw-panels", editor_binding_id="graph::redraw-panels")
+        )
+        session, app_state = _harness_session(library_service, graph)
+        context = session.context
+        graph_editor._context = context
+        graph_editor._project_state = app_state
+        level = graph_editor._new_level(context, DOCUMENT_LEVEL, _Container())
+        graph_editor._levels[DOCUMENT_LEVEL] = level
+        edit_state = context.data[EditState]
+        edit_state.active_route = level.route
+        edit_state.active_node = wrapper
+        edit_state.selected_nodes = {wrapper.node_id}
+
+        count = ui.label("0").props('data-testid="redraw-count"')
+
+        def _redraw_found() -> None:
+            runs = int(count.text) + 1
+            key = wrapper.node.example.example_choices
+            settings_probe._found_sources[key] = [f"found-{runs}"]
+            thread = threading.Thread(target=wrapper.redraw, name="library-watch")
+            thread.start()
+            thread.join()
+            count.set_text(str(runs))
+
+        ui.button("redraw-found", on_click=_redraw_found).props('data-testid="redraw-found"')
+        pong = ui.label("0").props('data-testid="pong"')
+        ui.button("ping", on_click=lambda: pong.set_text(str(int(pong.text) + 1))).props(
+            'data-testid="ping"'
+        )
+
+        with ui.row().classes("w-full flex-nowrap gap-2"):
+            graph_editor._level_panels = (
+                ui.tab_panels(value=level.panel_name, animated=False)
+                .props("keep-alive")
+                .style("width: 600px; height: 500px; position: relative; border: 1px solid #666;")
+            )
+            graph_editor._mount_level(context, level)
+
+            slot = TabSlot(
+                session=session,
+                name=SlotName.CONTEXT,
+                registry=library_service.injector.get(EditorRegistry),
+            )
+            properties = slot.add_binding(
+                PropertiesEditor.class_identity.registry_key, PropertiesEditor, activate=True
+            )
+            assert properties is not None
+            assert properties._instantiate()
+            cast(Any, properties.instance)._active_surface_id = surface
+            with ui.element("div").style("width: 380px; height: 420px;").props('data-testid="properties"'):
+                slot.render(ui.column().classes("w-full h-full"))
         _stamp_synced()
 
     # -------------------------------------------------------------------------

@@ -137,6 +137,11 @@ class VisualLayerHandlers:
     on_canvas_mounted: Callable[[], None] | None = None
     """Called when the canvas element mounts in the browser; ``None`` reports nothing."""
 
+    on_nodes_redrawn: Callable[[list[NodeWrapper]], None] | None = None
+    """Called after a batch with the nodes that asked for a redraw (``NODE_REDRAW_REQUESTED``) and
+    had no value edited by a user in it, whether or not this canvas draws them; ``None`` reports
+    nothing."""
+
     def __init__(
         self,
         graph: BaseGraph,
@@ -268,10 +273,24 @@ class VisualLayerHandlers:
             self.canvas_vue.emit_sync_event(SyncAllEdgesEvent(edges=batch))
 
         self.canvas_vue.update()
+        self._report_redrawn_nodes(result)
 
         if self._fit_pending:
             self._fit_pending = False
             self.fit_view()
+
+    def _report_redrawn_nodes(self, result: ValidationResult) -> None:
+        """Pass the batch's redraw requests to ``on_nodes_redrawn``, leaving out the nodes a user edited."""
+        if self.on_nodes_redrawn is None:
+            return
+        wrappers = [
+            wrapper
+            for node_id, reason in result.nodes.items()
+            if reason is ChangeReason.NODE_REDRAW_REQUESTED and node_id not in result.edited_nodes
+            if (wrapper := self.graph.get_node_wrapper(node_id)) is not None
+        ]
+        if wrappers:
+            self.on_nodes_redrawn(wrappers)
 
     def fit_view(self) -> None:
         """Fit the viewport to show every card on this canvas."""

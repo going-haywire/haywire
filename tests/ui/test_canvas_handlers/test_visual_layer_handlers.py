@@ -393,3 +393,63 @@ def test_a_move_leaves_the_z_index_alone(handler, canvas_vue):
     styles = [call.args[0] for call in ui_node.container.style.call_args_list if call.args]
     assert styles, "the move should restyle the container"
     assert all("z-index" not in style for style in styles)
+
+
+# ---------------------------------------------------------------------------
+# on_validated — redrawn nodes reported to on_nodes_redrawn
+# ---------------------------------------------------------------------------
+
+
+def _reported(handler, graph, result: ValidationResult) -> list:
+    """Run ``on_validated`` and return each list of wrappers ``on_nodes_redrawn`` received."""
+    graph.get_node_wrapper.side_effect = lambda node_id: SimpleNamespace(node_id=node_id)
+    calls: list = []
+    handler.on_nodes_redrawn = calls.append
+    handler.on_validated(result)
+    return [[w.node_id for w in wrappers] for wrappers in calls]
+
+
+def test_a_redraw_request_is_reported_whether_or_not_the_canvas_draws_the_node(handler, graph):
+    result = ValidationResult(nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED})
+
+    assert _reported(handler, graph, result) == [["n1"]]
+
+
+def test_a_node_a_user_edited_in_the_batch_is_not_reported(handler, graph):
+    result = ValidationResult(
+        nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED, "n2": ChangeReason.NODE_REDRAW_REQUESTED},
+        edited_nodes=frozenset({"n1"}),
+    )
+
+    assert _reported(handler, graph, result) == [["n2"]]
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        ChangeReason.NODE_MOVED,
+        ChangeReason.NODE_VALUE_CHANGED,
+        ChangeReason.NODE_LAYOUT_CHANGED,
+        ChangeReason.NODE_STAGE_CHANGED,
+        ChangeReason.NODE_REMOVED,
+    ],
+)
+def test_other_reasons_are_not_reported(handler, graph, reason):
+    assert _reported(handler, graph, ValidationResult(nodes={"n1": reason})) == []
+
+
+def test_a_node_no_longer_in_the_graph_is_not_reported(handler, graph):
+    calls: list = []
+    handler.on_nodes_redrawn = calls.append
+    graph.get_node_wrapper.return_value = None
+
+    handler.on_validated(ValidationResult(nodes={"gone": ChangeReason.NODE_REDRAW_REQUESTED}))
+
+    assert calls == []
+
+
+def test_without_a_callback_a_redraw_reports_nothing(handler, graph):
+    graph.get_node_wrapper.return_value = SimpleNamespace(node_id="n1")
+
+    # Must not raise.
+    handler.on_validated(ValidationResult(nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED}))

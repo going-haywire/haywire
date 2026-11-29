@@ -100,7 +100,7 @@ def _wire_coordinator(editor, context) -> None:
         cast(Any, editor)._coordinator = PanelRedrawCoordinator(
             registry=registry,
             session=context.session,
-            on_redraw=editor.wrapper.redraw,
+            on_redraw=editor._redraw_panels,
             surface_provider=lambda: editor._compute_toolbar_surfaces(registry),
         )
         cast(Any, editor)._coordinator.start()
@@ -135,7 +135,8 @@ def test_properties_editor_no_longer_carries_legacy_signal_surface():
 
 def test_editor_redraws_on_panel_signal_after_first_draw():
     """End-to-end through the editor seam: after wiring, publishing a
-    signal a registered panel cares about redraws the wrapper.
+    signal a registered panel cares about redraws the wrapper, since no
+    layout has been drawn to rebuild in place.
     """
     panel_registry = PanelRegistry()
     panel_registry._register_class(NodeSettingsPanel, _FAKE_LIBRARY_IDENTITY)
