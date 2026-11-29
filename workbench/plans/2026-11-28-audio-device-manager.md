@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slice 1 live-checked (below), not pushed yet |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below) |
 |---|---|
 
 ## Why
@@ -190,6 +190,38 @@ Round 1, 2026-11-28, studio at 16a5b7cc7 (Linux, PipeWire's JACK layer, the Hype
 | replug: Headset green again, dot gone | pass | | |
 
 No errors in the ledger during the round.
+
+### Slice 2 live check
+
+Round 1, 2026-11-28/29, studio at a70f31e02 (Linux, PipeWire's JACK layer, the HyperX USB headset):
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| machine_name: a graph with the machine name shows the badge | fail | no badge until refresh; the Device field stayed stale after adding the device | 5444d0e10, dbeecf628 (+ #310) |
+| pick_managed: HeadPhone in a new Device In, no badge | pass | | |
+| unplug: the badge follows unplug and replug | fail | the badge followed; the Device field stayed stale | dbeecf628 (+ #310) |
+
+Round 2, 2026-11-29, studio at dbeecf628 (master with #310 merged in):
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| remove_shows: removing the device shows the badge and "(not added in Audio devices)" in Node Settings at once | pass | | |
+| add_back: Add from *Used by graphs, not added* clears both | pass | | |
+| unplug: card (promoted Device) and Node Settings both follow unplug and replug | pass | | |
+
+No errors in the ledger during either round.
+
+### Slice 2 notes
+
+- **A graph that opens shows its badges at once.** Opening does not assemble a graph, so the
+  badge's first draw is scheduled onto the event loop when the node is made; where no loop runs
+  (the docs command, tests) nothing reads the devices.
+- **Every view of the node follows the devices.** A widget reads the devices when it is built.
+  The badge redraws its node when the Device menu reads differently, even if the badge stays the
+  same, and since #310 a redraw also rebuilds the panels showing the node. The same rule for
+  protokol and models: haybale-protokol#35 and #307.
+- **The watch's race** (folded in by the owner): a listing the watch thread read before a refresh
+  stored a newer one is dropped (`_list` numbers each listing).
 
 ### Slice 1 notes
 
