@@ -31,11 +31,18 @@ def system() -> FakeSystem:
 
 
 @pytest.fixture
-def state(tmp_path: Path, system: FakeSystem):
+def state(tmp_path: Path, system: FakeSystem, monkeypatch: pytest.MonkeyPatch):
+    """A state without its watch thread: each change comes from the test's thread, drawn when it returns.
+
+    The watch thread refreshes the badges too, and a refresh while another thread draws leaves
+    the draw to that thread, so the test could look before it lands. The watch has its own tests
+    (``test_audio_devices_state.py``); a thread playing it here is the overtake test's.
+    """
     state = AudioDevicesState()
     state.system = lambda: system
     state.watch_s = lambda: 60.0
     state.list_path = lambda: tmp_path / "audio-devices.toml"
+    monkeypatch.setattr(state, "_start_watch", lambda: None)
     yield state
     state.on_disable()
 
@@ -228,7 +235,7 @@ def test_a_refresh_on_the_watch_thread_does_not_overtake_a_newer_one(state, monk
         drawn = menu(*args)
         if threading.current_thread() is watch:
             read.set()
-            release.wait(timeout=5.0)  # the menu read before the device is added
+            release.wait(timeout=30.0)  # the menu read before the device is added; outlasts the join below
         return drawn
 
     monkeypatch.setattr(state, "menu", held_menu)

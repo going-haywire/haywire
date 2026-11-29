@@ -89,7 +89,7 @@ class AudioDeviceBadge:
             state.note_use(self, None, self._kind)
 
     def refresh(self) -> None:
-        """Set the node's device badge from its device's health now; does nothing without a wrapper.
+        """Set the node's device badge from its device's health; does nothing without a wrapper.
 
         Redraws the node when its badge stays but its Device menu reads differently (a device
         added, or one that now delivers other channels), so its views never show an older menu.
