@@ -216,7 +216,8 @@ def test_a_refresh_on_the_watch_thread_does_not_overtake_a_newer_one(state, monk
 
     The watch thread calls the badge too (its first change, when the watch starts). Two refreshes
     at once must not interleave: the older one would draw its older menu after the newer one,
-    and redraw the node a second time for one change.
+    and redraw the node a second time for one change. Nor may the newer one wait for the older:
+    a validation batch refreshes the badge holding the lock the older one's redraw needs.
     """
     state.save_device(AudioDevice("Headset", input=HEADSET))
     badge, wrapper = _badged(state, "Headset")
@@ -236,7 +237,9 @@ def test_a_refresh_on_the_watch_thread_does_not_overtake_a_newer_one(state, monk
     assert read.wait(timeout=5.0)
     adding = threading.Thread(target=state.save_device, args=(AudioDevice("Desk", input=BUILT_IN),))
     adding.start()
-    adding.join(timeout=0.5)  # with the badge serialised, this refresh waits for the watch's one
+    adding.join(timeout=5.0)
+    assert not adding.is_alive(), "a refresh while another draws leaves the draw to it, without waiting"
+    assert wrapper.redraws == 0, "not drawn yet: the watch thread is still drawing"
     release.set()
     watch.join(timeout=5.0)
     adding.join(timeout=5.0)
