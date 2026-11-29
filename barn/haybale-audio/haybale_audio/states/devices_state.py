@@ -85,6 +85,11 @@ class AudioDevicesState(AppState):
         """Seconds between checks for a sound server that started or stopped."""
         self.grace_s: Callable[[], float] = _grace_from_settings
         """Seconds a Line stays open after its last user left."""
+        self.reads_again: bool = not sys.platform.startswith("linux")
+        """Whether a check reads the devices again while no Line is open, when the sound system
+        reports no changes (PortAudio on macOS and Windows). Never on Linux: restarting PortAudio
+        aborts the process once a JACK server it reached has gone
+        (``.insights/project_portaudio_jack_on_pipewire.md``)."""
         self.list_path: Callable[[], Path] = device_list_path
         """Returns where the device list lives."""
         self.device_list_error: str | None = None
@@ -432,7 +437,7 @@ class AudioDevicesState(AppState):
                     # computer: a JACK server may have started or stopped.
                     system = self.system()
                     watch = self._watch(system)
-                    if watch is None:
+                    if watch is None and self.reads_again:
                         self._read_again(system)
                     self._check(system)
                 if self._poke.wait(timeout=self.watch_s()):

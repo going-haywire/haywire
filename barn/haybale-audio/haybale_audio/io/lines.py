@@ -468,6 +468,7 @@ class Lines:
         self._threaded = threaded
         self._lock = threading.RLock()
         self._lines: dict[LineKey, Line] = {}
+        self._shut = False
         self.generation = 0
 
     def get(self, kind: Kind, device: str | int | None) -> Line | None:
@@ -523,12 +524,17 @@ class Lines:
         self.generation += 1
 
     def close_all(self) -> None:
+        """Close every Line, and open none from now on: a user that takes one waits (``DeviceAbsent``)."""
+        with self._lock:
+            self._shut = True
         for line in self.open_lines():
             line.close()
 
     def _take(self, key: LineKey, user: object, make: Callable[[], Line]) -> Line:
         opened = False
         with self._lock:
+            if self._shut:
+                raise DeviceAbsent("The audio devices are closed: the library is being reloaded or stopped.")
             while True:
                 line = self._lines.get(key)
                 if line is None or line.closed:

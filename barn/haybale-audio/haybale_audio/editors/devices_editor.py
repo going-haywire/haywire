@@ -135,9 +135,14 @@ class AudioDevicesEditor(BaseEditor):
             if state.device_list_error is not None:
                 hui.error_label(f"device list: {state.device_list_error}").mark("audio-devices-list-error")
             if not state.notices_changes:
+                when = (
+                    " They are read again every few seconds while no device is in use."
+                    if state.reads_again
+                    else ""
+                )
                 hui.hint(
-                    "This sound system does not report devices plugged in or out: they are read "
-                    "again every few seconds while no device is in use. Press refresh to read them now."
+                    f"This sound system does not report devices plugged in or out.{when} Press refresh "
+                    "to read them now."
                 ).classes("px-2").mark("audio-devices-refresh-hint")
             if state.stale:
                 hui.hint(

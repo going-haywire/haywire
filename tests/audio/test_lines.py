@@ -367,6 +367,7 @@ def test_without_a_watch_the_devices_are_read_again_only_while_no_line_is_open(t
     state.watch_s = lambda: 0.05
     state.grace_s = lambda: 0.0
     state.list_path = lambda: tmp_path / "audio-devices.toml"
+    state.reads_again = True  # macOS and Windows
     try:
         state.entries("output")  # starts the watch
         assert wait_until(lambda: len(system.restarts) >= 2)
@@ -381,6 +382,39 @@ def test_without_a_watch_the_devices_are_read_again_only_while_no_line_is_open(t
         assert wait_until(lambda: len(system.restarts) > count), "again once it closed"
     finally:
         state.on_disable()
+
+
+def test_on_linux_portaudio_is_never_restarted_by_the_watch(tmp_path: Path, monkeypatch):
+    """Restarting PortAudio aborts the process once a JACK server it reached is gone."""
+    monkeypatch.setattr("sys.platform", "linux")
+    system = _Plugged(BUILT_IN)
+    system.can_watch = False
+    state = AudioDevicesState()
+    state.system = lambda: system
+    state.watch_s = lambda: 0.05
+    state.list_path = lambda: tmp_path / "audio-devices.toml"
+    try:
+        assert not state.reads_again
+        state.entries("output")
+        before = system.listed
+        assert wait_until(lambda: system.listed > before + 2), "the devices are listed at every check"
+        assert system.restarts == []
+    finally:
+        state.on_disable()
+
+
+def test_a_disabled_state_opens_no_line(state):
+    out = DeviceOutput(lines=state.lines, resolve=lambda: state.resolve(DEFAULT_DEVICE, "output"))
+    out.write(_block(0.1))
+    line = out.line
+    state.on_disable()
+    assert line is not None
+    assert line.closed
+    out.close()
+    out.write(_block(0.1))
+    assert not out.running
+    assert out.waiting is not None
+    assert out.waiting.startswith("The audio devices are closed")
 
 
 # -- the Device Buffer, the device's ------------------------------------------------------------
