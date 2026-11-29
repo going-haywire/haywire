@@ -8,6 +8,7 @@ from haywire.core.volumes.keys import (
     is_user_volume_key,
     user_volume_key,
     volume_name,
+    volume_owner,
 )
 from haywire.core.volumes.resolve import (
     VolumeError,
@@ -46,4 +47,5 @@ __all__ = [
     "set_volume_store",
     "user_volume_key",
     "volume_name",
+    "volume_owner",
 ]

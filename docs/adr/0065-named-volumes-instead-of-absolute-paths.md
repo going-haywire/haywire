@@ -49,3 +49,4 @@ level: framework
 - Reading a path that crosses an outward symlink fails by design, even when the link target is wanted.
 - A library's label or description changes do not reach a volume already in the file; the user's file wins.
 - The `haywire volumes` CLI runs without a workspace, so the project volume has no location there.
+- A library lists the volumes with `list_volumes()` from the Author API, each with its `owner` (the key's library part), to offer one in a picker of its own; nothing it can write is exported beside `ensure_volume`.

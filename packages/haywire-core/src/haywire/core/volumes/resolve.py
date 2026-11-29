@@ -7,7 +7,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from haywire.core.volumes.keys import PROJECT_KEY
+from haywire.core.volumes.keys import PROJECT_KEY, volume_owner
 from haywire.core.volumes.store import VolumeStore, get_volume_store
 from haywire.core.volumes.value import VolumePath
 
@@ -134,7 +134,8 @@ class VolumeStatus:
     ``location`` is ``None`` when it has none (the project volume with no project
     open); ``exists`` says whether the folder is there; ``editable`` is ``False``
     only for the project volume; ``suggested`` is the location a library volume
-    resets to (see ``VolumeStore.reset``), ``None`` when there is none.
+    resets to (see ``VolumeStore.reset``), ``None`` when there is none; ``owner`` is
+    the key's owner part (see :func:`~haywire.core.volumes.keys.volume_owner`).
     """
 
     key: str
@@ -144,10 +145,17 @@ class VolumeStatus:
     exists: bool
     editable: bool
     suggested: Path | None = None
+    owner: str = ""
 
 
 def list_volumes(store: VolumeStore | None = None) -> list[VolumeStatus]:
-    """Return every volume: the project volume first, the rest sorted by label."""
+    """Return every volume on this machine: the project volume first, the rest sorted by label.
+
+    Read-only: it never creates a folder or writes the volumes file. A library offers
+    volumes from it, as a picker::
+
+        options = {s.key: f"{s.label} ({s.owner})" for s in list_volumes() if s.exists}
+    """
     store = store if store is not None else get_volume_store()
     result: list[VolumeStatus] = []
     for entry in store.entries():
@@ -164,6 +172,7 @@ def list_volumes(store: VolumeStore | None = None) -> list[VolumeStatus]:
                 exists=exists,
                 editable=entry.key != PROJECT_KEY,
                 suggested=entry.suggested,
+                owner=volume_owner(entry.key),
             )
         )
     return result

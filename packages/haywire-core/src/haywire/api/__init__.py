@@ -174,7 +174,9 @@ from haywire.core.types.fields import element_from_dict, element_to_dict
 from haywire.core.volumes import (
     VolumeError,
     VolumePath,
+    VolumeStatus,
     ensure_volume,
+    list_volumes,
     volume_location,
     resolve_volume_path,
     volume_name,
@@ -409,7 +411,9 @@ __all__ = [
     # Volumes
     "VolumeError",
     "VolumePath",
+    "VolumeStatus",
     "ensure_volume",
+    "list_volumes",
     "resolve_volume_path",
     "volume_location",
     "volume_name",
