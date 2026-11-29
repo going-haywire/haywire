@@ -57,7 +57,10 @@ class Listing:
 
 @state(
     label="Audio devices",
-    description="This machine's audio devices: their names, and whether each works now",
+    description=(
+        "This machine's audio devices: their names, whether each works now, and one open stream per "
+        "device shared by every node using it"
+    ),
 )
 class AudioDevicesState(AppState):
     """Owns this machine's device list and watches the sound system for devices coming and going.

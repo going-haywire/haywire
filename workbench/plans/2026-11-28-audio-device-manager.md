@@ -211,6 +211,34 @@ Round 2, 2026-11-29, studio at dbeecf628 (master with #310 merged in):
 
 No errors in the ledger during either round.
 
+### Slice 3 notes
+
+What the decisions left open, as built:
+
+- **Where the work runs.** The output Line's feeder thread (the one that fed each device before)
+  sums its users' renders; each Device Out keeps its own `PullBuffer` (queue, drift control,
+  Prefill). The input Line's callback copies each block once and puts that copy in every user's
+  queue (half a second each); picking channels, resampling (`StreamResampler`) and reblocking run
+  on each Device In's reading thread. No callback calls into the graph.
+- **The Line opens the whole device**: all its channels, at the device's rate (the server's on
+  JACK), input blocks of 256 frames. A stereo block on an eight-channel device plays on channels
+  1–2; a Device In's Sample Rate other than the device's is converted, on JACK too.
+- **Carrying on.** A Line whose stream the sound system ends closes; its users take a Line again
+  by their saved name after the next change of the devices, or every 2 s (never twice within
+  0.25 s), so System default follows a new default device. A device not plugged in when the run
+  starts is waited for the same way (protokol §10.5); one not added still stops the run.
+- **Health**: `working` while a Line is open, `silent` after 2 s without a cycle (the PipeWire
+  advice as the reason). A Line's own thread reports both; the change reaches the badges on the
+  event loop.
+- **Device Buffer**: `buffer_ms` per device in `audio-devices.toml` and the Add/Edit dialog;
+  300 ms (the node's old default) for System default and names not added. A graph saved with a
+  Device Buffer on the node loads unchanged: core skips a setting the node no longer has, so the
+  value is ignored.
+- **PortAudio**: every `Device watch` seconds, while no Line is open, the watch restarts PortAudio
+  without the garbage-collection scan. An input unplugged while its Line is open shows `silent`
+  and is not reopened under PortAudio, which cannot read its list again while a stream is open:
+  revive (slice 4) is the remedy there.
+
 ### Slice 2 notes
 
 - **A graph that opens shows its badges at once.** Opening does not assemble a graph, so the

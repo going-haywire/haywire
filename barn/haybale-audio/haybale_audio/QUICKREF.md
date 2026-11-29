@@ -31,7 +31,7 @@
 - `haybale-audio:setting:AudioSettings` — Audio — The audio device manager
 
 ## state
-- `haybale-audio:state:AudioDevicesState` — Audio devices — This machine's audio devices: their names, and whether each works now
+- `haybale-audio:state:AudioDevicesState` — Audio devices — This machine's audio devices: their names, whether each works now, and one open stream per device shared by every node using it
 
 ## editor
 - `haybale-audio:editor:AudioDevicesEditor` — Audio Devices — This machine's audio devices and whether each works now

@@ -24,15 +24,15 @@ Two PipeWire behaviours the JACK sound system handles:
 
 - PipeWire runs an *unlinked* JACK client on another device's clock. When a device is unplugged,
   a stream linked to it keeps getting cycles of silence. `jack_system` sets a stream's `failure`
-  from the port-connect callback (`only_available=False`, so a port that went away is `None`), and
-  `DeviceInput`/`DeviceOutput` raise it.
+  from the port-connect callback (`only_available=False`, so a port that went away is `None`); the
+  device's Line (`haybale_audio.io.lines`) then closes, and its users wait for the device.
 - After a USB device is plugged in again, PipeWire can leave it running no cycle: `pw-record` from
   it gets 0 bytes, `pw-top` shows the node running with quantum 0, and the kernel log says
   `cannot get freq at ep 0x81`. It happens with no Haywire process at all. Suspending and
   resuming the source revives it (`pactl suspend-source <name> 1`, then `0`; `pactl list sources
   short` names it), as does switching the card's profile off and on (pavucontrol's
-  Configuration tab) or restarting PipeWire. `DeviceInput` and `DeviceOutput`
-  report a device that delivers or takes no audio for 2 s, with that advice.
+  Configuration tab) or restarting PipeWire. A Line whose device delivers or takes no audio for
+  2 s is `silent`, and its health gives that advice.
 
 To see where a studio thread hangs without root (ptrace is restricted): start the studio with a
 `sitecustomize.py` on `PYTHONPATH` that calls `faulthandler.register(signal.SIGUSR1,
