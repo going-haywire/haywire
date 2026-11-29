@@ -6,11 +6,11 @@
 [[haybales]]
 name = "haybale-haystack"
 label = "Haystack"
-version = "0.6.7"
-require = "haywire-core>=0.6.7"
+version = "0.6.8"
+require = "haywire-core>=0.6.8"
 description = "File-centric multi-graph manager"
 source = "pypi"
-install_spec = "haybale-haystack==0.6.7"
+install_spec = "haybale-haystack==0.6.8"
 tags = ["graph-management"]
 on_reload = "none"
 linked_libraries = ["haybale_studio", "haybale_graph_editor"]

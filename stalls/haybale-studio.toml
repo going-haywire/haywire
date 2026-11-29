@@ -6,11 +6,11 @@
 [[haybales]]
 name = "haybale-studio"
 label = "Studio"
-version = "0.6.7"
-require = "haywire-core>=0.6.7"
+version = "0.6.8"
+require = "haywire-core>=0.6.8"
 description = "Library for haywire studio"
 source = "pypi"
-install_spec = "haybale-studio==0.6.7"
+install_spec = "haybale-studio==0.6.8"
 tags = ["experimental", "project-local"]
 on_reload = "none"
 origin = "https://github.com/going-haywire/haywire"

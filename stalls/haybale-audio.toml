@@ -6,11 +6,11 @@
 [[haybales]]
 name = "haybale-audio"
 label = "Audio"
-version = "0.6.7"
-require = "haywire-core>=0.6.7"
+version = "0.6.8"
+require = "haywire-core>=0.6.8"
 description = "Audio blocks, events and routing shared by speech and streaming libraries"
 source = "pypi"
-install_spec = "haybale-audio==0.6.7"
+install_spec = "haybale-audio==0.6.8"
 tags = ["audio"]
 on_reload = "none"
 linked_libraries = ["haybale_core"]
