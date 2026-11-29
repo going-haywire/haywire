@@ -5444,6 +5444,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#amendment-sessions-from-this-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (sessions from this machine)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#references" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5763,8 +5774,16 @@ silently promote one project's agent credential into a machine-wide key.</p>
 <ul>
 <li><strong>Core reads the roster through one access provider.</strong> <code>haywire.core.access</code> holds an <code>AccessProvider</code> the studio installs once with authentication on (<code>set_access_provider</code>, from <code>install_access_provider</code> in <code>haywire_studio.auth.live</code>). It answers two questions, each read live from the roster: a principal's tier (<code>resolve_tier</code>) and the agent principals (<code>agent_principals</code>). The single hook <code>set_access_resolver</code> it replaces answered only the first; a second question would have needed a second hook the studio could forget to install. Authentication stays in the studio: the layering above holds, and core asks rather than reads.</li>
 <li><strong><code>agent_principals()</code> is in the Workbench API</strong>, beside <code>resolve_tier</code>, with <code>AgentPrincipal</code>. It returns the agent principals that can authenticate in this studio, sorted by name, as <code>AgentPrincipal(name, tier)</code>: never a token, a hash or a workspace path, and the type has no field to hold one. An agent scoped to another workspace is left out, since the gate refuses it here. It is read-only; nothing in the Author API writes the roster.</li>
-<li><strong>Why it exists:</strong> haybale-agents runs each agent profile as one agent principal (design round 2 of the <a href="../../workbench/plans/2026-11-28-haybale-agents-research.md">haybale-agents research</a>, 2.2, 2.3, 2.7). Its Agents editor picks a profile's principal from this list; its chat shows an agent only to a user whose tier is at least the agent's, compared at every redraw so a demotion takes effect at the next one; and it refuses to start an agent whose principal is not listed. A tier typed into the profile would drift when the principal is demoted, so the tier is read live, as every other tier is.</li>
+<li><strong>Why it exists:</strong> haybale-agents runs each agent profile as one agent principal (design round 2 of the <a href="https://github.com/going-haywire/haywire/blob/master/workbench/plans/2026-11-28-haybale-agents-research.md">haybale-agents research</a>, 2.2, 2.3, 2.7). Its Agents editor picks a profile's principal from this list; its chat shows an agent only to a user whose tier is at least the agent's, compared at every redraw so a demotion takes effect at the next one; and it refuses to start an agent whose principal is not listed. A tier typed into the profile would drift when the principal is demoted, so the tier is read live, as every other tier is.</li>
 <li><strong>With authentication off</strong> no provider is installed and <code>agent_principals()</code> returns <code>None</code>: no roster is in force, every principal holds <code>admin</code>, and a caller treats every agent as allowed. <code>()</code> means a roster in force with no agent that can reach this studio, which is also the answer when the provider raises, so a roster that cannot be read shows no agent and starts none.</li>
+</ul>
+<h2 id="amendment-sessions-from-this-machine">Amendment (sessions from this machine)<a class="headerlink" href="#amendment-sessions-from-this-machine" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>SessionContext.from_loopback</code></strong> says whether a browser session's page request came from this machine. The studio's page handler sets it, beside <code>principal</code>, from <code>is_loopback_request</code> (<code>haywire_studio.network.ip_filter</code>); every session it did not set holds <code>False</code>. It is read once per page load: a reconnect keeps the session and its flag. <code>SessionContext</code> is in the Workbench API.</li>
+<li><strong>What counts as this machine:</strong> a client address in <code>127.0.0.0/8</code> or <code>::1</code>, either also in IPv4-mapped form (<code>::ffff:127.0.0.1</code>), on a request that carries none of the headers a proxy adds: <code>Forwarded</code>, <code>X-Forwarded-For</code>, <code>X-Forwarded-Host</code>, <code>X-Real-IP</code>. A missing or unreadable client address is not this machine.</li>
+<li><strong>Any sign of a proxy counts as remote,</strong> trusted proxy or not. A proxy on this machine connects from loopback, so its address says nothing about the browser behind it; uvicorn, which the studio runs with its defaults (<code>proxy_headers</code> on, <code>forwarded_allow_ips="127.0.0.1"</code>), may also have replaced the client address with the forwarded one, but only for a peer at exactly <code>127.0.0.1</code>, so a proxy at <code>::1</code> or <code>127.0.0.2</code> leaves it alone. A browser on this machine that goes through a proxy is therefore remote too. A process on this machine that adds such a header makes only its own session remote.</li>
+<li><strong>What the flag cannot see:</strong> a tunnel that adds no header, such as <code>ssh -L</code> or a proxy configured to send none, delivers a remote browser from loopback, and that session holds <code>True</code>. Whoever can open such a tunnel can already reach this machine's loopback. The Farmhand bridge and <code>/mcp</code> make no browser session and carry no flag.</li>
+<li><strong>A library may gate on it.</strong> haybale-agents refuses a chat on a profile marked <code>local_only</code> (on by default) unless the session is from this machine, whatever its tier, <code>admin</code> included (R6 and design decisions 14–16 of the <a href="https://github.com/going-haywire/haywire/blob/master/workbench/plans/2026-11-28-haybale-agents-research.md">haybale-agents research</a>). With authentication off the flag is set the same way.</li>
 </ul>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <ul>

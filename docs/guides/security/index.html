@@ -6212,6 +6212,13 @@ headers are forwarded:</p>
 </span></code></pre></div>
 <p>See <a href="../../adr/0026-studio-network-exposure/#pure-asgi-over-basehttpmiddleware-the-socketio-hole">ADR-0026</a>
 for why this matters at the ASGI layer, not just for nginx configuration.</p>
+<p>A session through a proxy never counts as one from this machine, even a browser
+on the proxy's own machine: a request carrying <code>X-Forwarded-For</code>, <code>Forwarded</code>,
+<code>X-Forwarded-Host</code> or <code>X-Real-IP</code> is remote. Whatever a library allows only from
+this machine (an agent profile marked <em>local only</em>, for example) is then refused
+through the proxy. A proxy or tunnel that adds none of those headers makes every
+browser behind it look local, so configure the proxy to send <code>X-Forwarded-For</code>, as
+above (<a href="../../adr/0027-studio-authentication/#amendment-sessions-from-this-machine">ADR-0027</a>).</p>
 <h3 id="ssh-l-zero-config"><code>ssh -L</code> (zero config)<a class="headerlink" href="#ssh-l-zero-config" title="Permanent link">&para;</a></h3>
 <p><code>ssh -L 8124:localhost:8124 user@host</code> tunnels a local port to the studio's
 loopback port on the remote machine. Works today with the default settings
