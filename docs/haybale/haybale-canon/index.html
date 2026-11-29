@@ -6256,8 +6256,9 @@ every component decorator (<code>@node()</code>, <code>@adapter()</code>, <code>
 you pass no arguments.</p>
 <p><strong><code>register_components()</code></strong> calls <code>add_folder_to_registry()</code> once per category.
 It scans the folder, imports each <code>.py</code> file, and lets the decorators
-self-register; you never enumerate classes. The <code>exclude_patterns=['test_',
-'__']</code> kwarg skips matching files.</p>
+self-register; you never enumerate classes. Every <code>.py</code> file but
+<code>__init__.py</code> is scanned, whatever its name; the <code>exclude_patterns=['test_',
+'__']</code> kwarg leaves out the files whose name contains one of the substrings.</p>
 <p><strong><code>validate() -&gt; bool</code></strong> returns <code>False</code> to abort loading. Most libraries return
 <code>True</code> unconditionally; use it for sanity checks like "the folder I need
 exists".</p>
