@@ -6004,7 +6004,12 @@ only the main folder, so search with grep there.</p>
 <p>With the <a href="https://github.com/going-haywire/umbrella#readme">umbrella</a>'s <code>haywire-studio</code>
   on the <code>PATH</code> it is the full studio, every library of every repository, with the
   worktree's own packages in place of the umbrella's copies (ADR 0081), wherever the
-  worktree is. Without it, the studio runs from the worktree's own environment (core, or
+  worktree is. It runs from an environment of the worktree's own, <code>.haywire/studio-env</code>,
+  synced from the umbrella's lock on each start and removed with the worktree. After
+  <code>start</code> the script checks that the interpreter the studio recorded (<code>executable</code> in
+  <code>.haywire/studio.json</code>) still exists, and fails naming the folder when it does not: such
+  a studio looks healthy, but whatever later runs its interpreter (the marketplace
+  installer, an agent's bridge) fails; <code>haywire studio status</code> says the same. Without it, the studio runs from the worktree's own environment (core, or
   core and this library); the script says which. Never <code>uv run haywire studio start</code> in a
   checkout of an org repository: it runs without the other repositories' libraries, and
   every graph that uses them fills the error ledger. Each folder keeps a port of its own
