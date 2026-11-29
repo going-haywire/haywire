@@ -11,6 +11,7 @@ redraws the node, so its card and the panels showing it draw the menu again.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -55,6 +56,8 @@ class AudioDeviceBadge:
         self._unwatch: Callable[[], None] | None = None
         self._menu: dict[str, str] | None = None
         """The Device menu the node's views were last drawn with; ``None`` before the first badge."""
+        self._refreshing = threading.RLock()
+        """One refresh at a time: the watch thread's and the event loop's would otherwise interleave."""
 
     def start(self) -> None:
         """Follow the device's health from now on, and draw the first badge on the event loop.
@@ -91,6 +94,13 @@ class AudioDeviceBadge:
         state = self._get_state()
         if wrapper is None or state is None:
             return
+        # Read and drawn under one lock: a refresh that read the devices before a change must not
+        # draw its older badge and menu after the refresh that read them since (a second redraw).
+        with self._refreshing:
+            self._draw(wrapper, state)
+
+    def _draw(self, wrapper: Any, state: AudioDevicesState) -> None:
+        """Set the badge from the devices as they read now; redraw the node if only its menu changed."""
         try:
             name = self._device()
             state.note_use(self, name, self._kind)

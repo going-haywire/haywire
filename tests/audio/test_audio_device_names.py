@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import importlib
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -207,6 +208,40 @@ def test_the_node_is_redrawn_when_its_menu_changes_but_its_badge_does_not(state)
     state.delete_device("Headset")
     assert [w.message for w in wrapper.warnings] == ["'Headset' is not added on this machine"]
     assert wrapper.redraws == 1, "the badge changed, which redraws the node already"
+    badge.stop()
+
+
+def test_a_refresh_on_the_watch_thread_does_not_overtake_a_newer_one(state, monkeypatch) -> None:
+    """The watch thread's refresh, read before a device was added, applies before the newer one.
+
+    The watch thread calls the badge too (its first change, when the watch starts). Two refreshes
+    at once must not interleave: the older one would draw its older menu after the newer one,
+    and redraw the node a second time for one change.
+    """
+    state.save_device(AudioDevice("Headset", input=HEADSET))
+    badge, wrapper = _badged(state, "Headset")
+    read, release = threading.Event(), threading.Event()
+    menu = state.menu
+
+    def held_menu(*args: Any) -> dict[str, str]:
+        drawn = menu(*args)
+        if threading.current_thread() is watch:
+            read.set()
+            release.wait(timeout=5.0)  # the menu read before the device is added
+        return drawn
+
+    monkeypatch.setattr(state, "menu", held_menu)
+    watch = threading.Thread(target=badge.refresh)
+    watch.start()
+    assert read.wait(timeout=5.0)
+    adding = threading.Thread(target=state.save_device, args=(AudioDevice("Desk", input=BUILT_IN),))
+    adding.start()
+    adding.join(timeout=0.5)  # with the badge serialised, this refresh waits for the watch's one
+    release.set()
+    watch.join(timeout=5.0)
+    adding.join(timeout=5.0)
+    assert wrapper.redraws == 1, "one device added: one redraw"
+    assert "Desk" in (badge._menu or {}), "the newest menu is the one drawn"
     badge.stop()
 
 
