@@ -63,6 +63,8 @@ class NumberWidget(BaseWidget):
 
 Required. Construct and return the NiceGUI root element for the widget. Call `bind()` inline on each value-bound element; because `bind()` returns the element, it composes naturally inside `with ui.row():` / `with ui.column():` layout blocks. `build()` runs once per rendered widget; the base wires up the model subscription and activates bindings after it returns.
 
+**Read app or library state in `build()`, and let the node redraw you.** A widget that shows state it does not bind (a device list, a gate's health, the models on disk) reads it when it is built and subscribes to nothing. When that state changes, the node calls `redraw()`, which builds the widget again wherever it is drawn: the card and the panels showing the node. A bound value follows its model without a rebuild. See the node canon, *`redraw()` rebuilds every view of the node*.
+
 ### The `bind()` sugar
 
 `bind()` registers a binding from a model field to a NiceGUI element property and returns the element:

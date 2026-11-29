@@ -125,7 +125,7 @@ Two consequences worth knowing when authoring a host: `_open_menu()` refuses to 
 | `default_open` | no | `True` | Whether the expansion starts open. |
 | `description` | no | `''` | Tooltip / accessibility text. |
 | `registry_id` | no | class name | Unique short ID within the library. |
-| `redraw_on` | no | `()` | Tuple of `Signal` subclasses the panel wants its host editor to redraw on. |
+| `redraw_on` | no | `()` | Tuple of `Signal` subclasses the panel wants its host editor to redraw on. The host redraws once for all the signals that arrive in one turn of the event loop. A panel that shows the selected node lists haybale-graph-editor's `ActiveNodeRedrawn`, so it follows the node's `redraw()`. |
 | `requires` | no | `AccessTier.EDIT` | Access requirement: the minimum `AccessTier` (`VIEW` < `OPERATE` < `EDIT` < `ADMIN`) a principal's access right must reach to see this panel — see [ADR 0027](../../adr/0027-studio-authentication.md). A panel that does not declare is hidden below `edit`; declare `view` for a panel a principal below `edit` must reach, such as an account-menu entry. |
 
 **Two orthogonal facets.** A panel has two independent facets that compose freely:
@@ -280,7 +280,7 @@ It exposes exactly two members:
 | `with layout:` / `layout.container` | Activates / returns the panel's container element. |
 | `layout.state_bag` | Host-owned dict for panel UI state persistence (or `None` for ephemeral panels). Pass to `hui.expansion_section(..., state=layout.state_bag, panel_key=...)` or use directly for any UI state tracking (collapsed sections, scroll position, form selections, etc.). |
 
-**`layout.state_bag` — the one stateful injection.** Panels are stateless, but the Properties editor holds a dict (`_state_bag`) that tracks panel UI state (which sections are collapsed, scroll positions, etc.). This dict is passed to every panel on every redraw via `PanelLayout`. Your panel reads from and writes to this shared dict *via* UI components like `hui.expansion_section()`:
+**`layout.state_bag` — the one stateful injection.** Panels are stateless, but the Properties editor holds a dict (`_state_bag`) that tracks panel UI state (which sections are collapsed, for one). The scroll position needs no entry: the editor rebuilds its panels inside the layout it already drew, so the content keeps its scroll. This dict is passed to every panel on every redraw via `PanelLayout`. Your panel reads from and writes to this shared dict *via* UI components like `hui.expansion_section()`:
 
 ```python
 def draw(self, ctx, layout):
