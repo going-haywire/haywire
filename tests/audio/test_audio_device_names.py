@@ -288,6 +288,35 @@ def test_a_graph_saved_with_a_machine_name_opens_it_and_clears_the_status(
     node.worker(_context("stop"))
 
 
+class _RunningLoop:
+    """The studio's event loop, running what is scheduled onto it at once."""
+
+    def is_running(self) -> bool:
+        return True
+
+    def call_soon_threadsafe(self, callback: Any, *args: Any) -> None:
+        callback(*args)
+
+
+@pytest.mark.integration
+def test_a_graph_opened_in_the_studio_shows_its_badges_before_it_assembles(
+    graph_with_library_system, app_state, monkeypatch
+) -> None:
+    from haywire.core.graph.base import BaseGraph
+    from haywire.core.graph.scheduler import SyncScheduler
+
+    saved = _device_in(graph_with_library_system, monkeypatch, FakeInputBackend())
+    saved.recording.device = HEADSET
+    data = graph_with_library_system.to_dict()
+
+    monkeypatch.setattr(badge_module.core, "loop", _RunningLoop())
+    graph = BaseGraph(filestem="Opened", validation_scheduler=SyncScheduler())
+    assert graph.load_from_dict(data)
+    cls = importlib.import_module("haybale_audio.nodes.device_in").DeviceInNode
+    (wrapper,) = graph.get_node_wrappers_by_type(cls.class_identity.registry_key)
+    assert [w.message for w in wrapper.state.warnings] == [f"'{HEADSET}' is not added in Audio devices"]
+
+
 @pytest.mark.integration
 def test_device_out_plays_on_the_device_added_under_its_name(
     graph_with_library_system, app_state, monkeypatch

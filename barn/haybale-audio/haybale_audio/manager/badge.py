@@ -13,6 +13,8 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from nicegui import core
+
 from haybale_audio.io.devices import Kind
 from haybale_audio.states.devices_state import AudioDevicesState
 from haywire.api import NodeWarning
@@ -52,15 +54,21 @@ class AudioDeviceBadge:
         self._unwatch: Callable[[], None] | None = None
 
     def start(self) -> None:
-        """Follow the device's health from now on.
+        """Follow the device's health from now on, and draw the first badge on the event loop.
 
-        Draws no badge yet: that reads the devices, which starts the manager's watch, and a node
-        made outside a graph the studio opens (the docs command) must open no sound-system client.
-        The graph's assembly, which follows its loading, draws the first one.
+        The first badge reads the devices, which starts the manager's watch. It is scheduled onto
+        the event loop, as ``AudioDevicesState`` publishes its changes, so a node made where no
+        loop runs (the docs command, a test) opens no sound-system client. A graph the studio opens
+        shows its badges at once; its assembly draws them again.
         """
         state = self._get_state()
-        if state is not None and self._unwatch is None:
+        if state is None:
+            return
+        if self._unwatch is None:
             self._unwatch = state.watch_health(self.refresh)
+        loop = core.loop
+        if loop is not None and loop.is_running():
+            loop.call_soon_threadsafe(self.refresh)
 
     def stop(self) -> None:
         if self._unwatch is not None:

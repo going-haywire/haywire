@@ -78,6 +78,10 @@ class AudioDevicesState(AppState):
         """Whether the last refresh could not read the devices again (PortAudio, a device in use)."""
         self._lock = threading.RLock()
         self._listings: dict[Kind, Listing] = {}
+        self._listing_reads = 0
+        """How many listings were started; numbers each one, so an older one never replaces a newer."""
+        self._listing_stored = 0
+        """The number of the listing in ``_listings``."""
         self._devices: dict[str, AudioDevice] = {}
         self._devices_stamp: tuple[str, int, int] | None = None
         self._watching = False
@@ -337,14 +341,24 @@ class AudioDevicesState(AppState):
         return listing
 
     def _list(self, system: SoundSystem, *, always: bool = False) -> None:
-        """List both directions' devices; publish a change when they differ from the last listing."""
+        """List both directions' devices; publish a change when they differ from the last listing.
+
+        A listing read before the one already stored is dropped: the watch thread may list, then
+        store only after a refresh listed and stored a newer one.
+        """
+        with self._lock:
+            self._listing_reads += 1
+            number = self._listing_reads
         listings: dict[Kind, Listing] = {}
         for kind in KINDS:
             entries, default = system.entries(kind)
             listings[kind] = Listing(tuple(entries), default)
         with self._lock:
-            changed = listings != self._listings
-            self._listings = listings
+            # Read before the one stored (the watch thread, overtaken by a refresh): out of date.
+            outdated = number < self._listing_stored
+            changed = not outdated and listings != self._listings
+            if not outdated:
+                self._listings, self._listing_stored = listings, number
         if changed or always:
             self._changed()
 

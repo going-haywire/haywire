@@ -12,7 +12,7 @@ from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.devices import DeviceEntry, Kind, match
 from haybale_audio.io.streams import InputBackend, OutputBackend
 from haybale_audio.manager.device_list import AudioDevice, DeviceListError, load_devices, save_devices
-from haybale_audio.states.devices_state import AudioDevicesState
+from haybale_audio.states.devices_state import WATCH_THREAD, AudioDevicesState
 from haywire.api import Refusal
 from tests.wait import wait_until
 
@@ -250,6 +250,29 @@ def test_system_default_is_the_device_the_sound_system_chooses(make_state, syste
     assert BUILT_IN in health.reason
     system.devices = []
     state.refresh()
+    assert state.health(DEFAULT_DEVICE, "output").state == "not plugged in"
+
+
+def test_a_refresh_is_not_undone_by_an_older_listing_of_the_watch(make_state, system, monkeypatch) -> None:
+    """The watch thread lists, a refresh lists and stores, then the watch stores: the refresh's stays."""
+    listed, release = threading.Event(), threading.Event()
+    entries = system.entries
+
+    def held_on_the_watch(kind: Kind) -> tuple[list[DeviceEntry], DeviceEntry | None]:
+        result = entries(kind)
+        if threading.current_thread().name == WATCH_THREAD and kind == "output" and not listed.is_set():
+            listed.set()  # the watch has listed both directions; it stores once released
+            release.wait(timeout=5.0)
+        return result
+
+    monkeypatch.setattr(system, "entries", held_on_the_watch)
+    state = make_state()
+    assert state.health(DEFAULT_DEVICE, "output").state == "closed"  # starts the watch
+    assert listed.wait(timeout=5.0)
+    system.devices = []
+    state.refresh()
+    release.set()
+    state.on_disable()  # joins the watch thread: its listing is stored, or dropped
     assert state.health(DEFAULT_DEVICE, "output").state == "not plugged in"
 
 

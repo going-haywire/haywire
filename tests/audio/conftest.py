@@ -15,3 +15,18 @@ def no_jack_server(monkeypatch: pytest.MonkeyPatch) -> None:
     a test of the JACK sound system puts a fake ``jack`` module in its place.
     """
     monkeypatch.setitem(sys.modules, "jack", None)
+
+
+@pytest.fixture(autouse=True)
+def no_app_devices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the nodes off the test app's ``AudioDevicesState``, which lists this computer's devices.
+
+    The nodes then work as outside an app (``haybale_audio.manager.node_devices``); a test that
+    gives them a state of its own patches ``badge.get_library_state_container`` again.
+    """
+    from haybale_audio.manager import badge
+
+    def no_container() -> None:
+        raise RuntimeError("no library states in the audio tests")
+
+    monkeypatch.setattr(badge, "get_library_state_container", no_container)
