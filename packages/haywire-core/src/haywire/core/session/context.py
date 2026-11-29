@@ -44,6 +44,10 @@ class SessionContext(SignalSource):
     app_data: AppDataNamespace
     data: SessionDataNamespace
     principal: str | None  # set by the studio page handler; None when auth is off
+    # Whether this session's page request came from this machine (ADR 0027,
+    # *Sessions from this machine*). Set by the studio page handler; False for
+    # every session it did not set, so a library gating on it fails closed.
+    from_loopback: bool
 
     # --- Signal fields ---
     active_file: Any | None = signal_field(None)
@@ -99,6 +103,7 @@ class SessionContext(SignalSource):
         # access provider then answers ADMIN. The studio's page handler sets this from
         # the verified cookie when authentication is enabled.
         self.principal = None
+        self.from_loopback = False
 
         # Plain attributes set above; signal fields seeded below, so a signal-field
         # initializer can read from self.app_data or similar.

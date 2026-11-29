@@ -295,6 +295,14 @@ location / {
 See [ADR-0026](../adr/0026-studio-network-exposure.md#pure-asgi-over-basehttpmiddleware-the-socketio-hole)
 for why this matters at the ASGI layer, not just for nginx configuration.
 
+A session through a proxy never counts as one from this machine, even a browser
+on the proxy's own machine: a request carrying `X-Forwarded-For`, `Forwarded`,
+`X-Forwarded-Host` or `X-Real-IP` is remote. Whatever a library allows only from
+this machine (an agent profile marked *local only*, for example) is then refused
+through the proxy. A proxy or tunnel that adds none of those headers makes every
+browser behind it look local, so configure the proxy to send `X-Forwarded-For`, as
+above ([ADR-0027](../adr/0027-studio-authentication.md#amendment-sessions-from-this-machine)).
+
 ### `ssh -L` (zero config)
 
 `ssh -L 8124:localhost:8124 user@host` tunnels a local port to the studio's

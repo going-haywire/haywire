@@ -1,6 +1,6 @@
 # C2: `list_volumes` in the Author API, a loopback flag on `SessionContext` (#292)
 
-Core side of haybale-agents' S2, decisions 4b, 6b, 9a. Status: **plan, needs a decision.**
+Core side of haybale-agents' S2, decisions 4b, 6b, 9a. Status: **decided 1a 2a 3b 4a (owner, 2026-11-29); implemented.** See *As built*.
 
 **Lifted (lead, 2026-11-29):** the owner decided S2's 14a 15a 16a: a per-profile `local_only`
 flag, on by default, binding admins too. haybale-agents refuses a chat on a `local_only` profile
@@ -99,3 +99,15 @@ No UI changes, so no live check.
    b. Only when exposed, like the allowlist.
 
 Recommended: 1a, 2a, 3b, 4a.
+
+## As built
+
+- Change 1 as planned (`volume_owner` in `keys.py`, `owner` on `VolumeStatus`).
+- Change 2, 3b widened: `X-Forwarded-For` counts as a proxy sign too. uvicorn rewrites the
+  client only for a peer at exactly `127.0.0.1`, so a proxy at `::1` would leave a forwarded
+  remote client looking local. With every proxy header counting as remote, trusted proxies
+  cannot turn a session local, so 4a has no effect and `client_address()` was not split out of
+  the allowlist: the rule is `is_loopback_request(scope)` in `haywire_studio.network.ip_filter`.
+- Documented in ADR 0027 (*Amendment (sessions from this machine)*), the security guide (*Reverse
+  proxy with auth in front*), `.insights/project_uvicorn_proxy_headers.md`. `ssh -L` and a
+  header-less proxy deliver a remote browser as local; the ADR names that.
