@@ -397,7 +397,9 @@ def test_node_says_what_it_waits_for_while_its_device_is_away(graph_with_library
     assert line is not None
     line.failure = "the sound server stopped"
     line.close()
-    backend.device_info = MagicMock(side_effect=Refusal("Cannot open the default output device: gone."))
+    backend.device_info = MagicMock(  # type: ignore[method-assign]  # the device is gone from now on
+        side_effect=Refusal("Cannot open the default output device: gone.")
+    )
     node.hb_status_at = 0.0
     assert node.worker(write, audio=_block(0.5)) == "next", "the run goes on"
     assert node.ports["status"].get_value() == (

@@ -1,0 +1,433 @@
+"""Lines: one stream per device and direction, shared, counted, kept for the grace period, and
+followed when the device goes away and comes back; on fake sound systems.
+"""
+
+from __future__ import annotations
+
+import importlib
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
+
+from haybale_audio.io.device import DEFAULT_DEVICE, DeviceInput, DeviceOutput, own_lines
+from haybale_audio.io.lines import DeviceAbsent, Lines
+from haybale_audio.manager import badge as badge_module
+from haybale_audio.manager.device_list import AudioDevice, DeviceListError, load_devices, save_devices
+from haybale_audio.states.devices_state import AudioDevicesState
+from haybale_audio.value import AudioBlock
+from haywire.api import Refusal
+from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET, FakeSystem
+from tests.audio.test_device_in import FakeInputBackend
+from tests.audio.test_device_out import FakeBackend
+from tests.conftest import make_node
+from tests.wait import wait_until
+
+pytestmark = pytest.mark.unit
+
+
+def _block(value: float, channels: int = 1, frames: int = 256, rate: int = 48000) -> AudioBlock:
+    return AudioBlock(np.full((channels, frames), value, dtype=np.float32), rate)
+
+
+class _Plugged(FakeSystem):
+    """A fake system whose backends refuse a device it does not list, as JACK's do."""
+
+    def __init__(self, *devices: str) -> None:
+        super().__init__(*devices)
+        system = self
+
+        class _Out(FakeBackend):
+            def device_info(self, device: str | int | None) -> tuple[int, int]:
+                if device not in system.devices:
+                    raise Refusal(f"Cannot open the output device '{device}': no such device.")
+                return super().device_info(device)
+
+        class _In(FakeInputBackend):
+            def device_info(self, device: str | int | None) -> tuple[int, int]:
+                if device not in system.devices:
+                    raise Refusal(f"Cannot open the input device '{device}': no such device.")
+                return super().device_info(device)
+
+        self.out_backend: FakeBackend = _Out()
+        self.in_backend: FakeInputBackend = _In()
+        self.output = self.out_backend
+        self.input = self.in_backend
+
+
+@pytest.fixture
+def system() -> _Plugged:
+    return _Plugged(BUILT_IN, HEADSET)
+
+
+@pytest.fixture
+def state(tmp_path: Path, system: _Plugged, monkeypatch: pytest.MonkeyPatch):
+    """A state without its watch thread; Lines close at once unless a test sets ``grace_s``."""
+    state = AudioDevicesState()
+    state.system = lambda: system
+    state.watch_s = lambda: 60.0
+    state.grace_s = lambda: 0.0
+    state.list_path = lambda: tmp_path / "audio-devices.toml"
+    monkeypatch.setattr(state, "_start_watch", lambda: None)
+    yield state
+    state.on_disable()
+
+
+@pytest.fixture
+def app_state(state: AudioDevicesState, monkeypatch: pytest.MonkeyPatch) -> AudioDevicesState:
+    """Make ``state`` the app's: what the nodes, their menus and their badges find."""
+    container = SimpleNamespace(get=lambda cls: state if cls is AudioDevicesState else None)
+    monkeypatch.setattr(badge_module, "get_library_state_container", lambda: container)
+    return state
+
+
+def _context(pin: str) -> MagicMock:
+    ctx = MagicMock()
+    ctx.control_pin = pin
+    return ctx
+
+
+# -- one Line, several users ------------------------------------------------------------------
+
+
+def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
+    backend = FakeBackend()
+    lines = own_lines(output_backend=backend, threaded=False)
+    first = DeviceOutput(prefill_blocks=1, lines=lines)
+    second = DeviceOutput(prefill_blocks=1, lines=lines)
+    for _ in range(3):  # the prefill, with the resampler's delay
+        first.write(_block(0.25))
+        second.write(_block(0.5))
+    stream = backend.stream
+    assert first.line is second.line, "one Line"
+    assert backend.stream is stream, "opened once"
+    line = first.line
+    assert line is not None
+    mixed = line.render(128)
+    assert mixed.shape == (128, 2)
+    assert np.allclose(mixed, 0.75, atol=0.1), "each user's mono block on both channels, summed"
+    first.close()
+    assert np.allclose(line.render(128), 0.5, atol=0.1), "the other user plays on"
+    second.close()
+    assert line.closed, "no grace period: the last user closes it"
+
+
+def test_a_stereo_user_plays_on_the_first_channels_of_a_larger_device():
+    lines = own_lines(output_backend=FakeBackend(channels=8), threaded=False)
+    out = DeviceOutput(prefill_blocks=1, lines=lines)
+    for _ in range(3):
+        out.write(_block(0.5, channels=2))
+    assert out.channels == 2
+    assert out.line is not None
+    mixed = out.line.render(64)
+    assert mixed.shape == (64, 8), "the device opens whole"
+    assert np.allclose(mixed[:, :2], 0.5, atol=0.1)
+    assert not mixed[:, 2:].any()
+    out.close()
+
+
+def test_the_input_callback_copies_a_block_once_for_every_user(monkeypatch):
+    backend = FakeInputBackend(channels=4)
+    lines = own_lines(input_backend=backend)
+    whole = DeviceInput(lines=lines)
+    pair = DeviceInput(lines=lines, channels=(2, 3), sample_rate=16000, block_size=64)
+    whole.open()
+    pair.open()
+    assert whole.line is pair.line, "one Line"
+    stream = backend.stream
+    assert stream is not None
+    shared: list[Any] = []
+    put = DeviceInput.put
+
+    def spy(self: DeviceInput, data: np.ndarray) -> None:
+        shared.append(data)
+        put(self, data)
+
+    monkeypatch.setattr(DeviceInput, "put", spy)
+    data = np.tile(np.arange(4, dtype=np.float32), (256, 1))
+    stream.callback(data, False)
+    assert len(shared) == 2
+    assert shared[0] is shared[1], "one copy, handed to both"
+    assert shared[0] is not data, "a copy: the device reuses its buffer"
+    block = whole.read()
+    assert block is not None
+    assert (block.channels, block.sample_rate) == (4, 48000)
+    for _ in range(3):
+        stream.callback(data, False)
+    converted = pair.read()
+    assert converted is not None
+    assert (converted.channels, converted.sample_rate, converted.frames) == (2, 16000, 64)
+    assert np.allclose(converted.data[:, -1], [2, 3], atol=0.05), "its own channels, converted"
+    whole.close()
+    pair.close()
+    assert stream.state == "closed"
+
+
+# -- the grace period -----------------------------------------------------------------------
+
+
+def test_a_line_stays_open_for_the_grace_period_after_its_last_user():
+    backend = FakeBackend()
+    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 0.3, threaded=False)
+    out = DeviceOutput(lines=lines)
+    out.write(_block(0.1))
+    stream = backend.stream
+    assert stream is not None
+    out.close()
+    assert stream.state == "started", "kept for the grace period"
+    out.write(_block(0.1))
+    assert backend.stream is stream, "a user within the grace period takes the same stream"
+    out.close()
+    assert wait_until(lambda: stream.state == "closed", timeout_s=5), "closed once the grace period is over"
+    assert lines.open_lines() == []
+    out.write(_block(0.1))
+    assert backend.stream is not stream, "a closed Line never opens again: a new one does"
+    out.close()
+
+
+def test_a_graph_restarted_within_the_grace_period_keeps_the_device_open(
+    graph_with_library_system, app_state, system
+) -> None:
+    app_state.grace_s = lambda: 30.0
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.worker(_context("write"), audio=_block(0.1))
+    stream = system.out_backend.stream
+    assert stream is not None
+    node.on_shutdown(_context("shutdown"))
+    assert app_state.health(DEFAULT_DEVICE, "output").state == "working", "still open"
+    node.worker(_context("write"), audio=_block(0.1))
+    assert system.out_backend.stream is stream
+    node.on_shutdown(_context("shutdown"))
+
+
+# -- health ---------------------------------------------------------------------------------
+
+
+def test_an_open_device_is_working_and_silent_once_it_delivers_nothing(state, system, monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
+    monkeypatch.setattr("sys.platform", "linux")
+    state.save_device(AudioDevice("Headset", input=HEADSET))
+    heard: list[str] = []
+    state.watch_health(lambda: heard.append(state.health("Headset", "input").state))
+    assert state.health("Headset", "input").state == "closed"
+    device = DeviceInput(lines=state.lines, resolve=lambda: state.resolve("Headset", "input"))
+    device.open()
+    assert state.health("Headset", "input").state == "working"
+    assert heard[-1] == "working", "opening is a change"
+    assert wait_until(lambda: state.health("Headset", "input").state == "silent")
+    health = state.health("Headset", "input")
+    assert ": delivers no audio for " in health.reason
+    assert "pactl suspend-source <name> 1, then 0" in health.reason
+    assert not health.healthy
+    assert state.unhealthy(), "the editor's dot"
+    system.in_backend.stream.feed(0.1)
+    assert wait_until(lambda: state.health("Headset", "input").state == "working")
+    device.close()
+    assert state.health("Headset", "input").state == "closed"
+    assert heard[-1] == "closed"
+
+
+def test_system_default_shares_the_line_of_the_device_it_opens(state, system):
+    state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    lines = state.lines
+    by_default = DeviceOutput(lines=lines, resolve=lambda: state.resolve(DEFAULT_DEVICE, "output"))
+    by_name = DeviceOutput(lines=lines, resolve=lambda: state.resolve("Speakers", "output"))
+    by_default.write(_block(0.1))
+    stream = system.out_backend.stream
+    by_name.write(_block(0.1))
+    assert by_default.line is by_name.line
+    assert system.out_backend.stream is stream
+    assert state.health("Speakers", "output").state == "working"
+    assert state.health(DEFAULT_DEVICE, "output").state == "working"
+    by_default.close()
+    by_name.close()
+
+
+def test_a_device_not_plugged_in_is_absent_and_one_not_added_is_refused(state):
+    state.save_device(AudioDevice("Away", input="Gone Mic"))
+    with pytest.raises(DeviceAbsent, match="Gone Mic is not plugged in"):
+        state.resolve("Away", "input")
+    with pytest.raises(Refusal, match="is not added on this machine") as refused:
+        state.resolve("Desk mic", "input")
+    assert not isinstance(refused.value, DeviceAbsent), "a device not added does not come back by itself"
+
+
+# -- carrying on while a graph runs ---------------------------------------------------------
+
+
+def _subscribed(node: Any) -> None:
+    cb = importlib.import_module("haybale_audio.types.callback").AUDIO_CALLBACK
+    node.value = lambda port_id: {"edge": cb(name="listener")} if port_id == "callbacks" else None
+
+
+def _unplug(state: AudioDevicesState, system: _Plugged, name: str) -> None:
+    """The device goes: its streams end (JACK tells them first), then the watch lists it gone."""
+    for backend in (system.out_backend, system.in_backend):
+        if backend.stream is not None:
+            backend.stream.failure = "the device went away (was it unplugged?)"
+    system.unplug(name)
+    state.refresh()
+
+
+@pytest.mark.integration
+def test_device_in_carries_on_when_its_device_comes_back(graph_with_library_system, app_state, system):
+    app_state.save_device(AudioDevice("Headset", input=HEADSET))
+    mod = importlib.import_module("haybale_audio.nodes.device_in")
+    node: Any = make_node(graph_with_library_system, mod.DeviceInNode.class_identity.registry_key).node
+    node.recording.device = "Headset"
+    _subscribed(node)
+    ctx = _context("start")
+    assert node.worker(ctx) == "started"
+    stream = system.in_backend.stream
+    assert stream is not None
+    stream.feed(0.1)
+    assert wait_until(lambda: ctx.emit_callback.call_count == 1)
+
+    _unplug(app_state, system, HEADSET)
+    assert wait_until(lambda: stream.state == "closed")
+    assert wait_until(lambda: node.ports["status"].get_value().startswith("Waiting for the device: "))
+    assert app_state.health("Headset", "input").state == "not plugged in"
+    assert [w.message for w in node.wrapper.state.warnings] == [f"{HEADSET} is not plugged in"]
+    assert node.hb_pump is not None
+    assert node.hb_pump.running, "the run goes on"
+
+    system.plug(HEADSET)
+    app_state.refresh()  # the watch lists it again: a change, which the waiting node acts on
+    assert wait_until(lambda: system.in_backend.stream is not stream), "the device is taken again"
+    assert node.wrapper.state.warnings == []
+    system.in_backend.stream.feed(0.4)
+    assert wait_until(lambda: ctx.emit_callback.call_count == 2)
+    assert round(float(ctx.emit_callback.call_args.kwargs["payload"]["audio"].data[0, 0]), 1) == 0.4
+    assert app_state.health("Headset", "input").state == "working"
+    node.worker(_context("stop"))
+
+
+@pytest.mark.integration
+def test_device_out_drops_while_its_device_is_away_and_plays_once_it_is_back(
+    graph_with_library_system, app_state, system, monkeypatch
+):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "MIN_RETRY_SECONDS", 0.0)
+    app_state.save_device(AudioDevice("Headset", output=HEADSET))
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.output.device = "Headset"
+    write = _context("write")
+    assert node.worker(write, audio=_block(0.1)) == "next"
+    stream = system.out_backend.stream
+    assert stream is not None
+
+    _unplug(app_state, system, HEADSET)
+    assert wait_until(lambda: stream.state == "closed")
+    node.hb_status_at = 0.0
+    assert node.worker(write, audio=_block(0.1)) == "next", "the run goes on"
+    assert node.ports["status"].get_value() == (
+        f"Waiting for the device: {HEADSET} is not plugged in. Dropped 1 blocks."
+    )
+
+    system.plug(HEADSET)
+    app_state.refresh()
+    assert node.worker(write, audio=_block(0.1)) == "next"
+    assert system.out_backend.stream is not stream, "taken again at the first block after the change"
+    assert node.hb_output.waiting is None
+    node.worker(_context("stop"))
+
+
+@pytest.mark.integration
+def test_a_device_not_plugged_in_when_the_graph_starts_is_waited_for(
+    graph_with_library_system, app_state, system
+):
+    app_state.save_device(AudioDevice("Headset", input=HEADSET))
+    system.unplug(HEADSET)
+    app_state.refresh()
+    mod = importlib.import_module("haybale_audio.nodes.device_in")
+    node: Any = make_node(graph_with_library_system, mod.DeviceInNode.class_identity.registry_key).node
+    node.recording.device = "Headset"
+    _subscribed(node)
+    assert node.worker(_context("start")) == "started", "not an error: it waits"
+    assert node.ports["status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
+    system.plug(HEADSET)
+    app_state.refresh()
+    assert wait_until(lambda: system.in_backend.stream is not None)
+    node.worker(_context("stop"))
+
+
+# -- PortAudio's check -------------------------------------------------------------------------
+
+
+def test_without_a_watch_the_devices_are_read_again_only_while_no_line_is_open(tmp_path: Path):
+    system = _Plugged(BUILT_IN)
+    system.can_watch = False
+    state = AudioDevicesState()
+    state.system = lambda: system
+    state.watch_s = lambda: 0.05
+    state.grace_s = lambda: 0.0
+    state.list_path = lambda: tmp_path / "audio-devices.toml"
+    try:
+        state.entries("output")  # starts the watch
+        assert wait_until(lambda: len(system.restarts) >= 2)
+        assert all(system.restarts), "the state knows no stream is open: no look for one"
+        out = DeviceOutput(lines=state.lines, resolve=lambda: state.resolve(DEFAULT_DEVICE, "output"))
+        out.write(_block(0.1))
+        time.sleep(0.1)  # a check under way when the Line opened may still restart
+        count = len(system.restarts)
+        time.sleep(0.3)
+        assert len(system.restarts) == count, "never while a Line is open"
+        out.close()
+        assert wait_until(lambda: len(system.restarts) > count), "again once it closed"
+    finally:
+        state.on_disable()
+
+
+# -- the Device Buffer, the device's ------------------------------------------------------------
+
+
+def test_the_device_buffer_is_kept_with_the_device(tmp_path: Path):
+    path = tmp_path / "audio-devices.toml"
+    save_devices(
+        path, [AudioDevice("Speakers", output=BUILT_IN, buffer_ms=120), AudioDevice("Mic", input=HEADSET)]
+    )
+    devices = load_devices(path)
+    assert devices["Speakers"].buffer_ms == 120
+    assert devices["Mic"].buffer_ms is None
+    assert "buffer_ms" not in path.read_text().split("[devices.Mic]")[1]
+    path.write_text('[devices.Speakers]\noutput = "x"\nbuffer_ms = 5000\n')
+    with pytest.raises(DeviceListError, match="buffer_ms"):
+        load_devices(path)
+
+
+def test_the_device_buffer_of_system_default_and_of_a_device_that_names_none_is_300_ms(state):
+    state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    state.save_device(AudioDevice("Fast", output=HEADSET, buffer_ms=0))
+    assert state.device_buffer_s(DEFAULT_DEVICE) == pytest.approx(0.3)
+    assert state.device_buffer_s("Speakers") == pytest.approx(0.3)
+    assert state.device_buffer_s("Fast") is None, "0: the device's own default"
+    with pytest.raises(Refusal, match="Device Buffer"):
+        state.save_device(AudioDevice("Slow", output=HEADSET, buffer_ms=2000))
+
+
+@pytest.mark.integration
+def test_a_graph_saved_with_a_device_buffer_on_the_node_loads_without_it(graph_with_library_system):
+    """Saved before the Device Buffer moved to the device: the value is skipped, the graph loads."""
+    from haywire.core.graph.base import BaseGraph
+    from haywire.core.graph.scheduler import SyncScheduler
+
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.output.prefill = 12
+    data = graph_with_library_system.to_dict()
+    (saved,) = [n for n in data["nodes"].values() if n["registry_key"].endswith("DeviceOutNode")]
+    saved["node_data"]["settings"]["output"]["values"]["buffer_ms"] = 120
+    saved["node_data"]["settings"]["output"]["promoted"]["buffer_ms"] = {"direction": "inlet"}
+
+    graph = BaseGraph(filestem="Saved before", validation_scheduler=SyncScheduler())
+    assert graph.load_from_dict(data)
+    (wrapper,) = graph.get_node_wrappers_by_type(mod.DeviceOutNode.class_identity.registry_key)
+    loaded: Any = wrapper.node
+    assert int(loaded.output.prefill) == 12, "the node's other settings load"
+    assert not hasattr(type(loaded.output), "buffer_ms")
+    assert "buffer_ms" not in loaded.ports

@@ -16,6 +16,7 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_audio.editors.devices_editor import AudioDevicesEditor
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.states.devices_state import AudioDevicesState
+from haybale_audio.value import AudioBlock
 from haywire.core.access import AccessTier
 from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET, FakeSystem
 
@@ -169,6 +170,39 @@ async def test_an_admin_adds_a_device_from_what_the_sound_system_lists(user: Use
     user.find(marker="audio-device-dialog-save").click()
     assert h.state.devices() == {"Headset": AudioDevice("Headset", HEADSET, None)}
     assert h.marked("audio-device-row-Headset")
+
+
+@pytest.mark.anyio
+async def test_an_admin_sets_the_device_buffer_of_a_device(user: User, env: Any) -> None:
+    h = env()
+    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    await _open(user, h)
+    user.find(marker="audio-device-edit-Speakers").click()
+    field = _one(user, "audio-device-form-buffer", ui.number)
+    assert field.value == 300, "a device that names none: the default"
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()["Speakers"].buffer_ms is None, "left at the default: nothing saved"
+    user.find(marker="audio-device-edit-Speakers").click()
+    _one(user, "audio-device-form-buffer", ui.number).set_value(120)
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()["Speakers"] == AudioDevice("Speakers", None, BUILT_IN, 120)
+
+
+@pytest.mark.anyio
+async def test_a_device_in_use_says_so(user: User, env: Any) -> None:
+    from haybale_audio.io.device import DeviceOutput
+    from tests.audio.test_device_out import FakeBackend
+
+    h = env(AccessTier.VIEW)
+    h.system.output = FakeBackend()
+    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    await _open(user, h)
+    assert "in use" not in h.text("audio-device-status-Speakers-output")
+    out = DeviceOutput(lines=h.state.lines, resolve=lambda: h.state.resolve("Speakers", "output"))
+    out.write(AudioBlock.silence(2, 256, 48000))
+    h.redraw()
+    assert h.text("audio-device-status-Speakers-output").startswith("out · in use · ")
+    out.close()
 
 
 @pytest.mark.anyio
