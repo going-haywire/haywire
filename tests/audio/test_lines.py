@@ -300,6 +300,7 @@ def test_device_in_carries_on_when_its_device_comes_back(graph_with_library_syst
     app_state.refresh()  # the watch lists it again: a change, which the waiting node acts on
     assert wait_until(lambda: system.in_backend.stream is not stream), "the device is taken again"
     assert node.wrapper.state.warnings == []
+    assert wait_until(lambda: node.hb_input.running), "counted on the new Line: its blocks reach it"
     system.in_backend.stream.feed(0.4)
     assert wait_until(lambda: ctx.emit_callback.call_count == 2)
     assert round(float(ctx.emit_callback.call_args.kwargs["payload"]["audio"].data[0, 0]), 1) == 0.4
@@ -442,6 +443,45 @@ def test_the_device_buffer_of_system_default_and_of_a_device_that_names_none_is_
     assert state.device_buffer_s("Fast") is None, "0: the device's own default"
     with pytest.raises(Refusal, match="Device Buffer"):
         state.save_device(AudioDevice("Slow", output=HEADSET, buffer_ms=2000))
+
+
+def test_system_default_is_an_entry_whose_device_buffer_alone_can_change(state, tmp_path: Path):
+    path = tmp_path / "audio-devices.toml"
+    assert list(state.devices()) == [DEFAULT_DEVICE], "always there, never written until changed"
+    assert not path.exists()
+    state.save_device(AudioDevice(DEFAULT_DEVICE, buffer_ms=150), replaces=DEFAULT_DEVICE)
+    assert state.device_buffer_s(DEFAULT_DEVICE) == pytest.approx(0.15)
+    assert path.read_text().strip() == '[devices."System default"]\nbuffer_ms = 150'
+    for refused in (
+        AudioDevice(DEFAULT_DEVICE, output=BUILT_IN),
+        AudioDevice("Renamed", buffer_ms=150),
+    ):
+        with pytest.raises(Refusal, match="only its Device Buffer can change"):
+            state.save_device(refused, replaces=DEFAULT_DEVICE)
+    with pytest.raises(Refusal, match="cannot be removed"):
+        state.delete_device(DEFAULT_DEVICE)
+    state.save_device(AudioDevice(DEFAULT_DEVICE), replaces=DEFAULT_DEVICE)
+    assert "System default" not in path.read_text(), "back to its built-in self: not written"
+    assert state.menu("output")[DEFAULT_DEVICE].startswith(DEFAULT_DEVICE), "still the menu's first entry"
+
+
+def test_a_device_list_giving_system_default_a_side_cannot_be_read(tmp_path: Path):
+    path = tmp_path / "audio-devices.toml"
+    path.write_text('[devices."System default"]\noutput = "x"\n')
+    with pytest.raises(DeviceListError, match="built in"):
+        load_devices(path)
+
+
+@pytest.mark.integration
+def test_device_out_on_system_default_opens_with_its_device_buffer(
+    graph_with_library_system, app_state, system
+):
+    app_state.save_device(AudioDevice(DEFAULT_DEVICE, buffer_ms=80), replaces=DEFAULT_DEVICE)
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.worker(_context("write"), audio=_block(0.1))
+    assert system.out_backend.latency == pytest.approx(0.08)
+    node.worker(_context("stop"))
 
 
 @pytest.mark.integration

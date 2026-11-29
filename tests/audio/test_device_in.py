@@ -230,6 +230,7 @@ def test_a_stream_the_sound_system_ended_waits_and_records_again_from_a_new_line
     reader.start()
     assert wait_until(lambda: backend.stream is not stream), "the device is taken again"
     assert waited == ["Lost the default input device: the device went away (was it unplugged?)."]
+    assert wait_until(lambda: device.running), "counted on the new Line: its blocks reach it"
     again = backend.stream
     assert again is not None
     again.feed(0.3)
@@ -397,6 +398,7 @@ def test_a_recording_whose_device_went_away_waits_and_carries_on(graph_with_libr
     assert node.hb_pump.running, "the run goes on"
     backend.present = True
     assert wait_until(lambda: backend.stream is not stream), "taken again once it is back"
+    assert wait_until(lambda: node.hb_input.running), "counted on the new Line: its blocks reach it"
     again = backend.stream
     assert again is not None
     again.feed(0.4)

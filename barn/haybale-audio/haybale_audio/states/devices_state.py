@@ -128,7 +128,10 @@ class AudioDevicesState(AppState):
     # -- the device list -----------------------------------------------------------------
 
     def devices(self) -> dict[str, AudioDevice]:
-        """This machine's devices, by name; ``{}`` if the list cannot be read (``device_list_error``)."""
+        """This machine's devices, by name, System default first; ``{}`` if the list cannot be read.
+
+        Why it cannot be read is in ``device_list_error``.
+        """
         path = self.list_path()
         try:
             stat = path.stat()
@@ -153,11 +156,22 @@ class AudioDevicesState(AppState):
     def save_device(self, device: AudioDevice, *, replaces: str | None = None) -> None:
         """Write ``device`` to the device list; ``replaces`` names the device it renames.
 
+        System default, built in, takes only its Device Buffer: saved with ``replaces`` System
+        default, no sides and its own name.
+
         Raises:
             Refusal: The name is empty, taken or ``System default``, the device names neither an
-                input nor an output, its Device Buffer is out of range, or the list cannot be read.
+                input nor an output, its Device Buffer is out of range, System default is renamed
+                or given a side, or the list cannot be read.
         """
         name = device.name
+        if device.buffer_ms is not None and not 0 <= device.buffer_ms <= MAX_BUFFER_MS:
+            raise Refusal(f"The Device Buffer is from 0 to {MAX_BUFFER_MS} ms.")
+        if replaces == DEFAULT_DEVICE:
+            if not device.built_in or device.input is not None or device.output is not None:
+                raise Refusal(f"'{DEFAULT_DEVICE}' is built in: only its Device Buffer can change.")
+            self._write_devices(device, replaces)
+            return
         if not name.strip() or name != name.strip() or not name.isprintable():
             raise Refusal("A device needs a name, without spaces at its start or end.")
         if len(name) > MAX_NAME:
@@ -166,19 +180,26 @@ class AudioDevicesState(AppState):
             raise Refusal(f"'{DEFAULT_DEVICE}' is the device the sound system chooses: choose another name.")
         if device.input is None and device.output is None:
             raise Refusal(f"Device '{name}' needs an input or an output.")
-        if device.buffer_ms is not None and not 0 <= device.buffer_ms <= MAX_BUFFER_MS:
-            raise Refusal(f"The Device Buffer is from 0 to {MAX_BUFFER_MS} ms.")
+        if name in self.devices() and name != replaces:
+            raise Refusal(f"A device named '{name}' already exists.")
+        self._write_devices(device, replaces)
+
+    def _write_devices(self, device: AudioDevice, replaces: str | None) -> None:
         devices = self.devices()
         if self.device_list_error is not None:
             raise Refusal(f"The device list cannot be read: {self.device_list_error}")
-        if name in devices and name != replaces:
-            raise Refusal(f"A device named '{name}' already exists.")
-        kept = [d for n, d in devices.items() if n not in (name, replaces)]
+        kept = [d for n, d in devices.items() if n not in (device.name, replaces)]
         save_devices(self.list_path(), [*kept, device])
         self._changed()
 
     def delete_device(self, name: str) -> None:
-        """Remove ``name`` from the device list; nothing happens if it is not there."""
+        """Remove ``name`` from the device list; nothing happens if it is not there.
+
+        Raises:
+            Refusal: ``name`` is System default, which is built in.
+        """
+        if name == DEFAULT_DEVICE:
+            raise Refusal(f"'{DEFAULT_DEVICE}' is built in and cannot be removed.")
         devices = self.devices()
         if name in devices:
             save_devices(self.list_path(), [d for n, d in devices.items() if n != name])

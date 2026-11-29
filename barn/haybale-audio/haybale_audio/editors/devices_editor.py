@@ -56,6 +56,10 @@ class AudioDevicesEditor(BaseEditor):
     output's Device Buffer: the audio the device holds ahead, shared by every Device Out on it. The
     refresh button reads the devices again at once.
 
+    System default is a device too, always first: its input and output are the devices the sound
+    system chooses now. It is built in, so it cannot be removed or renamed; editing it changes its
+    Device Buffer only.
+
     Below, *Used by graphs, not added* lists each name a Device In or Device Out uses that is no
     device here: a graph from another machine, or one saved before its devices were added, which
     names the sound card itself. *Add* adds it under that name, on the device the sound system
@@ -149,17 +153,15 @@ class AudioDevicesEditor(BaseEditor):
                     "The devices could not be read again while a sound device is in use: stop it, "
                     "then press refresh."
                 ).classes("px-2 hw-text-warning").mark("audio-devices-stale")
-            self._draw_row(
-                DEFAULT_DEVICE, [(kind, state.health(DEFAULT_DEVICE, kind)) for kind in KINDS], None
-            )
-            for name in sorted(devices, key=str.casefold):
-                device = devices[name]
+            builtin = devices.get(DEFAULT_DEVICE, AudioDevice(DEFAULT_DEVICE))
+            added = sorted((n for n in devices if n != DEFAULT_DEVICE), key=str.casefold)
+            for device in [builtin, *(devices[n] for n in added)]:
                 sides = [
-                    (kind, state.health(name, kind))
+                    (kind, state.health(device.name, kind))
                     for kind in KINDS
-                    if device.system_name(kind) is not None
+                    if device.built_in or device.system_name(kind) is not None
                 ]
-                self._draw_row(name, sides, device)
+                self._draw_row(device.name, sides, device)
             unadded = state.unadded()
             if unadded:
                 hui.section_label("Used by graphs, not added").classes("px-2 pt-2").mark(
@@ -167,16 +169,17 @@ class AudioDevicesEditor(BaseEditor):
                 )
                 for name, kinds in unadded.items():
                     self._draw_unadded(name, [(kind, state.health(name, kind)) for kind in kinds])
-            if not devices and not unadded:
+            if not added and not unadded:
                 hui.hint(
                     "No devices added yet. Add one to give it a name your graphs use; System default "
                     "needs no setup."
                 ).classes("px-2 pt-2").mark("audio-devices-empty")
 
-    def _draw_row(
-        self, name: str, sides: list[tuple[Kind, DeviceHealth]], device: AudioDevice | None
-    ) -> None:
-        """A health dot, the name, a tag per side and the actions; each side's health on a line below."""
+    def _draw_row(self, name: str, sides: list[tuple[Kind, DeviceHealth]], device: AudioDevice) -> None:
+        """A health dot, the name, a tag per side and the actions; each side's health on a line below.
+
+        System default, built in, can be edited (its Device Buffer) but not removed.
+        """
         key = "-".join(name.split())  # a marker is one word
         healthy = all(health.healthy for _, health in sides)
         with ui.column().classes(_LIST_BLOCK).mark(f"audio-device-row-{key}"):
@@ -188,13 +191,16 @@ class AudioDevicesEditor(BaseEditor):
                 for kind, _health in sides:
                     hui.tag(_SIDE[kind])
                 ui.space()
-                if device is not None and self._can_admin():
+                if self._can_admin():
                     hui.icon_action(
                         hui.icon.edit, tooltip="Edit", on_click=lambda d=device: self._open_form(d)
                     ).mark(f"audio-device-edit-{key}")
-                    hui.icon_action(
-                        hui.icon.delete, tooltip="Remove", on_click=lambda n=name: self._confirm_delete(n)
-                    ).mark(f"audio-device-delete-{key}")
+                    if not device.built_in:
+                        hui.icon_action(
+                            hui.icon.delete,
+                            tooltip="Remove",
+                            on_click=lambda n=name: self._confirm_delete(n),
+                        ).mark(f"audio-device-delete-{key}")
             for kind, health in sides:
                 text = f"{_SIDE[kind]} · {'in use · ' if health.state == 'working' else ''}{health.reason}"
                 hint = hui.hint(text).classes("truncate w-full").tooltip(f"{health.state}: {health.reason}")
@@ -252,19 +258,36 @@ class AudioDevicesEditor(BaseEditor):
                 entry = state.entry_for(suggested, kind)
                 values[kind] = entry.name if entry is not None else _NONE
         with dialog, hui.dialog_card("w-[480px] max-w-full"):
-            hui.heading("Edit device" if device is not None else "Add a device")
+            built_in = device is not None and device.built_in
+            hui.heading(
+                DEFAULT_DEVICE if built_in else "Edit device" if device is not None else "Add a device"
+            )
             name = (
                 hui.input_field(label="Name", value=device.name if device is not None else suggested or "")
                 .props('autocomplete="off"')
                 .mark("audio-device-form-name")
             )
-            for kind in KINDS:
-                hui.select_field(
-                    label="Input" if kind == "input" else "Output",
-                    options=_side_options(state, kind, values[kind]),
-                    value=values[kind],
-                    on_change=lambda e, k=kind: values.__setitem__(k, e.value or _NONE),
-                ).classes("w-full").mark(f"audio-device-form-{kind}")
+            buffer_shown: list[Any] = []
+            if built_in:
+                name.set_visibility(False)
+                hui.hint(
+                    "Built in: its input and output are the devices the sound system chooses now. Only "
+                    "its Device Buffer can change."
+                ).mark("audio-device-form-builtin")
+            else:
+                for kind in KINDS:
+
+                    def chosen(event: Any, k: Kind = kind) -> None:
+                        values[k] = event.value or _NONE
+                        for field in buffer_shown:  # the Device Buffer is an output's
+                            field.set_visibility(bool(values["output"]))
+
+                    hui.select_field(
+                        label="Input" if kind == "input" else "Output",
+                        options=_side_options(state, kind, values[kind]),
+                        value=values[kind],
+                        on_change=chosen,
+                    ).classes("w-full").mark(f"audio-device-form-{kind}")
             saved_buffer = device.buffer_ms if device is not None else None
             buffer = (
                 hui.number_field(
@@ -282,6 +305,8 @@ class AudioDevicesEditor(BaseEditor):
                 )
                 .mark("audio-device-form-buffer")
             )
+            buffer.set_visibility(built_in or bool(values["output"]))
+            buffer_shown.append(buffer)
             error = hui.error_label("").classes("whitespace-pre-line").mark("audio-device-dialog-error")
             error.set_visibility(False)
 
@@ -289,11 +314,12 @@ class AudioDevicesEditor(BaseEditor):
                 if not self._can_admin():
                     _show(error, NEEDS_ADMIN)
                     return
+                output = values["output"] or None
                 changed = AudioDevice(
-                    str(name.value or "").strip(),
-                    values["input"] or None,
-                    values["output"] or None,
-                    _buffer_ms(buffer.value, saved_buffer),
+                    DEFAULT_DEVICE if built_in else str(name.value or "").strip(),
+                    None if built_in else values["input"] or None,
+                    None if built_in else output,
+                    _buffer_ms(buffer.value, saved_buffer) if built_in or output else None,
                 )
                 try:
                     state.save_device(changed, replaces=device.name if device is not None else None)

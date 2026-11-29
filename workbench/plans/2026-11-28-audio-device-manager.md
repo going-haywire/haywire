@@ -161,6 +161,9 @@ For the meters:
     number at the end; never a guess between two.
 11. **System default**: two fixed rows in the editor, always watched, never removed. Its Line is
     keyed by the device it resolves to when it opens, so it shares a managed device's Line.
+    *Changed in slice 3 (the owner, 2026-11-29):* System default is an entry of the device list
+    like any other, as the Volumes editor's project volume is: always there and first, stored
+    only once changed, editable for its Device Buffer, never removed or renamed.
 12. **The meters' stream**: one route per open editor, the peaks of every open fold-out as binary
     frames (one byte per channel and frame, about 25 frames a second, only while a fold-out is
     open), behind the login gate and removed in the editor's `cleanup()`. (Open question 8.)
@@ -230,8 +233,9 @@ What the decisions left open, as built:
 - **Health**: `working` while a Line is open, `silent` after 2 s without a cycle (the PipeWire
   advice as the reason). A Line's own thread reports both; the change reaches the badges on the
   event loop.
-- **Device Buffer**: `buffer_ms` per device in `audio-devices.toml` and the Add/Edit dialog;
-  300 ms (the node's old default) for System default and names not added. A graph saved with a
+- **Device Buffer**: `buffer_ms` per device in `audio-devices.toml` and the Add/Edit dialog, shown
+  only for a device with an output; System default's is set on its own entry (decision 11, as
+  changed). 300 ms, the node's old default, where none is set, and for names not added. A graph saved with a
   Device Buffer on the node loads unchanged: core skips a setting the node no longer has, so the
   value is ignored.
 - **PortAudio**: every `Device watch` seconds, while no Line is open, the watch restarts PortAudio
