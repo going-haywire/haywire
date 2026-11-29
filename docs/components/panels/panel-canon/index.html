@@ -5899,7 +5899,7 @@
 <td><code>redraw_on</code></td>
 <td>no</td>
 <td><code>()</code></td>
-<td>Tuple of <code>Signal</code> subclasses the panel wants its host editor to redraw on.</td>
+<td>Tuple of <code>Signal</code> subclasses the panel wants its host editor to redraw on. The host redraws once for all the signals that arrive in one turn of the event loop. A panel that shows the selected node lists haybale-graph-editor's <code>ActiveNodeRedrawn</code>, so it follows the node's <code>redraw()</code>.</td>
 </tr>
 <tr>
 <td><code>requires</code></td>
@@ -6156,7 +6156,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong><code>layout.state_bag</code> — the one stateful injection.</strong> Panels are stateless, but the Properties editor holds a dict (<code>_state_bag</code>) that tracks panel UI state (which sections are collapsed, scroll positions, etc.). This dict is passed to every panel on every redraw via <code>PanelLayout</code>. Your panel reads from and writes to this shared dict <em>via</em> UI components like <code>hui.expansion_section()</code>:</p>
+<p><strong><code>layout.state_bag</code> — the one stateful injection.</strong> Panels are stateless, but the Properties editor holds a dict (<code>_state_bag</code>) that tracks panel UI state (which sections are collapsed, for one). The scroll position needs no entry: the editor rebuilds its panels inside the layout it already drew, so the content keeps its scroll. This dict is passed to every panel on every redraw via <code>PanelLayout</code>. Your panel reads from and writes to this shared dict <em>via</em> UI components like <code>hui.expansion_section()</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="n">layout</span><span class="p">):</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="k">with</span> <span class="n">layout</span><span class="p">:</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>        <span class="c1"># This section&#39;s collapsed/expanded state persists across redraws</span>

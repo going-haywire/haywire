@@ -6645,6 +6645,30 @@ deliberately <em>not</em> redraws:</p>
 <p>This covers <code>self.props</code> only. If a field in your own settings bag affects the
 card, subscribe yourself:
 <code>self.settings._subscribe_field('field', lambda v, o: self.wrapper.redraw())</code>.</p>
+<p><strong><code>redraw()</code> rebuilds every view of the node.</strong> <code>self.wrapper.redraw()</code> is safe
+from any thread (it takes no node lock). It rebuilds:</p>
+<ul>
+<li>the card: its ports, config ports and promoted settings;</li>
+<li>in each session that has the node selected, the Properties editor's Node
+  Settings and Node Ports panels.</li>
+</ul>
+<p>Call it when state your widgets read when they are built changes: a library's
+device list, a gate's health, a model index. Core does not watch a library's
+state; the library's own listener redraws the node. <code>replace_warnings()</code>
+redraws only when the warnings differ, so call <code>redraw()</code> as well when what the
+widgets show changed and the warnings did not.</p>
+<p>Two rules keep the panel the user is typing in intact:</p>
+<ul>
+<li>a batch in which a user edited one of the node's values rebuilds the card
+  only, so typing a label keeps the field and its focus;</li>
+<li>the Properties editor rebuilds once per turn of the event loop, inside the
+  layout it drew, so its scroll position stays.</li>
+</ul>
+<p>Never redraw every frame. Each request restarts the graph's 50 ms validation
+debounce, and requests closer than that postpone every batch of the graph until
+they stop (<a href="https://github.com/going-haywire/haywire/issues/309">#309</a>). News
+that changes every frame belongs in a value the card binds to, such as a status
+port or a progress field, which updates in place.</p>
 <p><strong>Connecting or disconnecting an edge redraws both nodes.</strong> <code>EdgeWrapper.link()</code>
 / <code>unlink()</code> / <code>detach()</code> mark source and sink <code>NODE_REDRAW_REQUESTED</code>. The
 reason is the widget: a port's <code>show_widget</code> mode (inlet default <code>NOT_LINKED</code>)

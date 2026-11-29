@@ -6105,6 +6105,15 @@ carries <strong>zero options</strong> — every declaration site supplies its ow
 <p>Every reader of <code>options</code> (the widget, Farmhand's <code>inspect_node</code>) resolves it through
 <code>haywire.core.types.utils.resolve_options</code>, so they all see the same list. On a refresh the
 current value stays listed even when the callable no longer returns it.</p>
+<p><strong>Choices that follow a library's state.</strong> A menu reads its choices, and the label of
+its current value, when it is built. A callable without <code>refresh</code> is read again when
+the dropdown opens. When the state the choices come from changes (a device plugged in,
+a gate's health, a model downloaded), the library calls the node's <code>redraw()</code>, from any
+thread. That rebuilds the field wherever it is drawn: on the card, as a promoted setting
+included, and in the Node Settings panel of every session that has the node selected. A
+redraw in the same batch as a user's edit of the node rebuilds the card only, so the
+field being typed in keeps its focus. See the node canon, <em><code>redraw()</code> rebuilds every view
+of the node</em>.</p>
 <blockquote>
 <p><strong><code>CHOICES</code> stores a string.</strong> It is a <code>STRING</code> subtype, so whatever a field
 holds is serialized as text — which is what makes it the right home for an
