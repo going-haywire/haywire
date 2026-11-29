@@ -1,4 +1,4 @@
-"""DeviceInput and the Device In node, against a fake input device."""
+"""DeviceInput, its Line and the Device In node, against a fake input device."""
 
 from __future__ import annotations
 
@@ -12,11 +12,12 @@ import numpy as np
 import pytest
 
 from haybale_audio.io.device import (
-    MIN_QUEUE_BLOCKS,
     DeviceInput,
     channel_text,
     device_options,
+    own_lines,
 )
+from haybale_audio.io.lines import LINE_BLOCK
 from haybale_audio.io.streams import InputCallback
 from tests.conftest import make_node
 from tests.wait import wait_until
@@ -91,11 +92,26 @@ def test_blocks_come_at_the_device_rate_and_channels():
     device.close()
 
 
-def test_asked_rate_and_channels_are_passed_to_the_device_and_limited_to_it():
+def test_the_line_opens_the_device_whole_and_the_user_converts_to_its_settings():
+    """The device opens at its own rate with all its channels; the user's blocks are its own."""
     backend = FakeInputBackend(rate=48000, channels=2)
-    device, _ = _opened(backend, sample_rate=16000, channels=6, block_size=128)
-    assert backend.opened == (None, 16000, 2, 128)
+    device, stream = _opened(backend, sample_rate=16000, channels=6, block_size=128)
+    assert backend.opened == (None, 48000, 2, LINE_BLOCK)
     assert (device.sample_rate, device.channels) == (16000, 2)
+    for _ in range(8):
+        stream.feed(0.5)
+    blocks = [device.read() for _ in range(4)]
+    assert all(b is not None and (b.sample_rate, b.channels, b.frames) == (16000, 2, 128) for b in blocks)
+    device.close()
+
+
+def test_a_block_size_other_than_the_lines_is_cut_from_its_blocks():
+    device, stream = _opened(FakeInputBackend(channels=1), block_size=100)
+    stream.feed(0.25)  # 256 frames: two blocks of 100, and 56 kept for the next
+    sizes = [block.frames for block in (device.read(), device.read()) if block is not None]
+    assert sizes == [100, 100]
+    stream.feed(0.25)
+    assert device.read() is not None, "the 56 left and the next block's first 44"
     device.close()
 
 
@@ -111,11 +127,13 @@ def test_the_callback_keeps_its_own_copy_of_the_block():
 
 
 def test_a_full_queue_loses_the_block_and_counts_it():
-    device, stream = _opened(FakeInputBackend(), block_size=48000)  # 1 s blocks: the queue's floor
-    for _ in range(MIN_QUEUE_BLOCKS + 3):
+    device, stream = _opened(FakeInputBackend())
+    held = device._queue.maxsize  # half a second of the Line's blocks
+    assert held == 94
+    for _ in range(held + 3):
         stream.feed()
     assert device.lost == 3
-    for _ in range(MIN_QUEUE_BLOCKS):
+    for _ in range(held):
         assert device.read() is not None
     device.close()
 
@@ -165,11 +183,15 @@ def test_channels_in_any_order_are_kept_in_that_order():
     device.close()
 
 
-def test_the_first_channels_named_open_only_those():
+def test_the_first_channels_named_are_the_first_of_the_whole_device():
     backend = FakeInputBackend(channels=8)
-    device, _ = _opened(backend, channels=(0, 1))
-    assert backend.opened == (None, 48000, 2, 256)
+    device, stream = _opened(backend, channels=(0, 1))
+    assert backend.opened == (None, 48000, 8, LINE_BLOCK)
     assert device.selected is None
+    stream.callback(np.tile(np.arange(8, dtype=np.float32), (256, 1)), False)
+    block = device.read()
+    assert block is not None
+    assert block.data[:, 0].tolist() == [0, 1]
     device.close()
 
 
@@ -180,30 +202,39 @@ def test_channels_the_device_does_not_have_are_refused():
         DeviceInput(None, channels=tuple(range(3, 10)), backend=FakeInputBackend(channels=8)).open()
 
 
-@pytest.mark.parametrize(
-    ("platform", "advice"),
-    [("linux", "pactl suspend-source <name> 1, then 0"), ("darwin", "not taken by another program")],
-)
-def test_a_device_that_delivers_nothing_is_reported_with_what_to_try(monkeypatch, platform, advice):
-    from haywire.api import Refusal
-
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "NO_AUDIO_SECONDS", 0.2)
-    monkeypatch.setattr(sys, "platform", platform)
-    device, _ = _opened(FakeInputBackend())
-    with pytest.raises(Refusal, match="No audio from the default input device for 0.2 s") as silent:
-        device.read()
-    assert advice in silent.value.message
+def test_a_line_that_delivers_nothing_is_silent_until_it_delivers_again(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
+    device, stream = _opened(FakeInputBackend())
+    line = device.line
+    assert line is not None
+    assert wait_until(lambda: line.silent), "no block for 0.2 s"
+    stream.feed(0.1)
+    assert wait_until(lambda: not line.silent)
+    assert device.read() is not None, "the recording carries on"
     device.close()
 
 
-def test_a_stream_the_sound_system_ended_is_reported_even_while_blocks_come():
-    from haywire.api import Refusal
-
-    device, stream = _opened(FakeInputBackend())
+def test_a_stream_the_sound_system_ended_waits_and_records_again_from_a_new_line():
+    backend = FakeInputBackend()
+    waited: list[str] = []
+    device = DeviceInput(None, backend=backend, on_wait=waited.append)
+    device.open()
+    stream = backend.stream
+    assert stream is not None
     stream.feed(0.1)
+    assert device.read() is not None
     stream.failure = "the device went away (was it unplugged?)"
-    with pytest.raises(Refusal, match="Recording from the default input device ended: the device went away"):
-        device.read()
+    assert wait_until(lambda: stream.state == "closed"), "the Line closes on its own thread"
+    result: list[Any] = []
+    reader = threading.Thread(target=lambda: result.append(device.read()), daemon=True)
+    reader.start()
+    assert wait_until(lambda: backend.stream is not stream), "the device is taken again"
+    assert waited == ["Lost the default input device: the device went away (was it unplugged?)."]
+    backend.stream.feed(0.3)
+    reader.join(timeout=5)
+    assert result
+    assert result[0] is not None
+    assert round(float(result[0].data[0, 0]), 1) == 0.3
     device.close()
 
 
@@ -227,12 +258,9 @@ def _context(pin: str) -> MagicMock:
 
 
 def _node(graph: Any, monkeypatch: pytest.MonkeyPatch, backend: FakeInputBackend) -> Any:
+    """A Device In outside an app, whose Lines open ``backend``."""
     mod = importlib.import_module("haybale_audio.nodes.device_in")
-    monkeypatch.setattr(
-        mod,
-        "DeviceInput",
-        lambda device, rate, channels, block_size: DeviceInput(device, rate, channels, block_size, backend),
-    )
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(input_backend=backend))
     cls = mod.DeviceInNode
     wrapper = make_node(graph, cls.class_identity.registry_key, position=(0, 0))
     assert isinstance(wrapper.node, cls), "an unknown key yields an ErrorNode"
@@ -260,7 +288,7 @@ def test_node_delivers_device_blocks_to_its_subscribers_and_stops(graph_with_lib
     _subscribed(node)
     ctx = _context("start")
     assert node.worker(ctx) == "started"
-    assert backend.opened == (None, 44100, 2, 256), "device default rate, all channels, block 256"
+    assert backend.opened == (None, 44100, 2, 256), "device default rate, all channels"
     stream = backend.stream
     assert stream is not None
     for value in (0.1, 0.2, 0.3):
@@ -287,7 +315,9 @@ def test_node_settings_choose_rate_and_channels(graph_with_library_system, monke
     node.recording.channels = "1"
     node.recording.block_size = 512
     assert node.worker(_context("start")) == "started"
-    assert backend.opened == (None, 16000, 1, 512)
+    assert backend.opened == (None, 48000, 2, LINE_BLOCK), "the device opens whole"
+    device = node.hb_input
+    assert (device.sample_rate, device.channels, device.block_size) == (16000, 1, 512)
     node.worker(_context("stop"))
 
 
@@ -323,26 +353,51 @@ def test_status_shows_the_real_block_size_latency_and_losses():
     assert status_text(device) == (
         "Listening 2 ch at 48000 Hz, blocks 256, latency 5.3 ms, lost 0, overflow 0"
     )
-    stream.feed(frames=512, overflowed=True)
-    assert "blocks 512 (asked 256)" in status_text(device)
+    stream.feed(overflowed=True)
     assert "overflow 1" in status_text(device)
     device.close()
 
 
+class UnpluggableInputBackend(FakeInputBackend):
+    """A device that can be unplugged: its stream ends, and it does not open until plugged in again."""
+
+    def __init__(self, rate: int = 48000, channels: int = 2) -> None:
+        super().__init__(rate, channels)
+        self.present = True
+
+    def device_info(self, device: str | int | None) -> tuple[int, int]:
+        from haywire.api import Refusal
+
+        if not self.present:
+            raise Refusal("Cannot open the default input device: no such device. Is it plugged in?")
+        return super().device_info(device)
+
+    def unplug(self) -> None:
+        self.present = False
+        if self.stream is not None:
+            self.stream.failure = "the device went away (was it unplugged?)"
+
+
 @pytest.mark.integration
-def test_a_recording_that_ends_on_its_own_frees_the_device(graph_with_library_system, monkeypatch):
-    backend = FakeInputBackend()
+def test_a_recording_whose_device_went_away_waits_and_carries_on(graph_with_library_system, monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "RETRY_SECONDS", 0.1)
+    backend = UnpluggableInputBackend()
     node = _node(graph_with_library_system, monkeypatch, backend)
     _subscribed(node)
-    assert node.worker(_context("start")) == "started"
+    ctx = _context("start")
+    assert node.worker(ctx) == "started"
     stream = backend.stream
     assert stream is not None
-    stream.failure = "the device went away (was it unplugged?)"
+    backend.unplug()
     assert wait_until(lambda: stream.state == "closed"), "closed at once, not at the next stop"
-    status = node.ports["status"].get_value()
-    assert status.startswith("Error: Recording from the default input device ended: the device went away")
-    assert node.worker(_context("start")) == "started", "a new start opens the device again"
-    assert backend.stream is not stream
+    assert wait_until(lambda: node.ports["status"].get_value().startswith("Waiting for the device: "))
+    assert node.hb_pump is not None
+    assert node.hb_pump.running, "the run goes on"
+    backend.present = True
+    assert wait_until(lambda: backend.stream is not stream), "taken again once it is back"
+    backend.stream.feed(0.4)
+    assert wait_until(lambda: ctx.emit_callback.call_count >= 1)
+    assert round(float(ctx.emit_callback.call_args.kwargs["payload"]["audio"].data[0, 0]), 1) == 0.4
     node.worker(_context("stop"))
 
 
@@ -511,7 +566,6 @@ def test_node_shows_why_the_device_did_not_open(graph_with_library_system, monke
 
 @pytest.mark.integration
 def test_device_out_shows_why_the_device_did_not_open(graph_with_library_system, monkeypatch):
-    from haybale_audio.io.device import DeviceOutput
     from haywire.api import Refusal
 
     mod = importlib.import_module("haybale_audio.nodes.device_out")
@@ -523,13 +577,7 @@ def test_device_out_shows_why_the_device_did_not_open(graph_with_library_system,
         def open(self, *args: Any, **kwargs: Any) -> Any:
             raise Refusal("Cannot open the default output device: it is unavailable.")
 
-    monkeypatch.setattr(
-        mod,
-        "DeviceOutput",
-        lambda device, prefill, latency=None: DeviceOutput(
-            device, prefill, _BusyOutput(), latency, threaded=False
-        ),
-    )
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=_BusyOutput(), threaded=False))
     key = mod.DeviceOutNode.class_identity.registry_key
     wrapper = make_node(graph_with_library_system, key, position=(0, 0))
     node = wrapper.node

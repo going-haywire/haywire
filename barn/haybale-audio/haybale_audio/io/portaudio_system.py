@@ -81,11 +81,12 @@ class PortAudioSystem:
         default = next((entry for entry in entries if entry.index == index), None)
         return entries, default
 
-    def refresh(self) -> bool:
+    def refresh(self, *, idle: bool = False) -> bool:
         """Restart PortAudio so it reads the sound devices again; return whether it did.
 
         A restart ends every open stream of the process, so while any stream is open nothing
-        happens and ``False`` is returned.
+        happens and ``False`` is returned. ``idle``: the caller knows none is (no Line is open),
+        which spares the look for one, a full garbage collection.
         """
         try:
             import sounddevice as sd  # optional: needs the PortAudio library
@@ -94,7 +95,7 @@ class PortAudioSystem:
             logger.debug("sound devices not refreshed", exc_info=True)
             return False
         with _PORTAUDIO:
-            if _a_stream_is_open(sd):
+            if not idle and _a_stream_is_open(sd):
                 logger.warning("Sound devices not refreshed: a sound device is in use; stop it first")
                 return False
             sd._terminate()

@@ -1,4 +1,4 @@
-"""FrameFifo, channel fitting, DeviceOutput and the Device Out node, against a fake device."""
+"""FrameFifo, channel fitting, DeviceOutput, its Line and the Device Out node, against a fake device."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import pytest
 
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.fifo import FrameFifo
-from haybale_audio.io.device import DeviceOutput, device_options
+from haybale_audio.io.device import DeviceOutput, device_options, own_lines
 from haybale_audio.value import AudioBlock
 from tests.conftest import make_node
 from tests.wait import wait_until
@@ -207,8 +207,10 @@ def test_a_thread_feeds_the_device_until_closed():
 def test_late_audio_is_waited_for_while_the_device_still_holds_some():
     backend = FakeBackend()
     out = DeviceOutput(None, prefill_blocks=1, backend=backend)
-    stop = out._stop = _StopEvent()
-    for _ in range(3):
+    out.write(_block(0.5))
+    assert out.line is not None
+    stop = out.line._stop = _StopEvent()  # the feeder reads it at every turn
+    for _ in range(2):
         out.write(_block(0.5))
     stream = backend.stream
     assert stream is not None
@@ -238,41 +240,66 @@ def test_a_write_after_which_the_device_ran_dry_while_audio_played_is_counted():
     out.close()
 
 
-def test_a_failing_device_is_reported():
+def test_a_failing_device_closes_its_line_and_the_next_write_takes_a_new_one(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "MIN_RETRY_SECONDS", 0.0)
     backend = FakeBackend()
     out = DeviceOutput(None, backend=backend)
     out.write(_block(0.1))
     stream = backend.stream
     assert stream is not None
     stream.fail = OSError("device unplugged")
-    assert wait_until(lambda: out.error is not None)
+    line = out.line
+    assert line is not None
+    assert wait_until(lambda: line.closed)
+    assert stream.state == "closed"
+    out.write(_block(0.1))
+    assert backend.stream is not stream, "the Line closed: a change of the Lines, tried again at once"
     out.close()
 
 
-def test_a_device_that_takes_no_audio_is_reported_with_what_to_try(monkeypatch):
-    from haywire.api import Refusal
-
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "NO_AUDIO_SECONDS", 0.2)
+def test_a_device_that_takes_no_audio_is_silent_until_it_takes_again(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     backend = FakeBackend()
     out = DeviceOutput(None, backend=backend)
     out.write(_block(0.1))
     stream = backend.stream
     assert stream is not None
+    line = out.line
+    assert line is not None
     stream.queued = stream.size  # full, and it never plays
-    assert wait_until(lambda: out.error is not None)
-    assert isinstance(out.error, Refusal)
-    assert out.error.message.startswith("The default output device takes no audio. Is it plugged in")
+    assert wait_until(lambda: line.silent)
+    assert not line.closed, "silent is not gone: it may play again"
+    stream.queued = 0
+    assert wait_until(lambda: not line.silent)
     out.close()
 
 
-def test_a_stream_the_sound_system_ended_is_reported():
-    backend = FakeBackend()
+def test_a_stream_the_sound_system_ended_drops_blocks_while_the_device_is_away(monkeypatch):
+    from haywire.api import Refusal
+
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "RETRY_SECONDS", 60.0)
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "MIN_RETRY_SECONDS", 0.0)
+    present = [True]
+
+    class _Unpluggable(FakeBackend):
+        def device_info(self, device: str | int | None) -> tuple[int, int]:
+            if not present[0]:
+                raise Refusal("Cannot open the default output device: no such device. Is it plugged in?")
+            return super().device_info(device)
+
+    backend = _Unpluggable()
     out = DeviceOutput(None, backend=backend)
     out.write(_block(0.1))
-    assert backend.stream is not None
-    backend.stream.failure = "the sound server stopped"
-    assert wait_until(lambda: out.error is not None)
-    assert str(out.error) == "Playing on the default output device ended: the sound server stopped."
+    stream = backend.stream
+    assert stream is not None
+    present[0] = False
+    stream.failure = "the sound server stopped"
+    assert wait_until(lambda: stream.state == "closed")
+    out.write(_block(0.1))
+    assert out.waiting == "Cannot open the default output device: no such device. Is it plugged in?"
+    out.write(_block(0.1))
+    assert out.dropped == 2, "dropped, not queued, while the device is away"
+    assert not out.running
     out.close()
 
 
@@ -334,13 +361,7 @@ def test_invalid_prefill_is_rejected():
 def test_node_plays_blocks_and_stops(graph_with_library_system, monkeypatch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     backend = FakeBackend()
-    monkeypatch.setattr(
-        mod,
-        "DeviceOutput",
-        lambda device, prefill, latency=None: DeviceOutput(
-            device, prefill, backend, latency, threaded=False
-        ),
-    )
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend, threaded=False))
     cls = mod.DeviceOutNode
     wrapper = make_node(graph_with_library_system, cls.class_identity.registry_key, position=(0, 0))
     node = wrapper.node
@@ -359,31 +380,29 @@ def test_node_plays_blocks_and_stops(graph_with_library_system, monkeypatch):
 
 
 @pytest.mark.integration
-def test_node_shows_why_playing_ended(graph_with_library_system, monkeypatch):
+def test_node_says_what_it_waits_for_while_its_device_is_away(graph_with_library_system, monkeypatch):
     from haywire.api import Refusal
 
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "MIN_RETRY_SECONDS", 0.0)
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     backend = FakeBackend()
-    monkeypatch.setattr(
-        mod,
-        "DeviceOutput",
-        lambda device, prefill, latency=None: DeviceOutput(
-            device, prefill, backend, latency, threaded=False
-        ),
-    )
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend, threaded=False))
     cls = mod.DeviceOutNode
     node = make_node(graph_with_library_system, cls.class_identity.registry_key, position=(0, 0)).node
     assert isinstance(node, cls)
     write = MagicMock()
     write.control_pin = "write"
     node.worker(write, audio=_block(0.5))
-    node.hb_output.error = Refusal("Playing on the default output device ended: the sound server stopped.")
-    with pytest.raises(Refusal, match="the sound server stopped"):
-        node.worker(write, audio=_block(0.5))
+    line = node.hb_output.line
+    assert line is not None
+    line.failure = "the sound server stopped"
+    line.close()
+    backend.device_info = MagicMock(side_effect=Refusal("Cannot open the default output device: gone."))
+    node.hb_status_at = 0.0
+    assert node.worker(write, audio=_block(0.5)) == "next", "the run goes on"
     assert node.ports["status"].get_value() == (
-        "Error: Playing on the default output device ended: the sound server stopped."
+        "Waiting for the device: Cannot open the default output device: gone. Dropped 1 blocks."
     )
-    assert node.hb_output is None, "closed"
 
 
 def test_node_write_without_a_block_is_an_error(graph_with_library_system):

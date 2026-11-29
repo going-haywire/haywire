@@ -384,7 +384,7 @@ def test_a_server_that_stops_ends_the_recording(server):
     assert stream.failure == "the sound server stopped (PipeWire stopped)"
 
 
-def test_device_input_says_why_the_recording_ended(server):
+def test_an_input_line_closes_when_its_device_goes_away(server):
     device = DeviceInput(HEADSET, block_size=256, backend=JackInputBackend())
     device.open()
     client = _stream_client(server, "Device In")
@@ -392,9 +392,10 @@ def test_device_input_says_why_the_recording_ended(server):
     assert device.read() is not None
     client.run()  # PipeWire keeps an unlinked client running: silence would go on
     client.unplug(HEADSET)
-    ended = f"Recording from the input device '{HEADSET}' ended: the device went away"
-    with pytest.raises(Refusal, match=ended):
-        device.read()
+    line = device.line
+    assert line is not None
+    assert wait_until(lambda: line.closed), "the Line closes on its own thread"
+    assert line.failure == "the device went away (was it unplugged?)"
     device.close()
 
 
@@ -472,14 +473,15 @@ def test_device_output_measures_the_period_through_jack(server):
         out.close()
 
 
-def test_device_output_says_why_playing_ended(server):
+def test_an_output_line_closes_when_its_device_goes_away(server):
     out = DeviceOutput(HEADSET, prefill_blocks=1, backend=JackOutputBackend())
     out.write(AudioBlock(np.zeros((2, 256), dtype=np.float32), 48000))
+    line = out.line
+    assert line is not None
     _stream_client(server, "Device Out").unplug(HEADSET)
-    assert wait_until(lambda: out.error is not None)
-    assert (
-        str(out.error)
-        == f"Playing on the output device '{HEADSET}' ended: the device went away (was it unplugged?)."
+    assert wait_until(lambda: line.closed)
+    assert line.lost_text == (
+        f"Lost the output device '{HEADSET}': the device went away (was it unplugged?)."
     )
     start = time.monotonic()
     out.close()

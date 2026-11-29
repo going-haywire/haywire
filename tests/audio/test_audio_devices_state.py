@@ -49,8 +49,14 @@ class FakeSystem:
         self.devices = list(devices)
         self.can_watch = can_watch
         self.refreshes = True
+        self.restarts: list[bool] = []
+        """Each refresh, with whether the caller knew no stream was open (``idle``)."""
         self.watches: list[FakeWatch] = []
         self.listed = 0
+        self.output: OutputBackend | None = None
+        """The backend output Lines open; ``None`` for a test whose manager opens no stream."""
+        self.input: InputBackend | None = None
+        """The backend input Lines open; ``None`` for a test whose manager opens no stream."""
         self._lock = threading.Lock()
 
     def entries(self, kind: Kind) -> tuple[list[DeviceEntry], DeviceEntry | None]:
@@ -59,7 +65,8 @@ class FakeSystem:
             entries = [entry(name, index) for index, name in enumerate(self.devices)]
         return entries, entries[0] if entries else None
 
-    def refresh(self) -> bool:
+    def refresh(self, *, idle: bool = False) -> bool:
+        self.restarts.append(idle)
         return self.refreshes
 
     def watch(self, on_change: Callable[[], None]) -> FakeWatch | None:
@@ -80,10 +87,14 @@ class FakeSystem:
             self.watches[-1].on_change()
 
     def output_backend(self) -> OutputBackend:
-        raise AssertionError("the manager opens no stream")
+        if self.output is None:
+            raise AssertionError("the manager opens no stream")
+        return self.output
 
     def input_backend(self) -> InputBackend:
-        raise AssertionError("the manager opens no stream")
+        if self.input is None:
+            raise AssertionError("the manager opens no stream")
+        return self.input
 
 
 @pytest.fixture

@@ -16,7 +16,7 @@ from nicegui import ui
 from haybale_audio.icons import icon as icons
 from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.devices import Kind, label
-from haybale_audio.manager.device_list import AudioDevice
+from haybale_audio.manager.device_list import DEFAULT_BUFFER_MS, MAX_BUFFER_MS, AudioDevice
 from haybale_audio.manager.health import DeviceHealth
 from haybale_audio.signals import AudioDevicesChanged
 from haybale_audio.states.devices_state import KINDS, AudioDevicesState
@@ -50,8 +50,10 @@ class AudioDevicesEditor(BaseEditor):
     """System default and each added device, with its input and output and whether each works now.
 
     A row shows the device's name, a tag per side (`in`, `out`) and, below, what the sound system
-    lists for each side now or why it does not work: not plugged in, not added on this machine, or
-    the device list cannot be read. With ADMIN a device can be added, edited and removed. The
+    lists for each side now, whether a node uses it (`in use`), or why it does not work: not
+    plugged in, not added on this machine, silent (open, but it delivers or takes no audio), or the
+    device list cannot be read. With ADMIN a device can be added, edited and removed, with its
+    output's Device Buffer: the audio the device holds ahead, shared by every Device Out on it. The
     refresh button reads the devices again at once.
 
     Below, *Used by graphs, not added* lists each name a Device In or Device Out uses that is no
@@ -134,7 +136,8 @@ class AudioDevicesEditor(BaseEditor):
                 hui.error_label(f"device list: {state.device_list_error}").mark("audio-devices-list-error")
             if not state.notices_changes:
                 hui.hint(
-                    "This sound system does not report devices plugged in or out: press refresh."
+                    "This sound system does not report devices plugged in or out: they are read "
+                    "again every few seconds while no device is in use. Press refresh to read them now."
                 ).classes("px-2").mark("audio-devices-refresh-hint")
             if state.stale:
                 hui.hint(
@@ -188,7 +191,7 @@ class AudioDevicesEditor(BaseEditor):
                         hui.icon.delete, tooltip="Remove", on_click=lambda n=name: self._confirm_delete(n)
                     ).mark(f"audio-device-delete-{key}")
             for kind, health in sides:
-                text = f"{_SIDE[kind]} · {health.reason}"
+                text = f"{_SIDE[kind]} · {'in use · ' if health.state == 'working' else ''}{health.reason}"
                 hint = hui.hint(text).classes("truncate w-full").tooltip(f"{health.state}: {health.reason}")
                 if not health.healthy:
                     hint.classes("hw-text-danger")
@@ -257,6 +260,23 @@ class AudioDevicesEditor(BaseEditor):
                     value=values[kind],
                     on_change=lambda e, k=kind: values.__setitem__(k, e.value or _NONE),
                 ).classes("w-full").mark(f"audio-device-form-{kind}")
+            saved_buffer = device.buffer_ms if device is not None else None
+            buffer = (
+                hui.number_field(
+                    label="Device Buffer (ms)",
+                    value=saved_buffer if saved_buffer is not None else DEFAULT_BUFFER_MS,
+                    min=0,
+                    max=MAX_BUFFER_MS,
+                    step=10,
+                    precision=0,
+                )
+                .tooltip(
+                    "Audio the output holds ahead, shared by every Device Out on it. It keeps playing "
+                    "while the program is busy for less than this, and delays the sound as much; 0 uses "
+                    "the device's default. On Linux it is at least two of PipeWire's periods."
+                )
+                .mark("audio-device-form-buffer")
+            )
             error = hui.error_label("").classes("whitespace-pre-line").mark("audio-device-dialog-error")
             error.set_visibility(False)
 
@@ -265,7 +285,10 @@ class AudioDevicesEditor(BaseEditor):
                     _show(error, NEEDS_ADMIN)
                     return
                 changed = AudioDevice(
-                    str(name.value or "").strip(), values["input"] or None, values["output"] or None
+                    str(name.value or "").strip(),
+                    values["input"] or None,
+                    values["output"] or None,
+                    _buffer_ms(buffer.value, saved_buffer),
                 )
                 try:
                     state.save_device(changed, replaces=device.name if device is not None else None)
@@ -309,6 +332,14 @@ def _side_options(state: AudioDevicesState, kind: Kind, current: str) -> dict[st
     if current and current not in options:
         options[current] = f"{current} (not plugged in)"
     return options
+
+
+def _buffer_ms(value: Any, saved: int | None) -> int | None:
+    """The Device Buffer to save from the field's ``value``; ``None`` for the default, as before."""
+    if value is None or value == "":
+        return saved
+    buffer_ms = round(float(value))
+    return None if saved is None and buffer_ms == DEFAULT_BUFFER_MS else buffer_ms
 
 
 def _show(error: ui.label, message: str) -> None:

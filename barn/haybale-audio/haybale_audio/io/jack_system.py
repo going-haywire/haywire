@@ -80,7 +80,7 @@ class JackSystem:
         finally:
             client.close()
 
-    def refresh(self) -> bool:
+    def refresh(self, *, idle: bool = False) -> bool:
         return True  # JACK lists the ports as they are
 
     def watch(self, on_change: Callable[[], None]) -> JackWatch | None:

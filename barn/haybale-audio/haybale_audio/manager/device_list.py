@@ -10,6 +10,10 @@ under the same names once they are added there::
 
     [devices.Speakers]
     output = "Built-in Audio Analog Stereo"
+    buffer_ms = 200
+
+``buffer_ms`` is the output's Device Buffer: the audio the device holds ahead, which every
+Device Out on it shares; ``DEFAULT_BUFFER_MS`` when it is left out, 0 for the device's default.
 """
 
 from __future__ import annotations
@@ -20,6 +24,11 @@ from pathlib import Path
 
 from haybale_audio.io.devices import Kind
 from haywire.api import read_toml, to_builtin, write_toml
+
+#: The Device Buffer of an output that names none, and of System default, in milliseconds.
+DEFAULT_BUFFER_MS = 300
+#: The longest Device Buffer, in milliseconds.
+MAX_BUFFER_MS = 1000
 
 
 class DeviceListError(ValueError):
@@ -34,11 +43,14 @@ class AudioDevice:
         name: The name graphs and the device menus use.
         input: The sound system's name of its input, ``None`` for a device without one here.
         output: The sound system's name of its output, ``None`` for a device without one here.
+        buffer_ms: The output's Device Buffer in milliseconds, 0 for the device's default;
+            ``None`` for ``DEFAULT_BUFFER_MS``.
     """
 
     name: str
     input: str | None = None
     output: str | None = None
+    buffer_ms: int | None = None
 
     def system_name(self, kind: Kind) -> str | None:
         """Return the sound system's name of the device's ``kind`` side; ``None`` if it has none."""
@@ -75,7 +87,17 @@ def load_devices(path: Path) -> dict[str, AudioDevice]:
                 raise DeviceListError(f"{path}: device '{name}': {kind} must be a device name")
         if sides["input"] is None and sides["output"] is None:
             raise DeviceListError(f"{path}: device '{name}' needs an input or an output")
-        devices[name] = AudioDevice(name, sides["input"], sides["output"])
+        buffer_ms = table.get("buffer_ms")
+        if buffer_ms is not None and (
+            isinstance(buffer_ms, bool)
+            or not isinstance(buffer_ms, int)
+            or not 0 <= buffer_ms <= MAX_BUFFER_MS
+        ):
+            raise DeviceListError(
+                f"{path}: device '{name}': buffer_ms must be a whole number of milliseconds, "
+                f"from 0 to {MAX_BUFFER_MS}"
+            )
+        devices[name] = AudioDevice(name, sides["input"], sides["output"], buffer_ms)
     return devices
 
 
@@ -97,5 +119,9 @@ def save_devices(path: Path, devices: Iterable[AudioDevice]) -> None:
                 tables[name].pop(kind, None)
             else:
                 tables[name][kind] = value
+        if device.buffer_ms is None:
+            tables[name].pop("buffer_ms", None)
+        else:
+            tables[name]["buffer_ms"] = device.buffer_ms
     path.parent.mkdir(parents=True, exist_ok=True)
     write_toml(path, document)

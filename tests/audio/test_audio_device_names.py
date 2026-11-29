@@ -12,14 +12,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_audio.io.device import DEFAULT_DEVICE, DeviceInput
+from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.manager import badge as badge_module
 from haybale_audio.manager.badge import DEVICE_WARNING, AudioDeviceBadge
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.states.devices_state import AudioDevicesState
+from haybale_audio.value import AudioBlock
 from haywire.api import NodeWarning, Refusal
 from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET, FakeSystem
 from tests.audio.test_device_in import FakeInputBackend
+from tests.audio.test_device_out import FakeBackend
 from tests.conftest import make_node
 
 pytestmark = pytest.mark.unit
@@ -27,7 +29,10 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture
 def system() -> FakeSystem:
-    return FakeSystem(BUILT_IN, HEADSET)
+    system = FakeSystem(BUILT_IN, HEADSET)
+    system.input = FakeInputBackend()
+    system.output = FakeBackend()
+    return system
 
 
 @pytest.fixture
@@ -42,6 +47,7 @@ def state(tmp_path: Path, system: FakeSystem, monkeypatch: pytest.MonkeyPatch):
     state.system = lambda: system
     state.watch_s = lambda: 60.0
     state.list_path = lambda: tmp_path / "audio-devices.toml"
+    state.grace_s = lambda: 0.0
     monkeypatch.setattr(state, "_start_watch", lambda: None)
     yield state
     state.on_disable()
@@ -81,7 +87,7 @@ def test_the_menu_keeps_a_saved_name_that_is_no_device_here_marked(state) -> Non
 def test_an_added_device_opens_what_the_sound_system_lists_for_it(state, system) -> None:
     state.save_device(AudioDevice("Headset", input=HEADSET))
     assert state.resolve("Headset", "input") == HEADSET
-    assert state.resolve(DEFAULT_DEVICE, "input") is None
+    assert state.resolve(DEFAULT_DEVICE, "input") == BUILT_IN, "the device System default opens now"
     system.devices[1] = f"{HEADSET} 2"
     state.refresh()
     assert state.resolve("Headset", "input") == f"{HEADSET} 2", "a number at the end is the same device"
@@ -270,13 +276,8 @@ def _context(pin: str) -> MagicMock:
     return ctx
 
 
-def _device_in(graph: Any, monkeypatch: pytest.MonkeyPatch, backend: FakeInputBackend) -> Any:
+def _device_in(graph: Any) -> Any:
     mod = importlib.import_module("haybale_audio.nodes.device_in")
-    monkeypatch.setattr(
-        mod,
-        "DeviceInput",
-        lambda device, rate, channels, block_size: DeviceInput(device, rate, channels, block_size, backend),
-    )
     return make_node(graph, mod.DeviceInNode.class_identity.registry_key, position=(0, 0)).node
 
 
@@ -287,11 +288,11 @@ def _subscribed(node: Any) -> None:
 
 @pytest.mark.integration
 def test_device_in_records_from_the_device_added_under_its_name(
-    graph_with_library_system, app_state, monkeypatch
+    graph_with_library_system, app_state, system
 ) -> None:
     app_state.save_device(AudioDevice("Headset", input=HEADSET))
-    backend = FakeInputBackend()
-    node = _device_in(graph_with_library_system, monkeypatch, backend)
+    backend = system.input
+    node = _device_in(graph_with_library_system)
     assert list(node.recording.__class__.device.widget_config["properties"]["options"](node.recording)) == [
         DEFAULT_DEVICE,
         "Headset",
@@ -306,10 +307,10 @@ def test_device_in_records_from_the_device_added_under_its_name(
 
 @pytest.mark.integration
 def test_device_in_refuses_a_device_not_added_here_and_badges_it(
-    graph_with_library_system, app_state, monkeypatch
+    graph_with_library_system, app_state, system
 ) -> None:
-    backend = FakeInputBackend()
-    node = _device_in(graph_with_library_system, monkeypatch, backend)
+    backend = system.input
+    node = _device_in(graph_with_library_system)
     node.recording.device = "Desk mic"  # the setting's change draws the badge
     assert [w.message for w in node.wrapper.state.warnings] == ["'Desk mic' is not added on this machine"]
     _subscribed(node)
@@ -321,12 +322,12 @@ def test_device_in_refuses_a_device_not_added_here_and_badges_it(
 
 @pytest.mark.integration
 def test_a_graph_saved_with_a_machine_name_opens_it_and_clears_the_status(
-    graph_with_library_system, app_state, monkeypatch
+    graph_with_library_system, app_state, system
 ) -> None:
     from haywire.core.graph.base import BaseGraph
     from haywire.core.graph.scheduler import SyncScheduler
 
-    saved = _device_in(graph_with_library_system, monkeypatch, FakeInputBackend())
+    saved = _device_in(graph_with_library_system)
     saved.recording.device = HEADSET  # what graphs saved before devices were added
     saved.ports["status"].set_value("Listening 2 ch at 48000 Hz, lost 3")
     data = graph_with_library_system.to_dict()
@@ -342,12 +343,7 @@ def test_a_graph_saved_with_a_machine_name_opens_it_and_clears_the_status(
     node.on_assembly()
     assert [w.message for w in wrapper.state.warnings] == [f"'{HEADSET}' is not added in Audio devices"]
 
-    backend = FakeInputBackend()
-    monkeypatch.setattr(
-        importlib.import_module("haybale_audio.nodes.device_in"),
-        "DeviceInput",
-        lambda device, rate, channels, block_size: DeviceInput(device, rate, channels, block_size, backend),
-    )
+    backend = system.input
     _subscribed(node)
     assert node.worker(_context("start")) == "started"
     assert backend.opened is not None
@@ -372,7 +368,7 @@ def test_a_graph_opened_in_the_studio_shows_its_badges_before_it_assembles(
     from haywire.core.graph.base import BaseGraph
     from haywire.core.graph.scheduler import SyncScheduler
 
-    saved = _device_in(graph_with_library_system, monkeypatch, FakeInputBackend())
+    saved = _device_in(graph_with_library_system)
     saved.recording.device = HEADSET
     data = graph_with_library_system.to_dict()
 
@@ -386,31 +382,17 @@ def test_a_graph_opened_in_the_studio_shows_its_badges_before_it_assembles(
 
 @pytest.mark.integration
 def test_device_out_plays_on_the_device_added_under_its_name(
-    graph_with_library_system, app_state, monkeypatch
+    graph_with_library_system, app_state, system
 ) -> None:
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    opened: list[Any] = []
-
-    class _Output:
-        def __init__(self, device: Any, prefill: int, latency: Any = None) -> None:
-            opened.append(device)
-            self.error = None
-            self.depth = 0
-
-        def write(self, block: Any) -> None:
-            pass
-
-        def close(self) -> None:
-            pass
-
-    monkeypatch.setattr(mod, "DeviceOutput", _Output)
-    monkeypatch.setattr(mod, "status_text", lambda out: "Playing")
-    app_state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    app_state.save_device(AudioDevice("Speakers", output=BUILT_IN, buffer_ms=120))
     node = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
     assert isinstance(node, mod.DeviceOutNode)
     node.output.device = "Speakers"
-    assert node.worker(_context("write"), audio=object()) == "next"
-    assert opened == [BUILT_IN]
+    assert node.worker(_context("write"), audio=AudioBlock.silence(2, 256, 48000)) == "next"
+    assert system.output.opened == (BUILT_IN, 48000, 2)
+    assert system.output.latency == pytest.approx(0.12), "the device's Device Buffer"
+    node.worker(_context("stop"))
     app_state.delete_device("Speakers")
     assert [w.message for w in node.wrapper.state.warnings] == ["'Speakers' is not added on this machine"]
 
@@ -420,6 +402,6 @@ def test_a_node_made_outside_an_open_graph_reads_no_devices(
     graph_with_library_system, app_state, system, monkeypatch
 ) -> None:
     """The docs command makes every node: none may start the manager's watch."""
-    _device_in(graph_with_library_system, monkeypatch, FakeInputBackend())
+    _device_in(graph_with_library_system)
     assert system.listed == 0
     assert app_state.notices_changes is False
