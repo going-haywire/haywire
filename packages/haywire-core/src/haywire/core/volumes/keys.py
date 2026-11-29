@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["PROJECT_KEY", "VOLUME_KEY_RE", "is_user_volume_key", "user_volume_key", "volume_name"]
+__all__ = [
+    "PROJECT_KEY",
+    "VOLUME_KEY_RE",
+    "is_user_volume_key",
+    "user_volume_key",
+    "volume_name",
+    "volume_owner",
+]
 
 VOLUME_KEY_RE = re.compile(r"^[a-z][a-z0-9-]*:volume:[a-z][a-z0-9_-]*$")
 _NAME_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
@@ -36,3 +43,12 @@ def is_user_volume_key(key: str) -> bool:
 def volume_name(key: str) -> str:
     """Return the name part of *key* (``models`` for ``haybale-models:volume:models``)."""
     return key.rsplit(":", 1)[-1]
+
+
+def volume_owner(key: str) -> str:
+    """Return the owner part of *key*: the library id, ``user`` or ``haywire-core``.
+
+    ``haybale-models`` for ``haybale-models:volume:models``, ``user`` for a volume a user
+    added, ``haywire-core`` for the project volume.
+    """
+    return key.split(":", 1)[0]

@@ -13,6 +13,7 @@ from nicegui import ui
 # bare specifier then fails to resolve.
 from nicegui.elements.sortable.sortable import Sortable as _Sortable  # noqa: F401
 
+from haybale_graph_editor.signals import ActiveNodeRedrawn
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import route_for
 from haybale_graph_editor.surfaces import PortInspector
@@ -85,7 +86,7 @@ def _own_description(port: object) -> str:
     icon=hui.icon.node_ports,
     default_open=True,
     order=20,
-    redraw_on=(SelectionMoved, GraphDataMutated, ActiveGraphMoved),
+    redraw_on=(SelectionMoved, GraphDataMutated, ActiveGraphMoved, ActiveNodeRedrawn),
 )
 class NodePortsPanel(BasePanel):
     """Displays the inlet, outlet, and config ports of the selected node.

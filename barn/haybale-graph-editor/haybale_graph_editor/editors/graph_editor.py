@@ -31,6 +31,7 @@ from haybale_graph_editor.access import level_mode
 from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
 from haybale_graph_editor.editors.graph_save_as import open_graph_save_as_dialog
 from haybale_graph_editor.protocols import GraphContainer, SubgraphContainer
+from haybale_graph_editor.signals import ActiveNodeRedrawn
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
 from haywire.api import MacroRegistry
@@ -73,6 +74,7 @@ if TYPE_CHECKING:
     from nicegui.element import Element
 
     from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import SelectionToolbarProvider
+    from haywire.api import NodeWrapper
     from haywire.api.workbench import BaseGraph
     from haywire.core.graph.subgraph import SubgraphDefinition
     from haywire.core.session.protocols import IAppState
@@ -1172,7 +1174,8 @@ class GraphEditor(BaseEditor):
     ) -> None:
         """Build ``view``'s canvas into a panel of ``level``'s keep-alive container.
 
-        The first canvas a level mounts reports the load's compatibility summary; later ones do not.
+        The first canvas a level mounts reports the load's compatibility summary and tells the
+        session's panels when its selected node is redrawn; later ones do neither.
         """
         if level.view_panels is None:
             return
@@ -1193,7 +1196,18 @@ class GraphEditor(BaseEditor):
                 patch_viewport_centre=lambda: self._patch_viewport_centre(level),
             )
         if manager is not None:
+            if reports:
+                manager.visual_layer.on_nodes_redrawn = lambda wrappers: self._on_nodes_redrawn(
+                    context, wrappers
+                )
             level.canvases[view] = manager
+
+    @staticmethod
+    def _on_nodes_redrawn(context: SessionContext, wrappers: list[NodeWrapper]) -> None:
+        """Publish ``ActiveNodeRedrawn`` if the session's selected node is among *wrappers*."""
+        active = context.data[EditState].active_node
+        if active is not None and any(wrapper is active for wrapper in wrappers):
+            context.session.publish(ActiveNodeRedrawn())
 
     @staticmethod
     def _patch_viewport_centre(level: _Level) -> tuple[float, float] | None:

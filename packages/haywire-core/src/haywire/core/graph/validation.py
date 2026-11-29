@@ -77,6 +77,9 @@ class ValidationManager:
         self._dirty_edges: dict[str, ChangeReason] = {}
         """edge_id -> reason for being dirty"""
 
+        self._edited_nodes: set[str] = set()
+        """Ids of the nodes marked ``NODE_VALUE_CHANGED`` since the last batch, whatever reason they hold."""
+
         # The lock guards every dirty-tracking mutation and is re-entrant, so a
         # synchronous scheduler can validate inside a mark_*_dirty call.
         self._pending_handle: ScheduleHandle | None = None
@@ -124,10 +127,14 @@ class ValidationManager:
     def mark_node_dirty(self, node_id: str, reason: ChangeReason) -> None:
         """Mark a node as needing validation and restart the debounce.
 
-        A lower-priority reason does not replace one already recorded for it.
+        A lower-priority reason does not replace one already recorded for it. A
+        ``NODE_VALUE_CHANGED`` mark still lists the node in the batch's
+        ``ValidationResult.edited_nodes`` when it is outranked.
         """
         with self._validation_lock:
             self._set_reason(node_id, reason=reason, store=self._dirty_nodes)
+            if reason is ChangeReason.NODE_VALUE_CHANGED:
+                self._edited_nodes.add(node_id)
             self._schedule_validation()
 
             logger.info(f"Marked node dirty: {node_id} (reason: {reason.value})")
@@ -364,12 +371,14 @@ class ValidationManager:
             dirty_nodes = dict(self._dirty_nodes)
             dirty_edges = dict(self._dirty_edges)
             dirty_graph = self._dirty_graph
+            edited_nodes = frozenset(self._edited_nodes)
 
             # Clear immediately so any dirty marks added during validation
             # (re-entrant via RLock) are preserved for the next batch.
             self._dirty_nodes.clear()
             self._dirty_edges.clear()
             self._dirty_graph = None
+            self._edited_nodes.clear()
 
             logger.info(
                 f"Starting validation batch: "
@@ -512,6 +521,7 @@ class ValidationManager:
                 edges=validated_edges,
                 graph=validated_graph,
                 canvas_sizes=canvas_sizes,
+                edited_nodes=edited_nodes,
                 validation_time_ms=validation_time_ms,
             )
 

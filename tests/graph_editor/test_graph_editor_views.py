@@ -708,3 +708,56 @@ class TestShowSessionSelection:
 
         assert edit.selected_nodes == {"a"}
         assert patch.selection.selected_nodes == {"a"}
+
+
+class TestActiveNodeRedrawn:
+    """The level's first canvas tells the session's panels when the selected node is redrawn."""
+
+    @staticmethod
+    def _mount_both(monkeypatch: Any, first: str) -> tuple[Any, Any, dict[str, Any]]:
+        editor, context, _ = _real_mount_editor(monkeypatch)
+        level = editor._levels[DOCUMENT_LEVEL]
+        level.view = first
+        built: dict[str, Any] = {}
+
+        def build_canvas(*_args: Any, **kwargs: Any) -> Any:
+            manager = SimpleNamespace(visual_layer=SimpleNamespace(on_nodes_redrawn=None))
+            built[kwargs["view"]] = manager
+            return manager
+
+        editor._build_canvas = build_canvas  # type: ignore[method-assign]
+        second = "patch" if first == "stage" else "stage"
+        GraphEditor._mount_view(editor, context, level, first)
+        GraphEditor._mount_view(editor, context, level, second)
+        return editor, context, built
+
+    @pytest.mark.parametrize("first", ["patch", "stage"])
+    def test_only_the_first_canvas_reports_redrawn_nodes(self, monkeypatch, first):
+        _editor_, _context, built = self._mount_both(monkeypatch, first)
+        second = "patch" if first == "stage" else "stage"
+
+        assert built[first].visual_layer.on_nodes_redrawn is not None
+        assert built[second].visual_layer.on_nodes_redrawn is None
+
+    def test_a_redraw_of_the_selected_node_publishes(self, monkeypatch):
+        from haybale_graph_editor.signals import ActiveNodeRedrawn
+
+        _editor_, context, built = self._mount_both(monkeypatch, "patch")
+        selected, other = MagicMock(), MagicMock()
+        context.data = {EditState: SimpleNamespace(active_node=selected)}
+        context.session = MagicMock()
+
+        built["patch"].visual_layer.on_nodes_redrawn([other, selected])
+
+        context.session.publish.assert_called_once_with(ActiveNodeRedrawn())
+
+    @pytest.mark.parametrize("active", ["other", "none"])
+    def test_a_redraw_of_another_node_publishes_nothing(self, monkeypatch, active):
+        _editor_, context, built = self._mount_both(monkeypatch, "patch")
+        other = MagicMock()
+        context.data = {EditState: SimpleNamespace(active_node=MagicMock() if active == "other" else None)}
+        context.session = MagicMock()
+
+        built["patch"].visual_layer.on_nodes_redrawn([other])
+
+        context.session.publish.assert_not_called()

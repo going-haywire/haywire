@@ -166,7 +166,8 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
 
         Args:
             folder_path (str): Path to the folder to scan
-            exclude_patterns (Optional[list[str]]): List of filename patterns to exclude
+            exclude_patterns (Optional[list[str]]): Substrings of a file name that leave
+                the file out; ``None`` excludes nothing
         """
         if folder_path in self._folder_to_library:
             logger.warning(
@@ -238,7 +239,8 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
 
         Args:
             folder_path (str): Path to the folder to remove
-            exclude_patterns (Optional[list[str]]): List of filename patterns to exclude
+            exclude_patterns (Optional[list[str]]): Substrings of a file name that leave
+                the file out; ``None`` excludes nothing
         """
         del self._folder_to_library[folder_path]
 

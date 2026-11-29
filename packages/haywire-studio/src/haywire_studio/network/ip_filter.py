@@ -18,6 +18,33 @@ logger = logging.getLogger(__name__)
 _IPAddress = IPv4Address | IPv6Address
 _IPNetwork = IPv4Network | IPv6Network
 
+# Headers only a proxy adds; a browser that connects directly sends none of them.
+_PROXY_HEADERS = frozenset({b"forwarded", b"x-forwarded-for", b"x-forwarded-host", b"x-real-ip"})
+
+
+def is_loopback_request(scope) -> bool:
+    """Return whether the request in ASGI *scope* came from a browser on this machine.
+
+    True only when the client address is loopback (``127.0.0.0/8``, ``::1``, or
+    either in IPv4-mapped form) and the request carries no header a proxy adds
+    (``Forwarded``, ``X-Forwarded-For``, ``X-Forwarded-Host``, ``X-Real-IP``). A
+    proxy on this machine makes every client look like loopback, and uvicorn may
+    already have replaced the client address with a forwarded one, so any sign of
+    a proxy counts as remote. A missing or unparseable client counts as remote.
+    """
+    peer = scope.get("client")
+    if peer is None:
+        return False
+    try:
+        ip = ipaddress.ip_address(peer[0])
+    except ValueError:
+        return False
+    if isinstance(ip, IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if not ip.is_loopback:
+        return False
+    return not any(name in _PROXY_HEADERS for name, _ in scope.get("headers", []))
+
 
 class IPAllowlistMiddleware:
     """Reject connections whose TCP peer is outside the allowed ranges.

@@ -143,3 +143,15 @@ def test_save_port_keeps_other_settings(tmp_path):
         "debug": {"x": 1},
         "network": {"port": {"value": 8200}},
     }
+
+
+def test_status_says_when_the_studio_s_environment_no_longer_exists(project, tmp_path, capsys):
+    assert _run(studiocmd._start, project, timeout=20.0, browser=False) == 0
+    sidecar = project / ".haywire" / "studio.json"
+    ident = json.loads(sidecar.read_text(encoding="utf-8"))
+    ident["executable"] = str(tmp_path / ".tmpX" / "bin" / "python")
+    sidecar.write_text(json.dumps(ident), encoding="utf-8")
+    capsys.readouterr()
+
+    _run(studiocmd._status, project)
+    assert f"no longer exists ({tmp_path / '.tmpX'})" in capsys.readouterr().out

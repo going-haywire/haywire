@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from haybale_graph_editor.panels._gating import is_reroute_node
+from haybale_graph_editor.signals import ActiveNodeRedrawn
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import route_for
 from haybale_graph_editor.surfaces import SettingsInspector
@@ -37,7 +38,7 @@ if TYPE_CHECKING:
     icon=hui.icon.node_properties,
     order=10,
     default_open=True,
-    redraw_on=(SelectionMoved, GraphDataMutated, ActiveGraphMoved),
+    redraw_on=(SelectionMoved, GraphDataMutated, ActiveGraphMoved, ActiveNodeRedrawn),
 )
 class NodeSettingsPanel(BasePanel):
     """Discovers and renders all user-defined settings on the selected node."""

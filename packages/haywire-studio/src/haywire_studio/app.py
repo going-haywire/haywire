@@ -23,6 +23,7 @@ from haywire.ui.console_bridge import get_stdout_tee
 from haywire.ui.extends.codemirror import register_code_intelligence_render_endpoint
 from haywire_studio.auth.gate import PRINCIPAL_SCOPE_KEY
 from haywire_studio.error_hooks import ErrorHooks
+from haywire_studio.network.ip_filter import is_loopback_request
 from haywire_studio.security.document import SecurityDocument
 
 from .code_intelligence import register_code_intelligence_endpoints
@@ -358,6 +359,7 @@ class HaywireApp:
             # on the ASGI scope; `request.scope` IS that same dict. None means
             # authentication is off, which resolves to ADMIN.
             haywire_session.context.principal = request.scope.get(PRINCIPAL_SCOPE_KEY)
+            haywire_session.context.from_loopback = is_loopback_request(request.scope)
             haywire_session.publish(PresenceChanged())
 
             # Map this client to its session so on_client_deleted can resolve

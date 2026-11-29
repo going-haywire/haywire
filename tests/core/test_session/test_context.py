@@ -62,3 +62,8 @@ def test_editor_cluster_fields_are_not_on_session_context():
         assert not hasattr(ctx, name), (
             f"SessionContext instance should not have {name!r} (moved to EditState in v1.2 C5)"
         )
+
+
+def test_a_session_nobody_marked_is_not_from_loopback():
+    ctx = SessionContext(session_id="test-123", app=cast(Any, FakeApp()))
+    assert ctx.from_loopback is False

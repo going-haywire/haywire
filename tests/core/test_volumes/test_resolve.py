@@ -4,6 +4,8 @@ import sys
 
 import pytest
 
+import haywire.api as api
+from haywire.core import volumes
 from haywire.core.di import context
 from haywire.core.volumes import (
     PROJECT_KEY,
@@ -204,3 +206,20 @@ def test_project_without_root_lists_without_location(workspace_root_restore):
     context._workspace_root = None
     (project,) = list_volumes()
     assert (project.location, project.exists) == (None, False)
+
+
+def test_list_volumes_names_each_owner(tmp_path, volume_store, workspace_root_restore):
+    context.set_workspace_root(tmp_path)
+    volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
+    volume_store.ensure("haybale-models:volume:models", label="Models", description="", location=tmp_path)
+    owners = {s.key: s.owner for s in list_volumes()}
+    assert owners == {
+        PROJECT_KEY: "haywire-core",
+        "user:volume:scans": "user",
+        "haybale-models:volume:models": "haybale-models",
+    }
+
+
+def test_list_volumes_is_in_the_author_api():
+    assert api.list_volumes is volumes.list_volumes
+    assert api.VolumeStatus is volumes.VolumeStatus

@@ -563,6 +563,32 @@ This covers `self.props` only. If a field in your own settings bag affects the
 card, subscribe yourself:
 `self.settings._subscribe_field('field', lambda v, o: self.wrapper.redraw())`.
 
+**`redraw()` rebuilds every view of the node.** `self.wrapper.redraw()` is safe
+from any thread (it takes no node lock). It rebuilds:
+
+- the card: its ports, config ports and promoted settings;
+- in each session that has the node selected, the Properties editor's Node
+  Settings and Node Ports panels.
+
+Call it when state your widgets read when they are built changes: a library's
+device list, a gate's health, a model index. Core does not watch a library's
+state; the library's own listener redraws the node. `replace_warnings()`
+redraws only when the warnings differ, so call `redraw()` as well when what the
+widgets show changed and the warnings did not.
+
+Two rules keep the panel the user is typing in intact:
+
+- a batch in which a user edited one of the node's values rebuilds the card
+  only, so typing a label keeps the field and its focus;
+- the Properties editor rebuilds once per turn of the event loop, inside the
+  layout it drew, so its scroll position stays.
+
+Never redraw every frame. Each request restarts the graph's 50 ms validation
+debounce, and requests closer than that postpone every batch of the graph until
+they stop ([#309](https://github.com/going-haywire/haywire/issues/309)). News
+that changes every frame belongs in a value the card binds to, such as a status
+port or a progress field, which updates in place.
+
 **Connecting or disconnecting an edge redraws both nodes.** `EdgeWrapper.link()`
 / `unlink()` / `detach()` mark source and sink `NODE_REDRAW_REQUESTED`. The
 reason is the widget: a port's `show_widget` mode (inlet default `NOT_LINKED`)

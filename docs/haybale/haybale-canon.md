@@ -188,8 +188,9 @@ you pass no arguments.
 
 **`register_components()`** calls `add_folder_to_registry()` once per category.
 It scans the folder, imports each `.py` file, and lets the decorators
-self-register; you never enumerate classes. The `exclude_patterns=['test_',
-'__']` kwarg skips matching files.
+self-register; you never enumerate classes. Every `.py` file but
+`__init__.py` is scanned, whatever its name; the `exclude_patterns=['test_',
+'__']` kwarg leaves out the files whose name contains one of the substrings.
 
 **`validate() -> bool`** returns `False` to abort loading. Most libraries return
 `True` unconditionally; use it for sanity checks like "the folder I need

@@ -26,13 +26,14 @@ class FolderScanMixin:
 
         Args:
             library_path: Path to the library directory to scan
-            exclude_patterns: List of filename patterns to exclude
+            exclude_patterns: Substrings of a file name that leave the file
+                out, or ``None`` to scan every file but ``__init__.py``.
 
         Returns:
             List of filepaths of discovered Python files
         """
         if exclude_patterns is None:
-            exclude_patterns = ["dev_", "_dev"]
+            exclude_patterns = []
 
         file_paths = []
         library_dir = Path(library_path)

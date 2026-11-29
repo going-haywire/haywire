@@ -273,3 +273,106 @@ def test_coordinator_is_exported_from_panel_package():
     from haywire.ui.panel import PanelRedrawCoordinator as Exported
 
     assert Exported is PanelRedrawCoordinator
+
+
+class _HeldScheduler:
+    """Holds each scheduled call until the test runs it, as a turn of the event loop would."""
+
+    def __init__(self) -> None:
+        self.calls: list[Callable[[], object]] = []
+        self.cancelled = 0
+
+    def schedule(self, delay_seconds: float, fn: Callable[[], object]) -> Any:
+        self.calls.append(fn)
+        scheduler = self
+
+        class _Handle:
+            def cancel(self) -> None:
+                scheduler.cancelled += 1
+                if fn in scheduler.calls:
+                    scheduler.calls.remove(fn)
+
+        return _Handle()
+
+    def run(self) -> None:
+        calls, self.calls = self.calls, []
+        for fn in calls:
+            fn()
+
+
+def _make_held_coordinator(registry, session, scheduler):
+    redraws: list[int] = []
+    surface = _FakeSurface()
+    coord = PanelRedrawCoordinator(
+        registry=registry,
+        session=session,
+        on_redraw=lambda: redraws.append(1),
+        surface_provider=lambda: cast(Any, [surface]),
+        scheduler=cast(Any, scheduler),
+    )
+    return coord, redraws, surface
+
+
+def test_signals_in_one_turn_redraw_once():
+    """Two signals before the scheduled redraw runs give one redraw, after both."""
+    registry = _FakeRegistry()
+    session = _FakeSession()
+    scheduler = _HeldScheduler()
+    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
+    registry._signals_by_surface = {surface: {_SigA, _SigB}}
+    coord.start()
+
+    session.fire(_SigA)
+    session.fire(_SigB)
+    assert redraws == []
+
+    scheduler.run()
+    assert redraws == [1]
+
+
+def test_a_signal_after_the_redraw_redraws_again():
+    """A signal that arrives after the coalesced redraw ran schedules another."""
+    registry = _FakeRegistry()
+    session = _FakeSession()
+    scheduler = _HeldScheduler()
+    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
+    registry._signals_by_surface = {surface: {_SigA}}
+    coord.start()
+
+    session.fire(_SigA)
+    scheduler.run()
+    session.fire(_SigA)
+    scheduler.run()
+
+    assert redraws == [1, 1]
+
+
+def test_an_inline_scheduler_redraws_at_each_signal():
+    """With no event loop the redraw runs at once, and a later signal still redraws."""
+    registry = _FakeRegistry()
+    session = _FakeSession()
+    coord, redraws, surface = _make_coordinator(registry, session)
+    registry._signals_by_surface = {surface: {_SigA}}
+    coord.start()
+
+    session.fire(_SigA)
+    session.fire(_SigA)
+
+    assert redraws == [1, 1]
+
+
+def test_cleanup_drops_a_pending_redraw():
+    """A redraw scheduled before cleanup never runs."""
+    registry = _FakeRegistry()
+    session = _FakeSession()
+    scheduler = _HeldScheduler()
+    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
+    registry._signals_by_surface = {surface: {_SigA}}
+    coord.start()
+
+    session.fire(_SigA)
+    coord.cleanup()
+    scheduler.run()
+
+    assert redraws == []
+    assert scheduler.cancelled == 1

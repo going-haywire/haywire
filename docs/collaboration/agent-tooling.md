@@ -132,7 +132,7 @@ haywire-repo/
 16. **② Script** · The neutral part of *created*: starts the branch, links core beside a library worktree, `uv sync`, a studio port, the done marker. Run by T3 on worktree creation, by herdr's lead, or by hand.
 17. **② Script** · The neutral part of *merged*: frees the worktree and deletes the branch, only once its PR merged. Run by T3 when a thread settles, or by the task itself.
 18. **② Script** · The task view: worktrees, their PRs and, where a slot can tell, their sessions.
-19. **② Script** · Starts, stops or reports the folder's studio by one rule: the umbrella's `haywire-studio` (the full studio, every library) when it is on the `PATH`, else the checkout's own environment; says which. Run by agents, by T3's *Haywire studio*, by hand, in core and through core in a library.
+19. **② Script** · Starts, stops or reports the folder's studio by one rule: the umbrella's `haywire-studio` (the full studio, every library) when it is on the `PATH`, else the checkout's own environment; says which, and after `start` fails when the studio's recorded interpreter no longer exists. Run by agents, by T3's *Haywire studio*, by hand, in core and through core in a library.
 20. **③ Hook** · T3's slot: where the agent runs, its how-to, and what the T3 setup still lacks; waits for the worktree setup.
 21. **③ Script** · T3's slot: checks your T3 settings against `t3.json` and adds what is missing.
 22. **③ Hook** · herdr's slot: the agent's address and how to reach the others.

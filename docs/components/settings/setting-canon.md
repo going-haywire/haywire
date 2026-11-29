@@ -207,6 +207,16 @@ Every reader of `options` (the widget, Farmhand's `inspect_node`) resolves it th
 `haywire.core.types.utils.resolve_options`, so they all see the same list. On a refresh the
 current value stays listed even when the callable no longer returns it.
 
+**Choices that follow a library's state.** A menu reads its choices, and the label of
+its current value, when it is built. A callable without `refresh` is read again when
+the dropdown opens. When the state the choices come from changes (a device plugged in,
+a gate's health, a model downloaded), the library calls the node's `redraw()`, from any
+thread. That rebuilds the field wherever it is drawn: on the card, as a promoted setting
+included, and in the Node Settings panel of every session that has the node selected. A
+redraw in the same batch as a user's edit of the node rebuilds the card only, so the
+field being typed in keeps its focus. See the node canon, *`redraw()` rebuilds every view
+of the node*.
+
 > **`CHOICES` stores a string.** It is a `STRING` subtype, so whatever a field
 > holds is serialized as text — which is what makes it the right home for an
 > enum-backed setting, and the reason those enums are declared as `StrEnum`

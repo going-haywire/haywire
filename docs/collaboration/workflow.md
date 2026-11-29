@@ -378,7 +378,12 @@ only the main folder, so search with grep there.
   With the [umbrella](https://github.com/going-haywire/umbrella#readme)'s `haywire-studio`
   on the `PATH` it is the full studio, every library of every repository, with the
   worktree's own packages in place of the umbrella's copies (ADR 0081), wherever the
-  worktree is. Without it, the studio runs from the worktree's own environment (core, or
+  worktree is. It runs from an environment of the worktree's own, `.haywire/studio-env`,
+  synced from the umbrella's lock on each start and removed with the worktree. After
+  `start` the script checks that the interpreter the studio recorded (`executable` in
+  `.haywire/studio.json`) still exists, and fails naming the folder when it does not: such
+  a studio looks healthy, but whatever later runs its interpreter (the marketplace
+  installer, an agent's bridge) fails; `haywire studio status` says the same. Without it, the studio runs from the worktree's own environment (core, or
   core and this library); the script says which. Never `uv run haywire studio start` in a
   checkout of an org repository: it runs without the other repositories' libraries, and
   every graph that uses them fills the error ledger. Each folder keeps a port of its own

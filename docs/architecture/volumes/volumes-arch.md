@@ -97,7 +97,7 @@ A symlink loop or an OS error while resolving raises `VolumeError`. A backslash 
 
 ## Status
 
-`list_volumes()` returns a `VolumeStatus` per volume: `key`, `label`, `description`, `location` (`None` when there is none), `exists` (whether the folder is there), `editable` (`False` only for the project volume) and `suggested` (the location a library volume resets to, `None` when there is none). The project volume comes first, the rest sorted by label.
+`list_volumes()` returns a `VolumeStatus` per volume: `key`, `label`, `description`, `location` (`None` when there is none), `exists` (whether the folder is there), `editable` (`False` only for the project volume), `suggested` (the location a library volume resets to, `None` when there is none) and `owner` (the key's first part, `volume_owner(key)`: the library id, `user` for a user volume, `haywire-core` for the project volume). The project volume comes first, the rest sorted by label. Both names are in the Author API (`haywire.api`), so a library can offer a volume picker of its own; it is read-only, and the location is the one `volume_location` already gives.
 
 ## Picking a path
 
