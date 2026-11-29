@@ -144,12 +144,19 @@ def test_unadded_lists_the_names_nodes_use_that_are_no_device(state) -> None:
 
 
 class _Wrapper:
+    """A node's wrapper: its warnings, and how often the node was redrawn for other reasons."""
+
     def __init__(self) -> None:
         self.warnings: list[NodeWarning] = []
+        self.redraws = 0
 
     def replace_warnings(self, kind: str, warnings: Any) -> bool:
-        self.warnings = [w for w in self.warnings if w.kind != kind] + list(warnings)
-        return True
+        new = [w for w in self.warnings if w.kind != kind] + list(warnings)
+        changed, self.warnings = new != self.warnings, new
+        return changed
+
+    def redraw(self) -> None:
+        self.redraws += 1
 
 
 def _badged(state: AudioDevicesState, device: str, kind: Any = "input") -> tuple[AudioDeviceBadge, _Wrapper]:
@@ -186,6 +193,21 @@ def test_the_badge_of_a_machine_name_says_to_add_it_until_it_is_added(state) -> 
     badge.stop()
     state.delete_device(HEADSET)
     assert state.unadded() == {}, "a stopped badge is no user"
+
+
+def test_the_node_is_redrawn_when_its_menu_changes_but_its_badge_does_not(state) -> None:
+    """The Device menu of every view of the node (card, promoted setting, panel) reads it again."""
+    state.save_device(AudioDevice("Headset", input=HEADSET))
+    badge, wrapper = _badged(state, "Headset")
+    state.refresh()
+    assert wrapper.redraws == 0, "nothing the node shows changed"
+    state.save_device(AudioDevice("Desk", input=BUILT_IN))
+    assert wrapper.warnings == []
+    assert wrapper.redraws == 1, "a device added: the menu offers it"
+    state.delete_device("Headset")
+    assert [w.message for w in wrapper.warnings] == ["'Headset' is not added on this machine"]
+    assert wrapper.redraws == 1, "the badge changed, which redraws the node already"
+    badge.stop()
 
 
 def test_system_default_without_a_device_is_badged(state, system) -> None:

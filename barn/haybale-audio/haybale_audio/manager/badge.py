@@ -4,7 +4,8 @@ One ``NodeWarning`` with the health reason of the node's device while it does no
 date while the node exists: when its Device setting changes, when its graph assembles or starts,
 and on every health change (a device unplugged, plugged back in or added). Health is the manager's
 (``AudioDevicesState.health``), so the badge and the Audio Devices editor never disagree; the
-node's status keeps its own numbers.
+node's status keeps its own numbers. A change that leaves the badge but changes the Device menu
+redraws the node, so its card and the panels showing it draw the menu again.
 """
 
 from __future__ import annotations
@@ -52,6 +53,8 @@ class AudioDeviceBadge:
         self._device = device
         self._get_state = state or audio_devices_state
         self._unwatch: Callable[[], None] | None = None
+        self._menu: dict[str, str] | None = None
+        """The Device menu the node's views were last drawn with; ``None`` before the first badge."""
 
     def start(self) -> None:
         """Follow the device's health from now on, and draw the first badge on the event loop.
@@ -79,7 +82,11 @@ class AudioDeviceBadge:
             state.note_use(self, None, self._kind)
 
     def refresh(self) -> None:
-        """Set the node's device badge from its device's health now; does nothing without a wrapper."""
+        """Set the node's device badge from its device's health now; does nothing without a wrapper.
+
+        Redraws the node when its badge stays but its Device menu reads differently (a device
+        added, or one that now delivers other channels), so its views never show an older menu.
+        """
         wrapper = getattr(self._node, "wrapper", None)
         state = self._get_state()
         if wrapper is None or state is None:
@@ -88,12 +95,17 @@ class AudioDeviceBadge:
             name = self._device()
             state.note_use(self, name, self._kind)
             health = state.health(name, self._kind)
+            menu = state.menu(self._kind, name)
         except Exception:
             # Best effort: a node half torn down, or the device list mid-write: try again next change.
             logger.debug("audio device badge refresh failed", exc_info=True)
             return
         warnings = [] if health.healthy else [NodeWarning(health.reason, None, kind=DEVICE_WARNING)]
-        wrapper.replace_warnings(DEVICE_WARNING, warnings)
+        drawn, self._menu = self._menu, menu
+        if not wrapper.replace_warnings(DEVICE_WARNING, warnings) and drawn is not None and drawn != menu:
+            # The warnings stayed, but what the Device and Channels menus show did not: the node's
+            # card and the panels showing it read the devices again when they are rebuilt.
+            wrapper.redraw()
 
 
 def audio_devices_state() -> AudioDevicesState | None:
