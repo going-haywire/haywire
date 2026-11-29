@@ -1,4 +1,4 @@
-# haybale-testing — component index (v0.6.7)
+# haybale-testing — component index (v0.6.8)
 
 ## node
 - `haybale-testing:node:AddFloatProbeNode` — Add Float Probe — Test arithmetic node — adds two float values  _tags: test, math, add, float, arithmetic_
