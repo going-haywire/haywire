@@ -771,8 +771,8 @@ rail icon with `--hw-slot-bar-bg-active`. An editor toolbar never lights.
   actions inside the `with` block; with no `title` it holds only the icon and
   dirty dot asked for, and the caller fills the rest (Component Source draws
   its path there).
-- An ACTION or CONTEXT editor with no header (Properties, Shortcuts, Component
-  Docs) shows the active slot through its rail icon alone.
+- An ACTION or CONTEXT editor with no header (Properties, Shortcuts) shows the
+  active slot through its rail icon alone.
 - `panel_header` stays the header of a panel *inside* an editor.
 
 **Rule:** a Save icon in a slot header or editor toolbar shows only while its
@@ -1748,8 +1748,15 @@ bars (ActivityBar / ContextBar), not the ACTION/CONTEXT slot content areas.
 | `hw-heading`, `hw-section-label`, `hw-subject`, `hw-hint` | Label roles (§3.6)  |
 | `hw-indented`, `hw-box` | Indentation column and bordered group (§4.6)     |
 | `compact-fields`    | Dense field rendering mode                           |
+| `hw-doc`            | Rendered Markdown documentation (rule below)         |
 | `sf-label`          | Settings field label (responsive layout)             |
 | `sf-widget`         | Settings field widget (responsive layout)            |
+
+**Rule: `hw-doc`** goes on every `ui.markdown` that shows documentation in an
+editor (Component Detail's page). It keeps headings near body size and gives code
+blocks a bordered surface that scrolls sideways in a narrow slot. Docstrings mark
+code with fenced blocks (```` ```python ````) and inline backticks; `hw-doc` is
+what makes them read as code.
 
 **Rule: `hw-cm-isolate`** must be applied to the direct wrapper `div` around
 any CodeMirror editor instance. Without it, Quasar and Haywire global CSS rules

@@ -57,16 +57,18 @@ _TIER_RELOAD_DELAY_S = 1.5
 
 
 def _pygments_doc_css() -> str:
-    """Pygments token CSS for code blocks inside the .hw-cm-doc panel.
+    """Pygments token CSS for code blocks inside the .hw-cm-doc panel and .hw-doc Markdown.
 
     markdown2's fenced-code-blocks extra emits `.codehilite` wrappers with
-    pygments token classes. These tooltips are raw-DOM (not ui.markdown), so
-    NiceGUI's per-element codehilite CSS never applies — generate it here.
+    pygments token classes. The hover tooltips are raw-DOM (not ui.markdown), so
+    NiceGUI's per-element codehilite CSS never applies there — generate it here,
+    and for .hw-doc too, so both draw code alike.
     """
     try:
         from pygments.formatters import HtmlFormatter
 
-        return HtmlFormatter(nobackground=True).get_style_defs(".hw-cm-doc .codehilite")
+        selectors = [".hw-cm-doc .codehilite", ".hw-doc .codehilite"]
+        return HtmlFormatter(nobackground=True).get_style_defs(selectors)
     except Exception:  # pragma: no cover - pygments always present via markdown2
         return ""
 
@@ -652,6 +654,34 @@ STATIC_CSS = (
     " }"
     # The doc panel's own padding replaces the tooltip wrapper's.
     " .cm-tooltip.cm-completionInfo { padding: 0; }"
+    # ── hw-doc: rendered Markdown documentation in an editor ──
+    # Opt-in via .classes("... hw-doc") on a ui.markdown. Headings stay near
+    # body size so they read as section titles in a narrow slot; code blocks
+    # get a bordered surface and scroll sideways instead of running past the
+    # slot's edge; inline code gets the same surface.
+    " .hw-doc { color: var(--hw-text-body); line-height: 1.5; }"
+    " .hw-doc > :first-child { margin-top: 0; }"
+    " .hw-doc p, .hw-doc ul, .hw-doc ol { margin: 0.5em 0; }"
+    " .hw-doc h1, .hw-doc h2, .hw-doc h3, .hw-doc h4 {"
+    "   margin: 1em 0 0.4em; font-size: 14px; font-weight: 600; line-height: 1.3;"
+    "   color: var(--hw-text-body);"
+    " }"
+    " .hw-doc code { font-family: var(--hw-font-mono, monospace); font-size: 12px; }"
+    " .hw-doc pre {"
+    "   margin: 0.5em 0;"
+    "   padding: 8px 10px;"
+    "   background: var(--hw-bg-input);"
+    "   border: 1px solid var(--hw-border);"
+    "   border-radius: 4px;"
+    "   overflow-x: auto;"
+    "   white-space: pre;"
+    " }"
+    " .hw-doc .codehilite { background: transparent; }"
+    " .hw-doc :not(pre) > code {"
+    "   padding: 1px 4px;"
+    "   background: var(--hw-bg-input);"
+    "   border-radius: 3px;"
+    " }"
 ) + ACTIVE_SLOT_CSS
 STATIC_CSS += PATH_FIT_CSS
 

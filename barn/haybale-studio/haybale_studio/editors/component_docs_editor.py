@@ -101,11 +101,14 @@ class ComponentDocsEditor(BaseEditor):
         registry_key = context.active_component
         with self._container:
             if not registry_key:
-                hui.empty_state(
-                    "Click a node or widget",
-                    icon=hui.icon.library_docs,
-                    hint="to view its documentation",
-                )
+                with ui.column().classes("w-full h-full gap-0"):
+                    with hui.slot_header("Component Detail", icon=hui.icon.library_component):
+                        pass
+                    hui.empty_state(
+                        "Click a node or widget",
+                        icon=hui.icon.library_docs,
+                        hint="to view its documentation",
+                    )
                 return
 
             app = context.app
@@ -132,75 +135,81 @@ class ComponentDocsEditor(BaseEditor):
             # Resolve docs file via library service
             doc_file = app.library_service.get_component_doc_path(registry_key)
 
-            with ui.column().classes("w-full p-4 gap-0").style("height: 100%; overflow-y: auto;"):
-                # ── Header bar ─────────────────────────────────────────────
-                with ui.row().classes("w-full items-center justify-between mb-3"):
-                    with ui.row().classes("items-center gap-2"):
-                        ui.icon(icon).classes("text-xl hw-use-props-color").props("color=purple")
-                        hui.section_label(comp_singular)
+            with ui.column().classes("w-full h-full gap-0"):
+                with hui.slot_header(label, icon=icon):
                     hui.icon_action("close", tooltip="Close", on_click=lambda ctx=context: self._close(ctx))
 
-                # ── Label + description ────────────────────────────────────
-                with ui.column().classes("w-full gap-0.5 mb-2"):
-                    ui.label(label).classes("text-base font-bold")
+                with (
+                    ui.column()
+                    .classes("w-full p-4 gap-0")
+                    .style("flex: 1; min-height: 0; overflow-y: auto;")
+                ):
                     if description:
-                        hui.hint(description)
+                        hui.hint(description).classes("mb-2")
 
-                # ── Deprecation banner ────────────────────────────────────
-                if deprecation_warning:
-                    with (
-                        ui.row()
-                        .classes("items-start gap-2 mb-2 p-2 rounded")
-                        .style("background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.4);")
+                    # ── Deprecation banner ────────────────────────────────────
+                    if deprecation_warning:
+                        with (
+                            ui.row()
+                            .classes("items-start gap-2 mb-2 p-2 rounded")
+                            .style(
+                                "background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.4);"
+                            )
+                        ):
+                            ui.icon("warning").classes("text-amber-500 text-base mt-0.5")
+                            with ui.column().classes("gap-0"):
+                                ui.label("Deprecated").classes("text-xs font-bold text-amber-500")
+                                ui.label(deprecation_warning).classes(
+                                    "text-xs hw-text-body whitespace-normal"
+                                )
+
+                    # ── Tags ──────────────────────────────────────────────────
+                    if tags:
+                        with ui.row().classes("gap-1 flex-wrap mb-2"):
+                            for tag in tags:
+                                hui.tag(str(tag), color="purple")
+
+                    # ── Documentation ─────────────────────────────────────────
+                    with hui.expansion_section(
+                        "Documentation",
+                        icon=hui.icon.library_docs,
+                        default_open=True,
+                        state=self._expansion,
+                        panel_key="documentation",
                     ):
-                        ui.icon("warning").classes("text-amber-500 text-base mt-0.5")
-                        with ui.column().classes("gap-0"):
-                            ui.label("Deprecated").classes("text-xs font-bold text-amber-500")
-                            ui.label(deprecation_warning).classes("text-xs hw-text-body whitespace-normal")
+                        with ui.column().classes("w-full gap-0 py-2"):
+                            if doc_file and doc_file.exists():
+                                page = _without_title(
+                                    doc_file.read_text(encoding="utf-8"), label, description
+                                )
+                                ui.markdown(page).classes("w-full text-sm hw-doc")
+                            elif docstring := own_docstring(cls):
+                                ui.markdown(docstring).classes("w-full text-sm hw-doc")
+                            else:
+                                ui.label("No documentation available.").classes(
+                                    "hw-text-muted text-sm italic"
+                                )
 
-                # ── Tags ──────────────────────────────────────────────────
-                if tags:
-                    with ui.row().classes("gap-1 flex-wrap mb-2"):
-                        for tag in tags:
-                            hui.tag(str(tag), color="purple")
-
-                # ── Documentation ─────────────────────────────────────────
-                with hui.expansion_section(
-                    "Documentation",
-                    icon=hui.icon.library_docs,
-                    default_open=True,
-                    state=self._expansion,
-                    panel_key="documentation",
-                ):
-                    with ui.column().classes("w-full gap-0 py-2"):
-                        if doc_file and doc_file.exists():
-                            page = _without_title(doc_file.read_text(encoding="utf-8"), label, description)
-                            ui.markdown(page).classes("w-full text-sm")
-                        elif docstring := own_docstring(cls):
-                            ui.markdown(docstring).classes("w-full text-sm")
-                        else:
-                            ui.label("No documentation available.").classes("hw-text-muted text-sm italic")
-
-                # ── Identifiers ───────────────────────────────────────────
-                with hui.expansion_section(
-                    "Identifiers",
-                    icon=hui.icon.library_component,
-                    default_open=False,
-                    state=self._expansion,
-                    panel_key="identifiers",
-                ):
-                    with ui.column().classes("w-full gap-0 py-2"):
-                        hui.info_row("Key", registry_key)
-                        hui.info_row("Class", actual_name)
-                        if module_path:
-                            short = (module_path[:48] + "…") if len(module_path) > 50 else module_path
-                            hui.info_row("Module", short, copy_value=module_path)
-                        if source_file:
-                            short = ("…" + source_file[-48:]) if len(source_file) > 50 else source_file
-                            hui.info_row("File", short, copy_value=source_file)
-                        if comp_type in ("nodes", "macros") and menu:
-                            hui.info_row("Menu", menu)
-                        self._render_usage(comp_type, module_path, actual_name)
+                    # ── Identifiers ───────────────────────────────────────────
+                    with hui.expansion_section(
+                        "Identifiers",
+                        icon=hui.icon.library_component,
+                        default_open=False,
+                        state=self._expansion,
+                        panel_key="identifiers",
+                    ):
+                        with ui.column().classes("w-full gap-0 py-2"):
+                            hui.info_row("Key", registry_key)
+                            hui.info_row("Class", actual_name)
+                            if module_path:
+                                short = (module_path[:48] + "…") if len(module_path) > 50 else module_path
+                                hui.info_row("Module", short, copy_value=module_path)
+                            if source_file:
+                                short = ("…" + source_file[-48:]) if len(source_file) > 50 else source_file
+                                hui.info_row("File", short, copy_value=source_file)
+                            if comp_type in ("nodes", "macros") and menu:
+                                hui.info_row("Menu", menu)
+                            self._render_usage(comp_type, module_path, actual_name)
 
     @staticmethod
     def _render_usage(comp_type: str, module_path: str | None, actual_name: str) -> None:
