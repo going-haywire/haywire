@@ -279,16 +279,13 @@ class DeviceOutput:
         return np.ascontiguousarray(data.T)
 
     def close(self) -> None:
-        """Give the Line back; the next ``write`` takes it again.
-
-        The Line takes this user's next chunk as it leaves, to fade it out, so the queue goes last.
-        """
+        """Give the Line back; the next ``write`` takes it again."""
         line, self._line = self._line, None
+        self._buffer = None
         self._retry.reset()
         self.waiting = None
         if line is not None:
             line.remove_user(self)
-        self._buffer = None
 
     def _attach(self, block: AudioBlock) -> bool:
         """Take the Line; return whether this user plays on it now.
