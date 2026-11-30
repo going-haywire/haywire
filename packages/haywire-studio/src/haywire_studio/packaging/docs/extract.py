@@ -7,7 +7,7 @@ from typing import Any
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.library.haybale_toml import read_haybale
-from haywire.core.library.kinds import kind_registry_map
+from haywire.core.library.kinds import kind_registry_map, own_docstring
 from haywire.core.node.base import BaseNode
 from haywire.core.node.inspector import NodeInstanceInspector
 from haywire_studio.packaging.docs.model import ComponentRecord, LibraryDoc
@@ -67,24 +67,6 @@ def _extra_for_kind(kind: str, cls: Any, identity: Any) -> dict[str, Any]:
     return {}
 
 
-def _own_docstring(cls: Any) -> str:
-    """The class's OWN docstring, never one inherited via MRO.
-
-    ``inspect.getdoc`` walks the MRO and returns an ancestor's docstring if
-    the class itself has none — which would fabricate documentation for a
-    subclass that never wrote its own. Reading ``cls.__dict__["__doc__"]``
-    only ever sees what was written on the exact class passed in.
-
-    Returns ``""`` for a document element, whose prose is its identity's
-    description: it is an instance, so its ``__dict__`` holds no docstring
-    and its class's would describe the element type rather than the component.
-    """
-    if not isinstance(cls, type):
-        return ""
-    own_doc = cls.__dict__.get("__doc__")
-    return inspect.cleandoc(own_doc) if own_doc else ""
-
-
 def _node_bases(cls: Any, library_folder: Path) -> list[str]:
     """Names of the public, unregistered node classes under *library_folder* that *cls* inherits from."""
     names: list[str] = []
@@ -115,7 +97,7 @@ def _record_from_class(kind: str, key: str, cls: Any) -> ComponentRecord:
         hidden=bool(getattr(identity, "hidden", False)),
         search_tags=list(getattr(identity, "search_tags", []) or []),
         menu=getattr(identity, "menu", "") or "",
-        docstring=_own_docstring(cls),
+        docstring=own_docstring(cls),
         instructions=getattr(identity, "instructions", "") or "",
         ports=[],
         settings=[],
@@ -134,9 +116,9 @@ def _node_record(
     the class level they don't exist yet), so nodes get a different path from
     the other kinds: a headless build via ``create_node_wrapper``, then
     ``NodeInstanceInspector`` over the resulting ``BaseNode``. A node that
-    cannot instantiate headlessly still gets a thin doc from its class alone —
-    the coverage report (not built in this task) is meant to flag the empty
-    port list, never a fabricated one.
+    cannot instantiate headlessly still gets a thin doc from its class alone,
+    and its record carries the error for the coverage report; a port list is
+    never fabricated.
 
     A macro takes this path too: it is documented by its interface, which is
     the pins its placement mirrors from the template's boundary nodes, and
@@ -148,6 +130,7 @@ def _node_record(
             node bases defined there (see ``ComponentRecord.node_bases``).
     """
     base = _record_from_class(kind, key, cls)
+    build_error = ""
     try:
         wrapper = graph.create_node_wrapper(key, position=(0, 0))
         if wrapper is None:
@@ -155,8 +138,10 @@ def _node_record(
         inspector = NodeInstanceInspector(wrapper.node)
         ports = inspector.ports()
         settings = inspector.settings()
-    except Exception:
+    except Exception as exc:
+        # The page still gets written from the class alone; the coverage report names the error.
         ports, settings = [], []
+        build_error = f"{type(exc).__name__}: {exc}"
     return ComponentRecord(
         registry_key=base.registry_key,
         kind=kind,
@@ -174,6 +159,7 @@ def _node_record(
         extra={},
         template=base.template,
         class_name=base.class_name,
+        build_error=build_error,
         node_bases=_node_bases(cls, library_folder)
         if library_folder is not None and isinstance(cls, type)
         else [],

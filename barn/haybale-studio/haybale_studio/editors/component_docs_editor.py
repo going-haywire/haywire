@@ -6,7 +6,6 @@ Displays identifiers with copy buttons, usage snippets, and a Docs tab (markdown
 
 from __future__ import annotations
 
-import inspect
 from typing import TYPE_CHECKING
 
 from nicegui import ui
@@ -23,6 +22,7 @@ from haywire.api.workbench import (
     redraw_on,
     reveal_on,
 )
+from haywire.core.library.kinds import own_docstring
 from haywire.core.library.utils import split_reg_key
 
 if TYPE_CHECKING:
@@ -226,13 +226,9 @@ class ComponentDocsEditor(BaseEditor):
                     with ui.tab_panel(t_docs).style("height: 100%; overflow-y: auto; padding: 0;"):
                         with ui.column().classes("w-full gap-0 p-4"):
                             if doc_file and doc_file.exists():
-                                doc_text = doc_file.read_text()
-                                lines = doc_text.split("\n")
-                                if lines and lines[0].startswith("<!--"):
-                                    doc_text = "\n".join(lines[2:])
-                                ui.markdown(doc_text).classes("w-full text-sm")
+                                ui.markdown(doc_file.read_text(encoding="utf-8")).classes("w-full text-sm")
                             else:
-                                docstring = inspect.getdoc(cls) if is_class else None
+                                docstring = own_docstring(cls)
                                 if docstring:
                                     ui.markdown(docstring).classes("w-full text-sm")
                                 else:
