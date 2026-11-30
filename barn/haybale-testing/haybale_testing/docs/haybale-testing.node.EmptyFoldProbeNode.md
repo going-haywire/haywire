@@ -14,5 +14,4 @@ Test-only.
 
 ## Reference
 
-- Key: `haybale-testing:node:EmptyFoldProbeNode` · kind: node · class: `EmptyFoldProbeNode`
 - Ports: `out` (`haywire-core:type:STRING`), `nothing` (`haywire-core:type:FOLD`)

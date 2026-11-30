@@ -20,6 +20,5 @@ Lists the model catalog (every entry with each variant's size and status: local,
 
 ## Reference
 
-- Key: `haybale-models:farmhand:list` · kind: farmhand · class: `ModelsListTool`
 - input_schema: `{'type': 'object', 'properties': {'detail': {'type': 'boolean', 'default': False}}, 'required': []}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

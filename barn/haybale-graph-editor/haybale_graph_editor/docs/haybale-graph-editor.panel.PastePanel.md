@@ -11,6 +11,5 @@ predicate to gate on.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:PastePanel` · kind: panel · class: `PastePanel`
 - surface: `graph-toolbar`
 - order: `10`

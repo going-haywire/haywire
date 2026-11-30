@@ -23,5 +23,4 @@ Test-only.
 
 ## Reference
 
-- Key: `haybale-testing:node:FoldProbeNode` · kind: node · class: `FoldProbeNode`
 - Ports: `out` (`haywire-core:type:STRING`), `solver` (`haywire-core:type:FOLD`), `substeps` (`haywire-core:type:FLOAT`), `inputs` (`haywire-core:type:FOLD`), `a` (`haywire-core:type:FLOAT`), `b` (`haywire-core:type:FLOAT`), `advanced` (`haywire-core:type:FOLD`), `epsilon` (`haywire-core:type:FLOAT`)

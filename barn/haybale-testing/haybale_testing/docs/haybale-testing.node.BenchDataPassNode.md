@@ -14,5 +14,4 @@ One FLOAT inlet `x`, one FLOAT outlet `y = x + 1`.
 
 ## Reference
 
-- Key: `haybale-testing:node:BenchDataPassNode` · kind: node · class: `BenchDataPassNode`
 - Ports: `x` (`haywire-core:type:FLOAT`), `y` (`haywire-core:type:FLOAT`)

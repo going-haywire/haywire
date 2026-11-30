@@ -14,5 +14,4 @@ Single EXEC inlet/outlet pass-through. Worker only advances.
 
 ## Reference
 
-- Key: `haybale-testing:node:BenchExecNode` · kind: node · class: `BenchExecNode`
 - Ports: `exec_in` (`haywire-core:type:EXEC`), `exec_out` (`haywire-core:type:EXEC`)

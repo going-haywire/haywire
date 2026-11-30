@@ -36,7 +36,3 @@ has to distinguish for no benefit.
 Stateless by design: it answers the same way every time rather than
 remembering the last value, which would die on every panel redraw and make
 the same gesture give different answers.
-
-## Reference
-
-- Key: `haywire-core:widget:OptionalWidget` · kind: widget · class: `OptionalWidget`

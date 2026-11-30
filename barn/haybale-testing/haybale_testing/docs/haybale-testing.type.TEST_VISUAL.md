@@ -6,7 +6,6 @@ Test-only type on `TestVisualWire`, with `STRING`'s text widget.
 
 ## Reference
 
-- Key: `haybale-testing:type:TEST_VISUAL` · kind: type · class: `TEST_VISUAL`
 - wire_type: `haybale-testing:wire:TestVisualWire`
 - default: `{'value': ''}`
 - widget_key: `haywire-core:widget:TextWidget`

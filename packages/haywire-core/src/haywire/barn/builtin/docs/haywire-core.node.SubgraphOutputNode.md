@@ -18,5 +18,4 @@ more — so a Subgraph can gain an output at any time.
 
 ## Reference
 
-- Key: `haywire-core:node:SubgraphOutputNode` · kind: node · class: `SubgraphOutputNode`
 - Ports: `slot_0` (`haywire-core:type:ADD`)

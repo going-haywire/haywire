@@ -16,6 +16,5 @@ The port stays here: it is a local convenience, not a security control.
 
 ## Reference
 
-- Key: `haybale-studio:panel:SecurityPanel` · kind: panel · class: `SecurityPanel`
 - surface: `app`
 - order: `40`

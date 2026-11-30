@@ -18,5 +18,4 @@ Triggered when execution is switching control flow based on condition.
 
 ## Reference
 
-- Key: `haybale-testing:node:PerformanceProbeNode` · kind: node · class: `PerformanceProbeNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `port_count` (`haywire-core:type:INT`), `trigger` (`haywire-core:type:EXEC`)

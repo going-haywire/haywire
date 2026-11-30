@@ -8,6 +8,5 @@ Remove nodes and/or edges from an open graph by id, in one call — pass nodes=[
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:remove_elements` · kind: farmhand · class: `GraphEditorRemoveElementsTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'nodes': {'type': 'array', 'items': {'type': 'string'}, 'default': []}, 'edges': {'type': 'array', 'items': {'type': 'string'}, 'default': []}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

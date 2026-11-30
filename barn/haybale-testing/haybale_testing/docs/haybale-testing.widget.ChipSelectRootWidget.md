@@ -8,5 +8,4 @@ A test fixture: it takes input only in edit mode and does not write to its port.
 
 ## Reference
 
-- Key: `haybale-testing:widget:ChipSelectRootWidget` · kind: widget · class: `ChipSelectRootWidget`
 - min_width: `160`

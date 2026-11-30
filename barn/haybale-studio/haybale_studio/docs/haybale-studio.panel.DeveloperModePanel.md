@@ -29,6 +29,5 @@ collapse row in haybale-graph-editor.
 
 ## Reference
 
-- Key: `haybale-studio:panel:DeveloperModePanel` · kind: panel · class: `DeveloperModePanel`
 - surface: `account`
 - order: `50`

@@ -6,7 +6,6 @@ Tiny text/code editor with optional Markdown preview.
 
 ## Reference
 
-- Key: `haybale-studio:editor:CodeEditor` · kind: editor · class: `CodeEditor`
 - default_slot: `edit`
 - opens: `OpenBehavior.ON_PAYLOAD`
 - order: `20`

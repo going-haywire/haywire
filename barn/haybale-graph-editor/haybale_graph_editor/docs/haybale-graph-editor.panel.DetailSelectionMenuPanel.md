@@ -9,7 +9,6 @@ A hosting panel: it draws only the row and the flyout, and pipes the
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:DetailSelectionMenuPanel` · kind: panel · class: `DetailSelectionMenuPanel`
 - surface: `selection`
 - hosts: `['selection-detail']`
 - order: `410`

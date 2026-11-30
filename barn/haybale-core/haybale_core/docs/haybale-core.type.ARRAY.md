@@ -27,6 +27,5 @@ Hooks: Uses default implementations from IType
 
 ## Reference
 
-- Key: `haybale-core:type:ARRAY` · kind: type · class: `ARRAY`
 - default: `{'value': []}`
 - color: `#d8e91e`

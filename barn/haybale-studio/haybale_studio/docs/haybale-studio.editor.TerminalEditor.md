@@ -12,7 +12,6 @@ layout.
 
 ## Reference
 
-- Key: `haybale-studio:editor:TerminalEditor` · kind: editor · class: `LogEditor`
 - default_slot: `info`
 - opens: `OpenBehavior.REQUIRED`
 - order: `100`

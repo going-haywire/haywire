@@ -44,5 +44,4 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:CollectClipNode` · kind: node · class: `CollectClipNode`
 - Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `max_seconds` (`haywire-core:type:FLOAT`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `done` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `seconds` (`haywire-core:type:FLOAT`)

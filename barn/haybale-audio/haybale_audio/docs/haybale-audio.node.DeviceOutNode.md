@@ -62,6 +62,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:DeviceOutNode` · kind: node · class: `DeviceOutNode`
 - Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `depth` (`haywire-core:type:INT`)
 - Settings: `output.device`, `output.buffer_ms`, `output.prefill`

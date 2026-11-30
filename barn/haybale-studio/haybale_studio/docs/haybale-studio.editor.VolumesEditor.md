@@ -14,7 +14,6 @@ created yet) is marked *missing*; it is still a valid location.
 
 ## Reference
 
-- Key: `haybale-studio:editor:VolumesEditor` · kind: editor · class: `VolumesEditor`
 - default_slot: `action`
 - opens: `OpenBehavior.REQUIRED`
 - order: `100`

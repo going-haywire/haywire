@@ -10,6 +10,5 @@ selection's primary. Display-only; calls no action verb.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:NodeErrorsSelectionMenuPanel` · kind: panel · class: `NodeErrorsSelectionMenuPanel`
 - surface: `selection`
 - order: `0`

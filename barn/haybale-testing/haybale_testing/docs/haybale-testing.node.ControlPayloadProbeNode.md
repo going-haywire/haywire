@@ -26,5 +26,4 @@ Either way the worker stashes the payload seen on ``exec_in`` into
 
 ## Reference
 
-- Key: `haybale-testing:node:ControlPayloadProbeNode` · kind: node · class: `ControlPayloadProbeNode`
 - Ports: `exec_in` (`haywire-core:type:EXEC`), `exec_out` (`haywire-core:type:EXEC`)

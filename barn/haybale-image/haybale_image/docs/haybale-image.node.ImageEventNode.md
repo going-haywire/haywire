@@ -32,6 +32,5 @@ have no effect.
 
 ## Reference
 
-- Key: `haybale-image:node:ImageEventNode` · kind: node · class: `ImageEventNode`
 - Ports: `listen_callback` (`haybale-image:type:IMAGE_CALLBACK`), `frame_ready` (`haywire-core:type:EXEC`), `image` (`haybale-image:type:IMAGE`), `timestamp` (`haywire-core:type:FLOAT`), `frame_number` (`haywire-core:type:INT`)
 - Settings: `dispatch.queue_mode`, `dispatch.max_queue_size`, `delivery.mode`

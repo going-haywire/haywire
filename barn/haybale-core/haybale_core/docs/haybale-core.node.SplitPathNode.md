@@ -57,5 +57,4 @@ Split Path.Extension → Output Path.Extension
 
 ## Reference
 
-- Key: `haybale-core:node:SplitPathNode` · kind: node · class: `SplitPathNode`
 - Ports: `path` (`haywire-core:type:PATH`), `folder` (`haywire-core:type:STRING`), `stem` (`haywire-core:type:STRING`), `extension` (`haywire-core:type:STRING`)

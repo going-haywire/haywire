@@ -23,7 +23,3 @@ outright, because lazy tooltips had already removed its performance
 rationale and — with labels at FULL — a tooltip is the only thing
 identifying a port at COMPACT and STANDARD. A toggle that can render an
 unreadable node is not a preference worth keeping.
-
-## Reference
-
-- Key: `haybale-graph-editor:setting:NodeSkinSettings` · kind: setting · class: `NodeSkinSettings`

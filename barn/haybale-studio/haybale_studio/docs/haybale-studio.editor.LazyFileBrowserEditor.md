@@ -6,7 +6,6 @@ File tree that loads three levels at a time on demand.
 
 ## Reference
 
-- Key: `haybale-studio:editor:LazyFileBrowserEditor` · kind: editor · class: `LazyFileBrowserEditor`
 - default_slot: `action`
 - opens: `OpenBehavior.REQUIRED`
 - order: `10`

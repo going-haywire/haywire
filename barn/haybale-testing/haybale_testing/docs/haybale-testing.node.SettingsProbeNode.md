@@ -51,6 +51,5 @@ Node that exercises all setting() — suppress spurious delete test.
 
 ## Reference
 
-- Key: `haybale-testing:node:SettingsProbeNode` · kind: node · class: `SettingsProbeNode`
 - Ports: `settings` (`haybale-testing:type:TEST_STRING`)
 - Settings: `example.example_string`, `example.example_int`, `example.example_float`, `example.example_bool`, `example.example_choices`, `example.example_source`, `example.example_color`, `example.example_vec2i`, `example.example_vec3f`, `example.example_vec4f`, `example.persistent_value`, `example.intensity`, `example.count_mirror`, `example.label_mirror`, `example.enabled`, `example.mode`, `example.tint`, `example.offset`, `example.position`, `example.intensity_ro`, `example.count_ro`, `example.label_ro`, `example.enabled_ro`, `example.mode_ro`, `example.tint_ro`, `example.offset_ro`, `example.position_ro`, `example.validated_string`, `example.clamped_positive`, `example.even_int`, `example.optional_int`, `example.optional_float`, `example.optional_bool`, `example.optional_with_default`, `example.optional_restore`, `example.example_string_list`, `example.example_int_list`, `example.example_float_list`

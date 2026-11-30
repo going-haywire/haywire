@@ -15,6 +15,5 @@ Test-only event node publishing a `TEST_RECORD_CALLBACK` subscription named afte
 
 ## Reference
 
-- Key: `haybale-testing:node:RecordEventProbeNode` · kind: node · class: `RecordEventProbeNode`
 - Ports: `subscription` (`haybale-testing:type:TEST_RECORD_CALLBACK`), `triggered` (`haywire-core:type:EXEC`)
 - Settings: `delivery.mode`

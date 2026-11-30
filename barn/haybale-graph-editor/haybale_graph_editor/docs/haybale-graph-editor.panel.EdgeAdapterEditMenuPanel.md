@@ -10,6 +10,5 @@ Chain" properties panel displays — rather than walking
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EdgeAdapterEditMenuPanel` · kind: panel · class: `EdgeAdapterEditMenuPanel`
 - surface: `edge-edit`
 - order: `10`

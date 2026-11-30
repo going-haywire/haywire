@@ -23,5 +23,4 @@ by setting the `severity` config property. The message is prepended with a user-
 
 ## Reference
 
-- Key: `haybale-core:node:LoggerNode` · kind: node · class: `LoggerNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `done` (`haywire-core:type:EXEC`), `severity` (`haywire-core:type:STRING`), `prepend` (`haywire-core:type:STRING`), `message` (`haywire-core:type:STRING`)

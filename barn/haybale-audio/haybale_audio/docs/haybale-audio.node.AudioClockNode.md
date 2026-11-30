@@ -52,6 +52,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:AudioClockNode` · kind: node · class: `AudioClockNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
 - Settings: `clock.sample_rate`, `clock.block_size`

@@ -16,6 +16,5 @@ Returns the missing models of an open graph, interiors included: label, size (nu
 
 ## Reference
 
-- Key: `haybale-models:farmhand:needs` · kind: farmhand · class: `ModelsNeedsTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

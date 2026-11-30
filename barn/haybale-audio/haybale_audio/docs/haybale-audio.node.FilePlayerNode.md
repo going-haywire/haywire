@@ -38,6 +38,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:FilePlayerNode` · kind: node · class: `FilePlayerNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FILE_PATH`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
 - Settings: `playback.block_size`, `playback.loop`

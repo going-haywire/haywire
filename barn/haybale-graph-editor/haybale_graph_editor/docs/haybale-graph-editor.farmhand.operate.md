@@ -8,6 +8,5 @@ Change the value of a port whose widget is shown on its node card, the same chan
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:operate` · kind: farmhand · class: `GraphEditorOperateTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_id': {'type': 'string'}, 'port_id': {'type': 'string'}, 'value': {'anyOf': [{'type': 'string'}, {'type': 'number'}, {'type': 'integer'}, {'type': 'boolean'}, {'type': 'object'}, {'type': 'array'}, {'type': 'null'}], 'default': None}}, 'required': ['binding_id', 'node_id', 'port_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

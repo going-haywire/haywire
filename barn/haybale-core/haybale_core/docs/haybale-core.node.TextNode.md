@@ -31,6 +31,5 @@ fed field is a display. When the feeding edge goes, the field keeps its last tex
 
 ## Reference
 
-- Key: `haybale-core:node:TextNode` · kind: node · class: `TextNode`
 - Ports: `in` (`haywire-core:type:STRING`), `value` (`haywire-core:type:STRING`)
 - Settings: `style.label_position`, `style.max_label_width`, `style.label_align`, `style.font`, `style.font_size`, `style.bold`, `style.italic`, `style.label_color`, `style.background`, `style.border`

@@ -8,7 +8,6 @@ Pick the volume, then type or browse to the path within it.
 
 ## Reference
 
-- Key: `haywire-core:type:PATH` · kind: type · class: `PATH`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {'volume': 'haywire-core:volume:project', 'relative': ''}}`
 - widget_key: `haywire-core:widget:PathWidget`

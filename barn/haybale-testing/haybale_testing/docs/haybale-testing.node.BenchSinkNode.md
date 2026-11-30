@@ -11,5 +11,4 @@ EXEC inlet `exec_in` and FLOAT data inlet `x`; the worker ends the branch.
 
 ## Reference
 
-- Key: `haybale-testing:node:BenchSinkNode` · kind: node · class: `BenchSinkNode`
 - Ports: `exec_in` (`haywire-core:type:EXEC`), `x` (`haywire-core:type:FLOAT`)

@@ -18,5 +18,4 @@ Test-only.
 
 ## Reference
 
-- Key: `haybale-testing:node:MixedFoldProbeNode` · kind: node · class: `MixedFoldProbeNode`
 - Ports: `out` (`haywire-core:type:STRING`), `mixed` (`haywire-core:type:FOLD`), `an_inlet` (`haywire-core:type:FLOAT`)

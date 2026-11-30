@@ -8,6 +8,5 @@ Post a Questionnaire (SurveyJS JSON, a subset) for the user to work through in t
 
 ## Reference
 
-- Key: `haybale-studio:farmhand:post_questionnaire` · kind: farmhand · class: `StudioPostQuestionnaireTool`
 - input_schema: `{'type': 'object', 'properties': {'questionnaire': {'anyOf': [{'type': 'object'}, {'type': 'string'}]}}, 'required': ['questionnaire']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

@@ -9,6 +9,5 @@ rather than the checkbox pair.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:PortShowWidgetStrategyPanel` · kind: panel · class: `PortShowWidgetStrategyPanel`
 - surface: `pin-widget`
 - order: `10`

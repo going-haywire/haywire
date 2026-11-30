@@ -39,7 +39,3 @@ Example::
     MenuWidget.config(properties={'options': known_sources, 'refresh': find_sources})
     # Suggestions, plus any typed value:
     MenuWidget.config(properties={'options': ['auto', 'cpu'], 'new_value_mode': 'add-unique'})
-
-## Reference
-
-- Key: `haywire-core:widget:MenuWidget` · kind: widget · class: `MenuWidget`

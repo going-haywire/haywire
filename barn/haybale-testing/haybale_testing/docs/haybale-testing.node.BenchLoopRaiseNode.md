@@ -14,5 +14,4 @@ FLOAT inlet `x`, FLOAT outlet `y = x`; raises when `x` is odd.
 
 ## Reference
 
-- Key: `haybale-testing:node:BenchLoopRaiseNode` · kind: node · class: `BenchLoopRaiseNode`
 - Ports: `x` (`haywire-core:type:FLOAT`), `y` (`haywire-core:type:FLOAT`)

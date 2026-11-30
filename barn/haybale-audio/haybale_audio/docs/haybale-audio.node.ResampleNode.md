@@ -58,6 +58,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:ResampleNode` · kind: node · class: `ResampleNode`
 - Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
 - Settings: `resample.target_rate`, `resample.quality`

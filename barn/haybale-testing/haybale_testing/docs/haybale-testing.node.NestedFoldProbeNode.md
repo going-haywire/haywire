@@ -15,5 +15,4 @@ Test-only.
 
 ## Reference
 
-- Key: `haybale-testing:node:NestedFoldProbeNode` · kind: node · class: `NestedFoldProbeNode`
 - Ports: `out` (`haywire-core:type:STRING`), `outer` (`haywire-core:type:FOLD`), `substeps` (`haywire-core:type:FLOAT`)

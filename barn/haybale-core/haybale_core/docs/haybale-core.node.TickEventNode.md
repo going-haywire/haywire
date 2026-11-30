@@ -27,6 +27,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-core:node:TickEventNode` · kind: node · class: `TickEventNode`
 - Ports: `listen_callback` (`haywire-core:type:CALLBACK`), `exec` (`haywire-core:type:EXEC`), `delta_time` (`haywire-core:type:FLOAT`)
 - Settings: `delivery.mode`

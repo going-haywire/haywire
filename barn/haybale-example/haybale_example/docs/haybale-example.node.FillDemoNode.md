@@ -14,5 +14,4 @@ Edits a solid/linear/radial fill and outputs it as a CSS value.
 
 ## Reference
 
-- Key: `haybale-example:node:FillDemoNode` · kind: node · class: `FillDemoNode`
 - Ports: `fill` (`haybale-example:type:FILL`), `css` (`haywire-core:type:STRING`)

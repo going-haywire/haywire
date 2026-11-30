@@ -28,5 +28,4 @@ def worker(self, context, x: float = 0.0) -> None:
 
 ## Reference
 
-- Key: `haywire-core:node:DataNodeTemplate` · kind: node · class: `DataNodeTemplate`
 - Ports: `x` (`haywire-core:type:FLOAT`), `result` (`haywire-core:type:FLOAT`)

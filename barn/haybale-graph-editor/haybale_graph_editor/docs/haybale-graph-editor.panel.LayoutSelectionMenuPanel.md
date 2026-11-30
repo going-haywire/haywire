@@ -9,7 +9,6 @@ Only Arrange Flow takes several nodes.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:LayoutSelectionMenuPanel` · kind: panel · class: `LayoutSelectionMenuPanel`
 - surface: `selection`
 - hosts: `['selection-layout']`
 - order: `422`

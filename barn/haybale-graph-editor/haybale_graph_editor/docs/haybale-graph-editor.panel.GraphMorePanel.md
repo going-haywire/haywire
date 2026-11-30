@@ -13,7 +13,6 @@ extension point, and its resting state is having nothing on it.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:GraphMorePanel` · kind: panel · class: `GraphMorePanel`
 - surface: `graph-toolbar`
 - hosts: `['graph-more']`
 - order: `999`

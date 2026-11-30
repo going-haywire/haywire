@@ -31,6 +31,5 @@ arrives. When the feeding edge goes, the switch keeps its last value.
 
 ## Reference
 
-- Key: `haybale-core:node:ToggleNode` · kind: node · class: `ToggleNode`
 - Ports: `in` (`haywire-core:type:BOOL`), `value` (`haywire-core:type:BOOL`)
 - Settings: `style.label_position`, `style.max_label_width`, `style.label_align`, `style.font`, `style.font_size`, `style.bold`, `style.italic`, `style.label_color`, `style.background`, `style.border`

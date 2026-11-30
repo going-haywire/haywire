@@ -25,5 +25,4 @@ PathWidget.config(properties={"mode": "file", "extensions": [".png", ".jpg"]})
 
 ## Reference
 
-- Key: `haywire-core:widget:PathWidget` · kind: widget · class: `PathWidget`
 - min_width: `200`

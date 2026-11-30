@@ -8,6 +8,5 @@ Write a canon-conformant skeleton for any component kind into a project-local li
 
 ## Reference
 
-- Key: `haybale-studio:farmhand:scaffold_component` · kind: farmhand · class: `StudioScaffoldComponentTool`
 - input_schema: `{'type': 'object', 'properties': {'kind': {'type': 'string'}, 'name': {'type': 'string'}, 'library': {'type': 'string', 'default': None}, 'label': {'type': 'string', 'default': None}}, 'required': ['kind', 'name']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

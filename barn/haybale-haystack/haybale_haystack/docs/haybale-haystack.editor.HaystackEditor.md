@@ -17,7 +17,6 @@ context.data[EditState].active_graph / active_graph_path and emits ``ActiveGraph
 
 ## Reference
 
-- Key: `haybale-haystack:editor:HaystackEditor` · kind: editor · class: `HaystackEditor`
 - default_slot: `action`
 - opens: `OpenBehavior.REQUIRED`
 - order: `20`

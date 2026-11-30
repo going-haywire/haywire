@@ -8,6 +8,5 @@ Query the studio's error ledger (since_seq/library/registry_key filters); result
 
 ## Reference
 
-- Key: `haybale-studio:farmhand:get_errors` · kind: farmhand · class: `StudioGetErrorsTool`
 - input_schema: `{'type': 'object', 'properties': {'since_seq': {'type': 'integer', 'default': None}, 'library': {'type': 'string', 'default': None}, 'registry_key': {'type': 'string', 'default': None}, 'limit': {'type': 'integer', 'default': 50}, 'offset': {'type': 'integer', 'default': 0}}, 'required': []}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

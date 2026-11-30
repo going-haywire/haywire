@@ -12,5 +12,4 @@ Hosts an oversized widget declaring both axes
 
 ## Reference
 
-- Key: `haybale-testing:node:SizeBoxFixedProbeNode` · kind: node · class: `SizeBoxFixedProbeNode`
 - Ports: `preview` (`haywire-core:type:STRING`), `passthrough` (`haywire-core:type:STRING`)

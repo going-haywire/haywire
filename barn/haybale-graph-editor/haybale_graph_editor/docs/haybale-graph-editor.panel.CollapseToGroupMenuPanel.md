@@ -12,6 +12,5 @@ with nothing to read.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:CollapseToGroupMenuPanel` · kind: panel · class: `CollapseToGroupMenuPanel`
 - surface: `selection`
 - order: `210`

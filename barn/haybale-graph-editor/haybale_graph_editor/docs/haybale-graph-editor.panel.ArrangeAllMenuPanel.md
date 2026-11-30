@@ -9,6 +9,5 @@ stay where they are.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ArrangeAllMenuPanel` · kind: panel · class: `ArrangeAllMenuPanel`
 - surface: `graph-more`
 - order: `20`

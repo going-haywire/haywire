@@ -9,7 +9,6 @@ adapters follow it. `LIST` is for values whose items have no single type.
 
 ## Reference
 
-- Key: `haybale-core:type:LIST` · kind: type · class: `LIST`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': []}`
 - color: `#e91e63`

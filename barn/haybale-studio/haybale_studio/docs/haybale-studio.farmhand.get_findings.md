@@ -8,6 +8,5 @@ Read the Findings of the current Questionnaire: status ('open' or 'submitted'), 
 
 ## Reference
 
-- Key: `haybale-studio:farmhand:get_findings` · kind: farmhand · class: `StudioGetFindingsTool`
 - input_schema: `{'type': 'object', 'properties': {}, 'required': []}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': True, 'open_world_hint': False}`

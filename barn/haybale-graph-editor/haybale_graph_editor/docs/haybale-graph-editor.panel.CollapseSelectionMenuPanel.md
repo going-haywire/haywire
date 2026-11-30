@@ -19,6 +19,5 @@ saying the *next* one reads as a contradiction.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:CollapseSelectionMenuPanel` · kind: panel · class: `CollapseSelectionMenuPanel`
 - surface: `selection`
 - order: `400`

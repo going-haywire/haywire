@@ -23,5 +23,4 @@ Triggered when execution is switching control flow based on condition.
 
 ## Reference
 
-- Key: `haybale-core:node:ControlSwitchNode` · kind: node · class: `ControlSwitchNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `DataType` (`haywire-core:type:STRING`), `true` (`haywire-core:type:EXEC`), `false` (`haywire-core:type:EXEC`), `test` (`haywire-core:type:INT`), `condition` (`haywire-core:type:STRING`), `compare` (`haywire-core:type:INT`), `with` (`haywire-core:type:INT`)

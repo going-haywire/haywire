@@ -15,6 +15,5 @@ one leaf or the popup is deleted entirely.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ResetSettingMenuPanel` · kind: panel · class: `ResetSettingMenuPanel`
 - surface: `pin`
 - order: `0`

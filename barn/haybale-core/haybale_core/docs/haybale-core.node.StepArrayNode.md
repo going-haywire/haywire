@@ -48,5 +48,4 @@ Tick Event → Step Array.Next → Load Image → View Image
 
 ## Reference
 
-- Key: `haybale-core:node:StepArrayNode` · kind: node · class: `StepArrayNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `next` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `array` (`haywire-core:type:ADD`), `item` (`haywire-core:type:ADD`), `mode` (`haywire-core:type:STRING`), `step` (`haywire-core:type:EXEC`), `index` (`haywire-core:type:INT`), `total` (`haywire-core:type:INT`), `completed` (`haywire-core:type:EXEC`)

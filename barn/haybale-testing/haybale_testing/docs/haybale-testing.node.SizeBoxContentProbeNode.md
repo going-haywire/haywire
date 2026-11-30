@@ -12,5 +12,4 @@ Hosts an oversized widget with no declared box
 
 ## Reference
 
-- Key: `haybale-testing:node:SizeBoxContentProbeNode` · kind: node · class: `SizeBoxContentProbeNode`
 - Ports: `preview` (`haywire-core:type:STRING`), `passthrough` (`haywire-core:type:STRING`)

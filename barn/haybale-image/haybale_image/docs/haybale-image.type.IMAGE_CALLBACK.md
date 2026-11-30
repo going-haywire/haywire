@@ -16,6 +16,5 @@ Attributes:
 
 ## Reference
 
-- Key: `haybale-image:type:IMAGE_CALLBACK` · kind: type · class: `IMAGE_CALLBACK`
 - wire_type: `haywire-core:wire:CallbackWire`
 - color: `#3f8fd2`

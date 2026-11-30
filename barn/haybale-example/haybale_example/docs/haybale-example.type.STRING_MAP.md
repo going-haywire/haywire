@@ -22,7 +22,6 @@ Hooks: Uses default implementations from IType
 
 ## Reference
 
-- Key: `haybale-example:type:STRING_MAP` · kind: type · class: `STRING_MAP`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': []}`
 - color: `#39f55f`

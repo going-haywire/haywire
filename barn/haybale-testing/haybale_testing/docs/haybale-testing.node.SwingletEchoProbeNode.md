@@ -13,5 +13,4 @@ then writes that value plus one to `s`.
 
 ## Reference
 
-- Key: `haybale-testing:node:SwingletEchoProbeNode` · kind: node · class: `SwingletEchoProbeNode`
 - Ports: `s` (`haywire-core:type:FLOAT`)

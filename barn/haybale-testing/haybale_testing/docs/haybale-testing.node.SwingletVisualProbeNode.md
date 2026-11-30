@@ -10,5 +10,4 @@ Data node with a `TEST_VISUAL` swinglet `note`.
 
 ## Reference
 
-- Key: `haybale-testing:node:SwingletVisualProbeNode` · kind: node · class: `SwingletVisualProbeNode`
 - Ports: `note` (`haybale-testing:type:TEST_VISUAL`)

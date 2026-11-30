@@ -39,7 +39,6 @@ own, for as long as the level is open.
 
 ## Reference
 
-- Key: `haybale-graph-editor:editor:GraphEditor` · kind: editor · class: `GraphEditor`
 - default_slot: `edit`
 - opens: `OpenBehavior.ON_PAYLOAD`
 - order: `100`

@@ -37,6 +37,5 @@ outside the range is sent on unchanged.
 
 ## Reference
 
-- Key: `haybale-core:node:IntSliderNode` · kind: node · class: `IntSliderNode`
 - Ports: `in` (`haywire-core:type:INT`), `value` (`haywire-core:type:INT`)
 - Settings: `style.label_position`, `style.max_label_width`, `style.label_align`, `style.font`, `style.font_size`, `style.bold`, `style.italic`, `style.label_color`, `style.background`, `style.border`, `range.min`, `range.max`, `range.step`

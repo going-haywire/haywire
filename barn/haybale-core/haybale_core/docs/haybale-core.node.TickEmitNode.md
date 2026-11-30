@@ -39,6 +39,5 @@ Backlog Size ticks wait while all are busy (When Full decides the rest).
 
 ## Reference
 
-- Key: `haybale-core:node:TickEmitNode` · kind: node · class: `TickEmitNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `target_fps` (`haywire-core:type:FLOAT`), `callback_names` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
 - Settings: `backlog.size`, `backlog.full`

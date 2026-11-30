@@ -13,6 +13,5 @@ own widget.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ClearSettingMenuPanel` · kind: panel · class: `ClearSettingMenuPanel`
 - surface: `pin`
 - order: `10`

@@ -22,5 +22,4 @@ Static inlets `a`, `b`, `c` and outlet `out`, plus the dynamic inlets
 
 ## Reference
 
-- Key: `haybale-testing:node:ReorderProbeNode` · kind: node · class: `ReorderProbeNode`
 - Ports: `a` (`haywire-core:type:FLOAT`), `b` (`haywire-core:type:FLOAT`), `c` (`haywire-core:type:FLOAT`), `out` (`haywire-core:type:STRING`), `dyn_a` (`haywire-core:type:FLOAT`), `dyn_b` (`haywire-core:type:FLOAT`), `dyn_c` (`haywire-core:type:FLOAT`)

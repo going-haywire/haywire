@@ -16,7 +16,3 @@ state.submit(principal="tester", user_agent="Firefox", anyway=True)
 state.findings()  # {"id": ..., "status": "submitted", "answers": {...}, ...}
 state.close("read", principal="agent")  # leaves the studio
 ```
-
-## Reference
-
-- Key: `haybale-studio:state:QuestionnaireState` · kind: state · class: `QuestionnaireState`

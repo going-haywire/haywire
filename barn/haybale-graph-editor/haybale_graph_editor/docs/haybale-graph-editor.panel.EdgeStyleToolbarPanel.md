@@ -9,7 +9,6 @@ the selected edges cannot be styled together.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EdgeStyleToolbarPanel` · kind: panel · class: `EdgeStyleToolbarPanel`
 - surface: `toolbar`
 - hosts: `['edge-style']`
 - order: `210`

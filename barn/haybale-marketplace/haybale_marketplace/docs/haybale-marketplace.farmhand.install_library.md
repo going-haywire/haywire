@@ -8,6 +8,5 @@ Install a library via uv pip (streams progress). DESTRUCTIVE: changes the venv. 
 
 ## Reference
 
-- Key: `haybale-marketplace:farmhand:install_library` · kind: farmhand · class: `MarketplaceInstallLibraryTool`
 - input_schema: `{'type': 'object', 'properties': {'install_spec': {'type': 'string'}}, 'required': ['install_spec']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': True, 'idempotent_hint': False, 'open_world_hint': True}`

@@ -54,6 +54,5 @@ drawn while linked, or always when *Show Control Pins* is on.
 
 ## Reference
 
-- Key: `haywire-core:node:AnnotationNode` · kind: node · class: `AnnotationNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `done` (`haywire-core:type:EXEC`), `top_0` (`haywire-core:type:ADD`), `right_0` (`haywire-core:type:ADD`), `bottom_0` (`haywire-core:type:ADD`), `left_0` (`haywire-core:type:ADD`)
 - Settings: `annotation.text`, `annotation.h_align`, `annotation.v_align`, `annotation.font`, `annotation.font_size`, `annotation.bold`, `annotation.italic`, `annotation.underline`, `annotation.text_color`, `annotation.highlight_color`, `annotation.show_control_pins`

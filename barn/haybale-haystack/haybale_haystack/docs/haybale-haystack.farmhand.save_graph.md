@@ -8,6 +8,5 @@ Save an open graph (by binding_id) to its current path. Pass save_as=<path> (rel
 
 ## Reference
 
-- Key: `haybale-haystack:farmhand:save_graph` · kind: farmhand · class: `HaystackSaveGraphTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'save_as': {'type': 'string', 'default': None}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

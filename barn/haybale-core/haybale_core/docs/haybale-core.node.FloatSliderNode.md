@@ -37,6 +37,5 @@ outside the range is sent on unchanged.
 
 ## Reference
 
-- Key: `haybale-core:node:FloatSliderNode` · kind: node · class: `FloatSliderNode`
 - Ports: `in` (`haywire-core:type:FLOAT`), `value` (`haywire-core:type:FLOAT`)
 - Settings: `style.label_position`, `style.max_label_width`, `style.label_align`, `style.font`, `style.font_size`, `style.bold`, `style.italic`, `style.label_color`, `style.background`, `style.border`, `range.min`, `range.max`, `range.step`

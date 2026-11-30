@@ -8,6 +8,5 @@ Move one or more nodes to absolute canvas positions in a single call: positions=
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:move_nodes` · kind: farmhand · class: `GraphEditorMoveNodesTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'positions': {'type': 'object'}}, 'required': ['binding_id', 'positions']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

@@ -10,5 +10,4 @@ Data node with a float swinglet `s`. Each run records `s` in `seen` and writes n
 
 ## Reference
 
-- Key: `haybale-testing:node:SwingletStopProbeNode` · kind: node · class: `SwingletStopProbeNode`
 - Ports: `s` (`haywire-core:type:FLOAT`)

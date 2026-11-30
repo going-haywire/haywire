@@ -15,6 +15,5 @@ Queues the downloads and returns their job ids; progress is in haybale-models_li
 
 ## Reference
 
-- Key: `haybale-models:farmhand:fetch` · kind: farmhand · class: `ModelsFetchTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string', 'default': None}, 'keys': {'type': 'array', 'items': {'type': 'string'}, 'default': None}}, 'required': []}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': True}`

@@ -26,5 +26,4 @@ For Each File → Path Exists? (Path = Output Path) → Missing → Save
 
 ## Reference
 
-- Key: `haybale-core:node:PathExistsNode` · kind: node · class: `PathExistsNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:PATH`), `exists` (`haywire-core:type:EXEC`), `missing` (`haywire-core:type:EXEC`)

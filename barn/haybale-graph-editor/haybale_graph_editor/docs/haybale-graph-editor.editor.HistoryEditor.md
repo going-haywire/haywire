@@ -15,7 +15,6 @@ The list is read-only: it does not undo or redo.
 
 ## Reference
 
-- Key: `haybale-graph-editor:editor:HistoryEditor` · kind: editor · class: `HistoryEditor`
 - default_slot: `context`
 - opens: `OpenBehavior.REQUIRED`
 - order: `70`

@@ -10,6 +10,5 @@ itself, so this shows exactly what the last successful build produced.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EdgeAdapterChainPanel` · kind: panel · class: `EdgeAdapterChainPanel`
 - surface: `edge`
 - order: `45`

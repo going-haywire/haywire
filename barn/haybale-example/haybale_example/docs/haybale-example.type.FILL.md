@@ -12,7 +12,6 @@ user already picked.
 
 ## Reference
 
-- Key: `haybale-example:type:FILL` · kind: type · class: `FILL`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'kind': 'solid', 'angle': 135, 'stops': [{'color': '#1e1e1eff', 'at': 0}]}`
 - widget_key: `haybale-example:widget:FillWidget`

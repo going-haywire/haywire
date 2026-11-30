@@ -54,6 +54,5 @@ never connects, so it could never resolve.
 
 ## Reference
 
-- Key: `haywire-core:type:ADD` · kind: type · class: `ADD`
 - default: `{'value': None}`
 - color: `#666666`

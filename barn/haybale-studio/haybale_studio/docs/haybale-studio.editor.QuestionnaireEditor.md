@@ -14,7 +14,6 @@ answers, or when you press *Discard*.
 
 ## Reference
 
-- Key: `haybale-studio:editor:QuestionnaireEditor` · kind: editor · class: `QuestionnaireEditor`
 - default_slot: `aside`
 - opens: `OpenBehavior.REQUIRED`
 - order: `100`

@@ -10,6 +10,5 @@ then removes the reroute — all as one undoable operation.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:DissolveRerouteMenuPanel` · kind: panel · class: `DissolveRerouteMenuPanel`
 - surface: `selection`
 - order: `230`

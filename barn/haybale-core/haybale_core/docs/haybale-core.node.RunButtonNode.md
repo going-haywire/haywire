@@ -43,6 +43,5 @@ and *Backlog Size* presses wait while all are busy (*When Full* decides the rest
 
 ## Reference
 
-- Key: `haybale-core:node:RunButtonNode` · kind: node · class: `RunButtonNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `button.run` (`haywire-core:type:BOOL`)
 - Settings: `backlog.size`, `backlog.full`, `button.run`

@@ -32,5 +32,4 @@ restored.
 
 ## Reference
 
-- Key: `haybale-testing:node:AddPortProbeNode` · kind: node · class: `AddPortProbeNode`
 - Ports: `add_in_0` (`haywire-core:type:ADD`), `add_out_0` (`haywire-core:type:ADD`), `str_in_0` (`haywire-core:type:ADD`)

@@ -22,7 +22,6 @@ automatically after initial selection, unless it stops being offered.
 
 ## Reference
 
-- Key: `haybale-studio:editor:PropertiesEditor` · kind: editor · class: `PropertiesEditor`
 - default_slot: `context`
 - opens: `OpenBehavior.REQUIRED`
 - order: `10`

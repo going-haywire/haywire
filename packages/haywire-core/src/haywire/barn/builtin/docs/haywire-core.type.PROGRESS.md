@@ -15,7 +15,6 @@ a `ProgressSettings` subclass and report through its `track()` and `busy()`.
 
 ## Reference
 
-- Key: `haywire-core:type:PROGRESS` · kind: type · class: `PROGRESS`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'active': False, 'fraction': None, 'label': ''}`
 - widget_key: `haywire-core:widget:ProgressWidget`

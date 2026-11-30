@@ -19,6 +19,5 @@ without propagation (a callback or visual edge) does not poll, so no row is draw
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EdgePropagationMenuPanel` · kind: panel · class: `EdgePropagationMenuPanel`
 - surface: `edge-menu`
 - order: `100`

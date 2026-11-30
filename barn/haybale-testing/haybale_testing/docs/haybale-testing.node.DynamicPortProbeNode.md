@@ -26,5 +26,4 @@ Dynamic ports (controlled by port_count config):
 
 ## Reference
 
-- Key: `haybale-testing:node:DynamicPortProbeNode` · kind: node · class: `DynamicPortProbeNode`
 - Ports: `bool_inlet` (`haybale-testing:type:TEST_BOOL`), `bool_outlet` (`haybale-testing:type:TEST_BOOL`), `port_count` (`haybale-testing:type:TEST_INT`), `dynamic_inlet_0` (`haybale-testing:type:TEST_INT`), `dynamic_outlet_0` (`haybale-testing:type:TEST_INT`), `dynamic_inlet_1` (`haybale-testing:type:TEST_INT`), `dynamic_outlet_1` (`haybale-testing:type:TEST_INT`)

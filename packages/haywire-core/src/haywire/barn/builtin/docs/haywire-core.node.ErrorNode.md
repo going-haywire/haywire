@@ -11,7 +11,3 @@ node's place and connections, and does not run.
 Saving the graph keeps the original node in the file, with its settings and
 values. Once the library is installed or the class is fixed, the real node
 comes back in its place.
-
-## Reference
-
-- Key: `haywire-core:node:ErrorNode` · kind: node · class: `ErrorNode`

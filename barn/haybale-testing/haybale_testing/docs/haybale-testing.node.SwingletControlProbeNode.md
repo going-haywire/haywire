@@ -10,5 +10,4 @@ Control node with an `EXEC` swinglet `flow`. Each run increments `runs` and retu
 
 ## Reference
 
-- Key: `haybale-testing:node:SwingletControlProbeNode` · kind: node · class: `SwingletControlProbeNode`
 - Ports: `flow` (`haywire-core:type:EXEC`)

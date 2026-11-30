@@ -49,6 +49,5 @@ List Files → Loop Array (Array = Files) → Load Image → Save Image
 
 ## Reference
 
-- Key: `haybale-core:node:LoopArrayNode` · kind: node · class: `LoopArrayNode`
 - Ports: `execute` (`haywire-core:type:EXEC`), `break_loop` (`haywire-core:type:EXEC`), `array` (`haywire-core:type:ADD`), `item` (`haywire-core:type:ADD`), `failed` (`haywire-core:type:ADD`), `loop_body` (`haywire-core:type:EXEC`), `index` (`haywire-core:type:INT`), `total` (`haywire-core:type:INT`), `completed` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `progress.main` (`haywire-core:type:PROGRESS`)
 - Settings: `errors.on_error`, `progress.main`

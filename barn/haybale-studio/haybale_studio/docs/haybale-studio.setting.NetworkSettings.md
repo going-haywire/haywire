@@ -11,7 +11,3 @@ machines.
 
 A port number is not a security control: binding 8125 instead of 8124
 exposes nothing that 8124 did not.
-
-## Reference
-
-- Key: `haybale-studio:setting:NetworkSettings` · kind: setting · class: `NetworkSettings`

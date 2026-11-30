@@ -8,6 +8,5 @@ Needs admin, the tier every verb that writes into a library needs.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:SaveNewMacroMenuPanel` · kind: panel · class: `SaveNewMacroMenuPanel`
 - surface: `selection-macro`
 - order: `50`

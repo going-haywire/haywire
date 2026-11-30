@@ -16,6 +16,5 @@ Attributes:
 
 ## Reference
 
-- Key: `haybale-audio:type:AUDIO_CALLBACK` · kind: type · class: `AUDIO_CALLBACK`
 - wire_type: `haywire-core:wire:CallbackWire`
 - color: `#4ab0d9`

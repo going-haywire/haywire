@@ -16,5 +16,4 @@ Node that displays input values
 
 ## Reference
 
-- Key: `haybale-testing:node:DisplayProbeNode` · kind: node · class: `DisplayProbeNode`
 - Ports: `a` (`haywire-core:type:FLOAT`), `b` (`haywire-core:type:FLOAT`), `operation` (`haywire-core:type:STRING`), `result` (`haywire-core:type:FLOAT`)

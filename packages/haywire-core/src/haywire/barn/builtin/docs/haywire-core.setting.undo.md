@@ -11,7 +11,3 @@ panel. This class exposes only the one a user has a real opinion about;
 Applies when a graph editor is *created*: ``HistoryManager`` reads
 ``max_actions`` from the config it was built with and has no resize path,
 so editors already open keep the limit they started with.
-
-## Reference
-
-- Key: `haywire-core:setting:undo` · kind: setting · class: `UndoSettings`

@@ -18,7 +18,3 @@ Features:
 - Header pins for ports a collapsed group hides but an edge still needs
 - Node collapse honoured through ``is_collapsed`` (ADR 0032)
 - Automatic port ordering
-
-## Reference
-
-- Key: `haybale-graph-editor:skin:StackedNodeSkin` · kind: skin · class: `StackedNodeSkin`

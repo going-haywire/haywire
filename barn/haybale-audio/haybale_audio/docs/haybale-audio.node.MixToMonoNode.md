@@ -16,5 +16,4 @@ Averaging keeps the level of a stereo pair that carries the same signal on both 
 
 ## Reference
 
-- Key: `haybale-audio:node:MixToMonoNode` · kind: node · class: `MixToMonoNode`
 - Ports: `audio` (`haybale-audio:type:AUDIO`), `mono` (`haybale-audio:type:AUDIO`)

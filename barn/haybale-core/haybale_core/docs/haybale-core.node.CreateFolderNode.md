@@ -29,5 +29,4 @@ Output Path.Parent → Create Folder → Save Image
 
 ## Reference
 
-- Key: `haybale-core:node:CreateFolderNode` · kind: node · class: `CreateFolderNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FOLDER_PATH`), `next` (`haywire-core:type:EXEC`), `folder` (`haywire-core:type:FOLDER_PATH`)

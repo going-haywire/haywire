@@ -15,5 +15,4 @@ FLOAT inlets `a` and `b`, FLOAT outlet `y = a + b`.
 
 ## Reference
 
-- Key: `haybale-testing:node:BenchFanInNode` · kind: node · class: `BenchFanInNode`
 - Ports: `a` (`haywire-core:type:FLOAT`), `b` (`haywire-core:type:FLOAT`), `y` (`haywire-core:type:FLOAT`)

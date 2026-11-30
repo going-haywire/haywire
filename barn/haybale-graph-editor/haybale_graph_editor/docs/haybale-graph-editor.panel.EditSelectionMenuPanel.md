@@ -22,7 +22,6 @@ still what keeps the row honest.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EditSelectionMenuPanel` · kind: panel · class: `EditSelectionMenuPanel`
 - surface: `selection-develop`
 - hosts: `['selection-edit']`
 - order: `10`

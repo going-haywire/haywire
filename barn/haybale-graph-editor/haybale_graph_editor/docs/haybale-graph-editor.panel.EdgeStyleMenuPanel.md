@@ -9,7 +9,6 @@ same as the Style panel in the properties editor.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EdgeStyleMenuPanel` · kind: panel · class: `EdgeStyleMenuPanel`
 - surface: `edge-menu`
 - hosts: `['edge-style']`
 - order: `110`

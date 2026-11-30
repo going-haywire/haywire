@@ -11,6 +11,5 @@ follow-up.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:CreateNodeMenuPanel` · kind: panel · class: `CreateNodeMenuPanel`
 - surface: `graph-body`
 - order: `0`

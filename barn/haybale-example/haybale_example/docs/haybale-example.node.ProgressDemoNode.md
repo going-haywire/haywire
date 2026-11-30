@@ -33,6 +33,5 @@ the run ends and `processed` gives the number of steps run.
 
 ## Reference
 
-- Key: `haybale-example:node:ProgressDemoNode` · kind: node · class: `ProgressDemoNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `done` (`haywire-core:type:EXEC`), `jobs` (`haywire-core:type:INT`), `steps` (`haywire-core:type:INT`), `step_ms` (`haywire-core:type:FLOAT`), `processed` (`haywire-core:type:INT`), `progress.main` (`haywire-core:type:PROGRESS`), `progress.job` (`haywire-core:type:PROGRESS`)
 - Settings: `progress.main`, `progress.job`

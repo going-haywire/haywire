@@ -11,7 +11,6 @@ Greys rather than vanishing on an unpromoted pin
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:PinShowWidgetMenuPanel` · kind: panel · class: `PinShowWidgetMenuPanel`
 - surface: `pin`
 - hosts: `['pin-widget']`
 - order: `100`

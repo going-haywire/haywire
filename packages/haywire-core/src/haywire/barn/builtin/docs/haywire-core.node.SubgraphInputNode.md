@@ -18,5 +18,4 @@ more — so a Subgraph can gain an input at any time.
 
 ## Reference
 
-- Key: `haywire-core:node:SubgraphInputNode` · kind: node · class: `SubgraphInputNode`
 - Ports: `slot_0` (`haywire-core:type:ADD`)

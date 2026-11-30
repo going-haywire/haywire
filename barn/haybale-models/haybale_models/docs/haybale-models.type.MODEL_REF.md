@@ -9,7 +9,6 @@ list of tag sets used to pick a variant.
 
 ## Reference
 
-- Key: `haybale-models:type:MODEL_REF` · kind: type · class: `MODEL_REF`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - widget_key: `haybale-models:widget:ModelRefWidget`

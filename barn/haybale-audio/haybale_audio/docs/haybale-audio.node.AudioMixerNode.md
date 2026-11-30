@@ -50,6 +50,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:AudioMixerNode` · kind: node · class: `AudioMixerNode`
 - Ports: `tick` (`haybale-audio:type:AUDIO_EXEC`), `in_0` (`haywire-core:type:ADD`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `mixed` (`haybale-audio:type:AUDIO`)
 - Settings: `mixer.prefill`

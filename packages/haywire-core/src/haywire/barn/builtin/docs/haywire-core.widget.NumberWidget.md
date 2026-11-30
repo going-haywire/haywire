@@ -23,7 +23,3 @@ Config options (via ``NumberWidget.config(properties={...})``):
 Example::
 
     NumberWidget.config(properties={'min': 0, 'max': 200, 'step': 0.5})
-
-## Reference
-
-- Key: `haywire-core:widget:NumberWidget` · kind: widget · class: `NumberWidget`

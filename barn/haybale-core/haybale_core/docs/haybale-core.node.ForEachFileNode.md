@@ -86,6 +86,5 @@ or it is a file) is reported as an error.
 
 ## Reference
 
-- Key: `haybale-core:node:ForEachFileNode` · kind: node · class: `ForEachFileNode`
 - Ports: `execute` (`haywire-core:type:EXEC`), `break_loop` (`haywire-core:type:EXEC`), `folder` (`haywire-core:type:FOLDER_PATH`), `loop_body` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FILE_PATH`), `subdir` (`haywire-core:type:STRING`), `stem` (`haywire-core:type:STRING`), `extension` (`haywire-core:type:STRING`), `index` (`haywire-core:type:INT`), `failed` (`haybale-core:type:ARRAY`), `completed` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `listing.pattern` (`haywire-core:type:STRING`), `progress.main` (`haywire-core:type:PROGRESS`)
 - Settings: `listing.pattern`, `listing.recursive`, `listing.limit`, `listing.total`, `errors.on_error`, `progress.main`

@@ -8,6 +8,5 @@ Open the gate named `gate` if a Block call is waiting on it. Returns `released: 
 
 ## Reference
 
-- Key: `haybale-testing:farmhand:release` · kind: farmhand · class: `ReleaseTool`
 - input_schema: `{'type': 'object', 'properties': {'gate': {'type': 'string'}}, 'required': ['gate']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

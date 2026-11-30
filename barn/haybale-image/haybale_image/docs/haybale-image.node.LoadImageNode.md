@@ -39,6 +39,5 @@ For Each File → Load Image → Image Info
 
 ## Reference
 
-- Key: `haybale-image:node:LoadImageNode` · kind: node · class: `LoadImageNode`
 - Ports: `path` (`haywire-core:type:FILE_PATH`), `image` (`haybale-image:type:IMAGE`), `progress.main` (`haywire-core:type:PROGRESS`)
 - Settings: `progress.main`

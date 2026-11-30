@@ -38,6 +38,5 @@ in a PNG file.
 
 ## Reference
 
-- Key: `haywire-core:node:MetadataNode` · kind: node · class: `MetadataNode`
 - Ports: `carrier_inlet` (`haywire-core:type:CARRIER`), `carrier_outlet` (`haywire-core:type:CARRIER`)
 - Settings: `metadata_fields.stamp`, `metadata_fields.read`

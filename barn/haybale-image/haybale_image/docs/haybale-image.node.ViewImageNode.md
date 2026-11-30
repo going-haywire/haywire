@@ -41,6 +41,5 @@ Load Image → View Image (Mode = still)
 
 ## Reference
 
-- Key: `haybale-image:node:ViewImageNode` · kind: node · class: `ViewImageNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `image` (`haybale-image:type:IMAGE`), `next` (`haywire-core:type:EXEC`), `image_out` (`haybale-image:type:IMAGE`), `viewer.mode` (`haywire-core:type:CHOICES`)
 - Settings: `viewer.mode`, `viewer.enlarge`, `viewer.zoom`

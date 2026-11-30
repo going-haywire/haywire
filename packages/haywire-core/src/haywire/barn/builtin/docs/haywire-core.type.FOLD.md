@@ -14,7 +14,6 @@ header's hover tooltip.
 
 ## Reference
 
-- Key: `haywire-core:type:FOLD` · kind: type · class: `FOLD`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': True}`
 - widget_key: `haywire-core:widget:FoldWidget`

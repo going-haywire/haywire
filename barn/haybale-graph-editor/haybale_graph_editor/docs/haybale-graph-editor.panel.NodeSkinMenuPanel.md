@@ -12,6 +12,5 @@ never overrode its skin (which is most of them).
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:NodeSkinMenuPanel` · kind: panel · class: `NodeSkinMenuPanel`
 - surface: `selection-edit`
 - order: `20`

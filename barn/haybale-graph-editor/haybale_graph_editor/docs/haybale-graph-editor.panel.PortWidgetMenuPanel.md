@@ -9,6 +9,5 @@ component that isn't there.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:PortWidgetMenuPanel` · kind: panel · class: `PortWidgetMenuPanel`
 - surface: `pin-edit`
 - order: `20`

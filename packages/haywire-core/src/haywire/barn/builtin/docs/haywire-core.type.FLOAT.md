@@ -6,7 +6,6 @@ Float data type
 
 ## Reference
 
-- Key: `haywire-core:type:FLOAT` · kind: type · class: `FLOAT`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': 0.0}`
 - widget_key: `haywire-core:widget:NumberWidget`

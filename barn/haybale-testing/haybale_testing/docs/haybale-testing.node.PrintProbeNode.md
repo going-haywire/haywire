@@ -21,5 +21,4 @@ reaching into another library.
 
 ## Reference
 
-- Key: `haybale-testing:node:PrintProbeNode` · kind: node · class: `PrintProbeNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `done` (`haywire-core:type:EXEC`), `prepend` (`haywire-core:type:STRING`), `message` (`haywire-core:type:STRING`)

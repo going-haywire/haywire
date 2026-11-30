@@ -36,5 +36,4 @@ Volumes are added and moved in the Volumes editor.
 
 ## Reference
 
-- Key: `haybale-example:node:PathDemoNode` · kind: node · class: `PathDemoNode`
 - Ports: `path` (`haywire-core:type:PATH`), `file` (`haywire-core:type:FILE_PATH`), `image` (`haywire-core:type:FILE_PATH`), `folder` (`haywire-core:type:FOLDER_PATH`), `save_to` (`haywire-core:type:FILE_PATH`), `path_resolved` (`haywire-core:type:STRING`), `file_resolved` (`haywire-core:type:STRING`), `image_resolved` (`haywire-core:type:STRING`), `folder_resolved` (`haywire-core:type:STRING`), `save_to_resolved` (`haywire-core:type:STRING`), `problems` (`haywire-core:type:STRING`)

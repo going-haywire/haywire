@@ -30,6 +30,5 @@ pooled listeners, the next free one taking each callback.
 
 ## Reference
 
-- Key: `haybale-example:node:MergedCallbackEventNode` · kind: node · class: `MergedCallbackEventNode`
 - Ports: `custom_callback_count` (`haywire-core:type:INT`), `listen_callback_1` (`haywire-core:type:CALLBACK`), `triggered` (`haywire-core:type:EXEC`), `payload_1` (`haywire-core:type:FLOAT`)
 - Settings: `delivery.mode`

@@ -38,6 +38,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:ClipEventNode` · kind: node · class: `ClipEventNode`
 - Ports: `listen_callback` (`haybale-audio:type:CLIP_CALLBACK`), `clip_ready` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `timestamp` (`haywire-core:type:FLOAT`), `clip_number` (`haywire-core:type:INT`)
 - Settings: `dispatch.queue_mode`, `dispatch.max_queue_size`, `delivery.mode`

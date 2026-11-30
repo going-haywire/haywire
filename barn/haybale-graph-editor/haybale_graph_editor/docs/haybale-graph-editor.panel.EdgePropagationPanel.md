@@ -13,6 +13,5 @@ included; a refused switch shows the edge's mode again.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EdgePropagationPanel` · kind: panel · class: `EdgePropagationPanel`
 - surface: `edge`
 - order: `10`

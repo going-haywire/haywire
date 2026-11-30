@@ -22,7 +22,6 @@ No need to redefine it - the decorator auto-extracts cls=float from FLOAT.
 
 ## Reference
 
-- Key: `haybale-example:type:TEMPERATURE` · kind: type · class: `TEMPERATURE`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': 0.0}`
 - widget_key: `haybale-example:widget:TemperatureWidget`

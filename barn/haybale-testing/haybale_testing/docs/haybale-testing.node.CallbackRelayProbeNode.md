@@ -17,5 +17,4 @@ An empty `suffix` relays the value unchanged; absence is relayed as absence.
 
 ## Reference
 
-- Key: `haybale-testing:node:CallbackRelayProbeNode` · kind: node · class: `CallbackRelayProbeNode`
 - Ports: `in` (`haywire-core:type:CALLBACK`), `out` (`haywire-core:type:CALLBACK`)

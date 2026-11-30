@@ -14,7 +14,6 @@ the block period.
 
 ## Reference
 
-- Key: `haybale-audio:type:AUDIO_EXEC` · kind: type · class: `AUDIO_EXEC`
 - wire_type: `haywire-core:wire:ControlWire`
 - default: `{'value': {}}`
 - color: `#3f96b8`

@@ -11,6 +11,5 @@ when neither end of the edge has a pin to start the drag from.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ReconnectEdgeMenuPanel` · kind: panel · class: `ReconnectEdgeMenuPanel`
 - surface: `edge-menu`
 - order: `200`

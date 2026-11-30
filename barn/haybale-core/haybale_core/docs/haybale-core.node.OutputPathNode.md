@@ -44,5 +44,4 @@ The node reports an error naming the part when the stem is empty or contains
 
 ## Reference
 
-- Key: `haybale-core:node:OutputPathNode` · kind: node · class: `OutputPathNode`
 - Ports: `folder` (`haywire-core:type:FOLDER_PATH`), `subdir` (`haywire-core:type:STRING`), `stem` (`haywire-core:type:STRING`), `suffix` (`haywire-core:type:STRING`), `extension` (`haywire-core:type:STRING`), `path` (`haywire-core:type:FILE_PATH`), `out_folder` (`haywire-core:type:FOLDER_PATH`)

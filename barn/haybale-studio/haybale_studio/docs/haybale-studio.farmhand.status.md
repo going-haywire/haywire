@@ -8,6 +8,5 @@ Versions, workspace root, enabled-library counts, docs manifest URI. Call this f
 
 ## Reference
 
-- Key: `haybale-studio:farmhand:status` · kind: farmhand · class: `StudioStatusTool`
 - input_schema: `{'type': 'object', 'properties': {}, 'required': []}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

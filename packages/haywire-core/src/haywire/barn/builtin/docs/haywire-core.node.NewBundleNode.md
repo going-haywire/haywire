@@ -13,5 +13,4 @@ travel together on one wire.
 
 ## Reference
 
-- Key: `haywire-core:node:NewBundleNode` · kind: node · class: `NewBundleNode`
 - Ports: `bundle` (`haywire-core:type:BUNDLE`)

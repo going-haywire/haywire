@@ -13,7 +13,3 @@ the control (half the row, up to *Max Label Width*), above it, or nowhere.
 
 Widget nodes use it on the stage, where they draw no pins. A skin tagged
 `special`, `stage-only` and `widget-node` is offered in the same list.
-
-## Reference
-
-- Key: `haybale-core:skin:WidgetNodeSkin` · kind: skin · class: `WidgetNodeSkin`

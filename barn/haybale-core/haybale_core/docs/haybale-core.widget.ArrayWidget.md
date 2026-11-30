@@ -35,7 +35,3 @@ ArrayWidget.config(properties={"item": {"commit": True}})
 ```
 
 An item type without a widget shows a read-only item count instead of rows.
-
-## Reference
-
-- Key: `haybale-core:widget:ArrayWidget` · kind: widget · class: `ArrayWidget`

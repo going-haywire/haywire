@@ -15,7 +15,3 @@ Config options (via ``ButtonWidget.config(properties={...})``):
 Example::
 
     ButtonWidget.config(properties={'text': 'Run', 'icon': 'play_arrow'})
-
-## Reference
-
-- Key: `haywire-core:widget:ButtonWidget` · kind: widget · class: `ButtonWidget`

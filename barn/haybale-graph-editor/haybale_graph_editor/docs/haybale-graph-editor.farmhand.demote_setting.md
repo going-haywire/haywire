@@ -8,6 +8,5 @@ Reverse haybale-graph-editor_promote_setting: remove a promoted port by its port
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:demote_setting` · kind: farmhand · class: `GraphEditorDemoteSettingTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_id': {'type': 'string'}, 'port_id': {'type': 'string'}}, 'required': ['binding_id', 'node_id', 'port_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

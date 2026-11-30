@@ -9,7 +9,6 @@ into something viewable. The value is never saved with the graph.
 
 ## Reference
 
-- Key: `haybale-image:type:DEPTH_BUFFER` · kind: type · class: `DEPTH_BUFFER`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - color: `#00838f`

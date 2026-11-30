@@ -10,7 +10,6 @@ files over 512 KB show an informational message.
 
 ## Reference
 
-- Key: `haybale-studio:editor:FileViewerEditor` · kind: editor · class: `FileViewerEditor`
 - default_slot: `edit`
 - opens: `OpenBehavior.ON_PAYLOAD`
 - order: `100`

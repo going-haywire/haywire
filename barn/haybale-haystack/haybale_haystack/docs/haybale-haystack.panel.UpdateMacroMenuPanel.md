@@ -14,6 +14,5 @@ has unsaved edits in its tab.
 
 ## Reference
 
-- Key: `haybale-haystack:panel:UpdateMacroMenuPanel` · kind: panel · class: `UpdateMacroMenuPanel`
 - surface: `selection-macro`
 - order: `30`

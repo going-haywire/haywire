@@ -11,7 +11,6 @@ them. Same reasoning as the presence row itself.
 
 ## Reference
 
-- Key: `haybale-studio:editor:ActivityEditor` · kind: editor · class: `ActivityEditor`
 - default_slot: `info`
 - opens: `OpenBehavior.ON_CONTEXT`
 - order: `100`

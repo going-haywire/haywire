@@ -14,7 +14,6 @@ It pipes — the default. ``SelectionToolbarProvider`` satisfies
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:SelectionOverflowPanel` · kind: panel · class: `SelectionOverflowPanel`
 - surface: `toolbar`
 - hosts: `['selection']`
 - order: `900`

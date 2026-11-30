@@ -8,6 +8,5 @@ Lay out nodes in layers along the graph's layout direction, as one undo step. sc
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:arrange` · kind: farmhand · class: `GraphEditorArrangeTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'scope': {'type': 'string', 'default': 'all'}, 'node_id': {'type': 'string', 'default': None}, 'node_ids': {'type': 'array', 'items': {'type': 'string'}, 'default': None}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

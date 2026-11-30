@@ -8,6 +8,5 @@ With several nodes selected, lays out every flow they touch, centred where it wa
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ArrangeFlowMenuPanel` · kind: panel · class: `ArrangeFlowMenuPanel`
 - surface: `selection-layout`
 - order: `10`

@@ -13,6 +13,5 @@ widget's container element carries its own teardown (see
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:NodePortsPanel` · kind: panel · class: `NodePortsPanel`
 - surface: `ports`
 - order: `20`

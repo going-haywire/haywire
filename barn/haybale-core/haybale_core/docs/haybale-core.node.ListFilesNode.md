@@ -66,6 +66,5 @@ or it is a file) is reported as an error.
 
 ## Reference
 
-- Key: `haybale-core:node:ListFilesNode` · kind: node · class: `ListFilesNode`
 - Ports: `execute` (`haywire-core:type:EXEC`), `folder` (`haywire-core:type:FOLDER_PATH`), `next` (`haywire-core:type:EXEC`), `files` (`haybale-core:type:ARRAY`), `listing.pattern` (`haywire-core:type:STRING`)
 - Settings: `listing.pattern`, `listing.recursive`, `listing.limit`, `listing.total`

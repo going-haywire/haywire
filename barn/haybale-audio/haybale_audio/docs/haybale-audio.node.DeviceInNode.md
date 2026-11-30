@@ -65,6 +65,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:DeviceInNode` · kind: node · class: `DeviceInNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
 - Settings: `recording.device`, `recording.channels`, `recording.sample_rate`, `recording.block_size`

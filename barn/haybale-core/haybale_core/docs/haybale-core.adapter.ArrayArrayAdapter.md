@@ -21,7 +21,6 @@ Examples:
 
 ## Reference
 
-- Key: `haybale-core:adapter:ArrayArrayAdapter` · kind: adapter · class: `ArrayArrayAdapter`
 - converts_from: `haybale-core:type:ARRAY`
 - converts_to: `haybale-core:type:ARRAY`
 - priority: `0`

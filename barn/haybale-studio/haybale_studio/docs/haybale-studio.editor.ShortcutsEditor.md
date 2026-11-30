@@ -12,7 +12,6 @@ command that holds the key.
 
 ## Reference
 
-- Key: `haybale-studio:editor:ShortcutsEditor` · kind: editor · class: `ShortcutsEditor`
 - default_slot: `context`
 - opens: `OpenBehavior.REQUIRED`
 - order: `60`

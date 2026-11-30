@@ -19,5 +19,4 @@ Lists what an image, depth map or bundle carries.
 
 ## Reference
 
-- Key: `haywire-core:node:MetadataInfoNode` · kind: node · class: `MetadataInfoNode`
 - Ports: `carrier` (`haywire-core:type:CARRIER`), `text` (`haywire-core:type:STRING`), `count` (`haywire-core:type:INT`)

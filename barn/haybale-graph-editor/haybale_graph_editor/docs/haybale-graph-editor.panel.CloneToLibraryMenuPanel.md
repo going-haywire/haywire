@@ -9,6 +9,5 @@ copy is a new node class with its own name; this card is unchanged.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:CloneToLibraryMenuPanel` · kind: panel · class: `CloneToLibraryMenuPanel`
 - surface: `selection-develop`
 - order: `20`

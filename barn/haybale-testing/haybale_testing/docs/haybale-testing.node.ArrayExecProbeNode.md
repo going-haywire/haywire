@@ -18,5 +18,4 @@ that outlet. The worker stores what arrived on `exec_list_in` in `received`.
 
 ## Reference
 
-- Key: `haybale-testing:node:ArrayExecProbeNode` · kind: node · class: `ArrayExecProbeNode`
 - Ports: `exec_in` (`haywire-core:type:EXEC`), `exec_list_in` (`haybale-core:type:ARRAY`), `exec_list_out` (`haybale-core:type:ARRAY`)

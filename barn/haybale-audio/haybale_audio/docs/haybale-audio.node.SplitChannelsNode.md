@@ -21,5 +21,4 @@ are. An error names a channel the block does not have.
 
 ## Reference
 
-- Key: `haybale-audio:node:SplitChannelsNode` · kind: node · class: `SplitChannelsNode`
 - Ports: `audio` (`haybale-audio:type:AUDIO`), `ch_0` (`haywire-core:type:ADD`)

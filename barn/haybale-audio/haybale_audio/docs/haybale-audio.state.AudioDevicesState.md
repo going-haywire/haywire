@@ -9,7 +9,3 @@ of its own lists them whenever the sound system reports a change (JACK on Linux)
 ``Device watch`` seconds looks for a sound server that started or stopped. Each change is
 published as a payload-free ``AudioDevicesChanged`` scheduled onto the event loop; ``health``
 reads the last listing, so drawing never lists devices.
-
-## Reference
-
-- Key: `haybale-audio:state:AudioDevicesState` · kind: state · class: `AudioDevicesState`

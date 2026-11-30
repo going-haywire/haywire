@@ -19,5 +19,4 @@ names of the threads it ran on.
 
 ## Reference
 
-- Key: `haybale-testing:node:DrainConsumerProbeNode` · kind: node · class: `DrainConsumerProbeNode`
 - Ports: `exec_in` (`haywire-core:type:EXEC`), `queue` (`haybale-core:type:DRAIN`), `exec_out` (`haywire-core:type:EXEC`)

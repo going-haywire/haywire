@@ -16,6 +16,5 @@ doing is useful to every collaborator.
 
 ## Reference
 
-- Key: `haybale-studio:panel:OpenActivityPanel` · kind: panel · class: `OpenActivityPanel`
 - surface: `account`
 - order: `20`

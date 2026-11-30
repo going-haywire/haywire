@@ -26,7 +26,6 @@ volume on a background thread.
 
 ## Reference
 
-- Key: `haybale-models:editor:ModelsEditor` · kind: editor · class: `ModelsEditor`
 - default_slot: `action`
 - opens: `OpenBehavior.REQUIRED`
 - order: `100`

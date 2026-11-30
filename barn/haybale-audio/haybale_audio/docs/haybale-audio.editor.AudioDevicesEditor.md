@@ -16,7 +16,6 @@ lists under it, so the graph needs no change.
 
 ## Reference
 
-- Key: `haybale-audio:editor:AudioDevicesEditor` · kind: editor · class: `AudioDevicesEditor`
 - default_slot: `action`
 - opens: `OpenBehavior.REQUIRED`
 - order: `100`

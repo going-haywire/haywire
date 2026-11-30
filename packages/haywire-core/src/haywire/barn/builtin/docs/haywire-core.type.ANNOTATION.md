@@ -9,7 +9,6 @@ Its colour, dash, width and arrow heads are set per link.
 
 ## Reference
 
-- Key: `haywire-core:type:ANNOTATION` · kind: type · class: `ANNOTATION`
 - wire_type: `haywire-core:wire:AnnotationWire`
 - default: `{'value': ''}`
 - color: `#8e8e8e`

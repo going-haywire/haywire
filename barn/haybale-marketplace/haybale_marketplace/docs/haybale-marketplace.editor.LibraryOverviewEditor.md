@@ -13,7 +13,6 @@ Rebuilds on LIBRARY_STATE_CHANGED.
 
 ## Reference
 
-- Key: `haybale-marketplace:editor:LibraryOverviewEditor` · kind: editor · class: `LibraryOverviewEditor`
 - default_slot: `edit`
 - opens: `OpenBehavior.ON_CONTEXT`
 - order: `100`

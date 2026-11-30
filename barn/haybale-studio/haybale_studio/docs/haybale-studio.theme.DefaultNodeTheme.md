@@ -10,5 +10,4 @@ against.
 
 ## Reference
 
-- Key: `haybale-studio:theme:DefaultNodeTheme` · kind: theme · class: `DefaultNodeTheme`
 - theme_type: `node`

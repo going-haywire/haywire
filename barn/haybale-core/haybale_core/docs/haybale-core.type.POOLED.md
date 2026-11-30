@@ -30,6 +30,5 @@ Hooks:
 
 ## Reference
 
-- Key: `haybale-core:type:POOLED` · kind: type · class: `POOLED`
 - default: `{'value': {}}`
 - color: `#9c27b0`

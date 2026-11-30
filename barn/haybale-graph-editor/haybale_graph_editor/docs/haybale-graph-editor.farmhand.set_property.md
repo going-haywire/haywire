@@ -8,6 +8,5 @@ Set a node property (port value or settings field) by name. Undo-recorded. 'name
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:set_property` · kind: farmhand · class: `GraphEditorSetPropertyTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_id': {'type': 'string'}, 'name': {'type': 'string'}, 'value': {'anyOf': [{'type': 'string'}, {'type': 'number'}, {'type': 'integer'}, {'type': 'boolean'}, {'type': 'object'}, {'type': 'array'}, {'type': 'null'}], 'default': None}}, 'required': ['binding_id', 'node_id', 'name']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

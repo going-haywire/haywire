@@ -8,6 +8,5 @@ Nodes (with ports) and edges of an open graph. Pass detail=true for the full per
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:query_graph` · kind: farmhand · class: `GraphEditorQueryGraphTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'limit': {'type': 'integer', 'default': 100}, 'offset': {'type': 'integer', 'default': 0}, 'detail': {'type': 'boolean', 'default': False}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

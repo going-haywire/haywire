@@ -28,5 +28,4 @@ LabelWidget.config(properties={"wrap": True}, max_height=160)
 
 ## Reference
 
-- Key: `haywire-core:widget:LabelWidget` · kind: widget · class: `LabelWidget`
 - min_width: `120`

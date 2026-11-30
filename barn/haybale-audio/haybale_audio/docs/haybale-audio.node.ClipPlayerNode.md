@@ -52,6 +52,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:ClipPlayerNode` · kind: node · class: `ClipPlayerNode`
 - Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `callbacks` (`haybale-core:type:POOLED`), `finish_callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
 - Settings: `playback.block_size`, `playback.loop`, `playback.keep_running`

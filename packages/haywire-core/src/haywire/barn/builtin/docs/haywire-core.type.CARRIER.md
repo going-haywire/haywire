@@ -20,7 +20,6 @@ class MESH(CARRIER):
 
 ## Reference
 
-- Key: `haywire-core:type:CARRIER` · kind: type · class: `CARRIER`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - color: `#78909c`

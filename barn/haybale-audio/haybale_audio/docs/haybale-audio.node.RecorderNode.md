@@ -35,5 +35,4 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:RecorderNode` · kind: node · class: `RecorderNode`
 - Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `path` (`haywire-core:type:FILE_PATH`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `frames` (`haywire-core:type:INT`)

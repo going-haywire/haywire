@@ -10,7 +10,6 @@ them are Collect Clip and Clip Segmenter (blocks to clips) and Clip Player (a cl
 
 ## Reference
 
-- Key: `haybale-audio:type:AUDIO_CLIP` · kind: type · class: `AUDIO_CLIP`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - color: `#2f7fb0`

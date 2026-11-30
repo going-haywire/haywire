@@ -9,6 +9,5 @@ graph's layout direction to match.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:RotateClockwiseMenuPanel` · kind: panel · class: `RotateClockwiseMenuPanel`
 - surface: `selection-layout`
 - order: `40`

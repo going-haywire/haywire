@@ -14,5 +14,4 @@ Node with an `ARRAY[CALLBACK]` outlet and inlet; `heard` records each list the i
 
 ## Reference
 
-- Key: `haybale-testing:node:ArrayCallbackProbeNode` · kind: node · class: `ArrayCallbackProbeNode`
 - Ports: `names_out` (`haybale-core:type:ARRAY`), `names_in` (`haybale-core:type:ARRAY`)

@@ -9,7 +9,6 @@ with **Metadata** stamp fields, and take them out with its read fields.
 
 ## Reference
 
-- Key: `haywire-core:type:BUNDLE` · kind: type · class: `BUNDLE`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - color: `#546e7a`

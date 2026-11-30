@@ -9,6 +9,5 @@ around them on every side.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:TrimCanvasPanel` · kind: panel · class: `TrimCanvasPanel`
 - surface: `graph-toolbar`
 - order: `25`

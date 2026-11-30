@@ -9,6 +9,5 @@ copy of an existing node. Place later puts the node at this click.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:NewNodeToolbarPanel` · kind: panel · class: `NewNodeToolbarPanel`
 - surface: `graph-toolbar`
 - order: `30`

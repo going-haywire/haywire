@@ -8,6 +8,5 @@ Docs for an installed library (OVERVIEW/QUICKREF/README from its folder) or an a
 
 ## Reference
 
-- Key: `haybale-marketplace:farmhand:get_library_docs` · kind: farmhand · class: `MarketplaceGetLibraryDocsTool`
 - input_schema: `{'type': 'object', 'properties': {'library': {'type': 'string'}, 'component': {'type': 'string', 'default': ''}, 'full': {'type': 'boolean', 'default': False}}, 'required': ['library']}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': True}`

@@ -9,7 +9,3 @@ type a key and pick a type to add one; hover a type to see its class, what it
 holds and its library. A key
 holds letters, digits and `_`, and appears once; the Add button stays disabled
 otherwise. To rename a field, remove it and add it again.
-
-## Reference
-
-- Key: `haywire-core:widget:FieldListWidget` · kind: widget · class: `FieldListWidget`

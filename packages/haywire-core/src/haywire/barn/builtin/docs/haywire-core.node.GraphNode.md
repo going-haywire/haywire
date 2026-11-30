@@ -15,7 +15,3 @@ graph_node.reconcile_interface()              # after a boundary port edit
 
 The node type follows the interface: a Subgraph with no control crossings
 makes this a DATA node, anything else a CONTROL node.
-
-## Reference
-
-- Key: `haywire-core:node:GraphNode` · kind: node · class: `GraphNode`

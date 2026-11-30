@@ -11,6 +11,5 @@ these rows — the same portal trap that gave menus three different colours.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:NodeAppearancePanel` · kind: panel · class: `NodeAppearancePanel`
 - surface: `node-appearance`
 - order: `10`

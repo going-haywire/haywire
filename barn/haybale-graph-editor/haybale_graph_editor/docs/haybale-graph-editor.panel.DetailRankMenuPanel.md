@@ -10,6 +10,5 @@ options from the enum.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:DetailRankMenuPanel` · kind: panel · class: `DetailRankMenuPanel`
 - surface: `selection-detail`
 - order: `10`

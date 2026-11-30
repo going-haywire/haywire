@@ -49,7 +49,6 @@ structural fact. The generated port carries the ELEMENT type, so an
 
 ## Reference
 
-- Key: `haywire-core:type:OPTIONAL` · kind: type · class: `OPTIONAL`
 - default: `{'value': None}`
 - widget_key: `haywire-core:widget:OptionalWidget`
 - color: `#757575`

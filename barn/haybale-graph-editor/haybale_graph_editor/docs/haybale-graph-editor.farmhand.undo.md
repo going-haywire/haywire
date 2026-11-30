@@ -8,6 +8,5 @@ Undo the last change on this graph's undo timeline — SHARED between the human 
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:undo` · kind: farmhand · class: `GraphEditorUndoTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

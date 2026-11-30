@@ -10,7 +10,6 @@ it expands into. It pipes — the three commands inside reach the same
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:RebuildSelectionMenuPanel` · kind: panel · class: `RebuildSelectionMenuPanel`
 - surface: `selection-develop`
 - hosts: `['selection-rebuild']`
 - order: `30`

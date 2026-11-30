@@ -21,7 +21,6 @@ Examples:
 
 ## Reference
 
-- Key: `haybale-example:adapter:MapsStringArrayAdapter` · kind: adapter · class: `MapsStringArrayAdapter`
 - converts_from: `haybale-example:type:STRING_MAP`
 - converts_to: `haybale-core:type:ARRAY`
 - priority: `0`

@@ -18,5 +18,4 @@ Applies the chosen operation to Value A and Value B; division by zero gives 0.0.
 
 ## Reference
 
-- Key: `haybale-example:node:MathOperationNode` · kind: node · class: `MathOperationNode`
 - Ports: `operator` (`haybale-example:type:MATH_OPERATION`), `value_a` (`haywire-core:type:FLOAT`), `value_b` (`haywire-core:type:FLOAT`), `result` (`haywire-core:type:FLOAT`)

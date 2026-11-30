@@ -11,6 +11,5 @@ Forgetting the origin keeps the card as it is and makes it a plain Group.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ModifiedInstanceMenuPanel` · kind: panel · class: `ModifiedInstanceMenuPanel`
 - surface: `selection-macro`
 - order: `40`

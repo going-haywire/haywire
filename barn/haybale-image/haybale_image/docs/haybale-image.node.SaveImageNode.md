@@ -69,6 +69,5 @@ For Each File → Load Image → … → Save Image (Path = Output Path)
 
 ## Reference
 
-- Key: `haybale-image:node:SaveImageNode` · kind: node · class: `SaveImageNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `image` (`haybale-image:type:IMAGE`), `path` (`haywire-core:type:FILE_PATH`), `if_exists` (`haywire-core:type:STRING`), `depth` (`haywire-core:type:STRING`), `next` (`haywire-core:type:EXEC`), `saved` (`haywire-core:type:FILE_PATH`), `progress.main` (`haywire-core:type:PROGRESS`)
 - Settings: `png.compression`, `png.write_fields`, `jpeg.quality`, `webp.quality`, `webp.lossless`, `tiff.compression`, `avif.quality`, `progress.main`

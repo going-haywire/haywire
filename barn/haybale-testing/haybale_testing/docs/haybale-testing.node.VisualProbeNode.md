@@ -18,5 +18,4 @@ The pins are `note_in` and `note_out`, the inlet `count_in` and the outlet `valu
 
 ## Reference
 
-- Key: `haybale-testing:node:VisualProbeNode` · kind: node · class: `VisualProbeNode`
 - Ports: `note_in` (`haybale-testing:type:TEST_VISUAL`), `count_in` (`haybale-testing:type:TEST_VISUAL_COUNT`), `note_out` (`haybale-testing:type:TEST_VISUAL`), `value` (`haywire-core:type:FLOAT`)

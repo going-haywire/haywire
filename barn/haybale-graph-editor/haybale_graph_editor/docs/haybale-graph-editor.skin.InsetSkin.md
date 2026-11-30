@@ -12,7 +12,3 @@ In the patch the card has its title, then the body, with the card's pins on
 its edges. On a stage it is the body alone. Collapsed, it is the usual
 folded card. The body is at least 240 × 160 px and clips what lies beyond
 its edge; make the card larger to show more.
-
-## Reference
-
-- Key: `haybale-graph-editor:skin:InsetSkin` · kind: skin · class: `InsetSkin`

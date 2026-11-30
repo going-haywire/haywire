@@ -31,6 +31,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-example:node:CallbackEventNode` · kind: node · class: `CallbackEventNode`
 - Ports: `custom_name` (`haywire-core:type:FOLD`), `custom_callback_name` (`haywire-core:type:STRING`), `thread_mode` (`haywire-core:type:STRING`), `listen_callback` (`haywire-core:type:CALLBACK`), `triggered` (`haywire-core:type:EXEC`), `payload` (`haywire-core:type:FLOAT`)
 - Settings: `delivery.mode`

@@ -55,6 +55,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:ClipQueueNode` · kind: node · class: `ClipQueueNode`
 - Ports: `push` (`haywire-core:type:EXEC`), `pop` (`haywire-core:type:EXEC`), `clear` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `status` (`haywire-core:type:STRING`), `pushed` (`haywire-core:type:EXEC`), `popped` (`haywire-core:type:EXEC`), `empty` (`haywire-core:type:EXEC`), `cleared` (`haywire-core:type:EXEC`), `clip_out` (`haybale-audio:type:AUDIO_CLIP`), `count` (`haywire-core:type:INT`)
 - Settings: `queue.order`, `queue.max_clips`

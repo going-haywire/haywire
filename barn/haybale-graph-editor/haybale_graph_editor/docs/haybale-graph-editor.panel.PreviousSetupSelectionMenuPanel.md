@@ -6,6 +6,5 @@ Restore or discard the active node's previous setup, whatever skin draws it. See
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:PreviousSetupSelectionMenuPanel` · kind: panel · class: `PreviousSetupSelectionMenuPanel`
 - surface: `selection`
 - order: `1`

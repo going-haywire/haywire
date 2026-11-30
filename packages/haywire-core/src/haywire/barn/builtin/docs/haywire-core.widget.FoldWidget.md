@@ -13,7 +13,3 @@ Config options (via `FoldWidget.config(properties={...})`):
 
 - `text` (str): The fold's label.
 - `description` (str): The text under the label in the triangle's tooltip.
-
-## Reference
-
-- Key: `haywire-core:widget:FoldWidget` · kind: widget · class: `FoldWidget`

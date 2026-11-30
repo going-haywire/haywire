@@ -23,6 +23,5 @@ is `{"weights": {name: weight}}`, each listener's weight under its name.
 
 ## Reference
 
-- Key: `haybale-testing:node:RecordEmitProbeNode` · kind: node · class: `RecordEmitProbeNode`
 - Ports: `execute` (`haywire-core:type:EXEC`), `subscriptions` (`haybale-core:type:POOLED`), `exec` (`haywire-core:type:EXEC`)
 - Settings: `backlog.size`, `backlog.full`

@@ -36,6 +36,5 @@ def worker(self, context):
 
 ## Reference
 
-- Key: `haybale-core:type:DRAIN` · kind: type · class: `DRAIN`
 - default: `{'max_len': 64}`
 - color: `#757575`

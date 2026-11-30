@@ -19,7 +19,3 @@ existing COLOR port is untouched.
 Example::
 
     ColorWidget.config(properties={'alpha': True})
-
-## Reference
-
-- Key: `haywire-core:widget:ColorWidget` · kind: widget · class: `ColorWidget`

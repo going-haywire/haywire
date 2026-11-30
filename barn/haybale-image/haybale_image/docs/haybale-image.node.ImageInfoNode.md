@@ -21,5 +21,4 @@ Reports the width, height, channel layout and bit depth of an `Image`.
 
 ## Reference
 
-- Key: `haybale-image:node:ImageInfoNode` · kind: node · class: `ImageInfoNode`
 - Ports: `image` (`haybale-image:type:IMAGE`), `width` (`haywire-core:type:INT`), `height` (`haywire-core:type:INT`), `layout` (`haywire-core:type:STRING`), `depth` (`haywire-core:type:INT`)

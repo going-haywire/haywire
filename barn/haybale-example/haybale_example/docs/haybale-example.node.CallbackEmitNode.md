@@ -37,6 +37,5 @@ Listeners set to Pooled share each emit; Backlog Size emits wait while all are b
 
 ## Reference
 
-- Key: `haybale-example:node:CallbackEmitNode` · kind: node · class: `CallbackEmitNode`
 - Ports: `execute` (`haywire-core:type:EXEC`), `custom_name` (`haywire-core:type:FOLD`), `custom_callback_name` (`haywire-core:type:STRING`), `sequential_mode` (`haywire-core:type:BOOL`), `payload` (`haywire-core:type:FLOAT`), `edge_callback` (`haybale-core:type:POOLED`), `exec` (`haywire-core:type:EXEC`)
 - Settings: `backlog.size`, `backlog.full`

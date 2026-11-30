@@ -55,6 +55,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:ReblockNode` · kind: node · class: `ReblockNode`
 - Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
 - Settings: `reblock.block_size`

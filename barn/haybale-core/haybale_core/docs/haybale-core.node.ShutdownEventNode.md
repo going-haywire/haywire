@@ -47,5 +47,4 @@ Examples:
 
 ## Reference
 
-- Key: `haybale-core:node:ShutdownEventNode` · kind: node · class: `ShutdownEventNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `timestamp` (`haywire-core:type:FLOAT`)

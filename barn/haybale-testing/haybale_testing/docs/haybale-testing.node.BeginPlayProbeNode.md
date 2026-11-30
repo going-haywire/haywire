@@ -11,5 +11,4 @@ Test-only event node triggered when execution starts.
 
 ## Reference
 
-- Key: `haybale-testing:node:BeginPlayProbeNode` · kind: node · class: `BeginPlayProbeNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `timestamp` (`haywire-core:type:FLOAT`)

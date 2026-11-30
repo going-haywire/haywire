@@ -15,5 +15,4 @@ A chip field (all twelve choices chosen) and a plain single select.
 
 ## Reference
 
-- Key: `haybale-testing:node:ChipFieldProbeNode` · kind: node · class: `ChipFieldProbeNode`
 - Ports: `chips` (`haywire-core:type:STRING`), `plain` (`haywire-core:type:STRING`), `passthrough` (`haywire-core:type:STRING`)

@@ -15,5 +15,4 @@ Prints a message to the haywire ui console.
 
 ## Reference
 
-- Key: `haybale-core:node:PrintNode` · kind: node · class: `PrintNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `done` (`haywire-core:type:EXEC`), `message` (`haywire-core:type:STRING`)

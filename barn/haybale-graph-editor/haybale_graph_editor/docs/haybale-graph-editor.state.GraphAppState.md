@@ -7,7 +7,3 @@ coordinate writes; GraphEditor performs reads.
 
 While a container is registered, every change to its undo history
 publishes ``GraphHistoryChanged`` on the event loop.
-
-## Reference
-
-- Key: `haybale-graph-editor:state:GraphAppState` · kind: state · class: `GraphAppState`

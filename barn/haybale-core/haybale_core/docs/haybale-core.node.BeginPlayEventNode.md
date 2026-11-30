@@ -15,5 +15,4 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-core:node:BeginPlayEventNode` · kind: node · class: `BeginPlayEventNode`
 - Ports: `exec` (`haywire-core:type:EXEC`), `timestamp` (`haywire-core:type:FLOAT`)

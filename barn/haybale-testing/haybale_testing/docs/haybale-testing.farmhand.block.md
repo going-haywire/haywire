@@ -8,6 +8,5 @@ Sleep for `seconds` (default 1.0) off the event loop via ctx.offload(). With `ga
 
 ## Reference
 
-- Key: `haybale-testing:farmhand:block` · kind: farmhand · class: `BlockTool`
 - input_schema: `{'type': 'object', 'properties': {'seconds': {'type': 'number', 'default': 1.0}, 'gate': {'type': 'string', 'default': None}}, 'required': []}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

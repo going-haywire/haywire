@@ -8,6 +8,5 @@ A hot reload rebuilds every node of the reloaded class from its new code; a node
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:previous_setup` · kind: farmhand · class: `GraphEditorPreviousSetupTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_ids': {'type': 'array', 'items': {'type': 'string'}}, 'action': {'type': 'string'}}, 'required': ['binding_id', 'node_ids', 'action']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

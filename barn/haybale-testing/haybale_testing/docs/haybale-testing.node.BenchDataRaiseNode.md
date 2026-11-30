@@ -14,5 +14,4 @@ One FLOAT inlet `x`, one FLOAT outlet `y`; the worker raises every time.
 
 ## Reference
 
-- Key: `haybale-testing:node:BenchDataRaiseNode` · kind: node · class: `BenchDataRaiseNode`
 - Ports: `x` (`haywire-core:type:FLOAT`), `y` (`haywire-core:type:FLOAT`)

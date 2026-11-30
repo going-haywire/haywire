@@ -19,7 +19,3 @@ every config widget unusably narrow.
 Groups are not rendered as a hierarchy here — a two-column split has no
 place to put an indented, collapsible subtree without one column growing
 past the other. Use the stacked skin on nodes whose ports are grouped.
-
-## Reference
-
-- Key: `haybale-graph-editor:skin:SplitNodeSkin` · kind: skin · class: `SplitNodeSkin`

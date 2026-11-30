@@ -13,7 +13,6 @@ issubclass(source_type, sink_type) check.
 
 ## Reference
 
-- Key: `haywire-core:adapter:StringToChoicesAdapter` · kind: adapter · class: `StringToChoicesAdapter`
 - converts_from: `haywire-core:type:STRING`
 - converts_to: `haywire-core:type:CHOICES`
 - priority: `0`

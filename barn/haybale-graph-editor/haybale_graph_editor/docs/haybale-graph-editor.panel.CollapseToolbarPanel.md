@@ -19,6 +19,5 @@ which would contradict the words beside it.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:CollapseToolbarPanel` · kind: panel · class: `CollapseToolbarPanel`
 - surface: `toolbar`
 - order: `100`

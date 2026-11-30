@@ -7,5 +7,4 @@ changes the emitted vars, so every token differs from the shipped themes.
 
 ## Reference
 
-- Key: `haybale-testing:theme:TestNodeTheme` · kind: theme · class: `TestNodeTheme`
 - theme_type: `node`

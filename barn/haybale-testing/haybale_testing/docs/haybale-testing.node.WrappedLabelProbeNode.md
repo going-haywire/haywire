@@ -14,5 +14,4 @@ A long text shown with `LabelWidget` in its wrapping mode.
 
 ## Reference
 
-- Key: `haybale-testing:node:WrappedLabelProbeNode` · kind: node · class: `WrappedLabelProbeNode`
 - Ports: `text` (`haywire-core:type:STRING`), `passthrough` (`haywire-core:type:STRING`)

@@ -9,7 +9,6 @@ selected nodes cannot be styled together. See ``_selection_forms``.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:AppearanceToolbarPanel` · kind: panel · class: `AppearanceToolbarPanel`
 - surface: `toolbar`
 - hosts: `['node-appearance']`
 - order: `200`

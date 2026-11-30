@@ -30,5 +30,4 @@ self.add(IMAGE.as_inlet(
 
 ## Reference
 
-- Key: `haybale-image:widget:ImageViewerWidget` · kind: widget · class: `ImageViewerWidget`
 - min_width: `160`

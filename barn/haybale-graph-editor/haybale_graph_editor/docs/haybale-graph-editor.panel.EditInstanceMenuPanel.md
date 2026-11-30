@@ -10,6 +10,5 @@ of it are unchanged.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EditInstanceMenuPanel` · kind: panel · class: `EditInstanceMenuPanel`
 - surface: `selection-macro`
 - order: `20`

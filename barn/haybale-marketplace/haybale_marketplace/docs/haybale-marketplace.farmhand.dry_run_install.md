@@ -8,6 +8,5 @@ Resolve what installing install_spec would remove or upgrade, WITHOUT actually i
 
 ## Reference
 
-- Key: `haybale-marketplace:farmhand:dry_run_install` · kind: farmhand · class: `MarketplaceDryRunInstallTool`
 - input_schema: `{'type': 'object', 'properties': {'install_spec': {'type': 'string'}}, 'required': ['install_spec']}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': True}`

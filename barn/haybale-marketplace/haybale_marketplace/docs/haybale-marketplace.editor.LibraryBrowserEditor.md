@@ -10,7 +10,6 @@ context.app.library_manager.
 
 ## Reference
 
-- Key: `haybale-marketplace:editor:LibraryBrowserEditor` · kind: editor · class: `LibraryBrowserEditor`
 - default_slot: `action`
 - opens: `OpenBehavior.REQUIRED`
 - order: `30`

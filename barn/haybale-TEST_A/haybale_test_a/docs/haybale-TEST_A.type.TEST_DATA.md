@@ -14,7 +14,6 @@ Attributes:
 
 ## Reference
 
-- Key: `haybale-TEST_A:type:TEST_DATA` · kind: type · class: `TEST_DATA`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': None}`
 - color: `#FF5722`

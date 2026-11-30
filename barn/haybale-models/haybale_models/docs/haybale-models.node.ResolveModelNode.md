@@ -31,5 +31,4 @@ port's preferred order is used.
 
 ## Reference
 
-- Key: `haybale-models:node:ResolveModelNode` · kind: node · class: `ResolveModelNode`
 - Ports: `model` (`haybale-models:type:MODEL_REF`), `path` (`haywire-core:type:FILE_PATH`), `sha256` (`haywire-core:type:STRING`), `size` (`haywire-core:type:INT`)

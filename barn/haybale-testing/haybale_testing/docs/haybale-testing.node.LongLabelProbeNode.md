@@ -14,5 +14,4 @@ A status shown with `LabelWidget`, as the audio nodes show theirs.
 
 ## Reference
 
-- Key: `haybale-testing:node:LongLabelProbeNode` · kind: node · class: `LongLabelProbeNode`
 - Ports: `status` (`haywire-core:type:STRING`), `passthrough` (`haywire-core:type:STRING`)

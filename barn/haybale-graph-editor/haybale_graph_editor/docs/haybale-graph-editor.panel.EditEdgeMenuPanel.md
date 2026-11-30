@@ -11,7 +11,6 @@ that UX for the edge's adapter chain instead.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:EditEdgeMenuPanel` · kind: panel · class: `EditEdgeMenuPanel`
 - surface: `edge-menu`
 - hosts: `['edge-edit']`
 - order: `300`

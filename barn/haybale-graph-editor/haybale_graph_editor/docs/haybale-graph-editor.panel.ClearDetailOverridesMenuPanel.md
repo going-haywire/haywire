@@ -19,6 +19,5 @@ there is nothing for a node's own collapse state to fall back to — see
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ClearDetailOverridesMenuPanel` · kind: panel · class: `ClearDetailOverridesMenuPanel`
 - surface: `selection-detail`
 - order: `20`

@@ -8,6 +8,5 @@ Close an open graph session by binding_id, removing it from the open-entries lis
 
 ## Reference
 
-- Key: `haybale-haystack:farmhand:close_graph` · kind: farmhand · class: `HaystackCloseGraphTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

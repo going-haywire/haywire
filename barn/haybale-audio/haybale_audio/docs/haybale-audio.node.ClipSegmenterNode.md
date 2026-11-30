@@ -69,6 +69,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:ClipSegmenterNode` · kind: node · class: `ClipSegmenterNode`
 - Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `cut` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
 - Settings: `segmenting.threshold`, `segmenting.hangover_ms`, `segmenting.preroll_ms`, `segmenting.postroll_ms`, `segmenting.min_seconds`, `segmenting.max_seconds`, `backlog.size`, `backlog.full`

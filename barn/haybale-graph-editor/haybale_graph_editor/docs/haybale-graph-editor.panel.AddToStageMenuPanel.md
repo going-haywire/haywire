@@ -6,6 +6,5 @@ Put the selected nodes on the stage; offered when the selection holds an off-sta
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:AddToStageMenuPanel` · kind: panel · class: `AddToStageMenuPanel`
 - surface: `selection`
 - order: `430`

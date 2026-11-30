@@ -22,5 +22,4 @@ or that leads outside its volume, is reported as an error.
 
 ## Reference
 
-- Key: `haybale-core:node:ResolvePathNode` · kind: node · class: `ResolvePathNode`
 - Ports: `path` (`haywire-core:type:PATH`), `resolved` (`haywire-core:type:STRING`)

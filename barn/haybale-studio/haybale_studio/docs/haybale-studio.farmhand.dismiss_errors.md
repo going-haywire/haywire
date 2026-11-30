@@ -8,6 +8,5 @@ Dismiss ledger entries: pass seq=<n> to remove one, or all=true to clear every r
 
 ## Reference
 
-- Key: `haybale-studio:farmhand:dismiss_errors` · kind: farmhand · class: `StudioDismissErrorsTool`
 - input_schema: `{'type': 'object', 'properties': {'seq': {'type': 'integer', 'default': None}, 'all': {'type': 'boolean', 'default': False}}, 'required': []}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': True, 'idempotent_hint': True, 'open_world_hint': False}`

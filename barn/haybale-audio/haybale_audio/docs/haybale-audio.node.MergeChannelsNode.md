@@ -21,5 +21,4 @@ sample rate and number of samples; an error names the difference.
 
 ## Reference
 
-- Key: `haybale-audio:node:MergeChannelsNode` · kind: node · class: `MergeChannelsNode`
 - Ports: `in_0` (`haywire-core:type:ADD`), `merged` (`haybale-audio:type:AUDIO`)

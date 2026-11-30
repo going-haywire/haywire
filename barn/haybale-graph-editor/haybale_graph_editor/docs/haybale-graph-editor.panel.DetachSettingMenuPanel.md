@@ -11,6 +11,5 @@ gesture and takes it away by one.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:DetachSettingMenuPanel` · kind: panel · class: `DetachSettingMenuPanel`
 - surface: `pin`
 - order: `20`

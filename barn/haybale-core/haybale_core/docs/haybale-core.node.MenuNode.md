@@ -33,6 +33,5 @@ menu keeps its last item.
 
 ## Reference
 
-- Key: `haybale-core:node:MenuNode` · kind: node · class: `MenuNode`
 - Ports: `in` (`haywire-core:type:STRING`), `value` (`haywire-core:type:CHOICES`)
 - Settings: `style.label_position`, `style.max_label_width`, `style.label_align`, `style.font`, `style.font_size`, `style.bold`, `style.italic`, `style.label_color`, `style.background`, `style.border`, `menu.options`

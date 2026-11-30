@@ -46,5 +46,4 @@ MODEL_REF.as_inlet("model", widget_config={"properties": {"filter": {"scale": [4
 
 ## Reference
 
-- Key: `haybale-models:widget:ModelRefWidget` · kind: widget · class: `ModelRefWidget`
 - min_width: `220`

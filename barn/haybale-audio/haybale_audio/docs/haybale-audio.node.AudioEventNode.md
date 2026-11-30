@@ -39,6 +39,5 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-audio:node:AudioEventNode` · kind: node · class: `AudioEventNode`
 - Ports: `listen_callback` (`haybale-audio:type:AUDIO_CALLBACK`), `block_ready` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `timestamp` (`haywire-core:type:FLOAT`), `block_number` (`haywire-core:type:INT`)
 - Settings: `dispatch.queue_mode`, `dispatch.max_queue_size`

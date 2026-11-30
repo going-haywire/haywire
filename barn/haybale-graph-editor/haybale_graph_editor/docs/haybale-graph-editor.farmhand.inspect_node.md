@@ -26,6 +26,5 @@ Value notes: a port holding a non-JSON value (mesh, frame) reports value_omitted
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:inspect_node` · kind: farmhand · class: `GraphEditorInspectNodeTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_id': {'type': 'string'}, 'get': {'type': 'array', 'items': {'type': 'string', 'enum': ['summary', 'node_id', 'ports', 'settings', 'props', 'state']}, 'minItems': 1}, 'data': {'type': 'string', 'enum': ['info', 'value', 'all']}, 'by_name': {'type': 'array', 'items': {'type': 'string'}}, 'by_bag': {'type': 'array', 'items': {'type': 'string'}}, 'by_category': {'type': 'array', 'items': {'type': 'string'}}, 'by_dir': {'type': 'array', 'items': {'type': 'string', 'enum': ['inlet', 'swinglet', 'outlet', 'config']}}}, 'required': ['binding_id', 'node_id', 'get']}`
 - annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

@@ -18,6 +18,5 @@ hunting for.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ResetNodeCardsMenuPanel` · kind: panel · class: `ResetNodeCardsMenuPanel`
 - surface: `graph-more`
 - order: `10`

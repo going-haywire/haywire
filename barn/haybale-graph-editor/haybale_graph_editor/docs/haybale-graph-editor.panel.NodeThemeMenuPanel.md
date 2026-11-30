@@ -11,6 +11,5 @@ open. The row polls false rather than pointing at something arbitrary.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:NodeThemeMenuPanel` · kind: panel · class: `NodeThemeMenuPanel`
 - surface: `selection-edit`
 - order: `30`

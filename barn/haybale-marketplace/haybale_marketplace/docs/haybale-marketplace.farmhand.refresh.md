@@ -8,6 +8,5 @@ Re-fetch all subscribed markets/stalls over the network and rewrite the project'
 
 ## Reference
 
-- Key: `haybale-marketplace:farmhand:refresh` · kind: farmhand · class: `MarketplaceRefreshTool`
 - input_schema: `{'type': 'object', 'properties': {}, 'required': []}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': True}`

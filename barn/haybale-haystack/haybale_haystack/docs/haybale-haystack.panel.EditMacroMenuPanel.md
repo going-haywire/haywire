@@ -11,6 +11,5 @@ saving that document writes the macro file in its library.
 
 ## Reference
 
-- Key: `haybale-haystack:panel:EditMacroMenuPanel` · kind: panel · class: `EditMacroMenuPanel`
 - surface: `selection-macro`
 - order: `10`

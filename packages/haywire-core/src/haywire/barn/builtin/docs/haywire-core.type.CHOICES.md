@@ -10,7 +10,6 @@ callable}.
 
 ## Reference
 
-- Key: `haywire-core:type:CHOICES` · kind: type · class: `CHOICES`
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': ''}`
 - widget_key: `haywire-core:widget:MenuWidget`

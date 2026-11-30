@@ -8,6 +8,5 @@ Create a new untitled, unsaved graph and return its binding_id. The graph appear
 
 ## Reference
 
-- Key: `haybale-haystack:farmhand:create_graph` · kind: farmhand · class: `HaystackCreateGraphTool`
 - input_schema: `{'type': 'object', 'properties': {}, 'required': []}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

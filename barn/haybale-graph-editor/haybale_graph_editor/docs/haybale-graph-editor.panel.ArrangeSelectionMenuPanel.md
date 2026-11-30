@@ -8,7 +8,6 @@ Moves the selected nodes up or down the order they paint in, in the view the men
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:ArrangeSelectionMenuPanel` · kind: panel · class: `ArrangeSelectionMenuPanel`
 - surface: `selection`
 - hosts: `['selection-arrange']`
 - order: `420`

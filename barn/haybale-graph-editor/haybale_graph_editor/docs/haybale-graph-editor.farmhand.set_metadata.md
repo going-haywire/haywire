@@ -8,6 +8,5 @@ Set one or more of a graph's document metadata fields — label (free-text title
 
 ## Reference
 
-- Key: `haybale-graph-editor:farmhand:set_metadata` · kind: farmhand · class: `GraphEditorSetMetadataTool`
 - input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'label': {'type': 'string', 'default': None}, 'description': {'type': 'string', 'default': None}, 'author': {'type': 'string', 'default': None}, 'version': {'type': 'string', 'default': None}}, 'required': ['binding_id']}`
 - annotations: `{'read_only_hint': False, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

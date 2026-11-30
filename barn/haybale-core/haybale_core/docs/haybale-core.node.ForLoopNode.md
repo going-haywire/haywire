@@ -36,5 +36,4 @@ Outputs:
 
 ## Reference
 
-- Key: `haybale-core:node:ForLoopNode` · kind: node · class: `ForLoopNode`
 - Ports: `execute` (`haywire-core:type:EXEC`), `start` (`haywire-core:type:INT`), `end` (`haywire-core:type:INT`), `step` (`haywire-core:type:INT`), `break_loop` (`haywire-core:type:EXEC`), `loop_body` (`haywire-core:type:EXEC`), `index` (`haywire-core:type:INT`), `completed` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)

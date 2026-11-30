@@ -13,7 +13,3 @@ Config options (via ``SliderWidget.config(properties={...})``):
 Example::
 
     SliderWidget.config(properties={'min': -1.0, 'max': 1.0, 'step': 0.01})
-
-## Reference
-
-- Key: `haywire-core:widget:SliderWidget` · kind: widget · class: `SliderWidget`

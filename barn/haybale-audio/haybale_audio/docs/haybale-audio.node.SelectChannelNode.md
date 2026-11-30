@@ -22,5 +22,4 @@ An error names a channel the block does not have.
 
 ## Reference
 
-- Key: `haybale-audio:node:SelectChannelNode` · kind: node · class: `SelectChannelNode`
 - Ports: `audio` (`haybale-audio:type:AUDIO`), `channels` (`haywire-core:type:STRING`), `selected` (`haybale-audio:type:AUDIO`)

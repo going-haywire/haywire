@@ -8,6 +8,5 @@ Not offered on a promoted pin, which is hidden by demoting its setting.
 
 ## Reference
 
-- Key: `haybale-graph-editor:panel:HidePinMenuPanel` · kind: panel · class: `HidePinMenuPanel`
 - surface: `pin`
 - order: `110`
