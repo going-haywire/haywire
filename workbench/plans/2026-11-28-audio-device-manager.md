@@ -253,8 +253,15 @@ zeros. Reproduced outside the studio: holding the GIL 200 ms while a Line plays 
 2048 frames of zeros. Before slice 3 the nodes closed their streams in the stop's cleanup, before
 the collection.
 
-The studio that stopped answering was alive, at about 1% CPU, with no core dump; its log was
-overwritten by the restart, and it has not happened again.
+Fixed by pausing the stream (see the notes below, *The grace period*).
+
+The studio that stopped answering was alive, at about 1% CPU, with no core dump. The cause, found
+with a stress of the real JACK Lines under gdb: PipeWire's JACK layer stops a client's realtime
+thread with `pthread_cancel` on `jack_deactivate`; when our Python process callback waits for the
+GIL just then, the thread dies holding the GIL's mutex and every Python thread waits forever
+(`.insights/project_pipewire_jack_cancel_hang.md`). Haywire's JACK clients need
+`loop.cancel = false`, by a PipeWire config rule on their name; the stress then ran 150 cycles
+without a hang (before: hung at cycles 4, 18 and 65).
 
 ### Slice 3 notes
 
