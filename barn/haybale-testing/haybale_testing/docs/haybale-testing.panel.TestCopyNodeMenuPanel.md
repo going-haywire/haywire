@@ -1,8 +1,7 @@
 # Copy Node
 
-`haybale-testing:panel:TestCopyNodeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_node`
-- **order**: `20`
+- Key: `haybale-testing:panel:TestCopyNodeMenuPanel` · kind: panel · class: `TestCopyNodeMenuPanel`
+- surface: `test_node`
+- order: `20`

@@ -1,14 +1,11 @@
 # Reset Selection
 
-`haybale-graph-editor:panel:ResetSelectionMenuPanel` · kind: panel
+Reset every node/edge in the selection in one step.
 
 Reset every node/edge in the selection in one step.
 
-## Details
+## Reference
 
-- **surface**: `selection-rebuild`
-- **order**: `30`
-
-## Notes
-
-Reset every node/edge in the selection in one step.
+- Key: `haybale-graph-editor:panel:ResetSelectionMenuPanel` · kind: panel · class: `ResetSelectionMenuPanel`
+- surface: `selection-rebuild`
+- order: `30`

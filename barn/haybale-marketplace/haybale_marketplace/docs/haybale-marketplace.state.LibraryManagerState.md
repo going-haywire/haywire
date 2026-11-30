@@ -1,9 +1,9 @@
 # Library Manager State
 
-`haybale-marketplace:state:LibraryManagerState` · kind: state
+Publishes the LibraryManager for editor consumption.
 
 Publishes the LibraryManager for editor consumption.
 
-## Notes
+## Reference
 
-Publishes the LibraryManager for editor consumption.
+- Key: `haybale-marketplace:state:LibraryManagerState` · kind: state · class: `LibraryManagerState`

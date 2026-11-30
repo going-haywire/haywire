@@ -1,10 +1,6 @@
 # Macro
 
-`haywire-core:node:MacroNode` · kind: node
-
 A card standing for a macro: a Subgraph that lives in its own file.
-
-## Notes
 
 One placement of a macro template.
 
@@ -16,3 +12,7 @@ owns its port values.
 The interior is runtime state, so an interior edit that only saves never
 marks the host unsaved; an edit that reassembles the interior still
 reassembles the host.
+
+## Reference
+
+- Key: `haywire-core:node:MacroNode` · kind: node · class: `MacroNode`

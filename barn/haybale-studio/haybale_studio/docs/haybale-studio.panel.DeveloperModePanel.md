@@ -1,15 +1,6 @@
 # Developer mode
 
-`haybale-studio:panel:DeveloperModePanel` · kind: panel
-
 Toggles developer mode for this session.
-
-## Details
-
-- **surface**: `account`
-- **order**: `50`
-
-## Notes
 
 Toggles ``ctx.developer_mode`` for THIS session.
 
@@ -35,3 +26,9 @@ the state on the NEXT open — the row already on screen is a drawn element
 nothing redraws, so the icon is swapped in place here. Same pattern, and
 the same defensive child lookup, as SelectionCollapsePanel's expand/
 collapse row in haybale-graph-editor.
+
+## Reference
+
+- Key: `haybale-studio:panel:DeveloperModePanel` · kind: panel · class: `DeveloperModePanel`
+- surface: `account`
+- order: `50`

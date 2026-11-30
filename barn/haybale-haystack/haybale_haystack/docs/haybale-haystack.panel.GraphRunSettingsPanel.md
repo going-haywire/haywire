@@ -1,14 +1,11 @@
 # Graph Settings
 
-`haybale-haystack:panel:GraphRunSettingsPanel` · kind: panel
+Renders the GraphRunSettings for the currently active graph.
 
 Renders the GraphRunSettings for the currently active graph.
 
-## Details
+## Reference
 
-- **surface**: `execution`
-- **order**: `20`
-
-## Notes
-
-Renders the GraphRunSettings for the currently active graph.
+- Key: `haybale-haystack:panel:GraphRunSettingsPanel` · kind: panel · class: `GraphRunSettingsPanel`
+- surface: `execution`
+- order: `20`

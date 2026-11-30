@@ -1,8 +1,7 @@
 # Delete Connection
 
-`haybale-testing:panel:TestDeleteEdgeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_edge`
-- **order**: `10`
+- Key: `haybale-testing:panel:TestDeleteEdgeMenuPanel` · kind: panel · class: `TestDeleteEdgeMenuPanel`
+- surface: `test_edge`
+- order: `10`

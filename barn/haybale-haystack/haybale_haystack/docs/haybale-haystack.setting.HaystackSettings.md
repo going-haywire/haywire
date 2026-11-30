@@ -1,9 +1,9 @@
 # Haystack
 
-`haybale-haystack:setting:HaystackSettings` · kind: setting
+Per-workspace settings for haystack scalars.
 
 Per-workspace settings for haystack scalars.
 
-## Notes
+## Reference
 
-Per-workspace settings for haystack scalars.
+- Key: `haybale-haystack:setting:HaystackSettings` · kind: setting · class: `HaystackSettings`

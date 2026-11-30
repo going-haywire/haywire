@@ -1,14 +1,11 @@
 # Node Properties
 
-`haybale-graph-editor:panel:NodePropertiesPanel` · kind: panel
+Displays per-instance node settings (collapsed, locked, skin, etc.).
 
 Displays per-instance node settings (collapsed, locked, skin, etc.).
 
-## Details
+## Reference
 
-- **surface**: `node`
-- **order**: `20`
-
-## Notes
-
-Displays per-instance node settings (collapsed, locked, skin, etc.).
+- Key: `haybale-graph-editor:panel:NodePropertiesPanel` · kind: panel · class: `NodePropertiesPanel`
+- surface: `node`
+- order: `20`

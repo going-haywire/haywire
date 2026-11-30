@@ -1,8 +1,7 @@
 # Connection Errors
 
-`haybale-testing:panel:TestEdgeErrorsMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_edge`
-- **order**: `0`
+- Key: `haybale-testing:panel:TestEdgeErrorsMenuPanel` · kind: panel · class: `TestEdgeErrorsMenuPanel`
+- surface: `test_edge`
+- order: `0`

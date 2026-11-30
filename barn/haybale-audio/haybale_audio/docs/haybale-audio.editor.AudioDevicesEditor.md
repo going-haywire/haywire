@@ -1,16 +1,6 @@
 # Audio Devices
 
-`haybale-audio:editor:AudioDevicesEditor` · kind: editor
-
 This machine's audio devices and whether each works now
-
-## Details
-
-- **default_slot**: `action`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `100`
-
-## Notes
 
 System default and each added device, with its input and output and whether each works now.
 
@@ -23,3 +13,10 @@ Below, *Used by graphs, not added* lists each name a Device In or Device Out use
 device here: a graph from another machine, or one saved before its devices were added, which
 names the sound card itself. *Add* adds it under that name, on the device the sound system
 lists under it, so the graph needs no change.
+
+## Reference
+
+- Key: `haybale-audio:editor:AudioDevicesEditor` · kind: editor · class: `AudioDevicesEditor`
+- default_slot: `action`
+- opens: `OpenBehavior.REQUIRED`
+- order: `100`

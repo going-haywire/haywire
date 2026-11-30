@@ -1,14 +1,11 @@
 # Add to Stage
 
-`haybale-graph-editor:panel:AddToStageMenuPanel` · kind: panel
+Put the selected nodes on the stage; offered when the selection holds an off-stage node.
 
 Put the selected nodes on the stage; offered when the selection holds an off-stage node.
 
-## Details
+## Reference
 
-- **surface**: `selection`
-- **order**: `430`
-
-## Notes
-
-Put the selected nodes on the stage; offered when the selection holds an off-stage node.
+- Key: `haybale-graph-editor:panel:AddToStageMenuPanel` · kind: panel · class: `AddToStageMenuPanel`
+- surface: `selection`
+- order: `430`

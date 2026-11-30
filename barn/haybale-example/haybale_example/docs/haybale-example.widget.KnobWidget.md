@@ -1,13 +1,6 @@
 # KnobWidget
 
-`haybale-example:widget:KnobWidget` · kind: widget
-
 knob widget
-
-## Details
-
-
-## Notes
 
 Rotary knob widget for numeric ports.
 
@@ -22,3 +15,7 @@ Config options (via ``KnobWidget.config(properties={...})``):
 Example::
 
     KnobWidget.config(properties={'min': 0, 'max': 360, 'step': 1, 'color': 'teal'})
+
+## Reference
+
+- Key: `haybale-example:widget:KnobWidget` · kind: widget · class: `KnobWidget`

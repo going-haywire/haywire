@@ -1,16 +1,6 @@
 # Array to Array
 
-`haybale-core:adapter:ArrayArrayAdapter` · kind: adapter
-
 Transform array elements (ARRAY[X] → ARRAY[Y])
-
-## Details
-
-- **converts_from**: `haybale-core:type:ARRAY`
-- **converts_to**: `haybale-core:type:ARRAY`
-- **priority**: `0`
-
-## Notes
 
 Transforms ARRAY[X] → ARRAY[Y].
 
@@ -28,3 +18,10 @@ Examples:
     adapter = ArrayArrayAdapter(element_adapter=float_to_str)
     result = adapter.convert([1.5, None, 2.7])
     # → ["1.50", "2.70"]  (None skipped)
+
+## Reference
+
+- Key: `haybale-core:adapter:ArrayArrayAdapter` · kind: adapter · class: `ArrayArrayAdapter`
+- converts_from: `haybale-core:type:ARRAY`
+- converts_to: `haybale-core:type:ARRAY`
+- priority: `0`

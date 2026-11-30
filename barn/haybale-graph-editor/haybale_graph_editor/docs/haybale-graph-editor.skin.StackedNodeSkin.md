@@ -1,10 +1,6 @@
 # Stacked
 
-`haybale-graph-editor:skin:StackedNodeSkin` · kind: skin
-
 One port column, outlets over configs over inlets, with collapsible groups
-
-## Notes
 
 The default skin: every port type stacked in ONE column.
 
@@ -22,3 +18,7 @@ Features:
 - Header pins for ports a collapsed group hides but an edge still needs
 - Node collapse honoured through ``is_collapsed`` (ADR 0032)
 - Automatic port ordering
+
+## Reference
+
+- Key: `haybale-graph-editor:skin:StackedNodeSkin` · kind: skin · class: `StackedNodeSkin`

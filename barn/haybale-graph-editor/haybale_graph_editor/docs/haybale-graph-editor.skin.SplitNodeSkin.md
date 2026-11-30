@@ -1,10 +1,6 @@
 # Split
 
-`haybale-graph-editor:skin:SplitNodeSkin` · kind: skin
-
 Configs across the top, inlets and outlets in columns side by side
-
-## Notes
 
 Two-band skin: configs span the card, inlets and outlets split beneath.
 
@@ -23,3 +19,7 @@ every config widget unusably narrow.
 Groups are not rendered as a hierarchy here — a two-column split has no
 place to put an indented, collapsible subtree without one column growing
 past the other. Use the stacked skin on nodes whose ports are grouped.
+
+## Reference
+
+- Key: `haybale-graph-editor:skin:SplitNodeSkin` · kind: skin · class: `SplitNodeSkin`

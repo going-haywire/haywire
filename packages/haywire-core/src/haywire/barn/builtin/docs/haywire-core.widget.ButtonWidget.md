@@ -1,13 +1,6 @@
 # ButtonWidget
 
-`haywire-core:widget:ButtonWidget` · kind: widget
-
 button widget
-
-## Details
-
-
-## Notes
 
 Push button for boolean ports: a click sets the port to ``True``.
 
@@ -22,3 +15,7 @@ Config options (via ``ButtonWidget.config(properties={...})``):
 Example::
 
     ButtonWidget.config(properties={'text': 'Run', 'icon': 'play_arrow'})
+
+## Reference
+
+- Key: `haywire-core:widget:ButtonWidget` · kind: widget · class: `ButtonWidget`

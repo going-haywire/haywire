@@ -1,12 +1,16 @@
 # Size Box Aspect Probe
 
-`haybale-testing:node:SizeBoxAspectProbeNode` · kind: node
-
 Hosts an oversized widget declaring min_width only
 
-## Ports
+## Config
 
-| id | direction | type | description |
-|---|---|---|---|
-| `preview` | config | `haywire-core:type:STRING` | Text data |
-| `passthrough` | outlet | `haywire-core:type:STRING` | Text data |
+- **Preview** · `STRING` — Text data
+
+## Outlets
+
+- **Passthrough** · `STRING` — Text data
+
+## Reference
+
+- Key: `haybale-testing:node:SizeBoxAspectProbeNode` · kind: node · class: `SizeBoxAspectProbeNode`
+- Ports: `preview` (`haywire-core:type:STRING`), `passthrough` (`haywire-core:type:STRING`)

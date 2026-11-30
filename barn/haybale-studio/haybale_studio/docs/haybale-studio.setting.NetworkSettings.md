@@ -1,10 +1,6 @@
 # Network
 
-`haybale-studio:setting:NetworkSettings` · kind: setting
-
 Where the studio's web server listens.
-
-## Notes
 
 Where the studio's web server listens.
 
@@ -15,3 +11,7 @@ machines.
 
 A port number is not a security control: binding 8125 instead of 8124
 exposes nothing that 8124 did not.
+
+## Reference
+
+- Key: `haybale-studio:setting:NetworkSettings` · kind: setting · class: `NetworkSettings`

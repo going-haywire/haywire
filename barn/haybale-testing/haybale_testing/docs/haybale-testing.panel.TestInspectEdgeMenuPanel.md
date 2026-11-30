@@ -1,8 +1,7 @@
 # Inspect Connection
 
-`haybale-testing:panel:TestInspectEdgeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_edge`
-- **order**: `20`
+- Key: `haybale-testing:panel:TestInspectEdgeMenuPanel` · kind: panel · class: `TestInspectEdgeMenuPanel`
+- surface: `test_edge`
+- order: `20`

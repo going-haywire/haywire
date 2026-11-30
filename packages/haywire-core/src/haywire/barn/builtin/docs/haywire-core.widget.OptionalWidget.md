@@ -1,13 +1,6 @@
 # OptionalWidget
 
-`haywire-core:widget:OptionalWidget` · kind: widget
-
 Optional value — the wrapped type's widget, plus an absence state
-
-## Details
-
-
-## Notes
 
 Renders an ``OPTIONAL[T]`` field in whichever of its two states it is in.
 
@@ -43,3 +36,7 @@ has to distinguish for no benefit.
 Stateless by design: it answers the same way every time rather than
 remembering the last value, which would die on every panel redraw and make
 the same gesture give different answers.
+
+## Reference
+
+- Key: `haywire-core:widget:OptionalWidget` · kind: widget · class: `OptionalWidget`

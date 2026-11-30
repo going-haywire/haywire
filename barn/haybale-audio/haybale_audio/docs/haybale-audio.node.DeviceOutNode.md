@@ -1,29 +1,6 @@
 # Device Out
 
-`haybale-audio:node:DeviceOutNode` · kind: node
-
 Plays audio blocks on a sound device
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `write` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `audio` | inlet | `haybale-audio:type:AUDIO` | Block to play |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `depth` | outlet | `haywire-core:type:INT` | Whole number |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `device` | output | `'System default'` | Output device to play on: System default, or a device added in Audio devices, with its channels and sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
-| `buffer_ms` | output | `300` | Audio the sound device holds ahead. It keeps playing when the program is busy for less than this, for example while a large graph loads, and delays the sound as much; 0 uses the device's default. On Linux it is at least two of PipeWire's periods: 43 ms at 1024 frames and 48 kHz. |
-| `prefill` | output | `8` | Blocks queued before playback starts and kept queued. More blocks ride out longer stalls of the flow, with more delay. With the device's buffer they must hold one device period and about 20 ms more; the status says when they don't. |
-
-## Notes
 
 Plays each block on an output device.
 
@@ -61,3 +38,30 @@ Inputs:
 Outputs:
     next: Control flow after a block is queued
     depth: Frames queued for the device
+
+## Inlets
+
+- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Audio** · `AUDIO` — Block to play
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Depth** · `INT` — Whole number
+
+## Settings
+
+- **Device** (output) · default `'System default'` — Output device to play on: System default, or a device added in Audio devices, with its channels and sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running.
+- **Device Buffer (ms)** (output) · default `300` — Audio the sound device holds ahead. It keeps playing when the program is busy for less than this, for example while a large graph loads, and delays the sound as much; 0 uses the device's default. On Linux it is at least two of PipeWire's periods: 43 ms at 1024 frames and 48 kHz.
+- **Prefill** (output) · default `8` — Blocks queued before playback starts and kept queued. More blocks ride out longer stalls of the flow, with more delay. With the device's buffer they must hold one device period and about 20 ms more; the status says when they don't.
+
+## Reference
+
+- Key: `haybale-audio:node:DeviceOutNode` · kind: node · class: `DeviceOutNode`
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `depth` (`haywire-core:type:INT`)
+- Settings: `output.device`, `output.buffer_ms`, `output.prefill`

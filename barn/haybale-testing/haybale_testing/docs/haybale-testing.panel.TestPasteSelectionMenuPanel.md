@@ -1,8 +1,7 @@
 # Paste
 
-`haybale-testing:panel:TestPasteSelectionMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_selection`
-- **order**: `20`
+- Key: `haybale-testing:panel:TestPasteSelectionMenuPanel` · kind: panel · class: `TestPasteSelectionMenuPanel`
+- surface: `test_selection`
+- order: `20`

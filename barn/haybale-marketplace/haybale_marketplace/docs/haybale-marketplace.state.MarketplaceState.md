@@ -1,10 +1,6 @@
 # Marketplace State
 
-`haybale-marketplace:state:MarketplaceState` · kind: state
-
 Owns marketplace orchestration for the studio library.
-
-## Notes
 
 Owns marketplace orchestration for the studio library.
 
@@ -21,3 +17,7 @@ Path derivation (in on_enable):
   - workspace_root from haywire.core.di.context.get_workspace_root().
   - global_path = ~/.haywire/db/haybale_marketplace/marketplace.toml.
   - project_path = <workspace_root>/.haywire/marketplace.toml.
+
+## Reference
+
+- Key: `haybale-marketplace:state:MarketplaceState` · kind: state · class: `MarketplaceState`

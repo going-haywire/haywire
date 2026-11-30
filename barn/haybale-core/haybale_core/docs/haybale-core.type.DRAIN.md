@@ -1,15 +1,6 @@
 # Drain
 
-`haybale-core:type:DRAIN` · kind: type
-
 Every value its edge delivers, queued until the node takes them
-
-## Details
-
-- **default**: `{'max_len': 64}`
-- **color**: `#757575`
-
-## Notes
 
 An inlet that keeps every value its edge delivers, in order, until the node takes them.
 
@@ -42,3 +33,9 @@ def worker(self, context):
 ```
 
 `self.value(id)` shows the queued values without taking them.
+
+## Reference
+
+- Key: `haybale-core:type:DRAIN` · kind: type · class: `DRAIN`
+- default: `{'max_len': 64}`
+- color: `#757575`

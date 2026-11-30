@@ -1,13 +1,6 @@
 # CheckboxWidget
 
-`haywire-core:widget:CheckboxWidget` · kind: widget
-
 checkbox widget
-
-## Details
-
-
-## Notes
 
 Checkbox widget for boolean ports.
 
@@ -18,3 +11,7 @@ Config options (via ``CheckboxWidget.config(properties={...})``):
 Example::
 
     CheckboxWidget.config(properties={'text': 'Enable feature'})
+
+## Reference
+
+- Key: `haywire-core:widget:CheckboxWidget` · kind: widget · class: `CheckboxWidget`

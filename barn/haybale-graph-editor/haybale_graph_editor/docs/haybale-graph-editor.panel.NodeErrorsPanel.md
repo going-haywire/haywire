@@ -1,14 +1,11 @@
 # Node Errors
 
-`haybale-graph-editor:panel:NodeErrorsPanel` · kind: panel
+Node errors panel for PropertiesEditor.
 
 Node errors panel for PropertiesEditor.
 
-## Details
+## Reference
 
-- **surface**: `node`
-- **order**: `0`
-
-## Notes
-
-Node errors panel for PropertiesEditor.
+- Key: `haybale-graph-editor:panel:NodeErrorsPanel` · kind: panel · class: `NodeErrorsPanel`
+- surface: `node`
+- order: `0`

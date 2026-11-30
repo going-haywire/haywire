@@ -1,9 +1,9 @@
 # Workbench Theme
 
-`haybale-studio:setting:WorkbenchThemeSettings` · kind: setting
+Global settings controlling the active workbench theme.
 
 Global settings controlling the active workbench theme.
 
-## Notes
+## Reference
 
-Global settings controlling the active workbench theme.
+- Key: `haybale-studio:setting:WorkbenchThemeSettings` · kind: setting · class: `WorkbenchThemeSettings`

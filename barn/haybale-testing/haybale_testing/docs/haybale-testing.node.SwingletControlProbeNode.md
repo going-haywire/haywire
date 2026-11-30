@@ -1,15 +1,14 @@
 # Swinglet Control Probe
 
-`haybale-testing:node:SwingletControlProbeNode` · kind: node
-
 Test-only: a control node with an exec swinglet that counts its runs.
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `flow` | swinglet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Notes
-
 Control node with an `EXEC` swinglet `flow`. Each run increments `runs` and returns `flow`.
+
+## Swinglets
+
+- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Reference
+
+- Key: `haybale-testing:node:SwingletControlProbeNode` · kind: node · class: `SwingletControlProbeNode`
+- Ports: `flow` (`haywire-core:type:EXEC`)

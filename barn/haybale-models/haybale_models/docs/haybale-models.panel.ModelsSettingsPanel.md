@@ -1,14 +1,11 @@
 # Models
 
-`haybale-models:panel:ModelsSettingsPanel` · kind: panel
+Model download behaviour: how many files download in parallel.
 
 Model download behaviour: how many files download in parallel.
 
-## Details
+## Reference
 
-- **surface**: `barns`
-- **order**: `10`
-
-## Notes
-
-Model download behaviour: how many files download in parallel.
+- Key: `haybale-models:panel:ModelsSettingsPanel` · kind: panel · class: `ModelsSettingsPanel`
+- surface: `barns`
+- order: `10`

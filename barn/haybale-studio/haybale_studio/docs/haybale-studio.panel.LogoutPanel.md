@@ -1,14 +1,11 @@
 # Sign out
 
-`haybale-studio:panel:LogoutPanel` · kind: panel
+Ends this browser session. Hidden entirely when authentication is off.
 
 Ends this browser session. Hidden entirely when authentication is off.
 
-## Details
+## Reference
 
-- **surface**: `account`
-- **order**: `90`
-
-## Notes
-
-Ends this browser session. Hidden entirely when authentication is off.
+- Key: `haybale-studio:panel:LogoutPanel` · kind: panel · class: `LogoutPanel`
+- surface: `account`
+- order: `90`

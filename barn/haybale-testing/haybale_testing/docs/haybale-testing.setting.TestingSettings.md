@@ -1,7 +1,7 @@
 # Testing
 
-`haybale-testing:setting:TestingSettings` · kind: setting
-
-## Notes
-
 Global defaults for the testing library.
+
+## Reference
+
+- Key: `haybale-testing:setting:TestingSettings` · kind: setting · class: `TestingSettings`

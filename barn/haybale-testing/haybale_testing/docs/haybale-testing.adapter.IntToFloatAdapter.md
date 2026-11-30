@@ -1,11 +1,10 @@
 # IntToFloatAdapter
 
-`haybale-testing:adapter:IntToFloatAdapter` · kind: adapter
-
 Convert integer to float
 
-## Details
+## Reference
 
-- **converts_from**: `haybale-testing:type:TEST_INT`
-- **converts_to**: `haybale-testing:type:TEST_FLOAT`
-- **priority**: `0`
+- Key: `haybale-testing:adapter:IntToFloatAdapter` · kind: adapter · class: `IntToFloatAdapter`
+- converts_from: `haybale-testing:type:TEST_INT`
+- converts_to: `haybale-testing:type:TEST_FLOAT`
+- priority: `0`

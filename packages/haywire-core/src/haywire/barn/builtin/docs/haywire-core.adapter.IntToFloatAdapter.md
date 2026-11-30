@@ -1,11 +1,10 @@
 # IntToFloatAdapter
 
-`haywire-core:adapter:IntToFloatAdapter` · kind: adapter
-
 Convert integer to float
 
-## Details
+## Reference
 
-- **converts_from**: `haywire-core:type:INT`
-- **converts_to**: `haywire-core:type:FLOAT`
-- **priority**: `0`
+- Key: `haywire-core:adapter:IntToFloatAdapter` · kind: adapter · class: `IntToFloatAdapter`
+- converts_from: `haywire-core:type:INT`
+- converts_to: `haywire-core:type:FLOAT`
+- priority: `0`

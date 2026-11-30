@@ -12,6 +12,12 @@
 ## macro
 - `haybale-example:macro:NewMacroGroup` — NewMacroGroup — TestMacroGroup to see how macros work
 
+## catalog
+- `haybale-example:catalog:1x-BroadcastToStudio-Compact-onnx` — BroadcastToStudio Compact (ONNX) — The ONNX conversions of BroadcastToStudio Compact, at full (fp32) and half (fp16) precision. A cartoon restoration model: removes compression artifacts and blur at the same resolution.
+- `haybale-example:catalog:2x-Compact-Pretrain` — Compact Pretrain — This is a collection of pretrained models for Real-ESRGAN's Compact architecture. There are 1x, 2x, and 4x models, as well as 1x and 2x "UltraCompact" and "SuperUltraCompact" models (think of these as the equivalent to ESRGAN "lite" models). By using these are pretrains for your models, you can ensure that your models are able to be interpolated with other Compact models that were trained from these. These pretrains are compatible with most existing compact models.
+- `haybale-example:catalog:4x-Compact-Pretrain` — Compact Pretrain — This is a collection of pretrained models for Real-ESRGAN's Compact architecture. There are 1x, 2x, and 4x models, as well as 1x and 2x "UltraCompact" and "SuperUltraCompact" models (think of these as the equivalent to ESRGAN "lite" models). By using these are pretrains for your models, you can ensure that your models are able to be interpolated with other Compact models that were trained from these. These pretrains are compatible with most existing compact models.
+- `haybale-example:catalog:Qwen2_5-0_5B-Instruct-whole-repo` — Qwen2.5 0.5B Instruct (whole repo) — Demo of a whole-repo Hugging Face address: the snapshot of Qwen/Qwen2.5-0.5B-Instruct at one commit, limited by include patterns to the config, tokenizer and model.safetensors files (about 1 GB, Xet-stored). Resolves to the snapshot folder. Useful for checking fetch progress and cancel on a large file.
+
 ## type
 - `haybale-example:type:FILL` — Fill — Solid colour or gradient background
 - `haybale-example:type:MATH_OPERATION` — Math Operation — Simple mathematical operations for one or two float values

@@ -1,8 +1,7 @@
 # Connection Path
 
-`haybale-testing:panel:TestEdgePathMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_edge`
-- **order**: `15`
+- Key: `haybale-testing:panel:TestEdgePathMenuPanel` · kind: panel · class: `TestEdgePathMenuPanel`
+- surface: `test_edge`
+- order: `15`

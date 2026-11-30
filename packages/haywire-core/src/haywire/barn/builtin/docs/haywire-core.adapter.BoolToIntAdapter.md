@@ -1,15 +1,12 @@
 # BoolToIntAdapter
 
-`haywire-core:adapter:BoolToIntAdapter` · kind: adapter
+Convert bool to integer
 
 Convert bool to integer
 
-## Details
+## Reference
 
-- **converts_from**: `haywire-core:type:BOOL`
-- **converts_to**: `haywire-core:type:INT`
-- **priority**: `0`
-
-## Notes
-
-Convert bool to integer
+- Key: `haywire-core:adapter:BoolToIntAdapter` · kind: adapter · class: `BoolToIntAdapter`
+- converts_from: `haywire-core:type:BOOL`
+- converts_to: `haywire-core:type:INT`
+- priority: `0`

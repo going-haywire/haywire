@@ -1,14 +1,11 @@
 # Node
 
-`haybale-graph-editor:panel:NodeSourceMenuPanel` · kind: panel
+The node class itself, as a row that opens its source.
 
 The node class itself, as a row that opens its source.
 
-## Details
+## Reference
 
-- **surface**: `selection-edit`
-- **order**: `10`
-
-## Notes
-
-The node class itself, as a row that opens its source.
+- Key: `haybale-graph-editor:panel:NodeSourceMenuPanel` · kind: panel · class: `NodeSourceMenuPanel`
+- surface: `selection-edit`
+- order: `10`

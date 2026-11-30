@@ -1,14 +1,6 @@
 # ModelRefWidget
 
-`haybale-models:widget:ModelRefWidget` · kind: widget
-
 Pick a model
-
-## Details
-
-- **min_width**: `220`
-
-## Notes
 
 Pick the model a node uses.
 
@@ -51,3 +43,8 @@ Options (in `properties`):
 ```python
 MODEL_REF.as_inlet("model", widget_config={"properties": {"filter": {"scale": [4]}}})
 ```
+
+## Reference
+
+- Key: `haybale-models:widget:ModelRefWidget` · kind: widget · class: `ModelRefWidget`
+- min_width: `220`

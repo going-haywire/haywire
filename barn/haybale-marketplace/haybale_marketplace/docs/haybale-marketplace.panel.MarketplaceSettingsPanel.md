@@ -1,14 +1,11 @@
 # Marketplace
 
-`haybale-marketplace:panel:MarketplaceSettingsPanel` · kind: panel
+How libraries are installed: which PyTorch build they fetch.
 
 How libraries are installed: which PyTorch build they fetch.
 
-## Details
+## Reference
 
-- **surface**: `barns`
-- **order**: `10`
-
-## Notes
-
-How libraries are installed: which PyTorch build they fetch.
+- Key: `haybale-marketplace:panel:MarketplaceSettingsPanel` · kind: panel · class: `MarketplaceSettingsPanel`
+- surface: `barns`
+- order: `10`

@@ -1,15 +1,6 @@
 # Propagation
 
-`haybale-graph-editor:panel:EdgePropagationMenuPanel` · kind: panel
-
 Lazy propagation pulls data on demand instead of pushing it to the target node.
-
-## Details
-
-- **surface**: `edge-menu`
-- **order**: `100`
-
-## Notes
 
 Show an edge's propagation mode and switch it between lazy and eager.
 
@@ -25,3 +16,9 @@ The icon and label both name the current mode: propagation is a standing
 property of the edge, so the row reads "Propagation: Lazy/Eager"
 rather than a command. A mode the connection fixes draws a disabled row. An edge
 without propagation (a callback or visual edge) does not poll, so no row is drawn.
+
+## Reference
+
+- Key: `haybale-graph-editor:panel:EdgePropagationMenuPanel` · kind: panel · class: `EdgePropagationMenuPanel`
+- surface: `edge-menu`
+- order: `100`

@@ -1,13 +1,6 @@
 # NumberWidget
 
-`haywire-core:widget:NumberWidget` · kind: widget
-
 Fast number input widget
-
-## Details
-
-
-## Notes
 
 Blender-style number input widget for float and int ports.
 
@@ -30,3 +23,7 @@ Config options (via ``NumberWidget.config(properties={...})``):
 Example::
 
     NumberWidget.config(properties={'min': 0, 'max': 200, 'step': 0.5})
+
+## Reference
+
+- Key: `haywire-core:widget:NumberWidget` · kind: widget · class: `NumberWidget`

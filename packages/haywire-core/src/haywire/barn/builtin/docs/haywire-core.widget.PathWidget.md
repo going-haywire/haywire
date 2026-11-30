@@ -1,14 +1,6 @@
 # PathWidget
 
-`haywire-core:widget:PathWidget` · kind: widget
-
 Pick a file or folder inside a volume
-
-## Details
-
-- **min_width**: `200`
-
-## Notes
 
 Pick a file or folder inside a volume such as the project folder or `models`.
 
@@ -30,3 +22,8 @@ Options (in `properties`):
 PathWidget.config(properties={"mode": "folder"})
 PathWidget.config(properties={"mode": "file", "extensions": [".png", ".jpg"]})
 ```
+
+## Reference
+
+- Key: `haywire-core:widget:PathWidget` · kind: widget · class: `PathWidget`
+- min_width: `200`

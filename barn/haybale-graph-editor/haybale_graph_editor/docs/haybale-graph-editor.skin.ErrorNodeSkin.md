@@ -1,10 +1,6 @@
 # Error
 
-`haybale-graph-editor:skin:ErrorNodeSkin` · kind: skin
-
 Error skin that provides error styling for nodes
-
-## Notes
 
 Error skin that provides error styling for nodes.
 
@@ -24,3 +20,7 @@ the node behind it is already broken: hiding its ports to save elements
 would withhold exactly the information the user opened it for. A node
 folded to a title is a particularly bad failure mode here, since the fold
 would hide the fact that anything is wrong.
+
+## Reference
+
+- Key: `haybale-graph-editor:skin:ErrorNodeSkin` · kind: skin · class: `ErrorNodeSkin`

@@ -1,9 +1,9 @@
 # File Browser State
 
-`haybale-studio:state:FileBrowserState` · kind: state
+Per-session state for the FileBrowser editor.
 
 Per-session state for the FileBrowser editor.
 
-## Notes
+## Reference
 
-Per-session state for the FileBrowser editor.
+- Key: `haybale-studio:state:FileBrowserState` · kind: state · class: `FileBrowserState`

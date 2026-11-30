@@ -1,14 +1,11 @@
 # Default Skins
 
-`haybale-studio:panel:NodeSkinDefaultPanel` · kind: panel
+Node Default Skins.
 
 Node Default Skins.
 
-## Details
+## Reference
 
-- **surface**: `app`
-- **order**: `20`
-
-## Notes
-
-Node Default Skins.
+- Key: `haybale-studio:panel:NodeSkinDefaultPanel` · kind: panel · class: `NodeSkinDefaultPanel`
+- surface: `app`
+- order: `20`

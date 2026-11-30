@@ -1,13 +1,6 @@
 # ColorWidget
 
-`haywire-core:widget:ColorWidget` · kind: widget
-
 Color picker widget
-
-## Details
-
-
-## Notes
 
 Color picker widget for COLOR ports.
 
@@ -26,3 +19,7 @@ existing COLOR port is untouched.
 Example::
 
     ColorWidget.config(properties={'alpha': True})
+
+## Reference
+
+- Key: `haywire-core:widget:ColorWidget` · kind: widget · class: `ColorWidget`

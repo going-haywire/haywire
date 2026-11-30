@@ -1,9 +1,9 @@
 # Edit State
 
-`haybale-graph-editor:state:EditState` · kind: state
+Per-session graph-editor state: selection, active items, clipboard.
 
 Per-session graph-editor state: selection, active items, clipboard.
 
-## Notes
+## Reference
 
-Per-session graph-editor state: selection, active items, clipboard.
+- Key: `haybale-graph-editor:state:EditState` · kind: state · class: `EditState`

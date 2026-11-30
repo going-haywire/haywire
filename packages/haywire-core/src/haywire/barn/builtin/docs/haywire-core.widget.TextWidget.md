@@ -1,13 +1,6 @@
 # TextWidget
 
-`haywire-core:widget:TextWidget` · kind: widget
-
 Fast text input widget
-
-## Details
-
-
-## Notes
 
 Text input widget for string ports.
 
@@ -30,3 +23,7 @@ Example::
     TextWidget.config(properties={'label': 'Name', 'placeholder': 'Enter name...'})
     # A path field whose consumer should never see a half-typed value
     TextWidget.config(properties={'commit': True})
+
+## Reference
+
+- Key: `haywire-core:widget:TextWidget` · kind: widget · class: `TextWidget`

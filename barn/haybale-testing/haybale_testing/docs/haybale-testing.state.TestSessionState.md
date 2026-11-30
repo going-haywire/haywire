@@ -1,7 +1,7 @@
 # Test Session State
 
-`haybale-testing:state:TestSessionState` · kind: state
-
-## Notes
-
 Trivial per-session state with a single reactive field.
+
+## Reference
+
+- Key: `haybale-testing:state:TestSessionState` · kind: state · class: `TestSessionState`
