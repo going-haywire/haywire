@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from nicegui import ui
 
+from haybale_studio._docstring import own_docstring
 from haywire.api.workbench import (
     AccessTier,
     BaseEditor,
@@ -23,7 +24,6 @@ from haywire.api.workbench import (
     redraw_on,
     reveal_on,
 )
-from haywire.core.library.kinds import own_docstring
 from haywire.core.library.utils import split_reg_key
 
 if TYPE_CHECKING:
