@@ -9055,8 +9055,8 @@ rail icon with <code>--hw-slot-bar-bg-active</code>. An editor toolbar never lig
   actions inside the <code>with</code> block; with no <code>title</code> it holds only the icon and
   dirty dot asked for, and the caller fills the rest (Component Source draws
   its path there).</li>
-<li>An ACTION or CONTEXT editor with no header (Properties, Shortcuts, Component
-  Docs) shows the active slot through its rail icon alone.</li>
+<li>An ACTION or CONTEXT editor with no header (Properties, Shortcuts) shows the
+  active slot through its rail icon alone.</li>
 <li><code>panel_header</code> stays the header of a panel <em>inside</em> an editor.</li>
 </ul>
 <p><strong>Rule:</strong> a Save icon in a slot header or editor toolbar shows only while its
@@ -10022,6 +10022,10 @@ bars (ActivityBar / ContextBar), not the ACTION/CONTEXT slot content areas.</p>
 <td>Dense field rendering mode</td>
 </tr>
 <tr>
+<td><code>hw-doc</code></td>
+<td>Rendered Markdown documentation (rule below)</td>
+</tr>
+<tr>
 <td><code>sf-label</code></td>
 <td>Settings field label (responsive layout)</td>
 </tr>
@@ -10031,6 +10035,11 @@ bars (ActivityBar / ContextBar), not the ACTION/CONTEXT slot content areas.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>Rule: <code>hw-doc</code></strong> goes on every <code>ui.markdown</code> that shows documentation in an
+editor (Component Detail's page). It keeps headings near body size and gives code
+blocks a bordered surface that scrolls sideways in a narrow slot. Docstrings mark
+code with fenced blocks (<code>```python</code>) and inline backticks; <code>hw-doc</code> is
+what makes them read as code.</p>
 <p><strong>Rule: <code>hw-cm-isolate</code></strong> must be applied to the direct wrapper <code>div</code> around
 any CodeMirror editor instance. Without it, Quasar and Haywire global CSS rules
 (particularly <code>--hw-text-body</code> colour cascade and <code>.hw-panel</code> font overrides)
