@@ -97,7 +97,7 @@ def test_render_component_node_lists_ports():
     out = render_component(rec)
     assert "## Inlets\n\n- **Image** · `image` — the image" in out  # label and short type in the body
     assert "`img` (`lib:type:image`)" in out  # id and full type key under Reference
-    assert "- Key: `lib:node:resize` · kind: node" in out
+    assert "lib:node:resize" not in out  # the editor's Identifiers panel shows the key
     assert "Does the resize." in out  # verbatim docstring
 
 
@@ -123,10 +123,10 @@ def test_render_component_puts_prose_first_and_reference_last():
         "## Inlets",
         "## Agent Instructions",
         "## Reference",
-        "`lib:node:resize`",
+        "`img` (`lib:type:image`)",
     ]
     assert [out.index(part) for part in order] == sorted(out.index(part) for part in order)
-    assert "class: `ResizeNode`" in out
+    assert "ResizeNode" not in out
 
 
 def test_render_component_leaves_out_hidden_ports():

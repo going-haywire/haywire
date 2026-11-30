@@ -99,7 +99,7 @@ def render_component(rec: ComponentRecord) -> str:
     The page reads top to bottom as a person needs it: what the component is
     (description, docstring, deprecation), how to wire it (one bullet per visible
     port, grouped by direction, then settings), agent instructions, and last a
-    *Reference* with the registry key, class, full type keys and kind details.
+    *Reference* with port and setting ids, full type keys and kind details.
     Bullets rather than tables, so the page wraps in a narrow editor slot.
     """
     lines = [f"# {rec.label}", ""]
@@ -123,7 +123,9 @@ def render_component(rec: ComponentRecord) -> str:
         lines.append("")
     if rec.instructions:
         lines += ["## Agent Instructions", "", rec.instructions, ""]
-    lines += ["## Reference", "", *_reference(rec, ports, settings), ""]
+    reference = _reference(rec, ports, settings)
+    if reference:
+        lines += ["## Reference", "", *reference, ""]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -151,11 +153,12 @@ def _setting_bullet(setting: SettingInfo) -> str:
 
 
 def _reference(rec: ComponentRecord, ports: list[PortInfo], settings: list[SettingInfo]) -> list[str]:
-    """The identifiers an agent passes to other tools, and the kind's declared details."""
-    head = f"- Key: `{rec.registry_key}` · kind: {rec.kind}"
-    if rec.class_name:
-        head += f" · class: `{rec.class_name}`"
-    lines = [head]
+    """Port and setting ids with full type keys, and the kind's declared details.
+
+    The registry key, class and module are not here: the editor shows them in its
+    *Identifiers* panel, and a reader online fetched the page by its key.
+    """
+    lines: list[str] = []
     if ports:
         ids = ", ".join(f"`{p.id}`" + (f" (`{p.data_type}`)" if p.data_type else "") for p in ports)
         lines.append(f"- Ports: {ids}")
