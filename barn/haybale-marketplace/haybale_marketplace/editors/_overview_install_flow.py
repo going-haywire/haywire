@@ -17,6 +17,7 @@ from nicegui import background_tasks, ui
 
 from haybale_marketplace.editors._overview_actions import (
     find_installed_by_dist_name,
+    is_selected,
     notify_library_changed,
 )
 from haywire.api.workbench import hui
@@ -68,14 +69,14 @@ def install_with_safety_check(
             return
         ui.notify(f"Blocked {pkg.name} from {target}", type="positive")
         state.refresh()
-        active = getattr(context, "active_library", None)
-        if active is not None and active.row.name == pkg.name:
+        if is_selected(context, pkg.name):
             context.active_library = None
         notify_library_changed(context)
 
     def _after() -> None:
         flow = holder.get("flow")
-        if flow is not None and getattr(flow, "succeeded", False):
+        # The selection moves to the installed copy only when it is this library.
+        if flow is not None and getattr(flow, "succeeded", False) and is_selected(context, pkg.name):
             installed = find_installed_by_dist_name(pkg.name, manager)
             if installed:
                 context.active_library = installed
@@ -113,7 +114,7 @@ def install_package(
 
     def _after() -> None:
         flow = holder.get("flow")
-        if flow is not None and getattr(flow, "succeeded", False):
+        if flow is not None and getattr(flow, "succeeded", False) and is_selected(context, name):
             installed = find_installed_by_dist_name(name, manager)
             if installed:
                 context.active_library = installed
@@ -126,6 +127,21 @@ def install_package(
         name,
         package=source_pkg,
         on_done=_after,
+    )
+
+
+def update_library(catalog_row: Haybale, manager: LibraryManager, context: SessionContext) -> None:
+    """Open the Install / Update flow for the version *catalog_row* advertises.
+
+    The spec is pinned to that version by ``build_versioned_spec``, since the
+    row's ``install_spec`` alone may float to whatever its source serves.
+    """
+    install_package(
+        manager.build_versioned_spec(catalog_row, catalog_row.version),
+        catalog_row.name,
+        manager,
+        context,
+        catalog_row,
     )
 
 

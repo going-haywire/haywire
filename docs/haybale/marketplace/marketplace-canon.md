@@ -52,7 +52,7 @@ The plugin owns **no registry state and no runtime parsing**. It calls `Marketpl
 
 | Editor | Default slot | Role |
 |---|---|---|
-| `LibraryBrowserEditor` | `ACTION` | Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. |
+| `LibraryBrowserEditor` | `ACTION` | Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. Row buttons run the verbs each group allows ([arch §4.3](haybale-marketplace-arch.md#43-the-library-browsers-filter-rules)). |
 | `LibraryOverviewEditor` | `EDIT` | One library's identity, component breakdown, and Edit / Enable / Disable / Uninstall / Install actions. |
 
 The multi-step flows each live in their own subpackage beside the editors

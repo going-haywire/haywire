@@ -959,9 +959,10 @@ hui.code_snippet(
 )
 ```
 
-### 8.8 `hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None)`
+### 8.8 `hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None, stop=False)`
 
-A minimal icon-only button for inline actions.
+A minimal icon-only button for inline actions. On a clickable row, pass `stop=True`: the
+button then binds `click.stop`, so pressing it does not also select the row.
 
 **Visual rules:**
 

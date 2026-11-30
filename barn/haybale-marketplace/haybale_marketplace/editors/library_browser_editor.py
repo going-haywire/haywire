@@ -14,8 +14,23 @@ from urllib.parse import urlsplit
 
 from nicegui import ui
 
-from haybale_marketplace.editors._overview_actions import notify_library_changed
-from haybale_marketplace.library_origin import compute_library_origin
+from haybale_marketplace.editors._overview_actions import (
+    confirm_uninstall,
+    disable_library,
+    enable_library,
+    notify_library_changed,
+)
+from haybale_marketplace.editors._overview_install_flow import install_with_safety_check, update_library
+from haybale_marketplace.library_actions import (
+    DISABLE,
+    ENABLE,
+    INSTALL,
+    UNINSTALL,
+    UPDATE,
+    Verb,
+    library_verbs,
+)
+from haybale_marketplace.library_origin import LibraryOrigin, compute_library_origin
 from haywire.api.workbench import (
     BaseEditor,
     LibraryCatalogChanged,
@@ -36,6 +51,23 @@ if TYPE_CHECKING:
     from haywire.core.marketstall import MarketplaceFile
 
 logger = logging.getLogger(__name__)
+
+#: The verbs each group's rows offer as buttons, in order; a blocked verb is hidden.
+#: REQUIRED rows offer none: the Library Detail explains why they are protected.
+_ROW_VERBS: dict[str, tuple[str, ...]] = {
+    "REQUIRED": (),
+    "ENABLED": (DISABLE, UNINSTALL),
+    "DISABLED": (ENABLE, UNINSTALL),
+    "AVAILABLE": (INSTALL,),
+}
+
+#: Icon and tooltip of each row verb's button.
+_ROW_VERB_BUTTONS: dict[str, tuple[str, str]] = {
+    DISABLE: (hui.icon.pause, "Disable"),
+    ENABLE: (hui.icon.resume, "Enable"),
+    UNINSTALL: (hui.icon.delete, "Uninstall…"),
+    INSTALL: (hui.icon.download, "Install…"),
+}
 
 
 def derive_provenance_label(haybale, mf) -> str | None:
@@ -405,6 +437,17 @@ class LibraryBrowserEditor(BaseEditor):
         def _catalog_entry_for(info: LibraryInfo):
             return _catalog_by_dist_name.get(info.row.name)
 
+        # Computed once per installed library: is_required() and the row verbs both read it.
+        origins: dict[int, LibraryOrigin] = {
+            id(lib): compute_library_origin(
+                lib,
+                str(marketplace_path) if marketplace_path else None,
+                catalog_entry=_catalog_entry_for(lib),
+            )
+            for lib in libraries
+            if lib.installed
+        }
+
         def is_required(lib: LibraryInfo) -> bool:
             # Required if origin.is_protected (framework-owned or this
             # workspace's own project-local library) OR some other installed
@@ -414,12 +457,7 @@ class LibraryBrowserEditor(BaseEditor):
             # glossary entry "required" vs "dependent".
             if not lib.installed:
                 return False
-            origin = compute_library_origin(
-                lib,
-                str(marketplace_path) if marketplace_path else None,
-                catalog_entry=_catalog_entry_for(lib),
-            )
-            if origin.is_protected:
+            if origins[id(lib)].is_protected:
                 return True
             return bool(manager.get_installed_dependents(lib.identity.name))
 
@@ -506,6 +544,19 @@ class LibraryBrowserEditor(BaseEditor):
             except Exception as e:
                 logger.warning(f"LibraryBrowser: failed to load marketplace: {e}")
 
+        def row_verbs(lib: LibraryInfo, group: str) -> dict[str, Verb]:
+            """The verbs *lib*'s row offers: its group's allowed ones, plus Update wherever allowed."""
+            try:
+                verbs = library_verbs(lib, manager, origins.get(id(lib)), _catalog_entry_for(lib))
+            except Exception:
+                # A row without buttons still selects; the Library Detail shows the verbs.
+                logger.warning(
+                    "LibraryBrowser: computing the verbs of %s failed", lib.row.name, exc_info=True
+                )
+                return {}
+            shown = {name: verb for name, verb in verbs.items() if verb.allowed}
+            return {name: shown[name] for name in (*_ROW_VERBS[group], UPDATE) if name in shown}
+
         with self._list_container:
             if required:
                 hui.section_label("REQUIRED")
@@ -516,6 +567,8 @@ class LibraryBrowserEditor(BaseEditor):
                         context,
                         installed_names,
                         global_mf,
+                        catalog_row=_catalog_entry_for(lib),
+                        verbs=row_verbs(lib, "REQUIRED"),
                         has_update=lib.row.name in updates_available,
                         downgrade_to=downgrades_available.get(lib.row.name),
                     )
@@ -529,6 +582,8 @@ class LibraryBrowserEditor(BaseEditor):
                         context,
                         installed_names,
                         global_mf,
+                        catalog_row=_catalog_entry_for(lib),
+                        verbs=row_verbs(lib, "ENABLED"),
                         has_update=lib.row.name in updates_available,
                         downgrade_to=downgrades_available.get(lib.row.name),
                     )
@@ -542,6 +597,8 @@ class LibraryBrowserEditor(BaseEditor):
                         context,
                         installed_names,
                         global_mf,
+                        catalog_row=_catalog_entry_for(lib),
+                        verbs=row_verbs(lib, "DISABLED"),
                         has_update=lib.row.name in updates_available,
                         downgrade_to=downgrades_available.get(lib.row.name),
                     )
@@ -549,7 +606,9 @@ class LibraryBrowserEditor(BaseEditor):
             if available:
                 hui.section_label("AVAILABLE")
                 for info in available:
-                    self._library_item(info, "gray", context, installed_names, global_mf)
+                    self._library_item(
+                        info, "gray", context, installed_names, global_mf, verbs=row_verbs(info, "AVAILABLE")
+                    )
 
             if not required and not enabled and not disabled and not available:
                 hui.empty_state("No libraries found", icon=hui.icon.empty_no_results)
@@ -561,6 +620,8 @@ class LibraryBrowserEditor(BaseEditor):
         context: SessionContext,
         installed_names: set[str],
         global_mf: MarketplaceFile | None,
+        catalog_row: Haybale | None = None,
+        verbs: dict[str, Verb] | None = None,
         has_update: bool = False,
         downgrade_to: str | None = None,
     ):
@@ -595,9 +656,19 @@ class LibraryBrowserEditor(BaseEditor):
                     f"Deprecated since v{deprecated.since}"
                     + (f" — {deprecated.reason}" if deprecated.reason else "")
                 )
-        if has_update:
+        verbs = verbs or {}
+        if has_update and UPDATE in verbs and catalog_row is not None:
+            # The update arrow is the Update button.
             with row:
-                ui.icon("arrow_upward", size="14px").classes(
+                hui.icon_action(
+                    hui.icon.update,
+                    tooltip="Update…",
+                    on_click=lambda pkg=catalog_row, ctx=context: self._run_update(pkg, ctx),
+                    stop=True,
+                ).classes("hw-text-warning ml-auto flex-shrink-0")
+        elif has_update:
+            with row:
+                ui.icon(hui.icon.update, size="14px").classes(
                     "hw-use-props-color hw-text-warning ml-auto flex-shrink-0"
                 ).tooltip("Update available")
         elif downgrade_to:
@@ -618,16 +689,22 @@ class LibraryBrowserEditor(BaseEditor):
                 stale_dot = ui.element("div").classes("w-2 h-2 rounded-full bg-red-500 flex-shrink-0")
                 stale_dot.tooltip(f"Stale — last seen {last_seen}")
                 if is_uninstalled:
-                    with (
-                        ui.button()
-                        .props("flat round dense size=xs")
-                        .classes("ml-auto")
-                        .tooltip("Remove from cache") as trash_btn
-                    ):
-                        ui.icon("delete_outline").classes("hw-use-props-color").props("color=red")
-                    trash_btn.on(
-                        "click.stop",
-                        lambda name=entry_name, ctx=context: self._on_remove_stale_click(name, ctx),
+                    hui.icon_action(
+                        hui.icon.delete,
+                        tooltip="Remove from cache",
+                        on_click=lambda name=entry_name, ctx=context: self._on_remove_stale_click(name, ctx),
+                        stop=True,
+                    ).classes("ml-auto")
+        row_buttons = [name for name in verbs if name != UPDATE]
+        if row_buttons:
+            with row, ui.row().classes("gap-0 flex-shrink-0 items-center"):
+                for name in row_buttons:
+                    icon, tooltip = _ROW_VERB_BUTTONS[name]
+                    hui.icon_action(
+                        icon,
+                        tooltip=tooltip,
+                        on_click=lambda verb=name, entry=lib, ctx=context: self._run_verb(verb, entry, ctx),
+                        stop=True,
                     )
 
     def _global_marketplace(self, context: SessionContext) -> MarketplaceFile | None:
@@ -663,6 +740,35 @@ class LibraryBrowserEditor(BaseEditor):
         else:
             ui.notify(f"{name} was already gone from cache", type="info")
         notify_library_changed(context)
+
+    def _manager(self, context: SessionContext):
+        from haybale_marketplace.states.library_manager_state import LibraryManagerState
+
+        manager_state = context.app_data.get(LibraryManagerState) if context.app_data else None
+        return manager_state.manager if manager_state is not None else None
+
+    def _run_verb(self, verb: str, lib: LibraryInfo, context: SessionContext) -> None:
+        """Run a row button's verb on *lib*, the same call the Library Detail makes."""
+        manager = self._manager(context)
+        if manager is None:
+            ui.notify("Library manager not available", type="warning")
+            return
+        if verb == ENABLE:
+            enable_library(lib.identity.name, manager, context)
+        elif verb == DISABLE:
+            disable_library(lib.identity.name, manager, context)
+        elif verb == UNINSTALL:
+            confirm_uninstall(lib.identity.name, lib.identity.label, manager, context)
+        elif verb == INSTALL:
+            install_with_safety_check(lib.row, manager, context)
+
+    def _run_update(self, catalog_row: Haybale, context: SessionContext) -> None:
+        """Update to the version *catalog_row* advertises, the same call the Library Detail makes."""
+        manager = self._manager(context)
+        if manager is None:
+            ui.notify("Library manager not available", type="warning")
+            return
+        update_library(catalog_row, manager, context)
 
     def _select_library(self, lib: LibraryInfo, context: SessionContext):
         # Assigning emits SessionContext.active_library / .active_component

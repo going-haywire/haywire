@@ -41,10 +41,27 @@ def find_installed_by_dist_name(dist_name: str, manager: LibraryManager) -> Libr
         return None
 
 
+def is_selected(context: SessionContext, dist_name: str) -> bool:
+    """Whether the selected library (``context.active_library``) is the one named *dist_name*.
+
+    A verb refreshes or clears the selection only then: a verb run from a
+    Marketplace row must not move the Library Detail to another library.
+    """
+    active = getattr(context, "active_library", None)
+    return active is not None and bool(dist_name) and active.row.name == dist_name
+
+
+def _refresh_selection(library_id: str, manager: LibraryManager, context: SessionContext) -> None:
+    """Re-read the selected library after a verb changed it, when it is *library_id*."""
+    active = getattr(context, "active_library", None)
+    if active is not None and active.installed and active.identity.name == library_id:
+        context.active_library = reload_installed(library_id, manager)
+
+
 def enable_library(library_id: str, manager: LibraryManager, context: SessionContext) -> None:
     manager.registry.enable_library(library_id)
     ui.notify(f"Enabled: {library_id}", type="positive")
-    context.active_library = reload_installed(library_id, manager)
+    _refresh_selection(library_id, manager, context)
     notify_library_changed(context)
 
 
@@ -59,7 +76,7 @@ def disable_library(library_id: str, manager: LibraryManager, context: SessionCo
         # backstop, not the primary gate (that's _origin.is_protected on the
         # Disable button itself).
         ui.notify(f"Cannot disable: {library_id}", type="negative")
-    context.active_library = reload_installed(library_id, manager)
+    _refresh_selection(library_id, manager, context)
     notify_library_changed(context)
 
 
@@ -88,10 +105,16 @@ def confirm_uninstall(
     holder: dict[str, object] = {}
 
     def _after() -> None:
-        # Only drop the selection when the library actually went away — a
-        # flow abandoned at the impact step must leave the overview intact.
+        # Only drop the selection when it is this library and it actually went
+        # away — a flow abandoned at the impact step leaves the overview intact.
         flow = holder.get("flow")
-        if flow is not None and getattr(flow, "succeeded", False):
+        active = getattr(context, "active_library", None)
+        if (
+            flow is not None
+            and getattr(flow, "succeeded", False)
+            and active is not None
+            and active.identity.name == library_id
+        ):
             context.active_library = None
         notify_library_changed(context)
 

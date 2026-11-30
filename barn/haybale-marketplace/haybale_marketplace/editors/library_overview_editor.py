@@ -33,9 +33,18 @@ from haybale_marketplace.editors._overview_actions import (
 )
 from haybale_marketplace.editors._overview_edit_dialog import build_edit_dialog
 from haybale_marketplace.editors._overview_install_flow import (
-    install_package,
     install_with_safety_check,
     open_version_picker,
+    update_library,
+)
+from haybale_marketplace.library_actions import (
+    DISABLE,
+    ENABLE,
+    INSTALL,
+    UNINSTALL,
+    UPDATE,
+    library_verbs,
+    update_available,
 )
 from haybale_marketplace.library_origin import LibraryOrigin, compute_library_origin
 from haywire.api import (
@@ -143,21 +152,6 @@ def deprecation_message(row: Haybale, *, installed: bool) -> str | None:
     if deprecated.reason:
         message = f"{message} — {deprecated.reason}"
     return message
-
-
-def should_block_install_for_os(haybale) -> str | None:
-    """Return a tooltip message when the current OS doesn't match.
-
-    Returns None when the haybale supports all platforms (empty os) or
-    includes the current OS. The return value (string or None) drives the
-    Install button's locked/unlocked state in the UI.
-    """
-    from haywire.core.marketstall import haybale_supports_current_os
-
-    if haybale_supports_current_os(haybale):
-        return None
-    targets = ", ".join(getattr(haybale, "os", []) or [])
-    return f"Not available on this OS; this library targets: {targets}."
 
 
 def collect_overview_links(pkg) -> list[tuple[str, str]]:
@@ -329,6 +323,115 @@ class LibraryOverviewEditor(BaseEditor):
         else:
             ui.button(label, icon=icon, on_click=on_click).props(props)
 
+    def _render_actions(
+        self,
+        info: LibraryInfo,
+        manager,
+        origin: LibraryOrigin | None,
+        catalog_row: Haybale | None,
+        marketplace_path: str,
+        context: SessionContext,
+    ) -> None:
+        """The header's action buttons, from the verbs :func:`library_verbs` offers.
+
+        A blocked verb shows as a locked button that explains why. A project
+        library gets Edit in place of Uninstall; an uninstallable library with
+        an update shows Update, with Uninstall in its dropdown.
+        """
+        verbs = library_verbs(info, manager, origin, catalog_row)
+
+        if not info.installed:
+            self._action_button(
+                "Install",
+                hui.icon.download,
+                block_reason=verbs[INSTALL].block_reason,
+                on_click=lambda pkg=info.row, m=manager, ctx=context: install_with_safety_check(pkg, m, ctx),
+                color="positive",
+                flat=False,
+            )
+            return
+
+        lib_id = info.identity.name
+        lib_label = info.identity.label
+        if DISABLE in verbs:
+            self._action_button(
+                "Disable",
+                hui.icon.pause,
+                block_reason=verbs[DISABLE].block_reason,
+                on_click=lambda ctx=context: disable_library(lib_id, manager, ctx),
+                color="orange",
+            )
+        elif ENABLE in verbs:
+            self._action_button(
+                "Enable",
+                hui.icon.resume,
+                block_reason=verbs[ENABLE].block_reason,
+                on_click=lambda ctx=context: enable_library(lib_id, manager, ctx),
+                color="green",
+            )
+
+        # Edit is for PROJECT_LOCAL only, not every protected origin: a
+        # framework library has no pyproject.toml of the shape the dialog edits.
+        if origin is LibraryOrigin.PROJECT_LOCAL:
+            ui.button(
+                "Edit",
+                icon=hui.icon.edit,
+                on_click=lambda ilib=info, mp=marketplace_path, m=manager, ctx=context: (
+                    build_edit_dialog(
+                        ilib,
+                        mp,
+                        m,
+                        ctx,
+                        on_save=partial(
+                            self._do_update_identity,
+                            ilib,
+                            marketplace_path=mp,
+                            manager=m,
+                            context=ctx,
+                        ),
+                    ).open()
+                ),
+            ).props("size=sm color=blue flat")
+            return
+
+        uninstall = verbs.get(UNINSTALL)
+        if uninstall is None:
+            return
+        if not uninstall.allowed:
+            self._action_button(
+                "Uninstall",
+                hui.icon.delete,
+                block_reason=uninstall.block_reason,
+                on_click=None,
+                color="negative",
+            )
+            return
+
+        with ui.row().classes("gap-0 items-center"):
+            if UPDATE in verbs and catalog_row is not None:
+                ui.button(
+                    "Update",
+                    icon=hui.icon.update,
+                    on_click=lambda pkg=catalog_row, ctx=context: update_library(pkg, manager, ctx),
+                ).props("size=sm color=warning flat")
+            else:
+                ui.button(
+                    "Uninstall",
+                    on_click=lambda ctx=context: confirm_uninstall(lib_id, lib_label, manager, ctx),
+                ).props("size=sm color=negative flat")
+            with ui.button(icon=hui.icon.dropdown).props("size=sm color=negative flat"):
+                with ui.menu():
+                    if catalog_row:
+                        ui.menu_item(
+                            "Install specific version…",
+                            on_click=lambda p=catalog_row, ctx=context: open_version_picker(p, manager, ctx),
+                        )
+                    ui.separator()
+                    ui.menu_item(
+                        "Uninstall permanently",
+                        on_click=lambda ctx=context: confirm_uninstall(lib_id, lib_label, manager, ctx),
+                    )
+
     def _notes_click_target(
         self,
         installed_lib: LibraryInfo | None,
@@ -458,17 +561,14 @@ class LibraryOverviewEditor(BaseEditor):
         # and the row cannot say about itself — see _row_by_dist_name.
         catalog_row = self._row_by_dist_name(info.row.name, context) if installed_lib else row
 
-        # Check for available update — the version the publisher advertises
-        # against the version installed here.
-        update_available = False
-        if catalog_row and installed_lib and catalog_row.version and version:
-            try:
-                from packaging.version import Version
-
-                update_available = Version(catalog_row.version) > Version(version)
-            except Exception:
-                # An unparseable version only hides the update badge.
-                logger.debug("comparing installed and catalog versions failed", exc_info=True)
+        # The version the publisher advertises against the version installed here.
+        has_update = update_available(info, catalog_row)
+        # Computed once: the origin badge and the action buttons both read it.
+        origin = (
+            compute_library_origin(info, marketplace_path, catalog_entry=catalog_row)
+            if installed_lib
+            else None
+        )
 
         # Tab references — created in fixed section, used in scroll section
         tabs = t_overview = t_nodes = t_macros = t_catalog = t_widgets = None
@@ -503,7 +603,7 @@ class LibraryOverviewEditor(BaseEditor):
                             ui.label(f"v{version}").classes("text-sm hw-text-muted")
                             if row.name:
                                 hui.hint(row.name).classes("font-mono")
-                            if update_available and catalog_row:
+                            if has_update and catalog_row:
                                 hui.tag(f"v{catalog_row.version} available", color="orange")
                             if row.deprecated is not None:
                                 hui.tag("deprecated", color="red")
@@ -517,213 +617,16 @@ class LibraryOverviewEditor(BaseEditor):
                         # regardless of which of the axis's values it shows —
                         # so the two facts read as visually distinct categories
                         # instead of a 5-way palette nobody will learn to decode.
-                        if installed_lib:
+                        if origin is not None:
                             with ui.row().classes("items-center gap-2 flex-wrap"):
                                 hui.tag(info.install_type.name.lower(), color="blue-grey")
                                 # Origin badge — always shown, no suppression even for the
-                                # single FOLDER+framework row (no special-casing anywhere,
-                                # per the settled design). Computed once here; the action
-                                # buttons below reuse this same `_origin` value rather than
-                                # recomputing it.
-                                _origin = compute_library_origin(
-                                    info, marketplace_path, catalog_entry=catalog_row
-                                )
-                                hui.tag(_origin.value, color="purple")
+                                # single FOLDER+framework row.
+                                hui.tag(origin.value, color="purple")
 
                     # ── Action buttons ─────────────────────────────────────────
                     with ui.row().classes("gap-1 flex-shrink-0 items-center"):
-                        if installed_lib and manager:
-                            _lib_id = info.identity.name
-                            _lib_label = info.identity.label
-
-                            # Dependents: all installed libs whose @library deps include me
-                            _dependents = manager.get_installed_dependents(_lib_id)
-                            _enabled_dependents = [d for d in _dependents if d.enabled]
-                            # My unmet deps (installed = for enable, installed = for install)
-                            _missing_for_enable = manager.get_missing_dependencies(
-                                _lib_id, require_enabled=True
-                            )
-
-                            # Rules:
-                            # disable  → blocked if any enabled dependent
-                            # uninstall → blocked if any dependent (enabled or not)
-                            # enable   → blocked if any dependency not enabled
-                            _block_disable = _enabled_dependents
-                            _block_uninstall = _dependents
-                            _block_enable = _missing_for_enable
-
-                            # Enable / Disable toggle
-                            if info.enabled:
-                                # Annotated because the protected branch below
-                                # narrows it to str, while the dependents branch
-                                # yields None for "not blocked" — the value
-                                # _action_button's block_reason expects.
-                                _disable_msg: str | None
-                                if _origin.is_protected:
-                                    # Framework-owned or this workspace's own
-                                    # project-local library — disabling has no
-                                    # legitimate use here (mirrors is_required()'s
-                                    # reasoning in the Library Browser). Takes
-                                    # priority over the dependents message since
-                                    # it's true regardless of dependents.
-                                    _disable_msg = (
-                                        f'"{_lib_label}" cannot be disabled — it is '
-                                        f"{_origin.value.replace('_', ' ')}."
-                                    )
-                                else:
-                                    _names = ", ".join(f'"{d.identity.label}"' for d in _block_disable)
-                                    _disable_msg = (
-                                        f'"{_lib_label}" cannot be disabled — {_names} depend on it.'
-                                        " Disable all dependents first."
-                                        if _block_disable
-                                        else None
-                                    )
-                                self._action_button(
-                                    "Disable",
-                                    hui.icon.pause,
-                                    block_reason=_disable_msg,
-                                    on_click=lambda lid=_lib_id, ctx=context: (
-                                        disable_library(lid, manager, ctx)
-                                    ),
-                                    color="orange",
-                                )
-                            else:
-                                _names = ", ".join(f'"{d}"' for d in _block_enable)
-                                _enable_msg = (
-                                    f'"{_lib_label}" cannot be enabled — {_names} must be enabled first.'
-                                    if _block_enable
-                                    else None
-                                )
-                                self._action_button(
-                                    "Enable",
-                                    hui.icon.resume,
-                                    block_reason=_enable_msg,
-                                    on_click=lambda lid=_lib_id, ctx=context: (
-                                        enable_library(lid, manager, ctx)
-                                    ),
-                                    color="green",
-                                )
-
-                            # Edit (project library) or Uninstall dropdown. Edit is
-                            # scoped to PROJECT_LOCAL specifically, not the broader
-                            # is_protected (which also covers FOLDER/framework, e.g.
-                            # builtin — that has no on-disk pyproject.toml in the
-                            # shape build_edit_dialog expects, and showed neither
-                            # button before this origin-axis change; it must not
-                            # gain an Edit button as an accidental side effect of
-                            # broadening the protection check below).
-                            if _origin is LibraryOrigin.PROJECT_LOCAL:
-                                ui.button(
-                                    "Edit",
-                                    icon=hui.icon.edit,
-                                    on_click=lambda ilib=info, mp=marketplace_path, m=manager, ctx=context: (
-                                        build_edit_dialog(
-                                            ilib,
-                                            mp,
-                                            m,
-                                            ctx,
-                                            on_save=partial(
-                                                self._do_update_identity,
-                                                ilib,
-                                                marketplace_path=mp,
-                                                manager=m,
-                                                context=ctx,
-                                            ),
-                                        ).open()
-                                    ),
-                                ).props("size=sm color=blue flat")
-                            elif not _origin.is_protected:
-                                _names = ", ".join(f'"{d.identity.label}"' for d in _block_uninstall)
-                                _uninstall_msg = (
-                                    f'"{_lib_label}" cannot be uninstalled — {_names} depend on it.'
-                                    " Uninstall all dependents first."
-                                    if _block_uninstall
-                                    else None
-                                )
-                                if _uninstall_msg:
-                                    self._action_button(
-                                        "Uninstall",
-                                        hui.icon.delete,
-                                        block_reason=_uninstall_msg,
-                                        on_click=None,
-                                        color="negative",
-                                    )
-                                else:
-                                    with ui.row().classes("gap-0 items-center"):
-                                        if update_available and catalog_row:
-                                            # build_versioned_spec pins to pkg.version — see its
-                                            # docstring for why catalog_row.install_spec alone
-                                            # isn't safe to use here.
-                                            ui.button(
-                                                "Update",
-                                                icon="arrow_upward",
-                                                on_click=lambda n=catalog_row.name,
-                                                m=manager,
-                                                ctx=context,
-                                                pkg=catalog_row: (
-                                                    install_package(
-                                                        m.build_versioned_spec(pkg, pkg.version),
-                                                        n,
-                                                        m,
-                                                        ctx,
-                                                        pkg,
-                                                    )
-                                                ),
-                                            ).props("size=sm color=warning flat")
-                                        else:
-                                            ui.button(
-                                                "Uninstall",
-                                                on_click=lambda lid=_lib_id,
-                                                ln=_lib_label,
-                                                m=manager,
-                                                ctx=context: (confirm_uninstall(lid, ln, m, ctx)),
-                                            ).props("size=sm color=negative flat")
-                                        with ui.button(icon=hui.icon.dropdown).props(
-                                            "size=sm color=negative flat"
-                                        ):
-                                            with ui.menu():
-                                                if catalog_row:
-                                                    ui.menu_item(
-                                                        "Install specific version…",
-                                                        on_click=lambda p=catalog_row,
-                                                        m=manager,
-                                                        ctx=context: (open_version_picker(p, m, ctx)),
-                                                    )
-                                                ui.separator()
-                                                ui.menu_item(
-                                                    "Uninstall permanently",
-                                                    on_click=lambda lid=_lib_id,
-                                                    ln=_lib_label,
-                                                    m=manager,
-                                                    ctx=context: (confirm_uninstall(lid, ln, m, ctx)),
-                                                )
-                        elif not installed_lib and manager:
-                            # Not installed — Install, blocked if deps missing/disabled or OS mismatch
-                            _missing_deps = manager.get_missing_dependencies_for_package(
-                                row, require_enabled=True
-                            )
-                            _os_block_msg = should_block_install_for_os(row)
-
-                            _install_block: str | None
-                            if _missing_deps:
-                                _names = ", ".join(f'"{d}"' for d in _missing_deps)
-                                _install_block = (
-                                    f'"{name}"'
-                                    f" cannot be installed — {_names} must be installed and enabled first."
-                                )
-                            else:
-                                _install_block = _os_block_msg
-
-                            self._action_button(
-                                "Install",
-                                hui.icon.download,
-                                block_reason=_install_block,
-                                on_click=lambda pkg=row, m=manager, ctx=context: (
-                                    install_with_safety_check(pkg, m, ctx)
-                                ),
-                                color="positive",
-                                flat=False,
-                            )
+                        self._render_actions(info, manager, origin, catalog_row, marketplace_path, context)
 
                 self._render_deprecation_banner(row, installed_lib, manager, context)
 
@@ -898,30 +801,18 @@ class LibraryOverviewEditor(BaseEditor):
             )
 
             with ui.row().classes("gap-0.5 flex-shrink-0 items-center"):
-                self._component_shortcut(
-                    hui.icon.library_component, "Open docs", open_component_docs, key, context
+                hui.icon_action(
+                    hui.icon.library_component,
+                    tooltip="Open docs",
+                    on_click=lambda k=key, ctx=context: open_component_docs(k, ctx),
+                    stop=True,
                 )
-                self._component_shortcut(
-                    hui.icon.node_source, "Open source", open_component_source, key, context
+                hui.icon_action(
+                    hui.icon.node_source,
+                    tooltip="Open source",
+                    on_click=lambda k=key, ctx=context: open_component_source(k, ctx),
+                    stop=True,
                 )
-
-    @staticmethod
-    def _component_shortcut(
-        icon: str,
-        tooltip: str,
-        action: Callable[[str, SessionContext], None],
-        key: str,
-        context: SessionContext,
-    ) -> None:
-        """An icon button that navigates without also firing the row click.
-
-        Mirrors ``hui.icon_action``'s props, but binds ``click.stop`` rather
-        than ``click`` — the same substitution the Library Browser's stale-row
-        trash button makes, and for the same reason.
-        """
-        btn = ui.button(icon=icon).props("flat round dense size=xs")
-        btn.tooltip(tooltip)
-        btn.on("click.stop", lambda _e=None, k=key, ctx=context: action(k, ctx))
 
     def _render_overview(self, lib: LibraryInfo):
         """Render OVERVIEW.md from lib.identity.folder_path or show a fallback."""

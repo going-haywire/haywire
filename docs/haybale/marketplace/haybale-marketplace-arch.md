@@ -305,6 +305,14 @@ The Browser groups libraries into four sections, computed at render time:
 
 Stale entries in AVAILABLE render with a red dot + "(stale)" suffix + last-seen tooltip. If the package isn't installed, a trash icon allows removing it from the project cache.
 
+Each row carries icon buttons for the verbs its group allows, the same calls the
+Library Overview Editor's header makes: ENABLED rows Disable and Uninstall, DISABLED rows
+Enable and Uninstall, AVAILABLE rows Install, REQUIRED rows none. An update arrow is itself
+the Update button. Both editors take the rules from `library_verbs()` in
+`haybale_marketplace/library_actions.py`; a row hides a blocked verb, the header shows it
+locked with the reason. A row button does not select its row, and a verb changes the
+selected library only when it acted on that library.
+
 The Library Browser also shows a **provenance label** on each AVAILABLE row, derived from the `via` cache field:
 
 - **Direct `[[stalls]]` subscription**: "from `{stall-host}`" (e.g. "from github.com/alice").
@@ -312,7 +320,7 @@ The Library Browser also shows a **provenance label** on each AVAILABLE row, der
 
 ## 5. The install / uninstall pipeline
 
-Selecting an Available entry in the Library Browser opens its overview; the user clicks Install in the Library Overview Editor.
+Selecting an Available entry in the Library Browser opens its overview; the user clicks Install there, or on the row itself.
 
 ```text
 User clicks Install in the Library Overview Editor

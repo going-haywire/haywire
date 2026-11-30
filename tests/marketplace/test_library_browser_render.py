@@ -1,4 +1,4 @@
-"""The Marketplace list renders its groups, and selecting a row does not redraw it."""
+"""The Marketplace list renders its groups and row buttons; selecting a row does not redraw it."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_marketplace.editors.library_browser_editor import LibraryBrowserEditor
 from haybale_marketplace.library_manager import LibraryManager
 from haybale_marketplace.states.library_manager_state import LibraryManagerState
-from haywire.api.workbench import LibraryCatalogChanged, SessionContext
+from haywire.api.workbench import LibraryCatalogChanged, SessionContext, hui
 from haywire.core.library.haybale import Haybale
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.library.info import LibraryInfo
@@ -52,15 +52,25 @@ def _installed(
 
 
 class _StubManager:
-    """The three calls the list makes: what is installed, who depends on it, wrapping a catalogue row."""
+    """The calls the list makes: what is installed, the dependency questions, wrapping a catalogue row.
+
+    ``registry`` records the verbs a row button runs.
+    """
 
     def __init__(self, installed: list[LibraryInfo]) -> None:
         self._installed = installed
+        self.registry = MagicMock()
 
     def list_installed(self) -> list[LibraryInfo]:
         return self._installed
 
-    def get_installed_dependents(self, library_id: str) -> list[str]:
+    def get_installed_dependents(self, library_id: str) -> list[LibraryInfo]:
+        return []
+
+    def get_missing_dependencies(self, library_id: str, require_enabled: bool) -> list[str]:
+        return []
+
+    def get_missing_dependencies_for_package(self, pkg: Haybale, *, require_enabled: bool) -> list[str]:
         return []
 
     entry_for_haybale = staticmethod(LibraryManager.entry_for_haybale)
@@ -137,6 +147,22 @@ def _texts(container: ui.element) -> list[str]:
     return [el.text for el in container.descendants() if isinstance(el, ui.label)]
 
 
+def _row_of(container: ui.element, label: str) -> ui.row:
+    """The list item showing *label*: the innermost row holding that label."""
+    target = next(el for el in container.descendants() if isinstance(el, ui.label) and el.text == label)
+    rows = [el for el in container.descendants() if isinstance(el, ui.row) and target in el.descendants()]
+    return rows[-1]
+
+
+def _row_buttons(container: ui.element, label: str) -> dict[str, ui.button]:
+    """The row's buttons by icon name."""
+    return {
+        str(el.props.get("icon")): el
+        for el in _row_of(container, label).descendants()
+        if isinstance(el, ui.button)
+    }
+
+
 @pytest.mark.anyio
 async def test_list_groups_libraries_and_flags_the_update(user: User, tmp_path: Path) -> None:
     editor, context = _harness(tmp_path)
@@ -156,13 +182,14 @@ async def test_list_groups_libraries_and_flags_the_update(user: User, tmp_path: 
         "New Lib",
     ]
 
-    # Only Ext Lib has a newer catalogue version.
+    # Only Ext Lib has a newer catalogue version, and its arrow is the Update button.
     arrows = [
         el
         for el in container.descendants()
-        if isinstance(el, ui.icon) and el.props.get("name") == "arrow_upward"
+        if isinstance(el, ui.button) and el.props.get("icon") == hui.icon.update
     ]
     assert len(arrows) == 1
+    assert arrows[0] in _row_of(container, "Ext Lib").descendants()
 
 
 @pytest.mark.anyio
@@ -183,10 +210,7 @@ async def test_selecting_a_row_sets_the_library_and_reveals_the_detail(user: Use
     editor, context = _harness(tmp_path)
     container = await _open(user, editor, context)
 
-    # The click handler sits on the list item's row, the innermost row holding the label.
-    label = next(el for el in container.descendants() if isinstance(el, ui.label) and el.text == "Off Lib")
-    rows = [el for el in container.descendants() if isinstance(el, ui.row) and label in el.descendants()]
-    UserInteraction(user, {rows[-1]}, None).click()
+    UserInteraction(user, {_row_of(container, "Off Lib")}, None).click()
 
     assert context.active_library is not None
     assert context.active_library.row.name == "haybale-off"
@@ -197,3 +221,45 @@ def test_the_list_redraws_on_catalogue_changes_only() -> None:
     """Selection is not a redraw trigger, so selecting a row keeps the list's scroll position."""
     signals = LibraryBrowserEditor._refresh_on_library_change._haywire_redraw_on  # type: ignore[attr-defined]
     assert signals == (LibraryCatalogChanged,)
+
+
+@pytest.mark.anyio
+async def test_each_group_offers_its_buttons(user: User, tmp_path: Path) -> None:
+    editor, context = _harness(tmp_path)
+    container = await _open(user, editor, context)
+
+    assert set(_row_buttons(container, "Core Lib")) == set()
+    assert set(_row_buttons(container, "Ext Lib")) == {hui.icon.update, hui.icon.pause, hui.icon.delete}
+    assert set(_row_buttons(container, "Off Lib")) == {hui.icon.resume, hui.icon.delete}
+    assert set(_row_buttons(container, "New Lib")) == {hui.icon.download}
+
+
+@pytest.mark.anyio
+async def test_row_enable_runs_the_verb_and_does_not_select_the_row(user: User, tmp_path: Path) -> None:
+    editor, context = _harness(tmp_path)
+    container = await _open(user, editor, context)
+    enable = _row_buttons(container, "Off Lib")[hui.icon.resume]
+
+    # click.stop keeps the press off the row, whose click selects the library.
+    assert [listener.type for listener in enable._event_listeners.values()] == ["click.stop"]
+    UserInteraction(user, {enable}, None).trigger("click.stop")
+
+    context.app_data[LibraryManagerState].manager.registry.enable_library.assert_called_once_with(
+        "haybale_off"
+    )
+    assert context.active_library is None
+    published = [call.args[0] for call in context.session.publish.call_args_list]
+    assert [type(signal) for signal in published] == [LibraryCatalogChanged]
+
+
+@pytest.mark.anyio
+async def test_a_row_action_leaves_another_selected_library_alone(user: User, tmp_path: Path) -> None:
+    editor, context = _harness(tmp_path)
+    container = await _open(user, editor, context)
+    manager = context.app_data[LibraryManagerState].manager
+    ext = next(lib for lib in manager.list_installed() if lib.row.name == "haybale-ext")
+    context.active_library = ext
+
+    UserInteraction(user, {_row_buttons(container, "Off Lib")[hui.icon.resume]}, None).trigger("click.stop")
+
+    assert context.active_library is ext
