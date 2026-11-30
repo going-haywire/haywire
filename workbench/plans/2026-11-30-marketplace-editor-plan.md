@@ -10,7 +10,7 @@ both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
 | Slice | What | State |
 |---|---|---|
 | 1 | Cleanup: less code, refresh reaches every view, no list rebuild on selection | live-checked ([PR #320](https://github.com/going-haywire/haywire/pull/320#live-check)) |
-| 2 | Install / uninstall / enable / disable (and update) on the list rows | built, live check pending |
+| 2 | Install / uninstall / enable / disable (and update) on the list rows | live-checked ([PR #322](https://github.com/going-haywire/haywire/pull/322#live-check)) |
 | 3 | A pointer to the curated going-haywire marketplace at the top of the list | decided (5a 6a), not started |
 
 One PR per slice, in this order. Slice 2 builds on slice 1, which removes the
