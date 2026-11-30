@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from haybale_audio.dsp.buffer import FADE_FRAMES, PullBuffer
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.fifo import FrameFifo
 from haybale_audio.io.device import DeviceOutput, device_options, own_lines
@@ -126,7 +127,8 @@ def test_output_is_silent_until_the_prefill_is_queued():
     out.write(_block(0.5))  # the converter's first block is short, so the prefill needs one more
     played = out.render(128)
     assert played.shape == (128, 2)
-    assert np.allclose(played, 0.5, atol=0.1), "mono block plays on both channels"
+    assert np.allclose(played[FADE_FRAMES:], 0.5, atol=0.1), "mono block plays on both channels, faded in"
+    assert played[0].max() == 0.0, "the fade starts from silence"
     assert np.allclose(played[:, 0], played[:, 1])
 
 
@@ -197,7 +199,9 @@ def test_a_thread_feeds_the_device_until_closed():
     assert stream is not None
     assert wait_until(lambda: len(stream.written) > 5), "the thread keeps writing, silence included"
     assert all(chunk.shape == (256, 2) for chunk in stream.written)
-    assert any(np.allclose(chunk, 0.5, atol=0.1) for chunk in stream.written), "the queued audio reaches it"
+    assert any(np.allclose(chunk[FADE_FRAMES:], 0.5, atol=0.1) for chunk in stream.written), (
+        "the queued audio reaches it"
+    )
     out.close()
     count = len(stream.written)
     time.sleep(0.05)
@@ -526,3 +530,20 @@ def test_status_before_the_period_is_measured():
     out = _output(FakeBackend())
     out.write(_block(0.1))
     assert status_text(out).startswith("Playing 2 ch at 48000 Hz, queue 5 ms, period –, stalls 0")
+
+
+def test_playback_fades_out_where_the_queue_runs_dry_and_in_where_it_starts_again():
+    buffer = PullBuffer(48000, 1, 256, prefill_blocks=1)
+    buffer.write(AudioBlock(np.ones((1, 4800), dtype=np.float32), 48000))
+    first = buffer.read(256)
+    assert first is not None
+    assert first[0, 0] == 0.0
+    assert first[0, FADE_FRAMES] == pytest.approx(1.0, abs=0.01), "faded in, then the signal"
+    buffer.write(AudioBlock(np.ones((1, 4800), dtype=np.float32), 48000))  # queued while playing
+    depth = buffer.depth
+    assert depth > FADE_FRAMES
+    last = buffer.read(depth + 100)  # runs dry 100 frames before the end
+    assert last is not None
+    assert last[0, depth - 1] == pytest.approx(0.0, abs=1e-6), "no jump from the signal to silence"
+    assert last[0, depth - FADE_FRAMES - 1] == pytest.approx(1.0, abs=0.05)
+    assert not last[0, depth:].any()

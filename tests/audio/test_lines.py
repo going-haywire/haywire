@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from haybale_audio.dsp.buffer import FADE_FRAMES
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceInput, DeviceOutput, own_lines
 from haybale_audio.io.lines import DeviceAbsent, Lines
 from haybale_audio.manager import badge as badge_module
@@ -109,7 +110,9 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     assert line is not None
     mixed = line.render(128)
     assert mixed.shape == (128, 2)
-    assert np.allclose(mixed, 0.75, atol=0.1), "each user's mono block on both channels, summed"
+    assert np.allclose(mixed[FADE_FRAMES:], 0.75, atol=0.1), (
+        "each user's mono block on both channels, summed"
+    )
     first.close()
     assert np.allclose(line.render(128), 0.5, atol=0.1), "the other user plays on"
     second.close()
@@ -125,7 +128,7 @@ def test_a_stereo_user_plays_on_the_first_channels_of_a_larger_device():
     assert out.line is not None
     mixed = out.line.render(64)
     assert mixed.shape == (64, 8), "the device opens whole"
-    assert np.allclose(mixed[:, :2], 0.5, atol=0.1)
+    assert np.allclose(mixed[FADE_FRAMES:, :2], 0.5, atol=0.1)
     assert not mixed[:, 2:].any()
     out.close()
 
@@ -505,3 +508,26 @@ def test_a_graph_saved_with_a_device_buffer_on_the_node_loads_without_it(graph_w
     assert int(loaded.output.prefill) == 12, "the node's other settings load"
     assert not hasattr(type(loaded.output), "buffer_ms")
     assert "buffer_ms" not in loaded.ports
+
+
+def test_a_device_out_that_leaves_mid_sound_fades_out_instead_of_clicking():
+    backend = FakeBackend()
+    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 5.0)
+    out = DeviceOutput(prefill_blocks=1, lines=lines)
+    out.write(_block(0.5))
+    line = out.line
+    assert line is not None
+    line._stop.set()  # the test renders in the feeder's place
+    assert wait_until(lambda: line._thread is None or not line._thread.is_alive())
+    out.write(_block(0.5))
+    line.render(256)  # playback starts: the prefill plays
+    for _ in range(8):
+        out.write(_block(0.5))  # queued while playing
+    line.render(256)
+    out.close()
+    tail = line.render(256)[:, 0]
+    assert tail[0] == pytest.approx(0.5, abs=0.05), "the last chunk plays on from where it was"
+    assert tail[-1] == pytest.approx(0.0, abs=0.01), "and fades to silence"
+    assert np.all(np.diff(tail) <= 1e-6), "falling all the way"
+    assert not line.render(256).any(), "played once"
+    line.close()

@@ -277,6 +277,12 @@ class OutputLine(Line):
         """Writes after which the device had run dry while a user played."""
         self._periods: deque[int] = deque(maxlen=PERIOD_SAMPLES)
         self._failed_pulls: set[int] = set()
+        self._render_lock = threading.Lock()
+        """Held while the Line renders, and while a leaving user's last chunk is taken."""
+        self._leaving: set[int] = set()
+        """The users (by id) whose last chunk is taken: rendering skips them until they are gone."""
+        self._tails: list[np.ndarray] = []
+        """The last chunks of the users that left, faded out, still to be played."""
 
     @property
     def period_frames(self) -> int:
@@ -295,20 +301,49 @@ class OutputLine(Line):
             self._start_thread(lambda: self._feed(stream), "audio-out-line")
 
     def render(self, frames: int) -> np.ndarray:
-        """Return the next (``frames``, channels) for the device: every user's audio, summed."""
+        """Return the next (``frames``, channels) for the device: every user's audio, summed.
+
+        The last chunk of a user that left plays once, faded out (``remove_user``).
+        """
         out = np.zeros((self.channels, frames), dtype=np.float32)
-        for user in self._users:
-            try:
-                data = user.pull(frames)  # type: ignore[attr-defined]  # users are OutputUsers
-            except Exception:
-                # Boundary: the Line's thread. One user's failure must not silence the others.
-                if id(user) not in self._failed_pulls:
-                    self._failed_pulls.add(id(user))
-                    logger.exception("a user of %s failed; later failures are not logged", self.what)
-                continue
-            if data is not None:
-                out[: data.shape[0]] += data
+        with self._render_lock:
+            for user in self._users:
+                if id(user) in self._leaving:
+                    continue
+                data = self._pull(user, frames)
+                if data is not None:
+                    out[: data.shape[0]] += data
+            tails, self._tails = self._tails, []
+        for tail in tails:
+            out[: tail.shape[0], : tail.shape[1]] += tail[:, :frames]
         return np.ascontiguousarray(out.T)
+
+    def remove_user(self, user: object) -> None:
+        """Stop counting ``user``, after taking its next chunk, faded out, for the device to play.
+
+        A user stopping mid-sound would otherwise drop the sum to silence at once: a click.
+        """
+        if self._threaded:
+            with self._render_lock:
+                if user in self._users:
+                    self._leaving.add(id(user))
+                    tail = self._pull(user, CHUNK_FRAMES)
+                    if tail is not None and tail.shape[1]:
+                        tail = tail * np.linspace(1.0, 0.0, tail.shape[1], dtype=np.float32)
+                        self._tails.append(tail)
+        # Outside the render lock: the last user's leaving may close the Line, which joins its thread.
+        super().remove_user(user)
+        self._leaving.discard(id(user))
+
+    def _pull(self, user: object, frames: int) -> np.ndarray | None:
+        try:
+            return user.pull(frames)  # type: ignore[attr-defined]  # users are OutputUsers
+        except Exception:
+            # Boundary: the Line's thread. One user's failure must not silence the others.
+            if id(user) not in self._failed_pulls:
+                self._failed_pulls.add(id(user))
+                logger.exception("a user of %s failed; later failures are not logged", self.what)
+            return None
 
     def _late(self, frames: int) -> bool:
         return any(user.late(frames) for user in self._users)  # type: ignore[attr-defined]
