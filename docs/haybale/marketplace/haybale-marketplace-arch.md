@@ -284,8 +284,8 @@ editors: they live in `editors/_*_flow/` subpackages and are driven by the
 editors above. One component of a library is shown by `haybale-studio`'s
 `ComponentDocsEditor` (`CONTEXT`), not by this plugin. Every change to the
 catalogue (an install, an enable, a refresh, an added source, a removed stale
-row, an identity edit) publishes `LibraryCatalogChanged`, which redraws both
-editors in every session. The full editor/state inventory is in
+row, an identity edit) publishes `LibraryCatalogChanged`: the Library Browser re-renders its rows in place (keeping the scroll position) and the Overview Editor redraws,
+in every session. The full editor/state inventory is in
 [marketplace-canon §What it ships](marketplace-canon.md#3-what-the-plugin-ships).
 
 `LibraryManager` (the orchestrator class in `barn/haybale-marketplace/haybale_marketplace/library_manager.py`) owns the install / uninstall / enable / disable / edit-identity verbs. It is a plain class — *not* an `AppState`. It is published to the other editors through a thin `LibraryManagerState(AppState)` holder (composition, not inheritance — see [ADR-0001 §Why composition](../../adr/0001-haybale-marketplace-carveout.md)), so consumers reach it via `ctx.app_data[LibraryManagerState].manager.X`. The state resolves the registry and workspace root from the ambient DI context in `on_enable()`.

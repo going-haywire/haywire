@@ -217,10 +217,28 @@ async def test_selecting_a_row_sets_the_library_and_reveals_the_detail(user: Use
     context.session.publish.assert_called_once()
 
 
-def test_the_list_redraws_on_catalogue_changes_only() -> None:
-    """Selection is not a redraw trigger, so selecting a row keeps the list's scroll position."""
-    signals = LibraryBrowserEditor._refresh_on_library_change._haywire_redraw_on  # type: ignore[attr-defined]
-    assert signals == (LibraryCatalogChanged,)
+def test_the_list_reacts_to_catalogue_changes_only_and_never_redraws_whole() -> None:
+    """Selection is no trigger, and a catalogue change re-renders only the rows: the scroll area stays."""
+    handler = LibraryBrowserEditor._refresh_on_library_change
+    assert handler._haywire_react_on == (LibraryCatalogChanged,)  # type: ignore[attr-defined]
+    assert not hasattr(handler, "_haywire_redraw_on")
+
+
+@pytest.mark.anyio
+async def test_a_catalogue_change_rerenders_the_rows_in_the_same_scroll_area(
+    user: User, tmp_path: Path
+) -> None:
+    editor, context = _harness(tmp_path)
+    container = await _open(user, editor, context)
+    scroll = next(el for el in container.descendants() if isinstance(el, ui.scroll_area))
+    manager = context.app_data[LibraryManagerState].manager
+    manager._installed = [lib for lib in manager.list_installed() if lib.row.name != "haybale-off"]
+
+    with user._client:
+        editor._refresh_on_library_change(cast(SessionContext, context), LibraryCatalogChanged())
+
+    assert scroll in container.descendants()
+    assert "Off Lib" not in _texts(container)
 
 
 @pytest.mark.anyio

@@ -2,7 +2,7 @@
 
 Displays installed and marketplace libraries in a compact scrollable list.
 Selecting a library sets ``context.active_library`` and reveals Library Detail.
-The list redraws on ``LibraryCatalogChanged`` only.
+The rows re-render on ``LibraryCatalogChanged`` only.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from haywire.api.workbench import (
     SlotName,
     editor,
     hui,
-    redraw_on,
+    react_on,
 )
 from haywire.core.library.haybale import Haybale
 from haywire.core.library.info import LibraryInfo
@@ -127,12 +127,17 @@ class LibraryBrowserEditor(BaseEditor):
         # Search field hidden until the user enables the search toggle.
         self._filter_search: bool = False
 
-    @redraw_on(LibraryCatalogChanged)
+    @react_on(LibraryCatalogChanged)
     def _refresh_on_library_change(self, context: SessionContext, event) -> None:
-        # Empty body — the decorator triggers wrapper.redraw() after return.
-        # Not on SessionContext.active_library: the list shows no selection, so
-        # selecting a row has nothing to redraw and must keep the scroll position.
-        pass
+        """Re-render the rows inside the existing scroll area, so the list keeps its scroll position.
+
+        A whole redraw would build a new scroll area, which starts at the top:
+        every row action publishes this signal. Not on
+        ``SessionContext.active_library``: the list shows no selection.
+        """
+        if self._list_container is None or self._list_container.is_deleted:
+            return
+        self._render_list(context)
 
     def draw(self, context: SessionContext, container: Element) -> None:
         self._container = container
