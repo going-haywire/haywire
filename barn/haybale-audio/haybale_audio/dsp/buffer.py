@@ -9,9 +9,9 @@ from haybale_audio.dsp.fifo import FrameFifo
 from haybale_audio.dsp.resample import DriftController, StreamResampler
 from haybale_audio.value import AudioBlock
 
-#: Frames over which playback fades in when it starts and out when the queue runs dry: a jump
-#: from silence to the signal, or back, is a click.
-FADE_FRAMES = 64
+#: Frames over which playback fades in when it starts, and the last sample decays to silence when
+#: the queue runs dry: a jump from silence to the signal, or back, is a click.
+FADE_FRAMES = 128
 
 
 class PullBuffer:
@@ -21,8 +21,9 @@ class PullBuffer:
     the conversion ratio to hold the queue at ``prefill_blocks`` blocks of ``block_frames`` frames, so
     the producer's and the consumer's clocks may differ slightly. ``read`` returns ``None`` until the
     prefill is queued, and again after the queue runs dry. Playback starts at the prefill depth: audio
-    queued beyond it is dropped. It fades in over ``FADE_FRAMES`` when it starts, and the last frames
-    before the queue runs dry fade out, so neither clicks.
+    queued beyond it is dropped. It fades in over ``FADE_FRAMES`` when it starts; when the queue runs
+    dry, the last sample played decays to silence over as many frames, whether the queue ran dry
+    within a read or at its end. Neither clicks.
 
     ``write`` and ``read`` may run on different threads.
     """
@@ -41,6 +42,8 @@ class PullBuffer:
         self._resampler = StreamResampler(sample_rate)
         self._drift = DriftController(self.target)
         self._playing = False
+        self._last = np.zeros(channels, dtype=np.float32)
+        """The last frame read: where the decay starts when the queue runs dry at a read's start."""
 
     @property
     def depth(self) -> int:
@@ -92,6 +95,9 @@ class PullBuffer:
             self.restarts += 1
             self._playing = False
             played = frames - missing
-            fade = min(FADE_FRAMES, played)
-            out[:, played - fade : played] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+            start = out[:, played - 1] if played else self._last
+            fade = min(FADE_FRAMES, missing)
+            decay = np.linspace(1.0, 0.0, fade + 1, dtype=np.float32)[1:]
+            out[:, played : played + fade] = start[:, None] * decay
+        self._last = out[:, -1].copy()
         return out

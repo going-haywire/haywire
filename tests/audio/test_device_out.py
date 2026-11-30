@@ -532,18 +532,25 @@ def test_status_before_the_period_is_measured():
     assert status_text(out).startswith("Playing 2 ch at 48000 Hz, queue 5 ms, period –, stalls 0")
 
 
-def test_playback_fades_out_where_the_queue_runs_dry_and_in_where_it_starts_again():
+def test_playback_fades_in_where_it_starts():
     buffer = PullBuffer(48000, 1, 256, prefill_blocks=1)
     buffer.write(AudioBlock(np.ones((1, 4800), dtype=np.float32), 48000))
     first = buffer.read(256)
     assert first is not None
     assert first[0, 0] == 0.0
     assert first[0, FADE_FRAMES] == pytest.approx(1.0, abs=0.01), "faded in, then the signal"
-    buffer.write(AudioBlock(np.ones((1, 4800), dtype=np.float32), 48000))  # queued while playing
+
+
+@pytest.mark.parametrize("left", [100, 0], ids=["within a read", "at a read's start"])
+def test_the_last_sample_decays_to_silence_where_the_queue_runs_dry(left):
+    """No jump from the signal to silence, whether the queue ran dry within a read or before it."""
+    buffer = PullBuffer(48000, 1, 256, prefill_blocks=1)
+    buffer.write(AudioBlock(np.full((1, 4800), 0.5, dtype=np.float32), 48000))
+    buffer.read(256)  # playback starts
+    buffer.write(AudioBlock(np.full((1, 4800), 0.5, dtype=np.float32), 48000))
     depth = buffer.depth
-    assert depth > FADE_FRAMES
-    last = buffer.read(depth + 100)  # runs dry 100 frames before the end
-    assert last is not None
-    assert last[0, depth - 1] == pytest.approx(0.0, abs=1e-6), "no jump from the signal to silence"
-    assert last[0, depth - FADE_FRAMES - 1] == pytest.approx(1.0, abs=0.05)
-    assert not last[0, depth:].any()
+    played = [buffer.read(depth - left)] if left else [buffer.read(depth)]
+    played.append(buffer.read(left + 512))
+    signal = np.concatenate([chunk[0] for chunk in played if chunk is not None])
+    assert np.max(np.abs(np.diff(signal))) < 0.01, "no step anywhere"
+    assert signal[-1] == 0.0, "silence at the end"
