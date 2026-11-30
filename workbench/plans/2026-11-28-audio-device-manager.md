@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked ([round 1](https://github.com/going-haywire/haywire/pull/317)) |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in three rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), the cracks on stop still open |
 |---|---|
 
 ## Why
@@ -220,7 +220,7 @@ Round 1, 2026-11-30, studio at d6033bfd3 (Linux, PipeWire's JACK layer, the Hype
 
 | Check | Verdict | Note | Fixed in |
 |---|---|---|---|
-| two_outs: two Device Outs on one device | pass | some cracks when the run stops, none while it runs | cbf727695 |
+| two_outs: two Device Outs on one device | pass | some cracks when the run stops, none while it runs | cbf727695 (reverted) |
 | rate: Device In at 16 kHz | pass | | |
 | in_use: Audio Devices shows in use | pass | | |
 | unplug: Waiting for the device, the run goes on | pass | | |
@@ -233,10 +233,28 @@ Round 2, 2026-11-30, studio at 7eb81262c:
 
 | Check | Verdict | Note | Fixed in |
 |---|---|---|---|
-| stop_clean: stopping the run is clean | fail | still some cracks at the end | c4fe05a17, 8a914f30f |
+| stop_clean: stopping the run is clean | fail | still some cracks at the end | c4fe05a17 (reverted), 8a914f30f |
 
-The cracks came from a Device Out that did not play holding the Line while the other played, so
-the device ran dry; found by recording the headset's monitor ports.
+Recording the headset's monitor ports found one cause, fixed in 8a914f30f: a Device Out that did
+not play held the Line while the other played, so the device ran dry.
+
+Round 3, 2026-11-30, studio at dd8d61e5a:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | fail | the cracks are still there; the studio stopped answering | |
+
+The fades of cbf727695 and c4fe05a17 changed nothing and are reverted (a61581e33). The cause of
+the cracks: when the last graph stops, core's `unfreeze_after_run` collects the whole heap, which
+holds the GIL for about 75 ms (the stall watchdog's reports), and `freeze_for_run` as long when the
+first starts. A Line kept for the grace period still runs its JACK clients, whose process callbacks
+are Python: they miss three or four periods (pw-top counts them as errors), and the device plays
+zeros. Reproduced outside the studio: holding the GIL 200 ms while a Line plays a sine leaves
+2048 frames of zeros. Before slice 3 the nodes closed their streams in the stop's cleanup, before
+the collection.
+
+The studio that stopped answering was alive, at about 1% CPU, with no core dump; its log was
+overwritten by the restart, and it has not happened again.
 
 ### Slice 3 notes
 
