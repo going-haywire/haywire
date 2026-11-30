@@ -72,7 +72,10 @@ class OutputUser(Protocol):
         ...
 
     def late(self, frames: int) -> bool:
-        """Whether the user's audio for the next ``frames`` is late: the Line waits while the device can."""
+        """Whether the user plays and its next ``frames`` are late: the Line waits while the device can.
+
+        Never for a user that does not play: waiting for it would starve the others.
+        """
         ...
 
     @property
@@ -372,7 +375,9 @@ class OutputLine(Line):
                         # nothing.
                         self._periods.append(available - room)
                 room = available
-                bridged = size - available > 2 * CHUNK_FRAMES
+                # The device can bridge the wait while it holds more than a period and a chunk: it
+                # takes a whole period at once, and plays zeros for whatever it lacks.
+                bridged = size - available > max(2 * CHUNK_FRAMES, self.period_frames + CHUNK_FRAMES)
                 if available < CHUNK_FRAMES or (bridged and self._late(CHUNK_FRAMES)):
                     # No room yet, or the audio is late but the device still has some: wait rather than
                     # play silence. The thread waits here rather than in a blocking write, which would

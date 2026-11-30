@@ -208,25 +208,55 @@ def test_a_thread_feeds_the_device_until_closed():
     assert len(stream.written) == count, "no write after close"
 
 
+class _LateUser:
+    """A user that plays, whose audio is late while ``is_late``."""
+
+    playing = True
+
+    def __init__(self) -> None:
+        self.is_late = True
+
+    def pull(self, frames: int) -> np.ndarray | None:
+        return None
+
+    def late(self, frames: int) -> bool:
+        return self.is_late
+
+
 def test_late_audio_is_waited_for_while_the_device_still_holds_some():
+    from haybale_audio.io.lines import OutputLine
+
     backend = FakeBackend()
-    out = DeviceOutput(None, prefill_blocks=1, backend=backend)
-    out.write(_block(0.5))
-    assert out.line is not None
-    stop = out.line._stop = _StopEvent()  # the feeder reads it at every turn
-    for _ in range(2):
-        out.write(_block(0.5))
+    line = OutputLine(("output", None), backend, lambda: 0.0)
+    line.open()
+    stop = line._stop = _StopEvent()  # the feeder reads it at every turn
     stream = backend.stream
     assert stream is not None
-    assert wait_until(lambda: len(stream.written) > 3)
     stream.queued = 3000  # the device holds plenty
-    assert stop.waited.wait(10)  # the feeder drained what was queued and now waits for audio
+    user = _LateUser()
+    line.add_user(user)
+    assert stop.waited.wait(10), "the feeder waits for the late audio"
     count = len(stream.written)
     time.sleep(0.1)  # nothing marks a write that should not happen: give one time to show
     assert len(stream.written) == count, "no silence is written while the device can bridge the gap"
     stream.queued = 0
     assert wait_until(lambda: len(stream.written) > count), "silence is written once the device runs low"
-    out.close()
+    line.close()
+
+
+def test_a_user_that_does_not_play_is_never_late():
+    """Waiting for it would starve the users that play: before its prefill, or after it ran dry."""
+    out = _output(FakeBackend(), prefill_blocks=4)
+    out.write(_block(0.1))
+    assert not out.playing
+    assert not out.late(256), "before its prefill"
+    for _ in range(4):
+        out.write(_block(0.1))
+    out.render(256)
+    assert out.playing
+    out.render(out.depth + 256)  # runs dry
+    assert not out.playing
+    assert not out.late(256), "after its queue ran dry"
 
 
 def test_a_write_after_which_the_device_ran_dry_while_audio_played_is_counted():

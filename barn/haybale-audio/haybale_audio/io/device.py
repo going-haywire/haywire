@@ -258,8 +258,13 @@ class DeviceOutput:
         return buffer.read(frames) if buffer is not None else None
 
     def late(self, frames: int) -> bool:
+        """Whether this user plays and its next ``frames`` are not queued yet (``OutputUser``).
+
+        A user that does not play (before its prefill, after its queue ran dry) is not late: the
+        Line must not wait for it while another user plays.
+        """
         buffer = self._buffer
-        return buffer is not None and not buffer.ready(frames)
+        return buffer is not None and buffer.playing and not buffer.ready(frames)
 
     @property
     def playing(self) -> bool:
