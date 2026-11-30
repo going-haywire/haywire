@@ -5754,17 +5754,12 @@
 <tr>
 <td><code>LibraryBrowserEditor</code></td>
 <td><code>ACTION</code></td>
-<td>Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Burger menu: Refresh, Add Source…, Edit File….</td>
+<td>Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File….</td>
 </tr>
 <tr>
 <td><code>LibraryOverviewEditor</code></td>
 <td><code>EDIT</code></td>
 <td>One library's identity, component breakdown, and Edit / Enable / Disable / Uninstall / Install actions.</td>
-</tr>
-<tr>
-<td><code>LibraryComponentEditor</code></td>
-<td><code>CONTEXT</code></td>
-<td>Detail view for one component (node/type/widget/…) — import snippet, port-wiring hints.</td>
 </tr>
 </tbody>
 </table>
@@ -5773,6 +5768,9 @@
 with <code>_overview_actions.py</code>, <code>_overview_edit_dialog.py</code> and
 <code>_overview_install_flow.py</code> holding the Overview editor's verbs. None of these
 are registered editors — they are helper modules the editors call.</p>
+<p>The detail view for one component (node, type, widget, …) is not in this
+plugin: it is <code>haybale-studio</code>'s <code>ComponentDocsEditor</code> (<code>CONTEXT</code> slot), which
+the Overview editor opens by setting <code>context.active_component</code>.</p>
 <h3 id="farmhands-mcp-tools">Farmhands (MCP tools)<a class="headerlink" href="#farmhands-mcp-tools" title="Permanent link">&para;</a></h3>
 <p><code>farmhands/</code> registers into <code>FarmhandRegistry</code>: <code>catalog_tools.py</code> (list
 available, refresh, fetch library docs) and <code>install_tools.py</code> (dry-run
@@ -5782,7 +5780,7 @@ agent over MCP.</p>
 <p><strong>Publishing lives in <code>haybale-share</code>'s <code>ShareEditor</code>, not here.</strong> This plugin
 <em>consumes</em> feeds; producing one is a different concern, and project-scoped
 publishing (ADR 0023) has nothing to do with the per-library view the browser
-presents. There is no Share Project item in the burger menu — its items are
+presents. There is no Share Project action in the browser's header — its icons are
 Refresh, Add Source…, and Edit File….</p>
 <p>What a subscriber needs to know about the other side: <code>haywire share</code> publishes
 the whole project — every <code>barn/*</code> library bumped to the same version

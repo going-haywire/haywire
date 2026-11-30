@@ -5481,10 +5481,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#84-huilist_itemlabel-sublabelnone-dot_colornone-is_activefalse-on_clicknone" class="md-nav__link">
+  <a href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8.4 hui.list_item(label, sublabel=None, dot_color=None, is_active=False, on_click=None)
+        8.4 hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)
       
     </span>
   </a>
@@ -7171,10 +7171,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#84-huilist_itemlabel-sublabelnone-dot_colornone-is_activefalse-on_clicknone" class="md-nav__link">
+  <a href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8.4 hui.list_item(label, sublabel=None, dot_color=None, is_active=False, on_click=None)
+        8.4 hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)
       
     </span>
   </a>
@@ -9114,30 +9114,30 @@ not a path, and need none of this.</p>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="n">icon</span><span class="o">=</span><span class="s2">&quot;folder_open&quot;</span><span class="p">,</span>
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="p">)</span>
 </span></code></pre></div>
-<h3 id="84-huilist_itemlabel-sublabelnone-dot_colornone-is_activefalse-on_clicknone">8.4 <code>hui.list_item(label, sublabel=None, dot_color=None, is_active=False, on_click=None)</code><a class="headerlink" href="#84-huilist_itemlabel-sublabelnone-dot_colornone-is_activefalse-on_clicknone" title="Permanent link">&para;</a></h3>
+<h3 id="84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone">8.4 <code>hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)</code><a class="headerlink" href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone" title="Permanent link">&para;</a></h3>
 <p>An interactive row for browsers and selection lists.</p>
 <p><strong>Visual rules:</strong></p>
 <ul>
 <li>Padding: <code>px-2 py-1.5</code></li>
 <li>Full width, <code>rounded</code> (4px)</li>
 <li>Hover: <code>var(--hw-bg-hover)</code> background (not <code>bg-white/10</code>)</li>
-<li>Active (<code>is_active=True</code>): <code>var(--hw-bg-active)</code> background; hover suppressed</li>
 <li>Cursor: <code>pointer</code></li>
 <li>Gap: <code>gap-2</code></li>
 <li>Status dot (optional): <code>w-2 h-2 rounded-full</code>, Quasar named colour</li>
-<li>Label: <code>text-sm font-medium truncate</code>; <code>hw-text-body</code> when active, <code>hw-text-muted</code> otherwise</li>
+<li>Label: <code>text-sm font-medium truncate</code></li>
 <li>Sublabel: <code>text-xs hw-text-dim</code></li>
+<li>Caption (optional third line): <code>text-xs hw-text-muted</code></li>
 <li>Parent text column: <code>flex-1 gap-0 min-w-0</code></li>
 </ul>
-<p><strong>Rule:</strong> Never use <code>bg-blue-900/40</code> or other hardcoded colours for active rows.
-Always pass <code>is_active=True</code> and let the token do the work.</p>
+<p>The helper has no active (selected) state yet. <strong>Rule:</strong> never mark an active row
+with <code>bg-blue-900/40</code> or another hardcoded colour; when a list needs one, add it
+to the helper with <code>var(--hw-bg-active)</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">hui</span><span class="o">.</span><span class="n">list_item</span><span class="p">(</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="s2">&quot;Visiongraph&quot;</span><span class="p">,</span>
 </span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">sublabel</span><span class="o">=</span><span class="s2">&quot;v0.0.1&quot;</span><span class="p">,</span>
 </span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    <span class="n">dot_color</span><span class="o">=</span><span class="s2">&quot;green&quot;</span><span class="p">,</span>
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    <span class="n">is_active</span><span class="o">=</span><span class="n">entry</span> <span class="ow">is</span> <span class="n">active_entry</span><span class="p">,</span>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>    <span class="n">on_click</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_select</span><span class="p">(</span><span class="n">lib</span><span class="p">),</span>
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="p">)</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    <span class="n">on_click</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_select</span><span class="p">(</span><span class="n">lib</span><span class="p">),</span>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="p">)</span>
 </span></code></pre></div>
 <h3 id="85a-huilabeltext">8.5a <code>hui.label(text)</code><a class="headerlink" href="#85a-huilabeltext" title="Permanent link">&para;</a></h3>
 <p>A body-tier text label.</p>
@@ -10108,7 +10108,7 @@ not a CodeMirror host.</p>
 <tr>
 <td><code>bg-blue-900/40</code> for active rows</td>
 <td>Hardcoded, dark-only</td>
-<td><code>hui.list_item(is_active=True)</code> → <code>var(--hw-bg-active)</code></td>
+<td><code>var(--hw-bg-active)</code> (<code>hui.list_item</code> has no active state yet)</td>
 </tr>
 <tr>
 <td><code>bg-green-500</code>, <code>bg-purple-500</code> as dots</td>
