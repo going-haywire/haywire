@@ -30,15 +30,19 @@ How it was shown (gdb is allowed as the parent of the process, with `ptrace_scop
 
 The fix: `loop.cancel = false` makes `pw_data_loop_stop` stop the thread between cycles instead.
 Only `context.properties` in a `jack.conf` (or a drop-in) can set it; `PIPEWIRE_PROPS` and
-`jack.properties` come too late. A rule limits it to Haywire's clients:
+`jack.properties` come too late. haybale-audio (`haybale_audio/io/pipewire_config.py`, owner's
+decision 2026-11-30) gives its own process a configuration folder in its library storage
+(`~/.haywire/db/haybale_audio/pipewire/<hash>/`): links to every `*.conf` and `*.conf.d/*.conf`
+PipeWire would read (shipped, `/etc`, the user's), plus `jack.conf.d/99-haywire.conf` with the
+setting, and sets `PIPEWIRE_CONFIG_DIR` before the first JACK client opens. Nothing outside
+Haywire's folder changes. What did not do:
 
-```
-context.properties.rules = [
-    {   matches = [ { client.name = "~^Haywire " } ]
-        actions = { update-props = { loop.cancel = false } }
-    }
-]
-```
+- `PIPEWIRE_CONFIG_DIR` replaces every folder PipeWire reads, main files and drop-ins alike: a
+  folder with only the drop-in makes every client fail to open, so the folder links everything.
+- A drop-in in the user's `~/.config/pipewire/jack.conf.d/` with a rule on `client.name`
+  (`context.properties.rules`) limits the setting to Haywire's clients, but the rules exist only
+  from PipeWire 1.2, while the cancel is there since at least 0.3.48 (Ubuntu 22.04); and an app
+  writing into another program's configuration is intrusive.
 
 A real JACK server (jackd) waits for the cycle instead, and PortAudio (macOS, Windows) waits for
 its callback: neither cancels.

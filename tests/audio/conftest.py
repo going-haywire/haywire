@@ -18,6 +18,18 @@ def no_jack_server(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_own_pipewire_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the tests' process on PipeWire's own configuration: a fake ``jack`` module opens no
+    PipeWire client, and ``PIPEWIRE_CONFIG_DIR`` would reach every later test and subprocess.
+
+    The tests of ``haybale_audio.io.pipewire_config`` build its folder with paths of their own.
+    """
+    from haybale_audio.io import pipewire_config
+
+    monkeypatch.setattr(pipewire_config, "use_own_config", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def no_app_devices(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the nodes off the test app's ``AudioDevicesState``, which lists this computer's devices.
 

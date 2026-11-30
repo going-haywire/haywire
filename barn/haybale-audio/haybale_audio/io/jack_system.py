@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from haybale_audio.io import pipewire_config
 from haybale_audio.io.devices import DeviceEntry, Kind
 from haybale_audio.io.streams import InputCallback, InputStream, OutputStream
 from haywire.api import Refusal
@@ -42,6 +43,8 @@ _SAMPLE_BYTES = 4
 def _jack() -> Any:
     import jack  # optional: JACK-Client needs libjack, which PipeWire's pipewire-jack provides
 
+    # Before the first client: PipeWire must never cancel a client's thread inside Python.
+    pipewire_config.use_own_config()
     return jack
 
 

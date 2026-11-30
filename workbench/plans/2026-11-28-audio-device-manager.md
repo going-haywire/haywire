@@ -259,9 +259,11 @@ The studio that stopped answering was alive, at about 1% CPU, with no core dump.
 with a stress of the real JACK Lines under gdb: PipeWire's JACK layer stops a client's realtime
 thread with `pthread_cancel` on `jack_deactivate`; when our Python process callback waits for the
 GIL just then, the thread dies holding the GIL's mutex and every Python thread waits forever
-(`.insights/project_pipewire_jack_cancel_hang.md`). Haywire's JACK clients need
-`loop.cancel = false`, by a PipeWire config rule on their name; the stress then ran 150 cycles
-without a hang (before: hung at cycles 4, 18 and 65).
+(`.insights/project_pipewire_jack_cancel_hang.md`). Fixed by `loop.cancel = false` for the
+studio's JACK clients (the owner chose a configuration of the studio's own, 2026-11-30): the
+studio reads PipeWire's configuration through a folder of links in haybale-audio's storage, plus
+one drop-in with the setting (`PIPEWIRE_CONFIG_DIR`); PipeWire's own configuration is unchanged.
+The stress then ran 150 cycles without a hang (before: hung at cycles 4, 18 and 65).
 
 ### Slice 3 notes
 
@@ -284,6 +286,11 @@ What the decisions left open, as built:
   user starts the same stream again. A paused stream runs no callback, so core's collection at
   the last graph's stop (about 75 ms holding the GIL) finds no stream that needs the interpreter.
   What the device still held is cut, as before slice 3.
+- **PipeWire never cancels a client's thread**: before its first JACK client the library points
+  its process at a PipeWire configuration of its own (`io/pipewire_config.py`): links to every
+  file PipeWire would read, plus `jack.conf.d/99-haywire.conf` setting `loop.cancel = false`, in
+  `~/.haywire/db/haybale_audio/pipewire/<hash>/`. Otherwise stopping a JACK client can cancel
+  its thread inside a Python callback and hang the studio.
 - **Health**: `working` while a Line plays or records, `closed` while it is paused, `silent` after
   2 s without a cycle (the PipeWire advice as the reason). A Line's own thread reports both; the change reaches the badges on the
   event loop.
