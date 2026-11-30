@@ -229,6 +229,15 @@ Round 1, 2026-11-30, studio at d6033bfd3 (Linux, PipeWire's JACK layer, the Hype
 
 No errors in the ledger during the round.
 
+Round 2, 2026-11-30, studio at 7eb81262c:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | fail | still some cracks at the end | c4fe05a17, 8a914f30f |
+
+The cracks came from a Device Out that did not play holding the Line while the other played, so
+the device ran dry; found by recording the headset's monitor ports.
+
 ### Slice 3 notes
 
 What the decisions left open, as built:
