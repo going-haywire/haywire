@@ -28,6 +28,7 @@ from haybale_marketplace.editors._overview_actions import (
     confirm_uninstall,
     disable_library,
     enable_library,
+    notify_library_changed,
     reload_installed,
 )
 from haybale_marketplace.editors._overview_edit_dialog import build_edit_dialog
@@ -265,45 +266,21 @@ class LibraryOverviewEditor(BaseEditor):
 
         self._render_center(lib, context)
 
-    def _catalog_row_for(self, info: LibraryInfo, context: SessionContext) -> Haybale | None:
-        """The marketplace [[caches]] entry matching an installed library, if any.
-
-        Metadata never comes from here — that is ``info.row``'s job, whatever its
-        source. This supplies only what a *feed* knows and a library's own
-        ``haybale.toml`` cannot: the version the publisher currently advertises
-        (the update check), the install coordinates the Update button and version
-        picker need, and the ``source`` field that classifies a library's
-        :class:`LibraryOrigin` as pypi vs git. A not-installed library's catalog
-        row *is* ``info.row``, so this is only consulted for installed ones.
-
-        Matching by distribution name mirrors the LibraryBrowser update-arrow logic
-        so the same packages flagged in the list also expose an Update button here.
-        """
-        from haybale_marketplace.states.marketplace_state import MarketplaceState
-
-        if context.app_data is None or MarketplaceState not in context.app_data:
-            return None
-        state = context.app_data[MarketplaceState]
-        dist_name = info.row.name
-        if not dist_name:
-            return None
-        try:
-            return next(
-                (h for h in state.get_project_haybales() if h.name == dist_name),
-                None,
-            )
-        except Exception:
-            return None
-
     def _row_by_dist_name(self, dist_name: str, context: SessionContext) -> Haybale | None:
-        """The marketplace [[caches]] entry for an arbitrary distribution name.
+        """The marketplace [[caches]] entry for a distribution name, or None.
 
-        Used to resolve a deprecation notice's ``successor`` to an installable
-        row — the notice only carries a name, not the row itself, since the
-        successor need not be anything the author of *this* library controls.
-        Returns None when the successor isn't in the user's catalog; the
-        caller falls back to showing the name as plain text rather than a
-        dead button.
+        Two callers. For an installed library it supplies only what a *feed*
+        knows and the library's own ``haybale.toml`` cannot: the version the
+        publisher advertises (the update check), the install coordinates the
+        Update button and version picker need, and the ``source`` field that
+        classifies a :class:`LibraryOrigin` as pypi vs git. Metadata never comes
+        from here; that is ``info.row``'s job. Matching by distribution name
+        mirrors the LibraryBrowser update arrow, so the packages flagged in the
+        list also expose an Update button here.
+
+        For a deprecation notice it resolves the ``successor`` name to an
+        installable row. None when the successor is not in the user's catalogue;
+        the caller then shows the name as plain text rather than a dead button.
         """
         from haybale_marketplace.states.marketplace_state import MarketplaceState
 
@@ -412,7 +389,7 @@ class LibraryOverviewEditor(BaseEditor):
                             f"Install {deprecated.successor}",
                             icon=hui.icon.download,
                             on_click=lambda pkg=successor_row, m=manager, ctx=context: (
-                                install_with_safety_check(pkg, None, m, ctx)
+                                install_with_safety_check(pkg, m, ctx)
                             ),
                         ).props("size=sm color=warning flat")
                     else:
@@ -478,8 +455,8 @@ class LibraryOverviewEditor(BaseEditor):
         installed_lib = info if info.installed else None
 
         # The feed's copy of this library, consulted only for what a feed knows
-        # and the row cannot say about itself — see _catalog_row_for.
-        catalog_row = self._catalog_row_for(info, context) if installed_lib else row
+        # and the row cannot say about itself — see _row_by_dist_name.
+        catalog_row = self._row_by_dist_name(info.row.name, context) if installed_lib else row
 
         # Check for available update — the version the publisher advertises
         # against the version installed here.
@@ -680,15 +657,13 @@ class LibraryOverviewEditor(BaseEditor):
                                             ui.button(
                                                 "Update",
                                                 icon="arrow_upward",
-                                                on_click=lambda e,
-                                                n=catalog_row.name,
+                                                on_click=lambda n=catalog_row.name,
                                                 m=manager,
                                                 ctx=context,
                                                 pkg=catalog_row: (
                                                     install_package(
                                                         m.build_versioned_spec(pkg, pkg.version),
                                                         n,
-                                                        e.sender,
                                                         m,
                                                         ctx,
                                                         pkg,
@@ -743,8 +718,8 @@ class LibraryOverviewEditor(BaseEditor):
                                 "Install",
                                 hui.icon.download,
                                 block_reason=_install_block,
-                                on_click=lambda e, pkg=row, m=manager, ctx=context: (
-                                    install_with_safety_check(pkg, e.sender, m, ctx)
+                                on_click=lambda pkg=row, m=manager, ctx=context: (
+                                    install_with_safety_check(pkg, m, ctx)
                                 ),
                                 color="positive",
                                 flat=False,
@@ -1035,6 +1010,8 @@ class LibraryOverviewEditor(BaseEditor):
         # LibraryInfo is frozen and info.row is a snapshot, not a live view —
         # reload_installed() re-fetches
         context.active_library = reload_installed(lib.identity.name, manager)
+        # The label may have changed, and the Marketplace list shows it.
+        notify_library_changed(context)
 
     # ─────────────────────────────────────────────────────────────────────────
     # Marketplace overview fetch (async)

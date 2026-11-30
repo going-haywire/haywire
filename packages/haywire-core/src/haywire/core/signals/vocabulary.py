@@ -168,7 +168,10 @@ class GraphHistoryChanged(Signal):
 # --8<-- [start:library_catalog_changed]
 @dataclass(frozen=True)
 class LibraryCatalogChanged(Signal):
-    """The set / state of installed libraries changed (install, uninstall, enable, disable).
+    """The library catalogue changed: what is installed, its state, or what is on offer.
+
+    Installed libraries: install, uninstall, enable, disable, an identity edit.
+    On offer: a marketplace refresh, an added source, a removed stale row.
 
     Cross-session — peer sessions need to refresh their
     library views.

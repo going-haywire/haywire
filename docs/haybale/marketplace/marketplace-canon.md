@@ -52,15 +52,18 @@ The plugin owns **no registry state and no runtime parsing**. It calls `Marketpl
 
 | Editor | Default slot | Role |
 |---|---|---|
-| `LibraryBrowserEditor` | `ACTION` | Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Burger menu: Refresh, Add Source…, Edit File…. |
+| `LibraryBrowserEditor` | `ACTION` | Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. |
 | `LibraryOverviewEditor` | `EDIT` | One library's identity, component breakdown, and Edit / Enable / Disable / Uninstall / Install actions. |
-| `LibraryComponentEditor` | `CONTEXT` | Detail view for one component (node/type/widget/…) — import snippet, port-wiring hints. |
 
 The multi-step flows each live in their own subpackage beside the editors
 (`_add_source_flow/`, `_install_flow/`, `_refresh_flow/`, `_uninstall_flow/`),
 with `_overview_actions.py`, `_overview_edit_dialog.py` and
 `_overview_install_flow.py` holding the Overview editor's verbs. None of these
 are registered editors — they are helper modules the editors call.
+
+The detail view for one component (node, type, widget, …) is not in this
+plugin: it is `haybale-studio`'s `ComponentDocsEditor` (`CONTEXT` slot), which
+the Overview editor opens by setting `context.active_component`.
 
 ### Farmhands (MCP tools)
 
@@ -74,7 +77,7 @@ agent over MCP.
 **Publishing lives in `haybale-share`'s `ShareEditor`, not here.** This plugin
 *consumes* feeds; producing one is a different concern, and project-scoped
 publishing (ADR 0023) has nothing to do with the per-library view the browser
-presents. There is no Share Project item in the burger menu — its items are
+presents. There is no Share Project action in the browser's header — its icons are
 Refresh, Add Source…, and Edit File….
 
 What a subscriber needs to know about the other side: `haywire share` publishes

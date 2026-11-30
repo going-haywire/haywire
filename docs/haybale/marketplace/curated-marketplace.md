@@ -12,7 +12,7 @@ see-also:
 
 # The curated marketplace
 
-*Settled by inquisition on 2026-08-27. Unbuilt.*
+*Settled by inquisition on 2026-08-27. Live since 2026-08-29: `stable/marketplace.toml` served 6 rows on 2026-11-30.*
 
 `going-haywire/marketplace` is a second, separate feed publisher. It carries
 **first-party standalone libraries** (`going-haywire/haybale-visiongraph` and

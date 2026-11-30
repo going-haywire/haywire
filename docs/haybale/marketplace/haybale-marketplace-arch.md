@@ -227,7 +227,7 @@ state, so the worst case is a rebuild plus re-subscribing.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Red banner; the catalog refuses to render | The global `marketplace.toml` is malformed | Edit File — the parse error names the file. The browser deliberately refuses to render a catalog it cannot trust |
+| Refresh stops with the global file flagged for repair | The global `marketplace.toml` is malformed | Edit File (in the Refresh flow, or the browser's header) — the parse error names the file. The list keeps showing the last cached catalogue, without provenance labels |
 | Yellow banner, "N sources unavailable" | Fetch failed with no cached fallback | Check the URLs in the info modal. Refresh continues; cached sources still fill in |
 | A library will not go away | Its name is in a subscription's `blocked` | Remove it from that array in the global file. `blocked` hides it everywhere |
 | Rows marked "(stale)" that should be gone | The source stopped listing them | Trash icon on the row when the library is not installed, or clear `[[caches]]` |
@@ -272,17 +272,20 @@ The UI calls **`MarketplaceState`**, not `marketplace_runtime` directly. The sta
 
 ### 4.2 The editors and the manager state
 
-`haybale-marketplace` registers three editors (`barn/haybale-marketplace/haybale_marketplace/editors/`):
+`haybale-marketplace` registers two editors (`barn/haybale-marketplace/haybale_marketplace/editors/`):
 
 | Editor | Slot | Drives |
 |---|---|---|
-| **Library Browser** | `ACTION` | Lists installed + available libraries. Filter toggles for REQUIRED / ENABLED / DISABLED / AVAILABLE. Toolbar exposes Refresh, Add Source, Edit File. |
+| **Library Browser** | `ACTION` | Lists installed + available libraries. Filter toggles for REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source, Edit File. Redraws on `LibraryCatalogChanged` only, so selecting a row keeps the list as it is. |
 | **Library Overview Editor** | `EDIT` | One library's identity, component breakdown, and Edit / Enable / Disable / Uninstall actions. Reached by clicking a row in the Library Browser. |
-| **Library Component Editor** | `CONTEXT` | One component of one library — import snippet, port-wiring hints. |
 
 The multi-step flows (add-source, install, refresh, uninstall) are **not**
 editors: they live in `editors/_*_flow/` subpackages and are driven by the
-editors above. The full editor/state inventory is in
+editors above. One component of a library is shown by `haybale-studio`'s
+`ComponentDocsEditor` (`CONTEXT`), not by this plugin. Every change to the
+catalogue (an install, an enable, a refresh, an added source, a removed stale
+row, an identity edit) publishes `LibraryCatalogChanged`, which redraws both
+editors in every session. The full editor/state inventory is in
 [marketplace-canon §What it ships](marketplace-canon.md#3-what-the-plugin-ships).
 
 `LibraryManager` (the orchestrator class in `barn/haybale-marketplace/haybale_marketplace/library_manager.py`) owns the install / uninstall / enable / disable / edit-identity verbs. It is a plain class — *not* an `AppState`. It is published to the other editors through a thin `LibraryManagerState(AppState)` holder (composition, not inheritance — see [ADR-0001 §Why composition](../../adr/0001-haybale-marketplace-carveout.md)), so consumers reach it via `ctx.app_data[LibraryManagerState].manager.X`. The state resolves the registry and workspace root from the ambient DI context in `on_enable()`.
@@ -295,7 +298,7 @@ The Browser groups libraries into four sections, computed at render time:
 
 | Section | Inclusion rule |
 |---|---|
-| **REQUIRED** | Installed + enabled + some other installed haywire library declares it in its `haybale.toml` `linked_libraries`. The signal comes from `LibraryManager.get_installed_dependents(lib_id)` — the same source the Overview Editor's Disable / Uninstall gating uses. |
+| **REQUIRED** | Installed + enabled + either protected by origin (`LibraryOrigin.is_protected`: a framework-owned folder library, or this workspace's own project-local library) or declared by some other installed haywire library in its `haybale.toml` `linked_libraries`. The dependents come from `LibraryManager.get_installed_dependents(lib_id)` — the same source the Overview Editor's Disable / Uninstall gating uses. |
 | **ENABLED** | Installed + enabled + not in REQUIRED. |
 | **DISABLED** | Installed + not enabled. |
 | **AVAILABLE** | Anything in the project marketplace's `[[caches]]` OR the project's heaps that isn't already installed. Heaps are surfaced here as `source="local"` entries so they're visible before the user installs them. Blocked haybales never appear — they're filtered out at refresh time. |
@@ -398,11 +401,11 @@ The same detection backs the CLI: step 2 of `SharePipeline` and `haywire deps ch
 
 ## 7. Failure surfaces
 
-The Library Browser handles three classes of failure with three distinct visual treatments. All use `--hw-*` design tokens; never hardcoded reds or yellows.
+The Library Browser and its Refresh flow handle three classes of failure with three distinct visual treatments. All use `--hw-*` design tokens; never hardcoded reds or yellows.
 
 | Failure | Trigger | UI |
 |---|---|---|
-| **Malformed global marketplace** | `MalformedGlobalMarketplaceError` from refresh | Red banner above the list using `--hw-danger` + `--hw-danger-bg`. Edit File button is the recovery path. The Library Browser refuses to render the catalog until the file is parsable. |
+| **Malformed global marketplace** | `MalformedMarketplaceError` while the Refresh flow fetches | The flow stays on its fetch step and flags the file for repair, with Edit File as the recovery path; nothing is written. The list keeps rendering the project's cached catalogue; rows show no provenance label until the file parses. |
 | **Sources unavailable** | `RefreshReport.unavailable_urls` non-empty | Yellow banner above the list using `--hw-warning`. Info button opens a modal listing the failed URLs. Refresh continues; cached fallbacks fill in where available. |
 | **Stale entries** | `Haybale.stale=True` on an AVAILABLE row | Red dot + "(stale)" sublabel suffix + tooltip showing `last_seen`. Trash icon if uninstalled. |
 

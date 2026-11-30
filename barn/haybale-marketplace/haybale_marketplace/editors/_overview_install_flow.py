@@ -14,7 +14,6 @@ import logging
 from typing import TYPE_CHECKING
 
 from nicegui import background_tasks, ui
-from nicegui.elements.button import Button
 
 from haybale_marketplace.editors._overview_actions import (
     find_installed_by_dist_name,
@@ -32,7 +31,6 @@ logger = logging.getLogger(__name__)
 
 def install_with_safety_check(
     pkg: Haybale,
-    button: Button | None,
     manager: LibraryManager,
     context: SessionContext,
 ) -> None:
@@ -44,24 +42,18 @@ def install_with_safety_check(
     modal used to show, and its resolve step carries the collateral-upgrade
     list, so the same three decisions happen in one place with the resolver
     run once instead of twice.
-
-    *button* is accepted for call-site compatibility and no longer used: the
-    flow owns its own busy state.
     """
+    from haybale_marketplace.config import GLOBAL_MARKETPLACE_DIR
     from haybale_marketplace.editors._install_flow import ManagerInstallSource, show_install_flow
     from haybale_marketplace.states.marketplace_state import MarketplaceState
-    from haywire.core.marketstall import (
-        record_block_on_source,
-        resolve_block_target,
-    )
+    from haywire.core.marketstall import resolve_block_target
 
     def _on_block() -> None:
         if context.app_data is None or MarketplaceState not in context.app_data:
             ui.notify("Marketplace state not available", type="warning")
             return
         state = context.app_data[MarketplaceState]
-        global_path = state._global_path()
-        target = resolve_block_target(global_path, pkg.via)
+        target = resolve_block_target(GLOBAL_MARKETPLACE_DIR / "marketplace.toml", pkg.via)
         if target is None:
             ui.notify(
                 f"Cannot block {pkg.name}: not from a subscription you can edit.",
@@ -69,7 +61,7 @@ def install_with_safety_check(
             )
             return
         try:
-            record_block_on_source(global_path, source_url=target, haybale_name=pkg.name)
+            state.block_source(pkg.name, source_url=target)
         except Exception as exc:
             logger.exception("Failed to record block")
             ui.notify(f"Failed to block: {exc}", type="negative")
@@ -103,7 +95,6 @@ def install_with_safety_check(
 def install_package(
     install_spec: str,
     name: str,
-    button: Button | None,
     manager: LibraryManager,
     context: SessionContext,
     source_pkg: Haybale | None = None,
@@ -117,9 +108,6 @@ def install_package(
     ``source_pkg`` still enables write-back to the project's pyproject.toml so
     the install is reproducible via ``uv sync`` — it is handed to install()
     unchanged.
-
-    *button* is accepted for call-site compatibility and no longer used: the
-    flow owns its own busy state.
     """
     from haybale_marketplace.editors._install_flow import ManagerInstallSource, show_install_flow
 
@@ -197,7 +185,7 @@ def open_version_picker(pkg: Haybale, manager: LibraryManager, context: SessionC
             # whether this is an update or a downgrade, and leaving the catalog's
             # version on a pinned spec would have it describe the wrong release.
             versioned_pkg = replace(pkg, install_spec=spec, version=selected)
-            install_with_safety_check(versioned_pkg, None, manager, context)
+            install_with_safety_check(versioned_pkg, manager, context)
 
         with hui.action_row().classes("mt-4"):
             ui.button("Cancel", on_click=dialog.close).props("flat")

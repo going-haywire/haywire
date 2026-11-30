@@ -843,7 +843,7 @@ hui.empty_state(
 )
 ```
 
-### 8.4 `hui.list_item(label, sublabel=None, dot_color=None, is_active=False, on_click=None)`
+### 8.4 `hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)`
 
 An interactive row for browsers and selection lists.
 
@@ -852,23 +852,23 @@ An interactive row for browsers and selection lists.
 - Padding: `px-2 py-1.5`
 - Full width, `rounded` (4px)
 - Hover: `var(--hw-bg-hover)` background (not `bg-white/10`)
-- Active (`is_active=True`): `var(--hw-bg-active)` background; hover suppressed
 - Cursor: `pointer`
 - Gap: `gap-2`
 - Status dot (optional): `w-2 h-2 rounded-full`, Quasar named colour
-- Label: `text-sm font-medium truncate`; `hw-text-body` when active, `hw-text-muted` otherwise
+- Label: `text-sm font-medium truncate`
 - Sublabel: `text-xs hw-text-dim`
+- Caption (optional third line): `text-xs hw-text-muted`
 - Parent text column: `flex-1 gap-0 min-w-0`
 
-**Rule:** Never use `bg-blue-900/40` or other hardcoded colours for active rows.
-Always pass `is_active=True` and let the token do the work.
+The helper has no active (selected) state yet. **Rule:** never mark an active row
+with `bg-blue-900/40` or another hardcoded colour; when a list needs one, add it
+to the helper with `var(--hw-bg-active)`.
 
 ```python
 hui.list_item(
     "Visiongraph",
     sublabel="v0.0.1",
     dot_color="green",
-    is_active=entry is active_entry,
     on_click=lambda: self._select(lib),
 )
 ```
@@ -1795,7 +1795,7 @@ not a CodeMirror host.
 | `text-purple-500` on icons                                        | Not theme-aware                                             | Quasar `color=` prop with `.hw-use-props-color`                   |
 | `text-amber-400` for unsaved/warning state                        | Not theme-aware                                             | `color: var(--hw-warning)`                                        |
 | `hover:bg-white/10`                                               | Breaks on light themes                                      | `hui.list_item()` or class `hw-list-item-hover`                   |
-| `bg-blue-900/40` for active rows                                  | Hardcoded, dark-only                                        | `hui.list_item(is_active=True)` → `var(--hw-bg-active)`           |
+| `bg-blue-900/40` for active rows                                  | Hardcoded, dark-only                                        | `var(--hw-bg-active)` (`hui.list_item` has no active state yet)   |
 | `bg-green-500`, `bg-purple-500` as dots                           | Acceptable only via Quasar `bg-{color}-500` for status dots | Use Quasar named colours; document in `hui.list_item(dot_color=)` |
 | Hardcoded `#hex` in `.style()`                                    | Not theme-aware                                             | Use `var(--hw-*)` token                                           |
 | `rgba(0,0,0,0.5)` as modal backdrop                               | Dark-only                                                   | `var(--hw-bg-overlay)`                                            |
