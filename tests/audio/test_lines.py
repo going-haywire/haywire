@@ -178,9 +178,11 @@ def test_a_line_stays_open_for_the_grace_period_after_its_last_user():
     stream = backend.stream
     assert stream is not None
     out.close()
-    assert stream.state == "started", "kept for the grace period"
+    assert stream.state == "stopped", "stopped at once, and kept for the grace period"
+    assert lines.open_lines() != []
     out.write(_block(0.1))
     assert backend.stream is stream, "a user within the grace period takes the same stream"
+    assert stream.state == "started", "and starts it again"
     out.close()
     assert wait_until(lambda: stream.state == "closed", timeout_s=5), "closed once the grace period is over"
     assert lines.open_lines() == []
@@ -199,10 +201,84 @@ def test_a_graph_restarted_within_the_grace_period_keeps_the_device_open(
     stream = system.out_backend.stream
     assert stream is not None
     node.on_shutdown(_context("shutdown"))
-    assert app_state.health(DEFAULT_DEVICE, "output").state == "working", "still open"
+    assert stream.state == "stopped", "open, but it plays nothing"
+    assert app_state.health(DEFAULT_DEVICE, "output").state == "closed", "not in use"
     node.worker(_context("write"), audio=_block(0.1))
     assert system.out_backend.stream is stream
+    assert stream.state == "started"
+    assert app_state.health(DEFAULT_DEVICE, "output").state == "working"
     node.on_shutdown(_context("shutdown"))
+
+
+def test_a_paused_output_line_feeds_nothing_and_is_not_silent(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
+    backend = FakeBackend()
+    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
+    out = DeviceOutput(lines=lines, prefill_blocks=1)
+    out.write(_block(0.1))
+    line = out.line
+    stream = backend.stream
+    assert line is not None
+    assert stream is not None
+    assert wait_until(lambda: len(stream.written) > 0)
+    stream.queued = stream.size  # a full device: the feeder would call it silent after 0.2 s
+    out.close()
+    written = len(stream.written)
+    time.sleep(0.4)
+    assert len(stream.written) == written, "the thread writes nothing while the stream is stopped"
+    assert not line.silent, "a paused device takes nothing on purpose"
+    stream.queued = 0
+    out.write(_block(0.1))
+    assert out.line is line
+    assert wait_until(lambda: len(stream.written) > written), "it feeds the device again"
+    out.close()
+    line.close()
+
+
+def test_a_paused_input_line_is_not_silent_and_records_again_for_its_next_user(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
+    backend = FakeInputBackend()
+    lines = Lines(FakeBackend, lambda: backend, grace_s=lambda: 30.0)
+    device = DeviceInput(lines=lines)
+    device.open()
+    line = device.line
+    stream = backend.stream
+    assert line is not None
+    assert stream is not None
+    device.close()
+    assert stream.state == "stopped"
+    time.sleep(0.4)
+    assert not line.silent, "a paused device delivers nothing on purpose"
+    device.open()
+    assert device.line is line
+    assert stream.state == "started"
+    stream.feed(0.5)
+    assert device.read() is not None
+    device.close()
+    line.close()
+
+
+def test_a_stream_that_does_not_start_again_closes_its_line_for_a_new_one():
+    backend = FakeBackend()
+    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0, threaded=False)
+    out = DeviceOutput(lines=lines)
+    out.write(_block(0.1))
+    first, stream = out.line, backend.stream
+    assert first is not None
+    assert stream is not None
+    out.close()
+
+    def gone() -> None:
+        raise RuntimeError("the device went away")
+
+    stream.start = gone  # type: ignore[method-assign]
+    out.write(_block(0.1))
+    assert first.closed
+    assert stream.state == "closed"
+    assert out.line is not None
+    assert out.line is not first, "the user took a new Line"
+    assert backend.stream is not stream
+    out.close()
 
 
 # -- health ---------------------------------------------------------------------------------

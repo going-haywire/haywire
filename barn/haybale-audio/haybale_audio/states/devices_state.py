@@ -557,8 +557,12 @@ def _named_label(name: str, entry: DeviceEntry | None, kind: Kind) -> str:
 
 
 def _line_health(line: Line | None, kind: Kind, text: str) -> DeviceHealth:
-    """The health of a listed device whose ``kind`` Line is ``line``; ``text`` says what it delivers."""
-    if line is None:
+    """The health of a listed device whose ``kind`` Line is ``line``; ``text`` says what it delivers.
+
+    A Line paused for its grace period neither plays nor records: the device is ``closed`` to its
+    nodes, though its stream stays open.
+    """
+    if line is None or line.paused:
         return DeviceHealth("closed", text)
     if line.silent:
         what = "delivers" if kind == "input" else "takes"

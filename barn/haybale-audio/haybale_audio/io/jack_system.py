@@ -325,6 +325,12 @@ class _JackInput(_JackStream):
     def latency(self) -> float:
         return self._latency
 
+    def start(self) -> None:
+        # Started again after a pause: the frames short of a block are from before it.
+        self._pending = self._pending[:0]
+        self._lost_input = False
+        super().start()
+
     def _process(self, frames: int) -> None:
         # JACK's thread, at every period: copies and puts, nothing that waits.
         try:
@@ -399,6 +405,14 @@ class _JackOutput(_JackStream):
     def write_available(self) -> int:
         queued = self._ring.read_space // self._frame_bytes
         return max(0, min(self._fill - queued, self._ring.write_space // self._frame_bytes))
+
+    def start(self) -> None:
+        # Started again after a pause: what the ring still holds is from before it, and never plays.
+        # Nothing reads or writes it now: the client is inactive, and the Line feeds no more.
+        self._ring.reset()
+        self._played = False
+        self._ran_dry = False
+        super().start()
 
     def write(self, data: np.ndarray) -> bool:
         self._ring.write(np.ascontiguousarray(data, dtype=np.float32).tobytes())

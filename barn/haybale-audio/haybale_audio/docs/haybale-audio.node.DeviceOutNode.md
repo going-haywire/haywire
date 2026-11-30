@@ -30,8 +30,8 @@ The first block opens the device at its own sample rate, on all of its channels;
 converted to it, a mono block plays on both speakers of a stereo device and a stereo block on
 the first two channels of a larger one. Several Device Outs on one device, in one graph or in
 several, play together: each has its own queue and Prefill, and the device plays their sum.
-The device stays open for the Grace period (a setting of Audio) after the last one stops, so
-a graph started again plays at once.
+When the last one stops, the device stops playing at once but stays open for the Grace period
+(a setting of Audio), so a graph started again plays at once.
 
 The Device menu lists System default and the devices added in Audio devices. The graph saves
 the name the device has there, so on another machine it plays on the device added there under

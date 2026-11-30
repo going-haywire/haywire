@@ -272,8 +272,13 @@ What the decisions left open, as built:
   by their saved name after the next change of the devices, or every 2 s (never twice within
   0.25 s), so System default follows a new default device. A device not plugged in when the run
   starts is waited for the same way (protokol §10.5); one not added still stops the run.
-- **Health**: `working` while a Line is open, `silent` after 2 s without a cycle (the PipeWire
-  advice as the reason). A Line's own thread reports both; the change reaches the badges on the
+- **The grace period** (changed after live check round 3, the owner, 2026-11-30): the last user
+  stops the Line's stream at once and the Line stays open, paused, for the grace period; the next
+  user starts the same stream again. A paused stream runs no callback, so core's collection at
+  the last graph's stop (about 75 ms holding the GIL) finds no stream that needs the interpreter.
+  What the device still held is cut, as before slice 3.
+- **Health**: `working` while a Line plays or records, `closed` while it is paused, `silent` after
+  2 s without a cycle (the PipeWire advice as the reason). A Line's own thread reports both; the change reaches the badges on the
   event loop.
 - **Device Buffer**: `buffer_ms` per device in `audio-devices.toml` and the Add/Edit dialog, shown
   only for a device with an output; System default's is set on its own entry (decision 11, as

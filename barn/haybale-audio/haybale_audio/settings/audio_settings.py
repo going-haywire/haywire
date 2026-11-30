@@ -31,7 +31,8 @@ class AudioSettings(LibrarySettings):
         label="Grace period",
         description=(
             "Seconds a sound device stays open after the last node using it stopped, so a graph "
-            "that starts again plays and records at once, without opening the device again."
+            "that starts again plays and records at once, without opening the device again. The "
+            "device stops playing and recording when the last node stops."
         ),
         category="Devices",
     )

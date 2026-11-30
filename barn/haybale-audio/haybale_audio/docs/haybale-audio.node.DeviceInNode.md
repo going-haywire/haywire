@@ -40,8 +40,9 @@ this machine, or silent (open, but it delivers no audio for 2 s; the badge says 
 It follows the device while the graph is open, running or not.
 
 Several Device Ins on one device, in one graph or in several, share the device: each records
-its own channels at its own rate and block size. The device stays open for the Grace period
-(a setting of Audio) after the last one stops, so a graph started again records at once.
+its own channels at its own rate and block size. When the last one stops, the device stops
+recording at once but stays open for the Grace period (a setting of Audio), so a graph started
+again records at once.
 
 A device that goes away, or is not plugged in when the graph starts, does not stop the run:
 the status says what it waits for, and recording carries on once the device is back.

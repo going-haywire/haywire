@@ -1,7 +1,10 @@
 """Lines: one open stream per sound device and direction, shared by every node that uses the device.
 
 A Line opens with its first user and closes after the last one leaves, plus the grace period,
-so a graph restart keeps the device open. It opens all of the device's channels at the device's
+so a graph restart keeps the device open. The last user to leave stops the stream at once, and
+the next one starts it again: through the grace period the device is open but takes and delivers
+nothing, so no callback of the stream needs the interpreter while the program holds it for long
+(a run's stop collects all garbage). It opens all of the device's channels at the device's
 own rate (the sound server's, through JACK); each user picks its channels, converts and
 reblocks for itself, on its own thread.
 
@@ -114,9 +117,10 @@ class Line:
     """One open stream of a device in one direction, counted by its users.
 
     ``open`` opens the stream; ``Lines`` calls it once, before the first user. The last user to
-    leave starts the grace period (``grace_s``, read then); a user that comes within it keeps the
-    stream. ``on_changed`` is called, without a lock held, when the Line opens, goes silent or
-    works again, and closes; ``on_closed`` once, when it closes, before its stream is closed.
+    leave stops the stream (``paused``) and starts the grace period (``grace_s``, read then); a
+    user that comes within it starts the stream again. ``on_changed`` is called, without a lock
+    held, when the Line opens, pauses, plays again, goes silent or works again, and closes;
+    ``on_closed`` once, when it closes, before its stream is closed.
     """
 
     kind: Kind
@@ -126,9 +130,15 @@ class Line:
         self.device = key[1]
         self._grace_s = grace_s
         self._lock = threading.Lock()
+        self._transition = threading.RLock()
+        """Held while a user is counted and the stream stops or starts for it, and while the stream
+        closes, so neither crosses the other. Taken before ``_lock``, never with ``Lines``' lock."""
         self._users: tuple[object, ...] = ()
         self._timer: threading.Timer | None = None
         self._closed = False
+        self.paused = False
+        """Whether the stream is stopped for the grace period: no user, the device takes or delivers
+        nothing."""
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.sample_rate = 0
@@ -172,35 +182,71 @@ class Line:
     def add_user(self, user: object) -> None:
         """Count ``user``; it is handed audio (or asked for it) from now on.
 
+        The first user after a pause starts the stream again.
+
         Raises:
-            LineClosed: The Line closed meanwhile.
+            LineClosed: The Line closed meanwhile, or its stream did not start again (the device
+                went away in the grace period, or the sound server stopped).
         """
-        with self._lock:
-            if self._closed:
-                raise LineClosed(self.what)
-            if self._timer is not None:
-                self._timer.cancel()
-                self._timer = None
-            if user not in self._users:
-                self._users = (*self._users, user)
+        failed: Exception | None = None
+        resumed = False
+        with self._transition:
+            with self._lock:
+                if self._closed:
+                    raise LineClosed(self.what)
+                if self._timer is not None:
+                    self._timer.cancel()
+                    self._timer = None
+                if user not in self._users:
+                    self._users = (*self._users, user)
+            if self.paused:
+                try:
+                    self._resume()
+                    self.paused, resumed = False, True
+                except Exception as exc:
+                    # Boundary: the sound system. The Line closes; the user takes a new one.
+                    logger.info("%s did not start again: %s", self.what, exc)
+                    self.failure = f"it did not start again: {exc}"
+                    failed = exc
+        if failed is not None:
+            self.close()
+            raise LineClosed(self.what) from failed
+        if resumed:
+            self._notify()
 
     def remove_user(self, user: object) -> None:
-        """Stop counting ``user``; the last one starts the grace period. An unknown user is ignored."""
-        close_now = False
-        with self._lock:
-            if user not in self._users:
-                return
-            self._users = tuple(u for u in self._users if u is not user)
-            if not self._users and not self._closed:
-                grace = max(0.0, float(self._grace_s()))
-                if grace == 0:
+        """Stop counting ``user``. An unknown user is ignored.
+
+        The last one stops the stream at once and starts the grace period; without one the Line
+        closes at once.
+        """
+        close_now = paused = False
+        with self._transition:
+            with self._lock:
+                if user not in self._users:
+                    return
+                self._users = tuple(u for u in self._users if u is not user)
+                last = not self._users and not self._closed
+                if last:
+                    grace = max(0.0, float(self._grace_s()))
+                    if grace == 0:
+                        close_now = True
+                    else:
+                        self._timer = threading.Timer(grace, self._close_if_unused)
+                        self._timer.daemon = True
+                        self._timer.start()
+            if last and not close_now:
+                try:
+                    self._pause()
+                    self.paused = paused = True
+                except Exception as exc:
+                    # Boundary: the sound system. A stream that does not stop is closed instead.
+                    logger.info("%s did not stop: %s", self.what, exc)
                     close_now = True
-                else:
-                    self._timer = threading.Timer(grace, self._close_if_unused)
-                    self._timer.daemon = True
-                    self._timer.start()
         if close_now:
             self._close_if_unused()
+        elif paused:
+            self._notify()
 
     def close(self) -> None:
         """Close at once, whatever the users (the state is disabled, or the stream ended)."""
@@ -225,8 +271,17 @@ class Line:
         thread, self._thread = self._thread, None
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=2.0)
-        self._close_stream()
+        with self._transition:
+            self._close_stream()
         self._notify()
+
+    def _pause(self) -> None:
+        """Stop the stream for the grace period; the device keeps no audio of before."""
+        raise NotImplementedError
+
+    def _resume(self) -> None:
+        """Start the stream stopped by ``_pause`` again."""
+        raise NotImplementedError
 
     def _close_stream(self) -> None:
         raise NotImplementedError
@@ -280,6 +335,11 @@ class OutputLine(Line):
         """Writes after which the device had run dry while a user played."""
         self._periods: deque[int] = deque(maxlen=PERIOD_SAMPLES)
         self._failed_pulls: set[int] = set()
+        self._feeding = threading.Event()
+        """Set while the thread feeds the device; cleared while the stream is paused."""
+        self._feeding.set()
+        self._feed_lock = threading.Lock()
+        """Held while the thread looks at the device and writes to it."""
 
     @property
     def period_frames(self) -> int:
@@ -326,36 +386,53 @@ class OutputLine(Line):
             capacity = 0  # the most room seen: the device empty
             taken_at = time.monotonic()  # when the device last took audio
             while not self._stop.is_set():
-                if stream.failure is not None:
-                    self.failure = stream.failure
-                    break
-                available = stream.write_available
-                capacity = max(capacity, available)
-                if room is not None and available > room:
+                if not self._feeding.is_set():
+                    # Paused: the device takes nothing, on purpose.
+                    room = None
+                    self._feeding.wait(WATCH_SECONDS)
                     taken_at = time.monotonic()
-                    self._set_silent(False)
-                    if room < CHUNK_FRAMES or available < capacity:
-                        # The device took this much at once, from full or leaving some: one period.
-                        # When it took all it had, it may have had less than a period, which measures
-                        # nothing.
-                        self._periods.append(available - room)
-                room = available
-                # The device can bridge the wait while it holds more than a period and a chunk: it
-                # takes a whole period at once, and plays zeros for whatever it lacks.
-                bridged = size - available > max(2 * CHUNK_FRAMES, self.period_frames + CHUNK_FRAMES)
-                if available < CHUNK_FRAMES or (bridged and self._late(CHUNK_FRAMES)):
-                    # No room yet, or the audio is late but the device still has some: wait rather than
-                    # play silence. The thread waits here rather than in a blocking write, which would
-                    # hide how much the device takes at once.
-                    if available < CHUNK_FRAMES and time.monotonic() - taken_at > NO_AUDIO_SECONDS:
-                        self._set_silent(True)
-                    self._stop.wait(WAIT_SECONDS)
                     continue
-                # The device running dry is late only while audio plays: before a prefill is queued, and
-                # after a stall, it plays silence on purpose.
-                if stream.write(self.render(CHUNK_FRAMES)) and self._playing():
-                    self.late_writes += 1
-                room = stream.write_available
+                took = no_audio = wait = False
+                with self._feed_lock:
+                    if not self._feeding.is_set():
+                        continue  # paused meanwhile: the stream is stopped, or stopping
+                    if stream.failure is not None:
+                        self.failure = stream.failure
+                        break
+                    available = stream.write_available
+                    capacity = max(capacity, available)
+                    if room is not None and available > room:
+                        took = True
+                        taken_at = time.monotonic()
+                        if room < CHUNK_FRAMES or available < capacity:
+                            # The device took this much at once, from full or leaving some: one
+                            # period. When it took all it had, it may have had less than a period,
+                            # which measures nothing.
+                            self._periods.append(available - room)
+                    room = available
+                    # The device can bridge the wait while it holds more than a period and a chunk:
+                    # it takes a whole period at once, and plays zeros for whatever it lacks.
+                    bridged = size - available > max(2 * CHUNK_FRAMES, self.period_frames + CHUNK_FRAMES)
+                    if available < CHUNK_FRAMES or (bridged and self._late(CHUNK_FRAMES)):
+                        # No room yet, or the audio is late but the device still has some: wait
+                        # rather than play silence. The thread waits here rather than in a blocking
+                        # write, which would hide how much the device takes at once.
+                        wait = True
+                        no_audio = (
+                            available < CHUNK_FRAMES and time.monotonic() - taken_at > NO_AUDIO_SECONDS
+                        )
+                    else:
+                        # The device running dry is late only while audio plays: before a prefill
+                        # is queued, and after a stall, it plays silence on purpose.
+                        if stream.write(self.render(CHUNK_FRAMES)) and self._playing():
+                            self.late_writes += 1
+                        room = stream.write_available
+                if took:
+                    self._set_silent(False)
+                if no_audio:
+                    self._set_silent(True)
+                if wait:
+                    self._stop.wait(WAIT_SECONDS)
         except Exception as exc:
             # Boundary: the Line's thread. The Line closes, and its users wait for the device.
             logger.warning("Playing on %s failed: %s", self.what, exc)
@@ -364,12 +441,28 @@ class OutputLine(Line):
             logger.info("Playing on %s ended: %s", self.what, self.failure)
             self.close()
 
+    def _pause(self) -> None:
+        self._feeding.clear()
+        with self._feed_lock:
+            pass  # the thread is done with its look at the device, and looks no more until resumed
+        stream = self._stream
+        if stream is not None:
+            stream.stop()
+
+    def _resume(self) -> None:
+        stream = self._stream
+        if stream is None:
+            raise LineClosed(self.what)
+        stream.start()
+        self._feeding.set()
+
     def _close_stream(self) -> None:
         stream, self._stream = self._stream, None
         if stream is None:
             return
         try:
-            stream.stop()
+            if not self.paused:
+                stream.stop()
             stream.close()
         except Exception:
             # Teardown: a stream whose device is gone may not close cleanly; it is dropped.
@@ -429,14 +522,28 @@ class InputLine(Line):
                 logger.info("Recording from %s ended: %s", self.what, self.failure)
                 self.close()
                 return
-            self._set_silent(time.monotonic() - self._audio_at > NO_AUDIO_SECONDS)
+            if not self.paused:  # paused, the device delivers nothing on purpose
+                self._set_silent(time.monotonic() - self._audio_at > NO_AUDIO_SECONDS)
+
+    def _pause(self) -> None:
+        stream = self._stream
+        if stream is not None:
+            stream.stop()
+
+    def _resume(self) -> None:
+        stream = self._stream
+        if stream is None:
+            raise LineClosed(self.what)
+        self._audio_at = time.monotonic()
+        stream.start()
 
     def _close_stream(self) -> None:
         stream, self._stream = self._stream, None
         if stream is None:
             return
         try:
-            stream.stop()
+            if not self.paused:
+                stream.stop()
             stream.close()
         except Exception:
             # Teardown: a stream whose device is gone may not close cleanly; it is dropped.
