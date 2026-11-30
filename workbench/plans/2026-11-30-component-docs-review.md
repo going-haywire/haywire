@@ -211,3 +211,54 @@ when they ship, and release and share already regenerate them at that point.
 `_node_record`, and correct the insight's paths and the `get_component_doc_path` docstring.
 These are small and need no design. The question is whether they ride with D1/D2 or go in
 their own PR.
+
+## Owner's answers, 2026-11-30
+
+- **D1:** the generated pages stay the source. They exist so that Farmhand can read a
+  component's documentation online, before the library is installed. What changes is the
+  **page structure**: prose (description, docstring) comes first, the port and settings
+  tables are replaced by something that reads well in a narrow slot, and the registry key,
+  class name and kind details move to the end. Proposed layout: D5 below.
+- **D2:** asked back: what would change. Answer: two new index sections, below.
+- **D3:** b. The cadence stays at release and share.
+- **D4:** a. Housekeeping goes with the rest.
+
+### D2: what adding `"catalog"` to `_KIND_ORDER` changes
+
+Only haybale-example has catalog entries today (4 deep pages). On the next `haywire docs` run:
+
+- `QUICKREF.md` gains a `## catalog` section with one line per entry:
+  ``- `haybale-example:catalog:2x-Compact-Pretrain` — Compact Pretrain — This is a collection…``.
+- `OVERVIEW.md`, and with it the catalog in `README.md`, gains a `## Catalogs` section with
+  ``- **Compact Pretrain** — …``.
+- The deep pages, the editor and the Farmhand tools are unchanged; the entries become
+  findable from the indexes. One new test checks that `_KIND_ORDER` covers every key of
+  `kind_registry_map()`.
+
+### D5: proposed deep-page layout (node example)
+
+```markdown
+# Load Image
+
+Reads an image file from a volume
+
+<docstring, verbatim>
+
+> **Deprecated:** …            (only when set)
+
+## Inlets
+- **Path** · `FILE_PATH` — Image file to read
+
+## Outlets
+- **Image** · `IMAGE` — The decoded image
+
+## Settings
+- **Main** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+
+## Agent Instructions            (only when set)
+
+## Reference
+- Key: `haybale-image:node:LoadImageNode` · kind: node · class: `LoadImageNode`
+- Ports: `path` (`haywire-core:type:FILE_PATH`), `image` (`haybale-image:type:IMAGE`)
+- <kind details: converts_from, wire_type, default_slot, …>
+```
