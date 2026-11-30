@@ -1,6 +1,6 @@
 # Marketplace editor: cleanup, row actions, curated-marketplace pointer (plan draft)
 
-*Draft, 2026-11-30. Waiting on the owner's decisions (§4). No issue yet.*
+*Decided 2026-11-30 (§4). Waiting on "go". No issue yet.*
 Ground: [2026-11-30-marketplace-editor-review.md](2026-11-30-marketplace-editor-review.md)
 (cited below as "review"). `B` = `library_browser_editor.py`, `O` = `library_overview_editor.py`,
 both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
@@ -10,8 +10,8 @@ both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
 | Slice | What | State |
 |---|---|---|
 | 1 | Cleanup: less code, refresh reaches every view, no list rebuild on selection | decided (1b 2a 3a), not started |
-| 2 | Install / uninstall / enable / disable (and update) on the list rows | draft, decisions open |
-| 3 | A pointer to the curated going-haywire marketplace at the top of the list | draft, decisions open |
+| 2 | Install / uninstall / enable / disable (and update) on the list rows | decided (1a 2a 3a 4a), not started |
+| 3 | A pointer to the curated going-haywire marketplace at the top of the list | decided (5a 6a), not started |
 
 One PR per slice, in this order. Slice 2 builds on slice 1, which removes the
 selection redraw and makes the catalogue signal reach every view.
@@ -59,7 +59,7 @@ Trailing icon buttons on each row of the Marketplace list, after the existing st
 | ENABLED | Disable (`pause`), Uninstall (`delete`) |
 | DISABLED | Enable (`resume`), Uninstall (`delete`) |
 | AVAILABLE | Install (`download`) |
-| any row with ↑ | the ↑ icon itself becomes the Update button (decision 3) |
+| any row with ↑ | the ↑ icon itself becomes the Update button (decided, 3a) |
 
 Each button runs the verb the detail view already runs. No new flow is added:
 
@@ -92,7 +92,7 @@ Each button runs the verb the detail view already runs. No new flow is added:
    ([elements.py:742](../../packages/haywire-core/src/haywire/ui/elements/elements.py#L742)):
    it binds `click.stop`, so a button press does not also select the row. This also replaces
    O's hand-rolled `_component_shortcut` (O:933-949) and B's trash button (B:675-685).
-3. **Selection after an action** (decision 2). The verbs set `context.active_library` today
+3. **Selection after an action** (decided, 2a). The verbs set `context.active_library` today
    (`_overview_actions.py:44-62`, `_overview_install_flow.py:84-90`). With one rule, "refresh
    the selection only when it is this library", the detail view behaves as now, and a row
    action does not jump the detail tab to another library.
@@ -179,15 +179,15 @@ would add one that is worse for the user.
 - Live check: the callout shows on a global file without the curated entry; Subscribe → the
   flow → the list fills and the callout disappears.
 
-## 4. Open decisions
+## 4. Decisions
 
-Asked in the task thread; recorded here once answered.
+Answered by the owner in the task thread, 2026-11-30.
 
-| # | Question | Recommendation |
+| # | Question | Decided |
 |---|---|---|
-| 1 | Blocked row actions: hide them, or show them greyed with the reason as a tooltip | hide |
-| 2 | Selection after a row action: refresh it only if it is that library, or select the library acted on | only if it is that library |
-| 3 | Update on rows: make the ↑ icon the Update button | yes |
-| 4 | Shared `library_verbs()` used by the header and the rows, or the row rules kept separate | shared |
-| 5 | Callout trigger: while not subscribed, with no dismiss; or plus a dismiss stored in `MarketplaceSettings`; or always shown | while not subscribed, no dismiss |
-| 6 | Callout action: Subscribe via the pre-filled Add Source flow plus an "about" link; or the link only; or a file download | Subscribe + link |
+| 1 | Blocked row actions: hide them, or show them greyed with the reason as a tooltip | a: hide |
+| 2 | Selection after a row action: refresh it only if it is that library, or select the library acted on | a: only if it is that library |
+| 3 | Update on rows: make the ↑ icon the Update button | a: yes |
+| 4 | Shared `library_verbs()` used by the header and the rows, or the row rules kept separate | a: shared |
+| 5 | Callout trigger: while not subscribed, with no dismiss; or plus a dismiss stored in `MarketplaceSettings`; or always shown | a: while not subscribed, no dismiss |
+| 6 | Callout action: Subscribe via the pre-filled Add Source flow plus an "about" link; or the link only; or a file download | a: Subscribe + link |
