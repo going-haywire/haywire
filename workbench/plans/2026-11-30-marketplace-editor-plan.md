@@ -9,7 +9,7 @@ both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
 
 | Slice | What | State |
 |---|---|---|
-| 1 | Cleanup: less code, refresh reaches every view, no list rebuild on selection | decided (1b 2a 3a), not started |
+| 1 | Cleanup: less code, refresh reaches every view, no list rebuild on selection | live-checked ([PR #320](https://github.com/going-haywire/haywire/pull/320#live-check)) |
 | 2 | Install / uninstall / enable / disable (and update) on the list rows | decided (1a 2a 3a 4a), not started |
 | 3 | A pointer to the curated going-haywire marketplace at the top of the list | decided (5a 6a), not started |
 
