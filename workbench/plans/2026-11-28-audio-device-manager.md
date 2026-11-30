@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live check owed |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked ([round 1](https://github.com/going-haywire/haywire/pull/317)) |
 |---|---|
 
 ## Why
@@ -213,6 +213,21 @@ Round 2, 2026-11-29, studio at dbeecf628 (master with #310 merged in):
 | unplug: card (promoted Device) and Node Settings both follow unplug and replug | pass | | |
 
 No errors in the ledger during either round.
+
+### Slice 3 live check
+
+Round 1, 2026-11-30, studio at d6033bfd3 (Linux, PipeWire's JACK layer, the HyperX USB headset):
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| two_outs: two Device Outs on one device | pass | some cracks when the run stops, none while it runs | cbf727695 |
+| rate: Device In at 16 kHz | pass | | |
+| in_use: Audio Devices shows in use | pass | | |
+| unplug: Waiting for the device, the run goes on | pass | | |
+| replug: carries on without a restart | pass | | |
+| default_buffer: System default's Device Buffer | pass | | |
+
+No errors in the ledger during the round.
 
 ### Slice 3 notes
 
