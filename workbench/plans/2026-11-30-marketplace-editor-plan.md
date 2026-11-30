@@ -1,6 +1,6 @@
-# Marketplace editor: cleanup, row actions, curated-marketplace pointer (plan draft)
+# Marketplace editor: cleanup, row actions, curated-marketplace pointer
 
-*Decided 2026-11-30 (§4). Waiting on "go". No issue yet.*
+*Decided 2026-11-30 (§4). Issue: [#318](https://github.com/going-haywire/haywire/issues/318).*
 Ground: [2026-11-30-marketplace-editor-review.md](2026-11-30-marketplace-editor-review.md)
 (cited below as "review"). `B` = `library_browser_editor.py`, `O` = `library_overview_editor.py`,
 both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
