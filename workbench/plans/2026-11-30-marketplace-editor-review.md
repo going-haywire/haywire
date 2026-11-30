@@ -167,9 +167,9 @@ Deviations (candidates for any visual work):
 
 | Where | What | Rule |
 |---|---|---|
-| B:672, B:681 | stale dot `bg-red-500`, trash `color=red` | §1.2 no hardcoded colours, §2.6 |
-| B:637 | `list_item` never gets `is_active`, so the selected library is not highlighted | §8.4 |
-| B:174-197 | hand-rolled toggle buttons with Quasar named colours | §1.5 (`hui.toolbar_button` §8.9 exists) |
+| B:681 | trash icon `color=red` | §1.2 no hardcoded colours, §2.6. (The stale dot `bg-red-500` at B:672 is the same pattern `hui.list_item` uses for its own dot, which §8.4 allows.) |
+| B:637 | the selected library is not highlighted. **`hui.list_item` has no `is_active` parameter** ([elements.py:237](../../packages/haywire-core/src/haywire/ui/elements/elements.py#L237)), although design-guide §8.4 documents one, so the guide has drifted from the helper | §8.4 |
+| B:174-197 | hand-rolled toggle buttons with Quasar named colours. `hui.toolbar_button` is **not** a drop-in replacement: it is the 40 px shell toolbar button | §1.5 |
 | O:343-353, O:657, O:697, O:705 | raw `ui.button(...).props("color=…")`, including `color=positive`/`negative` | §8.8a ("never use Quasar `color=`"), §2.6 ("do not use `color=positive`") |
 | O:706-724 | `ui.menu` + `ui.menu_item` for the ▾ menu | §8.8b/8.8c (`hui.menu_row`, `hui.dropdown`) |
 | O:811 | `ui.tabs(...).classes("hw-tabs")` instead of `hui.tabs` | §8.16 |
@@ -282,8 +282,18 @@ There is **no render-level test of either editor** (no NiceGUI `User` test of `_
    reset. O resets to the Overview tab after each enable or disable.
 4. **Render cost.** Each render of B parses the project file twice and the global file once
    per row (B:454, B:516, B:694). This is cheap now but grows with catalogue size.
-5. **No selected-row highlight** in B (see §2.6).
-6. **Test gap**: no rendering test for either editor. The `on_context` E2E test is promised
+5. **No selected-row highlight** in B (see §2.6). `hui.list_item` cannot express one yet.
+6. **Dead code in B.** `_do_refresh` (B:263-309) has no caller left: the Add-source flow owns
+   its refresh. `_refresh_error` is set only there, so the danger banner (B:368-376) can never
+   show. The refresh flow handles a malformed global file itself
+   (`test_malformed_global_file_stays_on_step_and_flags_repair`).
+7. **Duplicates and leftovers in O.**
+   - `_catalog_row_for` and `_row_by_dist_name` have the same body (O:268-319).
+   - `install_with_safety_check`/`install_package` take a `button` argument that their
+     docstrings call unused ([_overview_install_flow.py:48](../../barn/haybale-marketplace/haybale_marketplace/editors/_overview_install_flow.py#L48), :121).
+   - `_on_block` reaches `state._global_path()` and `record_block_on_source`, which repeats
+     `MarketplaceState.block_source` ([marketplace_state.py:221](../../barn/haybale-marketplace/haybale_marketplace/states/marketplace_state.py#L221)).
+8. **Test gap**: no rendering test for either editor. The `on_context` E2E test is promised
    in a docstring and is missing.
 
 ## Next
