@@ -5558,10 +5558,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone" class="md-nav__link">
+  <a href="#88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone-stopfalse" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8.8 hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None)
+        8.8 hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None, stop=False)
       
     </span>
   </a>
@@ -7248,10 +7248,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone" class="md-nav__link">
+  <a href="#88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone-stopfalse" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8.8 hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None)
+        8.8 hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None, stop=False)
       
     </span>
   </a>
@@ -9201,8 +9201,9 @@ for <code>font-mono</code>, <code>truncate</code> or <code>whitespace-pre-line</
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Import&quot;</span><span class="p">,</span>
 </span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="p">)</span>
 </span></code></pre></div>
-<h3 id="88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone">8.8 <code>hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None)</code><a class="headerlink" href="#88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone" title="Permanent link">&para;</a></h3>
-<p>A minimal icon-only button for inline actions.</p>
+<h3 id="88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone-stopfalse">8.8 <code>hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None, stop=False)</code><a class="headerlink" href="#88-huiicon_actionicon-tooltipnone-on_clicknone-sizexs-commandnone-stopfalse" title="Permanent link">&para;</a></h3>
+<p>A minimal icon-only button for inline actions. On a clickable row, pass <code>stop=True</code>: the
+button then binds <code>click.stop</code>, so pressing it does not also select the row.</p>
 <p><strong>Visual rules:</strong></p>
 <ul>
 <li>Props: <code>flat round dense size={size}</code></li>
