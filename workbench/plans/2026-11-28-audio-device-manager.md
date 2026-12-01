@@ -265,6 +265,34 @@ studio reads PipeWire's configuration through a folder of links in haybale-audio
 one drop-in with the setting (`PIPEWIRE_CONFIG_DIR`); PipeWire's own configuration is unchanged.
 The stress then ran 150 cycles without a hang (before: hung at cycles 4, 18 and 65).
 
+Round 4, 2026-12-01, studio at ef91f630a:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | fail | crackles, both at the start and the stop | |
+| restart_grace: a restart within the Grace period plays at once | fail | crackles | |
+| no_hang: starting and stopping quickly never hangs the studio | pass | | |
+| in_use: Audio Devices shows in use only while running | pass | | |
+
+The studio no longer stopped answering. The recordings in that studio show no dropout anywhere in
+the sound. There are three start and stop cycles each: a stop, a restart within the grace period,
+and one after it. One set used a 250 Hz tone in place of the sentence, the other the sentence
+itself, with clicks found by their energy above 9 kHz, where audio resampled from 16 kHz has none.
+The only clicks are one step at each start and one at each stop:
+
+- **At the start:** the pull buffer starts playing at the prefill depth and drops older audio
+  (`keep_newest`), so the sound begins mid-wave.
+- **At the stop:** the pause ends the stream mid-wave.
+
+Master's Device Out, recorded the same way, gives the same steps (0.277 at each start, 0.19 to
+0.26 at each stop). So these clicks predate slice 3, and the cracks slice 3 added (round 3) are
+gone. The microphone was muted during the recordings, so the monitored path carried only silence.
+
+The ledger logged one error during the round: `RuntimeError: dictionary changed size during
+iteration` in NiceGUI's outbox, where a UI element was updated while the outbox was sending its
+updates. No context was recorded. A tracer of UI updates made off the event loop found none in ten
+start and stop cycles or a device change, and it stays in the studio for the next round.
+
 ### Slice 3 notes
 
 What the decisions left open, as built:
