@@ -307,6 +307,25 @@ its Run Buttons pressed four times each: with the de-click, no click and no step
 tone's own slope (0.0099); with it switched off, a click at each of the eight presses (steps up to
 0.28).
 
+Round 5, 2026-12-01, studio at 29163cfe2, the two checks that failed:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | pass | no crackles anymore | 29163cfe2 |
+| restart_grace: a restart within the Grace period plays at once | pass | | 29163cfe2 |
+
+The owner made the NiceGUI outbox error happen again (`RuntimeError: dictionary changed size during
+iteration`), and the tracer caught where UI updates are made off the event loop:
+
+- **Node status labels set from audio threads.** Device In's `hb_report` sets its status port on the
+  pump thread (`audio-pump`), and `hb_start` on the flow's thread. Setting a port runs the widget's
+  `on_model_changed` on the same thread, which updates the NiceGUI element and adds it to the
+  outbox while the outbox may be iterating its updates on the event loop. Device In does the same on
+  master; core has no hand-off to the event loop for a port set from a worker thread.
+- **Editors redrawn from core's file watcher thread** (`file_watcher._process_debounced_events`,
+  the Devices and Gates editors), during the hot reloads of the control run, not in the owner's
+  round.
+
 ### Slice 3 notes
 
 What the decisions left open, as built:
