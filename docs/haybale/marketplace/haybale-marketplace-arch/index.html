@@ -6530,6 +6530,11 @@ a malformed entry is a mistake worth surfacing rather than silently dropping.</p
 <td>Library Browser banners; the dialog's conflict-detection step</td>
 </tr>
 <tr>
+<td><code>is_subscribed_to(url_prefix)</code></td>
+<td><code>bool</code></td>
+<td>Library Browser's curated-marketplace callout (any <code>[[markets]]</code> or <code>[[stalls]]</code> URL with the prefix; False on a malformed file)</td>
+</tr>
+<tr>
 <td><code>get_project_haybales()</code></td>
 <td><code>list[Haybale]</code></td>
 <td>Library Browser's Available section</td>
@@ -6571,7 +6576,7 @@ a malformed entry is a mistake worth surfacing rather than silently dropping.</p
 <tr>
 <td><strong>Library Browser</strong></td>
 <td><code>ACTION</code></td>
-<td>Lists installed + available libraries. Filter toggles for REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source, Edit File. Redraws on <code>LibraryCatalogChanged</code> only, so selecting a row keeps the list as it is.</td>
+<td>Lists installed + available libraries. Filter toggles for REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source, Edit File. Under the header, while no global <code>[[markets]]</code> or <code>[[stalls]]</code> URL starts with <code>CURATED_FEED_BASE</code> (Add Source files the inline curated feed under <code>[[stalls]]</code>), a callout points at the <a href="../curated-marketplace/">curated marketplace</a>: <strong>Subscribe</strong> opens Add Source pre-filled with the <code>stable</code> channel and probes it at once; a link opens the channels' landing page. It has no dismiss and goes once subscribed. Redraws on <code>LibraryCatalogChanged</code> only, so selecting a row keeps the list as it is.</td>
 </tr>
 <tr>
 <td><strong>Library Overview Editor</strong></td>
@@ -6585,7 +6590,7 @@ editors: they live in <code>editors/_*_flow/</code> subpackages and are driven b
 editors above. One component of a library is shown by <code>haybale-studio</code>'s
 <code>ComponentDocsEditor</code> (<code>CONTEXT</code>), not by this plugin. Every change to the
 catalogue (an install, an enable, a refresh, an added source, a removed stale
-row, an identity edit) publishes <code>LibraryCatalogChanged</code>: the Library Browser re-renders its rows in place (keeping the scroll position) and the Overview Editor redraws,
+row, an identity edit) publishes <code>LibraryCatalogChanged</code>: the Library Browser re-renders its rows and the callout in place (keeping the scroll position) and the Overview Editor redraws,
 in every session. The full editor/state inventory is in
 <a href="../marketplace-canon/#3-what-the-plugin-ships">marketplace-canon §What it ships</a>.</p>
 <p><code>LibraryManager</code> (the orchestrator class in <code>barn/haybale-marketplace/haybale_marketplace/library_manager.py</code>) owns the install / uninstall / enable / disable / edit-identity verbs. It is a plain class — <em>not</em> an <code>AppState</code>. It is published to the other editors through a thin <code>LibraryManagerState(AppState)</code> holder (composition, not inheritance — see <a href="../../../adr/0001-haybale-marketplace-carveout/">ADR-0001 §Why composition</a>), so consumers reach it via <code>ctx.app_data[LibraryManagerState].manager.X</code>. The state resolves the registry and workspace root from the ambient DI context in <code>on_enable()</code>.</p>
