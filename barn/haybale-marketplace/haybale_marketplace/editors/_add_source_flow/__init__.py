@@ -15,6 +15,7 @@ from haybale_marketplace.editors._add_source_flow._state import AddSourceFlow, A
 from haybale_marketplace.editors._add_source_flow.chrome import (
     MarketplaceAddSourceTarget,
     build_target,
+    probe_initial_input,
     show_add_source_flow,
 )
 from haybale_marketplace.editors._add_source_flow.copy import STEPS
@@ -25,5 +26,6 @@ __all__ = [
     "AddSourceTarget",
     "MarketplaceAddSourceTarget",
     "build_target",
+    "probe_initial_input",
     "show_add_source_flow",
 ]

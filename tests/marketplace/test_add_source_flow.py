@@ -316,3 +316,23 @@ def test_steps_and_titles_stay_in_lockstep() -> None:
     assert set(STEPS) == set(STEP_TITLES)
     assert STEPS.index("input") < STEPS.index("probed") < STEPS.index("resolved")
     assert STEPS.index("resolved") < STEPS.index("added") < STEPS.index("refreshed")
+
+
+@pytest.mark.anyio
+async def test_initial_input_is_probed_without_a_click(monkeypatch) -> None:
+    """Subscribe on the curated callout: the flow opens pre-filled and lands on the probed step."""
+    from haybale_marketplace.editors._add_source_flow import chrome
+
+    monkeypatch.setattr(chrome, "show_step_flow", lambda flow, *a, **k: None)
+    target = _FakeTarget()
+    flow = chrome.show_add_source_flow(
+        target, initial_input="https://curated.example/stable/marketplace.toml"
+    )
+    assert flow.user_input == "https://curated.example/stable/marketplace.toml"
+    assert flow.step == "input"
+
+    await chrome.probe_initial_input(flow)
+
+    assert flow.step == "probed"
+    assert flow.error is None
+    assert target.subscribed == []

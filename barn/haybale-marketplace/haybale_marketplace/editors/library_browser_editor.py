@@ -2,18 +2,26 @@
 
 Displays installed and marketplace libraries in a compact scrollable list.
 Selecting a library sets ``context.active_library`` and reveals Library Detail.
-The rows re-render on ``LibraryCatalogChanged`` only.
+The rows, and the curated-marketplace callout above the filter row, re-render on
+``LibraryCatalogChanged`` only.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Coroutine
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from nicegui import ui
 
+from haybale_marketplace.config import CURATED_FEED_BASE, CURATED_STABLE_URL
+from haybale_marketplace.editors._add_source_flow import (
+    build_target,
+    probe_initial_input,
+    show_add_source_flow,
+)
 from haybale_marketplace.editors._overview_actions import (
     confirm_uninstall,
     disable_library,
@@ -31,6 +39,7 @@ from haybale_marketplace.library_actions import (
     library_verbs,
 )
 from haybale_marketplace.library_origin import LibraryOrigin, compute_library_origin
+from haybale_marketplace.states.marketplace_state import MarketplaceState
 from haywire.api.workbench import (
     BaseEditor,
     LibraryCatalogChanged,
@@ -51,6 +60,9 @@ if TYPE_CHECKING:
     from haywire.core.marketstall import MarketplaceFile
 
 logger = logging.getLogger(__name__)
+
+#: The curated marketplace's landing page, which lists its channels.
+CURATED_LANDING_URL = f"{CURATED_FEED_BASE}/"
 
 #: The verbs each group's rows offer as buttons, in order; a blocked verb is hidden.
 #: REQUIRED rows offer none: the Library Detail explains why they are protected.
@@ -117,6 +129,8 @@ class LibraryBrowserEditor(BaseEditor):
         super().__init__(wrapper)
         self._container = None
         self._list_container = None
+        # Holds the curated-marketplace callout, empty while subscribed.
+        self._callout_container: Element | None = None
         # Slot holding the search field — rebuilt when _filter_search toggles.
         self._search_container: Element | None = None
         self._search_query: str = ""
@@ -137,6 +151,7 @@ class LibraryBrowserEditor(BaseEditor):
         """
         if self._list_container is None or self._list_container.is_deleted:
             return
+        self._render_curated_callout(context)
         self._render_list(context)
 
     def draw(self, context: SessionContext, container: Element) -> None:
@@ -166,6 +181,9 @@ class LibraryBrowserEditor(BaseEditor):
                     on_click=lambda c=context: self._on_edit_file_click(c),
                 )
 
+            self._callout_container = ui.column().classes("w-full gap-0 flex-shrink-0")
+            self._render_curated_callout(context)
+
             # Filter row: "Show:" toggles + search toggle, with the slot bar's separator.
             with (
                 ui.column()
@@ -190,6 +208,59 @@ class LibraryBrowserEditor(BaseEditor):
             with ui.scroll_area().classes("flex-1 w-full"):
                 self._list_container = ui.column().classes("w-full gap-0 p-0")
                 self._render_list(context)
+
+    def _render_curated_callout(self, context: SessionContext) -> None:
+        """Point at the curated marketplace while the global file subscribes to none of its channels.
+
+        No dismiss: subscribing is what makes it go, through the
+        ``LibraryCatalogChanged`` the Add Source flow ends with. Nothing is
+        shown for a malformed global file, whose subscriptions cannot be read,
+        or without ``MarketplaceState``.
+        """
+        if self._callout_container is None or self._callout_container.is_deleted:
+            return
+        self._callout_container.clear()
+        state = context.app_data.get(MarketplaceState) if context.app_data is not None else None
+        if state is None or state.is_subscribed_to(CURATED_FEED_BASE) or state.global_marketplace_error:
+            return
+        with (
+            self._callout_container,
+            ui.column()
+            .classes("w-full px-2 py-1.5 gap-1")
+            .style("border-left: 4px solid var(--hw-info); border-bottom: 1px solid var(--hw-border);"),
+        ):
+            ui.label("going-haywire curated marketplace").classes("text-xs font-medium").style(
+                "color: var(--hw-info);"
+            )
+            hui.hint("Libraries proven to install and load together.")
+            with ui.row().classes("items-center gap-2"):
+                hui.button(
+                    "Subscribe",
+                    icon=hui.icon.add,
+                    tooltip="Subscribe to the stable channel",
+                    on_click=lambda c=context: self._on_subscribe_curated_click(c),
+                ).classes(remove="w-full")
+                ui.link("About the channels ↗", CURATED_LANDING_URL, new_tab=True).classes(
+                    "text-xs hw-text-accent"
+                )
+
+    def _on_subscribe_curated_click(self, context: SessionContext) -> Coroutine[Any, Any, None] | None:
+        """Open Add Source pre-filled with the curated stable channel and probe it at once.
+
+        Returns the probe's coroutine for NiceGUI to await in this handler's
+        slot; scheduling it here would lose the slot
+        (``.insights/project_stepper_flows.md``).
+        """
+        target = build_target(context)
+        if target is None:
+            ui.notify("Marketplace state not available", type="warning")
+            return None
+        flow = show_add_source_flow(
+            target,
+            initial_input=CURATED_STABLE_URL,
+            on_done=lambda: self._after_refresh_flow(context),
+        )
+        return probe_initial_input(flow)
 
     def _render_search_field(self, context: SessionContext) -> None:
         """(Re)build the search field slot based on _filter_search."""
@@ -259,7 +330,6 @@ class LibraryBrowserEditor(BaseEditor):
         before anything is written.
         """
         from haybale_marketplace.editors._refresh_flow import show_refresh_flow
-        from haybale_marketplace.states.marketplace_state import MarketplaceState
 
         if context.app_data is None or MarketplaceState not in context.app_data:
             ui.notify("Marketplace state not available", type="warning")
@@ -288,8 +358,6 @@ class LibraryBrowserEditor(BaseEditor):
         there is no silent post-add refresh to run here — only a re-render
         once the popup closes.
         """
-        from haybale_marketplace.editors._add_source_flow import build_target, show_add_source_flow
-
         target = build_target(context)
         if target is None:
             ui.notify("Marketplace state not available", type="warning")
@@ -327,8 +395,6 @@ class LibraryBrowserEditor(BaseEditor):
 
     def _get_unavailable_urls(self, context: SessionContext) -> list[str]:
         """Return unavailable_urls from the last RefreshReport, or [] if no refresh has run."""
-        from haybale_marketplace.states.marketplace_state import MarketplaceState
-
         if context.app_data is None or MarketplaceState not in context.app_data:
             return []
         state = context.app_data[MarketplaceState]
@@ -718,16 +784,12 @@ class LibraryBrowserEditor(BaseEditor):
         None when the state is missing or the file is malformed; the rows then
         show no provenance.
         """
-        from haybale_marketplace.states.marketplace_state import MarketplaceState
-
         if context.app_data is None or MarketplaceState not in context.app_data:
             return None
         return context.app_data[MarketplaceState].get_global()
 
     def _on_remove_stale_click(self, name: str, context: SessionContext) -> None:
         """Drop a stale [[caches]] entry from the project marketplace, then re-render."""
-        from haybale_marketplace.states.marketplace_state import MarketplaceState
-
         if context.app_data is None or MarketplaceState not in context.app_data:
             ui.notify("Marketplace state not available", type="warning")
             return

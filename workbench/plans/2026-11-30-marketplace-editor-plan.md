@@ -1,6 +1,6 @@
 # Marketplace editor: cleanup, row actions, curated-marketplace pointer
 
-*Decided 2026-11-30 (§4). Issue: [#318](https://github.com/going-haywire/haywire/issues/318).*
+*Decided 2026-11-30 (§4). Issue: [#318](https://github.com/going-haywire/haywire/issues/318). Done: all three slices built.*
 Ground: [2026-11-30-marketplace-editor-review.md](2026-11-30-marketplace-editor-review.md)
 (cited below as "review"). `B` = `library_browser_editor.py`, `O` = `library_overview_editor.py`,
 both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
@@ -11,7 +11,7 @@ both in `barn/haybale-marketplace/haybale_marketplace/editors/`.
 |---|---|---|
 | 1 | Cleanup: less code, refresh reaches every view, no list rebuild on selection | live-checked ([PR #320](https://github.com/going-haywire/haywire/pull/320#live-check)) |
 | 2 | Install / uninstall / enable / disable (and update) on the list rows | live-checked ([PR #322](https://github.com/going-haywire/haywire/pull/322#live-check)) |
-| 3 | A pointer to the curated going-haywire marketplace at the top of the list | decided (5a 6a), not started |
+| 3 | A pointer to the curated going-haywire marketplace at the top of the list | built (PR pending live check) |
 
 One PR per slice, in this order. Slice 2 builds on slice 1, which removes the
 selection redraw and makes the catalogue signal reach every view.

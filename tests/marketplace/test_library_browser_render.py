@@ -281,3 +281,112 @@ async def test_a_row_action_leaves_another_selected_library_alone(user: User, tm
     UserInteraction(user, {_row_buttons(container, "Off Lib")[hui.icon.resume]}, None).trigger("click.stop")
 
     assert context.active_library is ext
+
+
+class _StubMarketplace:
+    """The marketplace state calls the callout and the rows make."""
+
+    def __init__(self, *, subscribed: bool, malformed: bool = False) -> None:
+        self.subscribed = subscribed
+        self.global_marketplace_error = "bad toml" if malformed else None
+        self.last_report = None
+        self.prefixes: list[str] = []
+
+    def is_subscribed_to(self, url_prefix: str) -> bool:
+        self.prefixes.append(url_prefix)
+        return self.subscribed
+
+    def get_global(self) -> None:
+        return None
+
+
+def _with_marketplace(context: Any, marketplace: _StubMarketplace) -> Any:
+    from haybale_marketplace.states.marketplace_state import MarketplaceState
+
+    context.app_data[MarketplaceState] = marketplace
+    return context
+
+
+_CALLOUT = "going-haywire curated marketplace"
+
+
+@pytest.mark.anyio
+async def test_the_curated_callout_shows_while_unsubscribed(user: User, tmp_path: Path) -> None:
+    from haybale_marketplace.config import CURATED_FEED_BASE
+
+    editor, context = _harness(tmp_path)
+    marketplace = _StubMarketplace(subscribed=False)
+    container = await _open(user, editor, _with_marketplace(context, marketplace))
+
+    texts = _texts(container)
+    # Between the header and the filter row.
+    assert texts.index("Marketplace") < texts.index(_CALLOUT) < texts.index("Show:")
+    assert marketplace.prefixes == [CURATED_FEED_BASE]
+    links = [el for el in container.descendants() if isinstance(el, ui.link)]
+    assert [(link.text, link.props["href"]) for link in links] == [
+        ("About the channels ↗", "https://going-haywire.github.io/marketplace/")
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("subscribed", "malformed"), [(True, False), (False, True)], ids=["subscribed", "malformed"]
+)
+async def test_the_curated_callout_hides_when_subscribed_or_unreadable(
+    user: User, tmp_path: Path, subscribed: bool, malformed: bool
+) -> None:
+    editor, context = _harness(tmp_path)
+    marketplace = _StubMarketplace(subscribed=subscribed, malformed=malformed)
+    container = await _open(user, editor, _with_marketplace(context, marketplace))
+
+    assert _CALLOUT not in _texts(container)
+
+
+@pytest.mark.anyio
+async def test_the_curated_callout_goes_on_the_catalogue_change_after_subscribing(
+    user: User, tmp_path: Path
+) -> None:
+    editor, context = _harness(tmp_path)
+    marketplace = _StubMarketplace(subscribed=False)
+    container = await _open(user, editor, _with_marketplace(context, marketplace))
+    assert _CALLOUT in _texts(container)
+
+    marketplace.subscribed = True
+    with user._client:
+        editor._refresh_on_library_change(cast(SessionContext, context), LibraryCatalogChanged())
+
+    assert _CALLOUT not in _texts(container)
+
+
+@pytest.mark.anyio
+async def test_subscribe_opens_add_source_prefilled_and_returns_the_probe(
+    user: User, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The click handler returns the probe's coroutine rather than scheduling it (the stepper trap)."""
+    from haybale_marketplace.config import CURATED_STABLE_URL
+    from haybale_marketplace.editors import library_browser_editor as module
+
+    editor, context = _harness(tmp_path)
+    container = await _open(user, editor, _with_marketplace(context, _StubMarketplace(subscribed=False)))
+    opened: list[dict[str, Any]] = []
+    probed: list[object] = []
+    flow = object()
+
+    def _show(target: object, **kwargs: Any) -> object:
+        opened.append(kwargs)
+        return flow
+
+    async def _probe() -> None:
+        probed.append(flow)
+
+    monkeypatch.setattr(module, "build_target", lambda c: object())
+    monkeypatch.setattr(module, "show_add_source_flow", _show)
+    monkeypatch.setattr(module, "probe_initial_input", lambda f: _probe())
+
+    result = editor._on_subscribe_curated_click(cast(SessionContext, context))
+    assert opened[0]["initial_input"] == CURATED_STABLE_URL
+    assert probed == []  # returned, not scheduled
+    assert result is not None
+    await result
+    assert probed == [flow]
+    assert any(isinstance(el, ui.button) and el.text == "Subscribe" for el in container.descendants())

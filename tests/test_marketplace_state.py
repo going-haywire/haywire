@@ -115,6 +115,38 @@ def test_get_global_returns_none_on_malformed(state_with_workspace, fake_home) -
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    ("text", "subscribed"),
+    [
+        pytest.param(None, True, id="default-file"),
+        pytest.param(
+            '[[markets]]\nurl = "https://going-haywire.github.io/haywire/marketplace.toml"\n',
+            False,
+            id="no-curated-entry",
+        ),
+        pytest.param(
+            '[[markets]]\nurl = "https://going-haywire.github.io/marketplace/latest/marketplace.toml"\n',
+            True,
+            id="latest-channel",
+        ),
+        pytest.param('this is = "not valid toml', False, id="malformed"),
+    ],
+)
+def test_is_subscribed_to_matches_any_curated_channel(
+    state_with_workspace, fake_home, text, subscribed
+) -> None:
+    """Any channel of the curated feed counts; a malformed file answers False and records the error."""
+    import haybale_marketplace.config as mp_cfg
+
+    state, _ = state_with_workspace
+    global_mp = mp_cfg.GLOBAL_MARKETPLACE_DIR / "marketplace.toml"
+    global_mp.write_text(mp_cfg._DEFAULT_MARKETPLACE_TOML if text is None else text)
+
+    assert state.is_subscribed_to(mp_cfg.CURATED_FEED_BASE) is subscribed
+    assert (state.global_marketplace_error is not None) is (text is not None and "not valid" in text)
+
+
+@pytest.mark.unit
 def test_refresh_invokes_runtime_refresh(state_with_workspace, fake_home, monkeypatch) -> None:
     """refresh() delegates to marketstall.refresh and caches the report."""
     state, workspace = state_with_workspace

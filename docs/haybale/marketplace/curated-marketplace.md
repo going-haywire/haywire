@@ -373,6 +373,7 @@ in `stable-report.md` and git history — never in a curator-authored field.
 | `generate_marketstall.py` emits `install_spec = "<name>==<version>"` for pypi rows | the bare name meant the row advertised one version and installed another, so `updates_available` showed a phantom update forever. `check_require()` already catches the old-framework case before the button does anything |
 | `ensure_marketplace_config()` writes a commented text template, not `toml.dumps` | the default file is the one place a user is guaranteed to open, since hand-editing is the only way to change a subscription. It carries the other channel URLs commented out, the archive index URL, and one line on what each channel asserts |
 | Default subscriptions become Official feed **+ curated `stable`** | `stable` is the channel whose assertion matches what a default should promise |
+| The Marketplace list shows a callout while the global file subscribes to no curated channel; **Subscribe** runs Add Source on `stable` | a global file written before that default, or with the entry removed, otherwise never learns the catalogue exists |
 
 Nothing else in the studio changes. There is no channel selector, no
 unsubscribe UI, and no auto-update.

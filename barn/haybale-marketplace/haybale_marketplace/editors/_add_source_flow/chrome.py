@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from pathlib import Path
+from typing import Any
 
 from nicegui import ui
 
@@ -19,7 +20,7 @@ from haybale_marketplace.editors._add_source_flow.panels import (
 from haywire.api.workbench import hui
 from haywire.core.library.haybale import Haybale
 from haywire.core.marketstall import RefreshReport, ResolvedSource
-from haywire.ui.components.stepper import Panel, show_step_flow
+from haywire.ui.components.stepper import Panel, advance, show_step_flow
 
 logger = logging.getLogger(__name__)
 
@@ -83,14 +84,19 @@ class MarketplaceAddSourceTarget:
 def show_add_source_flow(
     target: AddSourceTarget,
     *,
+    initial_input: str | None = None,
     on_done: Callable[[], None] | None = None,
 ) -> AddSourceFlow:
     """Open the Add Source flow and return its state machine.
 
-    *on_done* fires when the popup closes — the caller re-renders its list
-    there, since a completed flow may have added a source and refreshed.
+    *initial_input* pre-fills the input step; :func:`probe_initial_input`
+    then probes it without a click. *on_done* fires when the popup closes —
+    the caller re-renders its list there, since a completed flow may have
+    added a source and refreshed.
     """
     flow = AddSourceFlow(target=target)
+    if initial_input:
+        flow.user_input = initial_input
 
     panels: dict[str, Panel[AddSourceFlow]] = {
         "input": _panel_input,
@@ -110,6 +116,17 @@ def show_add_source_flow(
         error_detail=_error_detail,
     )
     return flow
+
+
+def probe_initial_input(flow: AddSourceFlow) -> Coroutine[Any, Any, None]:
+    """Probe the pre-filled input of a flow :func:`show_add_source_flow` opened.
+
+    The caller's click handler returns this coroutine; NiceGUI awaits it in
+    the handler's slot, which keeps ``ui.notify()`` and the re-render alive
+    (``.insights/project_stepper_flows.md``).
+    """
+    rerender = flow.on_render or (lambda: None)
+    return advance(rerender, lambda: flow.advance_from_input(flow.user_input))
 
 
 def _error_detail(flow: AddSourceFlow, _rerender: Callable[[], None]) -> bool:

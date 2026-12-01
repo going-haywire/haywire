@@ -131,6 +131,17 @@ class MarketplaceState(AppState):
         self.global_marketplace_error = None
         return mf
 
+    def is_subscribed_to(self, url_prefix: str) -> bool:
+        """True when a global ``[[markets]]`` URL starts with *url_prefix*.
+
+        A prefix, so every channel of one feed counts. False on a malformed
+        file, where nothing can be said; ``global_marketplace_error`` is set.
+        """
+        mf = self.get_global()
+        if mf is None:
+            return False
+        return any(sub.url.startswith(url_prefix) for sub in mf.markets)
+
     def get_project_haybales(self) -> list[Haybale]:
         """Parse <project>/.haywire/marketplace.toml and return its [[caches]] list."""
         project_path = self._project_path()
