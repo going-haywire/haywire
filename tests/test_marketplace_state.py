@@ -129,6 +129,11 @@ def test_get_global_returns_none_on_malformed(state_with_workspace, fake_home) -
             True,
             id="latest-channel",
         ),
+        pytest.param(
+            '[[stalls]]\nurl = "https://going-haywire.github.io/marketplace/stable/marketplace.toml"\n',
+            True,
+            id="added-as-a-stall",
+        ),
         pytest.param('this is = "not valid toml', False, id="malformed"),
     ],
 )

@@ -307,7 +307,7 @@ def _with_marketplace(context: Any, marketplace: _StubMarketplace) -> Any:
     return context
 
 
-_CALLOUT = "going-haywire curated marketplace"
+_CALLOUT = "Curated marketplace"
 
 
 @pytest.mark.anyio

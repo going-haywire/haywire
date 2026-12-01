@@ -225,24 +225,29 @@ class LibraryBrowserEditor(BaseEditor):
             return
         with (
             self._callout_container,
-            ui.column()
-            .classes("w-full px-2 py-1.5 gap-1")
-            .style("border-left: 4px solid var(--hw-info); border-bottom: 1px solid var(--hw-border);"),
+            ui.row()
+            .classes("w-full px-2 py-2 gap-2 items-start no-wrap")
+            .style(
+                "background: var(--hw-bg-surface); border-left: 2px solid var(--hw-info);"
+                " border-bottom: 1px solid var(--hw-border);"
+            ),
         ):
-            ui.label("going-haywire curated marketplace").classes("text-xs font-medium").style(
+            ui.icon(hui.icon.library, size="16px").classes("flex-shrink-0 mt-px").style(
                 "color: var(--hw-info);"
             )
-            hui.hint("Libraries proven to install and load together.")
-            with ui.row().classes("items-center gap-2"):
-                hui.button(
-                    "Subscribe",
-                    icon=hui.icon.add,
-                    tooltip="Subscribe to the stable channel",
-                    on_click=lambda c=context: self._on_subscribe_curated_click(c),
-                ).classes(remove="w-full")
-                ui.link("About the channels ↗", CURATED_LANDING_URL, new_tab=True).classes(
-                    "text-xs hw-text-accent"
-                )
+            with ui.column().classes("gap-0.5 min-w-0 flex-1"):
+                hui.subject("Curated marketplace")
+                hui.hint("Libraries from going-haywire, proven to install and load together.")
+                with ui.row().classes("items-center gap-3 mt-1"):
+                    hui.confirm_button(
+                        "Subscribe",
+                        on_click=lambda c=context: self._on_subscribe_curated_click(c),
+                    ).props('no-caps padding="0"').classes("text-xs").tooltip(
+                        "Subscribe to the stable channel"
+                    )
+                    ui.link("About the channels ↗", CURATED_LANDING_URL, new_tab=True).classes(
+                        "text-xs hw-text-muted no-underline hover:underline"
+                    )
 
     def _on_subscribe_curated_click(self, context: SessionContext) -> Coroutine[Any, Any, None] | None:
         """Open Add Source pre-filled with the curated stable channel and probe it at once.

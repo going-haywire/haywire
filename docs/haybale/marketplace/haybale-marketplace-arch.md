@@ -262,7 +262,7 @@ The UI calls **`MarketplaceState`**, not `marketplace_runtime` directly. The sta
 | Surface | Returns | Used by |
 |---|---|---|
 | `get_global()` | `MarketplaceFile \| None` | Library Browser banners; the dialog's conflict-detection step |
-| `is_subscribed_to(url_prefix)` | `bool` | Library Browser's curated-marketplace callout (any `[[markets]]` URL with the prefix; False on a malformed file) |
+| `is_subscribed_to(url_prefix)` | `bool` | Library Browser's curated-marketplace callout (any `[[markets]]` or `[[stalls]]` URL with the prefix; False on a malformed file) |
 | `get_project_haybales()` | `list[Haybale]` | Library Browser's Available section |
 | `refresh()` | `RefreshReport` | Refresh button; auto-fire after Add Source |
 | `remove_stale_haybale(name)` | `bool` | Trash icon on stale + uninstalled rows |
@@ -277,7 +277,7 @@ The UI calls **`MarketplaceState`**, not `marketplace_runtime` directly. The sta
 
 | Editor | Slot | Drives |
 |---|---|---|
-| **Library Browser** | `ACTION` | Lists installed + available libraries. Filter toggles for REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source, Edit File. Under the header, while no global `[[markets]]` URL starts with `CURATED_FEED_BASE`, a callout points at the [curated marketplace](curated-marketplace.md): **Subscribe** opens Add Source pre-filled with the `stable` channel and probes it at once; a link opens the channels' landing page. It has no dismiss and goes once subscribed. Redraws on `LibraryCatalogChanged` only, so selecting a row keeps the list as it is. |
+| **Library Browser** | `ACTION` | Lists installed + available libraries. Filter toggles for REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source, Edit File. Under the header, while no global `[[markets]]` or `[[stalls]]` URL starts with `CURATED_FEED_BASE` (Add Source files the inline curated feed under `[[stalls]]`), a callout points at the [curated marketplace](curated-marketplace.md): **Subscribe** opens Add Source pre-filled with the `stable` channel and probes it at once; a link opens the channels' landing page. It has no dismiss and goes once subscribed. Redraws on `LibraryCatalogChanged` only, so selecting a row keeps the list as it is. |
 | **Library Overview Editor** | `EDIT` | One library's identity, component breakdown, and Edit / Enable / Disable / Uninstall actions. Reached by clicking a row in the Library Browser. |
 
 The multi-step flows (add-source, install, refresh, uninstall) are **not**
