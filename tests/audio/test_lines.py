@@ -107,9 +107,11 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     assert backend.stream is stream, "opened once"
     line = first.line
     assert line is not None
-    mixed = line.render(128)
-    assert mixed.shape == (128, 2)
-    assert np.allclose(mixed, 0.75, atol=0.1), "each user's mono block on both channels, summed"
+    mixed = line.render(256)
+    assert mixed.shape == (256, 2)
+    assert np.allclose(mixed[-8:], 0.75, atol=0.1), "each user's mono block on both channels, summed"
+    for _ in range(2):
+        second.write(_block(0.5))
     first.close()
     assert np.allclose(line.render(128), 0.5, atol=0.1), "the other user plays on"
     second.close()
@@ -123,9 +125,9 @@ def test_a_stereo_user_plays_on_the_first_channels_of_a_larger_device():
         out.write(_block(0.5, channels=2))
     assert out.channels == 2
     assert out.line is not None
-    mixed = out.line.render(64)
-    assert mixed.shape == (64, 8), "the device opens whole"
-    assert np.allclose(mixed[:, :2], 0.5, atol=0.1)
+    mixed = out.line.render(256)
+    assert mixed.shape == (256, 8), "the device opens whole"
+    assert np.allclose(mixed[-8:, :2], 0.5, atol=0.1), "after the fade-in"
     assert not mixed[:, 2:].any()
     out.close()
 

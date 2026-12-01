@@ -124,9 +124,10 @@ def test_output_is_silent_until_the_prefill_is_queued():
     assert not out.render(128).any(), "one of two prefill blocks is not enough"
     out.write(_block(0.5))
     out.write(_block(0.5))  # the converter's first block is short, so the prefill needs one more
-    played = out.render(128)
-    assert played.shape == (128, 2)
-    assert np.allclose(played, 0.5, atol=0.1), "mono block plays on both channels"
+    played = out.render(256)
+    assert played.shape == (256, 2)
+    assert abs(played[0]).max() < 0.01, "playback fades in"
+    assert np.allclose(played[-8:], 0.5, atol=0.1), "mono block plays on both channels"
     assert np.allclose(played[:, 0], played[:, 1])
 
 
@@ -197,7 +198,7 @@ def test_a_thread_feeds_the_device_until_closed():
     assert stream is not None
     assert wait_until(lambda: len(stream.written) > 5), "the thread keeps writing, silence included"
     assert all(chunk.shape == (256, 2) for chunk in stream.written)
-    assert any(np.allclose(chunk, 0.5, atol=0.1) for chunk in stream.written), "the queued audio reaches it"
+    assert any(np.allclose(chunk[-8:], 0.5, atol=0.1) for chunk in stream.written), "the audio reaches it"
     out.close()
     count = len(stream.written)
     time.sleep(0.05)

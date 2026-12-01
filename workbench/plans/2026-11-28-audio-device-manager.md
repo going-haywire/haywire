@@ -293,6 +293,20 @@ iteration` in NiceGUI's outbox, where a UI element was updated while the outbox 
 updates. No context was recorded. A tracer of UI updates made off the event loop found none in ten
 start and stop cycles or a device change, and it stays in the studio for the next round.
 
+The owner then narrowed the clicks down: with only the microphone and the headset, starting and
+stopping the run is clean. Starting and stopping the File Player while the run continues clicks.
+That is the Device Out's buffer meeting a source that starts or stops mid-waveform: the start drops
+the audio before the prefill depth, and the end runs dry straight to silence.
+
+Decided (the owner, 2026-12-01, 1a): a fixed de-click of 5 ms in the pull buffer, so in every
+Device Out (and each Audio Mixer input), with no setting. Each playback start fades in, and where
+the queue runs dry the last frame played ramps to silence. No fade settings on the File Player.
+
+Measured in the studio with the owner's rewired graph, the File Player playing the 250 Hz tone and
+its Run Buttons pressed four times each: with the de-click, no click and no step larger than the
+tone's own slope (0.0099); with it switched off, a click at each of the eight presses (steps up to
+0.28).
+
 ### Slice 3 notes
 
 What the decisions left open, as built:
