@@ -123,9 +123,14 @@ def deliver_clip_to_subscribers(
 
 
 def set_status(node: Any, text: str) -> None:
-    """Show ``text`` on the node's ``status`` label; a node that is going away may have no port."""
+    """Show ``text`` on the node's ``status`` label, from any thread.
+
+    The write goes through ``post_value``, so the label's widget updates on the graph's validation
+    scheduler (the studio's event loop) and never on an audio thread. A node that is going away may
+    have no port or graph left.
+    """
     try:
-        node.ports["status"].set_value(text)
+        node.post_value("status", text)
     except Exception:
-        # The node is going away and has no status port left; nothing to show.
+        # The node is going away and has no status port or graph left; nothing to show.
         logger.debug("status update for a closing node failed", exc_info=True)

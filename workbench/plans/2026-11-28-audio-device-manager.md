@@ -321,10 +321,13 @@ iteration`), and the tracer caught where UI updates are made off the event loop:
   pump thread (`audio-pump`), and `hb_start` on the flow's thread. Setting a port runs the widget's
   `on_model_changed` on the same thread, which updates the NiceGUI element and adds it to the
   outbox while the outbox may be iterating its updates on the event loop. Device In does the same on
-  master; core has no hand-off to the event loop for a port set from a worker thread.
+  master. Core has the hand-off, `BaseNode.post_value`, and the node canon's threading contract
+  requires it for a thread the node owns; `set_status` now uses it (the owner pointed to it). The
+  tracer then logged nothing in three runs of the owner's graph with the File Player started and
+  stopped.
 - **Editors redrawn from core's file watcher thread** (`file_watcher._process_debounced_events`,
   the Devices and Gates editors), during the hot reloads of the control run, not in the owner's
-  round.
+  round. That one is core's own (#325).
 
 ### Slice 3 notes
 
