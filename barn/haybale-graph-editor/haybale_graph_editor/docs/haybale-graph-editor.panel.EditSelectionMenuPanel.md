@@ -1,16 +1,6 @@
 # Edit Source
 
-`haybale-graph-editor:panel:EditSelectionMenuPanel` · kind: panel
-
 The "Edit Source" row — a submenu over the components behind this node.
-
-## Details
-
-- **surface**: `selection-develop`
-- **hosts**: `['selection-edit']`
-- **order**: `10`
-
-## Notes
 
 The "Edit Source" row — a submenu over the components behind this node.
 
@@ -29,3 +19,9 @@ over nothing would cost this menu its popup, since a hosting panel is
 excluded from the leaf count (ADR-0029). Copy/Delete draw beside it
 regardless, so the risk is theirs to absorb; the single-node rule is
 still what keeps the row honest.
+
+## Reference
+
+- surface: `selection-develop`
+- hosts: `['selection-edit']`
+- order: `10`

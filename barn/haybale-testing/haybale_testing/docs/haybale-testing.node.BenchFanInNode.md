@@ -1,17 +1,18 @@
 # Bench Fan In
 
-`haybale-testing:node:BenchFanInNode` · kind: node
-
 FROZEN: data node adding two inputs, for measuring a fan-in in data-flow evaluation.
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `a` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `b` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `y` | outlet | `haywire-core:type:FLOAT` | Decimal number |
-
-## Notes
-
 FLOAT inlets `a` and `b`, FLOAT outlet `y = a + b`.
+
+## Inlets
+
+- **Float** · `FLOAT` — Decimal number
+- **Float** · `FLOAT` — Decimal number
+
+## Outlets
+
+- **Float** · `FLOAT` — Decimal number
+
+## Reference
+
+- Ports: `a` (`haywire-core:type:FLOAT`), `b` (`haywire-core:type:FLOAT`), `y` (`haywire-core:type:FLOAT`)

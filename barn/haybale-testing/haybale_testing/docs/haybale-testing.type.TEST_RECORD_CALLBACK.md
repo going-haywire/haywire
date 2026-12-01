@@ -1,14 +1,10 @@
 # Test Record Callback
 
-`haybale-testing:type:TEST_RECORD_CALLBACK` · kind: type
-
 Test callback subscription carried as a dataclass
 
-## Details
-
-- **wire_type**: `haywire-core:wire:CallbackWire`
-- **color**: `#ff3c00`
-
-## Notes
-
 Test-only callback type whose subscription is a dataclass: a name plus a weight.
+
+## Reference
+
+- wire_type: `haywire-core:wire:CallbackWire`
+- color: `#ff3c00`

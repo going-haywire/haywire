@@ -1,34 +1,6 @@
 # Clip Segmenter
 
-`haybale-audio:node:ClipSegmenterNode` · kind: node
-
 Cuts a live audio flow into clips at the pauses, such as one clip per sentence
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `add` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `cut` | inlet | `haywire-core:type:EXEC` | End the open segment now and send it |
-| `audio` | inlet | `haybale-audio:type:AUDIO` | Block to listen to |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to the Clip Event nodes that get the clips. |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `threshold` | segmenting | `0.01` | Level (RMS) above which a block counts as sound. The status shows the level. |
-| `hangover_ms` | segmenting | `500` | Pause that ends a clip. |
-| `preroll_ms` | segmenting | `200` | Audio kept from before the first loud block, so a soft start is not cut off. |
-| `postroll_ms` | segmenting | `100` | Audio kept from the pause that ends the clip, so a soft ending is not cut off. At most the Hang-over. |
-| `min_seconds` | segmenting | `0.3` | Shortest sound sent, pre-roll and post-roll left out; shorter is discarded. |
-| `max_seconds` | segmenting | `30.0` | Longest clip; a longer one is cut there and the sound goes on in the next. |
-| `size` | backlog | `16` | How many events wait while every pooled listener is busy. |
-| `full` | backlog | `'Drop oldest'` | Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event. |
-
-## Notes
 
 Listens to an audio flow and sends each stretch of sound, such as a sentence, as a clip.
 
@@ -68,3 +40,34 @@ Inputs:
 
 Outputs:
     next: Control flow after the block is taken
+
+## Inlets
+
+- **Add** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Cut** · `EXEC` — End the open segment now and send it
+- **Audio** · `AUDIO` — Block to listen to
+- **Subscribers** · `POOLED` — Connect to the Clip Event nodes that get the clips.
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+
+## Settings
+
+- **Threshold** (segmenting) · default `0.01` — Level (RMS) above which a block counts as sound. The status shows the level.
+- **Hang-over (ms)** (segmenting) · default `500` — Pause that ends a clip.
+- **Pre-roll (ms)** (segmenting) · default `200` — Audio kept from before the first loud block, so a soft start is not cut off.
+- **Post-roll (ms)** (segmenting) · default `100` — Audio kept from the pause that ends the clip, so a soft ending is not cut off. At most the Hang-over.
+- **Min Seconds** (segmenting) · default `0.3` — Shortest sound sent, pre-roll and post-roll left out; shorter is discarded.
+- **Max Seconds** (segmenting) · default `30.0` — Longest clip; a longer one is cut there and the sound goes on in the next.
+- **Backlog Size** (backlog) · default `16` — How many events wait while every pooled listener is busy.
+- **When Full** (backlog) · default `'Drop oldest'` — Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event.
+
+## Reference
+
+- Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `cut` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
+- Settings: `segmenting.threshold`, `segmenting.hangover_ms`, `segmenting.preroll_ms`, `segmenting.postroll_ms`, `segmenting.min_seconds`, `segmenting.max_seconds`, `backlog.size`, `backlog.full`

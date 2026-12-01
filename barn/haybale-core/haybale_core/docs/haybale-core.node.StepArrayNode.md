@@ -1,25 +1,6 @@
 # Step Array
 
-`haybale-core:node:StepArrayNode` · kind: node
-
 Goes through an array one item at a time, each time Next runs
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Reads the array and steps to its first item |
-| `next` | inlet | `haywire-core:type:EXEC` | Steps to the next item |
-| `stop` | inlet | `haywire-core:type:EXEC` | Forgets the array; Next does nothing until Start |
-| `array` | inlet | `haywire-core:type:ADD` | The items to step through |
-| `mode` | inlet | `haywire-core:type:STRING` | At the end: once stops, loop starts over, palindrome turns back |
-| `item` | outlet | `haywire-core:type:ADD` | The current item |
-| `step` | outlet | `haywire-core:type:EXEC` | Runs with each item |
-| `index` | outlet | `haywire-core:type:INT` | Position of the current item, from 0 |
-| `total` | outlet | `haywire-core:type:INT` | Number of items |
-| `completed` | outlet | `haywire-core:type:EXEC` | Signal the array ran out (once) or a round ended (loop, palindrome) |
-
-## Notes
 
 Goes through an array one item at a time, each time `Next` runs.
 
@@ -48,3 +29,23 @@ position in the array and `Total` the array's length.
 Begin Play → List Files → Step Array.Start      (Array = Files)
 Tick Event → Step Array.Next → Load Image → View Image
 ```
+
+## Inlets
+
+- **Start** · `EXEC` — Reads the array and steps to its first item
+- **Next** · `EXEC` — Steps to the next item
+- **Stop** · `EXEC` — Forgets the array; Next does nothing until Start
+- **Array** · `ADD` — The items to step through
+- **Mode** · `STRING` — At the end: once stops, loop starts over, palindrome turns back
+
+## Outlets
+
+- **Item** · `ADD` — The current item
+- **Step** · `EXEC` — Runs with each item
+- **Index** · `INT` — Position of the current item, from 0
+- **Total** · `INT` — Number of items
+- **Completed** · `EXEC` — Signal the array ran out (once) or a round ended (loop, palindrome)
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `next` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `array` (`haywire-core:type:ADD`), `item` (`haywire-core:type:ADD`), `mode` (`haywire-core:type:STRING`), `step` (`haywire-core:type:EXEC`), `index` (`haywire-core:type:INT`), `total` (`haywire-core:type:INT`), `completed` (`haywire-core:type:EXEC`)

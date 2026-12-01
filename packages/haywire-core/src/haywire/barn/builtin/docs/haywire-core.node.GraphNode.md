@@ -1,10 +1,6 @@
 # Group
 
-`haywire-core:node:GraphNode` · kind: node
-
 A Graph-node: one card standing for a whole Subgraph.
-
-## Notes
 
 One card standing for the Subgraph stored under ``subgraph_key``.
 

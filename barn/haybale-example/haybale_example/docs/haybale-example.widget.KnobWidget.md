@@ -1,13 +1,6 @@
 # KnobWidget
 
-`haybale-example:widget:KnobWidget` · kind: widget
-
 knob widget
-
-## Details
-
-
-## Notes
 
 Rotary knob widget for numeric ports.
 

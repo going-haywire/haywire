@@ -1,9 +1,5 @@
 # undo
 
-`haywire-core:setting:undo` · kind: setting
-
-## Notes
-
 What a user may tune about undo history.
 
 Deliberately thin. :class:`~haywire.core.undo.config.UndoConfig` carries

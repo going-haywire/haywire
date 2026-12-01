@@ -1,13 +1,6 @@
 # SliderWidget
 
-`haywire-core:widget:SliderWidget` · kind: widget
-
 slider widget
-
-## Details
-
-
-## Notes
 
 Horizontal slider widget for numeric ports.
 

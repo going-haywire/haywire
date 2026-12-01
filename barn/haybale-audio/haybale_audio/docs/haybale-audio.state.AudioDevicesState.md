@@ -1,10 +1,6 @@
 # Audio devices
 
-`haybale-audio:state:AudioDevicesState` · kind: state
-
 This machine's audio devices: their names, whether each works now, and one open stream per device shared by every node using it
-
-## Notes
 
 Owns this machine's device list and watches the sound system for devices coming and going.
 

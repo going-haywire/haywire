@@ -1,27 +1,27 @@
 # Callback Event Probe
 
-`haybale-testing:node:CallbackEventProbeNode` · kind: node
-
 Test version of CustomCallback — listens for named callbacks
 
-## Ports
+Test-only event node that listens for custom callbacks.
 
-| id | direction | type | description |
-|---|---|---|---|
-| `custom_name` | config | `haywire-core:type:FOLD` | Hides or shows the ports inside it |
-| `custom_callback_name` | config | `haywire-core:type:STRING` | Text data |
-| `thread_mode` | config | `haywire-core:type:STRING` | Text data |
-| `queue_mode` | config | `haywire-core:type:STRING` | Text data |
-| `listen_callback` | outlet | `haywire-core:type:CALLBACK` | Signal for callback execution between nodes |
-| `triggered` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `payload` | outlet | `haywire-core:type:FLOAT` | Decimal number |
+## Config
+
+- **Custom Name** · `FOLD` — Hides or shows the ports inside it
+- **Callback Name** · `STRING` — Text data
+- **Thread Mode** · `STRING` — Text data
+- **Queue Mode** · `STRING` — Text data
+
+## Outlets
+
+- **Listen** · `CALLBACK` — Signal for callback execution between nodes
+- **Triggered** · `EXEC` — Signal for controlling execution flow between nodes
+- **Payload** · `FLOAT` — Decimal number
 
 ## Settings
 
-| name | bag | default | description |
-|---|---|---|---|
-| `mode` | delivery | `'Every'` | Every runs this flow for every event. Pooled shares the events with the other pooled listeners of the same emitter: the next free one runs each event. |
+- **Delivery** (delivery) · default `'Every'` — Every runs this flow for every event. Pooled shares the events with the other pooled listeners of the same emitter: the next free one runs each event.
 
-## Notes
+## Reference
 
-Test-only event node that listens for custom callbacks.
+- Ports: `custom_name` (`haywire-core:type:FOLD`), `custom_callback_name` (`haywire-core:type:STRING`), `thread_mode` (`haywire-core:type:STRING`), `queue_mode` (`haywire-core:type:STRING`), `listen_callback` (`haywire-core:type:CALLBACK`), `triggered` (`haywire-core:type:EXEC`), `payload` (`haywire-core:type:FLOAT`)
+- Settings: `delivery.mode`

@@ -1,29 +1,6 @@
 # Run Button
 
-`haybale-core:node:RunButtonNode` · kind: node
-
 A button on the card that triggers connected Tick Event flows while the graph runs
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Enables the button |
-| `stop` | inlet | `haywire-core:type:EXEC` | Disables the button |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Tick Event Listen outlets whose flows a press triggers |
-| `button.run` | config | `haywire-core:type:BOOL` | Press to trigger the connected flows once |
-| `started` | outlet | `haywire-core:type:EXEC` | Runs after Start |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Runs after Stop |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `size` | backlog | `16` | How many events wait while every pooled listener is busy. |
-| `full` | backlog | `'Drop oldest'` | Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event. |
-| `run` | button | `False` | Press to trigger the connected flows once |
-
-## Notes
 
 A button on the card that triggers connected Tick Event flows while the graph runs.
 
@@ -42,3 +19,29 @@ starts again.
 
 Tick Events set to *Pooled* share the presses: the next free one runs each press,
 and *Backlog Size* presses wait while all are busy (*When Full* decides the rest).
+
+## Inlets
+
+- **Start** · `EXEC` — Enables the button
+- **Stop** · `EXEC` — Disables the button
+- **Trigger** · `POOLED` — Tick Event Listen outlets whose flows a press triggers
+
+## Config
+
+- **Run** · `BOOL` — Press to trigger the connected flows once
+
+## Outlets
+
+- **Started** · `EXEC` — Runs after Start
+- **Stopped** · `EXEC` — Runs after Stop
+
+## Settings
+
+- **Backlog Size** (backlog) · default `16` — How many events wait while every pooled listener is busy.
+- **When Full** (backlog) · default `'Drop oldest'` — Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event.
+- **Run** (button) · default `False` — Press to trigger the connected flows once
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `button.run` (`haywire-core:type:BOOL`)
+- Settings: `backlog.size`, `backlog.full`, `button.run`

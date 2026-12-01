@@ -29,6 +29,8 @@ class ComponentRecord:
     #: Unregistered public node classes of the same library that a node
     #: inherits from, nearest first. Each is an abstract base (rule N7).
     node_bases: list[str] = field(default_factory=list)
+    #: Why building a node or macro for its ports failed, ``""`` when it did not.
+    build_error: str = ""
 
 
 @dataclass(frozen=True)

@@ -1,24 +1,6 @@
 # Collect Clip
 
-`haybale-audio:node:CollectClipNode` · kind: node
-
 Gathers the audio blocks of a flow into one clip, sent on Stop
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `add` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `audio` | inlet | `haybale-audio:type:AUDIO` | Block to append |
-| `max_seconds` | config | `haywire-core:type:FLOAT` | Longest clip kept; later blocks are dropped |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `done` | outlet | `haywire-core:type:EXEC` | Runs after Stop, once Clip is set |
-| `clip` | outlet | `haybale-audio:type:AUDIO_CLIP` | The gathered audio |
-| `seconds` | outlet | `haywire-core:type:FLOAT` | Length of the clip so far |
-
-## Notes
 
 Appends each block to a clip in memory; `Stop` sends the clip and starts a new one.
 
@@ -41,3 +23,25 @@ Outputs:
     done: Control flow after `stop`, once `clip` holds the clip
     clip: The gathered audio, one block
     seconds: Length of the clip so far
+
+## Inlets
+
+- **Add** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Audio** · `AUDIO` — Block to append
+
+## Config
+
+- **Max Seconds** · `FLOAT` — Longest clip kept; later blocks are dropped
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Done** · `EXEC` — Runs after Stop, once Clip is set
+- **Clip** · `AUDIO_CLIP` — The gathered audio
+- **Seconds** · `FLOAT` — Length of the clip so far
+
+## Reference
+
+- Ports: `add` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `max_seconds` (`haywire-core:type:FLOAT`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `done` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `seconds` (`haywire-core:type:FLOAT`)

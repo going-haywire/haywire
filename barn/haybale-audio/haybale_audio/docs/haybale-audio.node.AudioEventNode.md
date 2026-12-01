@@ -1,27 +1,6 @@
 # Audio Event
 
-`haybale-audio:node:AudioEventNode` · kind: node
-
 Triggered for each audio block a connected audio emitter delivers
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `listen_callback` | outlet | `haybale-audio:type:AUDIO_CALLBACK` | Subscription for emitters that deliver audio blocks |
-| `block_ready` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `audio` | outlet | `haybale-audio:type:AUDIO` | A block of audio samples. Never saved with the graph. |
-| `timestamp` | outlet | `haywire-core:type:FLOAT` | Decimal number |
-| `block_number` | outlet | `haywire-core:type:INT` | Whole number |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `queue_mode` | dispatch | `'Block (every block)'` | Block queues every block and back-pressures the emitter. Drop keeps only the newest block, so audio is lost whenever the flow runs behind. |
-| `max_queue_size` | dispatch | `100` | How many pending blocks to hold. 100 blocks of 256 samples at 48 kHz are about 0.5 s. |
-
-## Notes
 
 Runs its flow once per audio block from the emitter it is wired to.
 
@@ -44,3 +23,21 @@ Outputs:
     block_ready: Control flow when a block arrives
     audio: The block
     timestamp / block_number: Seconds since the emitter started, and the count
+
+## Outlets
+
+- **Listen** · `AUDIO_CALLBACK` — Subscription for emitters that deliver audio blocks
+- **Block Ready** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Audio** · `AUDIO` — A block of audio samples. Never saved with the graph.
+- **Timestamp (s)** · `FLOAT` — Decimal number
+- **Block Number** · `INT` — Whole number
+
+## Settings
+
+- **Queue Mode** (dispatch) · default `'Block (every block)'` — Block queues every block and back-pressures the emitter. Drop keeps only the newest block, so audio is lost whenever the flow runs behind.
+- **Max Queue Size** (dispatch) · default `100` — How many pending blocks to hold. 100 blocks of 256 samples at 48 kHz are about 0.5 s.
+
+## Reference
+
+- Ports: `listen_callback` (`haybale-audio:type:AUDIO_CALLBACK`), `block_ready` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `timestamp` (`haywire-core:type:FLOAT`), `block_number` (`haywire-core:type:INT`)
+- Settings: `dispatch.queue_mode`, `dispatch.max_queue_size`

@@ -1,14 +1,10 @@
 # Grid
 
-`haybale-studio:panel:CanvasSettingsPanel` · kind: panel
+Grid, zoom, pan and background pattern.
 
 Grid, zoom, pan and background pattern.
 
-## Details
+## Reference
 
-- **surface**: `canvas`
-- **order**: `10`
-
-## Notes
-
-Grid, zoom, pan and background pattern.
+- surface: `canvas`
+- order: `10`

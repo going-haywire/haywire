@@ -1,10 +1,8 @@
 # Connection Path
 
-`haybale-graph-editor:panel:EdgePathPanel` · kind: panel
-
 The source and target pins of the selected connection.
 
-## Details
+## Reference
 
-- **surface**: `edge`
-- **order**: `50`
+- surface: `edge`
+- order: `50`

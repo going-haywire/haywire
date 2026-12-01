@@ -1,10 +1,6 @@
 # Stacked
 
-`haybale-graph-editor:skin:StackedNodeSkin` · kind: skin
-
 One port column, outlets over configs over inlets, with collapsible groups
-
-## Notes
 
 The default skin: every port type stacked in ONE column.
 

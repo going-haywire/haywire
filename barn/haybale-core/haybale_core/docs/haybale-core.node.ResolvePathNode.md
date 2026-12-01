@@ -1,17 +1,6 @@
 # Resolve Path
 
-`haybale-core:node:ResolvePathNode` · kind: node
-
 Gives the absolute location of a path on this machine, as text
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `path` | inlet | `haywire-core:type:PATH` | Path to resolve |
-| `resolved` | outlet | `haywire-core:type:STRING` | Absolute location of the path on this machine |
-
-## Notes
 
 Gives the absolute location of a path on this machine, as text.
 
@@ -22,3 +11,15 @@ instead, the same on every machine.
 
 The file or folder need not exist. A path whose volume is not defined here,
 or that leads outside its volume, is reported as an error.
+
+## Inlets
+
+- **Path** · `PATH` — Path to resolve
+
+## Outlets
+
+- **Resolved** · `STRING` — Absolute location of the path on this machine
+
+## Reference
+
+- Ports: `path` (`haywire-core:type:PATH`), `resolved` (`haywire-core:type:STRING`)

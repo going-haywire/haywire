@@ -1,13 +1,6 @@
 # CheckboxWidget
 
-`haywire-core:widget:CheckboxWidget` · kind: widget
-
 checkbox widget
-
-## Details
-
-
-## Notes
 
 Checkbox widget for boolean ports.
 

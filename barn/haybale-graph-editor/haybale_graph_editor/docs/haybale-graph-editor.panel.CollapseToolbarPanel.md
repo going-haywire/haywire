@@ -1,15 +1,6 @@
 # Fold
 
-`haybale-graph-editor:panel:CollapseToolbarPanel` · kind: panel
-
 One button that folds or unfolds the selection.
-
-## Details
-
-- **surface**: `toolbar`
-- **order**: `100`
-
-## Notes
 
 One button that folds or unfolds the selection (ADR 0032).
 
@@ -25,3 +16,8 @@ position it), but "usually" is not a thing to leave a toggle resting on.
 
 The icon names the ACTION, matching the tooltip — never the current state,
 which would contradict the words beside it.
+
+## Reference
+
+- surface: `toolbar`
+- order: `100`

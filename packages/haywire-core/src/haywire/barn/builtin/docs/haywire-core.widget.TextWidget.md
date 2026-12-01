@@ -1,13 +1,6 @@
 # TextWidget
 
-`haywire-core:widget:TextWidget` · kind: widget
-
 Fast text input widget
-
-## Details
-
-
-## Notes
 
 Text input widget for string ports.
 

@@ -1,15 +1,6 @@
 # Pooled
 
-`haybale-core:type:POOLED` · kind: type
-
 Multi-source aggregation
-
-## Details
-
-- **default**: `{'value': {}}`
-- **color**: `#9c27b0`
-
-## Notes
 
 Pooled compound type for multi-source aggregation.
 
@@ -36,3 +27,8 @@ Worker Access: Dict[str, T] or List[T]
 Hooks:
 - _validate_port_type: Overridden to prevent outlets
 - _configure_port: takes the element's colour and refuses a control element
+
+## Reference
+
+- default: `{'value': {}}`
+- color: `#9c27b0`

@@ -1,33 +1,6 @@
 # Clip Queue
 
-`haybale-audio:node:ClipQueueNode` · kind: node
-
 Holds audio clips until a flow takes them, one at a time
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `push` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `pop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `clear` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `clip` | inlet | `haybale-audio:type:AUDIO_CLIP` | The clip to push |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `pushed` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `popped` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `empty` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `cleared` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `clip_out` | outlet | `haybale-audio:type:AUDIO_CLIP` | The clip the last pop took |
-| `count` | outlet | `haywire-core:type:INT` | Clips waiting in the queue |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `order` | queue | `'Oldest first'` | Oldest first plays clips in the order they came. Newest first takes the latest clip. Newest only keeps just the latest clip: a Push replaces the one waiting. |
-| `max_clips` | queue | `16` | How many clips the queue holds; a Push to a full queue drops the oldest clip. |
-
-## Notes
 
 Holds clips pushed in by one flow until another flow pops them, in the order chosen.
 
@@ -54,3 +27,33 @@ Outputs:
     cleared: Control flow after a clear
     clip_out: The clip the last pop took
     count: How many clips wait in the queue
+
+## Inlets
+
+- **Push** · `EXEC` — Signal for controlling execution flow between nodes
+- **Pop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Clear** · `EXEC` — Signal for controlling execution flow between nodes
+- **Clip** · `AUDIO_CLIP` — The clip to push
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Pushed** · `EXEC` — Signal for controlling execution flow between nodes
+- **Popped** · `EXEC` — Signal for controlling execution flow between nodes
+- **Empty** · `EXEC` — Signal for controlling execution flow between nodes
+- **Cleared** · `EXEC` — Signal for controlling execution flow between nodes
+- **Clip** · `AUDIO_CLIP` — The clip the last pop took
+- **Count** · `INT` — Clips waiting in the queue
+
+## Settings
+
+- **Order** (queue) · default `'Oldest first'` — Oldest first plays clips in the order they came. Newest first takes the latest clip. Newest only keeps just the latest clip: a Push replaces the one waiting.
+- **Max Clips** (queue) · default `16` — How many clips the queue holds; a Push to a full queue drops the oldest clip.
+
+## Reference
+
+- Ports: `push` (`haywire-core:type:EXEC`), `pop` (`haywire-core:type:EXEC`), `clear` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `status` (`haywire-core:type:STRING`), `pushed` (`haywire-core:type:EXEC`), `popped` (`haywire-core:type:EXEC`), `empty` (`haywire-core:type:EXEC`), `cleared` (`haywire-core:type:EXEC`), `clip_out` (`haybale-audio:type:AUDIO_CLIP`), `count` (`haywire-core:type:INT`)
+- Settings: `queue.order`, `queue.max_clips`

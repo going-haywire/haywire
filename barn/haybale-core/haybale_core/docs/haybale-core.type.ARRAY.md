@@ -1,15 +1,6 @@
 # Array
 
-`haybale-core:type:ARRAY` · kind: type
-
 Homogeneous typed array
-
-## Details
-
-- **default**: `{'value': []}`
-- **color**: `#d8e91e`
-
-## Notes
 
 Homogeneous typed array compound type.
 
@@ -33,3 +24,8 @@ Important:
 Hooks: Uses default implementations from IType
 - _validate_port_type: Allows all port types (inlet, outlet, config)
 - _configure_port: takes the element's colour
+
+## Reference
+
+- default: `{'value': []}`
+- color: `#d8e91e`

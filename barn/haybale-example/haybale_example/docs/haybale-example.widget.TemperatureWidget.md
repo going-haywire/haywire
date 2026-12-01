@@ -1,13 +1,6 @@
 # TemperatureWidget
 
-`haybale-example:widget:TemperatureWidget` · kind: widget
-
 Temperature with unit conversion
-
-## Details
-
-
-## Notes
 
 Temperature widget demonstrating converters and bindings.
 

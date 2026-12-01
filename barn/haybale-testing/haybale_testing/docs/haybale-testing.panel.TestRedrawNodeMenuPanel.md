@@ -1,8 +1,6 @@
 # Redraw Node
 
-`haybale-testing:panel:TestRedrawNodeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_node`
-- **order**: `30`
+- surface: `test_node`
+- order: `30`

@@ -1,14 +1,10 @@
 # Execution
 
-`haybale-studio:panel:ExecutionSettingsPanel` · kind: panel
+Auto-execute, timeouts, parallelism, caching and error handling.
 
 Auto-execute, timeouts, parallelism, caching and error handling.
 
-## Details
+## Reference
 
-- **surface**: `execution`
-- **order**: `10`
-
-## Notes
-
-Auto-execute, timeouts, parallelism, caching and error handling.
+- surface: `execution`
+- order: `10`

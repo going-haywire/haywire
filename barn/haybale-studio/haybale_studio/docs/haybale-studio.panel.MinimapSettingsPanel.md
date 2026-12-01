@@ -1,14 +1,10 @@
 # Minimap
 
-`haybale-studio:panel:MinimapSettingsPanel` · kind: panel
+Minimap visibility, position and size.
 
 Minimap visibility, position and size.
 
-## Details
+## Reference
 
-- **surface**: `canvas`
-- **order**: `40`
-
-## Notes
-
-Minimap visibility, position and size.
+- surface: `canvas`
+- order: `40`

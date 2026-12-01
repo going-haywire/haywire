@@ -1,17 +1,6 @@
 # Progress
 
-`haywire-core:type:PROGRESS` · kind: type
-
 Whether a node is busy, how far it is, and what it is doing
-
-## Details
-
-- **wire_type**: `haywire-core:wire:DataWire`
-- **default**: `{'active': False, 'fraction': None, 'label': ''}`
-- **widget_key**: `haywire-core:widget:ProgressWidget`
-- **color**: `#80cbc4`
-
-## Notes
 
 A node's progress: idle, busy without a known end, or busy at a known fraction.
 
@@ -23,3 +12,10 @@ A node's progress: idle, busy without a known end, or busy at a known fraction.
 
 Nodes don't write this value directly: they declare a `progress_field()` on
 a `ProgressSettings` subclass and report through its `track()` and `busy()`.
+
+## Reference
+
+- wire_type: `haywire-core:wire:DataWire`
+- default: `{'active': False, 'fraction': None, 'label': ''}`
+- widget_key: `haywire-core:widget:ProgressWidget`
+- color: `#80cbc4`

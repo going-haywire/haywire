@@ -1,13 +1,6 @@
 # ArrowHeadWidget
 
-`haywire-core:widget:ArrowHeadWidget` · kind: widget
-
 Arrow head picker
-
-## Details
-
-
-## Notes
 
 Picks the arrow head an edge draws at one end.
 

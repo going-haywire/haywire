@@ -1,22 +1,6 @@
 # Recorder
 
-`haybale-audio:node:RecorderNode` · kind: node
-
 Writes audio blocks to a file
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `write` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `audio` | inlet | `haybale-audio:type:AUDIO` | Block to append |
-| `path` | inlet | `haywire-core:type:FILE_PATH` | File to write; its extension picks the format |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `frames` | outlet | `haywire-core:type:INT` | Whole number |
-
-## Notes
 
 Appends each block to a file.
 
@@ -32,3 +16,23 @@ Inputs:
 Outputs:
     next: Control flow after a block is written
     frames: Frames written to the current file
+
+## Inlets
+
+- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Audio** · `AUDIO` — Block to append
+- **Path** · `FILE_PATH` — File to write; its extension picks the format
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Frames** · `INT` — Whole number
+
+## Reference
+
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `stop` (`haywire-core:type:EXEC`), `audio` (`haybale-audio:type:AUDIO`), `path` (`haywire-core:type:FILE_PATH`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `frames` (`haywire-core:type:INT`)

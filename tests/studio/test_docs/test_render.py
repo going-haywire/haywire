@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from haywire.core.library.kinds import kind_registry_map
 from haywire.core.node.inspector import PortInfo, SettingInfo
 from haywire_studio.packaging.docs.model import ComponentRecord, LibraryDoc
 from haywire_studio.packaging.docs.render import (
+    _KIND_ORDER,
     coverage_report,
     doc_filename,
     naming_report,
@@ -93,13 +95,61 @@ def test_render_component_node_lists_ports():
         extra={},
     )
     out = render_component(rec)
-    assert "lib:node:resize" in out
-    assert "img" in out
-    assert "inlet" in out
+    assert "## Inlets\n\n- **Image** · `image` — the image" in out  # label and short type in the body
+    assert "`img` (`lib:type:image`)" in out  # id and full type key under Reference
+    assert "lib:node:resize" not in out  # the editor's Identifiers panel shows the key
     assert "Does the resize." in out  # verbatim docstring
 
 
-def test_a_multi_line_port_description_stays_in_its_table_row():
+def test_render_component_puts_prose_first_and_reference_last():
+    rec = ComponentRecord(
+        registry_key="lib:node:resize",
+        kind="node",
+        library_id="lib",
+        label="Resize",
+        description="Resize an image",
+        deprecation="",
+        hidden=False,
+        docstring="Does the resize.",
+        instructions="Wire an image in.",
+        ports=[PortInfo("img", "inlet", "Image", "", None, None, "lib:type:image", False, "")],
+        class_name="ResizeNode",
+    )
+    out = render_component(rec)
+    order = [
+        "# Resize",
+        "Resize an image",
+        "Does the resize.",
+        "## Inlets",
+        "## Agent Instructions",
+        "## Reference",
+        "`img` (`lib:type:image`)",
+    ]
+    assert [out.index(part) for part in order] == sorted(out.index(part) for part in order)
+    assert "ResizeNode" not in out
+
+
+def test_render_component_leaves_out_hidden_ports():
+    rec = ComponentRecord(
+        registry_key="lib:node:n",
+        kind="node",
+        library_id="lib",
+        label="N",
+        description="",
+        deprecation="",
+        hidden=False,
+        ports=[
+            PortInfo("shown", "inlet", "", "", None, None, None, False, ""),
+            PortInfo("progress.main", "config", "", "", None, None, None, True, ""),
+        ],
+    )
+    out = render_component(rec)
+    assert "shown" in out
+    assert "progress.main" not in out
+    assert "## Config" not in out
+
+
+def test_a_multi_line_port_description_stays_in_its_bullet():
     rec = ComponentRecord(
         registry_key="lib:node:list",
         kind="node",
@@ -127,8 +177,8 @@ def test_a_multi_line_port_description_stays_in_its_table_row():
         settings=[],
         extra={},
     )
-    (row,) = [line for line in render_component(rec).splitlines() if line.startswith("| `pattern`")]
-    assert row.endswith("| Such as \\*.png<br>separate with ; or \\| |")
+    out = render_component(rec)
+    assert "- **Pattern** · `STRING` — Such as *.png  \n  separate with ; or |\n" in out
 
 
 def test_render_component_orders_ports_inlet_config_outlet():
@@ -302,9 +352,28 @@ def test_naming_skips_a_record_without_class_name():
 
 def test_coverage_report_holds_no_naming_lines():
     doc = LibraryDoc("lib", "Lib", "1.0.0", "", [_named("node", "ControlSwitch", "Control Switch")])
-    assert coverage_report(doc) == [
-        "lib:node:ControlSwitch: no docstring, no ports (instantiation may have failed)"
+    assert coverage_report(doc) == ["lib:node:ControlSwitch: no docstring, no ports"]
+
+
+def test_coverage_names_the_error_of_a_node_that_failed_to_build():
+    rec = ComponentRecord(
+        registry_key="lib:node:cam",
+        kind="node",
+        library_id="lib",
+        label="Cam",
+        description="d",
+        deprecation="",
+        hidden=False,
+        docstring="doc",
+        build_error="RuntimeError: no camera",
+    )
+    assert coverage_report(LibraryDoc("lib", "Lib", "1.0.0", "", [rec])) == [
+        "lib:node:cam: no ports, building it failed: RuntimeError: no camera"
     ]
+
+
+def test_the_indexes_list_every_component_kind():
+    assert set(_KIND_ORDER) == set(kind_registry_map())
 
 
 MARKER = (

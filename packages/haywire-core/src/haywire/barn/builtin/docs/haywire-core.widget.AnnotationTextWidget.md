@@ -1,13 +1,6 @@
 # AnnotationTextWidget
 
-`haywire-core:widget:AnnotationTextWidget` · kind: widget
-
 Annotation text
-
-## Details
-
-
-## Notes
 
 Shows a note's text on its card; double-click it to edit.
 

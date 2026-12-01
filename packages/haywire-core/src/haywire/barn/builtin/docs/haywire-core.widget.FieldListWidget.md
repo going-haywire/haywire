@@ -1,13 +1,6 @@
 # FieldListWidget
 
-`haywire-core:widget:FieldListWidget` · kind: widget
-
 List of fields, each a key and a type
-
-## Details
-
-
-## Notes
 
 Edits a list of fields, each a key and a type.
 

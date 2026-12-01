@@ -1,10 +1,8 @@
 # Delete Connection
 
-`haybale-graph-editor:panel:DeleteEdgeMenuPanel` · kind: panel
-
 Delete the right-clicked connection.
 
-## Details
+## Reference
 
-- **surface**: `edge-menu`
-- **order**: `400`
+- surface: `edge-menu`
+- order: `400`

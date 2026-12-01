@@ -1,14 +1,10 @@
 # Workbench
 
-`haybale-studio:panel:ThemeSettingsPanel` · kind: panel
+Active workbench and node themes.
 
 Active workbench and node themes.
 
-## Details
+## Reference
 
-- **surface**: `app`
-- **order**: `10`
-
-## Notes
-
-Active workbench and node themes.
+- surface: `app`
+- order: `10`

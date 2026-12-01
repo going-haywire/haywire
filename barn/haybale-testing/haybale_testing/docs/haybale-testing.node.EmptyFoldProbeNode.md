@@ -1,16 +1,17 @@
 # Empty Fold Probe
 
-`haybale-testing:node:EmptyFoldProbeNode` · kind: node
-
 Tests that a fold holding no ports raises
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `nothing` | config | `haywire-core:type:FOLD` | Hides or shows the ports inside it |
-| `out` | outlet | `haywire-core:type:STRING` | Text data |
-
-## Notes
-
 Test-only.
+
+## Config
+
+- **Nothing** · `FOLD` — Hides or shows the ports inside it
+
+## Outlets
+
+- **String** · `STRING` — Text data
+
+## Reference
+
+- Ports: `out` (`haywire-core:type:STRING`), `nothing` (`haywire-core:type:FOLD`)

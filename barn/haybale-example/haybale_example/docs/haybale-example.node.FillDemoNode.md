@@ -1,16 +1,17 @@
 # Fill Demo
 
-`haybale-example:node:FillDemoNode` · kind: node
+Edits a solid/linear/radial fill and outputs it as a CSS value.
 
 Edits a solid/linear/radial fill and outputs it as a CSS value.
 
-## Ports
+## Config
 
-| id | direction | type | description |
-|---|---|---|---|
-| `fill` | config | `haybale-example:type:FILL` | Solid colour or gradient background |
-| `css` | outlet | `haywire-core:type:STRING` | Text data |
+- **Fill** · `FILL` — Solid colour or gradient background
 
-## Notes
+## Outlets
 
-Edits a solid/linear/radial fill and outputs it as a CSS value.
+- **CSS** · `STRING` — Text data
+
+## Reference
+
+- Ports: `fill` (`haybale-example:type:FILL`), `css` (`haywire-core:type:STRING`)

@@ -1,26 +1,6 @@
 # Audio Mixer
 
-`haybale-audio:node:AudioMixerNode` · kind: node
-
 Sums several audio sources into one block per clock tick
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `tick` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `in_0` | inlet | `haywire-core:type:ADD` | Grows a new port from whatever connects to it |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `mixed` | outlet | `haybale-audio:type:AUDIO` | A block of audio samples. Never saved with the graph. |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `prefill` | mixer | `8` | Blocks an input queues before it is mixed. More blocks ride out longer stalls. |
-
-## Notes
 
 Mixes live sources that run on their own flows.
 
@@ -49,3 +29,26 @@ Inputs:
 Outputs:
     next: Control flow after a block is mixed
     mixed: The mixed block
+
+## Inlets
+
+- **Tick** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **In 0** · `ADD` — Grows a new port from whatever connects to it
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Mixed** · `AUDIO` — A block of audio samples. Never saved with the graph.
+
+## Settings
+
+- **Prefill** (mixer) · default `8` — Blocks an input queues before it is mixed. More blocks ride out longer stalls.
+
+## Reference
+
+- Ports: `tick` (`haybale-audio:type:AUDIO_EXEC`), `in_0` (`haywire-core:type:ADD`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`), `mixed` (`haybale-audio:type:AUDIO`)
+- Settings: `mixer.prefill`

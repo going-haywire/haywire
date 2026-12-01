@@ -1,15 +1,6 @@
 # Update Macro
 
-`haybale-haystack:panel:UpdateMacroMenuPanel` · kind: panel
-
 Send a modified instance's changes back to the macro it came from.
-
-## Details
-
-- **surface**: `selection-macro`
-- **order**: `30`
-
-## Notes
 
 Send a modified instance's changes back to the macro it came from.
 
@@ -20,3 +11,8 @@ admin, the tier every verb that writes into a library needs.
 
 Greyed out when the macro is not installed, cannot be edited in place, or
 has unsaved edits in its tab.
+
+## Reference
+
+- surface: `selection-macro`
+- order: `30`

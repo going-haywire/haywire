@@ -1,8 +1,6 @@
 # Revalidate Node
 
-`haybale-testing:panel:TestRevalidateNodeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_node`
-- **order**: `40`
+- surface: `test_node`
+- order: `40`

@@ -1,16 +1,6 @@
 # Questionnaire
 
-`haybale-studio:editor:QuestionnaireEditor` · kind: editor
-
 The Questionnaire an agent posted for a live check. Answer it, then submit.
-
-## Details
-
-- **default_slot**: `aside`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `100`
-
-## Notes
 
 Shows the Questionnaire an agent posted, so the user can work through it and submit.
 
@@ -21,3 +11,9 @@ form read-only. After *Submit* the form is read-only for everyone.
 When an agent posts, the aside opens on this tab in every studio window.
 The questionnaire leaves the studio once the agent has read the submitted
 answers, or when you press *Discard*.
+
+## Reference
+
+- default_slot: `aside`
+- opens: `OpenBehavior.REQUIRED`
+- order: `100`

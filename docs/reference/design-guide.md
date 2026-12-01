@@ -771,8 +771,8 @@ rail icon with `--hw-slot-bar-bg-active`. An editor toolbar never lights.
   actions inside the `with` block; with no `title` it holds only the icon and
   dirty dot asked for, and the caller fills the rest (Component Source draws
   its path there).
-- An ACTION or CONTEXT editor with no header (Properties, Shortcuts, Component
-  Docs) shows the active slot through its rail icon alone.
+- An ACTION or CONTEXT editor with no header (Properties, Shortcuts) shows the
+  active slot through its rail icon alone.
 - `panel_header` stays the header of a panel *inside* an editor.
 
 **Rule:** a Save icon in a slot header or editor toolbar shows only while its
@@ -843,7 +843,7 @@ hui.empty_state(
 )
 ```
 
-### 8.4 `hui.list_item(label, sublabel=None, dot_color=None, is_active=False, on_click=None)`
+### 8.4 `hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)`
 
 An interactive row for browsers and selection lists.
 
@@ -852,23 +852,23 @@ An interactive row for browsers and selection lists.
 - Padding: `px-2 py-1.5`
 - Full width, `rounded` (4px)
 - Hover: `var(--hw-bg-hover)` background (not `bg-white/10`)
-- Active (`is_active=True`): `var(--hw-bg-active)` background; hover suppressed
 - Cursor: `pointer`
 - Gap: `gap-2`
 - Status dot (optional): `w-2 h-2 rounded-full`, Quasar named colour
-- Label: `text-sm font-medium truncate`; `hw-text-body` when active, `hw-text-muted` otherwise
+- Label: `text-sm font-medium truncate`
 - Sublabel: `text-xs hw-text-dim`
+- Caption (optional third line): `text-xs hw-text-muted`
 - Parent text column: `flex-1 gap-0 min-w-0`
 
-**Rule:** Never use `bg-blue-900/40` or other hardcoded colours for active rows.
-Always pass `is_active=True` and let the token do the work.
+The helper has no active (selected) state yet. **Rule:** never mark an active row
+with `bg-blue-900/40` or another hardcoded colour; when a list needs one, add it
+to the helper with `var(--hw-bg-active)`.
 
 ```python
 hui.list_item(
     "Visiongraph",
     sublabel="v0.0.1",
     dot_color="green",
-    is_active=entry is active_entry,
     on_click=lambda: self._select(lib),
 )
 ```
@@ -959,9 +959,10 @@ hui.code_snippet(
 )
 ```
 
-### 8.8 `hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None)`
+### 8.8 `hui.icon_action(icon, tooltip=None, on_click=None, size="xs", command=None, stop=False)`
 
-A minimal icon-only button for inline actions.
+A minimal icon-only button for inline actions. On a clickable row, pass `stop=True`: the
+button then binds `click.stop`, so pressing it does not also select the row.
 
 **Visual rules:**
 
@@ -1748,8 +1749,15 @@ bars (ActivityBar / ContextBar), not the ACTION/CONTEXT slot content areas.
 | `hw-heading`, `hw-section-label`, `hw-subject`, `hw-hint` | Label roles (§3.6)  |
 | `hw-indented`, `hw-box` | Indentation column and bordered group (§4.6)     |
 | `compact-fields`    | Dense field rendering mode                           |
+| `hw-doc`            | Rendered Markdown documentation (rule below)         |
 | `sf-label`          | Settings field label (responsive layout)             |
 | `sf-widget`         | Settings field widget (responsive layout)            |
+
+**Rule: `hw-doc`** goes on every `ui.markdown` that shows documentation in an
+editor (Component Detail's page). It keeps headings near body size and gives code
+blocks a bordered surface that scrolls sideways in a narrow slot. Docstrings mark
+code with fenced blocks (```` ```python ````) and inline backticks; `hw-doc` is
+what makes them read as code.
 
 **Rule: `hw-cm-isolate`** must be applied to the direct wrapper `div` around
 any CodeMirror editor instance. Without it, Quasar and Haywire global CSS rules
@@ -1795,7 +1803,7 @@ not a CodeMirror host.
 | `text-purple-500` on icons                                        | Not theme-aware                                             | Quasar `color=` prop with `.hw-use-props-color`                   |
 | `text-amber-400` for unsaved/warning state                        | Not theme-aware                                             | `color: var(--hw-warning)`                                        |
 | `hover:bg-white/10`                                               | Breaks on light themes                                      | `hui.list_item()` or class `hw-list-item-hover`                   |
-| `bg-blue-900/40` for active rows                                  | Hardcoded, dark-only                                        | `hui.list_item(is_active=True)` → `var(--hw-bg-active)`           |
+| `bg-blue-900/40` for active rows                                  | Hardcoded, dark-only                                        | `var(--hw-bg-active)` (`hui.list_item` has no active state yet)   |
 | `bg-green-500`, `bg-purple-500` as dots                           | Acceptable only via Quasar `bg-{color}-500` for status dots | Use Quasar named colours; document in `hui.list_item(dot_color=)` |
 | Hardcoded `#hex` in `.style()`                                    | Not theme-aware                                             | Use `var(--hw-*)` token                                           |
 | `rgba(0,0,0,0.5)` as modal backdrop                               | Dark-only                                                   | `var(--hw-bg-overlay)`                                            |

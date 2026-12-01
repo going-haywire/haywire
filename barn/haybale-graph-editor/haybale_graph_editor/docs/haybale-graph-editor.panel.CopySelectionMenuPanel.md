@@ -1,10 +1,8 @@
 # Copy Selection
 
-`haybale-graph-editor:panel:CopySelectionMenuPanel` · kind: panel
-
 Copy the selected nodes and edges to the clipboard.
 
-## Details
+## Reference
 
-- **surface**: `selection`
-- **order**: `100`
+- surface: `selection`
+- order: `100`

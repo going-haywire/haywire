@@ -1,16 +1,6 @@
 # More Actions
 
-`haybale-graph-editor:panel:GraphMorePanel` · kind: panel
-
 The "…" — a panel that is itself a host.
-
-## Details
-
-- **surface**: `graph-toolbar`
-- **hosts**: `['graph-more']`
-- **order**: `999`
-
-## Notes
 
 The "…" — a panel that is itself a host.
 
@@ -20,3 +10,9 @@ of them being an inherited tree edge.
 
 An empty flyout greys this row retroactively: ``GraphMoreActions`` is an
 extension point, and its resting state is having nothing on it.
+
+## Reference
+
+- surface: `graph-toolbar`
+- hosts: `['graph-more']`
+- order: `999`

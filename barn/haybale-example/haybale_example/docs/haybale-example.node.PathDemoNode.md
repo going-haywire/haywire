@@ -1,26 +1,6 @@
 # Path Demo
 
-`haybale-example:node:PathDemoNode` · kind: node
-
 Picks files and folders inside volumes and shows where they are on this machine.
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `path` | inlet | `haywire-core:type:PATH` | A file or a folder |
-| `file` | inlet | `haywire-core:type:FILE_PATH` | An existing file |
-| `image` | inlet | `haywire-core:type:FILE_PATH` | A PNG or JPEG file |
-| `folder` | inlet | `haywire-core:type:FOLDER_PATH` | A folder |
-| `save_to` | inlet | `haywire-core:type:FILE_PATH` | A file to save to; it need not exist yet |
-| `path_resolved` | outlet | `haywire-core:type:STRING` | Where Path is on this machine |
-| `file_resolved` | outlet | `haywire-core:type:STRING` | Where File is on this machine |
-| `image_resolved` | outlet | `haywire-core:type:STRING` | Where Image is on this machine |
-| `folder_resolved` | outlet | `haywire-core:type:STRING` | Where Folder is on this machine |
-| `save_to_resolved` | outlet | `haywire-core:type:STRING` | Where Save to is on this machine |
-| `problems` | outlet | `haywire-core:type:STRING` | Why an inlet could not be resolved, one line each |
-
-## Notes
 
 Picks files and folders inside volumes and shows where they are on this machine.
 
@@ -36,3 +16,24 @@ cannot be resolved; `problems` says why, one line per inlet.
 - `Save to`: a folder plus a file name typed in the browser.
 
 Volumes are added and moved in the Volumes editor.
+
+## Inlets
+
+- **Path** · `PATH` — A file or a folder
+- **File** · `FILE_PATH` — An existing file
+- **Image** · `FILE_PATH` — A PNG or JPEG file
+- **Folder** · `FOLDER_PATH` — A folder
+- **Save to** · `FILE_PATH` — A file to save to; it need not exist yet
+
+## Outlets
+
+- **Path resolved** · `STRING` — Where Path is on this machine
+- **File resolved** · `STRING` — Where File is on this machine
+- **Image resolved** · `STRING` — Where Image is on this machine
+- **Folder resolved** · `STRING` — Where Folder is on this machine
+- **Save to resolved** · `STRING` — Where Save to is on this machine
+- **Problems** · `STRING` — Why an inlet could not be resolved, one line each
+
+## Reference
+
+- Ports: `path` (`haywire-core:type:PATH`), `file` (`haywire-core:type:FILE_PATH`), `image` (`haywire-core:type:FILE_PATH`), `folder` (`haywire-core:type:FOLDER_PATH`), `save_to` (`haywire-core:type:FILE_PATH`), `path_resolved` (`haywire-core:type:STRING`), `file_resolved` (`haywire-core:type:STRING`), `image_resolved` (`haywire-core:type:STRING`), `folder_resolved` (`haywire-core:type:STRING`), `save_to_resolved` (`haywire-core:type:STRING`), `problems` (`haywire-core:type:STRING`)

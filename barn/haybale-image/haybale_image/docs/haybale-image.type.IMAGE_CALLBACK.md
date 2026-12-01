@@ -1,15 +1,6 @@
 # Image Callback
 
-`haybale-image:type:IMAGE_CALLBACK` · kind: type
-
 Subscription for emitters that deliver single images
-
-## Details
-
-- **wire_type**: `haywire-core:wire:CallbackWire`
-- **color**: `#3f8fd2`
-
-## Notes
 
 Subscription value: the callback name a listener registers under.
 
@@ -22,3 +13,8 @@ The emitter's payload for each image:
 
 Attributes:
     name: Callback event name used for dispatch routing.
+
+## Reference
+
+- wire_type: `haywire-core:wire:CallbackWire`
+- color: `#3f8fd2`

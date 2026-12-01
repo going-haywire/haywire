@@ -1,13 +1,6 @@
 # MenuWidget
 
-`haywire-core:widget:MenuWidget` · kind: widget
-
 menu widget
-
-## Details
-
-
-## Notes
 
 Dropdown select widget for int and string ports.
 

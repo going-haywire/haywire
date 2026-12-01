@@ -1,19 +1,6 @@
 # Resolve Model
 
-`haybale-models:node:ResolveModelNode` · kind: node
-
 Gives the file of a model on this machine, with its sha256 and size
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `model` | inlet | `haybale-models:type:MODEL_REF` | Model to look up |
-| `path` | outlet | `haywire-core:type:FILE_PATH` | The model's file on this machine |
-| `sha256` | outlet | `haywire-core:type:STRING` | The file's sha256 checksum |
-| `size` | outlet | `haywire-core:type:INT` | The file's size in bytes |
-
-## Notes
 
 Gives the file of a model on this machine, with its sha256 and size.
 
@@ -31,3 +18,17 @@ error until it is fetched in the Models editor.
 
 For a catalog entry with several variants, the first one on disk in the
 port's preferred order is used.
+
+## Inlets
+
+- **Model** · `MODEL_REF` — Model to look up
+
+## Outlets
+
+- **Path** · `FILE_PATH` — The model's file on this machine
+- **sha256** · `STRING` — The file's sha256 checksum
+- **Size** · `INT` — The file's size in bytes
+
+## Reference
+
+- Ports: `model` (`haybale-models:type:MODEL_REF`), `path` (`haywire-core:type:FILE_PATH`), `sha256` (`haywire-core:type:STRING`), `size` (`haywire-core:type:INT`)

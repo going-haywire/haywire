@@ -1,14 +1,10 @@
 # Revalidate Selection
 
-`haybale-graph-editor:panel:RevalidateSelectionMenuPanel` · kind: panel
+Revalidate every node/edge in the selection in one step.
 
 Revalidate every node/edge in the selection in one step.
 
-## Details
+## Reference
 
-- **surface**: `selection-rebuild`
-- **order**: `20`
-
-## Notes
-
-Revalidate every node/edge in the selection in one step.
+- surface: `selection-rebuild`
+- order: `20`

@@ -1,10 +1,6 @@
 # Error
 
-`haywire-core:node:ErrorNode` · kind: node
-
 Placeholder for node that could not be loaded
-
-## Notes
 
 Stands in for a node that could not be built.
 

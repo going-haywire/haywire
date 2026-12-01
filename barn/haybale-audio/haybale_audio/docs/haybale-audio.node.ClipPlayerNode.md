@@ -1,31 +1,6 @@
 # Clip Player
 
-`haybale-audio:node:ClipPlayerNode` · kind: node
-
 Plays an audio clip as audio blocks, in real time
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `clip` | inlet | `haybale-audio:type:AUDIO_CLIP` | Audio clip to play |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to an Audio Event node. |
-| `finish_callbacks` | inlet | `haybale-core:type:POOLED` | Tick Event Listen outlets whose flows run when a clip has played to its end |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `started` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `block_size` | playback | `256` | Samples per block. The clip's own sample rate and channels are kept. |
-| `loop` | playback | `False` | Start again at the end of the clip instead of stopping. |
-| `keep_running` | playback | `False` | After the clip, send silent blocks until Stop instead of stopping. For a player wired to an Audio Mixer: the mixer sees one source that never ends, so a clip's end is no stall. |
-
-## Notes
 
 Plays an audio clip as blocks, paced at its sample rate, to every Audio Event listening.
 
@@ -51,3 +26,31 @@ Inputs:
 
 Outputs:
     started / stopped: Control flow after the matching input
+
+## Inlets
+
+- **Start** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Clip** · `AUDIO_CLIP` — Audio clip to play
+- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+- **On Finish** · `POOLED` — Tick Event Listen outlets whose flows run when a clip has played to its end
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Started** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Settings
+
+- **Block Size** (playback) · default `256` — Samples per block. The clip's own sample rate and channels are kept.
+- **Loop** (playback) · default `False` — Start again at the end of the clip instead of stopping.
+- **Keep Running** (playback) · default `False` — After the clip, send silent blocks until Stop instead of stopping. For a player wired to an Audio Mixer: the mixer sees one source that never ends, so a clip's end is no stall.
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `callbacks` (`haybale-core:type:POOLED`), `finish_callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
+- Settings: `playback.block_size`, `playback.loop`, `playback.keep_running`

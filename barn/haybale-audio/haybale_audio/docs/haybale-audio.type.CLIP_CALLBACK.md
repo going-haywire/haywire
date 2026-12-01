@@ -1,15 +1,6 @@
 # Clip Callback
 
-`haybale-audio:type:CLIP_CALLBACK` · kind: type
-
 Subscription for emitters that deliver whole audio clips
-
-## Details
-
-- **wire_type**: `haywire-core:wire:CallbackWire`
-- **color**: `#2f7fb0`
-
-## Notes
 
 Subscription value: the callback name a Clip Event registers under.
 
@@ -21,3 +12,8 @@ The emitter's payload for each clip:
 
 Attributes:
     name: Callback event name used for dispatch routing.
+
+## Reference
+
+- wire_type: `haywire-core:wire:CallbackWire`
+- color: `#2f7fb0`

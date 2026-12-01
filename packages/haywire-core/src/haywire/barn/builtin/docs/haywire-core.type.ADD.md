@@ -1,15 +1,6 @@
 # Add
 
-`haywire-core:type:ADD` · kind: type
-
 Grows a new port from whatever connects to it
-
-## Details
-
-- **default**: `{'value': None}`
-- **color**: `#666666`
-
-## Notes
 
 A pin that grows a new port when something connects to it.
 
@@ -60,3 +51,8 @@ A typed `ADD[T]` travels on `T`'s wire type.
 
 Holds no value and renders no widget. Cannot be a config port — a config
 never connects, so it could never resolve.
+
+## Reference
+
+- default: `{'value': None}`
+- color: `#666666`

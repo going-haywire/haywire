@@ -1,14 +1,10 @@
 # Status
 
-`haybale-graph-editor:panel:NodeStatusPanel` · kind: panel
+Displays the validation and lifecycle status of the selected node.
 
 Displays the validation and lifecycle status of the selected node.
 
-## Details
+## Reference
 
-- **surface**: `node`
-- **order**: `30`
-
-## Notes
-
-Displays the validation and lifecycle status of the selected node.
+- surface: `node`
+- order: `30`

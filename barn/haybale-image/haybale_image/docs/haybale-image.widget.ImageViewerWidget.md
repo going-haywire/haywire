@@ -1,14 +1,6 @@
 # ImageViewerWidget
 
-`haybale-image:widget:ImageViewerWidget` · kind: widget
-
 Shows an image, as a live stream or as a still picture
-
-## Details
-
-- **min_width**: `160`
-
-## Notes
 
 Shows the port's image.
 
@@ -35,3 +27,7 @@ self.add(IMAGE.as_inlet(
     widget=ImageViewerWidget.config(properties={"mode": "still"}),
 ))
 ```
+
+## Reference
+
+- min_width: `160`

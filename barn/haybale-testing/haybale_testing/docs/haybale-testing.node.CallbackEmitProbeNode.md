@@ -1,28 +1,31 @@
 # Callback Emit Probe
 
-`haybale-testing:node:CallbackEmitProbeNode` · kind: node
-
 Test version of EmitCallback — emits a callback to trigger event nodes
 
-## Ports
+Test-only control node that emits a named callback.
 
-| id | direction | type | description |
-|---|---|---|---|
-| `execute` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `sequential_mode` | inlet | `haywire-core:type:BOOL` | Sequential Mode - if multiple callbacks, emit in sequence |
-| `payload` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `edge_callback` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `custom_name` | config | `haywire-core:type:FOLD` | Hides or shows the ports inside it |
-| `custom_callback_name` | config | `haywire-core:type:STRING` | Text data |
-| `exec` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
+## Inlets
+
+- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
+- **Sequential** · `BOOL` — Sequential Mode - if multiple callbacks, emit in sequence
+- **Payload** · `FLOAT` — Decimal number
+- **Trigger** · `POOLED` — Multi-source aggregation
+
+## Config
+
+- **Custom Name** · `FOLD` — Hides or shows the ports inside it
+- **Callback Name** · `STRING` — Text data
+
+## Outlets
+
+- **Then** · `EXEC` — Signal for controlling execution flow between nodes
 
 ## Settings
 
-| name | bag | default | description |
-|---|---|---|---|
-| `size` | backlog | `16` | How many events wait while every pooled listener is busy. |
-| `full` | backlog | `'Drop oldest'` | Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event. |
+- **Backlog Size** (backlog) · default `16` — How many events wait while every pooled listener is busy.
+- **When Full** (backlog) · default `'Drop oldest'` — Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event.
 
-## Notes
+## Reference
 
-Test-only control node that emits a named callback.
+- Ports: `execute` (`haywire-core:type:EXEC`), `custom_name` (`haywire-core:type:FOLD`), `custom_callback_name` (`haywire-core:type:STRING`), `sequential_mode` (`haywire-core:type:BOOL`), `payload` (`haywire-core:type:FLOAT`), `edge_callback` (`haybale-core:type:POOLED`), `exec` (`haywire-core:type:EXEC`)
+- Settings: `backlog.size`, `backlog.full`

@@ -1,15 +1,6 @@
 # Reset Node Detail
 
-`haybale-graph-editor:panel:ResetNodeCardsMenuPanel` · kind: panel
-
 Make every node in the graph follow the graph's detail rank again.
-
-## Details
-
-- **surface**: `graph-more`
-- **order**: `10`
-
-## Notes
 
 Make every node in the graph follow the graph's detail rank again.
 
@@ -24,3 +15,8 @@ It lives behind the "…" rather than in the prime area because it is a
 correction, not a routine command: reached when the graph-level detail
 stops covering everything, which is rare and puzzling enough to be worth
 hunting for.
+
+## Reference
+
+- surface: `graph-more`
+- order: `10`

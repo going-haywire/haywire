@@ -1,14 +1,10 @@
 # Log Levels
 
-`haybale-studio:panel:DebugSettingsPanel` · kind: panel
+Logging, execution visibility, visual debugging and data inspection.
 
 Logging, execution visibility, visual debugging and data inspection.
 
-## Details
+## Reference
 
-- **surface**: `debug`
-- **order**: `10`
-
-## Notes
-
-Logging, execution visibility, visual debugging and data inspection.
+- surface: `debug`
+- order: `10`

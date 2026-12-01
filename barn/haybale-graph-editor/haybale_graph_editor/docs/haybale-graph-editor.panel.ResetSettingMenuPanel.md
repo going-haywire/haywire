@@ -1,15 +1,6 @@
 # Reset to default
 
-`haybale-graph-editor:panel:ResetSettingMenuPanel` · kind: panel
-
 Put the backing setting back to its declared default, from the pin.
-
-## Details
-
-- **surface**: `pin`
-- **order**: `0`
-
-## Notes
 
 Put the backing setting back to its declared default, from the pin.
 
@@ -21,3 +12,8 @@ Greyed rather than hidden on a clean or unpromoted pin — the convention
 every panel on this surface follows, and load-bearing here for the same
 reason ``DetachSettingMenuPanel`` documents: this surface needs at least
 one leaf or the popup is deleted entirely.
+
+## Reference
+
+- surface: `pin`
+- order: `0`

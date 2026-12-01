@@ -1,19 +1,6 @@
 # Path Exists?
 
-`haybale-core:node:PathExistsNode` · kind: node
-
 Continues on Exists or Missing, depending on whether a file or folder is there
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec` | inlet | `haywire-core:type:EXEC` | Checks the path |
-| `path` | inlet | `haywire-core:type:PATH` | File or folder to look for |
-| `exists` | outlet | `haywire-core:type:EXEC` | Runs when it is there |
-| `missing` | outlet | `haywire-core:type:EXEC` | Runs when it is not there |
-
-## Notes
 
 Continues on `Exists` or `Missing`, depending on whether a file or folder is there.
 
@@ -26,3 +13,17 @@ Resume a batch by skipping files whose result is already saved:
 ```
 For Each File → Path Exists? (Path = Output Path) → Missing → Save
 ```
+
+## Inlets
+
+- **Execute** · `EXEC` — Checks the path
+- **Path** · `PATH` — File or folder to look for
+
+## Outlets
+
+- **Exists** · `EXEC` — Runs when it is there
+- **Missing** · `EXEC` — Runs when it is not there
+
+## Reference
+
+- Ports: `exec` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:PATH`), `exists` (`haywire-core:type:EXEC`), `missing` (`haywire-core:type:EXEC`)

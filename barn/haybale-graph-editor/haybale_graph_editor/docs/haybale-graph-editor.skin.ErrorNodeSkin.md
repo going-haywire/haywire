@@ -1,10 +1,6 @@
 # Error
 
-`haybale-graph-editor:skin:ErrorNodeSkin` · kind: skin
-
 Error skin that provides error styling for nodes
-
-## Notes
 
 Error skin that provides error styling for nodes.
 

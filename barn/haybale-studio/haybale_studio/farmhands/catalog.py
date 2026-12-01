@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import inspect
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from haybale_studio._docstring import own_docstring
 from haybale_studio.farmhands._helpers import kind_registry_map, page, resolve_component_class
 from haywire.api.workbench import (
     AccessTier,
@@ -255,7 +255,7 @@ class StudioDescribeComponentTool(Farmhand):
             "canon_doc_uri": canon_uri(kind),
             "label": getattr(identity, "label", cls.__name__),
             "description": getattr(identity, "description", ""),
-            "docstring": inspect.getdoc(cls) or "",
+            "docstring": own_docstring(cls),
         }
         if kind == "node":
             from haywire.api.workbench import BaseGraph

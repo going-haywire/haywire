@@ -1,16 +1,6 @@
 # Properties
 
-`haybale-studio:editor:PropertiesEditor` · kind: editor
-
 Context-sensitive property panels for the active selection.
-
-## Details
-
-- **default_slot**: `context`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `10`
-
-## Notes
 
 Surface-driven properties editor.
 
@@ -29,3 +19,9 @@ whose panels the principal's access right reaches is not offered at all,
 neither as a tab nor as the default: a greyed tab would advertise what the
 principal may not have (ADR 0060). The active surface is never changed
 automatically after initial selection, unless it stops being offered.
+
+## Reference
+
+- default_slot: `context`
+- opens: `OpenBehavior.REQUIRED`
+- order: `10`

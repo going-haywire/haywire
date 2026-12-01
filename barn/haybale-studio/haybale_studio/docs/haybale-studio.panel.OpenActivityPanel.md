@@ -1,15 +1,6 @@
 # Agent activity
 
-`haybale-studio:panel:OpenActivityPanel` · kind: panel
-
 Opens the ActivityEditor.
-
-## Details
-
-- **surface**: `account`
-- **order**: `20`
-
-## Notes
 
 Opens the ActivityEditor.
 
@@ -22,3 +13,8 @@ one that names it, and core stays unaware the editor exists.
 
 VIEW access matches the editor's own: what the agents in this studio are
 doing is useful to every collaborator.
+
+## Reference
+
+- surface: `account`
+- order: `20`

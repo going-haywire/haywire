@@ -1,19 +1,6 @@
 # List models
 
-`haybale-models:farmhand:list` · kind: farmhand
-
 Catalog entries with per-variant status, indexed local files and download jobs.
-
-## Agent Instructions
-
-Lists the model catalog (every entry with each variant's size and status: local, HF cache, queued, downloading N %, failed, not downloaded), the files indexed in the models volume, and the download jobs. detail=true adds license, commercial and description to catalog rows.
-
-## Details
-
-- **input_schema**: `{'type': 'object', 'properties': {'detail': {'type': 'boolean', 'default': False}}, 'required': []}`
-- **annotations**: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`
-
-## Notes
 
 Lists the model catalog, the local model files and the download jobs.
 
@@ -26,3 +13,12 @@ commercially) and description to the catalog rows.
 
 A failed job with `assisted` true can be finished by the user: they get the file from one of its
 `page_urls` and hand it over with Download in browser in the Models editor.
+
+## Agent Instructions
+
+Lists the model catalog (every entry with each variant's size and status: local, HF cache, queued, downloading N %, failed, not downloaded), the files indexed in the models volume, and the download jobs. detail=true adds license, commercial and description to catalog rows.
+
+## Reference
+
+- input_schema: `{'type': 'object', 'properties': {'detail': {'type': 'boolean', 'default': False}}, 'required': []}`
+- annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

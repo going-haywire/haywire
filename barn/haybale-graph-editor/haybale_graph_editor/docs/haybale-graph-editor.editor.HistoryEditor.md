@@ -1,16 +1,6 @@
 # History
 
-`haybale-graph-editor:editor:HistoryEditor` · kind: editor
-
 The undo history of the active graph's file: every step, who recorded it, and where.
-
-## Details
-
-- **default_slot**: `context`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `70`
-
-## Notes
 
 Lists the undo history of the file the active graph belongs to, newest step on top.
 
@@ -22,3 +12,9 @@ waiting in the grouping window are tagged `pending`; a closing fence shows as
 a divider. Click a row to see its details; click a group to see its steps.
 
 The list is read-only: it does not undo or redo.
+
+## Reference
+
+- default_slot: `context`
+- opens: `OpenBehavior.REQUIRED`
+- order: `70`

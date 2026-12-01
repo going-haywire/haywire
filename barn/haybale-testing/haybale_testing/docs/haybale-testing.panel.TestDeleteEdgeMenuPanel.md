@@ -1,8 +1,6 @@
 # Delete Connection
 
-`haybale-testing:panel:TestDeleteEdgeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_edge`
-- **order**: `10`
+- surface: `test_edge`
+- order: `10`

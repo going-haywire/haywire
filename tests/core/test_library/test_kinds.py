@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from haywire.core.library.kinds import KIND_FOLDERS, canon_area, doc_filename, kind_registry_map
+from haywire.core.library.kinds import (
+    KIND_FOLDERS,
+    canon_area,
+    doc_filename,
+    kind_registry_map,
+    own_docstring,
+)
 
 EXPECTED = {
     "node",
@@ -33,3 +39,21 @@ def test_canon_area_handles_irregular_kinds():
 def test_doc_filename_replaces_all_colons():
     assert doc_filename("lib:node:resize_image") == "lib.node.resize_image.md"
     assert doc_filename("lib:widget:x") == "lib.widget.x.md"
+
+
+def test_own_docstring_never_inherits():
+    class Base:
+        """Base prose."""
+
+    class Documented(Base):
+        """Own prose.
+
+        More.
+        """
+
+    class Undocumented(Base):
+        pass
+
+    assert own_docstring(Documented) == "Own prose.\n\nMore."
+    assert own_docstring(Undocumented) == ""
+    assert own_docstring(Documented()) == ""  # a document component is an instance

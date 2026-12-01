@@ -1,17 +1,21 @@
 # Mixed Fold Probe
 
-`haybale-testing:node:MixedFoldProbeNode` · kind: node
-
 Tests that a fold spanning two directions raises
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `an_inlet` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `mixed` | config | `haywire-core:type:FOLD` | Hides or shows the ports inside it |
-| `out` | outlet | `haywire-core:type:STRING` | Text data |
-
-## Notes
-
 Test-only.
+
+## Inlets
+
+- **Float** · `FLOAT` — Decimal number
+
+## Config
+
+- **Mixed** · `FOLD` — Hides or shows the ports inside it
+
+## Outlets
+
+- **String** · `STRING` — Text data
+
+## Reference
+
+- Ports: `out` (`haywire-core:type:STRING`), `mixed` (`haywire-core:type:FOLD`), `an_inlet` (`haywire-core:type:FLOAT`)

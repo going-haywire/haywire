@@ -1,29 +1,6 @@
 # List Files
 
-`haybale-core:node:ListFilesNode` · kind: node
-
 Lists the files in a folder that match the pattern, each time it runs
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `execute` | inlet | `haywire-core:type:EXEC` | Lists the folder's files again |
-| `folder` | inlet | `haywire-core:type:FOLDER_PATH` | Folder to list |
-| `listing.pattern` | config | `haywire-core:type:STRING` | File names to match, such as \*.png<br><br>Separate patterns with ; as in \*.png;\*.jpg<br>\* any characters, <br>? one character, <br>[abc] one of a, b or c<br>Upper and lower case match alike; <br>empty matches every file |
-| `next` | outlet | `haywire-core:type:EXEC` | Runs after the files are listed |
-| `files` | outlet | `haybale-core:type:ARRAY` | The matching files, in name order |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `pattern` | listing | `'*'` | File names to match, such as \*.png<br><br>Separate patterns with ; as in \*.png;\*.jpg<br>\* any characters, <br>? one character, <br>[abc] one of a, b or c<br>Upper and lower case match alike; <br>empty matches every file |
-| `recursive` | listing | `False` | Also list the files of every subfolder |
-| `limit` | listing | `0` | Only the first files, in name order; 0 takes all |
-| `total` | listing | `0` | Number of files found |
-
-## Notes
 
 Lists the files in a folder that match the pattern, each time it runs.
 
@@ -51,3 +28,43 @@ List Files → Loop Array (Array = Files) → Load Image → Save Image
 
 A folder that cannot be listed (its volume is not defined, it does not exist,
 or it is a file) is reported as an error.
+
+## Inlets
+
+- **Execute** · `EXEC` — Lists the folder's files again
+- **Folder** · `FOLDER_PATH` — Folder to list
+
+## Config
+
+- **Pattern** · `STRING` — File names to match, such as *.png  
+    
+  Separate patterns with ; as in *.png;*.jpg  
+  * any characters,   
+  ? one character,   
+  [abc] one of a, b or c  
+  Upper and lower case match alike;   
+  empty matches every file
+
+## Outlets
+
+- **Next** · `EXEC` — Runs after the files are listed
+- **Files** · `ARRAY` — The matching files, in name order
+
+## Settings
+
+- **Pattern** (listing) · default `'*'` — File names to match, such as *.png  
+    
+  Separate patterns with ; as in *.png;*.jpg  
+  * any characters,   
+  ? one character,   
+  [abc] one of a, b or c  
+  Upper and lower case match alike;   
+  empty matches every file
+- **Subfolders** (listing) · default `False` — Also list the files of every subfolder
+- **Limit** (listing) · default `0` — Only the first files, in name order; 0 takes all
+- **Total** (listing) · default `0` — Number of files found
+
+## Reference
+
+- Ports: `execute` (`haywire-core:type:EXEC`), `folder` (`haywire-core:type:FOLDER_PATH`), `next` (`haywire-core:type:EXEC`), `files` (`haybale-core:type:ARRAY`), `listing.pattern` (`haywire-core:type:STRING`)
+- Settings: `listing.pattern`, `listing.recursive`, `listing.limit`, `listing.total`

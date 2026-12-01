@@ -1,16 +1,6 @@
 # Carrier
 
-`haywire-core:type:CARRIER` · kind: type
-
 Any value that can hold fields, such as an image or a bundle.
-
-## Details
-
-- **wire_type**: `haywire-core:wire:DataWire`
-- **default**: `{'value': {}}`
-- **color**: `#78909c`
-
-## Notes
 
 Any value that can hold named fields: an image, a depth map or a bundle.
 
@@ -27,3 +17,9 @@ class MESH(CARRIER):
     def empty_value(cls):
         return MeshValue()
 ```
+
+## Reference
+
+- wire_type: `haywire-core:wire:DataWire`
+- default: `{'value': {}}`
+- color: `#78909c`

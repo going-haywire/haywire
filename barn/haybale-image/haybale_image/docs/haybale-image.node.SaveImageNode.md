@@ -1,36 +1,6 @@
 # Save Image
 
-`haybale-image:node:SaveImageNode` · kind: node
-
 Writes an image to a file in a volume, in the format its extension names
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec` | inlet | `haywire-core:type:EXEC` | Saves the image |
-| `image` | inlet | `haybale-image:type:IMAGE` | Image to save |
-| `path` | inlet | `haywire-core:type:FILE_PATH` | File to write; its extension picks the format |
-| `if_exists` | config | `haywire-core:type:STRING` | When the file exists: overwrite, skip, or unique-suffix (adds a number) |
-| `depth` | config | `haywire-core:type:STRING` | Bits per channel: source keeps the image's own, or 8, 16, 32 |
-| `progress.main` | config | `haywire-core:type:PROGRESS` |  |
-| `next` | outlet | `haywire-core:type:EXEC` | Runs after saving |
-| `saved` | outlet | `haywire-core:type:FILE_PATH` | The file written, or the one skipped |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `compression` | png | `None` | Compression of saved PNG files, from 0 (fastest) to 9 (smallest); never loses detail |
-| `write_fields` | png | `False` | Store the image's fields in the file, for Load Image to restore. A field whose value cannot be stored is an error, and no file is written |
-| `quality` | jpeg | `None` | Quality of saved JPEG files, from 0 (smallest) to 100 (best) |
-| `quality` | webp | `None` | Quality of saved WebP files, from 0 (smallest) to 100 (best) |
-| `lossless` | webp | `None` | Save WebP files without losing detail; WebP quality is then ignored |
-| `compression` | tiff | `None` | Compression of saved TIFF files; none of them loses detail |
-| `quality` | avif | `None` | Quality of saved AVIF files, from 0 (smallest) to 100 (best) |
-| `main` | progress | `PROGRESS(active=False, fraction=None, label='')` |  |
-
-## Notes
 
 Writes `Image` to the file at `Path`, in the format its extension names.
 
@@ -68,3 +38,36 @@ machine are reported as errors.
 ```text
 For Each File → Load Image → … → Save Image (Path = Output Path)
 ```
+
+## Inlets
+
+- **Execute** · `EXEC` — Saves the image
+- **Image** · `IMAGE` — Image to save
+- **Path** · `FILE_PATH` — File to write; its extension picks the format
+
+## Config
+
+- **If Exists** · `STRING` — When the file exists: overwrite, skip, or unique-suffix (adds a number)
+- **Depth** · `STRING` — Bits per channel: source keeps the image's own, or 8, 16, 32
+- **Saving** · `PROGRESS`
+
+## Outlets
+
+- **Next** · `EXEC` — Runs after saving
+- **Saved** · `FILE_PATH` — The file written, or the one skipped
+
+## Settings
+
+- **PNG compression** (png) · default `None` — Compression of saved PNG files, from 0 (fastest) to 9 (smallest); never loses detail
+- **Write Fields** (png) · default `False` — Store the image's fields in the file, for Load Image to restore. A field whose value cannot be stored is an error, and no file is written
+- **JPEG quality** (jpeg) · default `None` — Quality of saved JPEG files, from 0 (smallest) to 100 (best)
+- **WebP quality** (webp) · default `None` — Quality of saved WebP files, from 0 (smallest) to 100 (best)
+- **WebP lossless** (webp) · default `None` — Save WebP files without losing detail; WebP quality is then ignored
+- **TIFF compression** (tiff) · default `None` — Compression of saved TIFF files; none of them loses detail
+- **AVIF quality** (avif) · default `None` — Quality of saved AVIF files, from 0 (smallest) to 100 (best)
+- **Saving** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+
+## Reference
+
+- Ports: `exec` (`haywire-core:type:EXEC`), `image` (`haybale-image:type:IMAGE`), `path` (`haywire-core:type:FILE_PATH`), `if_exists` (`haywire-core:type:STRING`), `depth` (`haywire-core:type:STRING`), `next` (`haywire-core:type:EXEC`), `saved` (`haywire-core:type:FILE_PATH`), `progress.main` (`haywire-core:type:PROGRESS`)
+- Settings: `png.compression`, `png.write_fields`, `jpeg.quality`, `webp.quality`, `webp.lossless`, `tiff.compression`, `avif.quality`, `progress.main`

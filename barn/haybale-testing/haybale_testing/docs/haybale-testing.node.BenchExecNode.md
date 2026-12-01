@@ -1,16 +1,17 @@
 # Bench Exec
 
-`haybale-testing:node:BenchExecNode` · kind: node
-
 FROZEN: minimal EXEC in→out conduit for measuring control-edge payload forwarding.
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec_in` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `exec_out` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Notes
-
 Single EXEC inlet/outlet pass-through. Worker only advances.
+
+## Inlets
+
+- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Outlets
+
+- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Reference
+
+- Ports: `exec_in` (`haywire-core:type:EXEC`), `exec_out` (`haywire-core:type:EXEC`)

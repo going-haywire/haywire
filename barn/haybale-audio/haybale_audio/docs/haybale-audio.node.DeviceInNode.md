@@ -1,30 +1,6 @@
 # Device In
 
-`haybale-audio:node:DeviceInNode` · kind: node
-
 Records a sound device's input as audio blocks
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to an Audio Event node. |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `started` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `device` | recording | `'System default'` | Input device to record from: System default, or a device added in Audio devices, with the channels it delivers and its sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running. |
-| `channels` | recording | `'All device channels'` | Channels to record. A number records that many from the first: 2 is channels 1 and 2. Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the device's records all of them; channels it doesn't have are an error. |
-| `sample_rate` | recording | `'Device default'` | Samples per second. The device's own rate needs no conversion; another is converted from it. On Linux every device runs at PipeWire's rate. |
-| `block_size` | recording | `256` | Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms. |
-
-## Notes
 
 Records from an input device and delivers its blocks to every Audio Event listening.
 
@@ -71,3 +47,30 @@ Inputs:
 
 Outputs:
     started / stopped: Control flow after the matching input
+
+## Inlets
+
+- **Start** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Started** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Settings
+
+- **Device** (recording) · default `'System default'` — Input device to record from: System default, or a device added in Audio devices, with the channels it delivers and its sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running.
+- **Channels** (recording) · default `'All device channels'` — Channels to record. A number records that many from the first: 2 is channels 1 and 2. Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the device's records all of them; channels it doesn't have are an error.
+- **Sample Rate** (recording) · default `'Device default'` — Samples per second. The device's own rate needs no conversion; another is converted from it. On Linux every device runs at PipeWire's rate.
+- **Block Size** (recording) · default `256` — Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms.
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
+- Settings: `recording.device`, `recording.channels`, `recording.sample_rate`, `recording.block_size`

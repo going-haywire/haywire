@@ -1,14 +1,10 @@
 # Load into Haystack
 
-`haybale-haystack:panel:OpenInHaystackMenuPanel` · kind: panel
+Load a .haywire graph file into the Haystack (does not open an editor tab).
 
 Load a .haywire graph file into the Haystack (does not open an editor tab).
 
-## Details
+## Reference
 
-- **surface**: `file`
-- **order**: `10`
-
-## Notes
-
-Load a .haywire graph file into the Haystack (does not open an editor tab).
+- surface: `file`
+- order: `10`

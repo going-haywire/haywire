@@ -1,42 +1,43 @@
 # Edge Link Probe
 
-`haybale-testing:node:EdgeLinkProbeNode` · kind: node
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `callback_inlet` | inlet | `haywire-core:type:CALLBACK` | Signal for callback execution between nodes |
-| `execute_inlet` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `bool_inlet` | inlet | `haybale-testing:type:TEST_BOOL` | True or False |
-| `int_inlet` | inlet | `haybale-testing:type:TEST_INT` | Whole number |
-| `float_inlet` | inlet | `haybale-testing:type:TEST_FLOAT` | Decimal number |
-| `string_inlet` | inlet | `haybale-testing:type:TEST_STRING` | Text data |
-| `temperature_inlet` | inlet | `haybale-testing:type:TEST_TEMPERATURE` | Temperature in Celsius |
-| `pooled_bool_inlet` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `pooled_int_inlet` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `pooled_float_inlet` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `pooled_temperature_inlet` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `pooled_string_inlet` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `pooled_array_string_inlet` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `callback_outlet` | outlet | `haywire-core:type:CALLBACK` | Signal for callback execution between nodes |
-| `execute_out` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `bool_outlet` | outlet | `haybale-testing:type:TEST_BOOL` | True or False |
-| `int_outlet` | outlet | `haybale-testing:type:TEST_INT` | Whole number |
-| `float_outlet` | outlet | `haybale-testing:type:TEST_FLOAT` | Decimal number |
-| `temperature_outlet` | outlet | `haybale-testing:type:TEST_TEMPERATURE` | Temperature in Celsius |
-| `string_outlet` | outlet | `haybale-testing:type:TEST_STRING` | Text data |
-| `array_bool_outlet` | outlet | `haybale-core:type:ARRAY` | Homogeneous typed array |
-| `array_int_outlet` | outlet | `haybale-core:type:ARRAY` | Homogeneous typed array |
-| `array_float_outlet` | outlet | `haybale-core:type:ARRAY` | Homogeneous typed array |
-| `array_temperature_outlet` | outlet | `haybale-core:type:ARRAY` | Homogeneous typed array |
-| `array_string_outlet` | outlet | `haybale-core:type:ARRAY` | Homogeneous typed array |
-
-## Notes
-
 Node specifically to test connection behaviors in the UI.
 
 It has a wide variety of inlet and outlet types
 to test all the different connection rules.
 It does not perform any actual logic in its worker,
 it just serves as a testbed for connections.
+
+## Inlets
+
+- **Callback Signal** · `CALLBACK` — Signal for callback execution between nodes
+- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+- **Boolean Inlet** · `TEST_BOOL` — True or False
+- **Int Inlet** · `TEST_INT` — Whole number
+- **Float Inlet** · `TEST_FLOAT` — Decimal number
+- **String Input** · `TEST_STRING` — Text data
+- **Temperature Inlet** · `TEST_TEMPERATURE` — Temperature in Celsius
+- **Pooled BOOL Inlet** · `POOLED` — Multi-source aggregation
+- **Pooled INT Inlet** · `POOLED` — Multi-source aggregation
+- **Pooled FLOAT Inlet** · `POOLED` — Multi-source aggregation
+- **Pooled Temperature Inlet** · `POOLED` — Multi-source aggregation
+- **Pooled STRING Inlet** · `POOLED` — Multi-source aggregation
+- **Pooled ARRAY[STRING] Inlet** · `POOLED` — Multi-source aggregation
+
+## Outlets
+
+- **Callback Signal** · `CALLBACK` — Signal for callback execution between nodes
+- **Execution Signal** · `EXEC` — Signal for controlling execution flow between nodes
+- **Boolean Output** · `TEST_BOOL` — True or False
+- **Integer Output** · `TEST_INT` — Whole number
+- **Float Output** · `TEST_FLOAT` — Decimal number
+- **Temperature Output** · `TEST_TEMPERATURE` — Temperature in Celsius
+- **Text Output** · `TEST_STRING` — Text data
+- **ARRAY[TEST_BOOL]** · `ARRAY` — Homogeneous typed array
+- **ARRAY[TEST_INT]** · `ARRAY` — Homogeneous typed array
+- **ARRAY[TEST_FLOAT]** · `ARRAY` — Homogeneous typed array
+- **ARRAY[TEST_TEMPERATURE]** · `ARRAY` — Homogeneous typed array
+- **ARRAY[TEST_STRING]** · `ARRAY` — Homogeneous typed array
+
+## Reference
+
+- Ports: `callback_inlet` (`haywire-core:type:CALLBACK`), `execute_inlet` (`haywire-core:type:EXEC`), `bool_inlet` (`haybale-testing:type:TEST_BOOL`), `int_inlet` (`haybale-testing:type:TEST_INT`), `float_inlet` (`haybale-testing:type:TEST_FLOAT`), `string_inlet` (`haybale-testing:type:TEST_STRING`), `temperature_inlet` (`haybale-testing:type:TEST_TEMPERATURE`), `pooled_bool_inlet` (`haybale-core:type:POOLED`), `pooled_int_inlet` (`haybale-core:type:POOLED`), `pooled_float_inlet` (`haybale-core:type:POOLED`), `pooled_temperature_inlet` (`haybale-core:type:POOLED`), `pooled_string_inlet` (`haybale-core:type:POOLED`), `pooled_array_string_inlet` (`haybale-core:type:POOLED`), `callback_outlet` (`haywire-core:type:CALLBACK`), `execute_out` (`haywire-core:type:EXEC`), `bool_outlet` (`haybale-testing:type:TEST_BOOL`), `int_outlet` (`haybale-testing:type:TEST_INT`), `float_outlet` (`haybale-testing:type:TEST_FLOAT`), `temperature_outlet` (`haybale-testing:type:TEST_TEMPERATURE`), `string_outlet` (`haybale-testing:type:TEST_STRING`), `array_bool_outlet` (`haybale-core:type:ARRAY`), `array_int_outlet` (`haybale-core:type:ARRAY`), `array_float_outlet` (`haybale-core:type:ARRAY`), `array_temperature_outlet` (`haybale-core:type:ARRAY`), `array_string_outlet` (`haybale-core:type:ARRAY`)

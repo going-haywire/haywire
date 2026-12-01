@@ -1,16 +1,6 @@
 # Volumes
 
-`haybale-studio:editor:VolumesEditor` · kind: editor
-
 Where each volume lives on this machine
-
-## Details
-
-- **default_slot**: `action`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `100`
-
-## Notes
 
 One row per volume: its label, and below it where it lives on this machine.
 
@@ -21,3 +11,9 @@ location its library suggests instead. The project volume is always the open
 project's folder and cannot be changed. The header's add button adds a volume.
 A location that does not exist on this machine (unplugged drive, folder not
 created yet) is marked *missing*; it is still a valid location.
+
+## Reference
+
+- default_slot: `action`
+- opens: `OpenBehavior.REQUIRED`
+- order: `100`

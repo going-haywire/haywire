@@ -1,10 +1,6 @@
 # Widget Node
 
-`haybale-core:skin:WidgetNodeSkin` · kind: skin
-
 The control alone, with the node label on its left — for widget nodes on a stage
-
-## Notes
 
 Draws a widget node as its control, with the node label on the left and no frame.
 

@@ -1,24 +1,6 @@
 # Load Image
 
-`haybale-image:node:LoadImageNode` · kind: node
-
 Reads an image file from a volume
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `path` | inlet | `haywire-core:type:FILE_PATH` | Image file to read |
-| `progress.main` | config | `haywire-core:type:PROGRESS` |  |
-| `image` | outlet | `haybale-image:type:IMAGE` | The decoded image |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `main` | progress | `PROGRESS(active=False, fraction=None, label='')` |  |
-
-## Notes
 
 Reads an image file from a volume into an `Image`.
 
@@ -38,3 +20,24 @@ image, and when `Path` leads to a volume that is not defined on this machine.
 ```
 For Each File → Load Image → Image Info
 ```
+
+## Inlets
+
+- **Path** · `FILE_PATH` — Image file to read
+
+## Config
+
+- **Loading** · `PROGRESS`
+
+## Outlets
+
+- **Image** · `IMAGE` — The decoded image
+
+## Settings
+
+- **Loading** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+
+## Reference
+
+- Ports: `path` (`haywire-core:type:FILE_PATH`), `image` (`haybale-image:type:IMAGE`), `progress.main` (`haywire-core:type:PROGRESS`)
+- Settings: `progress.main`

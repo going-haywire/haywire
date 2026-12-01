@@ -1,13 +1,6 @@
 # ToggleWidget
 
-`haywire-core:widget:ToggleWidget` · kind: widget
-
 toggle widget
-
-## Details
-
-
-## Notes
 
 Toggle switch widget for boolean ports.
 

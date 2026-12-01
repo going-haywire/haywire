@@ -1,10 +1,6 @@
 # Reroute
 
-`haywire-core:node:RerouteNode` · kind: node
-
 Pass-through node for bending wires. Supports DATA, CONTROL and CALLBACK edges.
-
-## Notes
 
 Forwards its single inlet value to its single outlet.
 

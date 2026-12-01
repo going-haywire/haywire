@@ -1,27 +1,6 @@
 # Resample
 
-`haybale-audio:node:ResampleNode` · kind: node
-
 Converts audio blocks to another sample rate and delivers them to Audio Event nodes
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `write` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `audio` | inlet | `haybale-audio:type:AUDIO` | Block to convert |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to an Audio Event node. |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `target_rate` | resample | `48000` | Samples per second of the delivered blocks. |
-| `quality` | resample | `'Fast'` | Fast costs about 0.25% of real time for stereo and is clean for speech and music. |
-
-## Notes
 
 Converts each block that reaches `Write` to `Sample Rate`.
 
@@ -57,3 +36,27 @@ Inputs:
 
 Outputs:
     next: Control flow after the block is taken in
+
+## Inlets
+
+- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Audio** · `AUDIO` — Block to convert
+- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+
+## Settings
+
+- **Sample Rate** (resample) · default `48000` — Samples per second of the delivered blocks.
+- **Quality** (resample) · default `'Fast'` — Fast costs about 0.25% of real time for stereo and is clean for speech and music.
+
+## Reference
+
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
+- Settings: `resample.target_rate`, `resample.quality`

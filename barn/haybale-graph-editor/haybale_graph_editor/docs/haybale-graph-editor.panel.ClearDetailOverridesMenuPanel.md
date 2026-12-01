@@ -1,15 +1,6 @@
 # Reset Detail
 
-`haybale-graph-editor:panel:ClearDetailOverridesMenuPanel` · kind: panel
-
 Drop each selected node's own detail rank, so it follows the graph's again.
-
-## Details
-
-- **surface**: `selection-detail`
-- **order**: `20`
-
-## Notes
 
 Drop each selected node's own detail rank.
 
@@ -25,3 +16,8 @@ reassert over anything the user has touched.
 Collapse is NOT reset here: it is no longer inherited from the graph, so
 there is nothing for a node's own collapse state to fall back to — see
 ``SelectionDetailMenu``.
+
+## Reference
+
+- surface: `selection-detail`
+- order: `20`

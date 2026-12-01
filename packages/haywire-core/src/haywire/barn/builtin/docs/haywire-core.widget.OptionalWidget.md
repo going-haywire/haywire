@@ -1,13 +1,6 @@
 # OptionalWidget
 
-`haywire-core:widget:OptionalWidget` · kind: widget
-
 Optional value — the wrapped type's widget, plus an absence state
-
-## Details
-
-
-## Notes
 
 Renders an ``OPTIONAL[T]`` field in whichever of its two states it is in.
 

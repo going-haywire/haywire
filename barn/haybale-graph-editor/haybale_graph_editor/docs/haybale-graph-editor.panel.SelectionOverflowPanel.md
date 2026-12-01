@@ -1,16 +1,6 @@
 # More
 
-`haybale-graph-editor:panel:SelectionOverflowPanel` · kind: panel
-
 The ⋯ — a panel that hosts the selection right-click menu.
-
-## Details
-
-- **surface**: `toolbar`
-- **hosts**: `['selection']`
-- **order**: `900`
-
-## Notes
 
 The ⋯ — a panel that hosts the selection right-click menu.
 
@@ -21,3 +11,9 @@ yields, not a duplicated curated set, and nothing moved off the menu.
 
 It pipes — the default. ``SelectionToolbarProvider`` satisfies
 ``SelectionActions``, so the host it received travels one hop further.
+
+## Reference
+
+- surface: `toolbar`
+- hosts: `['selection']`
+- order: `900`

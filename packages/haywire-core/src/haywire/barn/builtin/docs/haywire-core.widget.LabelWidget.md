@@ -1,14 +1,6 @@
 # LabelWidget
 
-`haywire-core:widget:LabelWidget` · kind: widget
-
 Label for display only
-
-## Details
-
-- **min_width**: `120`
-
-## Notes
 
 Read-only label widget that displays the port value as text.
 
@@ -33,3 +25,7 @@ LabelWidget.config()                                  # one line, cut with an el
 LabelWidget.config(properties={"wrap": True})         # wraps, up to 80 px tall
 LabelWidget.config(properties={"wrap": True}, max_height=160)
 ```
+
+## Reference
+
+- min_width: `120`

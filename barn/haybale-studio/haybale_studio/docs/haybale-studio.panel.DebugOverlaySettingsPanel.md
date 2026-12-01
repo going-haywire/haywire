@@ -1,14 +1,10 @@
 # Debug Overlay
 
-`haybale-studio:panel:DebugOverlaySettingsPanel` · kind: panel
+Performance/debug HUD visibility and position.
 
 Performance/debug HUD visibility and position.
 
-## Details
+## Reference
 
-- **surface**: `debug`
-- **order**: `20`
-
-## Notes
-
-Performance/debug HUD visibility and position.
+- surface: `debug`
+- order: `20`

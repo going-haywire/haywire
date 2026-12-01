@@ -1,17 +1,6 @@
 # Temperature
 
-`haybale-example:type:TEMPERATURE` · kind: type
-
 Temperature data types
-
-## Details
-
-- **wire_type**: `haywire-core:wire:DataWire`
-- **default**: `{'value': 0.0}`
-- **widget_key**: `haybale-example:widget:TemperatureWidget`
-- **color**: `#50b0ff`
-
-## Notes
 
 Temperature measurement type.
 
@@ -30,3 +19,10 @@ Usage:
 
 Note: This class inherits the 'value: float' field from FLOAT.
 No need to redefine it - the decorator auto-extracts cls=float from FLOAT.
+
+## Reference
+
+- wire_type: `haywire-core:wire:DataWire`
+- default: `{'value': 0.0}`
+- widget_key: `haybale-example:widget:TemperatureWidget`
+- color: `#50b0ff`

@@ -1,10 +1,6 @@
 # Split
 
-`haybale-graph-editor:skin:SplitNodeSkin` · kind: skin
-
 Configs across the top, inlets and outlets in columns side by side
-
-## Notes
 
 Two-band skin: configs span the card, inlets and outlets split beneath.
 

@@ -1,17 +1,5 @@
 # Add Port Probe
 
-`haybale-testing:node:AddPortProbeNode` · kind: node
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `add_in_0` | inlet | `haywire-core:type:ADD` | Grows a new port from whatever connects to it |
-| `str_in_0` | inlet | `haywire-core:type:ADD` | Grows a new port from whatever connects to it |
-| `add_out_0` | outlet | `haywire-core:type:ADD` | Grows a new port from whatever connects to it |
-
-## Notes
-
 Node whose ADD pins grow real ports when something connects to them.
 
 Starts with one undecided inlet, `add_in_0`, one undecided outlet,
@@ -32,3 +20,16 @@ note goes with its pin: removing `Str 0` from the pin menu removes `Note 0`
 and its fold too, and undo brings all three back. The node keeps the resolved
 `Str` pins in order in its store and updates that list when one is removed or
 restored.
+
+## Inlets
+
+- **In 0** · `ADD` — Grows a new port from whatever connects to it
+- **Str 0** · `ADD` — Grows a new port from whatever connects to it
+
+## Outlets
+
+- **Out 0** · `ADD` — Grows a new port from whatever connects to it
+
+## Reference
+
+- Ports: `add_in_0` (`haywire-core:type:ADD`), `add_out_0` (`haywire-core:type:ADD`), `str_in_0` (`haywire-core:type:ADD`)

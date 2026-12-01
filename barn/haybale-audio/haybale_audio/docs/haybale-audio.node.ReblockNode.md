@@ -1,26 +1,6 @@
 # Reblock
 
-`haybale-audio:node:ReblockNode` · kind: node
-
 Re-cuts audio blocks to a fixed size and delivers them to Audio Event nodes
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `write` | inlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-| `audio` | inlet | `haybale-audio:type:AUDIO` | Block to add |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to an Audio Event node. |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `next` | outlet | `haybale-audio:type:AUDIO_EXEC` | Signal for sequencing the nodes of an audio flow |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `block_size` | reblock | `256` | Samples per delivered block. |
-
-## Notes
 
 Re-cuts the blocks that reach `Write` into blocks of exactly `Block Size` samples.
 
@@ -54,3 +34,26 @@ Inputs:
 
 Outputs:
     next: Control flow after the block is taken in
+
+## Inlets
+
+- **Write** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+- **Audio** · `AUDIO` — Block to add
+- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Next** · `AUDIO_EXEC` — Signal for sequencing the nodes of an audio flow
+
+## Settings
+
+- **Block Size** (reblock) · default `256` — Samples per delivered block.
+
+## Reference
+
+- Ports: `write` (`haybale-audio:type:AUDIO_EXEC`), `audio` (`haybale-audio:type:AUDIO`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `next` (`haybale-audio:type:AUDIO_EXEC`)
+- Settings: `reblock.block_size`

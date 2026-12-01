@@ -1,28 +1,6 @@
 # Tick Emit
 
-`haybale-core:node:TickEmitNode` · kind: node
-
 Emits tick callbacks at a configurable framerate
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `target_fps` | inlet | `haywire-core:type:FLOAT` | Targeted Frames per second - needs a start signal to be applied |
-| `callback_names` | inlet | `haybale-core:type:POOLED` | Multi-source aggregation |
-| `started` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `size` | backlog | `16` | How many events wait while every pooled listener is busy. |
-| `full` | backlog | `'Drop oldest'` | Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event. |
-
-## Notes
 
 Emits tick callbacks at a configurable framerate from an internal thread.
 
@@ -41,3 +19,25 @@ Outputs:
 
 Tick Events set to Pooled share the ticks: the next free one runs each tick, and
 Backlog Size ticks wait while all are busy (When Full decides the rest).
+
+## Inlets
+
+- **Start** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Target FPS** · `FLOAT` — Targeted Frames per second - needs a start signal to be applied
+- **Trigger** · `POOLED` — Multi-source aggregation
+
+## Outlets
+
+- **Started** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Settings
+
+- **Backlog Size** (backlog) · default `16` — How many events wait while every pooled listener is busy.
+- **When Full** (backlog) · default `'Drop oldest'` — Drop oldest makes room by losing the oldest waiting event. Wait holds the emitter up to 5 s for room, then loses the new event.
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `target_fps` (`haywire-core:type:FLOAT`), `callback_names` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
+- Settings: `backlog.size`, `backlog.full`

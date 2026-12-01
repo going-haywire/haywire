@@ -1,13 +1,6 @@
 # ProgressWidget
 
-`haywire-core:widget:ProgressWidget` · kind: widget
-
 Progress bar
-
-## Details
-
-
-## Notes
 
 Shows how far a node is with its work.
 

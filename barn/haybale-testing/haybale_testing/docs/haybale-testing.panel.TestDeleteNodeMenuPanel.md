@@ -1,8 +1,6 @@
 # Delete Node
 
-`haybale-testing:panel:TestDeleteNodeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_node`
-- **order**: `10`
+- surface: `test_node`
+- order: `10`

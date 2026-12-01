@@ -1,16 +1,6 @@
 # Library Detail
 
-`haybale-marketplace:editor:LibraryOverviewEditor` · kind: editor
-
 Detailed information for the selected library.
-
-## Details
-
-- **default_slot**: `edit`
-- **opens**: `OpenBehavior.ON_CONTEXT`
-- **order**: `100`
-
-## Notes
 
 Full center-panel port of LibraryManagerPage.
 
@@ -20,3 +10,9 @@ Displays:
   Adapters, Renderers) for installed libraries, or async overview for marketplace-only.
 
 Rebuilds on LIBRARY_STATE_CHANGED.
+
+## Reference
+
+- default_slot: `edit`
+- opens: `OpenBehavior.ON_CONTEXT`
+- order: `100`

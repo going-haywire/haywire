@@ -1,15 +1,11 @@
 # FloatToStringAdapter
 
-`haybale-testing:adapter:FloatToStringAdapter` · kind: adapter
+Convert float to string
 
 Convert float to string
 
-## Details
+## Reference
 
-- **converts_from**: `haybale-testing:type:TEST_FLOAT`
-- **converts_to**: `haybale-testing:type:TEST_STRING`
-- **priority**: `0`
-
-## Notes
-
-Convert float to string
+- converts_from: `haybale-testing:type:TEST_FLOAT`
+- converts_to: `haybale-testing:type:TEST_STRING`
+- priority: `0`

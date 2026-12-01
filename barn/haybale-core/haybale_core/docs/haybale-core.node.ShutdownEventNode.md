@@ -1,17 +1,6 @@
 # Shutdown Event
 
-`haybale-core:node:ShutdownEventNode` · kind: node
-
 Triggered when execution is shutting down
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `timestamp` | outlet | `haywire-core:type:FLOAT` | Decimal number |
-
-## Notes
 
 Triggered when execution is shutting down.
 
@@ -50,3 +39,12 @@ Examples:
             save.node_id, 'done',
             print_msg.node_id, 'exec'
         )
+
+## Outlets
+
+- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
+- **Shutdown Time** · `FLOAT` — Decimal number
+
+## Reference
+
+- Ports: `exec` (`haywire-core:type:EXEC`), `timestamp` (`haywire-core:type:FLOAT`)

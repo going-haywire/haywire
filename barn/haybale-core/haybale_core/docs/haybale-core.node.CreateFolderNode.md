@@ -1,19 +1,6 @@
 # Create Folder
 
-`haybale-core:node:CreateFolderNode` · kind: node
-
 Creates a folder inside a volume, including any folders above it
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec` | inlet | `haywire-core:type:EXEC` | Creates the folder |
-| `path` | inlet | `haywire-core:type:FOLDER_PATH` | Folder to create |
-| `next` | outlet | `haywire-core:type:EXEC` | Runs once the folder exists |
-| `folder` | outlet | `haywire-core:type:FOLDER_PATH` | The folder, now created |
-
-## Notes
 
 Creates a folder inside a volume, including any folders above it.
 
@@ -29,3 +16,17 @@ Save Image does not create folders; create the output folder first:
 ```
 Output Path.Parent → Create Folder → Save Image
 ```
+
+## Inlets
+
+- **Execute** · `EXEC` — Creates the folder
+- **Path** · `FOLDER_PATH` — Folder to create
+
+## Outlets
+
+- **Next** · `EXEC` — Runs once the folder exists
+- **Folder** · `FOLDER_PATH` — The folder, now created
+
+## Reference
+
+- Ports: `exec` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FOLDER_PATH`), `next` (`haywire-core:type:EXEC`), `folder` (`haywire-core:type:FOLDER_PATH`)

@@ -1,28 +1,6 @@
 # Audio Clock
 
-`haybale-audio:node:AudioClockNode` · kind: node
-
 Emits a silent audio block at a steady rate
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to an Audio Event node. |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `started` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `sample_rate` | clock | `48000` | Samples per second of the blocks. |
-| `block_size` | clock | `256` | Samples per block. 256 at 48 kHz is a block every 5.3 ms. |
-
-## Notes
 
 Emits one silent single-channel block per period to every Audio Event listening.
 
@@ -51,3 +29,28 @@ Inputs:
 
 Outputs:
     started / stopped: Control flow after the matching input
+
+## Inlets
+
+- **Start** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Started** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Settings
+
+- **Sample Rate** (clock) · default `48000` — Samples per second of the blocks.
+- **Block Size** (clock) · default `256` — Samples per block. 256 at 48 kHz is a block every 5.3 ms.
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
+- Settings: `clock.sample_rate`, `clock.block_size`

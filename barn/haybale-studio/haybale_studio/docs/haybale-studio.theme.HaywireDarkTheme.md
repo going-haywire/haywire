@@ -1,13 +1,9 @@
 # Haywire Dark
 
-`haybale-studio:theme:HaywireDarkTheme` · kind: theme
+Default dark workbench theme.
 
 Default dark workbench theme.
 
-## Details
+## Reference
 
-- **theme_type**: `workbench`
-
-## Notes
-
-Default dark workbench theme.
+- theme_type: `workbench`

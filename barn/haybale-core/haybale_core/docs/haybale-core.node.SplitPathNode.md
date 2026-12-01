@@ -1,28 +1,6 @@
 # Split Path
 
-`haybale-core:node:SplitPathNode` · kind: node
-
 Splits a path into its volume, base, subfolder, stem and extension
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `path` | inlet | `haywire-core:type:PATH` | Path to split |
-| `volume` | outlet | `haywire-core:type:FOLDER_PATH` | The volume's root folder: <volume> |
-| `base` | outlet | `haywire-core:type:FOLDER_PATH` | The folder the path was listed from: <volume>/<base> |
-| `parent` | outlet | `haywire-core:type:FOLDER_PATH` | The folder the file is in: <volume>/<base>/<sub> |
-| `base_folder` | outlet | `haywire-core:type:STRING` | <base>, inside the volume |
-| `subfolder` | outlet | `haywire-core:type:STRING` | <sub>, inside the base |
-| `folder` | outlet | `haywire-core:type:STRING` | <base>/<sub>, inside the volume |
-| `stem` | outlet | `haywire-core:type:STRING` | <stem>, the file name without extension |
-| `extension` | outlet | `haywire-core:type:STRING` | <ext>, with the dot |
-| `name` | outlet | `haywire-core:type:STRING` | <stem><ext>, the file name |
-| `base_on_disk` | outlet | `haywire-core:type:STRING` | Where <volume>/<base> is on this machine |
-| `parent_on_disk` | outlet | `haywire-core:type:STRING` | Where <volume>/<base>/<sub> is on this machine |
-| `path_on_disk` | outlet | `haywire-core:type:STRING` | Where the file is on this machine |
-
-## Notes
 
 Splits a path into its volume, base, subfolder, stem and extension.
 
@@ -66,3 +44,17 @@ Split Path.Subfolder → Output Path.Subfolder
 Split Path.Stem      → Output Path.Stem        Suffix = "_x4"
 Split Path.Extension → Output Path.Extension
 ```
+
+## Inlets
+
+- **Path** · `PATH` — Path to split
+
+## Outlets
+
+- **Folder** · `STRING` — <base>/<sub>, inside the volume
+- **Stem** · `STRING` — <stem>, the file name without extension
+- **Extension** · `STRING` — <ext>, with the dot
+
+## Reference
+
+- Ports: `path` (`haywire-core:type:PATH`), `folder` (`haywire-core:type:STRING`), `stem` (`haywire-core:type:STRING`), `extension` (`haywire-core:type:STRING`)

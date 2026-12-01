@@ -1,24 +1,6 @@
 # For Loop
 
-`haybale-core:node:ForLoopNode` · kind: node
-
 Iterate with start, end, and step control
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `execute` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `start` | inlet | `haywire-core:type:INT` | Whole number |
-| `end` | inlet | `haywire-core:type:INT` | Whole number |
-| `step` | inlet | `haywire-core:type:INT` | Whole number |
-| `break_loop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `loop_body` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `index` | outlet | `haywire-core:type:INT` | Whole number |
-| `completed` | outlet | `haywire-core:type:EXEC` | Signal the loop completed |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Signal if the loop was interruted and was never completed |
-
-## Notes
 
 Standard for-loop iteration node.
 
@@ -36,3 +18,22 @@ Outputs:
     index: Current iteration index
     completed: Execute when the loop has run through
     stopped: Execute when Break ended the loop
+
+## Inlets
+
+- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
+- **Start** · `INT` — Whole number
+- **End** · `INT` — Whole number
+- **Step** · `INT` — Whole number
+- **Break** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Outlets
+
+- **Loop Body** · `EXEC` — Signal for controlling execution flow between nodes
+- **Index** · `INT` — Whole number
+- **Completed** · `EXEC` — Signal the loop completed
+- **Stopped** · `EXEC` — Signal if the loop was interruted and was never completed
+
+## Reference
+
+- Ports: `execute` (`haywire-core:type:EXEC`), `start` (`haywire-core:type:INT`), `end` (`haywire-core:type:INT`), `step` (`haywire-core:type:INT`), `break_loop` (`haywire-core:type:EXEC`), `loop_body` (`haywire-core:type:EXEC`), `index` (`haywire-core:type:INT`), `completed` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)

@@ -3,18 +3,24 @@ from __future__ import annotations
 import re
 
 from haywire.core.library.kinds import doc_filename  # noqa: F401  (re-exported for generate.py)
+from haywire.core.node.inspector import PortInfo, SettingInfo
 from haywire_studio.packaging.docs.model import ComponentRecord, LibraryDoc
 
-# Port presentation order in a node's deep doc: inputs first, then swinglets,
-# then editable configs, then outputs. Stable sort preserves declaration order within a group.
-_DIRECTION_ORDER = {"inlet": 0, "swinglet": 1, "config": 2, "outlet": 3}
+#: A node page's port sections, in page order. Within a section ports keep their declaration order.
+_PORT_SECTIONS = (
+    ("inlet", "Inlets"),
+    ("swinglet", "Swinglets"),
+    ("config", "Config"),
+    ("outlet", "Outlets"),
+)
 
-#: Kinds documented by their interface, with ports and settings tables.
+#: Kinds documented by their interface, with port and settings sections.
 _PORT_BEARING_KINDS = ("node", "macro")
 
 _KIND_ORDER = [
     "node",
     "macro",
+    "catalog",
     "type",
     "adapter",
     "widget",
@@ -88,46 +94,80 @@ def render_overview(doc: LibraryDoc) -> str:
 
 
 def render_component(rec: ComponentRecord) -> str:
-    """Deep doc for one component: ports/settings tables, kind-specific details, docstring."""
-    lines = [f"# {rec.label}", "", f"`{rec.registry_key}` · kind: {rec.kind}", ""]
+    """Deep doc for one component, prose first and identifiers last.
+
+    The page reads top to bottom as a person needs it: what the component is
+    (description, docstring, deprecation), how to wire it (one bullet per visible
+    port, grouped by direction, then settings), agent instructions, and last a
+    *Reference* with port and setting ids, full type keys and kind details.
+    Bullets rather than tables, so the page wraps in a narrow editor slot.
+    """
+    lines = [f"# {rec.label}", ""]
     if rec.description:
         lines += [rec.description, ""]
+    if rec.docstring:
+        lines += [rec.docstring, ""]
     if rec.deprecation:
         lines += [f"> **Deprecated:** {rec.deprecation}", ""]
+    ports = [p for p in rec.ports if not p.hidden] if rec.kind in _PORT_BEARING_KINDS else []
+    for direction, heading in _PORT_SECTIONS:
+        section = [p for p in ports if p.direction == direction]
+        if section:
+            lines += [f"## {heading}", ""]
+            lines += [_port_bullet(p) for p in section]
+            lines.append("")
+    settings = [st for st in rec.settings if st.bag != "props"] if rec.kind in _PORT_BEARING_KINDS else []
+    if settings:
+        lines += ["## Settings", ""]
+        lines += [_setting_bullet(st) for st in settings]
+        lines.append("")
     if rec.instructions:
-        # Prose, not a scalar — own section instead of the ## Details dump.
         lines += ["## Agent Instructions", "", rec.instructions, ""]
-    if rec.kind in _PORT_BEARING_KINDS and rec.ports:
-        lines += [
-            "## Ports",
-            "",
-            "| id | direction | type | description |",
-            "|---|---|---|---|",
-        ]
-        for p in sorted(rec.ports, key=lambda pt: _DIRECTION_ORDER.get(pt.direction, 99)):
-            data_type = f"`{p.data_type}`" if p.data_type else ""
-            lines.append(f"| `{p.id}` | {p.direction} | {data_type} | {_cell(p.description)} |")
-        lines.append("")
-    documented_settings = [s for s in rec.settings if s.bag != "props"]
-    if rec.kind in _PORT_BEARING_KINDS and documented_settings:
-        lines += [
-            "## Settings",
-            "",
-            "| name | bag | default | description |",
-            "|---|---|---|---|",
-        ]
-        for s in documented_settings:
-            lines.append(f"| `{s.name}` | {s.bag} | `{s.default!r}` | {_cell(s.description)} |")
-        lines.append("")
-    if rec.extra:
-        lines += ["## Details", ""]
-        for k, v in rec.extra.items():
-            if v not in (None, "", [], {}):
-                lines.append(f"- **{k}**: `{v}`")
-        lines.append("")
-    if rec.docstring:
-        lines += ["## Notes", "", rec.docstring, ""]
+    reference = _reference(rec, ports, settings)
+    if reference:
+        lines += ["## Reference", "", *reference, ""]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _short_type(registry_key: str | None) -> str:
+    """The name part of a type's registry key: ``lib:type:FILE_PATH`` -> ``FILE_PATH``."""
+    return registry_key.rsplit(":", 1)[-1] if registry_key else ""
+
+
+def _port_bullet(port: PortInfo) -> str:
+    parts = f"- **{port.label or port.id}**"
+    if port.data_type:
+        parts += f" · `{_short_type(port.data_type)}`"
+    if port.description:
+        parts += f" — {_inline(port.description)}"
+    if port.deprecation:
+        parts += f" — **Deprecated:** {_inline(port.deprecation)}"
+    return parts
+
+
+def _setting_bullet(setting: SettingInfo) -> str:
+    parts = f"- **{setting.label or setting.name}** ({setting.bag}) · default `{setting.default!r}`"
+    if setting.description:
+        parts += f" — {_inline(setting.description)}"
+    return parts
+
+
+def _reference(rec: ComponentRecord, ports: list[PortInfo], settings: list[SettingInfo]) -> list[str]:
+    """Port and setting ids with full type keys, and the kind's declared details.
+
+    The registry key, class and module are not here: the editor shows them in its
+    *Identifiers* panel, and a reader online fetched the page by its key.
+    """
+    lines: list[str] = []
+    if ports:
+        ids = ", ".join(f"`{p.id}`" + (f" (`{p.data_type}`)" if p.data_type else "") for p in ports)
+        lines.append(f"- Ports: {ids}")
+    if settings:
+        lines.append(f"- Settings: {', '.join(f'`{st.bag}.{st.name}`' for st in settings)}")
+    for key, value in rec.extra.items():
+        if value not in (None, "", [], {}):
+            lines.append(f"- {key}: `{value}`")
+    return lines
 
 
 def coverage_report(doc: LibraryDoc) -> list[str]:
@@ -141,8 +181,10 @@ def coverage_report(doc: LibraryDoc) -> list[str]:
         # description alone, so the missing docstring is the format, not a gap.
         if not c.docstring and c.kind not in ("macro", "catalog"):
             gaps.append("no docstring")
-        if c.kind in _PORT_BEARING_KINDS and not c.ports:
-            gaps.append("no ports (instantiation may have failed)")
+        if c.build_error:
+            gaps.append(f"no ports, building it failed: {c.build_error}")
+        elif c.kind in _PORT_BEARING_KINDS and not c.ports:
+            gaps.append("no ports")
         if gaps:
             report.append(f"{c.registry_key}: {', '.join(gaps)}")
     return report
@@ -225,9 +267,6 @@ def render_readme(doc: LibraryDoc, notes: str, existing_readme: str | None) -> s
     return "\n".join(parts).rstrip() + "\n"
 
 
-def _cell(text: str) -> str:
-    """Return plain *text* fit for one Markdown table cell.
-
-    A line break becomes ``<br>``; ``|`` and ``*`` are escaped.
-    """
-    return text.replace("|", "\\|").replace("*", "\\*").replace("\n", "<br>")
+def _inline(text: str) -> str:
+    """*text* kept inside its bullet: each line break becomes a Markdown hard break."""
+    return text.replace("\n", "  \n  ")

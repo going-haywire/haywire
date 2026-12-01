@@ -1,16 +1,6 @@
 # MapsString to Array
 
-`haybale-example:adapter:MapsStringArrayAdapter` · kind: adapter
-
 Transform MapsString elements (STRING_MAP[str, X] → ARRAY[Y])
-
-## Details
-
-- **converts_from**: `haybale-example:type:STRING_MAP`
-- **converts_to**: `haybale-core:type:ARRAY`
-- **priority**: `0`
-
-## Notes
 
 Transforms STRING_MAP[str, X] → ARRAY[Y].
 
@@ -28,3 +18,9 @@ Examples:
     adapter = MapsStringArrayAdapter(_chain=float_to_str)
     result = adapter.convert({"a": 1.5, "b": None, "c": 2.7})
     # → ["1.50", "2.70"]  (None skipped)
+
+## Reference
+
+- converts_from: `haybale-example:type:STRING_MAP`
+- converts_to: `haybale-core:type:ARRAY`
+- priority: `0`

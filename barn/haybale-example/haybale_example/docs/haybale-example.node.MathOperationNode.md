@@ -1,20 +1,21 @@
 # Math Operation
 
-`haybale-example:node:MathOperationNode` · kind: node
-
 Applies the chosen operation (add, subtract, multiply, divide) to two float values.
+
+Applies the chosen operation to Value A and Value B; division by zero gives 0.0.
 
 > **Deprecated:** This node will be moved to the math library
 
-## Ports
+## Inlets
 
-| id | direction | type | description |
-|---|---|---|---|
-| `operator` | inlet | `haybale-example:type:MATH_OPERATION` | Simple mathematical operations for one or two float values |
-| `value_a` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `value_b` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `result` | outlet | `haywire-core:type:FLOAT` | Decimal number |
+- **Operator** · `MATH_OPERATION` — Simple mathematical operations for one or two float values
+- **Value A** · `FLOAT` — Decimal number
+- **Value B** · `FLOAT` — Decimal number
 
-## Notes
+## Outlets
 
-Applies the chosen operation to Value A and Value B; division by zero gives 0.0.
+- **Result** · `FLOAT` — Decimal number
+
+## Reference
+
+- Ports: `operator` (`haybale-example:type:MATH_OPERATION`), `value_a` (`haywire-core:type:FLOAT`), `value_b` (`haywire-core:type:FLOAT`), `result` (`haywire-core:type:FLOAT`)

@@ -1,9 +1,5 @@
 # ui.edge.default
 
-`haywire-core:setting:ui.edge.default` · kind: setting
-
-## Notes
-
 How computed edges look in the studio, before a graph overrides it.
 
 A computed edge is a data, control or callback edge: its colour comes from

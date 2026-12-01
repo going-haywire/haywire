@@ -1,15 +1,6 @@
 # Audio Callback
 
-`haybale-audio:type:AUDIO_CALLBACK` · kind: type
-
 Subscription for emitters that deliver audio blocks
-
-## Details
-
-- **wire_type**: `haywire-core:wire:CallbackWire`
-- **color**: `#4ab0d9`
-
-## Notes
 
 Subscription value: the callback name a listener registers under.
 
@@ -22,3 +13,8 @@ The emitter's payload for each block:
 
 Attributes:
     name: Callback event name used for dispatch routing.
+
+## Reference
+
+- wire_type: `haywire-core:wire:CallbackWire`
+- color: `#4ab0d9`

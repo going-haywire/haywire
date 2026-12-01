@@ -1,17 +1,18 @@
 # Add Float Probe
 
-`haybale-testing:node:AddFloatProbeNode` · kind: node
-
 Test arithmetic node — adds two float values
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `value_a` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `value_b` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `result` | outlet | `haywire-core:type:FLOAT` | Decimal number |
-
-## Notes
-
 Test-only data node that adds two float values.
+
+## Inlets
+
+- **Value A** · `FLOAT` — Decimal number
+- **Value B** · `FLOAT` — Decimal number
+
+## Outlets
+
+- **Result** · `FLOAT` — Decimal number
+
+## Reference
+
+- Ports: `value_a` (`haywire-core:type:FLOAT`), `value_b` (`haywire-core:type:FLOAT`), `result` (`haywire-core:type:FLOAT`)

@@ -1,10 +1,6 @@
 # Questionnaire
 
-`haybale-studio:state:QuestionnaireState` · kind: state
-
 The Questionnaire an agent posted for a live check, its answers and its status
-
-## Notes
 
 Holds the current Questionnaire and stores every change under the library's storage folder.
 

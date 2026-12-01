@@ -1,10 +1,6 @@
 # AnnotationSkin
 
-`haywire-core:skin:AnnotationSkin` · kind: skin
-
 Annotation skin — a box of text with pins on every side.
-
-## Notes
 
 Draws an annotation node: its text, and pins centred along each card edge.
 

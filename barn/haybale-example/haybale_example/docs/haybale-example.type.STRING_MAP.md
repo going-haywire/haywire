@@ -1,16 +1,6 @@
 # String Map
 
-`haybale-example:type:STRING_MAP` · kind: type
-
 Map with key type string
-
-## Details
-
-- **wire_type**: `haywire-core:wire:DataWire`
-- **default**: `{'value': []}`
-- **color**: `#39f55f`
-
-## Notes
 
 Maps string keyed typed array compound type.
 
@@ -29,3 +19,9 @@ Storage: STRING_MAP stores Map[str, T] with unwrapped elements
 Hooks: Uses default implementations from IType
 - _validate_port_type: Allows all port types (inlet, outlet, config)
 - _configure_port: No special configuration needed
+
+## Reference
+
+- wire_type: `haywire-core:wire:DataWire`
+- default: `{'value': []}`
+- color: `#39f55f`

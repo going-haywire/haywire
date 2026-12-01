@@ -1,14 +1,10 @@
 # Send to Back
 
-`haybale-graph-editor:panel:SendToBackMenuPanel` · kind: panel
+Paint the selected nodes below every other node in this view.
 
 Paint the selected nodes below every other node in this view.
 
-## Details
+## Reference
 
-- **surface**: `selection-arrange`
-- **order**: `40`
-
-## Notes
-
-Paint the selected nodes below every other node in this view.
+- surface: `selection-arrange`
+- order: `40`

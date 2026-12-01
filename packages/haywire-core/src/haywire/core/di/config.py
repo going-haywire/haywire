@@ -803,8 +803,8 @@ class LibrarySystemService:
 
         Returns None if:
         - The registry_key is malformed
-        - The owning library is not installed
-        - The library has no source path (built-in/system library)
+        - The owning library is not loaded
+        - No page was generated for the component
 
         Args:
             registry_key: Component registry key (e.g. 'lib_id:node:ClassName')

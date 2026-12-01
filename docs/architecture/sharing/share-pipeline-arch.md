@@ -285,7 +285,7 @@ The [sharing guide](../../guides/sharing-libraries.md#7-the-full-author-cycle) r
 
 ### 6.2 `haywire docs --all --json`
 
-Dispatched from the `docs` subcommand in `app.py`, calling `generate_all_docs()` (`haywire_studio.docs_gen.generate`). This regenerates every in-repo library's generated docs (README/OVERVIEW/QUICKREF/`docs/*.md`) for real — it is the same subprocess `SharePipeline.apply_docs()` shells out to in step 4 (§2.4), for the same reentrancy reasons (`.insights/project_docs_gen_reentrancy.md`).
+Dispatched from the `docs` subcommand in `app.py`, calling `generate_all_docs()` (`haywire_studio.packaging.docs.generate`). This regenerates every in-repo library's generated docs (README/OVERVIEW/QUICKREF/`docs/*.md`) for real — it is the same subprocess `SharePipeline.apply_docs()` shells out to in step 4 (§2.4), for the same reentrancy reasons (`.insights/project_docs_gen_reentrancy.md`).
 
 Unlike `deps check`, this is a "generate and commit" job, not a staleness gate: coverage gaps are printed but never fail the run, and the command exits non-zero only if generation itself crashes. `--json <path>` writes the coverage map to a file (`{library_id: [gap lines]}`) rather than stdout, since a library-system boot prints freely to stdout during the run and not all of it is safe to parse as the report. Run in CI, the intended pattern is: run the command, then commit whatever it produced — it is not a check that something else is stale, it's the thing that keeps docs from *becoming* stale.
 

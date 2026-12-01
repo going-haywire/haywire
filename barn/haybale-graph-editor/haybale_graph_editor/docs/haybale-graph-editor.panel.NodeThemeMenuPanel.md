@@ -1,15 +1,6 @@
 # Theme
 
-`haybale-graph-editor:panel:NodeThemeMenuPanel` · kind: panel
-
 The node theme colouring this card, as a row opening its source.
-
-## Details
-
-- **surface**: `selection-edit`
-- **order**: `30`
-
-## Notes
 
 The node theme colouring this card, as a row opening its source.
 
@@ -17,3 +8,8 @@ The node theme colouring this card, as a row opening its source.
 but has no registry-default substitute: an empty value means the card
 takes its colours from the workbench theme, and there is no node theme to
 open. The row polls false rather than pointing at something arbitrary.
+
+## Reference
+
+- surface: `selection-edit`
+- order: `30`

@@ -1,14 +1,10 @@
 # Bring to Front
 
-`haybale-graph-editor:panel:BringToFrontMenuPanel` · kind: panel
+Paint the selected nodes above every other node in this view.
 
 Paint the selected nodes above every other node in this view.
 
-## Details
+## Reference
 
-- **surface**: `selection-arrange`
-- **order**: `10`
-
-## Notes
-
-Paint the selected nodes above every other node in this view.
+- surface: `selection-arrange`
+- order: `10`

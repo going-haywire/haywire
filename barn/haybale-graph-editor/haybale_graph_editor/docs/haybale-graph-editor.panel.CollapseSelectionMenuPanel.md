@@ -1,15 +1,6 @@
 # Fold
 
-`haybale-graph-editor:panel:CollapseSelectionMenuPanel` · kind: panel
-
 Fold or unfold every selected node — one row, both directions.
-
-## Details
-
-- **surface**: `selection`
-- **order**: `400`
-
-## Notes
 
 Fold or unfold every selected node — one row, both directions.
 
@@ -25,3 +16,8 @@ what the row says stays true while the menu remains open.
 The icon names the action, not the state — it pairs with the label, which
 also says the verb. An icon showing the *current* state beside a label
 saying the *next* one reads as a contradiction.
+
+## Reference
+
+- surface: `selection`
+- order: `400`

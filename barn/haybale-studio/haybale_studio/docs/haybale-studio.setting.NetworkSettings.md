@@ -1,10 +1,6 @@
 # Network
 
-`haybale-studio:setting:NetworkSettings` · kind: setting
-
 Where the studio's web server listens.
-
-## Notes
 
 Where the studio's web server listens.
 

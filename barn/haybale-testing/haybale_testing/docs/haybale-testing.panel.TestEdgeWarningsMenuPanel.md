@@ -1,8 +1,6 @@
 # Connection Warnings
 
-`haybale-testing:panel:TestEdgeWarningsMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_edge`
-- **order**: `5`
+- surface: `test_edge`
+- order: `5`

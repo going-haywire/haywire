@@ -747,6 +747,7 @@ def icon_action(
     size: str = "xs",
     command: type[EditorCommand] | None = None,
     closes: bool = True,
+    stop: bool = False,
 ) -> ui.button:
     """A minimal icon-only button for inline actions (refresh, close, copy).
 
@@ -764,6 +765,10 @@ def icon_action(
     ``on_click`` runs, the menu closes. ``closes=False`` keeps it open. In an
     editor, a toolbar or a content dropdown there is no menu to close.
 
+    ``stop=True`` binds ``click.stop``: the press does not reach the elements
+    around the button, so a button on a clickable row (``hui.list_item``) runs
+    its action without also selecting the row.
+
     Standard icon vocabulary: ``refresh``, ``close``, ``content_copy``,
     ``add``, ``delete``, ``edit``, ``expand_more``, ``expand_less``.
 
@@ -773,6 +778,8 @@ def icon_action(
         hui.icon_action(hui.icon.copy, tooltip="Copy", on_click=copy, command=Copy)
         # In a context menu's icon row, a toggle that keeps the menu up.
         hui.icon_action(hui.icon.locked, tooltip="Lock", on_click=toggle_lock, closes=False)
+        # On a clickable row, an action that does not select the row.
+        hui.icon_action(hui.icon.pause, tooltip="Disable", on_click=disable, stop=True)
     """
     btn = ui.button(icon=icon).props(f"flat round dense size={size}")
     if tooltip and command is not None and command.default_keys:
@@ -780,7 +787,7 @@ def icon_action(
     if tooltip:
         btn.tooltip(tooltip)
     if on_click:
-        btn.on("click", _with_dismiss(on_click, closes))
+        btn.on("click.stop" if stop else "click", _with_dismiss(on_click, closes))
     return btn
 
 

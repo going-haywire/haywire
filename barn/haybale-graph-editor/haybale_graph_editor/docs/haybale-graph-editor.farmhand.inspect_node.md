@@ -1,7 +1,5 @@
 # Inspect node
 
-`haybale-graph-editor:farmhand:inspect_node` · kind: farmhand
-
 One node's ports, settings, and health, at a chosen depth.
 
 ## Agent Instructions
@@ -26,7 +24,7 @@ Four independent filters, ANDed together (each defaults to [] = no constraint). 
   by_dir: port directions, any of inlet, swinglet, outlet, config — PORTS ONLY. Ports carry no bag or category, so by_bag/by_category exclude them outright; combining either with by_dir returns no ports and reports by_dir under 'unmatched'.
 Value notes: a port holding a non-JSON value (mesh, frame) reports value_omitted instead of value. A field hidden by its node's own gating (e.g. a disabled feature flag) is NOT shown to the user either, so it collapses to {name, ui_state:'hidden'} — name it in by_name to expand it. is_set=false means the field INHERITS its value — writing the same value back is a silent no-op. min/max are UI hints and are NOT enforced on writes. The validator IS enforced: at data='all' a field carrying one reports validator {name, doc} — the predicate is opaque, so you cannot pre-check a value, and a rejected write is dropped silently by the framework; set_property verifies the write and reports the rejection.
 
-## Details
+## Reference
 
-- **input_schema**: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_id': {'type': 'string'}, 'get': {'type': 'array', 'items': {'type': 'string', 'enum': ['summary', 'node_id', 'ports', 'settings', 'props', 'state']}, 'minItems': 1}, 'data': {'type': 'string', 'enum': ['info', 'value', 'all']}, 'by_name': {'type': 'array', 'items': {'type': 'string'}}, 'by_bag': {'type': 'array', 'items': {'type': 'string'}}, 'by_category': {'type': 'array', 'items': {'type': 'string'}}, 'by_dir': {'type': 'array', 'items': {'type': 'string', 'enum': ['inlet', 'swinglet', 'outlet', 'config']}}}, 'required': ['binding_id', 'node_id', 'get']}`
-- **annotations**: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`
+- input_schema: `{'type': 'object', 'properties': {'binding_id': {'type': 'string'}, 'node_id': {'type': 'string'}, 'get': {'type': 'array', 'items': {'type': 'string', 'enum': ['summary', 'node_id', 'ports', 'settings', 'props', 'state']}, 'minItems': 1}, 'data': {'type': 'string', 'enum': ['info', 'value', 'all']}, 'by_name': {'type': 'array', 'items': {'type': 'string'}}, 'by_bag': {'type': 'array', 'items': {'type': 'string'}}, 'by_category': {'type': 'array', 'items': {'type': 'string'}}, 'by_dir': {'type': 'array', 'items': {'type': 'string', 'enum': ['inlet', 'swinglet', 'outlet', 'config']}}}, 'required': ['binding_id', 'node_id', 'get']}`
+- annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

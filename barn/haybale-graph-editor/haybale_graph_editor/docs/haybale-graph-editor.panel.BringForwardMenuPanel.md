@@ -1,14 +1,10 @@
 # Bring Forward
 
-`haybale-graph-editor:panel:BringForwardMenuPanel` · kind: panel
+Move each selected node one step up: above the next node over it.
 
 Move each selected node one step up: above the next node over it.
 
-## Details
+## Reference
 
-- **surface**: `selection-arrange`
-- **order**: `20`
-
-## Notes
-
-Move each selected node one step up: above the next node over it.
+- surface: `selection-arrange`
+- order: `20`

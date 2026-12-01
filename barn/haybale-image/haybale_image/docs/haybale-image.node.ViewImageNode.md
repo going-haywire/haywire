@@ -1,28 +1,6 @@
 # View Image
 
-`haybale-image:node:ViewImageNode` · kind: node
-
 Shows an image on the node, as a live stream or as a still picture
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec` | inlet | `haywire-core:type:EXEC` | Shows the image |
-| `image` | inlet | `haybale-image:type:IMAGE` | Image to show |
-| `viewer.mode` | config | `haywire-core:type:CHOICES` | stream for images that change often (a camera); still for large, rarely changing ones |
-| `next` | outlet | `haywire-core:type:EXEC` | Runs after showing |
-| `image_out` | outlet | `haybale-image:type:IMAGE` | The same image, passed on |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `mode` | viewer | `'still'` | stream for images that change often (a camera); still for large, rarely changing ones |
-| `enlarge` | viewer | `3.0` | How many times wider the view gets when a still image is clicked |
-| `zoom` | viewer | `1.0` | How many times the enlarged view's width the image shows; 1 fits it |
-
-## Notes
 
 Shows `Image` on the node and passes it on to `Image Out`.
 
@@ -40,3 +18,28 @@ The view appears once `Image` is connected.
 ```text
 Load Image → View Image (Mode = still)
 ```
+
+## Inlets
+
+- **Execute** · `EXEC` — Shows the image
+- **Image** · `IMAGE` — Image to show
+
+## Config
+
+- **Mode** · `CHOICES` — stream for images that change often (a camera); still for large, rarely changing ones
+
+## Outlets
+
+- **Next** · `EXEC` — Runs after showing
+- **Image Out** · `IMAGE` — The same image, passed on
+
+## Settings
+
+- **Mode** (viewer) · default `'still'` — stream for images that change often (a camera); still for large, rarely changing ones
+- **Enlarge view** (viewer) · default `3.0` — How many times wider the view gets when a still image is clicked
+- **Zoom image** (viewer) · default `1.0` — How many times the enlarged view's width the image shows; 1 fits it
+
+## Reference
+
+- Ports: `exec` (`haywire-core:type:EXEC`), `image` (`haybale-image:type:IMAGE`), `next` (`haywire-core:type:EXEC`), `image_out` (`haybale-image:type:IMAGE`), `viewer.mode` (`haywire-core:type:CHOICES`)
+- Settings: `viewer.mode`, `viewer.enlarge`, `viewer.zoom`

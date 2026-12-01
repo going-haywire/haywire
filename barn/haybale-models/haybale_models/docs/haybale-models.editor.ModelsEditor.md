@@ -1,16 +1,6 @@
 # Models
 
-`haybale-models:editor:ModelsEditor` · kind: editor
-
 Model files on this machine and where they come from
-
-## Details
-
-- **default_slot**: `action`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `100`
-
-## Notes
 
 Lists the model catalog, the files in the Models volume and the Hugging Face files in use.
 
@@ -33,3 +23,9 @@ Remove need admin access; a removal names the open graphs that use the file and 
 it frees. Cancel is offered only while a download can still be stopped: a Hugging Face
 download, once started, runs to the end. Opening the editor and **Rescan** index the Models
 volume on a background thread.
+
+## Reference
+
+- default_slot: `action`
+- opens: `OpenBehavior.REQUIRED`
+- order: `100`

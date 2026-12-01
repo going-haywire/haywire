@@ -1,13 +1,9 @@
 # Haywire Light
 
-`haybale-studio:theme:HaywireLightTheme` · kind: theme
+Default light workbench theme.
 
 Default light workbench theme.
 
-## Details
+## Reference
 
-- **theme_type**: `workbench`
-
-## Notes
-
-Default light workbench theme.
+- theme_type: `workbench`

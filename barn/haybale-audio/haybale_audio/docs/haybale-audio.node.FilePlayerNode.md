@@ -1,29 +1,6 @@
 # File Player
 
-`haybale-audio:node:FilePlayerNode` · kind: node
-
 Plays an audio file as audio blocks, in real time
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `start` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stop` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `path` | inlet | `haywire-core:type:FILE_PATH` | Audio file to play |
-| `callbacks` | inlet | `haybale-core:type:POOLED` | Connect to an Audio Event node. |
-| `status` | config | `haywire-core:type:STRING` | Text data |
-| `started` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `block_size` | playback | `256` | Samples per block. The file's own sample rate and channels are kept. |
-| `loop` | playback | `False` | Start again at the end of the file instead of stopping. |
-
-## Notes
 
 Reads an audio file from a volume and delivers it to every Audio Event listening.
 
@@ -37,3 +14,29 @@ Inputs:
 
 Outputs:
     started / stopped: Control flow after the matching input
+
+## Inlets
+
+- **Start** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stop** · `EXEC` — Signal for controlling execution flow between nodes
+- **Path** · `FILE_PATH` — Audio file to play
+- **Subscribers** · `POOLED` — Connect to an Audio Event node.
+
+## Config
+
+- **Status** · `STRING` — Text data
+
+## Outlets
+
+- **Started** · `EXEC` — Signal for controlling execution flow between nodes
+- **Stopped** · `EXEC` — Signal for controlling execution flow between nodes
+
+## Settings
+
+- **Block Size** (playback) · default `256` — Samples per block. The file's own sample rate and channels are kept.
+- **Loop** (playback) · default `False` — Start again at the end of the file instead of stopping.
+
+## Reference
+
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FILE_PATH`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
+- Settings: `playback.block_size`, `playback.loop`

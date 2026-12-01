@@ -1,22 +1,26 @@
 # Control Switch
 
-`haybale-core:node:ControlSwitchNode` · kind: node
-
 Switches control flow based on condition
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `exec` | inlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `compare` | inlet | `haywire-core:type:INT` | Whole number |
-| `with` | inlet | `haywire-core:type:INT` | Whole number |
-| `DataType` | config | `haywire-core:type:STRING` |  |
-| `condition` | config | `haywire-core:type:STRING` | set form of comparison |
-| `true` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `false` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `test` | outlet | `haywire-core:type:INT` | Whole number |
-
-## Notes
-
 Triggered when execution is switching control flow based on condition.
+
+## Inlets
+
+- **Execute** · `EXEC` — Signal for controlling execution flow between nodes
+- **Compare** · `INT` — Whole number
+- **With** · `INT` — Whole number
+
+## Config
+
+- **Data Type** · `STRING`
+- **Condition** · `STRING` — set form of comparison
+
+## Outlets
+
+- **True** · `EXEC` — Signal for controlling execution flow between nodes
+- **False** · `EXEC` — Signal for controlling execution flow between nodes
+- **Test** · `INT` — Whole number
+
+## Reference
+
+- Ports: `exec` (`haywire-core:type:EXEC`), `DataType` (`haywire-core:type:STRING`), `true` (`haywire-core:type:EXEC`), `false` (`haywire-core:type:EXEC`), `test` (`haywire-core:type:INT`), `condition` (`haywire-core:type:STRING`), `compare` (`haywire-core:type:INT`), `with` (`haywire-core:type:INT`)

@@ -1,28 +1,6 @@
 # Clip Event
 
-`haybale-audio:node:ClipEventNode` · kind: node
-
 Triggered for each audio clip a connected clip emitter delivers
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `listen_callback` | outlet | `haybale-audio:type:CLIP_CALLBACK` | Subscription for emitters that deliver whole audio clips |
-| `clip_ready` | outlet | `haywire-core:type:EXEC` | Signal for controlling execution flow between nodes |
-| `clip` | outlet | `haybale-audio:type:AUDIO_CLIP` | A whole audio clip, such as one utterance, as one block. Never saved with the graph. |
-| `timestamp` | outlet | `haywire-core:type:FLOAT` | Decimal number |
-| `clip_number` | outlet | `haywire-core:type:INT` | Whole number |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `queue_mode` | dispatch | `'Block (every clip)'` | Block queues every clip and holds the emitter back when the queue is full. Drop keeps only the newest clip, so clips are lost whenever the flow runs behind. |
-| `max_queue_size` | dispatch | `16` | How many clips wait while the flow runs. |
-| `mode` | delivery | `'Every'` | Every runs this flow for every event. Pooled shares the events with the other pooled listeners of the same emitter: the next free one runs each event. |
-
-## Notes
 
 Runs its flow once per clip from the emitter it is wired to.
 
@@ -43,3 +21,22 @@ Outputs:
     clip: The clip
     timestamp: Where the clip starts, in seconds since the emitter's first block
     clip_number: The count of clips the emitter has sent
+
+## Outlets
+
+- **Listen** · `CLIP_CALLBACK` — Subscription for emitters that deliver whole audio clips
+- **Clip Ready** · `EXEC` — Signal for controlling execution flow between nodes
+- **Clip** · `AUDIO_CLIP` — A whole audio clip, such as one utterance, as one block. Never saved with the graph.
+- **Timestamp (s)** · `FLOAT` — Decimal number
+- **Clip Number** · `INT` — Whole number
+
+## Settings
+
+- **Queue Mode** (dispatch) · default `'Block (every clip)'` — Block queues every clip and holds the emitter back when the queue is full. Drop keeps only the newest clip, so clips are lost whenever the flow runs behind.
+- **Max Queue Size** (dispatch) · default `16` — How many clips wait while the flow runs.
+- **Delivery** (delivery) · default `'Every'` — Every runs this flow for every event. Pooled shares the events with the other pooled listeners of the same emitter: the next free one runs each event.
+
+## Reference
+
+- Ports: `listen_callback` (`haybale-audio:type:CLIP_CALLBACK`), `clip_ready` (`haywire-core:type:EXEC`), `clip` (`haybale-audio:type:AUDIO_CLIP`), `timestamp` (`haywire-core:type:FLOAT`), `clip_number` (`haywire-core:type:INT`)
+- Settings: `dispatch.queue_mode`, `dispatch.max_queue_size`, `delivery.mode`

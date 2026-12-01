@@ -1,8 +1,6 @@
 # Copy Selection
 
-`haybale-testing:panel:TestCopySelectionMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_selection`
-- **order**: `10`
+- surface: `test_selection`
+- order: `10`

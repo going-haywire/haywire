@@ -1,15 +1,6 @@
 # Propagation
 
-`haybale-graph-editor:panel:EdgePropagationPanel` · kind: panel
-
 Switch the edge between eager and lazy propagation, or show the mode it is fixed to.
-
-## Details
-
-- **surface**: `edge`
-- **order**: `10`
-
-## Notes
 
 Switch the active edge between eager and lazy propagation, or show the mode it is fixed to.
 
@@ -19,3 +10,8 @@ panels have no action host to route the write through.
 
 The switch writes only while the session may edit the graph on screen, lock
 included; a refused switch shows the edge's mode again.
+
+## Reference
+
+- surface: `edge`
+- order: `10`

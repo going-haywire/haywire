@@ -1,8 +1,6 @@
 # Reset Node
 
-`haybale-testing:panel:TestResetNodeMenuPanel` · kind: panel
+## Reference
 
-## Details
-
-- **surface**: `test_node`
-- **order**: `50`
+- surface: `test_node`
+- order: `50`

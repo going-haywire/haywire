@@ -1,40 +1,6 @@
 # For Each File
 
-`haybale-core:node:ForEachFileNode` · kind: node
-
 Runs the loop body once for each file in a folder that matches the pattern
-
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `execute` | inlet | `haywire-core:type:EXEC` | Starts the loop over the folder's files |
-| `break_loop` | inlet | `haywire-core:type:EXEC` | Ends the loop early, through Stopped |
-| `folder` | inlet | `haywire-core:type:FOLDER_PATH` | Folder to go through |
-| `listing.pattern` | config | `haywire-core:type:STRING` | File names to match, such as \*.png<br><br>Separate patterns with ; as in \*.png;\*.jpg<br>\* any characters, <br>? one character, <br>[abc] one of a, b or c<br>Upper and lower case match alike; <br>empty matches every file |
-| `progress.main` | config | `haywire-core:type:PROGRESS` |  |
-| `loop_body` | outlet | `haywire-core:type:EXEC` | Runs once per file |
-| `path` | outlet | `haywire-core:type:FILE_PATH` | The current file |
-| `subdir` | outlet | `haywire-core:type:STRING` | The current file's folder below Folder; empty at the top |
-| `stem` | outlet | `haywire-core:type:STRING` | The current file's name without extension |
-| `extension` | outlet | `haywire-core:type:STRING` | The current file's extension, such as .png |
-| `index` | outlet | `haywire-core:type:INT` | Position of the current file, from 0 |
-| `failed` | outlet | `haybale-core:type:ARRAY` | Files whose iteration failed |
-| `completed` | outlet | `haywire-core:type:EXEC` | Runs when every file was gone through |
-| `stopped` | outlet | `haywire-core:type:EXEC` | Runs when Break or On Error = stop ended the loop early |
-
-## Settings
-
-| name | bag | default | description |
-|---|---|---|---|
-| `pattern` | listing | `'*'` | File names to match, such as \*.png<br><br>Separate patterns with ; as in \*.png;\*.jpg<br>\* any characters, <br>? one character, <br>[abc] one of a, b or c<br>Upper and lower case match alike; <br>empty matches every file |
-| `recursive` | listing | `False` | Also list the files of every subfolder |
-| `limit` | listing | `0` | Only the first files, in name order; 0 takes all |
-| `total` | listing | `0` | Number of files found |
-| `on_error` | errors | `'continue'` | After a failed iteration: continue with the next one, or stop |
-| `main` | progress | `PROGRESS(active=False, fraction=None, label='')` |  |
-
-## Notes
 
 Runs the loop body once for each file in a folder that matches the pattern.
 
@@ -71,3 +37,54 @@ For Each File → Path Exists? (Path = Output Path) → Missing → Save
 
 A folder that cannot be listed (its volume is not defined, it does not exist,
 or it is a file) is reported as an error.
+
+## Inlets
+
+- **Execute** · `EXEC` — Starts the loop over the folder's files
+- **Break** · `EXEC` — Ends the loop early, through Stopped
+- **Folder** · `FOLDER_PATH` — Folder to go through
+
+## Config
+
+- **Pattern** · `STRING` — File names to match, such as *.png  
+    
+  Separate patterns with ; as in *.png;*.jpg  
+  * any characters,   
+  ? one character,   
+  [abc] one of a, b or c  
+  Upper and lower case match alike;   
+  empty matches every file
+- **Progress** · `PROGRESS`
+
+## Outlets
+
+- **Loop Body** · `EXEC` — Runs once per file
+- **Path** · `FILE_PATH` — The current file
+- **Subfolder** · `STRING` — The current file's folder below Folder; empty at the top
+- **Stem** · `STRING` — The current file's name without extension
+- **Extension** · `STRING` — The current file's extension, such as .png
+- **Index** · `INT` — Position of the current file, from 0
+- **Failed** · `ARRAY` — Files whose iteration failed
+- **Completed** · `EXEC` — Runs when every file was gone through
+- **Stopped** · `EXEC` — Runs when Break or On Error = stop ended the loop early
+
+## Settings
+
+- **Pattern** (listing) · default `'*'` — File names to match, such as *.png  
+    
+  Separate patterns with ; as in *.png;*.jpg  
+  * any characters,   
+  ? one character,   
+  [abc] one of a, b or c  
+  Upper and lower case match alike;   
+  empty matches every file
+- **Subfolders** (listing) · default `False` — Also list the files of every subfolder
+- **Limit** (listing) · default `0` — Only the first files, in name order; 0 takes all
+- **Total** (listing) · default `0` — Number of files found
+- **On Error** (errors) · default `'continue'` — After a failed iteration: continue with the next one, or stop
+- **Progress** (progress) · default `PROGRESS(active=False, fraction=None, label='')`
+
+## Reference
+
+- Ports: `execute` (`haywire-core:type:EXEC`), `break_loop` (`haywire-core:type:EXEC`), `folder` (`haywire-core:type:FOLDER_PATH`), `loop_body` (`haywire-core:type:EXEC`), `path` (`haywire-core:type:FILE_PATH`), `subdir` (`haywire-core:type:STRING`), `stem` (`haywire-core:type:STRING`), `extension` (`haywire-core:type:STRING`), `index` (`haywire-core:type:INT`), `failed` (`haybale-core:type:ARRAY`), `completed` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `listing.pattern` (`haywire-core:type:STRING`), `progress.main` (`haywire-core:type:PROGRESS`)
+- Settings: `listing.pattern`, `listing.recursive`, `listing.limit`, `listing.total`, `errors.on_error`, `progress.main`

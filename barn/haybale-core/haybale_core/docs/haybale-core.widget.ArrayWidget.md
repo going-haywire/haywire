@@ -1,13 +1,6 @@
 # ArrayWidget
 
-`haybale-core:widget:ArrayWidget` · kind: widget
-
 List editor — one row per item, each drawn by the item type's widget
-
-## Details
-
-
-## Notes
 
 Edits a list: one row per item, plus controls to add, remove and reorder items.
 

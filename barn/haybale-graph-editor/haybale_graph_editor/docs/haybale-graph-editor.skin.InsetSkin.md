@@ -1,10 +1,6 @@
 # Inset
 
-`haybale-graph-editor:skin:InsetSkin` · kind: skin
-
 The interior's stage, operable in the card
-
-## Notes
 
 A Group or macro placement drawn as its interior's stage.
 

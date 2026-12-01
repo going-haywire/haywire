@@ -1,15 +1,6 @@
 # Paste
 
-`haybale-graph-editor:panel:PastePanel` · kind: panel
-
 Paste at the click position, as an icon shortcut.
-
-## Details
-
-- **surface**: `graph-toolbar`
-- **order**: `10`
-
-## Notes
 
 Paste at the click position, as an icon shortcut.
 
@@ -17,3 +8,8 @@ Declares no ``poll``: the OS clipboard is not readable synchronously at
 poll time, so the shortcut is always shown and the handler reports
 "Nothing to paste". There is deliberately no ``ctx.app.clipboard``
 predicate to gate on.
+
+## Reference
+
+- surface: `graph-toolbar`
+- order: `10`

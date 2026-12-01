@@ -1,16 +1,17 @@
 # Bench Loop Raise
 
-`haybale-testing:node:BenchLoopRaiseNode` · kind: node
-
 FROZEN: data node raising on odd input, for measuring a loop with failures.
 
-## Ports
-
-| id | direction | type | description |
-|---|---|---|---|
-| `x` | inlet | `haywire-core:type:FLOAT` | Decimal number |
-| `y` | outlet | `haywire-core:type:FLOAT` | Decimal number |
-
-## Notes
-
 FLOAT inlet `x`, FLOAT outlet `y = x`; raises when `x` is odd.
+
+## Inlets
+
+- **Float** · `FLOAT` — Decimal number
+
+## Outlets
+
+- **Float** · `FLOAT` — Decimal number
+
+## Reference
+
+- Ports: `x` (`haywire-core:type:FLOAT`), `y` (`haywire-core:type:FLOAT`)

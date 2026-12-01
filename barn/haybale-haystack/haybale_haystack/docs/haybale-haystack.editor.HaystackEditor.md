@@ -1,16 +1,6 @@
 # Haystack
 
-`haybale-haystack:editor:HaystackEditor` · kind: editor
-
 All open graphs. Click to switch; "+" to create a new graph.
-
-## Details
-
-- **default_slot**: `action`
-- **opens**: `OpenBehavior.REQUIRED`
-- **order**: `20`
-
-## Notes
 
 Left-area editor that lists all graphs tracked by Haystack.
 
@@ -24,3 +14,9 @@ context.data[EditState].active_graph / active_graph_path and emits ``ActiveGraph
 - Save / load haystacks (named graph selections) via the header
 - Start / stop per-graph execution via play/stop buttons on each row
 - Save / Save-As / Rename / Delete graphs via per-row overflow menu
+
+## Reference
+
+- default_slot: `action`
+- opens: `OpenBehavior.REQUIRED`
+- order: `20`

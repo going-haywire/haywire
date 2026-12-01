@@ -1,13 +1,6 @@
 # FillWidget
 
-`haybale-example:widget:FillWidget` · kind: widget
-
 Background fill editor (solid / linear / radial)
-
-## Details
-
-
-## Notes
 
 Editor for a :class:`FILL` — a solid colour or a gradient.
 

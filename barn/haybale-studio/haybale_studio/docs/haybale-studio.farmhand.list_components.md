@@ -1,7 +1,5 @@
 # List components
 
-`haybale-studio:farmhand:list_components` · kind: farmhand
-
 Component catalog, filterable and searchable.
 
 ## Agent Instructions
@@ -16,7 +14,7 @@ detail: add each component's one-line description to the row (registry_key/label
 include_hidden: include internal components (e.g. reroute/error nodes), excluded by default
 include_system: include synthetic libraries (dunder ids like '__system__'), excluded by default
 
-## Details
+## Reference
 
-- **input_schema**: `{'type': 'object', 'properties': {'library': {'type': 'string'}, 'kind': {'type': 'string', 'enum': ['adapter', 'catalog', 'editor', 'farmhand', 'macro', 'node', 'panel', 'setting', 'skin', 'state', 'theme', 'type', 'widget']}, 'search': {'type': 'string'}, 'include_hidden': {'type': 'boolean', 'default': False}, 'include_system': {'type': 'boolean', 'default': False}, 'count_only': {'type': 'boolean', 'default': False}, 'detail': {'type': 'boolean', 'default': False}, 'limit': {'type': 'integer', 'default': 100}, 'offset': {'type': 'integer', 'default': 0}}, 'required': []}`
-- **annotations**: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`
+- input_schema: `{'type': 'object', 'properties': {'library': {'type': 'string'}, 'kind': {'type': 'string', 'enum': ['adapter', 'catalog', 'editor', 'farmhand', 'macro', 'node', 'panel', 'setting', 'skin', 'state', 'theme', 'type', 'widget']}, 'search': {'type': 'string'}, 'include_hidden': {'type': 'boolean', 'default': False}, 'include_system': {'type': 'boolean', 'default': False}, 'count_only': {'type': 'boolean', 'default': False}, 'detail': {'type': 'boolean', 'default': False}, 'limit': {'type': 'integer', 'default': 100}, 'offset': {'type': 'integer', 'default': 0}}, 'required': []}`
+- annotations: `{'read_only_hint': True, 'destructive_hint': False, 'idempotent_hint': False, 'open_world_hint': False}`

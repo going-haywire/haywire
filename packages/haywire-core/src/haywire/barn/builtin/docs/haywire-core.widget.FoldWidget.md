@@ -1,13 +1,6 @@
 # FoldWidget
 
-`haywire-core:widget:FoldWidget` · kind: widget
-
 Fold header
-
-## Details
-
-
-## Notes
 
 Opens and closes a fold of ports on a node card.
 

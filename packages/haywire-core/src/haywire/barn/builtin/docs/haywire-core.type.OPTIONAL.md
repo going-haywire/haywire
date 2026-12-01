@@ -1,16 +1,6 @@
 # Optional
 
-`haywire-core:type:OPTIONAL` · kind: type
-
 A value of the wrapped type, or absence
-
-## Details
-
-- **default**: `{'value': None}`
-- **widget_key**: `haywire-core:widget:OptionalWidget`
-- **color**: `#757575`
-
-## Notes
 
 A value of the wrapped IType, or **absence**.
 
@@ -56,3 +46,9 @@ structural fact. The generated port carries the ELEMENT type, so an
   ``int(value)``, so forwarding ``None`` would raise from inside
   propagation — and "nothing to say this frame" is the honest downstream
   reading of *don't pass this parameter*.
+
+## Reference
+
+- default: `{'value': None}`
+- widget_key: `haywire-core:widget:OptionalWidget`
+- color: `#757575`

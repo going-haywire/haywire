@@ -1,14 +1,10 @@
 # Connection Warnings
 
-`haybale-graph-editor:panel:EdgeWarningsPanel` · kind: panel
+Edge warnings panel for PropertiesEditor.
 
 Edge warnings panel for PropertiesEditor.
 
-## Details
+## Reference
 
-- **surface**: `edge`
-- **order**: `5`
-
-## Notes
-
-Edge warnings panel for PropertiesEditor.
+- surface: `edge`
+- order: `5`

@@ -1,10 +1,6 @@
 # Macro
 
-`haywire-core:node:MacroNode` · kind: node
-
 A card standing for a macro: a Subgraph that lives in its own file.
-
-## Notes
 
 One placement of a macro template.
 

@@ -1,10 +1,6 @@
 # Bench Bare
 
-`haybale-testing:node:BenchBareNode` · kind: node
-
 FROZEN: minimal no-port control node for measuring _execute dispatch overhead.
-
-## Notes
 
 A control node with no ports whose worker does nothing and returns None.
 

@@ -1,15 +1,6 @@
 # Security
 
-`haybale-studio:panel:SecurityPanel` · kind: panel
-
 What this studio's defences currently are — read-only.
-
-## Details
-
-- **surface**: `app`
-- **order**: `40`
-
-## Notes
 
 What this studio's defences currently are — read-only (ADR 0028).
 
@@ -22,3 +13,8 @@ that travels into git and onto other machines. They are changed with
 read once at startup.
 
 The port stays here: it is a local convenience, not a security control.
+
+## Reference
+
+- surface: `app`
+- order: `40`

@@ -1,16 +1,6 @@
 # Graph Editor
 
-`haybale-graph-editor:editor:GraphEditor` · kind: editor
-
 Visual node graph editor for wiring data processing pipelines.
-
-## Details
-
-- **default_slot**: `edit`
-- **opens**: `OpenBehavior.ON_PAYLOAD`
-- **order**: `100`
-
-## Notes
 
 The graph canvas editor.
 
@@ -46,3 +36,9 @@ populated by source libraries (haystack, future cloud-graph libs)
 whose internal structure this editor does not know about. The
 ``SubgraphContainer`` for a level never goes in there: it is this editor's
 own, for as long as the level is open.
+
+## Reference
+
+- default_slot: `edit`
+- opens: `OpenBehavior.ON_PAYLOAD`
+- order: `100`

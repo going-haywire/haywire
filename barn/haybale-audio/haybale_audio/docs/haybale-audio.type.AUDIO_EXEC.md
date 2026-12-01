@@ -1,16 +1,6 @@
 # Audio Execution Signal
 
-`haybale-audio:type:AUDIO_EXEC` · kind: type
-
 Signal for sequencing the nodes of an audio flow
-
-## Details
-
-- **wire_type**: `haywire-core:wire:ControlWire`
-- **default**: `{'value': {}}`
-- **color**: `#3f96b8`
-
-## Notes
 
 The execution signal between the nodes of an audio flow, everything after an Audio Event.
 
@@ -21,3 +11,9 @@ audio flow. Starting and stopping audio nodes stays with plain `EXEC`.
 
 A control node driven from an audio flow runs inside the flow's pass, so its time counts against
 the block period.
+
+## Reference
+
+- wire_type: `haywire-core:wire:ControlWire`
+- default: `{'value': {}}`
+- color: `#3f96b8`
