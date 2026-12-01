@@ -67,6 +67,7 @@ def test_the_same_configuration_gives_the_same_folder_and_another_file_a_new_one
     assert build_config([shipped, system, user], root) == first, "programs started at once share it"
     _write(user / "pipewire.conf.d" / "40-new.conf")
     second = build_config([shipped, system, user], root)
+    assert second is not None
     assert second != first
     assert (second / "pipewire.conf.d" / "40-new.conf").is_symlink()
     assert [p.name for p in root.iterdir() if p.name.startswith(".")] == [], "nothing half made is left"
