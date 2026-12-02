@@ -121,6 +121,11 @@ def main() -> int:
     ap.add_argument("--settle", type=float, default=20.0, help="seconds after the graph opened")
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--no-listen", action="store_true", help="fold out, but do not open the input")
+    ap.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="rewrite the frames' levels in the page to a moving signal, so the canvas draws (a silent mic)",
+    )
     ap.add_argument("--shot", default=None, help="write a screenshot of the open fold-out here")
     args = ap.parse_args()
 
@@ -161,6 +166,7 @@ def main() -> int:
             """() => {
               const orig = window.fetch
               window.__meterBytes = 0
+              window.__synthetic = SYNTHETIC
               window.fetch = async (...a) => {
                 const r = await orig(...a)
                 if (String(a[0]).includes('/haybale-audio/meters/') && r.body) {
@@ -168,11 +174,40 @@ def main() -> int:
                   const rd = y.getReader()
                   ;(async () => { for (;;) { const { value, done } = await rd.read(); if (done) break
                     window.__meterBytes += value.length } })()
-                  return new Response(x, { status: r.status, headers: r.headers })
+                  if (!window.__synthetic) return new Response(x, { status: r.status, headers: r.headers })
+                  // Rewrite each frame's levels to a moving, speech-like signal, so the canvas draws.
+                  let pending = new Uint8Array(0)
+                  let t = 0
+                  const synth = new TransformStream({
+                    transform(chunk, out) {
+                      const all = new Uint8Array(pending.length + chunk.length)
+                      all.set(pending); all.set(chunk, pending.length)
+                      let at = 0
+                      while (all.length - at >= 2) {
+                        const len = all[at] | (all[at + 1] << 8)
+                        if (all.length - at - 2 < len) break
+                        const frame = all.slice(at, at + 2 + len)
+                        let i = 2
+                        while (i + 2 <= frame.length) {
+                          const n = frame[i + 1]
+                          for (let c = 0; c < n; c++) {
+                            const env = 0.5 + 0.5 * Math.sin(t / 7 + c)
+                            frame[i + 2 + c] = Math.min(255, Math.round(80 + 175 * env * Math.random()))
+                          }
+                          i += 2 + n
+                        }
+                        t++
+                        out.enqueue(frame)
+                        at += 2 + len
+                      }
+                      pending = all.slice(at)
+                    }
+                  })
+                  return new Response(x.pipeThrough(synth), { status: r.status, headers: r.headers })
                 }
                 return r
               }
-            }"""
+            }""".replace("SYNTHETIC", "true" if args.synthetic else "false")
         )
 
         # Open Audio Devices: its icon in the action slot.

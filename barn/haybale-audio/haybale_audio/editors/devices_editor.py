@@ -351,7 +351,7 @@ class AudioDevicesEditor(BaseEditor):
                         LevelMeter(self._meter_stream(), slot, channels).mark(
                             f"audio-device-meter-{key}-{kind}"
                         )
-            numbers = hui.hint("").classes("truncate w-full").mark(f"audio-device-numbers-{key}-{kind}")
+            numbers = hui.hint("").classes("w-full").mark(f"audio-device-numbers-{key}-{kind}")
             row.numbers[kind] = numbers
             if not self._can_operate():
                 return
