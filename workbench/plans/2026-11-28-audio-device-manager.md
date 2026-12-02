@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working), merged ([#332](https://github.com/going-haywire/haywire/pull/332)); slice 5 (the monitoring fold-out) built, measured (*Slice 5 notes*) |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working), merged ([#332](https://github.com/going-haywire/haywire/pull/332)); slice 5 (the monitoring fold-out) in [#335](https://github.com/going-haywire/haywire/pull/335), measured, live-checked ([#335](https://github.com/going-haywire/haywire/pull/335#live-check)) |
 |---|---|
 
 ## Why
@@ -356,9 +356,12 @@ What decision 12 and the fold-out section left open, as built (2026-12-02):
   (silent; moved here from the side's line). Folding in stops listening.
 - **Listen and the test tone** take a Line like a node, off the event loop. The tone: 440 Hz,
   -20 dBFS, 1 s, 10 ms fades, on every channel; its user leaves once it and what the device
-  holds have played. Its level and length are the owner's to confirm.
+  holds have played. Level and length confirmed by the owner in the live check (2026-12-02).
 - **`Meters`** (BOOL, on): off, no route, no canvas, no row bar; the numbers and buttons stay.
 - **Measured**: see the PR.
+- **Live check, round 1 (2026-12-02).** Fold-out, Listen with the mic (meters, peak hold, clip
+  mark), Stop listening, the test tone on the headset (level and length right), the row bar with
+  a running graph, Revive in the fold-out: all passed.
 
 ### Slice 4 notes
 
