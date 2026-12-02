@@ -8,7 +8,13 @@ from typing import Any
 from haybale_audio.emitter import STATUS_INTERVAL, set_status
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput
 from haybale_audio.manager.badge import AudioDeviceBadge
-from haybale_audio.manager.node_devices import device_menu, device_to_open, refreshed_device_menu
+from haybale_audio.manager.node_devices import (
+    device_buffer,
+    device_lines,
+    device_menu,
+    device_to_open,
+    refreshed_device_menu,
+)
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -53,20 +59,6 @@ class DeviceOutSettings(NodeSettings):
         },
         promotable=Promotable.CONFIG,
     )
-    buffer_ms = setting[INT](
-        300,
-        min=0,
-        max=1000,
-        label="Device Buffer (ms)",
-        category="Output",
-        description=(
-            "Audio the sound device holds ahead. It keeps playing when the program is busy for "
-            "less than this, for example while a large graph loads, and delays the sound as much; 0 "
-            "uses the device's default. On Linux it is at least two of PipeWire's periods: 43 ms at "
-            "1024 frames and 48 kHz."
-        ),
-        promotable=Promotable.CONFIG,
-    )
     prefill = setting[INT](
         8,
         min=1,
@@ -75,8 +67,9 @@ class DeviceOutSettings(NodeSettings):
         category="Output",
         description=(
             "Blocks queued before playback starts and kept queued. More blocks ride out longer "
-            "stalls of the flow, with more delay. With the device's buffer they must hold one device "
-            "period and about 20 ms more; the status says when they don't."
+            "stalls of the flow, with more delay. With the device's buffer (its Device Buffer in "
+            "Audio devices) they must hold one device period and about 20 ms more; the status says "
+            "when they don't."
         ),
         promotable=Promotable.CONFIG,
     )
@@ -92,16 +85,21 @@ class DeviceOutSettings(NodeSettings):
 class DeviceOutNode(BaseNode):
     """Plays each block on an output device.
 
-    The first block opens the device at its own sample rate;
-    blocks are converted to it, and a mono block plays on both speakers of a stereo device.
+    The first block opens the device at its own sample rate, on all of its channels; blocks are
+    converted to it, a mono block plays on both speakers of a stereo device and a stereo block on
+    the first two channels of a larger one. Several Device Outs on one device, in one graph or in
+    several, play together: each has its own queue and Prefill, and the device plays their sum.
+    When the last one stops, the device stops playing at once but stays open for the Grace period
+    (a setting of Audio), so a graph started again plays at once.
 
     The Device menu lists System default and the devices added in Audio devices. The graph saves
     the name the device has there, so on another machine it plays on the device added there under
     that name. A graph saved before devices were added names the sound card itself: it still plays
     on it, and the badge says to add it in Audio devices.
 
-    A badge on the node says when its device does not work now: not plugged in, or not added on
-    this machine. It follows the device while the graph is open, running or not.
+    A badge on the node says when its device does not work now: not plugged in, not added on
+    this machine, or silent (open, but it takes no audio for 2 s). It follows the device while the
+    graph is open, running or not.
 
     Playback starts once the prefill is queued and restarts after a stall. A producer clock that
     differs slightly from the device clock is absorbed by adjusting the conversion ratio.
@@ -109,14 +107,18 @@ class DeviceOutNode(BaseNode):
     Crackling means the computer was too busy to feed the device in time. The status shows the
     queue in ms and the device's period, the frames it takes at once, as measured, then two counters:
     `stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late` are times
-    the sound device ran dry because the program was busy longer than the Device Buffer (raise it).
+    the sound device ran dry because the program was busy longer than the Device Buffer (raise it in
+    Audio devices).
 
-    The device takes a whole period at once, so the queue and the Device Buffer must hold one period
-    and about 20 ms of the flow's jitter, or playback stalls on every period; the status then ends in
-    `raise Prefill`. On Linux the Device Buffer is at least two of PipeWire's periods, which holds it.
+    The Device Buffer is the device's, set where the device is added in Audio devices (300 ms for
+    System default and a device not added). The device takes a whole period at once, so the queue
+    and the Device Buffer must hold one period and about 20 ms of the flow's jitter, or playback
+    stalls on every period; the status then ends in `raise Prefill`. On Linux the Device Buffer is
+    at least two of PipeWire's periods, which holds it.
 
-    A device that takes no audio for 2 s, or goes away, stops playback with an error on the status
-    that says what to try. On Linux a device plugged in is listed at once, without a refresh.
+    A device that goes away, or is not plugged in when the graph starts, does not stop the run:
+    the status says what it waits for, the blocks are dropped and counted, and playback carries on
+    once the device is back. On Linux a device plugged in is listed at once, without a refresh.
 
     Inputs:
         write: Queue the block on `audio` (wire it to an Audio Event's Block Ready)
@@ -181,29 +183,19 @@ class DeviceOutNode(BaseNode):
             raise ValueError("write needs an audio block")
         if self.hb_output is None:
             self.hb_badge.refresh()
-            try:
-                name = device_to_open("output", str(self.output.device))
-            except Refusal as exc:
-                set_status(self, f"Error: {exc.message}")
-                raise
+            saved = str(self.output.device)
             self.hb_output = DeviceOutput(
-                name,
-                int(self.output.prefill),
-                latency=int(self.output.buffer_ms) / 1000 or None,
+                prefill_blocks=int(self.output.prefill),
+                latency=device_buffer(saved),
+                lines=device_lines(),
+                resolve=lambda: device_to_open("output", saved),
             )
         try:
             self.hb_output.write(audio)
-        except Refusal as exc:  # the device did not open: say why on the card, and in the error
+        except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
             self.hb_close()
             set_status(self, f"Error: {exc.message}")
             raise
-        if self.hb_output.error is not None:
-            error = self.hb_output.error
-            self.hb_close()
-            if isinstance(error, Refusal):  # the device went silent or away: say so, as on open
-                set_status(self, f"Error: {error.message}")
-                raise error
-            raise RuntimeError(f"the sound device failed: {error}") from error
         self.out("depth", self.hb_output.depth)
         now = time.monotonic()
         if now - self.hb_status_at >= STATUS_INTERVAL:
@@ -220,7 +212,12 @@ class DeviceOutNode(BaseNode):
 
 
 def status_text(out: DeviceOutput) -> str:
-    """Return the status line of a playing ``out``: its queue and period, and what went wrong."""
+    """Return the status line of a playing ``out``: its queue and period, and what went wrong.
+
+    While the device is not there: what it waits for, and the blocks dropped meanwhile.
+    """
+    if out.waiting is not None:
+        return f"Waiting for the device: {out.waiting} Dropped {out.dropped} blocks."
     period = str(out.period_frames) if out.period_frames else "–"
     text = (
         f"Playing {out.channels} ch at {out.sample_rate} Hz, queue {out.queue_ms:.0f} ms, period {period}, "

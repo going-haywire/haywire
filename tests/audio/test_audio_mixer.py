@@ -244,3 +244,64 @@ def test_tick_mixes_inputs_of_other_rates_and_channels(graph_with_library_system
     mixed = mixer.node.ports["mixed"].get_value()
     assert (mixed.channels, mixed.frames, mixed.sample_rate) == (2, 256, 48000)
     np.testing.assert_allclose(mixed.data, 0.75, atol=1e-2)
+
+
+def _sine(start: int, frames: int, rate: int = 48000) -> AudioBlock:
+    n = np.arange(start, start + frames)
+    return AudioBlock(np.sin(2 * np.pi * 1000 * n / rate).astype(np.float32)[None, :] * 0.5, rate)
+
+
+def _steps(signal: np.ndarray) -> float:
+    """The largest jump between neighbouring frames."""
+    return float(np.abs(np.diff(signal)).max())
+
+
+@pytest.mark.unit
+def test_buffer_fades_in_where_playback_starts():
+    from haybale_audio.dsp.buffer import FADE_SECONDS
+
+    buf = PullBuffer(48000, 1, 256, prefill_blocks=4)
+    for i in range(12):  # more than the prefill: playback starts mid-waveform
+        buf.write(_sine(i * 256, 256))
+    out = buf.read(1024)
+    assert out is not None
+    fade = round(48000 * FADE_SECONDS)
+    assert abs(out[0, 0]) < 0.01, "the first frame is near silence"
+    assert _steps(out[0]) < 0.1, "no step anywhere: a 1 kHz sine at 0.5 moves at most 0.066 a frame"
+    assert np.abs(out[0, fade:]).max() > 0.45, "full level after the fade"
+
+
+@pytest.mark.unit
+def test_buffer_ramps_to_silence_where_the_queue_runs_dry():
+    from haybale_audio.dsp.buffer import FADE_SECONDS
+
+    fade = round(48000 * FADE_SECONDS)
+    buf = PullBuffer(48000, 1, 256, prefill_blocks=4)
+    for i in range(6):
+        buf.write(_sine(i * 256, 256))
+    played = [buf.read(256) for _ in range(5)]
+    assert all(p is not None for p in played)
+    assert buf.restarts == 1, "the queue ran dry in the last read"
+    rest = [buf.read(64) for _ in range(fade // 64 + 2)]
+    assert rest[-1] is None, "after the ramp, reads wait for the prefill again"
+    tail = [r for r in rest if r is not None]
+    signal = np.concatenate([p for p in played if p is not None] + tail, axis=1)[0]
+    assert _steps(signal) < 0.1, "the cut ramps down instead of stepping to silence"
+    assert abs(signal[-1]) < 0.01
+
+
+@pytest.mark.unit
+def test_buffer_restarting_during_a_ramp_keeps_both_edges_smooth():
+    buf = PullBuffer(48000, 1, 64, prefill_blocks=2)
+    pieces = []
+    for i in range(4):
+        buf.write(_sine(i * 64, 64))
+    for _ in range(4):
+        pieces.append(buf.read(64))
+    for i in range(4):  # the source comes back while the ramp still runs
+        buf.write(_sine(1000 + i * 64, 64))
+    for _ in range(6):
+        pieces.append(buf.read(64))
+    silence = np.zeros((1, 64), np.float32)
+    signal = np.concatenate([p if p is not None else silence for p in pieces], axis=1)[0]
+    assert _steps(signal) < 0.1

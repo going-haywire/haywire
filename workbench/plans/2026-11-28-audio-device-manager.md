@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below) |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in three rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), the cracks on stop still open |
 |---|---|
 
 ## Why
@@ -161,6 +161,9 @@ For the meters:
     number at the end; never a guess between two.
 11. **System default**: two fixed rows in the editor, always watched, never removed. Its Line is
     keyed by the device it resolves to when it opens, so it shares a managed device's Line.
+    *Changed in slice 3 (the owner, 2026-11-29):* System default is an entry of the device list
+    like any other, as the Volumes editor's project volume is: always there and first, stored
+    only once changed, editable for its Device Buffer, never removed or renamed.
 12. **The meters' stream**: one route per open editor, the peaks of every open fold-out as binary
     frames (one byte per channel and frame, about 25 frames a second, only while a fold-out is
     open), behind the login gate and removed in the editor's `cleanup()`. (Open question 8.)
@@ -210,6 +213,160 @@ Round 2, 2026-11-29, studio at dbeecf628 (master with #310 merged in):
 | unplug: card (promoted Device) and Node Settings both follow unplug and replug | pass | | |
 
 No errors in the ledger during either round.
+
+### Slice 3 live check
+
+Round 1, 2026-11-30, studio at d6033bfd3 (Linux, PipeWire's JACK layer, the HyperX USB headset):
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| two_outs: two Device Outs on one device | pass | some cracks when the run stops, none while it runs | cbf727695 (reverted) |
+| rate: Device In at 16 kHz | pass | | |
+| in_use: Audio Devices shows in use | pass | | |
+| unplug: Waiting for the device, the run goes on | pass | | |
+| replug: carries on without a restart | pass | | |
+| default_buffer: System default's Device Buffer | pass | | |
+
+No errors in the ledger during the round.
+
+Round 2, 2026-11-30, studio at 7eb81262c:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | fail | still some cracks at the end | c4fe05a17 (reverted), 8a914f30f |
+
+Recording the headset's monitor ports found one cause, fixed in 8a914f30f: a Device Out that did
+not play held the Line while the other played, so the device ran dry.
+
+Round 3, 2026-11-30, studio at dd8d61e5a:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | fail | the cracks are still there; the studio stopped answering | |
+
+The fades of cbf727695 and c4fe05a17 changed nothing and are reverted (a61581e33). The cause of
+the cracks: when the last graph stops, core's `unfreeze_after_run` collects the whole heap, which
+holds the GIL for about 75 ms (the stall watchdog's reports), and `freeze_for_run` as long when the
+first starts. A Line kept for the grace period still runs its JACK clients, whose process callbacks
+are Python: they miss three or four periods (pw-top counts them as errors), and the device plays
+zeros. Reproduced outside the studio: holding the GIL 200 ms while a Line plays a sine leaves
+2048 frames of zeros. Before slice 3 the nodes closed their streams in the stop's cleanup, before
+the collection.
+
+Fixed by pausing the stream (see the notes below, *The grace period*).
+
+The studio that stopped answering was alive, at about 1% CPU, with no core dump. The cause, found
+with a stress of the real JACK Lines under gdb: PipeWire's JACK layer stops a client's realtime
+thread with `pthread_cancel` on `jack_deactivate`; when our Python process callback waits for the
+GIL just then, the thread dies holding the GIL's mutex and every Python thread waits forever
+(`.insights/project_pipewire_jack_cancel_hang.md`). Fixed by `loop.cancel = false` for the
+studio's JACK clients (the owner chose a configuration of the studio's own, 2026-11-30): the
+studio reads PipeWire's configuration through a folder of links in haybale-audio's storage, plus
+one drop-in with the setting (`PIPEWIRE_CONFIG_DIR`); PipeWire's own configuration is unchanged.
+The stress then ran 150 cycles without a hang (before: hung at cycles 4, 18 and 65).
+
+Round 4, 2026-12-01, studio at ef91f630a:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | fail | crackles, both at the start and the stop | |
+| restart_grace: a restart within the Grace period plays at once | fail | crackles | |
+| no_hang: starting and stopping quickly never hangs the studio | pass | | |
+| in_use: Audio Devices shows in use only while running | pass | | |
+
+The studio no longer stopped answering. The recordings in that studio show no dropout anywhere in
+the sound. There are three start and stop cycles each: a stop, a restart within the grace period,
+and one after it. One set used a 250 Hz tone in place of the sentence, the other the sentence
+itself, with clicks found by their energy above 9 kHz, where audio resampled from 16 kHz has none.
+The only clicks are one step at each start and one at each stop:
+
+- **At the start:** the pull buffer starts playing at the prefill depth and drops older audio
+  (`keep_newest`), so the sound begins mid-wave.
+- **At the stop:** the pause ends the stream mid-wave.
+
+Master's Device Out, recorded the same way, gives the same steps (0.277 at each start, 0.19 to
+0.26 at each stop). So these clicks predate slice 3, and the cracks slice 3 added (round 3) are
+gone. The microphone was muted during the recordings, so the monitored path carried only silence.
+
+The ledger logged one error during the round: `RuntimeError: dictionary changed size during
+iteration` in NiceGUI's outbox, where a UI element was updated while the outbox was sending its
+updates. No context was recorded. A tracer of UI updates made off the event loop found none in ten
+start and stop cycles or a device change, and it stays in the studio for the next round.
+
+The owner then narrowed the clicks down: with only the microphone and the headset, starting and
+stopping the run is clean. Starting and stopping the File Player while the run continues clicks.
+That is the Device Out's buffer meeting a source that starts or stops mid-waveform: the start drops
+the audio before the prefill depth, and the end runs dry straight to silence.
+
+Decided (the owner, 2026-12-01, 1a): a fixed de-click of 5 ms in the pull buffer, so in every
+Device Out (and each Audio Mixer input), with no setting. Each playback start fades in, and where
+the queue runs dry the last frame played ramps to silence. No fade settings on the File Player.
+
+Measured in the studio with the owner's rewired graph, the File Player playing the 250 Hz tone and
+its Run Buttons pressed four times each: with the de-click, no click and no step larger than the
+tone's own slope (0.0099); with it switched off, a click at each of the eight presses (steps up to
+0.28).
+
+Round 5, 2026-12-01, studio at 29163cfe2, the two checks that failed:
+
+| Check | Verdict | Note | Fixed in |
+|---|---|---|---|
+| stop_clean: stopping the run is clean | pass | no crackles anymore | 29163cfe2 |
+| restart_grace: a restart within the Grace period plays at once | pass | | 29163cfe2 |
+
+The owner made the NiceGUI outbox error happen again (`RuntimeError: dictionary changed size during
+iteration`), and the tracer caught where UI updates are made off the event loop:
+
+- **Node status labels set from audio threads.** Device In's `hb_report` sets its status port on the
+  pump thread (`audio-pump`), and `hb_start` on the flow's thread. Setting a port runs the widget's
+  `on_model_changed` on the same thread, which updates the NiceGUI element and adds it to the
+  outbox while the outbox may be iterating its updates on the event loop. Device In does the same on
+  master. Core has the hand-off, `BaseNode.post_value`, and the node canon's threading contract
+  requires it for a thread the node owns; `set_status` now uses it (the owner pointed to it). The
+  tracer then logged nothing in three runs of the owner's graph with the File Player started and
+  stopped.
+- **Editors redrawn from core's file watcher thread** (`file_watcher._process_debounced_events`,
+  the Devices and Gates editors), during the hot reloads of the control run, not in the owner's
+  round. That one is core's own (#325).
+
+### Slice 3 notes
+
+What the decisions left open, as built:
+
+- **Where the work runs.** The output Line's feeder thread (the one that fed each device before)
+  sums its users' renders; each Device Out keeps its own `PullBuffer` (queue, drift control,
+  Prefill). The input Line's callback copies each block once and puts that copy in every user's
+  queue (half a second each); picking channels, resampling (`StreamResampler`) and reblocking run
+  on each Device In's reading thread. No callback calls into the graph.
+- **The Line opens the whole device**: all its channels, at the device's rate (the server's on
+  JACK), input blocks of 256 frames. A stereo block on an eight-channel device plays on channels
+  1–2; a Device In's Sample Rate other than the device's is converted, on JACK too.
+- **Carrying on.** A Line whose stream the sound system ends closes; its users take a Line again
+  by their saved name after the next change of the devices, or every 2 s (never twice within
+  0.25 s), so System default follows a new default device. A device not plugged in when the run
+  starts is waited for the same way (protokol §10.5); one not added still stops the run.
+- **The grace period** (changed after live check round 3, the owner, 2026-11-30): the last user
+  stops the Line's stream at once and the Line stays open, paused, for the grace period; the next
+  user starts the same stream again. A paused stream runs no callback, so core's collection at
+  the last graph's stop (about 75 ms holding the GIL) finds no stream that needs the interpreter.
+  What the device still held is cut, as before slice 3.
+- **PipeWire never cancels a client's thread**: before its first JACK client the library points
+  its process at a PipeWire configuration of its own (`io/pipewire_config.py`): links to every
+  file PipeWire would read, plus `jack.conf.d/99-haywire.conf` setting `loop.cancel = false`, in
+  `~/.haywire/db/haybale_audio/pipewire/<hash>/`. Otherwise stopping a JACK client can cancel
+  its thread inside a Python callback and hang the studio.
+- **Health**: `working` while a Line plays or records, `closed` while it is paused, `silent` after
+  2 s without a cycle (the PipeWire advice as the reason). A Line's own thread reports both; the change reaches the badges on the
+  event loop.
+- **Device Buffer**: `buffer_ms` per device in `audio-devices.toml` and the Add/Edit dialog, shown
+  only for a device with an output; System default's is set on its own entry (decision 11, as
+  changed). 300 ms, the node's old default, where none is set, and for names not added. A graph saved with a
+  Device Buffer on the node loads unchanged: core skips a setting the node no longer has, so the
+  value is ignored.
+- **PortAudio**: every `Device watch` seconds, while no Line is open, the watch restarts PortAudio
+  without the garbage-collection scan. An input unplugged while its Line is open shows `silent`
+  and is not reopened under PortAudio, which cannot read its list again while a stream is open:
+  revive (slice 4) is the remedy there.
 
 ### Slice 2 notes
 

@@ -16,8 +16,9 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_audio.editors.devices_editor import AudioDevicesEditor
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.states.devices_state import AudioDevicesState
+from haybale_audio.value import AudioBlock
 from haywire.core.access import AccessTier
-from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET, FakeSystem
+from tests.audio.test_audio_devices_state import BUILT_IN, BUILTIN, HEADSET, FakeSystem
 
 pytestmark = pytest.mark.unit
 
@@ -167,8 +168,73 @@ async def test_an_admin_adds_a_device_from_what_the_sound_system_lists(user: Use
     assert HEADSET in select.options
     select.set_value(HEADSET)
     user.find(marker="audio-device-dialog-save").click()
-    assert h.state.devices() == {"Headset": AudioDevice("Headset", HEADSET, None)}
+    assert h.state.devices() == {**BUILTIN, "Headset": AudioDevice("Headset", HEADSET, None)}
     assert h.marked("audio-device-row-Headset")
+
+
+@pytest.mark.anyio
+async def test_an_admin_sets_the_device_buffer_of_a_device(user: User, env: Any) -> None:
+    h = env()
+    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    await _open(user, h)
+    user.find(marker="audio-device-edit-Speakers").click()
+    field = _one(user, "audio-device-form-buffer", ui.number)
+    assert field.value == 300, "a device that names none: the default"
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()["Speakers"].buffer_ms is None, "left at the default: nothing saved"
+    user.find(marker="audio-device-edit-Speakers").click()
+    _one(user, "audio-device-form-buffer", ui.number).set_value(120)
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()["Speakers"] == AudioDevice("Speakers", None, BUILT_IN, 120)
+
+
+@pytest.mark.anyio
+async def test_system_default_can_be_edited_for_its_device_buffer_but_not_removed(
+    user: User, env: Any
+) -> None:
+    h = env()
+    await _open(user, h)
+    assert h.marked("audio-device-edit-System-default")
+    assert not h.marked("audio-device-delete-System-default")
+    user.find(marker="audio-device-edit-System-default").click()
+    assert user.find(marker="audio-device-form-builtin").elements
+    await user.should_not_see(marker="audio-device-form-output")  # its sides are the system's
+    _one(user, "audio-device-form-buffer", ui.number).set_value(150)
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()["System default"].buffer_ms == 150
+
+
+@pytest.mark.anyio
+async def test_the_device_buffer_shows_only_with_an_output(user: User, env: Any) -> None:
+    h = env()
+    h.state.save_device(AudioDevice("Mic", input=HEADSET))
+    await _open(user, h)
+    user.find(marker="audio-device-edit-Mic").click()
+    dialog = h.editor._dialog
+    assert dialog is not None
+    (field,) = [el for el in dialog.descendants() if "audio-device-form-buffer" in el._markers]
+    assert not field.visible, "an input has no Device Buffer"
+    _one(user, "audio-device-form-output", ui.select).set_value(BUILT_IN)
+    assert field.visible
+    user.find(marker="audio-device-dialog-save").click()
+    assert h.state.devices()["Mic"].output == BUILT_IN
+
+
+@pytest.mark.anyio
+async def test_a_device_in_use_says_so(user: User, env: Any) -> None:
+    from haybale_audio.io.device import DeviceOutput
+    from tests.audio.test_device_out import FakeBackend
+
+    h = env(AccessTier.VIEW)
+    h.system.output = FakeBackend()
+    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    await _open(user, h)
+    assert "in use" not in h.text("audio-device-status-Speakers-output")
+    out = DeviceOutput(lines=h.state.lines, resolve=lambda: h.state.resolve("Speakers", "output"))
+    out.write(AudioBlock.silence(2, 256, 48000))
+    h.redraw()
+    assert h.text("audio-device-status-Speakers-output").startswith("out · in use · ")
+    out.close()
 
 
 @pytest.mark.anyio
@@ -181,7 +247,7 @@ async def test_a_refused_device_says_why_and_saves_nothing(user: User, env: Any)
     error = _one(user, "audio-device-dialog-error", ui.label)
     assert error.visible, "a device needs an input or an output"
     assert error.text
-    assert h.state.devices() == {}
+    assert h.state.devices() == BUILTIN
 
 
 @pytest.mark.anyio
@@ -193,7 +259,7 @@ async def test_save_rechecks_admin_at_the_click(user: User, env: Any) -> None:
     _one(user, "audio-device-form-input", ui.select).set_value(HEADSET)
     h.tier = AccessTier.EDIT  # demoted while the dialog is open
     user.find(marker="audio-device-dialog-save").click()
-    assert h.state.devices() == {}
+    assert h.state.devices() == BUILTIN
 
 
 @pytest.mark.anyio
@@ -203,7 +269,7 @@ async def test_an_admin_removes_a_device(user: User, env: Any) -> None:
     await _open(user, h)
     user.find(marker="audio-device-delete-Mic").click()
     user.find(marker="audio-device-delete-confirm").click()
-    assert h.state.devices() == {}
+    assert h.state.devices() == BUILTIN
     assert not h.marked("audio-device-row-Mic")
 
 

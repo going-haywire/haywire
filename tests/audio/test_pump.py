@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import threading
+from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_audio.emitter import BlockPump
+from haybale_audio.emitter import BlockPump, set_status
 from haybale_audio.value import AudioBlock
 from tests.wait import wait_until
 
@@ -98,3 +99,12 @@ def test_unpaced_delivers_each_block_as_soon_as_it_is_produced():
     assert ended.wait(10)
     assert seen == [0, 1, 2, 3, 4]
     assert log == [], "an unpaced pump never sleeps: the source keeps the time"
+
+
+@pytest.mark.unit
+def test_set_status_posts_the_write_instead_of_setting_the_port():
+    """A status set on an audio thread must not drive the label's widget there (node canon)."""
+    node = MagicMock()
+    set_status(node, "Listening")
+    node.post_value.assert_called_once_with("status", "Listening")
+    node.ports.__getitem__.assert_not_called()

@@ -105,8 +105,12 @@ class SoundSystem(Protocol):
         """Return the ``kind`` entries and the one System default opens; both empty without devices."""
         ...
 
-    def refresh(self) -> bool:
-        """Read the devices again; return whether ``entries`` now lists them as they are."""
+    def refresh(self, *, idle: bool = False) -> bool:
+        """Read the devices again; return whether ``entries`` now lists them as they are.
+
+        ``idle``: the caller knows no stream of the process is open (no Line is), so the sound
+        system need not look before it restarts.
+        """
         ...
 
     def watch(self, on_change: Callable[[], None]) -> DeviceWatch | None:

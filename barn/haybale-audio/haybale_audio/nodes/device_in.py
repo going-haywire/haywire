@@ -14,6 +14,7 @@ from haybale_audio.io.device import (
 )
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.node_devices import (
+    device_lines,
     device_menu,
     device_to_open,
     input_channels,
@@ -100,8 +101,8 @@ class DeviceInSettings(NodeSettings):
         label="Sample Rate",
         category="Input",
         description=(
-            "Samples per second. The device's own rate needs no conversion by the sound system. On "
-            "Linux every device runs at PipeWire's rate, and another is refused."
+            "Samples per second. The device's own rate needs no conversion; another is converted "
+            "from it. On Linux every device runs at PipeWire's rate."
         ),
         widget_config={"options": [_DEVICE_RATE, "44100", "48000", "96000"]},
         promotable=Promotable.CONFIG,
@@ -112,7 +113,9 @@ class DeviceInSettings(NodeSettings):
         max=8192,
         label="Block Size",
         category="Input",
-        description="Samples per block. 256 at 48 kHz is a block every 5.3 ms.",
+        description=(
+            "Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms."
+        ),
         promotable=Promotable.CONFIG,
     )
 
@@ -134,21 +137,28 @@ class DeviceInNode(BaseNode):
     devices were added names the sound card itself: it still records from it, and the badge says
     to add it in Audio devices.
 
-    A badge on the node says when its device does not work now: not plugged in, or not added on
-    this machine. It follows the device while the graph is open, running or not.
+    A badge on the node says when its device does not work now: not plugged in, not added on
+    this machine, or silent (open, but it delivers no audio for 2 s; the badge says what to try).
+    It follows the device while the graph is open, running or not.
+
+    Several Device Ins on one device, in one graph or in several, share the device: each records
+    its own channels at its own rate and block size. When the last one stops, the device stops
+    recording at once but stays open for the Grace period (a setting of Audio), so a graph started
+    again records at once.
+
+    A device that goes away, or is not plugged in when the graph starts, does not stop the run:
+    the status says what it waits for, and recording carries on once the device is back.
 
     On Linux the devices are reached through PipeWire's JACK layer (pipewire-jack): a device
     plugged in is listed at once, without a refresh, and every device runs at PipeWire's sample
-    rate. A device that delivers no audio for 2 s, or goes away, ends the recording with an error
-    on the status that says what to try.
+    rate. A Sample Rate other than the device's is converted.
 
     Channels picks what to record: a number records that many from the first (`2` is channels 1
     and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
     `ch 4–8 of 8`.
 
-    The status shows what the device really delivers: channels, sample rate, block size and its
-    input latency. A device can impose its own block size: the status then shows the size asked
-    for in brackets, and a Reblock node fixes the size where a node needs it.
+    The status shows what is recorded: channels, sample rate and block size, and the device's
+    input latency.
 
     Two counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
     more than half a second. `overflow` counts the times the device itself lost input because the
@@ -233,20 +243,22 @@ class DeviceInNode(BaseNode):
             return None
         try:
             channels = parse_channels(str(self.recording.channels))
-            name = device_to_open("input", str(self.recording.device))
         except Refusal as exc:
             set_status(self, f"Error: {exc.message}")
             raise
+        saved = str(self.recording.device)
         device = DeviceInput(
-            name,
-            _number(str(self.recording.sample_rate)),
-            channels,
-            int(self.recording.block_size),
+            sample_rate=_number(str(self.recording.sample_rate)),
+            channels=channels,
+            block_size=int(self.recording.block_size),
+            lines=device_lines(),
+            resolve=lambda: device_to_open("input", saved),
+            on_wait=lambda reason: set_status(self, f"Waiting for the device: {reason}"),
         )
-        self.hb_input = device  # set first: a stream that opens and then fails to start is still closed
+        self.hb_input = device  # set first: a Line taken, then failing, is still given back
         try:
             device.open()
-        except Refusal as exc:  # the device did not open: say why on the card, and in the error
+        except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
             self.hb_stop()
             set_status(self, f"Error: {exc.message}")
             raise
@@ -262,7 +274,8 @@ class DeviceInNode(BaseNode):
             paced=False,
         )
         self.hb_pump.start()
-        set_status(self, f"Listening {_recorded(device)} at {device.sample_rate} Hz")
+        if device.waiting is None:
+            set_status(self, f"Listening {_recorded(device)} at {device.sample_rate} Hz")
         return "started"
 
     def hb_report(self, device: DeviceInput) -> None:
@@ -297,11 +310,8 @@ class DeviceInNode(BaseNode):
 
 def status_text(device: DeviceInput) -> str:
     """Return the status line of a running ``device``: what it really delivers, and what it lost."""
-    blocks = f"blocks {device.block_frames}"
-    if device.block_frames != device.block_size:
-        blocks += f" (asked {device.block_size})"
     return (
-        f"Listening {_recorded(device)} at {device.sample_rate} Hz, {blocks}, "
+        f"Listening {_recorded(device)} at {device.sample_rate} Hz, blocks {device.block_size}, "
         f"latency {device.latency * 1000:.1f} ms, lost {device.lost}, overflow {device.overflows}"
     )
 

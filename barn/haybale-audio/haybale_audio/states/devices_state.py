@@ -14,9 +14,12 @@ from nicegui import core
 
 from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.devices import DeviceEntry, Kind, label, match
+from haybale_audio.io.lines import NO_AUDIO_SECONDS, DeviceAbsent, Line, Lines, silence_advice
 from haybale_audio.io.sound_system import sound_system
 from haybale_audio.io.streams import DeviceWatch, SoundSystem
 from haybale_audio.manager.device_list import (
+    DEFAULT_BUFFER_MS,
+    MAX_BUFFER_MS,
     AudioDevice,
     DeviceListError,
     device_list_path,
@@ -33,6 +36,8 @@ logger = logging.getLogger(__name__)
 KINDS: tuple[Kind, ...] = ("input", "output")
 #: Seconds between device checks when the setting cannot be read.
 DEFAULT_WATCH_S = 1.0
+#: Seconds a Line stays open after its last user left, when the setting cannot be read.
+DEFAULT_GRACE_S = 2.0
 #: The device watch's thread name.
 WATCH_THREAD = "audio-device-watch"
 #: The longest name a device may have.
@@ -52,7 +57,10 @@ class Listing:
 
 @state(
     label="Audio devices",
-    description="This machine's audio devices: their names, and whether each works now",
+    description=(
+        "This machine's audio devices: their names, whether each works now, and one open stream per "
+        "device shared by every node using it"
+    ),
 )
 class AudioDevicesState(AppState):
     """Owns this machine's device list and watches the sound system for devices coming and going.
@@ -62,6 +70,11 @@ class AudioDevicesState(AppState):
     ``Device watch`` seconds looks for a sound server that started or stopped. Each change is
     published as a payload-free ``AudioDevicesChanged`` scheduled onto the event loop; ``health``
     reads the last listing, so drawing never lists devices.
+
+    It keeps the open Lines (``lines``), one stream per device and direction, which Device In and
+    Device Out take: a device with an open Line is ``working``, or ``silent`` once it delivers or
+    takes no audio. Under PortAudio, which reports no devices coming or going, every check reads
+    the devices again while no Line is open; it cannot while one is.
     """
 
     def __init__(self) -> None:
@@ -70,6 +83,13 @@ class AudioDevicesState(AppState):
         """Returns the sound system to list the devices of: the one for this computer."""
         self.watch_s: Callable[[], float] = _watch_from_settings
         """Seconds between checks for a sound server that started or stopped."""
+        self.grace_s: Callable[[], float] = _grace_from_settings
+        """Seconds a Line stays open after its last user left."""
+        self.reads_again: bool = not sys.platform.startswith("linux")
+        """Whether a check reads the devices again while no Line is open, when the sound system
+        reports no changes (PortAudio on macOS and Windows). Never on Linux: restarting PortAudio
+        aborts the process once a JACK server it reached has gone
+        (``.insights/project_portaudio_jack_on_pipewire.md``)."""
         self.list_path: Callable[[], Path] = device_list_path
         """Returns where the device list lives."""
         self.device_list_error: str | None = None
@@ -92,15 +112,26 @@ class AudioDevicesState(AppState):
         """Set by the sound system's watch when a device may have come or gone."""
         self._listeners: list[weakref.WeakMethod[HealthListener] | HealthListener] = []
         self._used: weakref.WeakKeyDictionary[object, tuple[str, Kind]] = weakref.WeakKeyDictionary()
+        self.lines = Lines(
+            lambda: self.system().output_backend(),
+            lambda: self.system().input_backend(),
+            grace_s=lambda: self.grace_s(),
+            on_changed=self._line_changed,
+        )
+        """The open Lines, one per device and direction, shared by every node using the device."""
 
     def on_disable(self) -> None:
         self._disabled = True
         self._stop_watch()
+        self.lines.close_all()
 
     # -- the device list -----------------------------------------------------------------
 
     def devices(self) -> dict[str, AudioDevice]:
-        """This machine's devices, by name; ``{}`` if the list cannot be read (``device_list_error``)."""
+        """This machine's devices, by name, System default first; ``{}`` if the list cannot be read.
+
+        Why it cannot be read is in ``device_list_error``.
+        """
         path = self.list_path()
         try:
             stat = path.stat()
@@ -125,11 +156,22 @@ class AudioDevicesState(AppState):
     def save_device(self, device: AudioDevice, *, replaces: str | None = None) -> None:
         """Write ``device`` to the device list; ``replaces`` names the device it renames.
 
+        System default, built in, takes only its Device Buffer: saved with ``replaces`` System
+        default, no sides and its own name.
+
         Raises:
             Refusal: The name is empty, taken or ``System default``, the device names neither an
-                input nor an output, or the list cannot be read.
+                input nor an output, its Device Buffer is out of range, System default is renamed
+                or given a side, or the list cannot be read.
         """
         name = device.name
+        if device.buffer_ms is not None and not 0 <= device.buffer_ms <= MAX_BUFFER_MS:
+            raise Refusal(f"The Device Buffer is from 0 to {MAX_BUFFER_MS} ms.")
+        if replaces == DEFAULT_DEVICE:
+            if not device.built_in or device.input is not None or device.output is not None:
+                raise Refusal(f"'{DEFAULT_DEVICE}' is built in: only its Device Buffer can change.")
+            self._write_devices(device, replaces)
+            return
         if not name.strip() or name != name.strip() or not name.isprintable():
             raise Refusal("A device needs a name, without spaces at its start or end.")
         if len(name) > MAX_NAME:
@@ -138,17 +180,26 @@ class AudioDevicesState(AppState):
             raise Refusal(f"'{DEFAULT_DEVICE}' is the device the sound system chooses: choose another name.")
         if device.input is None and device.output is None:
             raise Refusal(f"Device '{name}' needs an input or an output.")
+        if name in self.devices() and name != replaces:
+            raise Refusal(f"A device named '{name}' already exists.")
+        self._write_devices(device, replaces)
+
+    def _write_devices(self, device: AudioDevice, replaces: str | None) -> None:
         devices = self.devices()
         if self.device_list_error is not None:
             raise Refusal(f"The device list cannot be read: {self.device_list_error}")
-        if name in devices and name != replaces:
-            raise Refusal(f"A device named '{name}' already exists.")
-        kept = [d for n, d in devices.items() if n not in (name, replaces)]
+        kept = [d for n, d in devices.items() if n not in (device.name, replaces)]
         save_devices(self.list_path(), [*kept, device])
         self._changed()
 
     def delete_device(self, name: str) -> None:
-        """Remove ``name`` from the device list; nothing happens if it is not there."""
+        """Remove ``name`` from the device list; nothing happens if it is not there.
+
+        Raises:
+            Refusal: ``name`` is System default, which is built in.
+        """
+        if name == DEFAULT_DEVICE:
+            raise Refusal(f"'{DEFAULT_DEVICE}' is built in and cannot be removed.")
         devices = self.devices()
         if name in devices:
             save_devices(self.list_path(), [d for n, d in devices.items() if n != name])
@@ -173,7 +224,8 @@ class AudioDevicesState(AppState):
     def refresh(self) -> None:
         """Read the devices again now, and publish a change (the refresh button)."""
         system = self.system()
-        current = system.refresh()
+        # While no Line is open PortAudio restarts without looking for open streams first.
+        current = self.lines.when_idle(lambda: system.refresh(idle=True)) or system.refresh()
         with self._lock:
             self.stale = not current
         self._list(system, always=True)
@@ -201,7 +253,7 @@ class AudioDevicesState(AppState):
         text = label(entry, kind, sys.platform)
         if entry.name != system_name:
             text = f"{text} (saved as '{system_name}')"
-        return DeviceHealth("closed", text)
+        return _line_health(self.lines.get(kind, entry.name), kind, text)
 
     def unhealthy(self) -> bool:
         """Whether the device list cannot be read, or a side of an added device does not work now."""
@@ -219,7 +271,8 @@ class AudioDevicesState(AppState):
         listing = self._listing(kind)
         if listing.default is None:
             return DeviceHealth("not plugged in", f"the sound system has no {kind} device now")
-        return DeviceHealth("closed", label(listing.default, kind, sys.platform))
+        text = label(listing.default, kind, sys.platform)
+        return _line_health(self.lines.get(kind, listing.default.name), kind, text)
 
     # -- what the nodes use ---------------------------------------------------------------
 
@@ -258,24 +311,39 @@ class AudioDevicesState(AppState):
         system_name = device.system_name(kind)
         return match(system_name, entries) if system_name is not None else None
 
-    def resolve(self, name: str, kind: Kind) -> str | None:
-        """The name a ``kind`` stream of the saved ``name`` opens; ``None`` for System default.
+    def resolve(self, name: str, kind: Kind) -> str:
+        """The name a ``kind`` stream of the saved ``name`` opens now, System default's included.
+
+        System default is the device it opens now, so its Line is that device's.
 
         Raises:
-            Refusal: The device is not added on this machine, has no ``kind`` side, is not plugged
-                in, or the device list cannot be read.
+            DeviceAbsent: The device is not plugged in, or System default has no device now.
+            Refusal: The device is not added on this machine, has no ``kind`` side, or the device
+                list cannot be read.
         """
-        if not name or name == DEFAULT_DEVICE:
-            return None
+        name = name or DEFAULT_DEVICE
         entry = self.entry_for(name, kind)
         if entry is not None:
             return entry.name
         health = self.health(name, kind)
+        if health.state == "not plugged in":
+            raise DeviceAbsent(f"{health.reason[0].upper()}{health.reason[1:]}.")
         advice = {
             "not added": " Add it in Audio devices.",
             "not plugged in": " Plug it in, or press refresh in Audio devices.",
         }.get(health.state, "")
         raise Refusal(f"Device '{name}': {health.reason}.{advice}")
+
+    def device_buffer_s(self, name: str) -> float | None:
+        """The Device Buffer of the saved output ``name``, in seconds; ``None`` for the device's default.
+
+        System default and names not added hold ``DEFAULT_BUFFER_MS``.
+        """
+        device = self.devices().get(name)
+        buffer_ms = (
+            device.buffer_ms if device is not None and device.buffer_ms is not None else DEFAULT_BUFFER_MS
+        )
+        return buffer_ms / 1000 if buffer_ms > 0 else None
 
     def watch_health(self, callback: HealthListener) -> Callable[[], None]:
         """Call ``callback`` after any change that may change a device's health; returns ``unwatch``.
@@ -390,6 +458,8 @@ class AudioDevicesState(AppState):
                     # computer: a JACK server may have started or stopped.
                     system = self.system()
                     watch = self._watch(system)
+                    if watch is None and self.reads_again:
+                        self._read_again(system)
                     self._check(system)
                 if self._poke.wait(timeout=self.watch_s()):
                     self._poke.clear()
@@ -416,17 +486,40 @@ class AudioDevicesState(AppState):
             self._changed()  # the editor says whether refresh is needed
         return watch
 
+    def _read_again(self, system: SoundSystem) -> None:
+        """Read the devices again while no Line is open (PortAudio: it cannot while a stream is)."""
+        try:
+            if self.lines.when_idle(lambda: system.refresh(idle=True)):
+                with self._lock:
+                    self.stale = False
+        except Exception:
+            logger.exception("reading the sound devices again failed")
+
     def _check(self, system: SoundSystem) -> None:
         try:
             self._list(system)
         except Exception:
             logger.exception("listing the sound devices failed")
 
+    def _line_changed(self) -> None:
+        """A Line opened, closed, went silent or works again: ``_changed``, on the event loop if one runs.
+
+        Called on the thread of whoever took the Line, the Line's own or its grace timer, without a
+        lock held; the listeners draw node badges, which the event loop does.
+        """
+        loop = core.loop
+        if loop is not None and loop.is_running():
+            loop.call_soon_threadsafe(self._changed)
+        else:
+            self._changed()
+
     def _changed(self) -> None:
         """Tell the health listeners, then publish ``AudioDevicesChanged`` (``_signal``).
 
-        Called from the watch thread and the event loop, outside the state's lock.
+        Called from the watch thread and the event loop, outside the state's lock. A waiting Device
+        In or Device Out tries its Line again after it (``Lines.generation``).
         """
+        self.lines.changed()
         with self._lock:
             entries = list(self._listeners)
         for entry in entries:
@@ -461,6 +554,35 @@ def _named_label(name: str, entry: DeviceEntry | None, kind: Kind) -> str:
     if entry is None:
         return name if name == DEFAULT_DEVICE else f"{name} (not plugged in)"
     return label(entry, kind, sys.platform).replace(entry.name, name, 1)
+
+
+def _line_health(line: Line | None, kind: Kind, text: str) -> DeviceHealth:
+    """The health of a listed device whose ``kind`` Line is ``line``; ``text`` says what it delivers.
+
+    A Line paused for its grace period neither plays nor records: the device is ``closed`` to its
+    nodes, though its stream stays open.
+    """
+    if line is None or line.paused:
+        return DeviceHealth("closed", text)
+    if line.silent:
+        what = "delivers" if kind == "input" else "takes"
+        return DeviceHealth(
+            "silent", f"{text}: {what} no audio for {NO_AUDIO_SECONDS:g} s. {silence_advice(kind)}"
+        )
+    return DeviceHealth("working", text)
+
+
+def _grace_from_settings() -> float:
+    from haybale_audio.settings.audio_settings import (
+        AudioSettings,
+    )  # reload: the settings class is looked up fresh
+
+    try:
+        return max(0.0, float(AudioSettings().grace_period_s))
+    except Exception:
+        # Best effort: a setting that cannot be read leaves the default grace period.
+        logger.debug("grace_period_s unreadable; using %s", DEFAULT_GRACE_S, exc_info=True)
+        return DEFAULT_GRACE_S
 
 
 def _watch_from_settings() -> float:

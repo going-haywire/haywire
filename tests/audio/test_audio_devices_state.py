@@ -20,6 +20,8 @@ pytestmark = pytest.mark.unit
 
 HEADSET = "HyperX Virtual Surround Sound Analog Stereo"
 BUILT_IN = "Built-in Audio Analog Stereo"
+#: The device list with no device added: System default alone, built in.
+BUILTIN = {DEFAULT_DEVICE: AudioDevice(DEFAULT_DEVICE)}
 
 
 def entry(name: str, index: int = 0, *, offered: bool = True) -> DeviceEntry:
@@ -49,8 +51,14 @@ class FakeSystem:
         self.devices = list(devices)
         self.can_watch = can_watch
         self.refreshes = True
+        self.restarts: list[bool] = []
+        """Each refresh, with whether the caller knew no stream was open (``idle``)."""
         self.watches: list[FakeWatch] = []
         self.listed = 0
+        self.output: OutputBackend | None = None
+        """The backend output Lines open; ``None`` for a test whose manager opens no stream."""
+        self.input: InputBackend | None = None
+        """The backend input Lines open; ``None`` for a test whose manager opens no stream."""
         self._lock = threading.Lock()
 
     def entries(self, kind: Kind) -> tuple[list[DeviceEntry], DeviceEntry | None]:
@@ -59,7 +67,8 @@ class FakeSystem:
             entries = [entry(name, index) for index, name in enumerate(self.devices)]
         return entries, entries[0] if entries else None
 
-    def refresh(self) -> bool:
+    def refresh(self, *, idle: bool = False) -> bool:
+        self.restarts.append(idle)
         return self.refreshes
 
     def watch(self, on_change: Callable[[], None]) -> FakeWatch | None:
@@ -80,10 +89,14 @@ class FakeSystem:
             self.watches[-1].on_change()
 
     def output_backend(self) -> OutputBackend:
-        raise AssertionError("the manager opens no stream")
+        if self.output is None:
+            raise AssertionError("the manager opens no stream")
+        return self.output
 
     def input_backend(self) -> InputBackend:
-        raise AssertionError("the manager opens no stream")
+        if self.input is None:
+            raise AssertionError("the manager opens no stream")
+        return self.input
 
 
 @pytest.fixture
@@ -116,16 +129,17 @@ def test_device_list_keeps_each_side_and_the_file_comments(tmp_path: Path) -> No
     path.write_text("# my studio\n")
     save_devices(path, [AudioDevice("Desk mic", input=HEADSET), AudioDevice("Speakers", output=BUILT_IN)])
     assert load_devices(path) == {
+        **BUILTIN,
         "Desk mic": AudioDevice("Desk mic", HEADSET, None),
         "Speakers": AudioDevice("Speakers", None, BUILT_IN),
     }
     save_devices(path, [AudioDevice("Desk mic", input=HEADSET, output=HEADSET)])
-    assert load_devices(path) == {"Desk mic": AudioDevice("Desk mic", HEADSET, HEADSET)}
+    assert load_devices(path) == {**BUILTIN, "Desk mic": AudioDevice("Desk mic", HEADSET, HEADSET)}
     assert path.read_text().startswith("# my studio")
 
 
-def test_a_missing_device_list_has_no_devices(tmp_path: Path) -> None:
-    assert load_devices(tmp_path / "nothing.toml") == {}
+def test_a_missing_device_list_has_system_default_alone(tmp_path: Path) -> None:
+    assert load_devices(tmp_path / "nothing.toml") == BUILTIN
 
 
 @pytest.mark.parametrize(
@@ -136,6 +150,7 @@ def test_a_missing_device_list_has_no_devices(tmp_path: Path) -> None:
         "[devices.mic]\n",
         "[devices.mic]\ninput = 3\n",
         "[devices.mic\n",
+        '[devices."System default"]\noutput = "x"\n',
     ],
 )
 def test_a_malformed_device_list_names_its_file(tmp_path: Path, text: str) -> None:
@@ -152,9 +167,9 @@ def test_save_device_adds_renames_and_removes(make_state) -> None:
     state = make_state()
     state.save_device(AudioDevice("Desk mic", input=HEADSET))
     state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET), replaces="Desk mic")
-    assert list(state.devices()) == ["Headset"]
+    assert list(state.devices()) == [DEFAULT_DEVICE, "Headset"]
     state.delete_device("Headset")
-    assert state.devices() == {}
+    assert state.devices() == BUILTIN
 
 
 @pytest.mark.parametrize(
@@ -171,7 +186,7 @@ def test_save_device_refuses_a_device_graphs_could_not_name(make_state, device: 
     state = make_state()
     with pytest.raises(Refusal):
         state.save_device(device)
-    assert state.devices() == {}
+    assert state.devices() == BUILTIN
 
 
 def test_save_device_refuses_a_name_taken(make_state) -> None:
@@ -192,9 +207,9 @@ def test_save_device_refuses_while_the_list_cannot_be_read(make_state, tmp_path:
 
 def test_devices_reads_the_file_again_once_it_changed(make_state, tmp_path: Path) -> None:
     state = make_state()
-    assert state.devices() == {}
+    assert state.devices() == BUILTIN
     save_devices(tmp_path / "audio-devices.toml", [AudioDevice("Mic", input=HEADSET)])
-    assert list(state.devices()) == ["Mic"]
+    assert list(state.devices()) == [DEFAULT_DEVICE, "Mic"]
 
 
 # -- health -------------------------------------------------------------------------------

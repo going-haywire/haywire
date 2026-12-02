@@ -34,7 +34,7 @@ Audio blocks, events and routing shared by speech and streaming libraries
 - **Audio** — The audio device manager
 
 ## States
-- **Audio devices** — This machine's audio devices: their names, and whether each works now
+- **Audio devices** — This machine's audio devices: their names, whether each works now, and one open stream per device shared by every node using it
 
 ## Editors
 - **Audio Devices** — This machine's audio devices and whether each works now
