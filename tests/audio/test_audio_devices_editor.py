@@ -549,3 +549,16 @@ async def test_the_meters_setting_off_leaves_the_numbers_and_the_buttons(
     assert h.marked("audio-device-numbers-Headset-input")
     assert h.marked("audio-device-listen-Headset")
     assert h.marked("audio-device-tone-Headset")
+
+
+@pytest.mark.anyio
+async def test_a_test_tone_on_a_device_not_plugged_in_says_why(user: User, env: Any) -> None:
+    h = env(AccessTier.OPERATE)
+    _with_streams(h)
+    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    await _open(user, h)
+    user.find(marker="audio-device-fold-Headset").click()
+    h.system.unplug(HEADSET)  # after the fold-out drew its button
+    user.find(marker="audio-device-tone-Headset").click()
+    assert await _until(lambda: not h.editor._toning)
+    await user.should_see("not plugged in")

@@ -147,6 +147,8 @@ class AudioDevicesEditor(BaseEditor):
         """The inputs this editor listens to, by device name."""
         self._toning: set[str] = set()
         """The devices playing the test tone now."""
+        self._opening: set[str] = set()
+        """The inputs being opened to listen to."""
 
     @react_on(AudioDevicesChanged)
     def _on_change(self, context: SessionContext, signal: Any) -> None:
@@ -470,14 +472,24 @@ class AudioDevicesEditor(BaseEditor):
         row.fill.style(f"height: 100%; width: {width}%; background: {_SEVERITY[severity]}")
 
     async def _listen(self, name: str) -> None:
-        if not self._can_operate() or name in self._listening:
+        """Open the input of ``name`` for this editor; off the event loop, as opening may take a moment.
+
+        The rows may be redrawn while it opens, deleting the button that called: ``client`` keeps
+        the page to notify (``.insights/feedback_nicegui_async.md``).
+        """
+        if not self._can_operate() or name in self._listening or name in self._opening:
             return
+        client = ui.context.client
         user = Listening()
+        self._opening.add(name)
         try:
             line = await asyncio.to_thread(self._state().listen, name, user)
         except Refusal as exc:
-            ui.notify(exc.message, type="warning")
+            with client:
+                ui.notify(exc.message, type="warning")
             return
+        finally:
+            self._opening.discard(name)
         if not self._is_open(name) or self._rows is None or self._rows.is_deleted:
             threading.Thread(target=line.remove_user, args=(user,), daemon=True).start()
             return
@@ -494,14 +506,20 @@ class AudioDevicesEditor(BaseEditor):
             self._draw_rows()
 
     async def _test_tone(self, name: str) -> None:
+        """Play the test tone on the output of ``name``, off the event loop; the button waits meanwhile.
+
+        Its button is redrawn as *Playing…* at once, so ``client`` keeps the page to notify.
+        """
         if not self._can_operate() or name in self._toning:
             return
+        client = ui.context.client
         self._toning.add(name)
         self._draw_rows()
         try:
             await asyncio.to_thread(self._state().play_test_tone, name, ToneUser())
         except Refusal as exc:
-            ui.notify(exc.message, type="warning")
+            with client:
+                ui.notify(exc.message, type="warning")
         finally:
             self._toning.discard(name)
         self._draw_rows()

@@ -8,6 +8,7 @@ import math
 import struct
 import tracemalloc
 from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 import pytest
@@ -163,6 +164,30 @@ def test_the_stream_sends_the_sides_that_run_and_skips_a_failing_one():
     assert quiet in stream.slots
     assert loud not in stream.slots
     assert stream.frame() == b"\x00\x00"
+
+
+@pytest.mark.anyio
+async def test_the_route_streams_unencoded_frames_past_the_gzip_middleware():
+    """``.insights/project_gzip_holds_streamed_frames.md``: gzip would hold every frame back."""
+    from nicegui import app
+
+    stream = MeterStream()
+    try:
+        endpoint = next(r for r in app.routes if getattr(r, "path", None) == stream.endpoint)
+        request = MagicMock()
+        request.is_disconnected = AsyncMock(return_value=False)
+        response = await endpoint.endpoint(request)  # type: ignore[attr-defined]
+        assert response.headers["content-encoding"] == "identity"
+        assert response.media_type == "application/octet-stream"
+        frames = response.body_iterator
+        assert await anext(frames) == b"\x00\x00", "the first frame at once"
+    finally:
+        stream.cleanup()
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
 def test_the_route_is_added_and_removed_by_cleanup():
