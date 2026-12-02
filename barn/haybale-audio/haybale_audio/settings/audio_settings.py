@@ -1,13 +1,13 @@
-"""AudioSettings — how the audio device manager watches this machine's devices and keeps them open."""
+"""AudioSettings — how the audio device manager watches, keeps open and meters this machine's devices."""
 
 from __future__ import annotations
 
-from haywire.api import FLOAT, LibrarySettings, setting, settings
+from haywire.api import BOOL, FLOAT, LibrarySettings, setting, settings
 
 
 @settings(namespace="audio", label="Audio", description="The audio device manager")
 class AudioSettings(LibrarySettings):
-    """How often the audio device manager checks the devices, and how long a device stays open."""
+    """How often the devices are checked, how long a device stays open, and whether it is metered."""
 
     device_watch_s = setting[FLOAT](
         1.0,
@@ -35,4 +35,15 @@ class AudioSettings(LibrarySettings):
             "device stops playing and recording when the last node stops."
         ),
         category="Devices",
+    )
+
+    meters = setting[BOOL](
+        True,
+        label="Meters",
+        description=(
+            "Show level meters in the Audio Devices editor: a bar on each device's row, and one meter "
+            "per channel in its fold-out, streamed to the browser only while a fold-out is open. Off, "
+            "the fold-out keeps its numbers and buttons. Applies when the editor draws its rows again."
+        ),
+        category="Monitoring",
     )

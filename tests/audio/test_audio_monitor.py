@@ -1,0 +1,283 @@
+"""Monitoring a device: the Lines' peak meters, the meters' frames, the row bar, listening and the
+test tone; on fake sound systems.
+"""
+
+from __future__ import annotations
+
+import math
+import struct
+import tracemalloc
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from haybale_audio.editors.meter_stream import MeterStream, encode_frame
+from haybale_audio.io.device import DEFAULT_DEVICE
+from haybale_audio.io.lines import Lines
+from haybale_audio.io.meter import CLIP_BYTE, FULL_BYTE, PeakMeter, level_byte
+from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser
+from haybale_audio.manager.device_list import AudioDevice
+from haybale_audio.manager.monitor import HOLD_S, RowLevel, SideTap, row_step, side_numbers
+from haybale_audio.states.devices_state import AudioDevicesState
+from haybale_audio.value import AudioBlock
+from haywire.api import Refusal
+from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET
+from tests.audio.test_device_in import FakeInputBackend
+from tests.audio.test_device_out import FakeBackend
+from tests.audio.test_lines import _Plugged
+
+pytestmark = pytest.mark.unit
+
+TONE_PEAK = 10 ** (TONE_DB / 20)
+
+
+@pytest.fixture
+def system() -> _Plugged:
+    return _Plugged(BUILT_IN, HEADSET)
+
+
+@pytest.fixture
+def state(tmp_path: Path, system: _Plugged, monkeypatch: pytest.MonkeyPatch):
+    """A state without its watch thread; Lines close at once."""
+    state = AudioDevicesState()
+    state.system = lambda: system
+    state.watch_s = lambda: 60.0
+    state.grace_s = lambda: 0.0
+    state.list_path = lambda: tmp_path / "audio-devices.toml"
+    monkeypatch.setattr(state, "_start_watch", lambda: None)
+    state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    yield state
+    state.on_disable()
+
+
+# -- PeakMeter --------------------------------------------------------------------------------
+
+
+def test_a_meter_without_a_tap_does_nothing():
+    meter = PeakMeter(2)
+    meter.note(np.ones((2, 64), dtype=np.float32))
+    assert not meter.tapped
+    tap = meter.open_tap()
+    assert meter.tapped
+    assert not tap.take().any(), "a block noted before the tap opened is not in it"
+
+
+def test_each_tap_takes_each_channels_absolute_peak_since_its_last_take():
+    meter = PeakMeter(2)
+    first, second = meter.open_tap(), meter.open_tap()
+    block = np.zeros((2, 64), dtype=np.float32)
+    block[0, 3], block[1, 9] = 0.25, -0.5
+    meter.note(block)
+    assert np.allclose(first.take(), [0.25, 0.5]), "a negative peak counts by its size"
+    meter.note(block * 0.5)
+    assert np.allclose(first.take(), [0.125, 0.25]), "taking starts the count again"
+    assert np.allclose(second.take(), [0.25, 0.5]), "each tap counts for itself"
+    meter.close_tap(first)
+    meter.note(block)
+    assert not first.take().any(), "a closed tap gets nothing"
+
+
+def test_a_block_of_another_channel_count_is_ignored():
+    meter = PeakMeter(2)
+    tap = meter.open_tap()
+    meter.note(np.ones((1, 64), dtype=np.float32))
+    assert not tap.take().any()
+
+
+def test_noting_a_block_allocates_no_array():
+    meter = PeakMeter(8)
+    meter.open_tap()
+    meter.open_tap()
+    block = np.random.default_rng(1).standard_normal((8, 256)).astype(np.float32)
+    meter.note(block)  # warm up
+    tracemalloc.start()
+    try:
+        before = tracemalloc.take_snapshot()
+        for _ in range(200):
+            meter.note(block)
+        after = tracemalloc.take_snapshot()
+    finally:
+        tracemalloc.stop()
+    grown = sum(stat.size_diff for stat in after.compare_to(before, "filename") if stat.size_diff > 0)
+    assert grown < 2048, f"{grown} bytes kept over 200 blocks"
+
+
+def test_a_level_byte_runs_from_the_floor_to_full_scale_and_marks_a_clip():
+    assert level_byte(0.0) == 0
+    assert level_byte(10 ** (-61 / 20)) == 0, "below -60 dBFS"
+    assert level_byte(10 ** (-30 / 20)) == round(FULL_BYTE / 2)
+    assert level_byte(0.99) == FULL_BYTE
+    assert level_byte(1.0) == CLIP_BYTE
+    assert level_byte(2.0) == CLIP_BYTE
+
+
+# -- the Lines' meters ------------------------------------------------------------------------
+
+
+def test_an_input_line_meters_each_block_it_hands_its_users():
+    backend = FakeInputBackend(channels=2)
+    lines = Lines(lambda: FakeBackend(), lambda: backend)
+    line = lines.take_input(None, Listening())
+    tap = line.meter.open_tap()
+    assert backend.stream is not None
+    backend.stream.feed(-0.5)
+    assert np.allclose(tap.take(), [0.5, 0.5])
+    line.close()
+
+
+def test_an_output_line_meters_the_sum_it_plays():
+    lines = Lines(lambda: FakeBackend(channels=2), lambda: FakeInputBackend(), threaded=False)
+    tone = ToneUser()
+    line = lines.take_output(None, tone)
+    tone.prepare(line.sample_rate, line.channels)
+    tap = line.meter.open_tap()
+    for _ in range(40):
+        line.render(256)
+    assert np.allclose(tap.take(), TONE_PEAK, atol=0.002), "the tone on both channels"
+    line.close()
+
+
+# -- the meters' frames -----------------------------------------------------------------------
+
+
+def test_a_frame_carries_each_slots_channels_after_its_length():
+    frame = encode_frame([(1, np.array([0.0, 1.0])), (7, np.array([10 ** (-30 / 20)]))])
+    (length,) = struct.unpack("<H", frame[:2])
+    assert length == len(frame) - 2
+    assert frame[2:] == bytes((1, 2, 0, CLIP_BYTE, 7, 1, round(FULL_BYTE / 2)))
+    assert encode_frame([]) == b"\x00\x00", "an empty frame still says the meters fall"
+
+
+def test_the_stream_sends_the_sides_that_run_and_skips_a_failing_one():
+    stream = MeterStream("/test-meters", register=False)
+    quiet = stream.add(lambda: None)
+    loud = stream.add(lambda: np.array([1.0]))
+
+    def broken() -> np.ndarray:
+        raise RuntimeError("gone")
+
+    stream.add(broken)
+    assert stream.frame()[2:] == bytes((loud, 1, CLIP_BYTE))
+    stream.remove(loud)
+    assert quiet in stream.slots
+    assert loud not in stream.slots
+    assert stream.frame() == b"\x00\x00"
+
+
+def test_the_route_is_added_and_removed_by_cleanup():
+    from nicegui import app
+
+    stream = MeterStream()
+    assert any(getattr(r, "path", None) == stream.endpoint for r in app.routes)
+    stream.cleanup()
+    assert not any(getattr(r, "path", None) == stream.endpoint for r in app.routes)
+
+
+# -- the row bar ------------------------------------------------------------------------------
+
+
+def test_the_row_bar_holds_the_loudest_level_and_turns_amber_after_a_clip_or_a_dropout():
+    now = [0.0]
+    level = RowLevel(clock=lambda: now[0])
+    assert level.update(None, None) == (0, False)
+    assert level.update(np.array([0.01, 0.5]), 0) == (row_step(-6.0), False)
+    now[0] = 1.0
+    assert level.update(np.array([0.0, 0.0]), 0)[0] == 3, "held through a pause"
+    now[0] = HOLD_S + 0.5
+    assert level.update(np.array([0.0, 0.0]), 0) == (0, False), "the hold ends"
+    assert level.update(np.array([1.0]), 0)[1], "a clip"
+    now[0] += HOLD_S
+    assert not level.update(None, 0)[1]
+    assert level.update(None, 1)[1], "a new dropout"
+
+
+def test_row_steps():
+    assert [row_step(db) for db in (-math.inf, -61.0, -45.0, -20.0, -3.0)] == [0, 0, 1, 2, 3]
+
+
+# -- listening and the test tone --------------------------------------------------------------
+
+
+def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, system):
+    tap = SideTap(state, "Headset", "input")
+    assert tap.take() is None, "not open"
+    assert state.health("Headset", "input").state == "closed"
+    user = Listening()
+    line = state.listen("Headset", user)
+    assert state.health("Headset", "input").state != "closed", "in use while listening"
+    assert tap.take() is None, "the first look starts the count"
+    assert system.in_backend.stream is not None
+    system.in_backend.stream.feed(0.25)
+    peaks = tap.take()
+    assert peaks is not None
+    assert np.allclose(peaks, 0.25)
+    numbers = side_numbers(line)
+    assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
+    assert "48 kHz · 2 ch · period 256" in numbers.text()
+    state.stop_listening(line, user)
+    assert line.closed, "no grace period here: the last user closes it"
+    assert tap.take() is None
+    tap.close()
+
+
+def test_listening_to_a_device_not_plugged_in_is_refused(state, system):
+    system.devices.remove(HEADSET)
+    state.refresh()
+    with pytest.raises(Refusal):
+        state.listen("Headset", Listening())
+
+
+def test_the_test_tone_plays_once_on_every_channel_and_leaves_the_line(state, system):
+    tone = ToneUser()
+    state.play_test_tone("Headset", tone)
+    assert tone.done
+    stream = system.out_backend.stream
+    assert stream is not None
+    played = np.concatenate(stream.written)
+    assert played.shape[1] == 2
+    loud = np.abs(played).max(axis=0)
+    assert np.allclose(loud, TONE_PEAK, atol=0.002), "quiet, on both channels"
+    sounding = np.flatnonzero(np.abs(played).max(axis=1) > 1e-4)
+    assert abs((sounding[-1] - sounding[0]) / 48000 - TONE_S) < 0.01, "a second"
+    assert abs(played[0, 0]) < 0.001, "it fades in"
+    assert state.line_of("Headset", "output") is None, "it left the Line, which closed"
+
+
+def test_the_test_tone_sums_with_what_else_plays(state, system):
+    from haybale_audio.io.device import DeviceOutput
+
+    resolve = lambda: state.resolve("Headset", "output")  # noqa: E731
+    out = DeviceOutput(prefill_blocks=1, lines=state.lines, resolve=resolve)
+    out.write(AudioBlock(np.zeros((1, 256), dtype=np.float32), 48000))
+    try:
+        tone = ToneUser()
+        state.play_test_tone("Headset", tone)
+        assert out.line is not None
+        assert not out.line.closed, "the node's Line stays"
+        assert out.line is state.line_of("Headset", "output"), "one Line for both"
+    finally:
+        out.close()
+
+
+def test_a_tone_before_its_line_opened_plays_nothing():
+    tone = ToneUser()
+    assert tone.pull(256) is None
+    assert not tone.playing
+    assert not tone.done
+    tone.prepare(1000, 1)
+    first = tone.pull(int(TONE_S * 1000) - 10)
+    tail = tone.pull(256)
+    assert first is not None
+    assert tail is not None
+    assert tail.shape == (1, 256)
+    assert not tail[:, 10:].any(), "the end padded with silence"
+    assert tone.done
+    assert tone.pull(256) is None
+
+
+def test_system_default_can_be_listened_to(state, system):
+    user = Listening()
+    line = state.listen(DEFAULT_DEVICE, user)
+    assert line is state.line_of(DEFAULT_DEVICE, "input")
+    state.stop_listening(line, user)

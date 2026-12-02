@@ -88,6 +88,7 @@ def env(tmp_path: Path) -> Any:
 
     yield make
     for harness in harnesses:
+        harness.editor.cleanup()
         harness.state.on_disable()
 
 
@@ -393,6 +394,7 @@ async def test_a_silent_device_offers_revive_to_operators(
     device = _silent_input(h, monkeypatch, Refusal("pactl is not installed"))
     try:
         await _open(user, h)
+        user.find(marker="audio-device-fold-Headset").click()  # Revive is in the fold-out
         assert wait_until(lambda: "revive failed" in h.state.health("Headset", "input").reason)
         h.redraw()
         assert "silent, revive failed: pactl is not installed" in h.text("audio-device-status-Headset-input")
@@ -423,9 +425,127 @@ async def test_a_viewer_sees_the_revive_but_cannot_start_one(
     device = _silent_input(h, monkeypatch, Refusal("pactl is not installed"))
     try:
         await _open(user, h)
+        user.find(marker="audio-device-fold-Headset").click()
         assert wait_until(lambda: "revive failed" in h.state.health("Headset", "input").reason)
         h.redraw()
+        assert h.marked("audio-device-foldout-Headset")
         assert "revive failed" in h.text("audio-device-status-Headset-input")
         assert not h.marked("audio-device-revive-Headset-input")
     finally:
         device.close()
+
+
+# -- the monitoring fold-out ------------------------------------------------------------------
+
+
+async def _until(check: Any, timeout_s: float = 10.0) -> bool:
+    """Wait for ``check`` while the event loop runs the editor's handlers (``wait_until`` would block it)."""
+    import asyncio
+    import time
+
+    deadline = time.monotonic() + timeout_s
+    while not check():
+        if time.monotonic() > deadline:
+            return False
+        await asyncio.sleep(0.01)
+    return True
+
+
+def _with_streams(h: Any) -> tuple[Any, Any]:
+    """Give the fake system backends that open, so Listen and the test tone have a Line to take."""
+    from tests.audio.test_device_in import FakeInputBackend
+    from tests.audio.test_device_out import FakeBackend
+
+    h.system.input, h.system.output = FakeInputBackend(), FakeBackend()
+    h.state.grace_s = lambda: 0.0
+    return h.system.input, h.system.output
+
+
+@pytest.mark.anyio
+async def test_a_folded_out_row_shows_a_meter_and_the_numbers_of_each_side(user: User, env: Any) -> None:
+    h = env(AccessTier.VIEW)
+    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    await _open(user, h)
+    assert h.marked("audio-device-level-Headset"), "folded in: the row bar"
+    assert not h.marked("audio-device-foldout-Headset")
+    user.find(marker="audio-device-fold-Headset").click()
+    assert h.marked("audio-device-foldout-Headset")
+    assert not h.marked("audio-device-level-Headset"), "folded out, the meters replace the bar"
+    for kind in ("input", "output"):
+        assert h.marked(f"audio-device-meter-Headset-{kind}")
+        assert h.text(f"audio-device-numbers-Headset-{kind}").startswith("not open")
+    assert not h.marked("audio-device-listen-Headset"), "a viewer cannot listen"
+    assert not h.marked("audio-device-tone-Headset"), "nor play the test tone"
+    h.redraw()
+    assert h.marked("audio-device-foldout-Headset"), "the fold-out stays open across redraws"
+    user.find(marker="audio-device-fold-Headset").click()
+    assert not h.marked("audio-device-foldout-Headset")
+
+
+@pytest.mark.anyio
+async def test_the_meters_route_streams_the_slots_of_open_fold_outs_only(user: User, env: Any) -> None:
+    from nicegui import app
+
+    h = env(AccessTier.VIEW)
+    await _open(user, h)
+    assert h.editor._stream is None, "no route before a fold-out shows meters"
+    user.find(marker="audio-device-fold-System-default").click()
+    stream = h.editor._stream
+    assert stream is not None
+    assert len(stream.slots) == 2, "one slot per side"
+    user.find(marker="audio-device-fold-System-default").click()
+    assert stream.slots == []
+    h.editor.cleanup()
+    assert not any(getattr(r, "path", None) == stream.endpoint for r in app.routes), "removed by cleanup"
+
+
+@pytest.mark.anyio
+async def test_an_operator_listens_to_an_input_no_graph_uses(user: User, env: Any) -> None:
+    h = env(AccessTier.OPERATE)
+    backend, _ = _with_streams(h)
+    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    await _open(user, h)
+    user.find(marker="audio-device-fold-Headset").click()
+    user.find(marker="audio-device-listen-Headset").click()
+    assert await _until(lambda: h.state.line_of("Headset", "input") is not None), "listening opens the input"
+    assert await _until(lambda: "Headset" in h.editor._listening)
+    h.redraw()
+    assert cast(ui.button, h.marked("audio-device-listen-Headset")[0]).text == "Stop listening"
+    backend.stream.feed(0.5)
+    h.editor._sample()
+    assert "48 kHz · 2 ch" in h.text("audio-device-numbers-Headset-input")
+    user.find(marker="audio-device-fold-Headset").click()  # folding in stops listening
+    assert await _until(lambda: h.state.line_of("Headset", "input") is None)
+    assert not h.editor._listening
+
+
+@pytest.mark.anyio
+async def test_an_operator_plays_the_test_tone_on_an_output(user: User, env: Any) -> None:
+    h = env(AccessTier.OPERATE)
+    _, backend = _with_streams(h)
+    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    await _open(user, h)
+    user.find(marker="audio-device-fold-Headset").click()
+    assert backend.stream is None, "never without a click"
+    user.find(marker="audio-device-tone-Headset").click()
+    assert await _until(lambda: backend.stream is not None and len(backend.stream.written) > 10)
+    assert await _until(lambda: not h.editor._toning), "the tone ends by itself"
+    assert await _until(lambda: h.state.line_of("Headset", "output") is None), "and leaves the Line"
+
+
+@pytest.mark.anyio
+async def test_the_meters_setting_off_leaves_the_numbers_and_the_buttons(
+    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    h = env(AccessTier.OPERATE)
+    _with_streams(h)
+    monkeypatch.setattr(AudioDevicesEditor, "_meters_on", lambda self: False)
+    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
+    await _open(user, h)
+    assert not h.marked("audio-device-level-Headset")
+    user.find(marker="audio-device-fold-Headset").click()
+    assert not h.marked("audio-device-meter-Headset-input")
+    assert h.editor._stream is None, "no route at all"
+    assert h.marked("audio-device-numbers-Headset-input")
+    assert h.marked("audio-device-listen-Headset")
+    assert h.marked("audio-device-tone-Headset")

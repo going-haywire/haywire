@@ -15,7 +15,17 @@ from nicegui import core
 
 from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.devices import DeviceEntry, Kind, label, match
-from haybale_audio.io.lines import NO_AUDIO_SECONDS, DeviceAbsent, Line, LineKey, Lines, silence_advice
+from haybale_audio.io.lines import (
+    NO_AUDIO_SECONDS,
+    DeviceAbsent,
+    InputLine,
+    InputUser,
+    Line,
+    LineKey,
+    Lines,
+    silence_advice,
+)
+from haybale_audio.io.monitor_users import ToneUser
 from haybale_audio.io.sound_system import sound_system
 from haybale_audio.io.streams import DeviceWatch, SoundSystem
 from haybale_audio.manager.device_list import (
@@ -49,6 +59,9 @@ REVIVE_WAIT_S = NO_AUDIO_SECONDS + 1.0
 REVIVE_THREAD = "audio-revive"
 #: Seconds between a revive's looks at the device's Line while it waits.
 REVIVE_POLL_S = 0.05
+
+#: Seconds the test tone may hold its device's Line at most.
+TONE_WAIT_S = 5.0
 
 #: Called after any change that may change a device's health.
 HealthListener = Callable[[], None]
@@ -407,6 +420,49 @@ class AudioDevicesState(AppState):
                 return True
             if time.monotonic() >= deadline or self._revive_stop.wait(REVIVE_POLL_S):
                 return None if line is None or line.paused else False
+
+    # -- monitoring (the Audio Devices editor) ----------------------------------------------
+
+    def line_of(self, name: str, kind: Kind) -> Line | None:
+        """The open Line of the ``kind`` side of the device ``name`` (System default included); ``None``."""
+        entry = self.entry_for(name, kind)
+        return self.lines.get(kind, entry.name) if entry is not None else None
+
+    def listen(self, name: str, user: InputUser) -> InputLine:
+        """Open the input of the device ``name`` for ``user``, as a node would; blocks while it opens.
+
+        The editor's *Listen*: the meters then show a device no graph uses. ``stop_listening`` ends it.
+
+        Raises:
+            Refusal: The device does not open, is not plugged in or not added (``resolve`` says why).
+        """
+        return self.lines.take_input(self.resolve(name, "input"), user)
+
+    def stop_listening(self, line: InputLine, user: InputUser) -> None:
+        """Stop counting ``user`` on ``line``; the grace period starts if it was the last. Blocks briefly."""
+        line.remove_user(user)
+
+    def play_test_tone(self, name: str, tone: ToneUser) -> None:
+        """Play ``tone`` once on the output of the device ``name``; blocks until it has played.
+
+        The tone is one more user of the device's Line: it sums with whatever else plays there. Its
+        user leaves once the tone and what the device still holds have played, after
+        ``TONE_WAIT_S`` at the latest.
+
+        Raises:
+            Refusal: The device does not open, is not plugged in or not added.
+        """
+        line = self.lines.take_output(self.resolve(name, "output"), tone, self.device_buffer_s(name))
+        try:
+            tone.prepare(line.sample_rate, line.channels)
+            deadline = time.monotonic() + TONE_WAIT_S
+            while not tone.done and not line.closed and time.monotonic() < deadline:
+                time.sleep(REVIVE_POLL_S)
+            if tone.done and not line.closed:
+                # What the device still holds plays out before the tone's user leaves.
+                time.sleep(min(TONE_WAIT_S, line.device_frames / (line.sample_rate or 1)))
+        finally:
+            line.remove_user(tone)
 
     # -- what the nodes use ---------------------------------------------------------------
 
