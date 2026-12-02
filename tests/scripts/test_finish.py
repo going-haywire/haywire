@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from scripts import finish
+from scripts.studio import scope_unit
 
 pytestmark = pytest.mark.unit
 
@@ -425,8 +426,6 @@ def test_sweep_with_nothing_to_do_says_so(repo, capsys):
 
 
 def test_finish_names_the_studio_scope_as_studio_py_does(tmp_path):
-    from scripts.studio import scope_unit
-
     for name in ("fix-edge-drag-1a2b", "my folder@2"):
         assert finish.studio_scope(tmp_path / name) == scope_unit(tmp_path / name)
 
@@ -451,3 +450,42 @@ def test_a_studio_in_its_own_scope_is_stopped_and_none_is_left_alone(monkeypatch
     calls.clear()
     assert finish.stop_studio(tmp_path) is False
     assert calls == []
+
+
+@pytest.fixture
+def stopped(monkeypatch):
+    """The folders whose studio ``finish`` stopped, each reported as one that ran."""
+    folders: list[Path] = []
+
+    def stop(path):
+        folders.append(path)
+        return True
+
+    monkeypatch.setattr(finish, "stop_studio", stop)
+    return folders
+
+
+def test_a_removed_worktree_s_studio_is_stopped_first(repo, stopped, capsys):
+    sha = repo.branch("fix/edge")
+    repo.pr("fix/edge", sha)
+    tree = repo.worktree("fix/edge")
+    assert finish.main(["fix/edge"]) == 0
+    assert stopped == [tree.resolve()]
+    assert f"stopped the studio of {tree.resolve()}" in capsys.readouterr().out
+
+
+def test_a_detached_worktree_s_studio_is_stopped(repo, stopped, monkeypatch):
+    sha = repo.branch("fix/edge")
+    repo.pr("fix/edge", sha)
+    tree = repo.worktree("fix/edge")
+    monkeypatch.chdir(tree)
+    assert finish.main(["fix/edge"]) == 0
+    assert stopped == [tree.resolve()]
+
+
+def test_the_main_folder_s_studio_keeps_running(repo, stopped):
+    sha = repo.branch("fix/edge")
+    repo.pr("fix/edge", sha)
+    git(repo.main, "switch", "-q", "fix/edge")
+    assert finish.main(["fix/edge"]) == 0
+    assert stopped == []

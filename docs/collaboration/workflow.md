@@ -392,12 +392,16 @@ only the main folder, so search with grep there.
   copy of the main folder's settings leaves out the haystack it reopens.
 
   **The studio outlives the session that started it.** On Linux with systemd's user
-  manager, `start` runs the studio in a scope of its own, `haywire-studio-<folder>.scope`,
-  beside the session's: an orchestrator that stops a session's scope (T3 Code does, some
-  time after the turn ends) would otherwise stop the studio with it. It runs until
+  manager, `start` runs the studio in a scope of its own,
+  `haywire-studio-<folder>-<path hash>.scope`, beside the session's: an orchestrator that
+  stops a session's scope (T3 Code does, some time after the turn ends) would otherwise
+  stop the studio with it. `start` ends by saying the studio runs in that scope; when it
+  says the studio runs outside it (started another way, and still running), stop it and
+  start it again before a live check. `status` names the scope. The studio runs until
   `python3 <core>/dev/scripts/studio.py stop`, which also stops the scope with anything
-  left in it; stop it when the live check is recorded, and before removing the worktree.
-  Elsewhere (macOS, no user manager) the studio is a detached process, as before.
+  left in it: stop it once the live check is recorded. `finish` stops it before it
+  removes or detaches the worktree. Elsewhere (macOS, no user manager), or where systemd
+  cannot start a scope (`start` says so), the studio is a detached process of the session.
 
 **A second machine** works on its own clone: [second-machine.md](second-machine.md).
 

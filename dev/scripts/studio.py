@@ -23,16 +23,21 @@ a studio that outlived the environment it was started from looks healthy, but
 whatever later runs its ``sys.executable`` fails, so ``start`` fails and names the folder.
 
 On Linux with systemd's user manager, ``start`` runs in a scope of its own,
-``haywire-studio-<folder>.scope``, beside the session's rather than inside it: an
-orchestrator that stops the session's scope (T3 Code does, about 30 minutes after a turn)
-would otherwise stop the studio with it. ``stop`` also stops that scope, with whatever the
-studio left in it. Without systemd (macOS, no user manager) the studio starts as before.
+``haywire-studio-<folder>-<path hash>.scope``, beside the session's rather than inside it:
+an orchestrator that stops the session's scope (T3 Code does, about 30 minutes after a
+turn) would otherwise stop the studio with it. After ``start`` it says whether the studio
+runs in that scope; a studio started another way does not, and stops with its session.
+``stop`` also stops the scope, with whatever the studio left in it; ``status`` names it.
+Without systemd (macOS, no user manager), or when the manager cannot start a scope, the
+studio is a detached process of the session.
 
 Standard library only, like the other scripts here.
 """
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -69,15 +74,19 @@ def command(action: str, args: list[str], umbrella: str | None) -> tuple[list[st
 
 
 def scope_unit(root: Path) -> str:
-    """The name of the systemd scope the folder's studio runs in, from the folder's name.
+    """The name of the systemd scope the folder's studio runs in.
 
     Args:
         root: The checkout or worktree.
 
     Returns:
-        ``haywire-studio-<folder>.scope``, with every character a unit name cannot hold as ``-``.
+        ``haywire-studio-<folder>-<hash>.scope``: the folder's name, with every character a unit
+        name cannot hold as ``-``, and 8 hex digits of its full path, so two folders of the same
+        name never share a scope.
     """
-    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', root.name)}.scope"
+    path = root.resolve()
+    digest = hashlib.sha256(str(path).encode()).hexdigest()[:8]
+    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', path.name)}-{digest}.scope"
 
 
 def in_scope(argv: list[str], unit: str) -> list[str]:
@@ -119,27 +128,118 @@ def scope_state(unit: str) -> str | None:
     return state if result.returncode == 0 and state else None
 
 
-def studio_in_scope(root: Path, unit: str) -> bool:
-    """Whether the studio the folder's sidecar names runs in ``unit``.
+def can_scope() -> bool:
+    """Whether the user manager starts a transient scope here, tried with ``true``.
 
-    Args:
-        root: The checkout or worktree whose ``.haywire/studio.json`` is read.
-        unit: The scope's name.
-
-    Returns:
-        ``True`` when the recorded pid's cgroup ends in ``unit``.
+    A manager that answers can still refuse one (no cgroup delegation, a container).
     """
     try:
-        ident = json.loads((root / ".haywire" / "studio.json").read_text(encoding="utf-8"))
-        cgroup = Path(f"/proc/{int(ident['pid'])}/cgroup").read_text(encoding="utf-8")
-    except (OSError, ValueError, KeyError, TypeError):
+        probe = subprocess.run(
+            ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--", "true"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
         return False
-    return any(line.rstrip().endswith(f"/{unit}") for line in cgroup.splitlines())
+    return probe.returncode == 0
+
+
+def studio_cgroups(root: Path) -> list[str]:
+    """The cgroups of the folder's studio processes that still run.
+
+    Args:
+        root: The checkout or worktree; the pids are those in ``.haywire/studio.json`` (the
+            studio's own record) and ``.haywire/studio.pid`` (what ``start`` launched, written
+            before the studio records itself).
+
+    Returns:
+        One cgroup path (``/user.slice/…/<unit>``) per running pid, none when nothing runs.
+    """
+    haywire = root / ".haywire"
+    pids: set[int] = set()
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+        pids.add(int(json.loads((haywire / "studio.json").read_text(encoding="utf-8"))["pid"]))
+    with contextlib.suppress(OSError, ValueError):
+        pids.add(int((haywire / "studio.pid").read_text(encoding="utf-8").strip()))
+    found = []
+    for pid in sorted(pids):
+        try:
+            text = Path(f"/proc/{pid}/cgroup").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        found += [line[3:] for line in text.splitlines() if line.startswith("0::")]
+    return found
+
+
+def studio_in_scope(root: Path, unit: str) -> bool:
+    """Whether a studio process of the folder runs in ``unit``."""
+    return any(cgroup.endswith(f"/{unit}") for cgroup in studio_cgroups(root))
 
 
 def stop_scope(unit: str) -> None:
     """Stop ``unit`` and everything still in it."""
-    subprocess.run(["systemctl", "--user", "stop", unit], capture_output=True, timeout=30, check=False)
+    subprocess.run(["systemctl", "--user", "stop", unit], capture_output=True, timeout=120, check=False)
+
+
+def scope_line(root: Path, unit: str, state: str) -> str | None:
+    """The ``status`` line about the folder's scope, or ``None`` when there is nothing to say.
+
+    Args:
+        root: The checkout or worktree.
+        unit: The scope's name.
+        state: Its ``ActiveState``.
+    """
+    if studio_in_scope(root, unit):
+        return f"Scope:  {unit}; the studio outlives the session that started it"
+    if state == "active":
+        return f"Scope:  {unit} runs without the studio; 'studio.py stop' stops it"
+    cgroups = studio_cgroups(root)
+    if cgroups:
+        return f"Scope:  none; the studio runs in {cgroups[0].rsplit('/', 1)[-1]} and stops with it"
+    return None
+
+
+def start(root: Path, argv: list[str], note: str, unit: str) -> int:
+    """Run ``argv`` (a ``start``) in the folder's scope when systemd can start one.
+
+    Args:
+        root: The checkout or worktree.
+        argv: The start command (``command``).
+        note: The line saying which studio starts.
+        unit: The folder's scope (``scope_unit``).
+
+    Returns:
+        The command's exit code, or 1 when the studio's interpreter is gone.
+    """
+    state = scope_state(unit)
+    scoped = state is not None and can_scope()
+    if state is not None and not scoped:
+        note += "\nstudio: systemd cannot start a scope here; the studio stops with this session"
+    if scoped and state == "active" and not studio_in_scope(root, unit):
+        stop_scope(unit)  # what a studio that died left in it, so the name is free
+        state = scope_state(unit)
+    if scoped and state != "active":
+        argv = in_scope(argv, unit)
+    print(note, flush=True)
+    code = subprocess.run(argv, cwd=root).returncode
+    if code != 0:
+        return code
+    gone = gone_environment(root)
+    if gone is not None:
+        print(
+            f"studio.py: the studio runs from an environment that no longer exists ({gone}); "
+            "whatever runs its interpreter later fails. Stop it and start it again."
+        )
+        return 1
+    if scoped and studio_in_scope(root, unit):
+        print(f"studio: runs in a scope of its own, {unit}, so it outlives this session")
+    elif scoped:
+        print(
+            f"studio.py: this studio runs outside its scope {unit} (it was started another way), "
+            "so it stops with the session that started it. To keep it, stop it and start it again."
+        )
+    return code
 
 
 def gone_environment(root: Path) -> Path | None:
@@ -173,30 +273,19 @@ def main(argv: list[str]) -> int:
     except (OSError, subprocess.CalledProcessError):
         print("studio.py: run it inside a haywire or haybale checkout or worktree.")
         return 1
+    folder = Path(root)
     argv_, note = command(argv[0], argv[1:], shutil.which(UMBRELLA))
-    unit = scope_unit(Path(root))
-    state = scope_state(unit) if argv[0] == "start" else None
-    if argv[0] == "start" and state is not None:
-        if state == "active" and not studio_in_scope(Path(root), unit):
-            stop_scope(unit)  # what a studio that died left in it; the name is free again
-            state = scope_state(unit)
-        if state != "active":
-            argv_ = in_scope(argv_, unit)
-            note = f"{note}\nstudio: started in a scope of its own, {unit}, so it outlives this session"
-        # An active scope holds the running studio: 'start' only says it is up.
-    if note:
-        print(note, flush=True)
-    code = subprocess.run(argv_, cwd=Path(root)).returncode
-    if argv[0] == "stop" and code == 0 and scope_state(unit) == "active":
+    unit = scope_unit(folder)
+    if argv[0] == "start":
+        return start(folder, argv_, note or "", unit)
+    code = subprocess.run(argv_, cwd=folder).returncode
+    state = scope_state(unit)
+    if argv[0] == "stop" and code == 0 and state == "active":
         stop_scope(unit)
-    if argv[0] == "start" and code == 0:
-        gone = gone_environment(Path(root))
-        if gone is not None:
-            print(
-                f"studio.py: the studio runs from an environment that no longer exists ({gone}); "
-                "whatever runs its interpreter later fails. Stop it and start it again."
-            )
-            return 1
+    if argv[0] == "status" and state is not None:
+        line = scope_line(folder, unit, state)
+        if line:
+            print(line)
     return code
 
 

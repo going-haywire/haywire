@@ -15,7 +15,8 @@ branch is in the pull request's head or on the default branch.
     worktree it detaches to ``<remote>/<default branch>``; from another folder it
     removes the branch's worktree if that is clean. Either way it first stops the
     worktree's studio when it runs in a scope of its own (``studio.py start`` on Linux):
-    nothing else would. Then it deletes the local branch,
+    nothing else would. The main folder's studio is not the branch's and keeps running.
+    Then it deletes the local branch,
     and the remote branch if it still exists. Running it again changes nothing.
 ``finish --sweep``
     Lists leftovers: local branches whose pull request merged or closed or whose
@@ -42,6 +43,7 @@ Exit codes: 0 done or nothing to do, 1 refused or a command failed, 2 usage.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -157,7 +159,9 @@ def worktrees() -> list[Worktree]:
 
 def studio_scope(path: Path) -> str:
     """The scope ``studio.py start`` runs the studio of ``path`` in (its ``scope_unit``)."""
-    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', path.name)}.scope"
+    path = path.resolve()
+    digest = hashlib.sha256(str(path).encode()).hexdigest()[:8]
+    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', path.name)}-{digest}.scope"
 
 
 def stop_studio(path: Path) -> bool:
@@ -169,12 +173,16 @@ def stop_studio(path: Path) -> bool:
     if shutil.which("systemctl") is None:
         return False
     unit = studio_scope(path)
-    state = subprocess.run(
-        ["systemctl", "--user", "show", "--property=ActiveState", "--value", unit],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        state = subprocess.run(
+            ["systemctl", "--user", "show", "--property=ActiveState", "--value", unit],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return False
     if state.returncode != 0 or state.stdout.strip() != "active":
         return False
     return succeeds("systemctl", "--user", "stop", unit)
@@ -280,7 +288,8 @@ def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = No
             "commit or discard them, then run finish again",
         )
     default, target = ctx.default_branch, f"{ctx.pr_remote}/{ctx.default_branch}"
-    if holder and stop_studio(holder.path):
+    # Before the removal: git cannot delete a folder a running studio still writes into.
+    if holder and holder.path != main and stop_studio(holder.path):
         result["actions"].append(f"stopped the studio of {holder.path}")
     if holder and holder.path != here:
         run("git", "worktree", "remove", str(holder.path))

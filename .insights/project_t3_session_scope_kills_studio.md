@@ -20,12 +20,15 @@ followed by `t3code-claude-<id>.scope: Consumed …`. In slice 3 of the audio de
 
 **Fixed in #334:** on Linux with systemd's user manager,
 `dev/scripts/studio.py start` runs the studio in a scope of its own,
-`haywire-studio-<folder>.scope`, beside the agent's rather than inside it, and
-`studio.py stop` stops the studio and the scope. Check it with:
+`haywire-studio-<folder>-<path hash>.scope`, beside the agent's rather than inside it, and
+says so when it is done; `studio.py status` names the scope, and `studio.py stop` stops the
+studio and the scope. Check it with:
 
 ```bash
-cat /proc/$(cat .haywire/studio.pid)/cgroup   # …/app.slice/haywire-studio-<folder>.scope
+python3 dev/scripts/studio.py status   # Scope:  haywire-studio-<folder>-<hash>.scope; …
+cat /proc/$(cat .haywire/studio.pid)/cgroup   # …/app.slice/haywire-studio-<folder>-<hash>.scope
 ```
 
 The trap is still there for a studio started any other way from a session
-(`uv run haywire studio start`, `haywire-studio studio start`, a plain `uv run haywire`).
+(`uv run haywire studio start`, `haywire-studio studio start`, a plain `uv run haywire`):
+`studio.py start` then says the studio runs outside its scope.
