@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working) |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working), merged ([#332](https://github.com/going-haywire/haywire/pull/332)); slice 5 (the monitoring fold-out) built, measured (*Slice 5 notes*) |
 |---|---|
 
 ## Why
@@ -328,6 +328,37 @@ iteration`), and the tracer caught where UI updates are made off the event loop:
 - **Editors redrawn from core's file watcher thread** (`file_watcher._process_debounced_events`,
   the Devices and Gates editors), during the hot reloads of the control run, not in the owner's
   round. That one is core's own (#325).
+
+### Slice 5 notes
+
+What decision 12 and the fold-out section left open, as built (2026-12-02):
+
+- **Counters.** Each Line has a `PeakMeter` (`io/meter.py`); a reader opens a tap on it. The
+  audio thread folds each block's per-channel absolute peak into every open tap with reductions
+  into preallocated arrays: about 5.5 µs a 256-frame block with one tap, 0.07 µs with none (the
+  period is 5.3 ms at 48 kHz). The input Line meters the one copy it makes for its users; the
+  output Line meters the sum it plays. Dropouts are the Lines' own counts (`overflows`,
+  `late_writes`).
+- **The route.** `/haybale-audio/meters/<id>`, one per editor instance, made when a fold-out
+  first shows meters, removed in `cleanup()`; the login gate covers every route. A frame is
+  `[length u16][slot, channels, a byte per channel]…`, 0 below -60 dBFS to 254 at 0 dBFS, 255
+  clipping; `Content-Encoding: identity` keeps the gzip middleware from holding frames back.
+- **The canvas** (`editors/level_meter.js`): every meter of a page shares one `fetch` of the
+  route, aborted a second after the last meter unmounts (a row redraw keeps it). Fast rise, a
+  fall of about 24 dB/s, a 1.5 s peak hold, a 2 s clip mark; it draws only while something moves.
+- **The row bar**, folded in: the loudest channel over the last 2 s in three steps (from -60,
+  -30 and -10 dBFS), green, amber for 2 s after a clip or a new dropout, red while the device
+  does not work; sampled every 0.5 s and touched only when its step or colour changes, so a
+  quiet editor sends no message. Hidden while the row is folded out.
+- **The fold-out**: a chevron per row, its open state kept by the editor across redraws. Each
+  side: its meter, `48 kHz · 2 ch · period 256 · latency 21 ms · 0 dropouts` (or why it is not
+  open), *Listen* / *Stop listening* (an input no graph uses), *Test tone* (an output), *Revive*
+  (silent; moved here from the side's line). Folding in stops listening.
+- **Listen and the test tone** take a Line like a node, off the event loop. The tone: 440 Hz,
+  -20 dBFS, 1 s, 10 ms fades, on every channel; its user leaves once it and what the device
+  holds have played. Its level and length are the owner's to confirm.
+- **`Meters`** (BOOL, on): off, no route, no canvas, no row bar; the numbers and buttons stay.
+- **Measured**: see the PR.
 
 ### Slice 4 notes
 
