@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in three rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), the cracks on stop still open |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live check owed |
 |---|---|
 
 ## Why
@@ -328,6 +328,38 @@ iteration`), and the tracer caught where UI updates are made off the event loop:
 - **Editors redrawn from core's file watcher thread** (`file_watcher._process_debounced_events`,
   the Devices and Gates editors), during the hot reloads of the control run, not in the owner's
   round. That one is core's own (#325).
+
+### Slice 4 notes
+
+What decision 3 left open, as built (the owner, 2026-12-02: 1a):
+
+- **Finding the device for `pactl`.** JACK names a device by PipeWire's description ("HyperX
+  Virtual Surround Sound Analog Stereo"), `pactl` by its node name
+  (`alsa_input.usb-…analog-stereo`). The revive reads `pactl list sources` (or `sinks`) in the C
+  locale and takes the one whose `Description` is the JACK name; none or two, and it fails
+  rather than guess. Then `pactl suspend-source <name> 1`, 0.3 s, `0`. No other command; a
+  missing `pactl` or no Pulse server is a failed revive, with `pactl`'s own message
+  (`haybale_audio/io/pulse.py`).
+- **The sound systems decide.** `SoundSystem.revive(kind, device)` returns `True` once it
+  revived in place (JACK), `False` when it can only open the stream again (PortAudio).
+- **Under PortAudio** (macOS, Windows, Linux without JACK): the revive closes the Line, reads the
+  devices again while no other Line is open (never on Linux, where restarting PortAudio can abort
+  the process), and its users take a new Line. Meanwhile a user taking that Line waits
+  (`Lines.reopen`, `DeviceAbsent`, "is being opened again"). An input unplugged while its Line is
+  open, which PortAudio cannot see, is then opened again; while another Line is open PortAudio's
+  list stays the old one, so the reopen may fail or stay silent, and health says which.
+- **Once.** A Line is revived by itself once each time it goes silent or opens silent: not again
+  until it has delivered or taken audio (`Line.cycled`, not silent), or its Line closed for any
+  reason but the revive's own reopening. *Revive* tries again at any time while it is silent.
+- **Health.** While a revive runs the side reads `…: silent, reviving` (`DeviceHealth.reviving`);
+  after it, `working` once the device runs within `NO_AUDIO_SECONDS + 1` s, else `…: silent,
+  revive failed: <why>. <the advice>`; "it still delivers no audio" when the revive ran but did
+  not help. The badges show the same reason.
+- **The button.** *Revive* on the side's line in the Audio Devices editor, for OPERATE, while
+  the side is silent and no revive runs; the fold-out (slice 5) will carry it too.
+- **Threads.** The revive runs on a thread of its own (`audio-revive`); a Line's change starts
+  it from the Line's thread, holding only the state's lock, briefly; health reaches the UI on the
+  event loop, as before.
 
 ### Slice 3 notes
 

@@ -17,8 +17,9 @@ that name. A graph saved before devices were added names the sound card itself: 
 on it, and the badge says to add it in Audio devices.
 
 A badge on the node says when its device does not work now: not plugged in, not added on
-this machine, or silent (open, but it takes no audio for 2 s). It follows the device while the
-graph is open, running or not.
+this machine, or silent (open, but it takes no audio for 2 s). A silent device is revived once
+by itself, and Audio devices offers *Revive*; the badge says while it is reviving, and why a
+revive failed. It follows the device while the graph is open, running or not.
 
 Playback starts once the prefill is queued and restarts after a stall. A producer clock that
 differs slightly from the device clock is absorbed by adjusting the conversion ratio.

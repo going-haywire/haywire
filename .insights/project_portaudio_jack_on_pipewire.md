@@ -32,7 +32,9 @@ Two PipeWire behaviours the JACK sound system handles:
   resuming the source revives it (`pactl suspend-source <name> 1`, then `0`; `pactl list sources
   short` names it), as does switching the card's profile off and on (pavucontrol's
   Configuration tab) or restarting PipeWire. A Line whose device delivers or takes no audio for
-  2 s is `silent`, and its health gives that advice.
+  2 s is `silent`; since slice 4 of the device manager the manager revives it once by itself
+  (`pactl suspend-source/sink`, found by its description with `pactl list`), and the Audio
+  Devices editor offers *Revive*.
 
 To see where a studio thread hangs without root (ptrace is restricted): start the studio with a
 `sitecustomize.py` on `PYTHONPATH` that calls `faulthandler.register(signal.SIGUSR1,

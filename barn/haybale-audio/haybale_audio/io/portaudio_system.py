@@ -106,6 +106,10 @@ class PortAudioSystem:
         """Return ``None``: PortAudio reports no devices coming or going; ``refresh`` reads them again."""
         return None
 
+    def revive(self, kind: Kind, device: str) -> bool:
+        """Return ``False``: PortAudio can only open the stream again, which the caller does."""
+        return False
+
     def output_backend(self) -> PortAudioOutputBackend:
         return PortAudioOutputBackend()
 

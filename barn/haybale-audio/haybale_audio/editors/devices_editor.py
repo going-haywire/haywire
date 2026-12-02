@@ -37,6 +37,10 @@ _SIDE = {"input": "in", "output": "out"}
 _NONE = ""
 
 NEEDS_ADMIN = "Adding a device changes this machine: it needs an admin."
+REVIVE_TIP = (
+    "Open, but it delivers or takes no audio. On Linux PipeWire suspends and resumes it; on macOS and "
+    "Windows its stream is opened again."
+)
 
 
 @editor(
@@ -55,6 +59,11 @@ class AudioDevicesEditor(BaseEditor):
     device list cannot be read. With ADMIN a device can be added, edited and removed, with its
     output's Device Buffer: the audio the device holds ahead, shared by every Device Out on it. The
     refresh button reads the devices again at once.
+
+    A silent side is revived once by itself, and its line offers *Revive* (OPERATE) to try again:
+    on Linux the sound server suspends and resumes the device (PipeWire's Pulse layer, ``pactl``),
+    on macOS and Windows its stream is opened again. Its line says ``silent, reviving`` meanwhile,
+    and why a revive failed.
 
     System default is a device too, always first: its input and output are the devices the sound
     system chooses now. It is built in, so it cannot be removed or renamed; editing it changes its
@@ -125,6 +134,9 @@ class AudioDevicesEditor(BaseEditor):
     def _state(self) -> AudioDevicesState:
         assert self._context is not None
         return self._context.app_data[AudioDevicesState]
+
+    def _can_operate(self) -> bool:
+        return self._context is not None and bool(self._context.can_access(AccessTier.OPERATE))
 
     def _can_admin(self) -> bool:
         return self._context is not None and bool(self._context.can_access(AccessTier.ADMIN))
@@ -203,10 +215,16 @@ class AudioDevicesEditor(BaseEditor):
                         ).mark(f"audio-device-delete-{key}")
             for kind, health in sides:
                 text = f"{_SIDE[kind]} · {'in use · ' if health.state == 'working' else ''}{health.reason}"
-                hint = hui.hint(text).classes("truncate w-full").tooltip(f"{health.state}: {health.reason}")
-                if not health.healthy:
-                    hint.classes("hw-text-danger")
-                hint.mark(f"audio-device-status-{key}-{kind}")
+                with ui.row().classes("w-full items-center gap-1 no-wrap"):
+                    hint = hui.hint(text).classes("truncate min-w-0 flex-1")
+                    hint.tooltip(f"{health.state}: {health.reason}")
+                    if not health.healthy:
+                        hint.classes("hw-text-danger")
+                    hint.mark(f"audio-device-status-{key}-{kind}")
+                    if health.state == "silent" and not health.reviving and self._can_operate():
+                        revive = ui.button("Revive", on_click=lambda n=name, k=kind: self._revive(n, k))
+                        revive.props("flat dense no-caps").tooltip(REVIVE_TIP)
+                        revive.mark(f"audio-device-revive-{key}-{kind}")
 
     def _draw_unadded(self, name: str, sides: list[tuple[Kind, DeviceHealth]]) -> None:
         """A name a node uses that is no device here: why, and *Add* with that name (ADMIN)."""
@@ -226,6 +244,16 @@ class AudioDevicesEditor(BaseEditor):
                 hui.hint(f"{_SIDE[kind]} · {health.reason}").classes("truncate w-full hw-text-danger").mark(
                     f"audio-device-unadded-status-{key}-{kind}"
                 )
+
+    def _revive(self, name: str, kind: Kind) -> None:
+        if not self._can_operate():
+            return
+        try:
+            self._state().revive(name, kind)
+        except Refusal as exc:
+            ui.notify(exc.message, type="warning")
+        self._draw_rows()
+        self.wrapper.refresh_tab_bar()
 
     def _refresh(self) -> None:
         self._state().refresh()
