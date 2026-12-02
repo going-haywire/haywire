@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from types import SimpleNamespace
@@ -237,6 +238,44 @@ async def test_a_device_in_use_says_so(user: User, env: Any) -> None:
     out.close()
 
 
+def _dot(h: Any, key: str) -> ui.element:
+    return h.marked(f"audio-device-health-{key}")[0]
+
+
+@pytest.mark.anyio
+async def test_a_dot_tells_each_mode_and_the_icon_shows_a_device_in_use(user: User, env: Any) -> None:
+    from haybale_audio.io.device import DeviceOutput
+    from tests.audio.test_device_out import FakeBackend
+
+    h = env(AccessTier.VIEW)
+    h.system.output = FakeBackend()
+    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
+    await _open(user, h)
+    assert "hw-text-danger" in _dot(h, "Mic").classes, "does not work: red"
+    available = _dot(h, "Speakers")
+    assert "hw-text-success" in available.classes
+    assert "opacity" in available._style, "available: light green"
+    assert h.marked("audio-devices-tab-dot", h.tab), "a device that does not work comes first"
+    assert not h.marked("audio-devices-tab-in-use", h.tab)
+
+    h.system.devices.append("USB Microphone Mono")
+    h.state.refresh()
+    out = DeviceOutput(lines=h.state.lines, resolve=lambda: h.state.resolve("Speakers", "output"))
+    out.write(AudioBlock.silence(2, 256, 48000))
+    h.redraw()
+    in_use = _dot(h, "Speakers")
+    assert "hw-text-success" in in_use.classes
+    assert "opacity" not in in_use._style, "in use: dark green"
+    assert "opacity" in _dot(h, "Mic")._style, "Mic is available now"
+    assert not h.marked("audio-devices-tab-dot", h.tab)
+    assert h.marked("audio-devices-tab-in-use", h.tab)
+
+    out.close()
+    h.redraw()
+    assert not h.marked("audio-devices-tab-in-use", h.tab)
+
+
 @pytest.mark.anyio
 async def test_a_refused_device_says_why_and_saves_nothing(user: User, env: Any) -> None:
     h = env()
@@ -324,3 +363,69 @@ async def test_names_in_use_offer_add_only_to_an_admin(user: User, env: Any) -> 
     await _open(user, h)
     assert "not added on this machine" in h.text("audio-device-unadded-status-Desk-mic-output")
     assert not h.marked("audio-device-add-Desk-mic")
+
+
+def _silent_input(h: Any, monkeypatch: pytest.MonkeyPatch, revive: bool | Exception) -> Any:
+    """A Device In on the Headset that delivers nothing: silent after 0.2 s; ``revive`` is the fake's."""
+    import importlib
+
+    from haybale_audio.io.device import DeviceInput
+    from tests.audio.test_device_in import FakeInputBackend
+
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
+    monkeypatch.setattr(importlib.import_module("haybale_audio.states.devices_state"), "REVIVE_WAIT_S", 0.3)
+    h.system.input = FakeInputBackend()
+    h.system.revive_result = revive
+    h.state.save_device(AudioDevice("Headset", input=HEADSET))
+    device = DeviceInput(lines=h.state.lines, resolve=lambda: h.state.resolve("Headset", "input"))
+    device.open()
+    return device
+
+
+@pytest.mark.anyio
+async def test_a_silent_device_offers_revive_to_operators(
+    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from haywire.api import Refusal
+    from tests.wait import wait_until
+
+    h = env(AccessTier.OPERATE)
+    device = _silent_input(h, monkeypatch, Refusal("pactl is not installed"))
+    try:
+        await _open(user, h)
+        assert wait_until(lambda: "revive failed" in h.state.health("Headset", "input").reason)
+        h.redraw()
+        assert "silent, revive failed: pactl is not installed" in h.text("audio-device-status-Headset-input")
+        assert len(h.marked("audio-device-revive-Headset-input")) == 1
+        gate = threading.Event()
+        h.system.on_revive = lambda kind, name: gate.wait(5.0)  # the revive runs until the test opens it
+        h.system.revive_result = True  # revived, but it stays silent
+        user.find(marker="audio-device-revive-Headset-input").click()
+        assert wait_until(lambda: len(h.system.revived) == 2), "the button revives again"
+        assert h.state.health("Headset", "input").reviving
+        h.redraw()
+        assert h.text("audio-device-status-Headset-input").endswith(": silent, reviving")
+        assert not h.marked("audio-device-revive-Headset-input"), "no second revive while one runs"
+        gate.set()
+        assert wait_until(lambda: "still delivers no audio" in h.state.health("Headset", "input").reason)
+    finally:
+        device.close()
+
+
+@pytest.mark.anyio
+async def test_a_viewer_sees_the_revive_but_cannot_start_one(
+    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from haywire.api import Refusal
+    from tests.wait import wait_until
+
+    h = env(AccessTier.VIEW)
+    device = _silent_input(h, monkeypatch, Refusal("pactl is not installed"))
+    try:
+        await _open(user, h)
+        assert wait_until(lambda: "revive failed" in h.state.health("Headset", "input").reason)
+        h.redraw()
+        assert "revive failed" in h.text("audio-device-status-Headset-input")
+        assert not h.marked("audio-device-revive-Headset-input")
+    finally:
+        device.close()

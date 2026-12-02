@@ -298,8 +298,9 @@ def test_an_open_device_is_working_and_silent_once_it_delivers_nothing(state, sy
     assert state.health("Headset", "input").state == "working"
     assert heard[-1] == "working", "opening is a change"
     assert wait_until(lambda: state.health("Headset", "input").state == "silent")
+    assert wait_until(lambda: "revive failed" in state.health("Headset", "input").reason)
     health = state.health("Headset", "input")
-    assert ": delivers no audio for " in health.reason
+    assert ": silent, revive failed: this sound system cannot revive. " in health.reason
     assert "pactl suspend-source <name> 1, then 0" in health.reason
     assert not health.healthy
     assert state.unhealthy(), "the editor's dot"

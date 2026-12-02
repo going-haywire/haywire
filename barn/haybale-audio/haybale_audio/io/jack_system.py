@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from haybale_audio.io import pipewire_config
+from haybale_audio.io import pipewire_config, pulse
 from haybale_audio.io.devices import DeviceEntry, Kind
 from haybale_audio.io.streams import InputCallback, InputStream, OutputStream
 from haywire.api import Refusal
@@ -92,6 +92,15 @@ class JackSystem:
         if client is None:
             return None
         return JackWatch(client, on_change)
+
+    def revive(self, kind: Kind, device: str) -> bool:
+        """Suspend and resume the device through PipeWire's Pulse layer (``pulse``); revived in place.
+
+        Raises:
+            Refusal: ``pactl`` is not there, no Pulse server answers, or it lists no such device.
+        """
+        pulse.suspend_and_resume(kind, device)
+        return True
 
     def output_backend(self) -> JackOutputBackend:
         return JackOutputBackend()

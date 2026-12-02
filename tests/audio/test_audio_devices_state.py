@@ -55,6 +55,12 @@ class FakeSystem:
         """Each refresh, with whether the caller knew no stream was open (``idle``)."""
         self.watches: list[FakeWatch] = []
         self.listed = 0
+        self.revived: list[tuple[Kind, str]] = []
+        """Each revive asked for: the direction and the device."""
+        self.revive_result: bool | Exception = Refusal("this sound system cannot revive")
+        """What ``revive`` returns (``True`` in place, ``False`` open again), or raises."""
+        self.on_revive: Callable[[Kind, str], None] | None = None
+        """Called at each revive, as the device would respond to it."""
         self.output: OutputBackend | None = None
         """The backend output Lines open; ``None`` for a test whose manager opens no stream."""
         self.input: InputBackend | None = None
@@ -77,6 +83,14 @@ class FakeSystem:
         watch = FakeWatch(on_change)
         self.watches.append(watch)
         return watch
+
+    def revive(self, kind: Kind, device: str) -> bool:
+        self.revived.append((kind, device))
+        if self.on_revive is not None:
+            self.on_revive(kind, device)
+        if isinstance(self.revive_result, Exception):
+            raise self.revive_result
+        return self.revive_result
 
     def plug(self, name: str) -> None:
         self.devices.append(name)

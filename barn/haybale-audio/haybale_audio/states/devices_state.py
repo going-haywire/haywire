@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ from nicegui import core
 
 from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.devices import DeviceEntry, Kind, label, match
-from haybale_audio.io.lines import NO_AUDIO_SECONDS, DeviceAbsent, Line, Lines, silence_advice
+from haybale_audio.io.lines import NO_AUDIO_SECONDS, DeviceAbsent, Line, LineKey, Lines, silence_advice
 from haybale_audio.io.sound_system import sound_system
 from haybale_audio.io.streams import DeviceWatch, SoundSystem
 from haybale_audio.manager.device_list import (
@@ -42,9 +43,27 @@ DEFAULT_GRACE_S = 2.0
 WATCH_THREAD = "audio-device-watch"
 #: The longest name a device may have.
 MAX_NAME = 64
+#: Seconds a revive waits for the device to deliver or take audio again before it has failed.
+REVIVE_WAIT_S = NO_AUDIO_SECONDS + 1.0
+#: The revive's thread name.
+REVIVE_THREAD = "audio-revive"
+#: Seconds between a revive's looks at the device's Line while it waits.
+REVIVE_POLL_S = 0.05
 
 #: Called after any change that may change a device's health.
 HealthListener = Callable[[], None]
+
+
+@dataclass(frozen=True)
+class Revive:
+    """A revive of one device in one direction: under way, or failed and why."""
+
+    failure: str | None = None
+    """Why it failed; ``None`` while it is under way."""
+
+    @property
+    def reviving(self) -> bool:
+        return self.failure is None
 
 
 @dataclass(frozen=True)
@@ -75,6 +94,12 @@ class AudioDevicesState(AppState):
     Device Out take: a device with an open Line is ``working``, or ``silent`` once it delivers or
     takes no audio. Under PortAudio, which reports no devices coming or going, every check reads
     the devices again while no Line is open; it cannot while one is.
+
+    A silent Line is revived (``revive``) once each time it goes silent or opens silent, and on
+    request: through JACK the sound system suspends and resumes the device (PipeWire's Pulse
+    layer); under PortAudio the Line closes, the devices are read again if no other Line is open,
+    and its users open the device again. Health says ``silent, reviving`` meanwhile, and why a
+    revive failed; a failed one is not tried again until the device worked or its Line closed.
     """
 
     def __init__(self) -> None:
@@ -112,6 +137,11 @@ class AudioDevicesState(AppState):
         """Set by the sound system's watch when a device may have come or gone."""
         self._listeners: list[weakref.WeakMethod[HealthListener] | HealthListener] = []
         self._used: weakref.WeakKeyDictionary[object, tuple[str, Kind]] = weakref.WeakKeyDictionary()
+        self._revives: dict[LineKey, Revive] = {}
+        """The revives under way, and the ones that failed, by Line."""
+        self._revive_tried: set[LineKey] = set()
+        """The Lines revived since they last worked: not revived again by themselves."""
+        self._revive_stop = threading.Event()
         self.lines = Lines(
             lambda: self.system().output_backend(),
             lambda: self.system().input_backend(),
@@ -122,6 +152,7 @@ class AudioDevicesState(AppState):
 
     def on_disable(self) -> None:
         self._disabled = True
+        self._revive_stop.set()
         self._stop_watch()
         self.lines.close_all()
 
@@ -253,7 +284,7 @@ class AudioDevicesState(AppState):
         text = label(entry, kind, sys.platform)
         if entry.name != system_name:
             text = f"{text} (saved as '{system_name}')"
-        return _line_health(self.lines.get(kind, entry.name), kind, text)
+        return _line_health(self.lines.get(kind, entry.name), kind, text, self._revive_of(kind, entry.name))
 
     def unhealthy(self) -> bool:
         """Whether the device list cannot be read, or a side of an added device does not work now."""
@@ -272,7 +303,110 @@ class AudioDevicesState(AppState):
         if listing.default is None:
             return DeviceHealth("not plugged in", f"the sound system has no {kind} device now")
         text = label(listing.default, kind, sys.platform)
-        return _line_health(self.lines.get(kind, listing.default.name), kind, text)
+        name = listing.default.name
+        return _line_health(self.lines.get(kind, name), kind, text, self._revive_of(kind, name))
+
+    def _revive_of(self, kind: Kind, device: str) -> Revive | None:
+        with self._lock:
+            return self._revives.get((kind, device))
+
+    # -- revive ---------------------------------------------------------------------------
+
+    def revive(self, name: str, kind: Kind) -> None:
+        """Revive the ``kind`` side of the device ``name`` (``System default`` included) now.
+
+        Returns at once; the revive runs on a thread of its own, and health follows it.
+
+        Raises:
+            Refusal: The device is not in use (no open Line), or it delivers or takes audio.
+        """
+        entry = self.entry_for(name, kind)
+        line = self.lines.get(kind, entry.name) if entry is not None else None
+        if line is None or line.paused:
+            raise Refusal(f"Device '{name}' is not in use: only a device in use can be revived.")
+        if not line.silent:
+            what = "delivers" if kind == "input" else "takes"
+            raise Refusal(f"Device '{name}' {what} audio: no revive needed.")
+        with self._lock:
+            self._revive_tried.add(line.key)
+        self._start_revive(line)
+
+    def _follow_revive(self, line: Line) -> None:
+        """Start the revive of a Line that went silent or opened silent, once until it works again."""
+        key = line.key
+        start = False
+        with self._lock:
+            revive = self._revives.get(key)
+            if line.closed:
+                if revive is None or not revive.reviving:  # not the revive's own reopening
+                    self._revive_tried.discard(key)
+                    self._revives.pop(key, None)
+            elif line.paused:
+                pass
+            elif line.silent:
+                if key not in self._revive_tried and not self._disabled:
+                    self._revive_tried.add(key)
+                    start = True
+            elif line.cycled:  # it works: the next silence is revived again
+                self._revive_tried.discard(key)
+                if revive is not None and not revive.reviving:
+                    self._revives.pop(key)
+        if start:
+            self._start_revive(line)
+
+    def _start_revive(self, line: Line) -> None:
+        with self._lock:
+            revive = self._revives.get(line.key)
+            if self._disabled or (revive is not None and revive.reviving):
+                return
+            self._revives[line.key] = Revive()
+        thread = threading.Thread(target=self._revive, args=(line,), name=REVIVE_THREAD, daemon=True)
+        thread.start()
+        self._schedule_changed()
+
+    def _revive(self, line: Line) -> None:
+        """Revive ``line``'s device, then wait for it to run; on the revive's own thread."""
+        kind, device = line.key
+        failure: str | None = None
+        try:
+            system = self.system()
+            if not system.revive(kind, str(device)):
+                # The sound system can only open the stream again: close the Line, read the devices
+                # again while no other Line is open (never on Linux), and let its users open it.
+                line.failure = "it is opened again to revive it"
+                self.lines.reopen(line, lambda: self._read_again_for_revive(system))
+            if self._wait_running(line.key) is False:
+                failure = f"it still {'delivers' if kind == 'input' else 'takes'} no audio"
+        except Refusal as exc:
+            failure = exc.message
+        except Exception as exc:
+            # Boundary: the sound system. The revive failed; health says why.
+            logger.exception("reviving %s failed", line.what)
+            failure = str(exc) or type(exc).__name__
+        if failure is not None:
+            logger.info("Reviving %s failed: %s", line.what, failure)
+        with self._lock:
+            if failure is None:
+                self._revives.pop(line.key, None)
+            else:
+                self._revives[line.key] = Revive(failure)
+        self._schedule_changed()
+
+    def _read_again_for_revive(self, system: SoundSystem) -> None:
+        if self.reads_again and self.lines.when_idle(lambda: system.refresh(idle=True)):
+            with self._lock:
+                self.stale = False
+            self._check(system)
+
+    def _wait_running(self, key: LineKey) -> bool | None:
+        """Wait for the device's Line to run; ``None`` if none is open (its users left meanwhile)."""
+        deadline = time.monotonic() + REVIVE_WAIT_S
+        while True:
+            line = self.lines.get(*key)
+            if line is not None and line.cycled and not line.silent and not line.paused:
+                return True
+            if time.monotonic() >= deadline or self._revive_stop.wait(REVIVE_POLL_S):
+                return None if line is None or line.paused else False
 
     # -- what the nodes use ---------------------------------------------------------------
 
@@ -501,12 +635,18 @@ class AudioDevicesState(AppState):
         except Exception:
             logger.exception("listing the sound devices failed")
 
-    def _line_changed(self) -> None:
-        """A Line opened, closed, went silent or works again: ``_changed``, on the event loop if one runs.
+    def _line_changed(self, line: Line) -> None:
+        """A Line opened, closed, first ran, went silent or works again: revive it, and ``_changed``.
 
-        Called on the thread of whoever took the Line, the Line's own or its grace timer, without a
+        A silent Line is revived (``_follow_revive``); ``_changed`` runs on the event loop if one
+        runs. Called on the thread of whoever took the Line, the Line's own or its grace timer, without a
         lock held; the listeners draw node badges, which the event loop does.
         """
+        self._follow_revive(line)
+        self._schedule_changed()
+
+    def _schedule_changed(self) -> None:
+        """``_changed`` on the event loop if one runs; any thread may call it."""
         loop = core.loop
         if loop is not None and loop.is_running():
             loop.call_soon_threadsafe(self._changed)
@@ -556,16 +696,22 @@ def _named_label(name: str, entry: DeviceEntry | None, kind: Kind) -> str:
     return label(entry, kind, sys.platform).replace(entry.name, name, 1)
 
 
-def _line_health(line: Line | None, kind: Kind, text: str) -> DeviceHealth:
+def _line_health(line: Line | None, kind: Kind, text: str, revive: Revive | None = None) -> DeviceHealth:
     """The health of a listed device whose ``kind`` Line is ``line``; ``text`` says what it delivers.
 
     A Line paused for its grace period neither plays nor records: the device is ``closed`` to its
-    nodes, though its stream stays open.
+    nodes, though its stream stays open. ``revive`` is the device's revive, under way or failed.
     """
+    if revive is not None and revive.reviving:
+        return DeviceHealth("silent", f"{text}: silent, reviving", reviving=True)
     if line is None or line.paused:
         return DeviceHealth("closed", text)
     if line.silent:
         what = "delivers" if kind == "input" else "takes"
+        if revive is not None:
+            return DeviceHealth(
+                "silent", f"{text}: silent, revive failed: {revive.failure}. {silence_advice(kind)}"
+            )
         return DeviceHealth(
             "silent", f"{text}: {what} no audio for {NO_AUDIO_SECONDS:g} s. {silence_advice(kind)}"
         )

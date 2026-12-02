@@ -121,6 +121,17 @@ class SoundSystem(Protocol):
         """
         ...
 
+    def revive(self, kind: Kind, device: str) -> bool:
+        """Revive the ``kind`` device ``device`` (as ``entries`` names it), open but silent.
+
+        Returns ``True`` once revived in place: its open stream should run again. ``False`` when
+        this sound system can only open the stream again, which the caller does.
+
+        Raises:
+            Refusal: Why it could not revive the device.
+        """
+        ...
+
     def output_backend(self) -> OutputBackend: ...
 
     def input_backend(self) -> InputBackend: ...

@@ -24,13 +24,16 @@ class DeviceHealth:
     - ``not added``: the device list of this machine has no device by this name, or the device has
       no input (or output) here.
     - ``not plugged in``: the device is added, but the sound system does not list it now.
-    - ``silent``: a stream of it is open, but it delivers or takes no audio.
+    - ``silent``: a stream of it is open, but it delivers or takes no audio; ``reviving`` while the
+      manager revives it (its reason then says ``silent, reviving``, and ``silent, revive failed``
+      with why once it failed).
     - ``error``: it cannot be used; ``reason`` says why (the device list cannot be read, no sound
       system).
     """
 
     state: HealthState
     reason: str
+    reviving: bool = False
 
     @property
     def healthy(self) -> bool:

@@ -119,7 +119,8 @@ class Line:
     ``open`` opens the stream; ``Lines`` calls it once, before the first user. The last user to
     leave stops the stream (``paused``) and starts the grace period (``grace_s``, read then); a
     user that comes within it starts the stream again. ``on_changed`` is called, without a lock
-    held, when the Line opens, pauses, plays again, goes silent or works again, and closes;
+    held, when the Line opens, pauses, plays again, first runs, goes silent or works again, and
+    closes;
     ``on_closed`` once, when it closes, before its stream is closed.
     """
 
@@ -149,6 +150,9 @@ class Line:
         """Why the sound system ended the stream, once it has."""
         self.silent = False
         """Whether the device has delivered or taken no audio for ``NO_AUDIO_SECONDS``."""
+        self.cycled = False
+        """Whether the device has delivered or taken audio since the Line opened: a Line that just
+        opened is not yet ``silent``, but not shown to work either."""
         self.on_changed: Callable[[Line], None] | None = None
         self.on_closed: Callable[[Line], None] | None = None
 
@@ -295,6 +299,14 @@ class Line:
         if self.on_changed is not None:
             self.on_changed(self)
 
+    def _ran(self) -> None:
+        """The device delivered or took audio: it works, and has run since the Line opened."""
+        first, self.cycled = not self.cycled, True
+        if self.silent:
+            self._set_silent(False)
+        elif first:
+            self._notify()
+
     def _start_thread(self, target: Callable[[], None], name: str) -> None:
         self._stop.clear()
         self._thread = threading.Thread(target=target, name=name, daemon=True)
@@ -428,7 +440,7 @@ class OutputLine(Line):
                             self.late_writes += 1
                         room = stream.write_available
                 if took:
-                    self._set_silent(False)
+                    self._ran()
                 if no_audio:
                     self._set_silent(True)
                 if wait:
@@ -487,6 +499,7 @@ class InputLine(Line):
         """Times the device itself lost input because the program held the interpreter too long."""
         self.block_frames = 0
         """Frames of the last block the device delivered."""
+        self._blocks = 0
 
     @property
     def latency(self) -> float:
@@ -506,6 +519,7 @@ class InputLine(Line):
     def _on_audio(self, data: np.ndarray, overflowed: bool) -> None:
         # The device's thread, at every block: one copy, and a put per user that never waits.
         self._audio_at = time.monotonic()
+        self._blocks += 1
         if overflowed:
             self.overflows += 1
         self.block_frames = data.shape[0]
@@ -522,8 +536,12 @@ class InputLine(Line):
                 logger.info("Recording from %s ended: %s", self.what, self.failure)
                 self.close()
                 return
-            if not self.paused:  # paused, the device delivers nothing on purpose
-                self._set_silent(time.monotonic() - self._audio_at > NO_AUDIO_SECONDS)
+            if self.paused:
+                continue  # paused, the device delivers nothing on purpose
+            if time.monotonic() - self._audio_at > NO_AUDIO_SECONDS:
+                self._set_silent(True)
+            elif self._blocks:
+                self._ran()
 
     def _pause(self) -> None:
         stream = self._stream
@@ -554,14 +572,15 @@ class Lines:
     """The open Lines, one per device and direction; users take and give them back.
 
     ``generation`` counts the changes that may let a waiting user take a Line (``changed``): a
-    device listed again, a Line closed.
+    device listed again, a Line closed. ``reopen`` closes a Line and holds its users back while
+    the device is read again (a revive under PortAudio).
 
     Args:
         output_backend: Returns the backend output Lines open their streams with.
         input_backend: Returns the backend input Lines open their streams with.
         grace_s: Seconds a Line stays open after its last user left.
-        on_changed: Called, without a lock held, when a Line opens, goes silent or works again, or
-            closes.
+        on_changed: Called with the Line, without a lock held, when a Line opens, first runs, goes
+            silent or works again, or closes.
         threaded: Whether output Lines feed their devices (``False``: the caller renders).
     """
 
@@ -570,7 +589,7 @@ class Lines:
         output_backend: Callable[[], OutputBackend],
         input_backend: Callable[[], InputBackend],
         grace_s: Callable[[], float] = lambda: 0.0,
-        on_changed: Callable[[], None] | None = None,
+        on_changed: Callable[[Line], None] | None = None,
         threaded: bool = True,
     ) -> None:
         self._output_backend = output_backend
@@ -581,6 +600,8 @@ class Lines:
         self._lock = threading.RLock()
         self._lines: dict[LineKey, Line] = {}
         self._shut = False
+        self._held: set[LineKey] = set()
+        """Lines being opened again (``reopen``): their users wait meanwhile."""
         self.generation = 0
 
     def get(self, kind: Kind, device: str | int | None) -> Line | None:
@@ -635,6 +656,23 @@ class Lines:
         """Note a change that may let a waiting user take a Line."""
         self.generation += 1
 
+    def reopen(self, line: Line, between: Callable[[], object] = lambda: None) -> None:
+        """Close ``line`` so its users open the device again, running ``between`` once it closed.
+
+        Until ``between`` returns, a user that takes the Line of the same device and direction waits
+        (``DeviceAbsent``), and takes it again after (``generation``). ``line.failure`` says why
+        its users lost it.
+        """
+        with self._lock:
+            self._held.add(line.key)
+        try:
+            line.close()
+            between()
+        finally:
+            with self._lock:
+                self._held.discard(line.key)
+            self.changed()
+
     def close_all(self) -> None:
         """Close every Line, and open none from now on: a user that takes one waits (``DeviceAbsent``)."""
         with self._lock:
@@ -647,6 +685,9 @@ class Lines:
         with self._lock:
             if self._shut:
                 raise DeviceAbsent("The audio devices are closed: the library is being reloaded or stopped.")
+            if key in self._held:
+                what = device_text(*key)
+                raise DeviceAbsent(f"{what[0].upper()}{what[1:]} is being opened again.")
             while True:
                 line = self._lines.get(key)
                 if line is None or line.closed:
@@ -677,4 +718,4 @@ class Lines:
 
     def _line_changed(self, line: Line) -> None:
         if self._on_changed is not None:
-            self._on_changed()
+            self._on_changed(line)
