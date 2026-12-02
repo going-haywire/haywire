@@ -422,3 +422,32 @@ def test_sweep_never_acts_on_a_gone_upstream_without_a_pr(repo, capsys):
 def test_sweep_with_nothing_to_do_says_so(repo, capsys):
     assert finish.main(["--sweep"]) == 0
     assert "leftovers: 0" in capsys.readouterr().out
+
+
+def test_finish_names_the_studio_scope_as_studio_py_does(tmp_path):
+    from scripts.studio import scope_unit
+
+    for name in ("fix-edge-drag-1a2b", "my folder@2"):
+        assert finish.studio_scope(tmp_path / name) == scope_unit(tmp_path / name)
+
+
+def test_a_studio_in_its_own_scope_is_stopped_and_none_is_left_alone(monkeypatch, tmp_path):
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0, stdout=f"{state}\n")
+
+    monkeypatch.setattr(finish.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(finish.subprocess, "run", run)
+    unit = finish.studio_scope(tmp_path)
+    state = "inactive"
+    assert finish.stop_studio(tmp_path) is False
+    assert ["systemctl", "--user", "stop", unit] not in calls
+    state = "active"
+    assert finish.stop_studio(tmp_path) is True
+    assert calls[-1] == ["systemctl", "--user", "stop", unit]
+    monkeypatch.setattr(finish.shutil, "which", lambda name: None)
+    calls.clear()
+    assert finish.stop_studio(tmp_path) is False
+    assert calls == []

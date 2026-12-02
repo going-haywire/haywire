@@ -13,7 +13,9 @@ branch is in the pull request's head or on the default branch.
     ``<remote>/<default branch>`` (fetched first; a failed fetch refuses), so a branch
     re-created from the default branch is finished. Inside the branch's
     worktree it detaches to ``<remote>/<default branch>``; from another folder it
-    removes the branch's worktree if that is clean. Then it deletes the local branch,
+    removes the branch's worktree if that is clean. Either way it first stops the
+    worktree's studio when it runs in a scope of its own (``studio.py start`` on Linux):
+    nothing else would. Then it deletes the local branch,
     and the remote branch if it still exists. Running it again changes nothing.
 ``finish --sweep``
     Lists leftovers: local branches whose pull request merged or closed or whose
@@ -42,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -152,6 +155,31 @@ def worktrees() -> list[Worktree]:
     return found
 
 
+def studio_scope(path: Path) -> str:
+    """The scope ``studio.py start`` runs the studio of ``path`` in (its ``scope_unit``)."""
+    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', path.name)}.scope"
+
+
+def stop_studio(path: Path) -> bool:
+    """Stop the studio of the worktree ``path`` when it runs in its own scope; ``True`` if one did.
+
+    Such a studio outlives every session, so a worktree removed under it would leave it running
+    from an environment that is gone. Without systemd's user manager there is none to stop.
+    """
+    if shutil.which("systemctl") is None:
+        return False
+    unit = studio_scope(path)
+    state = subprocess.run(
+        ["systemctl", "--user", "show", "--property=ActiveState", "--value", unit],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if state.returncode != 0 or state.stdout.strip() != "active":
+        return False
+    return succeeds("systemctl", "--user", "stop", unit)
+
+
 def toplevel() -> Path:
     return Path(run("git", "rev-parse", "--show-toplevel").strip()).resolve()
 
@@ -252,6 +280,8 @@ def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = No
             "commit or discard them, then run finish again",
         )
     default, target = ctx.default_branch, f"{ctx.pr_remote}/{ctx.default_branch}"
+    if holder and stop_studio(holder.path):
+        result["actions"].append(f"stopped the studio of {holder.path}")
     if holder and holder.path != here:
         run("git", "worktree", "remove", str(holder.path))
         result["actions"].append(f"removed worktree {holder.path}")
@@ -329,6 +359,7 @@ def apply_rows(ctx: Context, rows: list[dict], abandon: bool) -> None:
             elif row["kind"] == "remote branch":
                 run("git", "push", "--quiet", ctx.branch_remote, "--delete", row["name"])
             elif Path(row["name"]).exists():
+                stop_studio(Path(row["name"]))
                 run("git", "worktree", "remove", row["name"])
             else:
                 run("git", "worktree", "prune")

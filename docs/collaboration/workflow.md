@@ -391,6 +391,14 @@ only the main folder, so search with grep there.
   next free one and keeps it. A worktree's studio starts with no graph open: the setup's
   copy of the main folder's settings leaves out the haystack it reopens.
 
+  **The studio outlives the session that started it.** On Linux with systemd's user
+  manager, `start` runs the studio in a scope of its own, `haywire-studio-<folder>.scope`,
+  beside the session's: an orchestrator that stops a session's scope (T3 Code does, some
+  time after the turn ends) would otherwise stop the studio with it. It runs until
+  `python3 <core>/dev/scripts/studio.py stop`, which also stops the scope with anything
+  left in it; stop it when the live check is recorded, and before removing the worktree.
+  Elsewhere (macOS, no user manager) the studio is a detached process, as before.
+
 **A second machine** works on its own clone: [second-machine.md](second-machine.md).
 
 ## Lead and tasks
