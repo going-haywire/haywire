@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live check round 1 passed (the revive itself not seen live: a replugged headset came back working) |
+| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working) |
 |---|---|
 
 ## Why
@@ -367,6 +367,8 @@ What decision 3 left open, as built (the owner, 2026-12-02: 1a):
 - **Live check, round 1 (2026-12-02).** The headset mic played to the headset; replugging it
   with the graph running left nothing silent, so neither revive was seen live: the checks passed,
   the revive is tested with fakes only.
+- **Live check, round 2 (2026-12-02).** The mode dots: available, in use with the editor closed,
+  and does not work (unplugged) all passed.
 
 ### Slice 3 notes
 
