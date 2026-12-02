@@ -238,6 +238,44 @@ async def test_a_device_in_use_says_so(user: User, env: Any) -> None:
     out.close()
 
 
+def _dot(h: Any, key: str) -> ui.element:
+    return h.marked(f"audio-device-health-{key}")[0]
+
+
+@pytest.mark.anyio
+async def test_a_dot_tells_each_mode_and_the_icon_shows_a_device_in_use(user: User, env: Any) -> None:
+    from haybale_audio.io.device import DeviceOutput
+    from tests.audio.test_device_out import FakeBackend
+
+    h = env(AccessTier.VIEW)
+    h.system.output = FakeBackend()
+    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
+    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
+    await _open(user, h)
+    assert "hw-text-danger" in _dot(h, "Mic").classes, "does not work: red"
+    available = _dot(h, "Speakers")
+    assert "hw-text-success" in available.classes
+    assert "opacity" in available._style, "available: light green"
+    assert h.marked("audio-devices-tab-dot", h.tab), "a device that does not work comes first"
+    assert not h.marked("audio-devices-tab-in-use", h.tab)
+
+    h.system.devices.append("USB Microphone Mono")
+    h.state.refresh()
+    out = DeviceOutput(lines=h.state.lines, resolve=lambda: h.state.resolve("Speakers", "output"))
+    out.write(AudioBlock.silence(2, 256, 48000))
+    h.redraw()
+    in_use = _dot(h, "Speakers")
+    assert "hw-text-success" in in_use.classes
+    assert "opacity" not in in_use._style, "in use: dark green"
+    assert "opacity" in _dot(h, "Mic")._style, "Mic is available now"
+    assert not h.marked("audio-devices-tab-dot", h.tab)
+    assert h.marked("audio-devices-tab-in-use", h.tab)
+
+    out.close()
+    h.redraw()
+    assert not h.marked("audio-devices-tab-in-use", h.tab)
+
+
 @pytest.mark.anyio
 async def test_a_refused_device_says_why_and_saves_nothing(user: User, env: Any) -> None:
     h = env()

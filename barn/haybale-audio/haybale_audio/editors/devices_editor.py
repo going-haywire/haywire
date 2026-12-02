@@ -1,8 +1,10 @@
 """AudioDevicesEditor — this machine's audio devices and whether each works now (ACTION slot).
 
 Everyone who can view sees the devices; adding, editing and removing one changes this machine, so
-it needs ADMIN. A device that does not work shows red with the reason, and puts a red dot on the
-editor's icon.
+it needs ADMIN. Each row's dot tells its device's mode: red, it does not work (the reason shows
+below); light green, available; dark green, in use. The editor's icon carries a red dot while a
+device does not work, else a dark green one while a device is in use, so both show with the editor
+closed.
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 #: A small round dot in the current text colour (the tone's theme class sets the colour).
 _DOT = "display: inline-block; border-radius: 50%; background: currentColor; flex-shrink: 0"
+#: The dot of an available device: the success colour, lighter (a device in use has it in full).
+_AVAILABLE = "opacity: 0.4"
 #: Content as wide as the scroll area, so rows truncate instead of overflowing.
 _CONTENT_WIDTH = 'content-style="width: 100%" content-active-style="width: 100%"'
 #: A list entry of several lines (design guide §8.4): its controls first, its details below.
@@ -90,14 +94,19 @@ class AudioDevicesEditor(BaseEditor):
         self.wrapper.refresh_tab_bar()
 
     def draw_tab(self, context: SessionContext, *, orientation: str) -> None:
-        """The icon (and label in a tab slot), with a red dot while a device does not work."""
+        """The icon (and label in a tab slot), with a dot when a device does not work or is in use.
+
+        Red while a device does not work, else dark green while a device is in use.
+        """
         name = self.wrapper.label or self.class_identity.label
         try:
-            broken = context.app_data[AudioDevicesState].unhealthy()
+            state = context.app_data[AudioDevicesState]
+            broken = state.unhealthy()
+            in_use = not broken and _any_in_use(state)
         except Exception:
             # Best effort: haybale-audio not ready yet; the icon shows without its dot.
             logger.debug("audio device health unreadable", exc_info=True)
-            broken = False
+            broken = in_use = False
         with ui.row().classes("items-center gap-1 no-wrap"):
             with ui.element("div").classes("relative inline-flex"):
                 if orientation == "vertical":
@@ -108,6 +117,10 @@ class AudioDevicesEditor(BaseEditor):
                     ui.element("span").classes("hw-text-danger absolute").style(
                         f"{_DOT}; width: 7px; height: 7px; top: -1px; right: -2px"
                     ).tooltip("A device does not work").mark("audio-devices-tab-dot")
+                elif in_use:
+                    ui.element("span").classes("hw-text-success absolute").style(
+                        f"{_DOT}; width: 7px; height: 7px; top: -1px; right: -2px"
+                    ).tooltip("A device is in use").mark("audio-devices-tab-in-use")
             if orientation != "vertical":
                 ui.label(name)
 
@@ -188,17 +201,20 @@ class AudioDevicesEditor(BaseEditor):
                 ).classes("px-2 pt-2").mark("audio-devices-empty")
 
     def _draw_row(self, name: str, sides: list[tuple[Kind, DeviceHealth]], device: AudioDevice) -> None:
-        """A health dot, the name, a tag per side and the actions; each side's health on a line below.
+        """A mode dot, the name, a tag per side and the actions; each side's health on a line below.
 
         System default, built in, can be edited (its Device Buffer) but not removed.
         """
         key = "-".join(name.split())  # a marker is one word
         healthy = all(health.healthy for _, health in sides)
+        in_use = healthy and any(health.state == "working" for _, health in sides)
         with ui.column().classes(_LIST_BLOCK).mark(f"audio-device-row-{key}"):
             with ui.row().classes("w-full items-center gap-1 no-wrap"):
-                ui.element("span").classes("hw-text-success" if healthy else "hw-text-danger").style(
-                    f"{_DOT}; width: 6px; height: 6px"
-                ).mark(f"audio-device-health-{key}")
+                dot = ui.element("span").classes("hw-text-success" if healthy else "hw-text-danger")
+                light = "" if in_use or not healthy else f"; {_AVAILABLE}"
+                dot.style(f"{_DOT}; width: 6px; height: 6px{light}")
+                dot.tooltip("in use" if in_use else "available" if healthy else "does not work")
+                dot.mark(f"audio-device-health-{key}")
                 hui.subject(name).classes("truncate min-w-0")
                 for kind, _health in sides:
                     hui.tag(_SIDE[kind])
@@ -381,6 +397,16 @@ class AudioDevicesEditor(BaseEditor):
         dialog.close()
         self._draw_rows()
         self.wrapper.refresh_tab_bar()
+
+
+def _any_in_use(state: AudioDevicesState) -> bool:
+    """Whether a side of a device (System default or an added one) plays or records now."""
+    return any(
+        state.health(device.name, kind).state == "working"
+        for device in [AudioDevice(DEFAULT_DEVICE), *state.devices().values()]
+        for kind in KINDS
+        if device.built_in or device.system_name(kind) is not None
+    )
 
 
 def _side_options(state: AudioDevicesState, kind: Kind, current: str) -> dict[str, str]:
