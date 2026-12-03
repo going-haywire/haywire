@@ -2,4 +2,4 @@
 
 The audio device manager
 
-How often the audio device manager checks the devices, and how long a device stays open.
+How often the devices are checked, how long a device stays open, and whether it is metered.

@@ -33,6 +33,7 @@ from typing import Protocol
 import numpy as np
 
 from haybale_audio.io.devices import Kind
+from haybale_audio.io.meter import PeakMeter
 from haybale_audio.io.streams import InputBackend, InputStream, OutputBackend, OutputStream
 from haywire.api import Refusal
 
@@ -153,6 +154,9 @@ class Line:
         self.cycled = False
         """Whether the device has delivered or taken audio since the Line opened: a Line that just
         opened is not yet ``silent``, but not shown to work either."""
+        self.meter = PeakMeter(1)
+        """Each channel's peak of what the Line records or plays, for the Audio Devices editor's
+        meters; made for the device's channels when the Line opens."""
         self.on_changed: Callable[[Line], None] | None = None
         self.on_closed: Callable[[Line], None] | None = None
 
@@ -362,6 +366,7 @@ class OutputLine(Line):
     def open(self) -> None:
         rate, channels = self._backend.device_info(self.device)
         self.sample_rate, self.channels = rate, max(1, channels)
+        self.meter = PeakMeter(self.channels)
         stream = self._backend.open(self.device, rate, self.channels, self.latency)
         self._stream = stream
         self.device_frames = stream.buffer_frames
@@ -383,6 +388,7 @@ class OutputLine(Line):
                 continue
             if data is not None:
                 out[: data.shape[0]] += data
+        self.meter.note(out)
         return np.ascontiguousarray(out.T)
 
     def _late(self, frames: int) -> bool:
@@ -484,8 +490,9 @@ class OutputLine(Line):
 class InputLine(Line):
     """An input stream whose blocks every user gets, copied once on the device's thread.
 
-    The callback only records the time and the overflow, copies the block and puts the copy in
-    each user's queue: it never waits on the rest of the program.
+    The callback only records the time and the overflow, copies the block, folds the copy's peaks
+    into the meter and puts the copy in each user's queue: it never waits on the rest of the
+    program.
     """
 
     kind: Kind = "input"
@@ -510,6 +517,7 @@ class InputLine(Line):
     def open(self) -> None:
         rate, channels = self._backend.device_info(self.device)
         self.sample_rate, self.channels = rate, max(1, channels)
+        self.meter = PeakMeter(self.channels)
         stream = self._backend.open(self.device, rate, self.channels, LINE_BLOCK, self._on_audio)
         self._stream = stream
         self._audio_at = time.monotonic()
@@ -526,6 +534,7 @@ class InputLine(Line):
         users = self._users
         if users:
             planar = data.T.copy()
+            self.meter.note(planar)
             for user in users:
                 user.put(planar)  # type: ignore[attr-defined]  # users are InputUsers
 
