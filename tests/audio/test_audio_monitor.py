@@ -89,8 +89,11 @@ def test_a_block_of_another_channel_count_is_ignored():
 
 
 def test_noting_a_block_allocates_no_array():
-    """Counted in ``meter.py`` only: tracemalloc files numpy's allocations under the line calling it,
-    and other threads of the test process (other tests' streams) allocate meanwhile."""
+    """Counted in ``meter.py`` only.
+
+    tracemalloc files numpy's allocations under the line calling it, and other threads of the test
+    process (other tests' streams) allocate meanwhile.
+    """
     import haybale_audio.io.meter as meter_module
 
     meter = PeakMeter(8)
