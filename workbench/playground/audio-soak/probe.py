@@ -35,6 +35,37 @@ def _percentiles(values: list[float]) -> dict[str, float]:
     }
 
 
+class LogHistogram:
+    """Counts of values in log-spaced bins, 0.1 µs to 10 s: percentiles of a run in constant memory.
+
+    A soak that kept every callback's time as a float grew about 43 MB an hour from that alone.
+    """
+
+    EDGES = np.logspace(-7, 1, 801)  # 100 bins a decade: a percentile within 2.3 %
+
+    def __init__(self) -> None:
+        self.counts = np.zeros(len(self.EDGES) - 1, dtype=np.int64)
+        self.n = 0
+        self.max = 0.0
+
+    def add(self, values: list[float]) -> None:
+        if values:
+            self.counts += np.histogram(np.clip(values, 1e-7, 9.99), self.EDGES)[0]
+            self.n += len(values)
+            self.max = max(self.max, max(values))
+
+    def percentiles(self) -> dict[str, float]:
+        if not self.n:
+            return {"n": 0}
+        cum = np.cumsum(self.counts)
+
+        def at(q: float) -> float:
+            i = int(np.searchsorted(cum, q * self.n))
+            return float(np.sqrt(self.EDGES[i] * self.EDGES[i + 1]))
+
+        return {"n": self.n, "p50": at(0.5), "p99": at(0.99), "max": self.max}
+
+
 class CallbackProbe:
     """Times every call of the PortAudio input callback, from inside PortAudio's realtime thread.
 
@@ -52,10 +83,11 @@ class CallbackProbe:
         self._last: dict[int, float] = {}
         self.calls = 0
         self.frames: set[int] = set()
-        self.all_max_dur = 0.0
-        self.all_max_gap = 0.0
-        self.all_dur: list[float] = []
-        self.all_gap: list[float] = []
+        self.all_dur = LogHistogram()
+        self.all_gap = LogHistogram()
+        self.total_frames = 0
+        self.first_at: float | None = None
+        self.last_at = 0.0
         self.watch_peak = False
         self.peak = 0.0
         """Largest input sample seen, while ``watch_peak`` (a guard against playing sound aloud)."""
@@ -94,21 +126,22 @@ class CallbackProbe:
         with self._lock:
             self.calls += 1
             self.frames.add(frames)
+            self.total_frames += frames
+            if self.first_at is None:
+                self.first_at = start
+            self.last_at = start
             self._dur.append(dur)
             self._lag.append(lag)
-            self.all_dur.append(dur)
-            self.all_max_dur = max(self.all_max_dur, dur)
             if last is not None:
-                gap = start - last
-                self._gap.append(gap)
-                self.all_gap.append(gap)
-                self.all_max_gap = max(self.all_max_gap, gap)
+                self._gap.append(start - last)
 
     def take(self) -> dict[str, Any]:
         """The window since the last ``take``: percentiles in microseconds (gap and lag in ms)."""
         with self._lock:
             dur, gap, lag = self._dur, self._gap, self._lag
             self._dur, self._gap, self._lag = [], [], []
+            self.all_dur.add(dur)
+            self.all_gap.add(gap)
         lag = [x for x in lag if x == x]
         return {
             "cb_dur_us": {k: (v * 1e6 if k != "n" else v) for k, v in _percentiles(dur).items()},
@@ -118,12 +151,18 @@ class CallbackProbe:
 
     def totals(self) -> dict[str, Any]:
         with self._lock:
-            dur, gap = list(self.all_dur), list(self.all_gap)
+            self.all_dur.add(self._dur)
+            self.all_gap.add(self._gap)
+            self._dur, self._gap = [], []
+            dur, gap = self.all_dur.percentiles(), self.all_gap.percentiles()
+        span = self.last_at - (self.first_at or self.last_at)
         return {
             "calls": self.calls,
+            "frames_per_s": round(self.total_frames / span, 1) if span > 0 else None,
+            "since_first_s": round(span, 1),
             "frames_per_call": sorted(self.frames),
-            "cb_dur_us": {k: (v * 1e6 if k != "n" else v) for k, v in _percentiles(dur).items()},
-            "cb_gap_ms": {k: (v * 1e3 if k != "n" else v) for k, v in _percentiles(gap).items()},
+            "cb_dur_us": {k: (v * 1e6 if k != "n" else v) for k, v in dur.items()},
+            "cb_gap_ms": {k: (v * 1e3 if k != "n" else v) for k, v in gap.items()},
         }
 
 

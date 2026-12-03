@@ -378,6 +378,9 @@ def churn(
         "dead_inputs": 0,
     }
     for i in range(args.cycles):
+        if args.max_in_peak and probe.peak > args.max_in_peak:
+            sampler.mark("guard_stop", peak=probe.peak)
+            break
         t0 = time.monotonic()
         interpreter.stop_execution(timeout=10.0)
         stop_s = time.monotonic() - t0

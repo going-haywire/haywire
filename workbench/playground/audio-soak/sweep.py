@@ -137,14 +137,45 @@ PLANS: dict[str, list[tuple[str, list[str]]]] = {
     "churn": [
         # Input and output on two devices, so the input's stop when an output opens on its device
         # (#343) does not hide what churn does; then the same device once, to count #343 per start.
-        ("cycles50", ["--cycles", "50", "--on-s", "3", "--off-s", "0.2", "--out-device", "BlackHole 64ch"]),
+        (
+            "cycles50",
+            [
+                "--cycles",
+                "50",
+                "--on-s",
+                "3",
+                "--off-s",
+                "0.2",
+                "--out-device",
+                "MacBook Pro Speakers",
+                "--max-in-peak",
+                "0.0005",
+            ],
+        ),
         (
             "cycles50-fast",
-            ["--cycles", "50", "--on-s", "1", "--off-s", "0.05", "--out-device", "BlackHole 64ch"],
+            [
+                "--cycles",
+                "50",
+                "--on-s",
+                "1",
+                "--off-s",
+                "0.05",
+                "--out-device",
+                "MacBook Pro Speakers",
+                "--max-in-peak",
+                "0.0005",
+            ],
         ),
         ("cycles20-samedevice", ["--cycles", "20", "--on-s", "5", "--off-s", "0.2"]),
-        ("edits", ["--edit-every", "0.5", "--out-device", "BlackHole 64ch"]),
-        ("edits-fast", ["--edit-every", "0.05", "--out-device", "BlackHole 64ch"]),
+        (
+            "edits",
+            ["--edit-every", "0.5", "--out-device", "MacBook Pro Speakers", "--max-in-peak", "0.0005"],
+        ),
+        (
+            "edits-fast",
+            ["--edit-every", "0.05", "--out-device", "MacBook Pro Speakers", "--max-in-peak", "0.0005"],
+        ),
     ],
     # Speech to text in the same process.
     "speech": [
