@@ -1,6 +1,6 @@
 ---
 name: A T3 task's studio dies with the task's session
-description: Fixed by studio.py starting the studio in a scope of its own (#334). T3 Code (seen on Linux) runs each agent session in a systemd scope and stops it some time after the turn ends; every process the session started is in that scope, a studio detached by studio.py start included, and is killed with it. No crash, no core dump, nothing in the studio's log. A studio that must outlive the turn (a live check) starts in a scope of its own.
+description: Fixed by studio.py starting the studio in a scope of its own on Linux (#334) and as a launchd job on macOS (#340). On Linux, T3 Code stops each agent session's systemd scope some time after the turn ends, killing everything the session started. On macOS, Stop on a turn kills the turn's background tasks and a studio a task started with them, detached or not. No crash, no core dump, nothing in the studio's log.
 type: project
 ---
 
@@ -32,3 +32,35 @@ cat /proc/$(cat .haywire/studio.pid)/cgroup   # …/app.slice/haywire-studio-<fo
 The trap is still there for a studio started any other way from a session
 (`uv run haywire studio start`, `haywire-studio studio start`, a plain `uv run haywire`):
 `studio.py start` then says the studio runs outside its scope.
+
+## macOS
+
+**On macOS the studio dies when someone presses Stop on a turn whose background task started
+it**: T3 shows the thread *Working* while a task waits (a `run_in_background` Bash that
+waits on the studio's pid, `t3_background_wait`), and Stop kills that task. A studio started
+from the task dies one second later, although `start_new_session=True` gave it its own
+process group and launchd (pid 1) as its parent. It died this way in the live check of
+going-haywire/haybale-agents#16 (2026-12-03, 20:05:44 Stop, 20:05:46 task `[killed]`,
+20:05:47 the studio's pid gone in `log show`).
+
+What does **not** kill it, contrary to first suspicion: a session ending or restarting
+(settling the thread, the next message). T3 then signals only the session's process group
+(`kill -TERM 0`), which a detached studio has left. A detached process survives Stop too
+when its starter exits at once; it dies when the starter lingers, as `haywire studio start`
+does while it waits for the studio to answer: Claude Code then counts it among the task's
+processes.
+
+**Fixed in #340:** on macOS, `studio.py start` hands the start to launchd as a transient job
+of the GUI domain, `haywire-studio-<folder>-<path hash>` (plist `.haywire/studio-job.plist`,
+never in `~/Library/LaunchAgents`; `AbandonProcessGroup` so the studio outlives the job),
+waits for it and prints its output. The studio is then never a descendant of the session.
+`studio.py status` names the job, `studio.py stop` boots it out. Check it with:
+
+```bash
+python3 dev/scripts/studio.py status       # Job:    haywire-studio-<folder>-<hash>; the studio outlives …
+launchctl print gui/$(id -u)/haywire-studio-<folder>-<hash> | grep -E '^\s(state|last exit)'
+```
+
+A studio started another way (`haywire-studio studio start`, `uv run haywire studio start`)
+from a background task still dies on Stop; `studio.py start` then says it runs outside its
+launchd job. When launchd refuses the job, `start` says so and starts a detached studio.
