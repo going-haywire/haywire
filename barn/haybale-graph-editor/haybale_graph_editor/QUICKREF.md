@@ -1,4 +1,4 @@
-# haybale-graph-editor — component index (v0.6.8)
+# haybale-graph-editor — component index (v0.6.9)
 
 ## setting
 - `haybale-graph-editor:setting:NodeSkinSettings` — Node Skin — Settings controlling node layout and pin geometry.
