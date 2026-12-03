@@ -95,15 +95,16 @@ def open_graph(page, haystack: str, graph: str) -> None:
 
 
 def measure(page, seconds: float, counters: dict) -> dict:
+    """Record ``seconds``; the meters' bytes are counted in the page (the wrapped ``fetch``)."""
     counters["ws"] = 0
-    counters["meter_bytes"] = 0
+    page.evaluate("() => { window.__meterBytes = 0 }")
     page.evaluate(PROBE)
     start = time.monotonic()
     page.wait_for_timeout(seconds * 1000)
     elapsed = time.monotonic() - start
     result = page.evaluate(COLLECT)
     result["ws_per_s"] = round(counters["ws"] / elapsed, 2)
-    result["meter_bytes_per_s"] = round(counters["meter_bytes"] / elapsed, 1)
+    result["meter_bytes_per_s"] = round(page.evaluate("() => window.__meterBytes") / elapsed, 1)
     result["worst"] = [round(g, 1) for g in result["worst"]]
     result["p99"] = round(result["p99"], 1)
     result["longMax"] = round(result["longMax"], 1)
@@ -129,7 +130,7 @@ def main() -> int:
     ap.add_argument("--shot", default=None, help="write a screenshot of the open fold-out here")
     args = ap.parse_args()
 
-    counters = {"ws": 0, "meter_bytes": 0}
+    counters = {"ws": 0}
     with sync_playwright() as pw:
         engine = pw.firefox if args.engine == "firefox" else pw.chromium
         browser = engine.launch(headless=not args.headed)
@@ -147,13 +148,6 @@ def main() -> int:
             ws.on("framereceived", lambda _payload: counters.__setitem__("ws", counters["ws"] + 1))
 
         page.on("websocket", on_ws)
-
-        def on_response(response) -> None:
-            if "/haybale-audio/meters/" not in response.url:
-                return
-            # The body never ends; count it from inside the page instead (below).
-
-        page.on("response", on_response)
         page.goto(args.url, wait_until="domcontentloaded")
         page.wait_for_selector(".q-tabs, .q-tab, .q-btn", state="attached")
         page.wait_for_timeout(4000)
@@ -227,10 +221,7 @@ def main() -> int:
             # Listening redraws the rows: wait for it, so its re-render is not measured.
             page.get_by_role("button", name="Stop listening", exact=True).wait_for(timeout=30_000)
             page.wait_for_timeout(3000)
-        page.evaluate("() => { window.__meterBytes = 0 }")
         opened = measure(page, args.seconds, counters)
-        meter_bytes = page.evaluate("() => window.__meterBytes")
-        opened["meter_bytes_per_s"] = round(meter_bytes / args.seconds, 1)
         if args.shot:
             page.screenshot(path=args.shot)
         numbers = page.locator("text=/kHz/").all_inner_texts()

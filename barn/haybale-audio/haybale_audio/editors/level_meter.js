@@ -78,6 +78,8 @@ async function read(endpoint, stream) {
       if (abort.signal.aborted) return
     }
     if (stream.abort !== abort) return
+    // The stream ended or failed: the meters fall, rather than hold their last level.
+    stream.subscribers.forEach((callbacks) => callbacks.forEach((callback) => callback(null)))
     await new Promise((resolve) => setTimeout(resolve, RECONNECT_MS))
   }
 }

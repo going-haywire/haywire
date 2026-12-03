@@ -17,11 +17,12 @@ import asyncio
 import logging
 import sys
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from nicegui import ui
+from nicegui import background_tasks, ui
 
 from haybale_audio.editors.meter_stream import LevelMeter, MeterStream
 from haybale_audio.icons import icon as icons
@@ -54,6 +55,8 @@ _NONE = ""
 
 #: Seconds between the editor's looks at the row bars and the fold-outs' numbers.
 SAMPLE_S = 0.5
+#: Seconds a listened input whose Line closed is opened again (a revive), before listening stops.
+RELISTEN_S = 5.0
 #: The row bar: a short track whose fill grows by step, coloured by severity.
 _BAR = (
     "width: 24px; height: 6px; flex: none; border-radius: 1px; overflow: hidden; "
@@ -84,6 +87,8 @@ class _DrawnRow:
     """The row bar's fill; ``None`` while the row is folded out, or the meters are off."""
     numbers: dict[Kind, ui.label] = field(default_factory=dict)
     """Each side's numbers in the fold-out."""
+    states: dict[Kind, str] = field(default_factory=dict)
+    """Each side's health state when drawn; a change of health redraws the rows."""
 
 
 @editor(
@@ -149,6 +154,8 @@ class AudioDevicesEditor(BaseEditor):
         """The devices playing the test tone now."""
         self._opening: set[str] = set()
         """The inputs being opened to listen to."""
+        self._lost: dict[str, float] = {}
+        """When each listened input was found closed or moved, while it is opened again."""
 
     @react_on(AudioDevicesChanged)
     def _on_change(self, context: SessionContext, signal: Any) -> None:
@@ -208,13 +215,16 @@ class AudioDevicesEditor(BaseEditor):
         self._draw_rows()
 
     def cleanup(self) -> None:
-        """Stop listening, close every tap and remove the meters' route."""
-        self._drop_taps(keep_slots=set(), keep_rows=set())
-        for name in list(self._listening):
-            self._stop_listening(name)
+        """Remove the meters' route, close every tap and stop listening.
+
+        Looks nothing up in the state, which may be gone already (a library reload).
+        """
         if self._stream is not None:
             self._stream.cleanup()
             self._stream = None
+        self._drop_taps(keep_slots=set(), keep_rows=set())
+        for name in list(self._listening):
+            self._stop_listening(name)
 
     # -- rows ---------------------------------------------------------------------------
 
@@ -274,11 +284,17 @@ class AudioDevicesEditor(BaseEditor):
                     "No devices added yet. Add one to give it a name your graphs use; System default "
                     "needs no setup."
                 ).classes("px-2 pt-2").mark("audio-devices-empty")
+        meters = self._meters_on()
         self._drop_taps(
-            keep_slots={(n, k) for n, row in self._drawn.items() if self._is_open(n) for k in row.kinds},
+            keep_slots={
+                (n, k) for n, row in self._drawn.items() if meters and self._is_open(n) for k in row.kinds
+            },
             keep_rows={(n, k) for n, row in self._drawn.items() if row.fill is not None for k in row.kinds},
         )
-        for name in [n for n in self._listening if not self._is_open(n) or n not in self._drawn]:
+        if not meters and self._stream is not None:
+            self._stream.cleanup()  # the meters are off: no route
+            self._stream = None
+        for name in [n for n in self._listening if not self._may_listen(n)]:
             self._stop_listening(name)
         self._sample()
 
@@ -293,6 +309,7 @@ class AudioDevicesEditor(BaseEditor):
         in_use = healthy and any(health.state == "working" for _, health in sides)
         is_open = self._is_open(name)
         row = _DrawnRow(name, tuple(kind for kind, _ in sides), healthy)
+        row.states = {kind: health.state for kind, health in sides}
         self._drawn[name] = row
         with ui.column().classes(_LIST_BLOCK).mark(f"audio-device-row-{key}"):
             with ui.row().classes("w-full items-center gap-1 no-wrap"):
@@ -313,7 +330,9 @@ class AudioDevicesEditor(BaseEditor):
                 if not is_open and self._meters_on():
                     with ui.element("div").style(_BAR).mark(f"audio-device-level-{key}") as bar:
                         row.fill = ui.element("div").style("height: 100%; width: 0%")
-                    bar.tooltip("The loudest channel of the last two seconds")
+                    bar.tooltip(
+                        "The loudest channel of the last two seconds" if healthy else "It does not work"
+                    )
                     self._bar_drawn.pop(name, None)
                 if self._can_admin():
                     hui.icon_action(
@@ -381,6 +400,11 @@ class AudioDevicesEditor(BaseEditor):
     def _is_open(self, name: str) -> bool:
         return self._open.get(name, False)
 
+    def _may_listen(self, name: str) -> bool:
+        """Whether listening to ``name`` goes on: its row is drawn, folded out and has an input."""
+        row = self._drawn.get(name)
+        return row is not None and self._is_open(name) and "input" in row.kinds
+
     def _toggle(self, name: str) -> None:
         self._open[name] = not self._is_open(name)
         self._draw_rows()
@@ -433,6 +457,8 @@ class AudioDevicesEditor(BaseEditor):
         """
         if self._context is None or self._rows is None or self._rows.is_deleted:
             return
+        if self._listening and self._follow_listening():
+            return  # the rows were redrawn, which sampled them
         state = self._state()
         for name, row in self._drawn.items():
             if row.fill is not None:
@@ -441,16 +467,14 @@ class AudioDevicesEditor(BaseEditor):
                 line = state.line_of(name, kind)
                 if line is not None and not line.paused:
                     text = side_numbers(line).text()
-                elif kind == "input":
-                    text = "not open: Listen opens it" if self._can_operate() else "not open"
                 else:
-                    text = "not open: plays while a graph or the test tone uses it"
+                    text = _not_open(kind, row.states.get(kind), self._can_operate())
                 if numbers.text != text:
                     numbers.set_text(text)
 
     def _sample_bar(self, row: _DrawnRow) -> None:
         peaks: list[float] = []
-        dropouts: int | None = None
+        dropouts: dict[object, int] = {}
         for kind in row.kinds:
             tap = self._row_taps.get((row.name, kind))
             if tap is None:
@@ -460,7 +484,7 @@ class AudioDevicesEditor(BaseEditor):
                 peaks.append(float(taken.max()))
             line = tap.line()
             if line is not None:
-                dropouts = (dropouts or 0) + side_numbers(line).dropouts
+                dropouts[line] = side_numbers(line).dropouts
         level = self._levels.setdefault(row.name, RowLevel())
 
         step, trouble = level.update(np.array(peaks, dtype=np.float32) if peaks else None, dropouts)
@@ -468,7 +492,8 @@ class AudioDevicesEditor(BaseEditor):
         if self._bar_drawn.get(row.name) == (step, severity) or row.fill is None or row.fill.is_deleted:
             return
         self._bar_drawn[row.name] = (step, severity)
-        width = 100 * step // len(ROW_STEPS_DB)
+        # A device that does not work has no level to show: its bar is full and red.
+        width = 100 if severity == "alert" else 100 * step // len(ROW_STEPS_DB)
         row.fill.style(f"height: 100%; width: {width}%; background: {_SEVERITY[severity]}")
 
     async def _listen(self, name: str) -> None:
@@ -496,12 +521,63 @@ class AudioDevicesEditor(BaseEditor):
         self._listening[name] = (line, user)
         self._draw_rows()
 
+    def _follow_listening(self) -> bool:
+        """Open a listened input again whose Line closed or that now opens another device.
+
+        A revive on macOS and Windows closes the Line; an unplug closes it too; an edit or System
+        default moving points the name at another device. Listening follows, as a Device In does,
+        and stops when the input has not opened again within ``RELISTEN_S``. Returns whether that
+        redrew the rows.
+        """
+        state = self._state()
+        now = time.monotonic()
+        gone: list[str] = []
+        for name, (line, _user) in list(self._listening.items()):
+            entry = state.entry_for(name, "input")
+            if not line.closed and entry is not None and line.key == ("input", entry.name):
+                self._lost.pop(name, None)
+                continue
+            if now - self._lost.setdefault(name, now) > RELISTEN_S:
+                gone.append(name)
+            elif name not in self._opening:
+                background_tasks.create(self._relisten(name), name=f"audio-relisten-{name}")
+        for name in gone:
+            self._stop_listening(name)
+        if gone:
+            self._draw_rows()
+        return bool(gone)
+
+    async def _relisten(self, name: str) -> None:
+        """Leave the listened input's old Line and open the input of ``name`` again; off the event loop."""
+        listened = self._listening.get(name)
+        if listened is None or name in self._opening:
+            return
+        old, user = listened
+        self._opening.add(name)
+        line: InputLine | None = None
+        try:
+            await asyncio.to_thread(old.remove_user, user)  # a closed Line ignores it
+            line = await asyncio.to_thread(self._state().listen, name, user)
+        except Refusal:
+            # Not open again yet (a revive holds it), or gone: the timer tries again until RELISTEN_S.
+            logger.debug("listening to %s: the input did not open again yet", name, exc_info=True)
+        finally:
+            self._opening.discard(name)
+        if line is None:
+            return
+        if self._listening.get(name) is not listened:  # stopped meanwhile
+            threading.Thread(target=line.remove_user, args=(user,), daemon=True).start()
+            return
+        self._listening[name] = (line, user)
+        self._lost.pop(name, None)
+
     def _stop_listening(self, name: str, *, redraw: bool = False) -> None:
         """Stop listening to ``name``, on a thread of its own: stopping a stream may take a moment."""
+        self._lost.pop(name, None)
         listened = self._listening.pop(name, None)
         if listened is not None:
             line, user = listened
-            threading.Thread(target=self._state().stop_listening, args=(line, user), daemon=True).start()
+            threading.Thread(target=line.remove_user, args=(user,), daemon=True).start()
         if redraw:
             self._draw_rows()
 
@@ -689,6 +765,18 @@ def _any_in_use(state: AudioDevicesState) -> bool:
         for kind in KINDS
         if device.built_in or device.system_name(kind) is not None
     )
+
+
+def _not_open(kind: Kind, health_state: str | None, can_operate: bool) -> str:
+    """The numbers of a side that neither plays nor records: what opens it, when the device can open.
+
+    A device not plugged in or not added opens for nothing here, and has no Listen or Test tone.
+    """
+    if health_state != "closed":
+        return "not open"
+    if kind == "input":
+        return "not open: Listen opens it" if can_operate else "not open: records while a graph uses it"
+    return f"not open: plays while a graph{' or the test tone' if can_operate else ''} uses it"
 
 
 def _side_options(state: AudioDevicesState, kind: Kind, current: str) -> dict[str, str]:

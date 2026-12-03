@@ -431,16 +431,13 @@ class AudioDevicesState(AppState):
     def listen(self, name: str, user: InputUser) -> InputLine:
         """Open the input of the device ``name`` for ``user``, as a node would; blocks while it opens.
 
-        The editor's *Listen*: the meters then show a device no graph uses. ``stop_listening`` ends it.
+        The editor's *Listen*: the meters then show a device no graph uses. ``line.remove_user(user)``
+        ends it; the grace period starts if it was the last user.
 
         Raises:
             Refusal: The device does not open, is not plugged in or not added (``resolve`` says why).
         """
         return self.lines.take_input(self.resolve(name, "input"), user)
-
-    def stop_listening(self, line: InputLine, user: InputUser) -> None:
-        """Stop counting ``user`` on ``line``; the grace period starts if it was the last. Blocks briefly."""
-        line.remove_user(user)
 
     def play_test_tone(self, name: str, tone: ToneUser) -> None:
         """Play ``tone`` once on the output of the device ``name``; blocks until it has played.

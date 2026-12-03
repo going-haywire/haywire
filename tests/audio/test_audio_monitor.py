@@ -4,11 +4,13 @@ test tone; on fake sound systems.
 
 from __future__ import annotations
 
+import asyncio
 import math
 import struct
 import tracemalloc
+from collections.abc import MutableMapping
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from typing import Any
 
 import numpy as np
 import pytest
@@ -87,17 +89,22 @@ def test_a_block_of_another_channel_count_is_ignored():
 
 
 def test_noting_a_block_allocates_no_array():
+    """Counted in ``meter.py`` only: tracemalloc files numpy's allocations under the line calling it,
+    and other threads of the test process (other tests' streams) allocate meanwhile."""
+    import haybale_audio.io.meter as meter_module
+
     meter = PeakMeter(8)
     meter.open_tap()
     meter.open_tap()
     block = np.random.default_rng(1).standard_normal((8, 256)).astype(np.float32)
     meter.note(block)  # warm up
+    only_meter = [tracemalloc.Filter(True, meter_module.__file__)]
     tracemalloc.start()
     try:
-        before = tracemalloc.take_snapshot()
+        before = tracemalloc.take_snapshot().filter_traces(only_meter)
         for _ in range(200):
             meter.note(block)
-        after = tracemalloc.take_snapshot()
+        after = tracemalloc.take_snapshot().filter_traces(only_meter)
     finally:
         tracemalloc.stop()
     grown = sum(stat.size_diff for stat in after.compare_to(before, "filename") if stat.size_diff > 0)
@@ -111,6 +118,18 @@ def test_a_level_byte_runs_from_the_floor_to_full_scale_and_marks_a_clip():
     assert level_byte(0.99) == FULL_BYTE
     assert level_byte(1.0) == CLIP_BYTE
     assert level_byte(2.0) == CLIP_BYTE
+    assert level_byte(math.inf) == CLIP_BYTE
+
+
+def test_a_peak_that_is_not_a_number_reads_as_a_clip():
+    """A graph's broken signal (an unstable filter) shows on the clip mark; it never raises."""
+    assert level_byte(math.nan) == CLIP_BYTE
+    meter = PeakMeter(2)
+    tap = meter.open_tap()
+    block = np.zeros((2, 64), dtype=np.float32)
+    block[1, 5] = np.nan
+    meter.note(block)
+    assert encode_frame([(3, tap.take())])[2:] == bytes((3, 2, 0, CLIP_BYTE))
 
 
 # -- the Lines' meters ------------------------------------------------------------------------
@@ -159,8 +178,10 @@ def test_the_stream_sends_the_sides_that_run_and_skips_a_failing_one():
         raise RuntimeError("gone")
 
     stream.add(broken)
-    assert stream.frame()[2:] == bytes((loud, 1, CLIP_BYTE))
+    stream.add(lambda: np.array([math.nan, 0.0]))
+    assert stream.frame()[2:] == bytes((loud, 1, CLIP_BYTE, 4, 2, CLIP_BYTE, 0))
     stream.remove(loud)
+    stream.remove(4)
     assert quiet in stream.slots
     assert loud not in stream.slots
     assert stream.frame() == b"\x00\x00"
@@ -168,21 +189,57 @@ def test_the_stream_sends_the_sides_that_run_and_skips_a_failing_one():
 
 @pytest.mark.anyio
 async def test_the_route_streams_unencoded_frames_past_the_gzip_middleware():
-    """``.insights/project_gzip_holds_streamed_frames.md``: gzip would hold every frame back."""
+    """``.insights/project_gzip_holds_streamed_frames.md``: gzip would hold every frame back.
+
+    Through the app wrapped as ``ui.run`` wraps it, by a client that accepts gzip, as a browser.
+    """
+    from fastapi.middleware.gzip import GZipMiddleware
     from nicegui import app
 
     stream = MeterStream()
+    sent: list[MutableMapping[str, Any]] = []
+    enough = asyncio.Event()
+    asked = False
+
+    async def receive() -> dict[str, Any]:
+        nonlocal asked
+        if not asked:
+            asked = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        await enough.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: MutableMapping[str, Any]) -> None:
+        sent.append(message)
+        if sum(1 for m in sent if m["type"] == "http.response.body") >= 3:
+            enough.set()
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": stream.endpoint,
+        "raw_path": stream.endpoint.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"accept-encoding", b"gzip"), (b"host", b"test")],
+        "client": ("127.0.0.1", 1),
+        "server": ("test", 80),
+    }
     try:
-        endpoint = next(r for r in app.routes if getattr(r, "path", None) == stream.endpoint)
-        request = MagicMock()
-        request.is_disconnected = AsyncMock(return_value=False)
-        response = await endpoint.endpoint(request)  # type: ignore[attr-defined]
-        assert response.headers["content-encoding"] == "identity"
-        assert response.media_type == "application/octet-stream"
-        frames = response.body_iterator
-        assert await anext(frames) == b"\x00\x00", "the first frame at once"
+        await asyncio.wait_for(GZipMiddleware(app)(scope, receive, send), timeout=10)
     finally:
         stream.cleanup()
+    start = sent[0]
+    assert start["type"] == "http.response.start"
+    assert start["status"] == 200
+    headers = dict(start["headers"])
+    assert headers[b"content-encoding"] == b"identity", "not gzip"
+    assert headers[b"content-type"] == b"application/octet-stream"
+    bodies = [m["body"] for m in sent if m["type"] == "http.response.body"]
+    assert bodies[:3] == [b"\x00\x00"] * 3, "each frame as it is made, none held back"
 
 
 @pytest.fixture
@@ -205,16 +262,35 @@ def test_the_route_is_added_and_removed_by_cleanup():
 def test_the_row_bar_holds_the_loudest_level_and_turns_amber_after_a_clip_or_a_dropout():
     now = [0.0]
     level = RowLevel(clock=lambda: now[0])
-    assert level.update(None, None) == (0, False)
-    assert level.update(np.array([0.01, 0.5]), 0) == (row_step(-6.0), False)
+    line = object()
+    assert level.update(None, {}) == (0, False)
+    assert level.update(np.array([0.01, 0.5]), {line: 0}) == (row_step(-6.0), False)
     now[0] = 1.0
-    assert level.update(np.array([0.0, 0.0]), 0)[0] == 3, "held through a pause"
+    assert level.update(np.array([0.0, 0.0]), {line: 0})[0] == 3, "held through a pause"
     now[0] = HOLD_S + 0.5
-    assert level.update(np.array([0.0, 0.0]), 0) == (0, False), "the hold ends"
-    assert level.update(np.array([1.0]), 0)[1], "a clip"
+    assert level.update(np.array([0.0, 0.0]), {line: 0}) == (0, False), "the hold ends"
+    assert level.update(np.array([1.0]), {line: 0})[1], "a clip"
     now[0] += HOLD_S
-    assert not level.update(None, 0)[1]
-    assert level.update(None, 1)[1], "a new dropout"
+    assert not level.update(None, {line: 0})[1]
+    assert level.update(None, {line: 1})[1], "a new dropout"
+
+
+def test_a_side_that_resumes_with_old_dropouts_is_no_new_trouble():
+    """Counts are compared per Line: an output pausing and resuming adds its old count back."""
+    now = [0.0]
+    level = RowLevel(clock=lambda: now[0])
+    mic, speaker = object(), object()
+    assert not level.update(None, {mic: 0, speaker: 7})[1], "the first look is the baseline"
+    now[0] = 1.0
+    assert not level.update(None, {mic: 0})[1], "the output paused"
+    now[0] = 2.0
+    assert not level.update(None, {mic: 0, speaker: 7})[1], "resumed, no new dropout"
+    assert not level.update(None, {mic: 0, object(): 3})[1], "a new Line's count is its baseline"
+
+
+def test_a_peak_that_is_not_a_number_turns_the_row_bar_amber_at_full_scale():
+    level = RowLevel(clock=lambda: 0.0)
+    assert level.update(np.array([0.0, np.nan]), {}) == (3, True)
 
 
 def test_row_steps():
@@ -240,7 +316,7 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     numbers = side_numbers(line)
     assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
     assert "48 kHz · 2 ch · period 256" in numbers.text()
-    state.stop_listening(line, user)
+    line.remove_user(user)
     assert line.closed, "no grace period here: the last user closes it"
     assert tap.take() is None
     tap.close()
@@ -272,7 +348,9 @@ def test_the_test_tone_plays_once_on_every_channel_and_leaves_the_line(state, sy
 def test_the_test_tone_sums_with_what_else_plays(state, system):
     from haybale_audio.io.device import DeviceOutput
 
-    resolve = lambda: state.resolve("Headset", "output")  # noqa: E731
+    def resolve() -> str:
+        return state.resolve("Headset", "output")
+
     out = DeviceOutput(prefill_blocks=1, lines=state.lines, resolve=resolve)
     out.write(AudioBlock(np.zeros((1, 256), dtype=np.float32), 48000))
     try:
@@ -305,4 +383,4 @@ def test_system_default_can_be_listened_to(state, system):
     user = Listening()
     line = state.listen(DEFAULT_DEVICE, user)
     assert line is state.line_of(DEFAULT_DEVICE, "input")
-    state.stop_listening(line, user)
+    line.remove_user(user)

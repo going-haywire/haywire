@@ -101,9 +101,17 @@ class PeakMeter:
             tap.fold(peak)
 
 
+def clipping(peak: float) -> bool:
+    """Whether ``peak`` clips: at or above full scale, or not a number (a graph's broken signal)."""
+    return peak >= CLIP_LEVEL or math.isnan(peak)
+
+
 def level_byte(peak: float) -> int:
-    """The byte a meter frame carries for ``peak``: 0 below ``FLOOR_DB``, to 254 at 0 dBFS, 255 clipping."""
-    if peak >= CLIP_LEVEL:
+    """The byte a meter frame carries for ``peak``: 0 below ``FLOOR_DB``, to 254 at 0 dBFS, 255 clipping.
+
+    A NaN clips: a signal that is not a number shows on the clip mark, never stops the meters.
+    """
+    if clipping(peak):
         return CLIP_BYTE
     if peak <= 0.0:
         return 0

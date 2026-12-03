@@ -11,14 +11,14 @@ test tone are users of a Line (``haybale_audio.io.monitor_users``).
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
 
 from haybale_audio.io.devices import Kind
 from haybale_audio.io.lines import InputLine, Line, OutputLine
-from haybale_audio.io.meter import CLIP_LEVEL, PeakTap, level_db
+from haybale_audio.io.meter import PeakTap, clipping, level_db
 from haybale_audio.states.devices_state import AudioDevicesState
 
 #: Seconds the collapsed bar holds the loudest level, and a clip or a dropout colours it.
@@ -109,9 +109,9 @@ def row_step(peak_db: float) -> int:
 class RowLevel:
     """The collapsed row's bar: its loudest channel's peak held for ``HOLD_S``, and its severity.
 
-    ``update`` takes the peaks of one look and the side's dropout count, and returns the bar's step
-    and whether a clip or a new dropout happened within ``HOLD_S``. The hold keeps the bar still
-    through the gaps of speech, so it changes, and costs the browser a message, seldom.
+    ``update`` takes the peaks of one look and each running Line's dropout count, and returns the
+    bar's step and whether a clip or a new dropout happened within ``HOLD_S``. The hold keeps the
+    bar still through the gaps of speech, so it changes, and costs the browser a message, seldom.
     """
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
@@ -119,20 +119,25 @@ class RowLevel:
         self._held: list[tuple[float, float]] = []
         """(when, level dBFS) of each look within ``HOLD_S``."""
         self._trouble_at = -1e9
-        self._dropouts: int | None = None
+        self._dropouts: dict[object, int] = {}
+        """Each running Line's dropouts at the last look; a Line paused or closed is forgotten."""
 
-    def update(self, peaks: np.ndarray | None, dropouts: int | None) -> tuple[int, bool]:
-        """Take one look's ``peaks`` (``None``: nothing running) and ``dropouts``; return (step, trouble)."""
+    def update(self, peaks: np.ndarray | None, dropouts: Mapping[object, int]) -> tuple[int, bool]:
+        """Take one look's ``peaks`` (``None``: nothing running) and ``dropouts``; return (step, trouble).
+
+        ``dropouts`` holds each running Line's count, keyed by the Line: a count is compared with
+        the same Line's last one only, so a Line that starts or resumes is no new dropout.
+        """
         now = self._clock()
         if peaks is not None and len(peaks):
             loudest = float(np.max(peaks))
+            if clipping(loudest):
+                self._trouble_at = now
+                loudest = 1.0
             self._held.append((now, level_db(loudest)))
-            if loudest >= CLIP_LEVEL:
-                self._trouble_at = now
-        if dropouts is not None:
-            if self._dropouts is not None and dropouts > self._dropouts:
-                self._trouble_at = now
-            self._dropouts = dropouts
+        if any(count > self._dropouts.get(line, count) for line, count in dropouts.items()):
+            self._trouble_at = now
+        self._dropouts = dict(dropouts)
         self._held = [(at, db) for at, db in self._held if now - at < HOLD_S]
         step = row_step(max((db for _, db in self._held), default=-np.inf))
         return step, now - self._trouble_at < HOLD_S
