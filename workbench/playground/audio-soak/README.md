@@ -3,7 +3,7 @@
 Pushes live audio graphs along one axis at a time until audio fails, and records where the edge is
 and what failed first. Made to be run again: after
 [#323](https://github.com/going-haywire/haywire/issues/323) (the C callbacks), on Linux, on Windows.
-The results of the first soak are in `workbench/plans/2026-12-03-audio-soak-results.md`.
+The results of the first soak are in `workbench/plans/2026-12-04-audio-soak-results.md`.
 
 | File | What |
 |---|---|

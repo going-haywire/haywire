@@ -1,0 +1,119 @@
+{
+  "name": "load-3.12-slow6ms",
+  "args": {
+    "name": "load-3.12-slow6ms",
+    "graph": "loop",
+    "minutes": 1.0,
+    "warmup": 8.0,
+    "in_device": "BlackHole 16ch",
+    "in_channels": "16-16",
+    "out_device": "BlackHole 16ch",
+    "devices_in": 1,
+    "extra_in_device": null,
+    "block": 256,
+    "line_block": 256,
+    "chunk": 256,
+    "prefill": 8,
+    "buffer_ms": 300.0,
+    "chain": 1,
+    "subscribers": 1,
+    "outs_per_subscriber": false,
+    "slow_us": 6000.0,
+    "dsp_taps": 0,
+    "hog_ms": 0.0,
+    "hog_every": 2.0,
+    "gc_every": 0.0,
+    "gc_objects": 2000000,
+    "imports": "",
+    "import_after": 5.0,
+    "busy_threads": 0,
+    "cycles": 0,
+    "on_s": 1.0,
+    "off_s": 0.2,
+    "edit_every": 0.0,
+    "latency": true,
+    "loop_device": "BlackHole 16ch",
+    "ref_ch": 15,
+    "cap_ch": 0,
+    "speech_every": 6.0,
+    "speech_amp": 0.3,
+    "no_probe": false,
+    "save": null,
+    "max_in_peak": 0.0
+  },
+  "knobs": {
+    "line_block": 256,
+    "chunk": 256,
+    "buffer_s": 0.3
+  },
+  "env": {
+    "python": "3.12.0",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "portaudio": "PortAudio V19.7.0-devel, revision unknown",
+    "commit": "652f00782",
+    "switch_interval_s": 0.005
+  },
+  "seconds": 61.8,
+  "stop_s": 0.797,
+  "final": {
+    "in_block": 256,
+    "in_latency_ms": 10.67,
+    "in_cpu_load": 0.1235,
+    "in_lost": 1155,
+    "in_overflows": 0,
+    "out_queue_ms": 0.29,
+    "out_depth": 14,
+    "out_period": 4096,
+    "out_device_frames": 36864,
+    "out_target": 2048,
+    "drift_integral": -97.542,
+    "out_stalls": 17,
+    "out_late": 4,
+    "out_dropped": 0,
+    "out_overrun_frames": 0
+  },
+  "after_warmup": {
+    "in_lost": 1155,
+    "in_overflows": 0,
+    "out_stalls": 16,
+    "out_late": 4,
+    "out_dropped": 0
+  },
+  "callback": {
+    "calls": 10756,
+    "frames_per_call": [
+      256
+    ],
+    "cb_dur_us": {
+      "n": 10756,
+      "p50": 37.74999640882015,
+      "p99": 1733.0920672975485,
+      "max": 4881.333908997476
+    },
+    "cb_gap_ms": {
+      "n": 10754,
+      "p50": 4.942749976180494,
+      "p99": 12.27816779515706,
+      "max": 42.61500004213303
+    }
+  },
+  "gil_wait_max_ms": 56.96,
+  "in_peak": null,
+  "loopback": {
+    "latency_ms": {
+      "n": 50,
+      "p50": 521.2708333333333,
+      "p99": 760.885,
+      "max": 761.375,
+      "min": 206.27083333333331
+    },
+    "clicks_sent": 61,
+    "clicks_back": 50,
+    "loop_overflows": 0,
+    "loop_underflows": 0,
+    "peak_ref": 0.483641117811203,
+    "peak_cap": 0.48414671421051025,
+    "error": null
+  }
+}

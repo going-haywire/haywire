@@ -110,6 +110,7 @@ def main() -> int:
                 time.sleep(1)
                 row = {
                     "t": round(time.monotonic() - started, 1),
+                    "mono": time.monotonic(),
                     "cpu_pct": proc.cpu_percent(None),
                     "rss_mb": round(proc.memory_info().rss / 2**20, 1),
                     "threads": proc.num_threads(),

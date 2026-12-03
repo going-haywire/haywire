@@ -1,0 +1,105 @@
+{
+  "name": "gil-3.12-2dev-hog500",
+  "args": {
+    "name": "gil-3.12-2dev-hog500",
+    "graph": "loop",
+    "minutes": 1.0,
+    "warmup": 8.0,
+    "in_device": "BlackHole 16ch",
+    "in_channels": "16-16",
+    "out_device": "MacBook Pro Speakers",
+    "devices_in": 1,
+    "extra_in_device": null,
+    "block": 256,
+    "line_block": 256,
+    "chunk": 256,
+    "prefill": 8,
+    "buffer_ms": 300.0,
+    "chain": 0,
+    "subscribers": 1,
+    "outs_per_subscriber": false,
+    "slow_us": 0.0,
+    "dsp_taps": 0,
+    "hog_ms": 500.0,
+    "hog_every": 3.0,
+    "gc_every": 0.0,
+    "gc_objects": 2000000,
+    "imports": "",
+    "import_after": 5.0,
+    "busy_threads": 0,
+    "cycles": 0,
+    "on_s": 1.0,
+    "off_s": 0.2,
+    "edit_every": 0.0,
+    "latency": false,
+    "loop_device": "BlackHole 16ch",
+    "ref_ch": 15,
+    "cap_ch": 0,
+    "speech_every": 6.0,
+    "speech_amp": 0.3,
+    "no_probe": false,
+    "save": null,
+    "max_in_peak": 0.0005
+  },
+  "knobs": {
+    "line_block": 256,
+    "chunk": 256,
+    "buffer_s": 0.3
+  },
+  "env": {
+    "python": "3.12.0",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "portaudio": "PortAudio V19.7.0-devel, revision unknown",
+    "commit": "7b1ca30e3",
+    "switch_interval_s": 0.005
+  },
+  "seconds": 60.5,
+  "stop_s": 0.311,
+  "final": {
+    "in_block": 256,
+    "in_latency_ms": 10.67,
+    "in_cpu_load": 6.4988,
+    "in_lost": 0,
+    "in_overflows": 0,
+    "out_queue_ms": 16.52,
+    "out_depth": 793,
+    "out_period": 4096,
+    "out_device_frames": 37698,
+    "out_target": 2048,
+    "drift_integral": -1000.0,
+    "out_stalls": 0,
+    "out_late": 33,
+    "out_dropped": 0,
+    "out_overrun_frames": 0
+  },
+  "after_warmup": {
+    "in_lost": 0,
+    "in_overflows": 0,
+    "out_stalls": 0,
+    "out_late": 33,
+    "out_dropped": 0
+  },
+  "callback": {
+    "calls": 9412,
+    "frames_per_s": 40094.7,
+    "since_first_s": 60.1,
+    "frames_per_call": [
+      256
+    ],
+    "cb_dur_us": {
+      "n": 9412,
+      "p50": 82.22426499470711,
+      "p99": 375.8374042884443,
+      "max": 11499.83296636492
+    },
+    "cb_gap_ms": {
+      "n": 9411,
+      "p50": 6.531305526474729,
+      "p99": 10.83926914021204,
+      "max": 732.6204170240089
+    }
+  },
+  "gil_wait_max_ms": 711.79,
+  "in_peak": 0.0
+}

@@ -1,0 +1,22 @@
+{
+  "name": "studio-tabs1",
+  "tabs": 1,
+  "meters": null,
+  "minutes": 3.0,
+  "studio_cpu_mean_pct": 0.8,
+  "studio_cpu_max_pct": 1.5,
+  "studio_rss_first_mb": 386.5,
+  "studio_rss_last_mb": 348.0,
+  "loopback": {
+    "latency_ms": {
+      "n": 0
+    },
+    "clicks_sent": 0,
+    "clicks_back": 0,
+    "loop_overflows": 0,
+    "loop_underflows": 0,
+    "peak_ref": 0.0,
+    "peak_cap": 0.0,
+    "error": null
+  }
+}
