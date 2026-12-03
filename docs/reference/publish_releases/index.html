@@ -6302,8 +6302,16 @@ its <code>plan</code> sees the tag that run made.</p>
 <p>The jobs run in this order: <code>plan</code> → <code>gate</code> → <code>build</code> → <code>tag</code> → <code>publish</code> →
 <code>deploy-marketstall</code> → <code>release-notes</code>. A failed gate or build therefore leaves no tag.</p>
 <h4 id="job-gate">Job gate<a class="headerlink" href="#job-gate" title="Permanent link">&para;</a></h4>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;not integration and not browser and not perf&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>sync<span class="w"> </span>--all-extras<span class="w"> </span>--dev
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;not browser and not perf&quot;</span><span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>-q<span class="w"> </span>--maxfail<span class="o">=</span><span class="m">0</span>
 </span></code></pre></div>
+<p>The gate runs the tests exactly as CI's <code>tests</code> job does on every pull request: the same
+install, runner, markers and four workers. A test that passed CI on the release PR passes
+the gate, and one that fails the gate fails CI as well. Until v0.6.9 the gate ran
+serially and without the <code>integration</code> tests, and twice a test that fails only in serial
+order passed every PR check and failed the gate after the release PR merged, leaving
+<code>master</code> on an untagged version. When <code>ci.yml</code>'s <code>tests</code> job changes, change the gate
+with it.</p>
 <p>Failure stops the pipeline. Nothing is tagged or published.</p>
 <h4 id="job-build-all-wheels">Job build — all wheels<a class="headerlink" href="#job-build-all-wheels" title="Permanent link">&para;</a></h4>
 <p>First, <code>scripts/check_release_versions.py --expect &lt;version&gt;</code> asserts that the version being
