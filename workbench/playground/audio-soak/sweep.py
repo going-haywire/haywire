@@ -314,7 +314,7 @@ def main() -> int:
         name = f"{plan_name}-{step}"
         minutes = [] if "--minutes" in flags else ["--minutes", str(a.minutes)]
         # The loopback measures one device: none when the graph plays on another, or is the speech one.
-        latency = [] if "--graph" in flags or "--out-device" in flags else ["--latency"]
+        latency = [] if "--graph" in flags or "--out-device" in [*flags, *extra] else ["--latency"]
         cmd = [sys.executable, str(HERE / "soak.py"), "--name", name, *minutes, *latency, *flags, *extra]
         print(f"== {name}: {' '.join(flags)}", flush=True)
         t0 = time.monotonic()

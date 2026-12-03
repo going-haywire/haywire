@@ -29,6 +29,7 @@ Run it with a soak environment (``make_env.sh``)::
 from __future__ import annotations
 
 import argparse
+import functools
 import gc
 import importlib
 import json
@@ -337,6 +338,7 @@ def speech_times(handles: dict[str, Any]) -> list[dict[str, Any]]:
     node = handles["transcribe"].node
     worker = node.worker
 
+    @functools.wraps(worker)  # the node reads its worker's signature to find the ports it takes
     def timed(context: Any, *a: Any, **k: Any) -> Any:
         t0 = time.monotonic()
         result = worker(context, *a, **k)
@@ -353,7 +355,7 @@ def speech_fixture(rate: int, amp: float) -> np.ndarray:
     import soundfile as sf
 
     repo = speech_repo()
-    data, sr = sf.read(str(repo / "tests" / SPEECH_FIXTURE), dtype="float32", always_2d=True)
+    data, sr = sf.read(str(repo / SPEECH_FIXTURE), dtype="float32", always_2d=True)
     mono = data.mean(axis=1)
     if sr != rate:
         mono = samplerate.resample(mono, rate / sr, "sinc_best").astype(np.float32)
