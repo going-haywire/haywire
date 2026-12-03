@@ -2,11 +2,11 @@
 
 Searchable list of installed and available libraries.
 
-Shows a searchable list of installed (enabled/disabled) libraries.
+Shows a searchable list of required, enabled, disabled and available libraries.
 
-On selection, updates context.active_library and notifies subscribers
-via LIBRARY_STATE_CHANGED. The library_manager is retrieved from
-context.app.library_manager.
+On selection, sets ``context.active_library`` (which emits on the bus) and
+reveals :class:`LibraryOverviewEditor`. The manager comes from
+``LibraryManagerState``.
 
 ## Reference
 
