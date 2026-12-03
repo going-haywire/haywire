@@ -135,10 +135,16 @@ PLANS: dict[str, list[tuple[str, list[str]]]] = {
     ],
     # Churn: start and stop, edits while running.
     "churn": [
-        ("cycles50", ["--cycles", "50", "--on-s", "1", "--off-s", "0.2"]),
-        ("cycles50-fast", ["--cycles", "50", "--on-s", "0.2", "--off-s", "0.05"]),
-        ("edits", ["--edit-every", "0.5"]),
-        ("edits-fast", ["--edit-every", "0.05"]),
+        # Input and output on two devices, so the input's stop when an output opens on its device
+        # (#343) does not hide what churn does; then the same device once, to count #343 per start.
+        ("cycles50", ["--cycles", "50", "--on-s", "3", "--off-s", "0.2", "--out-device", "BlackHole 64ch"]),
+        (
+            "cycles50-fast",
+            ["--cycles", "50", "--on-s", "1", "--off-s", "0.05", "--out-device", "BlackHole 64ch"],
+        ),
+        ("cycles20-samedevice", ["--cycles", "20", "--on-s", "5", "--off-s", "0.2"]),
+        ("edits", ["--edit-every", "0.5", "--out-device", "BlackHole 64ch"]),
+        ("edits-fast", ["--edit-every", "0.05", "--out-device", "BlackHole 64ch"]),
     ],
     # Speech to text in the same process.
     "speech": [
@@ -200,6 +206,7 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         c = summary["churn"]
         note.append(
             f"cycles {c['cycles']}, hangs {c['hangs']}, silent starts {c['silent_starts']}, "
+            f"dead inputs {c.get('dead_inputs')}, "
             f"stop max {max(c['stop_s'] or [0]):.2f} s"
         )
     if "edits" in summary:
@@ -275,7 +282,8 @@ def main() -> int:
             continue
         name = f"{plan_name}-{step}"
         minutes = [] if "--minutes" in flags else ["--minutes", str(a.minutes)]
-        latency = [] if "--graph" in flags else ["--latency"]
+        # The loopback measures one device: none when the graph plays on another, or is the speech one.
+        latency = [] if "--graph" in flags or "--out-device" in flags else ["--latency"]
         cmd = [sys.executable, str(HERE / "soak.py"), "--name", name, *minutes, *latency, *flags, *extra]
         print(f"== {name}: {' '.join(flags)}", flush=True)
         t0 = time.monotonic()

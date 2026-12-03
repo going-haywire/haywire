@@ -361,10 +361,22 @@ def speech_fixture(rate: int, amp: float) -> np.ndarray:
 
 
 def churn(
-    interpreter: Any, graph: Any, handles: dict[str, Any], args: argparse.Namespace, sampler: Sampler
+    interpreter: Any,
+    graph: Any,
+    handles: dict[str, Any],
+    args: argparse.Namespace,
+    sampler: Sampler,
+    probe: CallbackProbe,
 ) -> dict[str, Any]:
     """Stop and start the run ``--cycles`` times; each start must play again, each stop must return."""
-    results = {"cycles": 0, "stop_s": [], "first_block_s": [], "hangs": 0, "silent_starts": 0}
+    results = {
+        "cycles": 0,
+        "stop_s": [],
+        "first_block_s": [],
+        "hangs": 0,
+        "silent_starts": 0,
+        "dead_inputs": 0,
+    }
     for i in range(args.cycles):
         t0 = time.monotonic()
         interpreter.stop_execution(timeout=10.0)
@@ -388,8 +400,21 @@ def churn(
             sampler.mark("silent_start", cycle=i)
         results["first_block_s"].append(round(time.monotonic() - t1, 3))
         results["cycles"] += 1
-        sampler.mark("cycle", n=i, stop_s=round(stop_s, 3), first_s=results["first_block_s"][-1])
-        time.sleep(args.on_s)
+        # The input must still deliver at the end of the on-period: a Line that opens and then stops
+        # (#343) passes the check above.
+        time.sleep(max(0.0, args.on_s - 0.5))
+        calls = probe.calls
+        time.sleep(0.5)
+        delivered = probe.calls - calls
+        if delivered == 0:
+            results["dead_inputs"] += 1
+        sampler.mark(
+            "cycle",
+            n=i,
+            stop_s=round(stop_s, 3),
+            first_s=results["first_block_s"][-1],
+            callbacks_last_05s=delivered,
+        )
     return results
 
 
@@ -505,7 +530,12 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--name", required=True, help="results/<name>.jsonl and .summary.json")
     p.add_argument("--graph", choices=("loop", "speech"), default="loop")
     p.add_argument("--minutes", type=float, default=1.0)
-    p.add_argument("--warmup", type=float, default=3.0, help="seconds before the summary counts")
+    p.add_argument(
+        "--warmup",
+        type=float,
+        default=8.0,
+        help="seconds before the summary counts; past the input's dropout at start on one device (#343)",
+    )
     g = p.add_argument_group("devices")
     g.add_argument("--in-device", default="BlackHole 16ch")
     g.add_argument("--in-channels", default="16-16", help="Device In's Channels setting")
@@ -625,7 +655,7 @@ def main(argv: list[str] | None = None) -> int:
         if editor:
             editor.start()
         if args.cycles:
-            churned = churn(interpreter, graph, handles, args, sampler)
+            churned = churn(interpreter, graph, handles, args, sampler, probe)
         else:
             end = started + args.minutes * 60
             while time.monotonic() < end:
