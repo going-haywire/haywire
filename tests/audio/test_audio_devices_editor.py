@@ -692,6 +692,7 @@ async def test_a_test_tone_on_a_device_not_plugged_in_says_why(user: User, env: 
     await _open(user, h)
     user.find(marker="audio-device-fold-Headset").click()
     h.system.unplug(HEADSET)  # after the fold-out drew its button
+    h.state.refresh()  # the watch thread lists again in its own time; the click must not race it
     user.find(marker="audio-device-tone-Headset").click()
-    assert await _until(lambda: not h.editor._toning)
     await user.should_see("not plugged in")
+    assert not h.editor._toning
