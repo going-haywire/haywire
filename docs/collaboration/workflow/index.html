@@ -6025,8 +6025,12 @@ only the main folder, so search with grep there.</p>
   start it again before a live check. <code>status</code> names the scope. The studio runs until
   <code>python3 &lt;core&gt;/dev/scripts/studio.py stop</code>, which also stops the scope with anything
   left in it: stop it once the live check is recorded. <code>finish</code> stops it before it
-  removes or detaches the worktree. Elsewhere (macOS, no user manager), or where systemd
-  cannot start a scope (<code>start</code> says so), the studio is a detached process of the session.</p>
+  removes or detaches the worktree. On macOS, <code>start</code> runs as a launchd job,
+  <code>haywire-studio-&lt;folder&gt;-&lt;path hash&gt;</code>, so the studio is never part of the session: Stop on a
+  turn kills the turn's background tasks, and with them a studio one of them started. <code>start</code>
+  says whether the studio runs in the job, <code>status</code> names it, and <code>stop</code> boots it out.
+  Without systemd or launchd, or where either refuses (<code>start</code> says so), the studio is a
+  detached process of the session.</p>
 <p><strong>A second machine</strong> works on its own clone: <a href="../second-machine/">second-machine.md</a>.</p>
 <h2 id="lead-and-tasks">Lead and tasks<a class="headerlink" href="#lead-and-tasks" title="Permanent link">&para;</a></h2>
 <p>A <strong>task</strong> is one piece of work: a branch, its worktree, its own agent session, one pull
