@@ -1013,6 +1013,7 @@ name = "haybale-audio"
 version = "0.6.9"
 source = { editable = "barn/haybale-audio" }
 dependencies = [
+    { name = "fastapi" },
     { name = "haybale-core" },
     { name = "haywire-core" },
     { name = "jack-client", marker = "sys_platform == 'linux'" },
@@ -1025,6 +1026,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fastapi", specifier = ">=0.109.1" },
     { name = "haybale-core", editable = "barn/haybale-core" },
     { name = "haywire-core", editable = "packages/haywire-core" },
     { name = "jack-client", marker = "sys_platform == 'linux'", specifier = ">=0.5" },
