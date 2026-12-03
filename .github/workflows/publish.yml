@@ -51,7 +51,8 @@ jobs:
 
   gate:
     name: Test gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # as ci.yml's tests job
+    timeout-minutes: 30
     needs: plan
     if: needs.plan.outputs.release == 'true'
     steps:
@@ -66,16 +67,25 @@ jobs:
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         run: uv python install ${{ env.PYTHON_VERSION }}
 
+      # The gate runs the tests exactly as ci.yml's `tests` job does (same
+      # install, same markers, same `-n 4`), so a test that passes CI on the
+      # release PR passes the gate. A gate that ran differently (serially,
+      # without the integration tests) failed twice after the merge on a test
+      # that fails only in serial order, leaving master on an untagged version.
+      # Keep the steps below in step with that job.
       - name: Install workspace
-        run: uv sync --dev
+        run: uv sync --all-extras --dev
 
-      - name: Run fast test suite (gate)
-        # Exclude `browser`-marked tests: they drive a real Playwright browser
-        # that isn't provisioned on the release runner (no `playwright
-        # install`). The marker is auto-applied to tests/ui/harness/ by
-        # tests/conftest.py; `ui` does not select them. tests.yml runs them in
-        # a job that does install a browser.
-        run: uv run pytest -m "not integration and not browser and not perf" -q
+      - name: Raise the file-watch limit
+        # As in ci.yml: the suite starts more file watchers than Linux's
+        # default of 128 inotify instances allows.
+        run: sudo sysctl -w fs.inotify.max_user_instances=8192
+
+      - name: Run the test suite as CI does (gate)
+        # `browser` tests drive a real Playwright browser, not installed on
+        # this runner; ci.yml runs them in a job of their own, and leaves them
+        # out of this one too. `perf` is left out as in ci.yml.
+        run: uv run pytest -m "not browser and not perf" -n 4 -q --maxfail=0
 
   build:
     name: Build wheels

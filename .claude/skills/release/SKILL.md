@@ -473,7 +473,9 @@ gh run watch <id> --exit-status
 
 Expected jobs, in order: `plan` (finds the version differs from the latest tag), `gate`,
 `build`, `tag` (creates `v<NEW_VERSION>` on the merge commit), `publish`,
-`deploy-marketstall`, `release-notes`. A failed gate or build leaves no tag. The
+`deploy-marketstall`, `release-notes`. The gate runs the tests exactly as CI's `tests`
+job does (same markers, `-n 4`), so a release PR whose CI passed passes it. A failed gate
+or build leaves no tag. The
 `CI` workflow runs on the same commit; check it too (the workflow, *Finishing as the maintainer*, step 4).
 
 Do not tag and do not push a tag: CI does, and the local `block-dangerous-git.sh` hook
