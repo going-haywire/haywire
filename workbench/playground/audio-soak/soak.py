@@ -150,12 +150,15 @@ def build_loop(args: argparse.Namespace) -> tuple[Any, dict[str, Any]]:
     _edge(graph, begin, "exec", device_in, "start")
     handles = add_loop(graph, args, device_in)
     handles["ins"] = [device_in]
+    previous = device_in
     for extra in range(1, args.devices_in):
         # More Device Ins: each its own (or the same) device, each with one subscriber and no output.
+        # A sequence outlet takes one edge, so each starts from the one before it (Started → Start).
         din = _node(graph, f"{A}.device_in", "DeviceInNode", 0, 1000 + 300 * extra)
         din.node.recording.device = args.extra_in_device or args.in_device
         din.node.recording.block_size = args.block
-        _edge(graph, begin, "exec", din, "start")
+        _edge(graph, previous, "started", din, "start")
+        previous = din
         event = _node(graph, f"{A}.audio_event", "AudioEventNode", 200, 1000 + 300 * extra)
         _edge(graph, event, "listen_callback", din, "callbacks")
         handles["ins"].append(din)

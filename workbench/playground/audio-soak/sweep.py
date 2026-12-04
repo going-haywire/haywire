@@ -206,6 +206,7 @@ COLUMNS = [
     "overflow",
     "stalls",
     "late",
+    "in_short_pct",
     "lat_p50_ms",
     "lat_max_ms",
     "clicks",
@@ -255,12 +256,23 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         worst = max(events, key=lambda r: r.get("ms", 0))
         note.append(f"{len(events)} {worst['event']}s, worst {worst.get('ms')} ms")
     sent, back = lb.get("clicks_sent"), lb.get("clicks_back")
+    # Input the device never handed to Python: callbacks after 10 s, times frames per call, against the
+    # rate. Device In's lost and overflow stay 0 for it (#344).
+    probed = [r for r in rows if "cb_dur_us" in r and r["t"] > 10]
+    short = ""
+    if len(probed) > 1 and summary.get("args", {}).get("graph") != "speech":
+        calls = sum(r["cb_dur_us"]["n"] for r in probed[1:])
+        seconds = probed[-1]["t"] - probed[0]["t"]
+        frames = max(cb.get("frames_per_call") or [256])
+        rate = summary.get("args", {}).get("rate", 48000)
+        short = round(100 * (1 - calls / seconds * frames / rate), 1)
     return {
         "step": step,
         "lost": aw.get("in_lost"),
         "overflow": aw.get("in_overflows"),
         "stalls": aw.get("out_stalls"),
         "late": aw.get("out_late"),
+        "in_short_pct": short,
         "lat_p50_ms": round(lat["p50"], 1) if lat.get("p50") is not None else "",
         "lat_max_ms": round(lat["max"], 1) if lat.get("max") is not None else "",
         "clicks": f"{back}/{sent}" if sent is not None else "",
@@ -295,6 +307,7 @@ def main() -> int:
     p.add_argument("--only", default="")
     p.add_argument("--tag", default="", help="suffix of the plan's result names (e.g. the Python version)")
     p.add_argument("--list", action="store_true")
+    p.add_argument("--retable", action="store_true", help="rebuild the plan's table from its results, run nothing")
     a, extra = p.parse_known_args()  # anything else goes to every soak.py run
     if a.list or not a.plan:
         for name, steps in PLANS.items():
@@ -308,6 +321,14 @@ def main() -> int:
         f"# {plan_name}\n\nPython {sys.version.split()[0]}, {time.strftime('%Y-%m-%d %H:%M')}, "
         f"{a.minutes} min a run unless the step says, extra flags: `{' '.join(extra)}`"
     )
+    if a.retable:
+        for step, _ in PLANS[a.plan]:
+            summary_path = RESULTS / f"{plan_name}-{step}.summary.json"
+            if summary_path.exists():
+                rows.append(row_of(step, json.loads(summary_path.read_text()), RESULTS / f"{plan_name}-{step}.jsonl"))
+        old = (RESULTS / f"{plan_name}.md").read_text().split("\n\n|")[0] if (RESULTS / f"{plan_name}.md").exists() else header
+        write_table(plan_name, rows, old)
+        return 0
     for step, flags in PLANS[a.plan]:
         if a.only and a.only not in step:
             continue

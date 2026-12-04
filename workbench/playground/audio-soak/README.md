@@ -10,7 +10,8 @@ The results of the first soak are in `workbench/plans/2026-12-04-audio-soak-resu
 | `make_env.sh` | An environment per Python version (`.haywire/soak-env-<v>`): the umbrella's lock with this checkout's packages over it, as the worktree's studio has them; haybale-speech included |
 | `soak.py` | One run: builds a graph, runs it headless with the Interpreter, measures, writes `results/<name>.jsonl` (a line a second) and `.summary.json` |
 | `probe.py` | The instruments (below); `probe.py --out f.jsonl` runs the loopback alone, beside a studio |
-| `sweep.py` | One axis: a named plan of runs and a table of them, `results/<plan>.md` and `.csv` |
+| `sweep.py` | One axis: a named plan of runs and a table of them, `results/<plan>.md` and `.csv`; `--retable` rebuilds a table from its results |
+| `studio_soak.py` | The studio axis: browser tabs on a graph running in the studio, the meters, the studio's CPU and memory |
 | `report.py` | A long run's series: memory slope, FIFO depth, drift integral and latency per ten minutes; `--plot` |
 | `graphs/` | The graphs `soak.py --save` writes, for runs in the studio |
 
@@ -54,6 +55,7 @@ anything audible.
 | Measure | Where it comes from |
 |---|---|
 | `in_lost` | Device In's `lost`: blocks dropped because its queue (0.5 s) was full |
+| `in_short_pct` | input the device never handed to Python: callbacks after 10 s, times their frames, against 48 kHz (`lost` and `overflow` miss it, #344) |
 | `in_overflows` | Device In's `overflow`: PortAudio's `input_overflow`, the device lost input |
 | `out_stalls` | Device Out's `stalls`: its queue ran dry (the flow late) |
 | `out_late` | Device Out's `late`: the device ran dry while audio played (the program late) |
@@ -79,6 +81,18 @@ anything audible.
 ## Runs in the studio
 
 `soak.py --save workbench/playground/audio-soak/graphs/<name>.haywire <flags>` writes the graph a
-run would use. Open it in the worktree's studio (`python3 dev/scripts/studio.py start`), start it,
-and run `probe.py --out results/<name>.loopback.jsonl` beside it for the latency; the counters are on
-the nodes' status lines (Farmhand reads them), CPU and memory from the studio's pid.
+run would use. Then, in this order:
+
+1. start the loopback (`probe.py --device "BlackHole 64ch" --ref 63 --cap 0 --seconds 1800 --out
+   results/studio.loopback.jsonl`), before the graph opens the device;
+2. start the worktree's studio (`python3 dev/scripts/studio.py start`), and open and start the graph
+   (Farmhand's `haybale-haystack_open_graph` and `_start_graph`);
+3. check that clicks come back (`latency_ms` in the loopback's lines). If Device In says *opened again
+   to revive it* and no click returns, stop and start the graph (#343);
+4. `uv run python workbench/playground/audio-soak/studio_soak.py --name studio-tabs4 --tabs 4
+   --minutes 3 --no-loopback` (add `--meters` for the Audio Devices meters). Each tab shows the
+   running graph, picked from the Haystack panel; the left bar's buttons are clicked by position at a
+   1600 × 1000 viewport (`HAYSTACK_BUTTON`, `AUDIO_DEVICES_BUTTON`), since they carry no text to find
+   them by;
+5. read the nodes' counters on their status lines (Farmhand's `haybale-graph-editor_inspect_node`,
+   `status`), and stop the graph, the loopback and the studio.

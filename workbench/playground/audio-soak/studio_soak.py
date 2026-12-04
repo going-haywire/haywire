@@ -9,10 +9,11 @@ The graph is opened and started in the studio first (by hand, or through Farmhan
 script then, for ``--minutes``:
 
 - opens ``--tabs`` headless Chromium tabs on the studio, signed in with a minted session cookie
-  (``perf/pan-perf/session.py``), each showing the open graph, so every status update the nodes post
-  is rendered in every tab;
-- with ``--meters``, opens the Audio Devices editor in the first tab and folds out every device
-  row, so the meters' route streams;
+  (``perf/pan-perf/session.py``), each showing the running graph (``--graph``, picked from the
+  Haystack panel), so every status update the nodes post is rendered in every tab;
+- with ``--meters``, opens the Audio Devices panel in the first tab and folds out the added
+  devices' rows and presses *Listen*, so their meters stream (on System default: the microphone,
+  metered, not recorded or played);
 - samples the studio process's CPU and memory once a second (its pid from ``.haywire/studio.json``);
 - runs the loopback (``probe.py``) for the latency.
 
@@ -48,21 +49,40 @@ def studio() -> tuple[int, str]:
     return int(data["pid"]), str(data["url"])
 
 
-def fold_out_meters(page) -> int:
-    """Open the Audio Devices editor and fold out each device row; return how many it opened.
+# The studio's left bar at a 1600 x 1000 viewport: its buttons carry no text or test id to find them by.
+VIEWPORT = {"width": 1600, "height": 1000}
+HAYSTACK_BUTTON = (23, 116)
+AUDIO_DEVICES_BUTTON = (23, 235)
 
-    NiceGUI's marks are not in the DOM, so this finds the icons by their ligature text: the editor's
-    ``speaker`` icon in the ACTION slot and each row's ``chevron_right`` (``hui.icon.fold_closed``).
+
+def show_graph(page, graph: str) -> bool:
+    """Show the running graph in this tab's canvas, from the Haystack panel; True if its nodes render."""
+    page.set_viewport_size(VIEWPORT)
+    page.wait_for_timeout(3000)
+    page.mouse.click(*HAYSTACK_BUTTON)
+    page.wait_for_timeout(1500)
+    page.get_by_text(graph, exact=True).first.click(timeout=15_000)
+    page.wait_for_timeout(4000)
+    return page.get_by_text("Device In").count() > 0
+
+
+def fold_out_meters(page) -> int:
+    """Open the Audio Devices panel, fold out each added device's row and press *Listen*; return how many.
+
+    A row's fold arrow sits left of the device's name; the panel lists added devices (System default
+    first) and, under *Used by graphs, not added*, devices without meters.
     """
-    page.locator("i.q-icon:text-is('speaker')").first.click(timeout=15_000)
-    page.wait_for_timeout(2000)
+    page.mouse.click(*AUDIO_DEVICES_BUTTON)
+    page.wait_for_timeout(2500)
     opened = 0
-    for _ in range(8):
-        chevron = page.locator("i:text-is('chevron_right')").first
-        if not chevron.count():
-            break
-        chevron.click()
-        page.wait_for_timeout(800)
+    for name in ("System default",):
+        box = page.get_by_text(name, exact=True).first.bounding_box()
+        if box is None:
+            continue
+        page.mouse.click(box["x"] - 26, box["y"] + box["height"] / 2)
+        page.wait_for_timeout(1500)
+        page.get_by_text("Listen", exact=True).first.click(timeout=10_000)  # opens the input: its meters
+        page.wait_for_timeout(1500)
         opened += 1
     return opened
 
@@ -73,6 +93,7 @@ def main() -> int:
     p.add_argument("--tabs", type=int, default=1)
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--meters", action="store_true")
+    p.add_argument("--graph", default="soak_loop_64ch", help="the running graph's name in the Haystack panel")
     p.add_argument("--loop-device", default="BlackHole 16ch")
     p.add_argument("--ref-ch", type=int, default=15)
     p.add_argument("--cap-ch", type=int, default=0)
@@ -94,8 +115,13 @@ def main() -> int:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         pages = []
+        shown = 0
         for _ in range(a.tabs):
             _, page = open_studio(browser, url, engine="chromium")
+            try:
+                shown += show_graph(page, a.graph)
+            except Exception as exc:  # the studio's markup is not a contract: say so and go on
+                print(f"graph not shown: {exc!r}"[:300])
             pages.append(page)
         opened = None
         if a.meters and pages:
@@ -105,7 +131,7 @@ def main() -> int:
                 opened = f"meters not opened: {exc!r}"[:300]
         started = time.monotonic()
         with (out / f"{a.name}.studio.jsonl").open("w") as f:
-            f.write(json.dumps({"event": "start", "tabs": a.tabs, "meters": opened, "pid": pid}) + "\n")
+            f.write(json.dumps({"event": "start", "tabs": a.tabs, "graph_shown": shown, "meters": opened, "pid": pid}) + "\n")
             while time.monotonic() - started < a.minutes * 60:
                 time.sleep(1)
                 row = {
@@ -128,6 +154,7 @@ def main() -> int:
     summary = {
         "name": a.name,
         "tabs": a.tabs,
+        "graph_shown": shown,
         "meters": opened,
         "minutes": a.minutes,
         "studio_cpu_mean_pct": round(sum(cpu) / len(cpu), 1) if cpu else None,
