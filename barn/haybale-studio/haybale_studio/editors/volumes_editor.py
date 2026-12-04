@@ -4,6 +4,11 @@ Admin-only. A volume is a named root that graphs reference by
 ``(volume key, relative)``; this editor adds, edits and deletes the entries of
 the volumes file through ``VolumeStore``. Locations are typed as absolute server
 paths: the browser cannot pick a folder on the server.
+
+A library asks for a volume with ``RevealAddVolume``: the editor comes to the
+front with its Add dialog filled in, and the user adds the volume or cancels.
+Every open Volumes editor redraws its rows on ``VolumesChanged``, which the
+studio broadcasts after each write to the volume store.
 """
 
 from __future__ import annotations
@@ -14,8 +19,20 @@ from pathlib import Path
 
 from nicegui import ui
 
+from haybale_studio.states.volumes_state import VolumesState
 from haywire.api import volume_name
-from haywire.api.workbench import AccessTier, BaseEditor, SessionContext, SlotName, editor, hui
+from haywire.api.workbench import (
+    AccessTier,
+    BaseEditor,
+    RevealAddVolume,
+    SessionContext,
+    SlotName,
+    VolumesChanged,
+    editor,
+    hui,
+    react_on,
+    reveal_on,
+)
 from haywire.core.volumes import (
     VolumeStatus,
     VolumeStore,
@@ -45,6 +62,9 @@ class VolumesEditor(BaseEditor):
     project's folder and cannot be changed. The header's add button adds a volume.
     A location that does not exist on this machine (unplugged drive, folder not
     created yet) is marked *missing*; it is still a valid location.
+
+    ``RevealAddVolume`` brings the editor to the front with the Add modal filled
+    in; ``VolumesChanged`` redraws the rows, in every session.
     """
 
     def __init__(self, wrapper) -> None:
@@ -61,9 +81,9 @@ class VolumesEditor(BaseEditor):
             with ui.column().classes("w-full h-full gap-0") as root:
                 with hui.slot_header("Volumes", icon=hui.icon.volumes):
                     if self._can_write():
-                        hui.icon_action(hui.icon.add, tooltip="Add a volume", on_click=self._open_add).mark(
-                            "volume-add"
-                        )
+                        hui.icon_action(
+                            hui.icon.add, tooltip="Add a volume", on_click=lambda: self._open_add()
+                        ).mark("volume-add")
                 # QScrollArea's content box is absolute and shrinks to its widest line; a full
                 # width pins rows to the slot so the location line crops instead of overflowing.
                 with (
@@ -74,6 +94,40 @@ class VolumesEditor(BaseEditor):
                     self._rows = ui.column().classes("w-full gap-0 p-1")
             self._dialog_host = root
             self._draw_rows()
+        self._take_pending_add(context)
+
+    # -- signals ------------------------------------------------------
+
+    @reveal_on(RevealAddVolume)
+    @classmethod
+    def _on_reveal_add_volume(cls, context: SessionContext, event: RevealAddVolume) -> bool:
+        """Keep the request for the instance to open, and reveal; a session without ``admin`` vetoes."""
+        if not context.can_admin():
+            return False
+        context.data[VolumesState].pending_add = event
+        return True
+
+    @react_on(RevealAddVolume)
+    def _on_add_volume_request(self, context: SessionContext, event: RevealAddVolume) -> None:
+        """Open the Add modal when the tab already existed; a new tab's ``draw()`` opens it instead."""
+        self._take_pending_add(context)
+
+    @react_on(VolumesChanged)
+    def _on_volumes_changed(self, context: SessionContext, event: VolumesChanged) -> None:
+        """Re-read the volumes: a write in this or another session changed the file."""
+        self._draw_rows()
+
+    def _take_pending_add(self, context: SessionContext) -> None:
+        """Open the Add modal filled in from the pending ``RevealAddVolume``, if any, and clear it."""
+        if self._dialog_host is None:
+            return
+        state = context.data[VolumesState]
+        request = state.pending_add
+        if request is None:
+            return
+        state.pending_add = None
+        if self._can_write():
+            self._open_add(request)
 
     def _can_write(self) -> bool:
         """Whether this session may change the volumes file (the editor's own ``admin`` tier)."""
@@ -205,17 +259,29 @@ class VolumesEditor(BaseEditor):
                 ).mark("volume-dialog-save")
         dialog.open()
 
-    def _open_add(self) -> None:
+    def _open_add(self, request: RevealAddVolume | None = None) -> None:
+        """Open the Add modal, its fields filled in from *request* when one asked for it."""
         dialog = self._new_dialog().mark("volume-dialog")
         with dialog, hui.dialog_card("w-[480px] max-w-full"):
             hui.heading("Add a volume")
-            name = hui.input_field(label="Name").props('autocomplete="off"').mark("volume-add-name")
-            key_hint = hui.hint("Key: user:volume:").mark("volume-add-key")
+            given = request.name if request is not None else ""
+            name = (
+                hui.input_field(label="Name", value=given)
+                .props('autocomplete="off"')
+                .mark("volume-add-name")
+            )
+            key_hint = hui.hint(f"Key: user:volume:{given.strip()}").mark("volume-add-key")
             name.on_value_change(lambda e: key_hint.set_text(f"Key: user:volume:{(e.value or '').strip()}"))
-            label = hui.input_field(label="Label").mark("volume-add-label")
-            description = hui.input_field(label="Description").mark("volume-add-description")
+            label = hui.input_field(
+                label="Label", value=request.volume_label if request is not None else ""
+            ).mark("volume-add-label")
+            description = hui.input_field(
+                label="Description", value=request.description if request is not None else ""
+            ).mark("volume-add-description")
             location = (
-                hui.input_field(label="Location (absolute folder)")
+                hui.input_field(
+                    label="Location (absolute folder)", value=request.location if request is not None else ""
+                )
                 .props('autocomplete="off"')
                 .mark("volume-add-location")
             )

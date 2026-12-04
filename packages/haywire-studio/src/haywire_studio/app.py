@@ -16,7 +16,8 @@ from haywire.core.di.context import set_workspace_root
 from haywire.core.errors.ledger import get_error_ledger
 from haywire.core.farmhand.activity import get_activity_tracker
 from haywire.core.host import HostStore
-from haywire.core.signals import ErrorLogged, FarmhandActivity, PresenceChanged
+from haywire.core.signals import ErrorLogged, FarmhandActivity, PresenceChanged, VolumesChanged
+from haywire.core.volumes import VolumeStore, get_volume_store
 
 # UI imports
 from haywire.ui.console_bridge import get_stdout_tee
@@ -69,6 +70,9 @@ class HaywireApp:
         # on_app_shutdown. Holds the listener refs so remove_listener can undo them.
         self._error_ledger_listener: Callable[[], None] | None = None
         self._activity_tracker_listener: Callable[[], None] | None = None
+        # The store the volumes listener was added to: set_volume_store() may swap the ambient one.
+        self._volume_store: VolumeStore | None = None
+        self._volume_store_listener: Callable[[], None] | None = None
 
         # Installed in on_startup (needs the running loop), uninstalled on shutdown.
         self._error_hooks = ErrorHooks(self._session_of_client)
@@ -111,6 +115,10 @@ class HaywireApp:
         way regardless: the ledger genuinely cannot (a watchdog thread has no
         running loop to fetch), and a pattern whose safe form is also its only
         form cannot be copied into a race.
+
+        The volume store is written from the event loop (the Volumes editor) and
+        from whatever thread enables a library (``ensure_volume``), so it is
+        bridged the same way to ``VolumesChanged``.
         """
         loop = asyncio.get_running_loop()
 
@@ -124,6 +132,13 @@ class HaywireApp:
         get_error_ledger().add_listener(_on_error_logged)
         self._activity_tracker_listener = _on_activity
         get_activity_tracker().add_listener(_on_activity)
+
+        def _on_volumes_changed() -> None:
+            loop.call_soon_threadsafe(lambda: self.signal_dispatcher.broadcast(VolumesChanged()))
+
+        self._volume_store = get_volume_store()
+        self._volume_store_listener = _on_volumes_changed
+        self._volume_store.add_listener(_on_volumes_changed)
 
     def on_app_shutdown(self):
         """Clean up all resources on application shutdown."""
@@ -158,6 +173,10 @@ class HaywireApp:
             except Exception as e:
                 logger.warning(f"Error removing activity-tracker listener: {e}")
             self._activity_tracker_listener = None
+
+        if self._volume_store is not None and self._volume_store_listener is not None:
+            self._volume_store.remove_listener(self._volume_store_listener)
+            self._volume_store = self._volume_store_listener = None
 
         logger.info("Application shutdown complete")
 

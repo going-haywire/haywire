@@ -1,9 +1,14 @@
-"""The ADMIN Volumes editor: compact rows, edit/view and add modals writing through VolumeStore."""
+"""The ADMIN Volumes editor: compact rows, edit/view and add modals writing through VolumeStore.
+
+Also its two signals: ``RevealAddVolume`` opens the Add modal filled in, and
+``VolumesChanged`` redraws the rows.
+"""
 
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -13,7 +18,9 @@ from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
 from haybale_studio.editors.volumes_editor import VolumesEditor
+from haybale_studio.states.volumes_state import VolumesState
 from haywire.core.access import AccessTier
+from haywire.core.signals import RevealAddVolume, VolumesChanged
 from haywire.core.volumes import PROJECT_KEY, VolumeEntry, VolumeStore, set_volume_store, user_volume_key
 from haywire.ui import elements as hui
 
@@ -60,15 +67,29 @@ def _store_message(write: Callable[[], object]) -> str:
     raise AssertionError("the store accepted the write")
 
 
-async def _open(user: User, *, can_admin: bool = True) -> None:
+def _context(*, can_admin: bool = True, pending: RevealAddVolume | None = None) -> MagicMock:
+    """A session context with the editor's ``VolumesState``, optionally holding an Add request."""
+    context = MagicMock()
+    context.can_admin.return_value = can_admin
+    context.data = {VolumesState: SimpleNamespace(pending_add=pending)}
+    return context
+
+
+async def _open(
+    user: User, *, can_admin: bool = True, pending: RevealAddVolume | None = None
+) -> tuple[VolumesEditor, MagicMock]:
+    """Draw the editor on a page; return it and its context."""
+    drawn: list[tuple[VolumesEditor, MagicMock]] = []
+
     @ui.page("/")
     def page() -> None:
-        context = MagicMock()
-        context.can_admin.return_value = can_admin
+        context = _context(can_admin=can_admin, pending=pending)
         editor = VolumesEditor(MagicMock())
         editor.draw(context, ui.column())
+        drawn.append((editor, context))
 
     await user.open("/")
+    return drawn[0]
 
 
 async def _type(user: User, marker: str, text: str) -> None:
@@ -331,8 +352,7 @@ async def test_a_session_demoted_after_draw_gets_the_error_in_the_modal(
 
     @ui.page("/")
     def page() -> None:
-        context = MagicMock()
-        context.can_admin.return_value = True
+        context = _context()
         contexts.append(context)
         VolumesEditor(MagicMock()).draw(context, ui.column())
 
@@ -344,3 +364,108 @@ async def test_a_session_demoted_after_draw_gets_the_error_in_the_modal(
     await user.should_see(marker="volume-dialog-error")
     assert _dialog_open(user)
     assert _fresh(store)[SCANS].location == tmp_path
+
+
+# -- RevealAddVolume: a library asks the user to add a volume
+
+REQUEST = RevealAddVolume(name="agent-claude", volume_label="Agent Claude Code", description="Its folder")
+
+
+def _request(location: Path) -> RevealAddVolume:
+    return RevealAddVolume(
+        name=REQUEST.name,
+        volume_label=REQUEST.volume_label,
+        description=REQUEST.description,
+        location=str(location),
+    )
+
+
+def _value(user: User, marker: str) -> str:
+    return _one(user, marker).value
+
+
+def test_the_reveal_hook_keeps_the_request_for_an_admin_session() -> None:
+    context = _context()
+    assert VolumesEditor._on_reveal_add_volume(context, REQUEST) is True
+    assert context.data[VolumesState].pending_add is REQUEST
+
+
+def test_the_reveal_hook_vetoes_without_admin_and_keeps_nothing() -> None:
+    context = _context(can_admin=False)
+    assert VolumesEditor._on_reveal_add_volume(context, REQUEST) is False
+    assert context.data[VolumesState].pending_add is None
+
+
+@pytest.mark.anyio
+async def test_a_request_opens_the_add_modal_filled_in_and_add_makes_the_user_volume(
+    user: User, store: VolumeStore, tmp_path: Path
+) -> None:
+    _, context = await _open(user, pending=_request(tmp_path))
+    assert _dialog_open(user)
+    assert context.data[VolumesState].pending_add is None
+    assert _value(user, "volume-add-name") == "agent-claude"
+    assert _value(user, "volume-add-label") == "Agent Claude Code"
+    assert _value(user, "volume-add-description") == "Its folder"
+    assert _value(user, "volume-add-location") == str(tmp_path)
+    await user.should_see("Key: user:volume:agent-claude")
+    user.find(marker="volume-add-confirm").click()
+    key = user_volume_key("agent-claude")
+    assert _fresh(store) == {key: VolumeEntry(key, "Agent Claude Code", "Its folder", tmp_path)}
+
+
+@pytest.mark.anyio
+async def test_cancel_on_a_requested_add_writes_nothing(
+    user: User, store: VolumeStore, tmp_path: Path
+) -> None:
+    await _open(user, pending=_request(tmp_path))
+    assert _dialog_open(user)
+    user.find("Cancel").click()
+    assert not _dialog_open(user)
+    assert _fresh(store) == {}
+    assert not store.path.exists()
+
+
+@pytest.mark.anyio
+async def test_the_user_may_change_the_requested_name_before_adding(
+    user: User, store: VolumeStore, tmp_path: Path
+) -> None:
+    await _open(user, pending=_request(tmp_path))
+    await _type(user, "volume-add-name", "claude")
+    user.find(marker="volume-add-confirm").click()
+    assert list(_fresh(store)) == [user_volume_key("claude")]
+
+
+@pytest.mark.anyio
+async def test_a_request_to_an_open_editor_opens_its_add_modal(
+    user: User, store: VolumeStore, tmp_path: Path
+) -> None:
+    editor, context = await _open(user)
+    await user.should_not_see(marker="volume-dialog")
+    request = _request(tmp_path)
+    assert VolumesEditor._on_reveal_add_volume(context, request)
+    editor._on_add_volume_request(context, request)
+    assert _dialog_open(user)
+    assert _value(user, "volume-add-name") == "agent-claude"
+    assert context.data[VolumesState].pending_add is None
+
+
+@pytest.mark.anyio
+async def test_a_request_is_opened_once(user: User, store: VolumeStore, tmp_path: Path) -> None:
+    editor, context = await _open(user, pending=_request(tmp_path))
+    user.find("Cancel").click()
+    # The new tab's own subscriber also receives the signal that created it: nothing is left to open.
+    editor._on_add_volume_request(context, _request(tmp_path))
+    assert not _dialog_open(user)
+
+
+# -- VolumesChanged: a write elsewhere redraws the rows
+
+
+@pytest.mark.anyio
+async def test_volumes_changed_redraws_the_rows(user: User, store: VolumeStore, tmp_path: Path) -> None:
+    editor, context = await _open(user)
+    await user.should_not_see(marker="volume-row-scans")
+    # Another session's editor, or a library's ensure_volume, writes the file.
+    VolumeStore(store.path).add(SCANS, label="Scans", description="", location=tmp_path)
+    editor._on_volumes_changed(context, VolumesChanged())
+    await user.should_see(marker="volume-row-scans")

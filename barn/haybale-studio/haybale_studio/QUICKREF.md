@@ -22,6 +22,7 @@
 ## state
 - `haybale-studio:state:FileBrowserState` — File Browser State — Per-session state for the FileBrowser editor.
 - `haybale-studio:state:QuestionnaireState` — Questionnaire — The Questionnaire an agent posted for a live check, its answers and its status
+- `haybale-studio:state:VolumesState` — Volumes State — Per-session state for the Volumes editor.
 
 ## panel
 - `haybale-studio:panel:ActivitySettingsPanel` — Activity — Farmhand activity tracker: in-memory history size, audit log path.

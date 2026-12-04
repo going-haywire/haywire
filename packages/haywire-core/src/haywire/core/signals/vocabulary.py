@@ -282,6 +282,26 @@ class RosterChanged(Signal):
     cross_session: ClassVar[bool] = True
 
 
+@dataclass(frozen=True)
+class VolumesChanged(Signal):
+    """The volumes file changed: a volume was added, edited, removed or reset.
+
+    Payload-free, like :class:`PresenceChanged`: the volume store is the single
+    source of truth and this is only a wake-up, so subscribers re-read
+    ``list_volumes()``. Cross-session: the file is per machine, so every
+    session's Volumes editor must agree.
+
+    Emitted by the app-side bridge that observes the ambient ``VolumeStore``:
+    the store calls its zero-arg listeners after every write that changed the
+    file (``add``, ``update``, ``remove``, ``reset``, ``ensure``), and
+    ``HaywireApp._wire_store_broadcasts`` turns that into this broadcast. A
+    write from another process (``haywire volumes`` on the command line) sends
+    nothing.
+    """
+
+    cross_session: ClassVar[bool] = True
+
+
 @dataclass(frozen=True, kw_only=True)
 class AgentConnected(Signal):
     """An agent principal opened an MCP session.
@@ -453,6 +473,40 @@ class RevealSource(RevealSignal):
     # inherits the base's ``= None``, which types as ``str`` but still
     # constructs as None at runtime. This makes the requirement real.
     binding_id: str = field()
+
+
+@dataclass(frozen=True, kw_only=True)
+class RevealAddVolume(RevealSignal):
+    """Ask whoever edits volumes to open its *Add a volume* dialog with these values.
+
+    Names no editor, like :class:`RevealComponentSource`: a library that wants
+    the user to add a volume publishes this and needs no import of the editor.
+    Answered by ``haybale-studio``'s ``VolumesEditor``, which comes to the front
+    with its Add dialog filled in. The user reads it, may change any field, and
+    presses *Add* or *Cancel*: the volume is made by the user in the editor,
+    behind the editor's ``admin`` check, never by the publisher.
+
+    Session-local and fire-and-forget: with no Volumes editor installed, or a
+    session without ``admin``, nothing answers.
+
+    Example::
+
+        context.session.publish(
+            RevealAddVolume(name="agent-claude", volume_label="Agent Claude Code", location=str(folder))
+        )
+
+    Attributes:
+        name: The volume's name; the volume becomes ``user:volume:<name>``.
+        volume_label: The volume's label. Named apart from
+            :attr:`RevealSignal.label`, which labels the revealed tab.
+        description: The volume's description.
+        location: An absolute folder, as text.
+    """
+
+    name: str
+    volume_label: str = ""
+    description: str = ""
+    location: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

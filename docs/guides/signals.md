@@ -182,7 +182,7 @@ An imperative names its target. `Reveal` takes the **editor class**, not a strin
 --8<-- "packages/haywire-core/src/haywire/core/signals/vocabulary.py:reveal"
 ```
 
-Naming the class means importing it, which a publisher cannot always do: `haywire-core` may never import a barn library. So `Reveal` is one member of a family rooted at `RevealSignal`, which carries `binding_id` and `label` and *nothing* about which editor. Subclasses that name no editor (`RevealComponentSource`, `RevealComponentDocs`, `RevealSource`) are claimed by whichever editor class declares `@reveal_on` for them — the publisher describes *what* to show, the editor decides that it is the one to show it. See [components/editors](../components/editors/editor-canon.md#3-important-concepts) for the decorator and its hook contract.
+Naming the class means importing it, which a publisher cannot always do: `haywire-core` may never import a barn library. So `Reveal` is one member of a family rooted at `RevealSignal`, which carries `binding_id` and `label` and *nothing* about which editor. Subclasses that name no editor (`RevealComponentSource`, `RevealComponentDocs`, `RevealSource`, `RevealAddVolume`) are claimed by whichever editor class declares `@reveal_on` for them — the publisher describes *what* to show, the editor decides that it is the one to show it. See [components/editors](../components/editors/editor-canon.md#3-important-concepts) for the decorator and its hook contract.
 
 `Signal` and `CommandSignal` both carry the `cross_session: ClassVar[bool] = False` flag from `Signal`. Override on a subclass to opt into cross-session broadcast:
 
@@ -224,6 +224,7 @@ Check this list first. It is **not** a catalogue of every signal in a running ap
 | `LibraryCatalogChanged` | Installed-library set/state changed | ✅ |
 | `ErrorLogged` | A new error was recorded in the process-wide ledger | ✅ |
 | `ErrorLedgerChanged` | A ledger entry's triage state changed (seen/deleted) | ✅ |
+| `VolumesChanged` | The volumes file changed (a volume added, edited, removed or reset); subscribers re-read `list_volumes()` | ✅ |
 
 **Imperatives** — "do Y"; conventionally one subscriber (the AppShell):
 
@@ -233,6 +234,7 @@ Check this list first. It is **not** a catalogue of every signal in a running ap
 | `RevealComponentSource` | "Show this component's code" — a registry key, no editor named | — |
 | `RevealComponentDocs` | "Show this component's docs" — same shape, different claimant | — |
 | `RevealSource` | "Open this file" — `binding_id` *is* the path, no editor named | — |
+| `RevealAddVolume` | "Let the user add this volume" — the Volumes editor's Add dialog, filled in; the user adds or cancels | — |
 | `Close` | Close every tab bound to `binding_id`, this session | — |
 | `BroadcastClose` | Same, but every session — for facts, not clicks | ✅ |
 

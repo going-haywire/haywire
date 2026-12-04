@@ -224,7 +224,7 @@ from haywire.api.workbench import (
     SelectionMoved, ActiveGraphMoved, GraphDataMutated,   # observations
     Reveal, Close, BroadcastClose,                        # lifecycle commands
     RevealSignal,                                         # base: reveals naming no editor
-    RevealComponentSource, RevealComponentDocs, RevealSource,   # …claimed via @reveal_on
+    RevealComponentSource, RevealComponentDocs, RevealSource, RevealAddVolume,   # …claimed via @reveal_on
     EditorCommand, Copy, Cut, Paste, Duplicate, Delete, Undo, Redo, SelectAll,   # keyboard commands
 )
 ```

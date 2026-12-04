@@ -31,6 +31,7 @@ from .vocabulary import (
     PresenceChanged,
     FarmhandActivity,
     RosterChanged,
+    VolumesChanged,
     AgentConnected,
     AgentDisconnected,
     RevealSignal,
@@ -38,6 +39,7 @@ from .vocabulary import (
     RevealComponentSource,
     RevealComponentDocs,
     RevealSource,
+    RevealAddVolume,
     Close,
     BroadcastClose,
     Copy,
@@ -82,6 +84,7 @@ __all__ = [
     "PresenceChanged",
     "FarmhandActivity",
     "RosterChanged",
+    "VolumesChanged",
     "AgentConnected",
     "AgentDisconnected",
     # Imperative commands
@@ -90,6 +93,7 @@ __all__ = [
     "RevealComponentSource",
     "RevealComponentDocs",
     "RevealSource",
+    "RevealAddVolume",
     "Close",
     "BroadcastClose",
     # Editor commands
