@@ -1,0 +1,12 @@
+{
+  "name": "studio-meters1",
+  "tabs": 1,
+  "graph_shown": 1,
+  "meters": 1,
+  "minutes": 3.0,
+  "studio_cpu_mean_pct": 21.4,
+  "studio_cpu_max_pct": 26.8,
+  "studio_rss_first_mb": 380.5,
+  "studio_rss_last_mb": 380.5,
+  "loopback": null
+}

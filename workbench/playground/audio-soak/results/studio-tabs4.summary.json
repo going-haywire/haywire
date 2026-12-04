@@ -1,0 +1,12 @@
+{
+  "name": "studio-tabs4",
+  "tabs": 4,
+  "graph_shown": 4,
+  "meters": null,
+  "minutes": 3.0,
+  "studio_cpu_mean_pct": 18.2,
+  "studio_cpu_max_pct": 22.2,
+  "studio_rss_first_mb": 377.5,
+  "studio_rss_last_mb": 377.5,
+  "loopback": null
+}

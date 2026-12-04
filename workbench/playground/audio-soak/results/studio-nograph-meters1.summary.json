@@ -1,0 +1,11 @@
+{
+  "name": "studio-meters1",
+  "tabs": 1,
+  "meters": "meters not opened: TimeoutError('Locator.click: Timeout 15000ms exceeded.\\nCall log:\\n  - waiting for locator(\"i.q-icon:text-is(\\'speaker\\')\").first\\n')",
+  "minutes": 3.0,
+  "studio_cpu_mean_pct": 17.9,
+  "studio_cpu_max_pct": 21.1,
+  "studio_rss_first_mb": 375.5,
+  "studio_rss_last_mb": 375.5,
+  "loopback": null
+}
