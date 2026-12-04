@@ -2,7 +2,7 @@
 
 Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github.com/going-haywire/haywire/issues/232) (part 3) · For: [#323](https://github.com/going-haywire/haywire/issues/323) · Harness: [workbench/playground/audio-soak/](../playground/audio-soak/README.md)
 
-| Status | measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13; studio, streams and the 3.13 sweeps blocked (below) |
+| Status | measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner) |
 |---|---|
 
 ## Summary
@@ -12,6 +12,8 @@ Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github
 - **Latency is mostly PortAudio's blocking ring, not Haywire.** A Device Buffer of 20 ms gives 63–105 ms on Core Audio, and 300 ms (the default for a device not added) gives 0.77 s ([#342](https://github.com/going-haywire/haywire/issues/342)). End to end through a graph: 763 ms at the defaults, 156 ms at a 20 ms buffer, and **35.5 ms at best clean** (blocks of 64, Prefill 4, Device Buffer 5 ms). A raw PortAudio passthrough measures 26.7 ms.
 - **One device for both directions loses its input** at every start for about 3 s, and in 5 of about 45 starts for good ([#343](https://github.com/going-haywire/haywire/issues/343)). That covers a USB headset or an audio interface on macOS.
 - **The graph is not the limit.** 200 hops, 32 subscribers, 4 Device Outs and 16k-tap FIRs ran clean. A pure-Python node fails exactly at the block period (6 ms on a 5.33 ms block). Churn (120 start/stop cycles, 966 live edits) and speech to text in the same process ran clean.
+- **The studio and wider streams hold too.** In the studio, with the graph shown in 4 browser tabs or with the Audio Devices meters streaming, 601 of 604 clicks came back and every counter read 0 (studio CPU 18–21 %). 64 channels, 4 Device Ins on one device, 3 across two devices, and the microphone in with BlackHole out all ran clean.
+- **Python 3.13 behaves like 3.12** on every sweep: the same block-size edges, the same 6 ms slow-node limit, and the same silent input loss under GIL load (65 % with 8 busy threads, 29 % with 10 M-object collections).
 - **#323: worth it, for input integrity rather than for latency.** See *Recommendation on #323*.
 
 ## Machine and method
@@ -25,7 +27,7 @@ The graphs run headless with the Interpreter, in a process of their own (`soak.p
 - Device In's and Device Out's counters, and the drift FIFO and its integral;
 - CPU and RSS.
 
-Input loss is the callbacks that arrived against the device's clock, after warm-up. Details and traps are in the [harness README](../playground/audio-soak/README.md). Runs are 1 minute unless the table says otherwise. Results: `workbench/playground/audio-soak/results/*.md` (tables), `*.summary.json`.
+Input loss (`in_short_pct` in the sweep tables) is the input callbacks that arrived after the first 10 s, times their frames, against 48 kHz. Details and traps are in the [harness README](../playground/audio-soak/README.md). Runs are 1 minute unless the table says otherwise. Results: `workbench/playground/audio-soak/results/*.md` (tables), `*.summary.json`.
 
 Some runs overlapped: the hour runs ran beside the sweeps, on other devices.
 
@@ -49,10 +51,12 @@ Some runs overlapped: the hour runs ran beside the sweeps, on other devices.
 | STT in the same process | Whisper small, 5 min, 0 lost/overflow/stall/late | — | — |
 | Churn: 120 start/stop cycles, 966 live edits | no hang, no dead input, stop ≤ 1.1 s, 0 edit errors | — | — |
 | Churn, one device | — | every start | input gone ~3 s per start ([#343](https://github.com/going-haywire/haywire/issues/343)); 25 % of clicks lost |
-| Studio UI, tabs, meters | **not run** | | blocked: input opens hang (below) |
-| Streams: 64 channels, 4 devices, in ≠ out | partly: 64-channel Lines ran an hour (dur-3.12, dur-3.13); in ≠ out ran two hours (drift) | | the rest blocked |
-| Python 3.13 | duration hour: same as 3.12 | | sweeps blocked |
-| Unplug and replug | not run | | needs a person and a USB device |
+| Studio UI, graph in 1 or 4 tabs, meters | 3 min each: 0 lost/overflow/stall/late, 1–2 clicks of ~200 missing | not reached | — (CPU 18 % → 21 % with meters) |
+| Studio, first start after the loopback opened | — | 2 of 4 starts | Device In dead after its revive (#343) until the graph was restarted |
+| Streams: 64 channels, 4 Device Ins, two devices in, mic in | all clean, 2 min each; 64-channel Lines also an hour (dur-3.12, dur-3.13); in ≠ out two hours (drift) | not reached | callback p99 610 µs with 4 Device Ins |
+| Streams: 64 channels, one device both ways | — | at start | input dead (#343) |
+| Python 3.13 | duration hour, blocks, load, GIL (one and two devices): same as 3.12 | same as 3.12 | same as 3.12 |
+| Unplug and replug | not run | | skipped on macOS (owner's decision) |
 
 ## The numbers
 
@@ -138,20 +142,54 @@ The haybale-speech demo graph (Device In → Audio Event → Clip Segmenter → 
 
 1.87 s is the 0.5 s hang-over, about 1.55 s of Whisper small on the CPU, and about 0.1 s in the flow. Every text was right. Transcribe runs in its own flow, and it did not disturb the audio flow beside it.
 
+### Studio (worktree studio as a launchd job; BlackHole 64ch, Device Buffer 300 ms; 3 min each)
+
+The graph runs in the studio (`graphs/soak_loop_64ch.haywire`, opened and started through Farmhand). `studio_soak.py` opens headless Chromium tabs signed in to it, shows the running graph in each (from the Haystack panel), and with `--meters` opens the Audio Devices panel, folds out System default and presses *Listen*, so its meters stream (the microphone, metered only). The loopback probe runs beside it.
+
+| Run | clicks back | latency p50 (range) | studio CPU mean / max | studio RSS |
+|---|---|---|---|---|
+| 1 tab, graph shown | 190 / 190 | 785 ms (747–834) | 17.8 / 21.6 % | 376 MB, flat |
+| 4 tabs, graph shown | 216 / 217 | 783 ms (774–819) | 18.2 / 22.2 % | 378 MB, flat |
+| 1 tab, graph shown, meters streaming | 195 / 197 | 779 ms (776–833) | 21.4 / 26.8 % | 381 MB, flat |
+
+Device In and Device Out read `lost 0, overflow 0` and `stalls 0, late 0, dropped 0` after all three, and the error ledger stayed empty. Latency is the 300 ms Device Buffer of a device not added (#342). A first set of runs whose tabs showed the file tree instead of the graph gave the same figures (`results/studio-nograph-*`). *Listen* lets go of the microphone when its tab closes.
+
+Twice, the graph's first start after the loopback process opened BlackHole 64ch left Device In dead (`Lost the input device … opened again to revive it`, AUHAL `-50` then `-10863`). The output played on. Stopping and starting the graph brought it back both times. This is #343's second half: one revive, then nothing.
+
+### Streams (Python 3.12, 2 min each, Device Buffer 300 ms)
+
+| Run | lost | overflow | stalls | late | clicks | callback p50 / p99 / max (µs) |
+|---|---|---|---|---|---|---|
+| channel 16 of BlackHole 16ch | 0 | 0 | 0 | 0 | 117 / 121 | 44 / 279 / 1 208 |
+| all 64 channels of BlackHole 64ch, output on BlackHole 16ch | 0 | 0 | 0 | 0 | — | 77 / 507 / 10 041 |
+| 4 Device Ins on BlackHole 16ch | 0 | 0 | 0 | 0 | 117 / 121 | 60 / 610 / 11 205 |
+| 3 Device Ins, two on BlackHole 64ch | 0 | 0 | 0 | 0 | 117 / 121 | 57 / 343 / 5 315 |
+| MacBook microphone in, BlackHole 16ch out | 0 | 0 | 0 | 0 | — | 15 / 27 / 1 929 |
+| channel 64 of BlackHole 64ch, output on the same device | input dead after 28 blocks (#343) | | | | — | |
+
+A first run of the multi-input rows started only the last Device In: the harness had wired Begin Play's `exec` to every Device In's Start. A sequence outlet takes one edge, but `create_edge_wrapper` accepted all three and only one fired, with nothing logged. The harness now chains them (Started → Start). Noted here, not filed.
+
+### Python 3.13
+
+Every 3.13 sweep ran (`results/*-3.13*.md`): blocks, load, GIL on one device and on two. The edges match 3.12 within run-to-run noise. Blocks: Device Buffer 1 ms fails at every block size; at 5 ms every block size had 1–5 `late` a minute (b64: 35.8 ms, 1 stall, 4 late, where 3.12 was clean), and 10 ms is clean from b256 to b64 (b64: 64.1 ms). Load: the slow node fails at 6 ms (`lost` 1132). GIL on two devices, input lost (3.12 → 3.13): 20 ms holds 2.1 → 2.1 %, 100 ms 10.1 → 10.4 %, gc 10 M 28.3 → 29.2 %, 8 busy threads 70.6 → 65.4 %. Device In's `lost` and `overflow` read 0 in every row on both (#344). 3.13's GIL is the same lock; only a free-threaded build would change this, and it was not measured. Churn and speech were not repeated on 3.13.
+
 ## Bugs found
 
 | Issue | What | Severity |
 |---|---|---|
 | [#342](https://github.com/going-haywire/haywire/issues/342) | macOS: Device Out plays 3–5× the Device Buffer (PortAudio's blocking ring); 300 ms → 0.77 s | latency, wrong status figure |
-| [#343](https://github.com/going-haywire/haywire/issues/343) | macOS: Device Out opening on Device In's device stops the input (AUHAL -50); ~3 s gap at every start; dead for good in ~10 % of starts (the revive runs once) | input lost, silently |
+| [#343](https://github.com/going-haywire/haywire/issues/343) | macOS: Device Out opening on Device In's device stops the input (AUHAL -50); ~3 s gap at every start; dead for good in ~10 % of starts (the revive runs once); in the studio, 2 of 4 first starts | input lost, silently |
 | [#344](https://github.com/going-haywire/haywire/issues/344) | Device In loses input under GIL load and its counters say 0; a long hold makes a false *silent* revive | input lost, silently |
-| not filed yet | Input opens hang system-wide since the studio's first Device In (below) | blocks the studio |
 
 The drift controller's ringing (the integral saturating at ±1000 after each disturbance) is noted here, not filed: it lost nothing in two hours.
 
 ## Not measured, and why
 
-At about 00:16 the worktree's studio (a launchd job since #341) started the soak graph. Device In's open hung (`.haywire/studio.log`: `Runner for group_flow_BeginPlayEventNode… did not exit within 2.0s of a kill; abandoned`). Since then every input open on this Mac hangs in `Pa_OpenStream`, from any process, the built-in microphone included, while outputs open. Recovering it needs the owner (a permission prompt, or a Core Audio restart). That blocked the studio axis (UI, graph viewer, meters fold-out, several tabs), the rest of the streams axis, and the 3.13 sweeps. Unplug and replug needs a USB device and a person.
+- **Unplug and replug**: skipped on macOS by the owner; it needs a person and a USB device.
+- **Linux and Windows**: the harness runs there with a loopback device (README).
+- **Churn and speech on 3.13**, and a free-threaded build.
+
+At about 00:16 on 2026-12-04, the studio's first Device In hung (`.haywire/studio.log`: `Runner for group_flow_BeginPlayEventNode… did not exit within 2.0s of a kill; abandoned`). After that every input open on this Mac hung in `Pa_OpenStream`, from any process, the built-in microphone included, while outputs opened. Input was back after the owner's step for it (answer a permission prompt, option 1a); Core Audio was not restarted. The studio, streams and 3.13 runs above ran afterwards. A throwaway launchd job opened the microphone and BlackHole inputs normally afterwards, so the studio running as a launchd job (#341) does not by itself stop inputs.
 
 ## Recommendation on #323
 
