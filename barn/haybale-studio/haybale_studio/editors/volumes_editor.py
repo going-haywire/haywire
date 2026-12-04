@@ -26,6 +26,7 @@ from haywire.api.workbench import (
     BaseEditor,
     RevealAddVolume,
     SessionContext,
+    Signal,
     SlotName,
     VolumesChanged,
     editor,
@@ -107,9 +108,13 @@ class VolumesEditor(BaseEditor):
         context.data[VolumesState].pending_add = event
         return True
 
-    @react_on(RevealAddVolume)
-    def _on_add_volume_request(self, context: SessionContext, event: RevealAddVolume) -> None:
-        """Open the Add modal when the tab already existed; a new tab's ``draw()`` opens it instead."""
+    @react_on(VolumesState.pending_add)
+    def _on_pending_add(self, context: SessionContext, event: Signal) -> None:
+        """Open the Add modal when the tab already existed; a new tab's ``draw()`` opens it instead.
+
+        Reacts to the hook's write, not to ``RevealAddVolume`` itself: an editor drawn
+        before the shell subscribed would receive the request before the hook kept it.
+        """
         self._take_pending_add(context)
 
     @react_on(VolumesChanged)

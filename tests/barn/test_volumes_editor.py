@@ -20,9 +20,12 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_studio.editors.volumes_editor import VolumesEditor
 from haybale_studio.states.volumes_state import VolumesState
 from haywire.core.access import AccessTier
-from haywire.core.signals import RevealAddVolume, VolumesChanged
+from haywire.core.signals import RevealAddVolume, SignalDispatcher, SignalPeer, VolumesChanged
 from haywire.core.volumes import PROJECT_KEY, VolumeEntry, VolumeStore, set_volume_store, user_volume_key
 from haywire.ui import elements as hui
+from haywire.ui.app.icon_slot import IconSlot
+from haywire.ui.app.shell import AppShell
+from haywire.ui.editor.identity import SlotName
 
 pytestmark = pytest.mark.unit
 
@@ -71,7 +74,10 @@ def _context(*, can_admin: bool = True, pending: RevealAddVolume | None = None) 
     """A session context with the editor's ``VolumesState``, optionally holding an Add request."""
     context = MagicMock()
     context.can_admin.return_value = can_admin
-    context.data = {VolumesState: SimpleNamespace(pending_add=pending)}
+    state = VolumesState()
+    state.session = lambda: SimpleNamespace(publish=lambda _signal: None)  # type: ignore[assignment]
+    state.pending_add = pending
+    context.data = {VolumesState: state}
     return context
 
 
@@ -443,7 +449,7 @@ async def test_a_request_to_an_open_editor_opens_its_add_modal(
     await user.should_not_see(marker="volume-dialog")
     request = _request(tmp_path)
     assert VolumesEditor._on_reveal_add_volume(context, request)
-    editor._on_add_volume_request(context, request)
+    editor._on_pending_add(context, MagicMock())  # the field signal carries nothing
     assert _dialog_open(user)
     assert _value(user, "volume-add-name") == "agent-claude"
     assert context.data[VolumesState].pending_add is None
@@ -454,7 +460,7 @@ async def test_a_request_is_opened_once(user: User, store: VolumeStore, tmp_path
     editor, context = await _open(user, pending=_request(tmp_path))
     user.find("Cancel").click()
     # The new tab's own subscriber also receives the signal that created it: nothing is left to open.
-    editor._on_add_volume_request(context, _request(tmp_path))
+    editor._on_pending_add(context, MagicMock())  # the field signal carries nothing
     assert not _dialog_open(user)
 
 
@@ -469,3 +475,86 @@ async def test_volumes_changed_redraws_the_rows(user: User, store: VolumeStore, 
     VolumeStore(store.path).add(SCANS, label="Scans", description="", location=tmp_path)
     editor._on_volumes_changed(context, VolumesChanged())
     await user.should_see(marker="volume-row-scans")
+
+
+# -- RevealAddVolume through the shell: the hook runs, the slot reveals, the editor opens the modal
+
+
+class _Registry:
+    """The slice of EditorRegistry the shell's reveal and a slot's wrappers touch."""
+
+    _KEY = VolumesEditor.class_identity.registry_key
+
+    def list_names(self) -> list[str]:
+        return [self._KEY]
+
+    def get(self, key: str) -> Any:
+        return VolumesEditor if key == self._KEY else None
+
+    get_by_key = get
+
+    def get_by_default_slot(self, slot: SlotName) -> dict:
+        return {self._KEY: VolumesEditor} if slot is SlotName.ACTION else {}
+
+    def add_batch_event_subscriber(self, _cb: Any) -> None:
+        pass
+
+    def remove_batch_event_subscriber(self, _cb: Any) -> None:
+        pass
+
+    def add_event_subscriber(self, _key: Any, _cb: Any) -> None:
+        pass
+
+    def remove_event_subscriber(self, _key: Any, _cb: Any) -> None:
+        pass
+
+
+def _window(*, visible: bool) -> tuple[SignalPeer, IconSlot, MagicMock]:
+    """Build one studio window: a peer, a shell, and the ACTION slot holding the Volumes editor."""
+    peer = SignalPeer(SignalDispatcher())
+    context = _context()
+    context.can_access.return_value = True
+    session: Any = MagicMock()
+    session.context = context
+    session.subscribe = peer.subscribe
+    context.data[VolumesState].session = lambda: peer
+    registry: Any = _Registry()
+    slot = IconSlot(
+        session=session, name=SlotName.ACTION, registry=registry, bar_place="left", visible=visible
+    )
+    slot.populate_from_snapshot({})
+    with ui.row() as row:
+        slot.render(row)
+    shell = AppShell(session=session, editor_registry=registry)
+    shell._managed_slots = {SlotName.ACTION: slot}
+    shell._subscribe_reveal_on_editors()
+    return peer, slot, context
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("visible", [False, True])
+async def test_a_published_request_reveals_the_editor_with_the_add_modal_filled_in(
+    user: User, store: VolumeStore, tmp_path: Path, visible: bool
+) -> None:
+    windows: list[tuple[SignalPeer, IconSlot, MagicMock]] = []
+
+    @ui.page("/")
+    def page() -> None:
+        windows.append(_window(visible=visible))
+
+    await user.open("/")
+    peer, slot, context = windows[0]
+    peer.publish(_request(tmp_path))
+    assert slot.visible is True
+    assert slot.active_binding_id == VolumesEditor.class_identity.registry_key
+    assert _dialog_open(user)
+    assert _value(user, "volume-add-name") == "agent-claude"
+    assert context.data[VolumesState].pending_add is None
+    user.find("Cancel").click()
+    assert _fresh(store) == {}
+
+    # Again, now that the tab is drawn: its own subscriber opens the modal.
+    peer.publish(_request(tmp_path))
+    assert _dialog_open(user)
+    user.find(marker="volume-add-confirm").click()
+    assert list(_fresh(store)) == [user_volume_key("agent-claude")]
