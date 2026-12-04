@@ -27,7 +27,7 @@ The graphs run headless with the Interpreter, in a process of their own (`soak.p
 - Device In's and Device Out's counters, and the drift FIFO and its integral;
 - CPU and RSS.
 
-Input loss (`in_short_pct` in the sweep tables) is the input callbacks that arrived after the first 10 s, times their frames, against 48 kHz. Details and traps are in the [harness README](../playground/audio-soak/README.md). Runs are 1 minute unless the table says otherwise. Results: `workbench/playground/audio-soak/results/*.md` (tables), `*.summary.json`.
+Input loss (`in_short_pct` in the sweep tables) is the input callbacks that arrived after the first 10 s, times their frames, against 48 kHz. Details and traps are in the [harness README](../playground/audio-soak/README.md). Runs are 1 minute unless the table says otherwise. Results: `workbench/playground/audio-soak/results/*.md`, a table per sweep, and `*.summary.json` for the runs without one (the hour runs and the studio runs). The per-run files of the sweeps stay local.
 
 Some runs overlapped: the hour runs ran beside the sweeps, on other devices.
 

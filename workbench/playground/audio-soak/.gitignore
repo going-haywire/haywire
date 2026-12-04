@@ -1,3 +1,8 @@
 results/*.jsonl
 results/*.log
 results/speech-48k.wav
+# Only the plan tables (results/<plan>.md) and the summaries of runs without a table are kept;
+# a run the report cites is added with `git add -f`.
+results/*.summary.json
+results/*.csv
+results/*.png

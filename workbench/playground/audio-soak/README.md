@@ -15,6 +15,10 @@ The results of the first soak are in `workbench/plans/2026-12-04-audio-soak-resu
 | `report.py` | A long run's series: memory slope, FIFO depth, drift integral and latency per ten minutes; `--plot` |
 | `graphs/` | The graphs `soak.py --save` writes, for runs in the studio |
 
+The repository keeps the plan tables (`results/<plan>.md`) and the summaries of runs that have no
+table (the hour runs, the studio runs). Every other result stays local (`.gitignore`); add one the
+report cites with `git add -f`.
+
 ## Running
 
 ```sh
