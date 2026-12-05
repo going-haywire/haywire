@@ -5,9 +5,10 @@
 # ruff: noqa: T201
 
 Runs a graph in this process with the Interpreter, as the studio runs it but without the UI, and
-measures it with ``probe.py``: the PortAudio input callback's time, gap and lag, the GIL's wait,
-Device In's and Device Out's counters, the drift FIFO, CPU and memory, one JSON line a second;
-with ``--latency`` the end-to-end latency through a loopback device (BlackHole on macOS).
+measures it with ``probe.py``: the input callback's time, gap and lag (PortAudio's, or JACK's on
+Linux), the frames that reach the Input Line, the GIL's wait, Device In's and Device Out's
+counters, the drift FIFO, CPU and memory, one JSON line a second; with ``--latency`` the end-to-end
+latency through a loopback device (BlackHole on macOS, a PipeWire virtual source on Linux).
 
 Graphs (``--graph``):
 
@@ -461,23 +462,31 @@ class Editor:
 # --------------------------------------------------------------------------------------------- main
 
 
-def environment() -> dict[str, Any]:
-    import sounddevice as sd
-
+def _command(*cmd: str) -> str:
     try:
-        commit = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True
-        ).stdout.strip()
+        return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
     except Exception:
-        commit = "?"
-    return {
+        return "?"
+
+
+def environment() -> dict[str, Any]:
+    try:
+        import sounddevice as sd
+
+        portaudio = sd.get_portaudio_version()[1]
+    except Exception as exc:  # Linux without libportaudio: the JACK path needs none
+        portaudio = f"none ({exc!r})"
+    env = {
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "machine": platform.machine(),
-        "portaudio": sd.get_portaudio_version()[1],
-        "commit": commit,
+        "portaudio": portaudio,
+        "commit": _command("git", "rev-parse", "--short", "HEAD"),
         "switch_interval_s": sys.getswitchinterval(),
     }
+    if sys.platform.startswith("linux"):
+        env["pipewire"] = _command("pipewire", "--version").splitlines()[-1:]
+    return env
 
 
 class LoopbackProcess:
@@ -493,6 +502,8 @@ class LoopbackProcess:
             args.loop_device,
             "--ref",
             str(args.ref_ch),
+            "--backend",
+            args.loop_backend,
         ]
         cmd += ["--cap", str(args.cap_ch), "--mode", mode, "--out", str(self.path)]
         if mode == "speech":
@@ -591,6 +602,12 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
         "--latency", action="store_true", help="loopback clicks: ref on --ref-ch, back on --cap-ch"
     )
     g.add_argument("--loop-device", default="BlackHole 16ch")
+    g.add_argument(
+        "--loop-backend",
+        choices=("auto", "portaudio", "jack"),
+        default="auto",
+        help="the loopback's sound system; auto: JACK on Linux (probe.JackLoopback), PortAudio elsewhere",
+    )
     g.add_argument("--ref-ch", type=int, default=15, help="0-based; Device In records it (--in-channels)")
     g.add_argument("--cap-ch", type=int, default=0, help="0-based; Device Out plays on it")
     g.add_argument("--speech-every", type=float, default=6.0)
@@ -621,6 +638,8 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.monotonic()
     boot()
     boot_s = time.monotonic() - t0
+    if not args.no_probe or args.max_in_peak:
+        probe.install_haybale()  # JACK's callback and the Line's frames: their modules are loaded now
     knobs = patch_knobs(args)
     graph, handles = build_speech(args) if args.graph == "speech" else build_loop(args)
     first = handles["chain"][0] if handles["chain"] else None

@@ -262,16 +262,7 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         worst = max(events, key=lambda r: r.get("ms", 0))
         note.append(f"{len(events)} {worst['event']}s, worst {worst.get('ms')} ms")
     sent, back = lb.get("clicks_sent"), lb.get("clicks_back")
-    # Input the device never handed to Python: callbacks after 10 s, times frames per call, against the
-    # rate. Device In's lost and overflow stay 0 for it (#344).
-    probed = [r for r in rows if "cb_dur_us" in r and r["t"] > 10]
-    short = ""
-    if len(probed) > 1 and summary.get("args", {}).get("graph") != "speech":
-        calls = sum(r["cb_dur_us"]["n"] for r in probed[1:])
-        seconds = probed[-1]["t"] - probed[0]["t"]
-        frames = max(cb.get("frames_per_call") or [256])
-        rate = summary.get("args", {}).get("rate", 48000)
-        short = round(100 * (1 - calls / seconds * frames / rate), 1)
+    short = in_short_pct(summary, rows)
     # What Device In's own count (`missed`, #344) says over the same window, for comparison; the rows
     # after the graph stopped read 0.
     counted = [r for r in rows if "in_missed" in r and r.get("in_block") and r["t"] > 10]
@@ -309,6 +300,33 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         "in_block": final.get("in_block"),
         "note": "; ".join(note),
     }
+
+
+def in_short_pct(summary: dict[str, Any], rows: list[dict[str, Any]]) -> Any:
+    """Input that never reached Python, in percent: after 10 s, against the Line's sample rate.
+
+    Counted as the frames that reached ``InputLine._on_audio`` (``line_frames``), the same on the
+    PortAudio and the JACK path, per Line. Results from before that count (no ``line_frames``) fall
+    back to callbacks times frames per call, as the macOS soak of 2026-12-04 measured it; the two
+    agree on PortAudio, where each callback hands the Line one block. Device In's lost and overflow
+    stay 0 for this input (#344).
+    """
+    if summary.get("args", {}).get("graph") == "speech":
+        return ""
+    counted = [r for r in rows if "line_frames" in r and r["t"] > 10]
+    if len(counted) > 1:
+        seconds = counted[-1]["t"] - counted[0]["t"]
+        frames = sum(r["line_frames"] for r in counted[1:])
+        rate = counted[-1].get("line_rate") or rate_of(summary)
+        lines = max(r.get("line_count") or 1 for r in counted)
+        return round(100 * (1 - frames / (seconds * rate * lines)), 1)
+    probed = [r for r in rows if "cb_dur_us" in r and r["t"] > 10]
+    if len(probed) > 1:
+        calls = sum(r["cb_dur_us"]["n"] for r in probed[1:])
+        seconds = probed[-1]["t"] - probed[0]["t"]
+        frames = max(summary.get("callback", {}).get("frames_per_call") or [256])
+        return round(100 * (1 - calls / seconds * frames / rate_of(summary)), 1)
+    return ""
 
 
 def rate_of(summary: dict[str, Any]) -> int:
@@ -372,14 +390,24 @@ def main() -> int:
         cmd = [sys.executable, str(HERE / "soak.py"), "--name", name, *minutes, *latency, *flags, *extra]
         print(f"== {name}: {' '.join(flags)}", flush=True)
         t0 = time.monotonic()
+        (RESULTS / f"{name}.summary.json").unlink(missing_ok=True)  # an older run's, of the same name
+        # A run that hangs (a stop that never returns) is killed, and the sweep goes on.
+        own = [float(flags[flags.index("--minutes") + 1])] if "--minutes" in flags else []
+        timeout = max(15 * 60, 60 * 3 * (own or [a.minutes])[0])
+        returncode: Any
         with (RESULTS / f"{name}.log").open("w") as log:
-            proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=60 * 60)
+            try:
+                returncode = subprocess.run(
+                    cmd, stdout=log, stderr=subprocess.STDOUT, timeout=timeout
+                ).returncode
+            except subprocess.TimeoutExpired:
+                returncode = f"none: killed after {timeout:.0f} s"
         summary_path = RESULTS / f"{name}.summary.json"
-        if proc.returncode != 0 or not summary_path.exists():
+        if returncode != 0 or not summary_path.exists():
             rows.append(
                 {
                     "step": step,
-                    "note": f"FAILED exit {proc.returncode} after {time.monotonic() - t0:.0f} s (see {name}.log)",
+                    "note": f"FAILED exit {returncode} after {time.monotonic() - t0:.0f} s (see {name}.log)",
                 }
             )
         else:

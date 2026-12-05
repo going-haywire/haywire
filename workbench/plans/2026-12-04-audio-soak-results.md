@@ -173,6 +173,22 @@ A first run of the multi-input rows started only the last Device In: the harness
 
 Every 3.13 sweep ran (`results/*-3.13*.md`): blocks, load, GIL on one device and on two. The edges match 3.12 within run-to-run noise. Blocks: Device Buffer 1 ms fails at every block size; at 5 ms every block size had 1–5 `late` a minute (b64: 35.8 ms, 1 stall, 4 late, where 3.12 was clean), and 10 ms is clean from b256 to b64 (b64: 64.1 ms). Load: the slow node fails at 6 ms (`lost` 1132). GIL on two devices, input lost (3.12 → 3.13): 20 ms holds 2.1 → 2.1 %, 100 ms 10.1 → 10.4 %, gc 10 M 28.3 → 29.2 %, 8 busy threads 70.6 → 65.4 %. Device In's `lost` and `overflow` read 0 in every row on both (#344). 3.13's GIL is the same lock; only a free-threaded build would change this, and it was not measured. Churn and speech were not repeated on 3.13.
 
+## Linux: JACK on PipeWire (#323, slice 0)
+
+Waiting for the owner's run on the Linux machine. The harness now times JACK's input callback
+(`_JackInput._process`) and counts `in_short_pct` from the frames that reach `InputLine._on_audio`,
+the same on both paths. To run it, unattended, on the Linux machine in a checkout of this branch:
+
+```sh
+workbench/playground/audio-soak/linux_run.sh --quick    # optional: a try with 10 s runs
+workbench/playground/audio-soak/linux_run.sh            # about 1 h 40 min
+```
+
+It adds one PipeWire virtual device for the run and removes it at the end, also on Ctrl-C or an
+error; nothing in PipeWire's configuration changes and nothing is installed (the script's header,
+the [harness README](../playground/audio-soak/README.md#linux)). It ends by printing the `git add`,
+`commit` and `push` lines for `workbench/playground/audio-soak/results/linux-<date>/`.
+
 ## Bugs found
 
 | Issue | What | Severity |
@@ -186,7 +202,7 @@ The drift controller's ringing (the integral saturating at ±1000 after each dis
 ## Not measured, and why
 
 - **Unplug and replug**: skipped on macOS by the owner; it needs a person and a USB device.
-- **Linux and Windows**: the harness runs there with a loopback device (README).
+- **Linux**: the run is above (*Linux: JACK on PipeWire*). **Windows**: the harness runs there with a loopback device (README).
 - **Churn and speech on 3.13**, and a free-threaded build.
 
 At about 00:16 on 2026-12-04, the studio's first Device In hung (`.haywire/studio.log`: `Runner for group_flow_BeginPlayEventNode… did not exit within 2.0s of a kill; abandoned`). After that every input open on this Mac hung in `Pa_OpenStream`, from any process, the built-in microphone included, while outputs opened. Input was back after the owner's step for it (answer a permission prompt, option 1a); Core Audio was not restarted. The studio, streams and 3.13 runs above ran afterwards. A throwaway launchd job opened the microphone and BlackHole inputs normally afterwards, so the studio running as a launchd job (#341) does not by itself stop inputs.

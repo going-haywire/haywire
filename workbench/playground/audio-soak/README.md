@@ -10,6 +10,9 @@ The results of the first soak are in `workbench/plans/2026-12-04-audio-soak-resu
 | `make_env.sh` | An environment per Python version (`.haywire/soak-env-<v>`): the umbrella's lock with this checkout's packages over it, as the worktree's studio has them; haybale-speech included |
 | `soak.py` | One run: builds a graph, runs it headless with the Interpreter, measures, writes `results/<name>.jsonl` (a line a second) and `.summary.json` |
 | `probe.py` | The instruments (below); `probe.py --out f.jsonl` runs the loopback alone, beside a studio |
+| `linux_run.sh` | Linux, unattended: a PipeWire virtual device for the run, the GIL sweep and an hour at rest through JACK, the results in a folder to commit (*Linux* below) |
+| `linux_check.py` | The checks `linux_run.sh` makes (libraries, the device, the first run) |
+| `test_probe.py` | The JACK instruments against a fake JACK client: `uv run pytest workbench/playground/audio-soak/test_probe.py` |
 | `sweep.py` | One axis: a named plan of runs and a table of them, `results/<plan>.md` and `.csv`; `--retable` rebuilds a table from its results |
 | `studio_soak.py` | The studio axis: browser tabs on a graph running in the studio, the meters, the studio's CPU and memory |
 | `report.py` | A long run's series: memory slope, FIFO depth, drift integral and latency per ten minutes; `--plot` |
@@ -41,8 +44,8 @@ writes).
 ## Devices
 
 The soak needs no microphone, no speaker and no person. It plays and listens through a loopback
-device: BlackHole on macOS (`brew install blackhole-16ch`); on Linux a PipeWire null sink or
-`snd-aloop`; on Windows VB-Cable. By default:
+device: BlackHole on macOS (`brew install blackhole-16ch`); on Linux a PipeWire virtual source
+(`linux_run.sh` adds one for its run); on Windows VB-Cable. By default:
 
 - Device In records channel 16 of `BlackHole 16ch` (`--in-channels 16-16`);
 - Device Out plays on `BlackHole 16ch`, a mono block on channels 1–2;
@@ -59,14 +62,14 @@ anything audible.
 | Measure | Where it comes from |
 |---|---|
 | `in_lost` | Device In's `lost`: blocks dropped because its queue (0.5 s) was full |
-| `in_short_pct` | input the device never handed to Python: callbacks after 10 s, times their frames, against 48 kHz (`lost` and `overflow` miss it, #344) |
+| `in_short_pct` | input that never reached Python: the frames that reached `InputLine._on_audio` after 10 s, per Line, against the Line's sample rate, the same on PortAudio and JACK (`lost` and `overflow` miss it, #344). Runs before 2026-12-05 counted callbacks times their frames, which is the same on PortAudio; `sweep.py --retable` falls back to it for them |
 | `in_overflows` | Device In's `overflow`: PortAudio's `input_overflow`, the device lost input |
 | `out_stalls` | Device Out's `stalls`: its queue ran dry (the flow late) |
 | `out_late` | Device Out's `late`: the device ran dry while audio played (the program late) |
 | `out_queue_ms`, `out_depth`, `drift_integral` | Device Out's PullBuffer: the drift FIFO and its PI controller |
-| `cb_dur_us` | the PortAudio input callback's Python time (sounddevice's wrapper and `InputLine._on_audio`), p50/p99/max |
+| `cb_dur_us` | the input callback's Python time, p50/p99/max: PortAudio's (sounddevice's wrapper and `InputLine._on_audio`), or JACK's on Linux (`_JackInput._process`: the period's copy, the reblocking and `InputLine._on_audio` per block); `callback.paths` in the summary says which |
 | `cb_gap_ms` | time between callback starts; a GIL wait shows as a long gap |
-| `cb_lag_ms` | PortAudio's `currentTime - inputBufferAdcTime` at the callback's entry |
+| `cb_lag_ms` | PortAudio's `currentTime - inputBufferAdcTime` at the callback's entry; on JACK, `frames_since_cycle_start` |
 | `gil_wait_ms` | a thread that sleeps 1 ms, again and again: what it oversleeps |
 | `latency_ms` | the loopback: from the device's input through Device In, the graph and Device Out to the device's output, sample-exact |
 | `rss_mb`, `cpu_pct`, `threads` | the process (psutil) |
@@ -100,3 +103,28 @@ run would use. Then, in this order:
    them by;
 5. read the nodes' counters on their status lines (Farmhand's `haybale-graph-editor_inspect_node`,
    `status`), and stop the graph, the loopback and the studio.
+
+## Linux
+
+One script runs the Linux baseline unattended (#323, slice 0): JACK on PipeWire, the GIL sweep and
+an hour at rest. Its header says what it changes on the computer (one virtual device, for the run
+only) and that it undoes it. On the Linux machine, in a checkout of core on this branch, inside the
+umbrella as the studio has it:
+
+```sh
+git fetch origin && git switch test/audio-soak-linux && git pull --ff-only
+workbench/playground/audio-soak/linux_run.sh --quick    # optional: 10 s runs, about 6 min, to try it
+workbench/playground/audio-soak/linux_run.sh            # about 1 h 40 min; leave it running
+```
+
+It stops at once, listing what is missing, when a package or the umbrella is; it installs nothing.
+At the end it prints the three `git` lines that commit and push the results
+(`results/linux-<date>/`: the sweep's table, every run's summary and log, the series gzipped, the
+machine's PipeWire settings). A `--quick` folder (`linux-<date>-quick`) is only a try and is not
+committed.
+
+The device is a PipeWire virtual source, `soak-loop`, with 4 channels: what is played into its
+inputs comes back on its outputs, as BlackHole does on macOS. Device In records its channel 4,
+Device Out plays on channels 1–2, and the loopback (`probe.JackLoopback`, a JACK client of its own
+in a process of its own) plays a click on channel 4 and finds it again on channel 1. The Device
+Buffer is 20 ms; PipeWire's quantum is whatever the machine runs (recorded, never changed).
