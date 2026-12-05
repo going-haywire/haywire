@@ -1,7 +1,7 @@
 ---
 name: groups-execute-through-their-boundary-nodes
 description: A Group runs as ordinary nodes in the host's flow — the boundary nodes copy values across a virtual crossing — because a view over assembly can decide when a node runs but never where a value goes; and the interface those nodes carry belongs to the user, so it can grow and shrink while the card only reflects it
-status: accepted
+status: superseded-in-part by ADR-0041
 see-also: ADR-0022, ADR-0034, ADR-0035, ADR-0041
 level: architectural
 ---

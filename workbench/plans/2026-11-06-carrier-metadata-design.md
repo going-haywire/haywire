@@ -1,5 +1,10 @@
 # Carrier types and Metadata nodes: design
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-06 (design conversation); plan A landed ([#8](https://github.com/going-haywire/haywire/pull/8)), plan B landed ([haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1)) |
+| Landed in | [#8](https://github.com/going-haywire/haywire/pull/8), [haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1), haybale-spandrel [`364c514`](https://github.com/going-haywire/haybale-spandrel/commit/364c514) (Upscale Image and Inpaint keep fields), ADR 0075, `packages/haywire-core/src/haywire/barn/builtin/carrier.py` |
+
 Settled by design conversation on 2026-11-06. Reverses non-goal 8 of
 [the spandrel spec](2026-10-30-spandrel-haybale-design.md) and replaces its S9 item.
 

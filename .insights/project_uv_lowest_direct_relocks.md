@@ -4,18 +4,12 @@ description: after a lowest-direct lock, a plain `uv sync` or `uv run` relocks a
 type: project
 ---
 
-**A lowest-direct resolution is undone without a word in two ways.**
+The commands: [development.md, *Tests*](../docs/guides/development.md#tests) (the `floors`
+job, [ADR 0095](../docs/adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md)).
 
-1. **A command without the flag relocks at highest.** `uv lock --resolution
-   lowest-direct` and then a plain `uv sync` (or `uv run`) see a lock made in another
-   mode and resolve it again at highest. The tests then run the newest versions while
-   you think they run the floors.
-2. **A lock already in lowest-direct mode keeps what it holds.** uv prefers the
-   versions in the lock, so lowering a floor (opencv `>=5.0.0.93` to `>=4.13.0.90`)
-   leaves the old version locked until `--upgrade` (or `--upgrade-package`).
-
-**How to apply.** Set `UV_RESOLUTION=lowest-direct` in the environment, so every uv
-command uses it, and sync with `uv sync --upgrade --all-extras --dev`, as the `floors`
-job in `ci.yml` does ([ADR 0095](../docs/adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md)).
-Check what got installed (`uv pip list`) before trusting a green run. Locally, put
-`uv.lock` back afterwards (`git checkout uv.lock`).
+The trap behind them: a lowest-direct resolution is undone without a word, two ways. A uv
+command without `UV_RESOLUTION=lowest-direct` sees a lock made in another mode and relocks
+at highest, so the tests run the newest versions while you think they run the floors. A
+lock already in lowest-direct mode keeps the versions it holds, so a lowered floor stays
+unlocked until `--upgrade`. Check what got installed (`uv pip list`) before trusting a
+green run.

@@ -91,6 +91,23 @@ Optional:
      one file; other files link to it instead of repeating it.
    - **Plans and handoffs go in `workbench/plans/`**, never in `docs/`, which holds only
      published documentation. Permanent files (code, docs, skills) never link to a plan.
+   - **A plan opens with a Status row**, in a two-column table under its title, kept
+     current as the plan moves:
+
+     ```markdown
+     | | |
+     |---|---|
+     | Status | landed; decided 2026-11-28 (1a 2b 3a) |
+     | Landed in | [#<n>](https://github.com/going-haywire/haywire/pull/<n>), ADR <nnnn>, <page or path> |
+     ```
+
+     The state is one word first: `draft` (written, nothing decided), `decided` (the
+     owner's word, with its date), `landed` (merged, with a *Landed in* row linking the
+     pull requests and where the outcome now lives: an ADR, a page, the code) or `dropped`
+     (with why). A plan in slices gives the state of the whole, then each slice's. A
+     [live check](workflow.md#live-check) adds `live-checked` with a link to the pull
+     request's section. `unknown` marks an older plan whose state the evidence does not
+     settle, until the owner says.
    - **Tests never pin wording.** A test checks what a message carries, not how it is
      phrased: [Text in tests](https://github.com/going-haywire/haywire/blob/master/tests/README.md#text-in-tests).
    - **Never change a version number** (`pyproject.toml`, `haybale.toml`, `>=` pins).

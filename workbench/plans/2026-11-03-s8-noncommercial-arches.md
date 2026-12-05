@@ -1,5 +1,10 @@
 # S8 Non-commercial Architectures Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-03 (reverses Q19B/Q33A after a licence check) |
+| Landed in | haybale-spandrel [`30aa239`](https://github.com/going-haywire/haybale-spandrel/commit/30aa239), haywire part in [`fe325eaf0`](https://github.com/going-haywire/haywire/commit/fe325eaf0) (before pull requests), `barn/haybale-spandrel/haybale_spandrel/runtime/noncommercial.py` in going-haywire/haybale-spandrel, glossary *Non-commercial architecture* (`docs/reference/glossary.md`) |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** haybale-spandrel can load the 10 `spandrel_extra_arches` architectures behind a library setting that is off by default, and says plainly wherever it matters that they are non-commercial.

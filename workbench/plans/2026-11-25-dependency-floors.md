@@ -2,8 +2,9 @@
 
 Task `chore/dependency-floors`.
 
-| Status | |
+| Status | landed; decided 2026-11-25 (A(a) B(b) C(a) D(a)) |
 |---|---|
+| Landed in | [#239](https://github.com/going-haywire/haywire/pull/239), ADR 0095, CS-I5 in `docs/reference/coding-standards.md`, `.insights/project_uv_lowest_direct_relocks.md`, `scripts/check_deps.py`; the org libraries' floors job (*later* in §2) in [going-haywire/.github#12](https://github.com/going-haywire/.github/pull/12) |
 | Decided | 2026-11-25: A(a), B(b), C(a), D(a) |
 | Implemented | in the PR of this branch; the ADR, CS-I5 and the insight there are canonical, this page is the proposal as sent |
 

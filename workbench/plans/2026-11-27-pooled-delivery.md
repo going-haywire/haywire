@@ -1,5 +1,10 @@
 # Pooled callback delivery — plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-27 (1a 2a 3a 4a 5a) |
+| Landed in | [#283](https://github.com/going-haywire/haywire/pull/283), ADR 0097, `docs/architecture/execution/callbacks/callbacks-arch.md`, `packages/haywire-core/src/haywire/core/execution/delivery.py` |
+
 Issue #281 · ADR [0097](../../docs/adr/0097-pooled-callback-delivery.md) · branch `feat/pooled-delivery`.
 Decided by the owner on 2026-11-27 (clip-player plan, round 3): 11 a, 12 b, 13 a, 14 a, 15 a revised, 16 a.
 This plan's decisions: 1 a (`emit_callback` takes a name or a list), 2 a (Drop oldest, Wait), 3 a (Backlog bag on Tick Emit, Run Button, the emit probe), 4 a (Delivery on every callback event node here), 5 a (`Delivery`, `DeliverySettings`, `BacklogSettings`, `BacklogFull`).

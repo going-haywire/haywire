@@ -15,7 +15,7 @@ level: framework
 
 **Decision.**
 
-*The hot-reload half is superseded by ADR 0062: a reload records no step and keeps the previous setup. Reset stands.*
+*The hot-reload half is superseded by [ADR 0062](0062-a-reload-keeps-the-previous-setup.md): a reload records no step and keeps the previous setup. Reset stands.*
 
 - **The rebuild stays pristine; the step before it is kept.** `RebuildNodesAction` holds each node's `serialize()["node_data"]` from before the rebuild. Undo rebuilds every node exactly from it — the load path, as opening a saved file does. Redo rebuilds them through `init()` again. Both go through `BaseGraph.request_node_rebuild`, so the validation pass rebuilds attached edges with them.
 - **Reset is that action**, run through `Editor.reset_nodes` as an ordinary edit (refused below level mode edit).

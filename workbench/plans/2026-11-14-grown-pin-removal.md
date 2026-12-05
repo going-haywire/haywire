@@ -1,5 +1,10 @@
 # Grown pin removal: companion ports and the `on_pin_removed` hook pair
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-14; framework, mixer adoption and docs landed, and the haybale-protokol adoption (OSC) landed in its repository |
+| Landed in | [#103](https://github.com/going-haywire/haywire/pull/103), [haybale-protokol#9](https://github.com/going-haywire/haybale-protokol/pull/9), ADR 0082, `docs/components/nodes/node-canon.md` §7, `docs/guides/ports.md` (*Companions*), `packages/haywire-core/src/haywire/core/node/base.py` |
+
 Settled in an inquisition on 2026-11-14 (questions Q1–Q18 below). Design only: nothing is
 built yet. Inputs: the feasibility brief from the main checkout and the haybale-protokol
 brief (OSC Receive / OSC Send, `ArgPins`).

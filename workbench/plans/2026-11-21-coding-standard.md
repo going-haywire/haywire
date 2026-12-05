@@ -1,5 +1,10 @@
 # Python coding standard: design and roadmap
 
+| | |
+|---|---|
+| Status | decided 2026-11-21; R0–R8 landed, R9–R11 decided and open ([#190](https://github.com/going-haywire/haywire/issues/190), [#191](https://github.com/going-haywire/haywire/issues/191), [#192](https://github.com/going-haywire/haywire/issues/192); tracking [#182](https://github.com/going-haywire/haywire/issues/182)) |
+| Landed in | [#181](https://github.com/going-haywire/haywire/pull/181) (R1), [#193](https://github.com/going-haywire/haywire/pull/193) (R2), [#194](https://github.com/going-haywire/haywire/pull/194) (R3), [#195](https://github.com/going-haywire/haywire/pull/195) (R4), [#258](https://github.com/going-haywire/haywire/pull/258) (R5), [#289](https://github.com/going-haywire/haywire/pull/289) (R6), [#287](https://github.com/going-haywire/haywire/pull/287) (R7), [#284](https://github.com/going-haywire/haywire/pull/284) (R8); `docs/reference/coding-standards.md` |
+
 Settled with the user in an inquisition on 2026-11-21 (Q1–Q24 below). The standard
 itself is `docs/reference/coding-standards.md`; this plan holds only the decisions and
 the work that brings the code and tooling in line with it. Each slice's last task marks

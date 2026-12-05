@@ -2,7 +2,8 @@
 
 | | |
 |---|---|
-| Status | implemented; decided 1a 2b 3a 4a 5a 6a (owner, 2026-11-29); issues #308, #309 |
+| Status | landed; decided 1a 2b 3a 4a 5a 6a (owner, 2026-11-29); issues #308, #309 |
+| Landed in | [#310](https://github.com/going-haywire/haywire/pull/310), `tests/core/test_graph/test_debounce_under_a_stream.py`, `.insights/project_validation_debounce_uncapped.md` |
 | Branch | `fix/redraw-rebuilds-panels` |
 | Decided | owner, 2026-11-29: 1a, 2a, 3a in #304's thread |
 | Follows | the audio task's step 1 (`NodesRepainted`), changed where noted |

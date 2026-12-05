@@ -4,8 +4,9 @@ Task `design/haywire-dir-in-git`, issues
 [#205](https://github.com/going-haywire/haywire/issues/205) and
 [#245](https://github.com/going-haywire/haywire/issues/245).
 
-| Status | |
+| Status | landed; decided 2026-11-25 (1A 2A 3D 4A 5A 6A 7B 8A); slices 1–3 landed |
 |---|---|
+| Landed in | slice 1 [#247](https://github.com/going-haywire/haywire/pull/247); slice 2 v0.6.4 ([#251](https://github.com/going-haywire/haywire/pull/251)); slice 3 [haybale-comfyui#15](https://github.com/going-haywire/haybale-comfyui/pull/15), [haybale-protokol#30](https://github.com/going-haywire/haybale-protokol/pull/30), [haybale-speech#15](https://github.com/going-haywire/haybale-speech/pull/15), [haybale-spandrel#11](https://github.com/going-haywire/haybale-spandrel/pull/11), [haybale-stream#22](https://github.com/going-haywire/haybale-stream/pull/22), [haybale-visiongraph#15](https://github.com/going-haywire/haybale-visiongraph/pull/15); ADR 0096, `docs/reference/glossary.md`, `docs/reference/files/marketplace-toml.md` |
 | Decided | 2026-11-25: 1A, 2A, 3D, 4A, 5A, 6A, 7B, 8A |
 | Implemented | core slice in PR #247: ADR 0096 and the glossary are canonical, this page is the design as decided. Added while implementing: derived heaps also take the libraries beside a library path source (a `--dev` project names five dev-repo libraries; `init --dev` used to list the whole `barn/`), and the helper rewrites a `.gitignore` that lacks `*` |
 | Next | core release, then the six library PRs (decision 8) |

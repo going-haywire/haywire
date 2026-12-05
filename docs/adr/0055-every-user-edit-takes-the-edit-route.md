@@ -1,7 +1,7 @@
 ---
 name: every-user-edit-takes-the-edit-route
 description: Every user edit (a value, a setting or the structure) reaches a level's Editor through one per-session, per-level EditRoute, which checks the level mode, marks unsaved the document that saves the changed value, and hands out the Editor for structure edits only in level mode edit
-status: accepted
+status: superseded-in-part by ADR-0060
 see-also: ADR-0051, ADR-0027, ADR-0060
 level: core
 ---

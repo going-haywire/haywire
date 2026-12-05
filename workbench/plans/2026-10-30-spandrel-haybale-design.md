@@ -1,5 +1,10 @@
 # Spandrel haybale — design spec (inquisition-settled 2026-10-30, unbuilt)
 
+| | |
+|---|---|
+| Status | landed; decided 2026-10-30 (inquisition Q1–Q37); S0, S1, S1b, S2, S3, S4, S4b, S5, S6, S7 and S8 landed, S9 dropped (replaced by the [carrier metadata design](2026-11-06-carrier-metadata-design.md)) |
+| Landed in | S0 [`778d98316`](https://github.com/going-haywire/haywire/commit/778d98316), S1 and S1b [`17f31b352`](https://github.com/going-haywire/haywire/commit/17f31b352), S2 [`7a399f123`](https://github.com/going-haywire/haywire/commit/7a399f123), S3 [`9d651f6b2`](https://github.com/going-haywire/haywire/commit/9d651f6b2) + [`4dfdbd423`](https://github.com/going-haywire/haywire/commit/4dfdbd423), S4 [`4add63fc2`](https://github.com/going-haywire/haywire/commit/4add63fc2), S4b [`fcc03b7e2`](https://github.com/going-haywire/haywire/commit/fcc03b7e2), S5 [`b2fbfb565`](https://github.com/going-haywire/haywire/commit/b2fbfb565), S6 [`4f2ebd3b2`](https://github.com/going-haywire/haywire/commit/4f2ebd3b2), S7 [`844424df4`](https://github.com/going-haywire/haywire/commit/844424df4) + haybale-spandrel [`cc6788c`](https://github.com/going-haywire/haybale-spandrel/commit/cc6788c), S8 haybale-spandrel [`30aa239`](https://github.com/going-haywire/haybale-spandrel/commit/30aa239) + [`fe325eaf0`](https://github.com/going-haywire/haywire/commit/fe325eaf0) (all before pull requests); ADR 0065, ADR 0066, ADR 0067, ADR 0068, ADR 0069, ADR 0071; `barn/haybale-image/`, `barn/haybale-models/`, going-haywire/haybale-spandrel |
+
 Bring [spandrel](https://github.com/chaiNNer-org/spandrel) (PyTorch image-model loading: SR,
 restoration, inpainting) into haywire, plus the framework pieces chaiNNer provides around it
 that haywire lacks: paths, folder batches, saving, model acquisition.

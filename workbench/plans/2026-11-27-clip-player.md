@@ -1,5 +1,10 @@
 # Clip Player (haybale-audio) — plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-27 (rounds 1–4); live-checked (round 2, [#276](https://github.com/going-haywire/haywire/pull/276#live-check)) |
+| Landed in | [#276](https://github.com/going-haywire/haywire/pull/276), on [#283](https://github.com/going-haywire/haywire/pull/283) (ADR 0097); haybale-speech's side in [going-haywire/haybale-speech#18](https://github.com/going-haywire/haybale-speech/pull/18); `barn/haybale-audio/haybale_audio/nodes/clip_player.py` and the other `clip_*` nodes |
+
 Decided by the owner in the speech TTS plan (decision 5 a): a node in haybale-audio that plays
 an `AUDIO` clip (one `AudioBlock` holding a whole utterance, e.g. Speak's 24 kHz mono output) as
 an audio flow, reusing File Player's emitter.

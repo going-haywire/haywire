@@ -1,5 +1,10 @@
 # Handoff: haybale-visiongraph adopts haybale-image's viewer widget
 
+| | |
+|---|---|
+| Status | landed; steps 1–4 in one commit on haybale-visiongraph `master`, 2026-11-16, without a pull request; the live check of step 5 is not on record |
+| Landed in | [haybale-visiongraph@25271309d](https://github.com/going-haywire/haybale-visiongraph/commit/25271309d3d0e8bd944a574ace6048d9c1ec321a), `barn/haybale-visiongraph/haybale_visiongraph/nodes/view_frame_node.py` (renamed from `numpy_frame_display_node.py` in [haybale-visiongraph#7](https://github.com/going-haywire/haybale-visiongraph/pull/7)) |
+
 For the haybale-visiongraph session. Start once the haywire release carrying
 `feat/view-image-mode-config` is out (the maintainer session will tell you).
 

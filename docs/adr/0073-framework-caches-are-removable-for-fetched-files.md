@@ -1,7 +1,7 @@
 ---
 name: framework-caches-are-removable-for-fetched-files
 description: Framework caches (torch hub, rembg, Keras, Ultralytics) are cache volumes that haywire otherwise treats read-only; haybale-models may remove a file it fetched for a catalog entry, recorded in fetched.json, and nothing else
-status: superseded
+status: superseded by ADR-0074
 see-also: ADR-0065, ADR-0068, ADR-0072, ADR-0074
 level: library
 ---

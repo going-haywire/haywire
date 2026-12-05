@@ -1,7 +1,7 @@
 ---
 name: studio-network-exposure
 description: The studio defaults to loopback-only; opening it to the network layers a bind-address switch, a pure-ASGI peer-IP allowlist, and jedi path confinement — each closing a distinct hole the others don't
-status: superseded-in-part
+status: superseded-in-part by ADR-0028
 level: architectural
 ---
 
