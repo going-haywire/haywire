@@ -13,6 +13,15 @@ from haybale_audio.io.device import (
     channel_text,
 )
 from haybale_audio.manager.badge import AudioDeviceBadge
+from haybale_audio.manager.dropouts import (
+    DROPOUTS,
+    Dropout,
+    DropoutWatch,
+    input_dropouts,
+    rate_text,
+    silent_status,
+)
+from haybale_audio.manager.health import DeviceHealth
 from haybale_audio.manager.node_devices import (
     device_lines,
     device_menu,
@@ -159,14 +168,17 @@ class DeviceInNode(BaseNode):
     and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
     `ch 4–8 of 8`.
 
-    The status shows what is recorded: channels, sample rate and block size, and the device's
-    input latency.
+    The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
+    sample rate and the device's input latency. When input is lost, it says `Dropouts` for 10 s
+    after the last one, and the badge names the cause and what to change:
 
-    Three counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
-    more than half a second. `overflow` counts the times the device itself lost input because the
-    program was busy too long. `missed` is the input the device never delivered, by its own
-    clock: on macOS the device skips the input while the program is busy, and only this counter
-    shows it.
+    - *the graph can't keep up*: the flow ran behind the device for more than half a second.
+      Make the graph lighter.
+    - *Haywire was busy*: the device lost or skipped input while the program was busy. There is
+      no setting for it.
+
+    While its device is silent the status says `Reviving the device`, or `Not working` when the
+    revive failed. Audio devices shows the counts of each device.
 
     Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
     absorbs the difference.
@@ -208,7 +220,10 @@ class DeviceInNode(BaseNode):
         self.hb_input: DeviceInput | None = None
         self.hb_pump: BlockPump | None = None
         self.hb_status_at = 0.0
-        self.hb_badge = AudioDeviceBadge(self, "input", lambda: str(self.recording.device))
+        self.hb_dropouts = DropoutWatch()
+        self.hb_badge = AudioDeviceBadge(
+            self, "input", lambda: str(self.recording.device), on_health=self.hb_health_changed
+        )
         self.hb_badge.start()
         self.recording._subscribe_field("device", self.hb_device_changed)
 
@@ -218,6 +233,12 @@ class DeviceInNode(BaseNode):
 
     def hb_device_changed(self, value: Any, old: Any) -> None:
         self.hb_badge.refresh()
+
+    def hb_health_changed(self, health: DeviceHealth) -> None:
+        # A silent device delivers no blocks, which would report it: say it here.
+        device = getattr(self, "hb_input", None)
+        if device is not None and device.waiting is None:
+            set_status(self, silent_status(health) or status_text(device, self.hb_dropouts.look({})))
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_stop()
@@ -243,7 +264,7 @@ class DeviceInNode(BaseNode):
         self.hb_stop()  # a recording that ended on its own may still hold its device
         self.hb_badge.refresh()
         if not (self.value("callbacks") or {}):
-            set_status(self, "No subscriber")
+            set_status(self, "No subscriber: connect an Audio Event")
             return None
         try:
             channels = parse_channels(str(self.recording.channels))
@@ -279,7 +300,7 @@ class DeviceInNode(BaseNode):
         )
         self.hb_pump.start()
         if device.waiting is None:
-            set_status(self, f"Listening {_recorded(device)} at {device.sample_rate} Hz")
+            set_status(self, status_text(device))
         return "started"
 
     def hb_report(self, device: DeviceInput) -> None:
@@ -287,7 +308,9 @@ class DeviceInNode(BaseNode):
         if now - self.hb_status_at < STATUS_INTERVAL:
             return
         self.hb_status_at = now
-        set_status(self, status_text(device))
+        dropout = self.hb_dropouts.look(input_dropouts(device))
+        self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
+        set_status(self, silent_status(self.hb_badge.health) or status_text(device, dropout))
 
     def hb_on_end(self, device: DeviceInput, error: Exception | None) -> None:
         # The pump's thread, when the recording of ``device`` ends on its own: free the device now.
@@ -310,15 +333,20 @@ class DeviceInNode(BaseNode):
         if pump is not None:
             pump.stop()
             self.hb_pump = None
+        watch, badge = getattr(self, "hb_dropouts", None), getattr(self, "hb_badge", None)
+        if watch is not None and badge is not None:
+            watch.reset()
+            badge.set_hint(None)
 
 
-def status_text(device: DeviceInput) -> str:
-    """Return the status line of a running ``device``: what it really delivers, and what it lost."""
-    return (
-        f"Listening {_recorded(device)} at {device.sample_rate} Hz, blocks {device.block_size}, "
-        f"latency {device.latency * 1000:.1f} ms, lost {device.lost}, overflow {device.overflows}, "
-        f"missed {device.missed_seconds * 1000:.0f} ms"
-    )
+def status_text(device: DeviceInput, dropout: Dropout | None = None) -> str:
+    """Return the status of a recording ``device``: ``Listening · 2 ch · 48 kHz · 5 ms``.
+
+    It starts with ``Dropouts`` instead of ``Listening`` while ``dropout`` is shown.
+    """
+    state = "Listening" if dropout is None else DROPOUTS
+    latency_ms = device.latency * 1000
+    return f"{state} · {_recorded(device)} · {rate_text(device.sample_rate)} · {latency_ms:.0f} ms"
 
 
 def _recorded(device: DeviceInput) -> str:

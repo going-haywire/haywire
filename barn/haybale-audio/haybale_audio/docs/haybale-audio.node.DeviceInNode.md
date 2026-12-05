@@ -33,14 +33,17 @@ Channels picks what to record: a number records that many from the first (`2` is
 and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
 `ch 4–8 of 8`.
 
-The status shows what is recorded: channels, sample rate and block size, and the device's
-input latency.
+The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
+sample rate and the device's input latency. When input is lost, it says `Dropouts` for 10 s
+after the last one, and the badge names the cause and what to change:
 
-Three counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
-more than half a second. `overflow` counts the times the device itself lost input because the
-program was busy too long. `missed` is the input the device never delivered, by its own
-clock: on macOS the device skips the input while the program is busy, and only this counter
-shows it.
+- *the graph can't keep up*: the flow ran behind the device for more than half a second.
+  Make the graph lighter.
+- *Haywire was busy*: the device lost or skipped input while the program was busy. There is
+  no setting for it.
+
+While its device is silent the status says `Reviving the device`, or `Not working` when the
+revive failed. Audio devices shows the counts of each device.
 
 Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
 absorbs the difference.

@@ -19,6 +19,7 @@ from haybale_audio.io.device import (
 )
 from haybale_audio.io.lines import LINE_BLOCK
 from haybale_audio.io.streams import InputCallback
+from haybale_audio.manager.dropouts import BUSY, DropoutWatch, input_dropouts
 from tests.conftest import make_node
 from tests.wait import wait_until
 
@@ -283,7 +284,7 @@ def test_node_without_subscriber_does_not_open_the_device(graph_with_library_sys
     node = _node(graph_with_library_system, monkeypatch, backend)
     assert node.worker(_context("start")) is None
     assert backend.stream is None
-    assert node.ports["status"].get_value() == "No subscriber"
+    assert node.ports["status"].get_value() == "No subscriber: connect an Audio Event"
 
 
 @pytest.mark.integration
@@ -351,17 +352,25 @@ def test_node_closes_the_device_on_shutdown(graph_with_library_system, monkeypat
     assert node.hb_pump is None
 
 
-def test_status_shows_the_real_block_size_latency_and_losses():
+def test_status_shows_what_is_recorded_and_its_latency():
     status_text = importlib.import_module("haybale_audio.nodes.device_in").status_text
     device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
     stream.feed()
-    assert status_text(device) == (
-        "Listening 2 ch at 48000 Hz, blocks 256, latency 5.3 ms, lost 0, overflow 0, missed 0 ms"
-    )
+    assert status_text(device) == "Listening · 2 ch · 48 kHz · 5 ms"
+    assert status_text(device, BUSY) == "Dropouts · 2 ch · 48 kHz · 5 ms"
+    device.close()
+
+
+def test_input_lost_or_skipped_while_busy_is_one_cause():
+    device, stream = _opened(FakeInputBackend())
+    watch = DropoutWatch()
+    stream.feed()
+    assert watch.look(input_dropouts(device)) is None
     stream.feed(overflowed=True)
-    assert "overflow 1" in status_text(device)
+    assert watch.look(input_dropouts(device)) is BUSY
+    watch = DropoutWatch()
     stream.feed(missed=960)
-    assert status_text(device).endswith("overflow 1, missed 20 ms")
+    assert watch.look(input_dropouts(device)) is BUSY, "input the device skipped"
     device.close()
 
 

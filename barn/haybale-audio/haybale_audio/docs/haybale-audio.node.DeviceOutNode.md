@@ -25,22 +25,29 @@ while the graph is open, running or not.
 Playback starts once the prefill is queued and restarts after a stall. A producer clock that
 differs slightly from the device clock is absorbed by adjusting the conversion ratio.
 
-Crackling means the computer was too busy to feed the device in time. The status shows the
-queue in ms and the device's period, the frames it takes at once, as measured, then two counters:
-`stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late` are times
-the sound device ran dry because the program was busy longer than the Device Buffer (raise it in
-Audio devices).
+The status shows what plays: `Playing · 2 ch · 48 kHz · 48 ms`, with the device's channels, its
+sample rate and the latency, the queue and the Device Buffer together. Crackling means the
+device was not fed in time: the status says `Dropouts` for 10 s after the last one, and the
+badge names the cause and what to change:
+
+- *the graph delivers audio late*: the flow did not deliver blocks fast enough. Raise Prefill.
+- *the device ran dry*: the program was busy longer than the Device Buffer. Raise the Device
+  Buffer in Audio devices.
+
+While its device is silent the status says `Reviving the device`, or `Not working` when the
+revive failed. Audio devices shows the counts of each device.
 
 The Device Buffer is the device's, set where the device is added in Audio devices (300 ms for
 System default and a device not added). The device takes a whole period at once, so the queue
 and the Device Buffer must hold one period and about 20 ms of the flow's jitter, or playback
-stalls on every period; the status then ends in `raise Prefill`. On Linux the Device Buffer is
-at least two of PipeWire's periods, which holds it. On macOS the device plays about the Device
-Buffer, in steps: 300 ms plays about 420 ms, 20 ms about 30 ms, and nothing below about 25 ms
-(40 ms on the built-in speakers). Audio devices shows the latency the device plays.
+stalls on every period; the node then says to raise Prefill before it stalls. On Linux the
+Device Buffer is at least two of PipeWire's periods, which holds it. On macOS the device plays
+about the Device Buffer, in steps: 300 ms plays about 420 ms, 20 ms about 30 ms, and nothing
+below about 25 ms (40 ms on the built-in speakers). Audio devices shows the latency the device
+plays.
 
 A device that goes away, or is not plugged in when the graph starts, does not stop the run:
-the status says what it waits for, the blocks are dropped and counted, and playback carries on
+the status says what it waits for, the blocks are dropped, and playback carries on
 once the device is back. On Linux a device plugged in is listed at once, without a refresh.
 
 Inputs:
@@ -70,7 +77,7 @@ Outputs:
 ## Settings
 
 - **Device** (output) · default `'System default'` — Output device to play on: System default, or a device added in Audio devices, with its channels and sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running.
-- **Prefill** (output) · default `8` — Blocks queued before playback starts and kept queued. More blocks ride out longer stalls of the flow, with more delay. With the device's buffer (its Device Buffer in Audio devices) they must hold one device period and about 20 ms more; the status says when they don't.
+- **Prefill** (output) · default `8` — Blocks queued before playback starts and kept queued. More blocks ride out longer stalls of the flow, with more delay. With the device's buffer (its Device Buffer in Audio devices) they must hold one device period and about 20 ms more; the node says when they don't.
 
 ## Reference
 

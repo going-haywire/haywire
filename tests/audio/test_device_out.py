@@ -15,6 +15,7 @@ import pytest
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.fifo import FrameFifo
 from haybale_audio.io.device import DeviceOutput, device_options, own_lines
+from haybale_audio.manager.dropouts import DEVICE_DRY, DropoutWatch
 from haybale_audio.value import AudioBlock
 from tests.conftest import make_node
 from tests.wait import wait_until
@@ -434,8 +435,9 @@ def test_node_says_what_it_waits_for_while_its_device_is_away(graph_with_library
     node.hb_status_at = 0.0
     assert node.worker(write, audio=_block(0.5)) == "next", "the run goes on"
     assert node.ports["status"].get_value() == (
-        "Waiting for the device: Cannot open the default output device: gone. Dropped 1 blocks."
+        "Waiting for the device: Cannot open the default output device: gone."
     )
+    assert node.hb_output.dropped == 1, "counted, not shown"
 
 
 def test_node_write_without_a_block_is_an_error(graph_with_library_system):
@@ -543,20 +545,27 @@ def _measured_period(out: DeviceOutput, period: int) -> bool:
 )
 def test_the_device_period_is_measured_and_a_too_small_prefill_flagged(period, size, prefill, short):
     """The queue (prefill × 256) and the device's buffer must hold a period and 20 ms (960 frames)."""
-    status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
     out = DeviceOutput(None, prefill_blocks=prefill, backend=_PeriodBackend(period=period, size=size))
     assert _measured_period(out, period), "the frames the device takes at once"
     assert out.queue_short is short
-    assert f"period {period}" in status_text(out)
-    assert status_text(out).endswith("— raise Prefill") is short
     out.close()
 
 
-def test_status_before_the_period_is_measured():
+def test_status_shows_what_plays_and_its_latency():
+    """The latency is the queue (one block, 5 ms) and the device's buffer (4800 frames, 100 ms)."""
     status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
     out = _output(FakeBackend())
     out.write(_block(0.1))
-    assert status_text(out).startswith("Playing 2 ch at 48000 Hz, queue 5 ms, period –, stalls 0")
+    assert status_text(out) == "Playing · 2 ch · 48 kHz · 105 ms"
+    assert status_text(out, DEVICE_DRY) == "Dropouts · 2 ch · 48 kHz · 105 ms"
+    out.close()
+
+
+def test_status_while_the_device_is_not_there_says_what_it_waits_for():
+    status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
+    out = _output(FakeBackend())
+    out.waiting = "Headset is not plugged in."
+    assert status_text(out) == "Waiting for the device: Headset is not plugged in."
 
 
 # --- the latency asked of PortAudio (#342) ------------------------------------------------
@@ -604,3 +613,28 @@ def test_the_output_opens_with_the_latency_asked(monkeypatch):
     stream = PortAudioOutputBackend().open("Speakers", 48000, 2, latency=0.1)
     assert opened == [pytest.approx(0.025)]
     assert stream.buffer_frames == 1214, "what the device holds is what PortAudio reports, ring and all"
+
+
+@pytest.mark.integration
+def test_node_says_dropouts_until_it_plays_clean_for_the_hold_time(graph_with_library_system, monkeypatch):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend, threaded=False))
+    late = [0]
+    monkeypatch.setattr(mod, "output_dropouts", lambda out: {DEVICE_DRY: late[0]})
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    clock = [0.0]
+    node.hb_dropouts = DropoutWatch(hold_s=10.0, clock=lambda: clock[0])
+    write = MagicMock()
+    write.control_pin = "write"
+    node.worker(write, audio=_block(0.5))
+    assert node.ports["status"].get_value().startswith("Playing · ")
+    late[0] = 1
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.5))
+    assert node.ports["status"].get_value().startswith("Dropouts · ")
+    clock[0] += 10.0
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.5))
+    assert node.ports["status"].get_value().startswith("Playing · ")
+    node.hb_close()

@@ -409,9 +409,8 @@ def test_device_out_drops_while_its_device_is_away_and_plays_once_it_is_back(
     assert wait_until(lambda: stream.state == "closed")
     node.hb_status_at = 0.0
     assert node.worker(write, audio=_block(0.1)) == "next", "the run goes on"
-    assert node.ports["status"].get_value() == (
-        f"Waiting for the device: {HEADSET} is not plugged in. Dropped 1 blocks."
-    )
+    assert node.ports["status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
+    assert node.hb_output.dropped == 1, "counted, not shown"
 
     system.plug(HEADSET)
     app_state.refresh()

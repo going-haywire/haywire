@@ -2,7 +2,7 @@
 
 Date: 2026-12-05 · Issue: [#349](https://github.com/going-haywire/haywire/issues/349) · Refs: [#342](https://github.com/going-haywire/haywire/issues/342) (real output latency, fixed in #350), [#343](https://github.com/going-haywire/haywire/issues/343) (one device both ways, revive tries again, fixed in #348), [#344](https://github.com/going-haywire/haywire/issues/344) (`missed`, fixed in #347), [#323](https://github.com/going-haywire/haywire/issues/323) (a callback without the GIL) · Evidence: [2026-12-04-audio-soak-results.md](2026-12-04-audio-soak-results.md) · Precedent: [2026-11-28-audio-device-manager.md](2026-11-28-audio-device-manager.md) (device health, badge, fold-out)
 
-| Status | decided (the owner, 2026-12-05): D1 a · D2 b · D3 b · D4 a · D5 c · D6 a · D7 a · D8 a · D9 c, every recommendation. The hint sentences of §4 and the editor texts of D9 are drafts, worded with the owner when built. No code changes. |
+| Status | decided (the owner, 2026-12-05): D1 a · D2 b · D3 b · D4 a · D5 c · D6 a · D7 a · D8 a · D9 c, every recommendation. The hint sentences of §4 and the editor texts of D9 are drafts, worded with the owner when built. Slice 1 built in [#360](https://github.com/going-haywire/haywire/pull/360): the dropout hints as drafted, the device-state hints left as today's health reasons until slice 3. |
 |---|---|
 
 Scope: Device In, Device Out, and the Audio Devices editor texts they feed. Counters stay
