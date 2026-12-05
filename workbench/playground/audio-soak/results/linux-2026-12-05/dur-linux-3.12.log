@@ -1,0 +1,233 @@
+t=30.101  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=40.31  cb_p99=598us max_gap=21.5ms  gil_max=0.5ms  lat=103.69
+t=60.144  rss_mb=351.4  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=42.58  cb_p99=497us max_gap=21.6ms  gil_max=0.5ms  lat=107.73
+t=90.19  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=27.31  cb_p99=212us max_gap=21.5ms  gil_max=0.5ms  lat=91.77
+t=120.241  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.19  cb_p99=362us max_gap=21.5ms  gil_max=0.4ms  lat=100.31
+t=150.293  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=41.35  cb_p99=293us max_gap=21.5ms  gil_max=0.4ms  lat=105.88
+t=180.344  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=31.21  cb_p99=455us max_gap=21.5ms  gil_max=0.4ms  lat=95.75
+t=210.397  rss_mb=351.4  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=34.65  cb_p99=320us max_gap=21.5ms  gil_max=0.6ms  lat=98.83
+t=240.476  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=39.4  cb_p99=570us max_gap=21.6ms  gil_max=0.5ms  lat=103.85
+t=270.553  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=33.62  cb_p99=436us max_gap=21.5ms  gil_max=0.6ms  lat=98.17
+t=300.615  rss_mb=351.4  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=55.5  cb_p99=510us max_gap=21.5ms  gil_max=0.7ms  lat=98.42
+t=330.696  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=37.85  cb_p99=247us max_gap=21.6ms  gil_max=0.6ms  lat=102.25
+t=360.775  rss_mb=351.4  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=56.19  cb_p99=392us max_gap=21.5ms  gil_max=0.7ms  lat=99.38
+t=390.857  rss_mb=351.4  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=34.31  cb_p99=280us max_gap=21.5ms  gil_max=0.5ms  lat=98.62
+t=420.935  rss_mb=351.5  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.88  cb_p99=499us max_gap=21.5ms  gil_max=0.6ms  lat=101.21
+t=451.015  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=46.46  cb_p99=279us max_gap=21.5ms  gil_max=0.7ms  lat=100.29
+t=481.096  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=34.48  cb_p99=552us max_gap=21.5ms  gil_max=0.5ms  lat=98.85
+t=511.176  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.08  cb_p99=290us max_gap=21.5ms  gil_max=0.7ms  lat=100.4
+t=541.256  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.08  cb_p99=425us max_gap=21.6ms  gil_max=0.6ms  lat=100.54
+t=571.336  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=34.77  cb_p99=385us max_gap=21.5ms  gil_max=1.2ms  lat=99.17
+t=601.417  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.44  cb_p99=291us max_gap=21.5ms  gil_max=0.7ms  lat=99.79
+t=631.496  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.38  cb_p99=427us max_gap=21.5ms  gil_max=0.6ms  lat=100.77
+t=661.577  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.25  cb_p99=235us max_gap=21.4ms  gil_max=0.6ms  lat=99.67
+t=691.657  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.23  cb_p99=320us max_gap=21.5ms  gil_max=1.0ms  lat=99.58
+t=721.741  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.02  cb_p99=251us max_gap=21.5ms  gil_max=0.6ms  lat=100.4
+t=751.824  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.71  cb_p99=456us max_gap=21.5ms  gil_max=0.6ms  lat=100.12
+t=781.911  rss_mb=351.5  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.23  cb_p99=437us max_gap=21.5ms  gil_max=0.6ms  lat=99.6
+t=812.004  rss_mb=351.6  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=387us max_gap=21.5ms  gil_max=0.6ms  lat=100.12
+t=842.097  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.65  cb_p99=1156us max_gap=21.9ms  gil_max=0.7ms  lat=100.06
+t=872.192  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.46  cb_p99=451us max_gap=21.5ms  gil_max=0.7ms  lat=99.83
+t=902.289  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.69  cb_p99=436us max_gap=21.5ms  gil_max=1.4ms  lat=100.08
+t=932.387  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.73  cb_p99=388us max_gap=21.5ms  gil_max=0.7ms  lat=100.12
+t=962.488  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.4  cb_p99=651us max_gap=21.5ms  gil_max=1.3ms  lat=99.79
+t=992.59  rss_mb=351.6  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.69  cb_p99=466us max_gap=21.6ms  gil_max=0.8ms  lat=100.06
+t=1022.696  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=436us max_gap=21.5ms  gil_max=0.6ms  lat=100.17
+t=1052.803  rss_mb=351.6  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.33  cb_p99=349us max_gap=21.5ms  gil_max=0.6ms  lat=99.73
+t=1082.912  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=346us max_gap=21.5ms  gil_max=0.5ms  lat=100.12
+t=1113.023  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.46  cb_p99=216us max_gap=21.5ms  gil_max=0.6ms  lat=99.88
+t=1143.137  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.5  cb_p99=324us max_gap=21.5ms  gil_max=0.7ms  lat=99.88
+t=1173.251  rss_mb=351.6  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.88  cb_p99=385us max_gap=21.5ms  gil_max=0.7ms  lat=100.25
+t=1203.367  rss_mb=351.6  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.56  cb_p99=324us max_gap=21.5ms  gil_max=0.7ms  lat=100.0
+t=1233.486  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=34.96  cb_p99=335us max_gap=21.5ms  gil_max=0.6ms  lat=99.35
+t=1263.607  rss_mb=351.7  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.85  cb_p99=480us max_gap=21.5ms  gil_max=0.7ms  lat=100.23
+t=1293.732  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.94  cb_p99=298us max_gap=21.5ms  gil_max=0.9ms  lat=100.35
+t=1323.859  rss_mb=351.7  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.12  cb_p99=560us max_gap=21.5ms  gil_max=0.7ms  lat=99.54
+t=1353.987  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.6  cb_p99=443us max_gap=21.6ms  gil_max=0.7ms  lat=99.98
+t=1384.118  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.81  cb_p99=430us max_gap=21.5ms  gil_max=0.7ms  lat=100.23
+t=1414.249  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.48  cb_p99=437us max_gap=21.5ms  gil_max=0.7ms  lat=99.9
+t=1444.387  rss_mb=351.7  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.46  cb_p99=406us max_gap=21.5ms  gil_max=0.7ms  lat=99.85
+t=1474.526  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.48  cb_p99=1005us max_gap=21.8ms  gil_max=1.3ms  lat=99.9
+t=1504.666  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.62  cb_p99=383us max_gap=21.7ms  gil_max=0.7ms  lat=100.02
+t=1534.809  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.58  cb_p99=491us max_gap=21.5ms  gil_max=0.7ms  lat=99.96
+t=1564.952  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.6  cb_p99=486us max_gap=21.6ms  gil_max=0.7ms  lat=100.0
+t=1595.094  rss_mb=351.7  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.29  cb_p99=395us max_gap=21.6ms  gil_max=0.9ms  lat=99.69
+t=1625.24  rss_mb=351.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.65  cb_p99=328us max_gap=21.5ms  gil_max=0.6ms  lat=100.02
+t=1655.386  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=57.0  cb_p99=479us max_gap=21.6ms  gil_max=1.2ms  lat=100.08
+t=1685.536  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.42  cb_p99=623us max_gap=21.4ms  gil_max=0.7ms  lat=99.83
+t=1715.689  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.56  cb_p99=400us max_gap=21.5ms  gil_max=0.7ms  lat=99.94
+t=1745.842  rss_mb=351.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.83  cb_p99=716us max_gap=21.8ms  gil_max=2.3ms  lat=100.23
+t=1775.996  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.54  cb_p99=588us max_gap=21.5ms  gil_max=0.6ms  lat=99.98
+t=1806.154  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.17  cb_p99=435us max_gap=21.5ms  gil_max=0.7ms  lat=99.52
+t=1836.312  rss_mb=351.8  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.94  cb_p99=302us max_gap=21.5ms  gil_max=1.5ms  lat=100.31
+t=1866.479  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.85  cb_p99=300us max_gap=21.5ms  gil_max=0.7ms  lat=100.27
+t=1896.639  rss_mb=351.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.12  cb_p99=238us max_gap=21.5ms  gil_max=0.7ms  lat=99.54
+t=1926.807  rss_mb=351.8  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.58  cb_p99=379us max_gap=21.5ms  gil_max=0.7ms  lat=99.96
+t=1956.978  rss_mb=351.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=46.62  cb_p99=291us max_gap=21.9ms  gil_max=1.1ms  lat=100.38
+t=1987.15  rss_mb=351.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.19  cb_p99=569us max_gap=21.5ms  gil_max=0.9ms  lat=99.6
+t=2017.32  rss_mb=351.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=356us max_gap=21.5ms  gil_max=0.9ms  lat=100.1
+t=2047.498  rss_mb=351.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=36.06  cb_p99=274us max_gap=21.5ms  gil_max=1.1ms  lat=100.5
+t=2077.676  rss_mb=351.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.19  cb_p99=305us max_gap=21.5ms  gil_max=0.7ms  lat=99.6
+t=2107.852  rss_mb=351.9  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.67  cb_p99=364us max_gap=21.5ms  gil_max=0.9ms  lat=100.04
+t=2138.034  rss_mb=351.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.85  cb_p99=844us max_gap=22.5ms  gil_max=1.8ms  lat=100.25
+t=2168.222  rss_mb=351.9  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.54  cb_p99=1220us max_gap=21.8ms  gil_max=0.6ms  lat=99.96
+t=2198.418  rss_mb=351.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.44  cb_p99=246us max_gap=21.5ms  gil_max=0.7ms  lat=99.81
+t=2228.608  rss_mb=351.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.56  cb_p99=539us max_gap=21.5ms  gil_max=0.8ms  lat=99.96
+t=2258.797  rss_mb=351.9  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.4  cb_p99=386us max_gap=21.5ms  gil_max=1.0ms  lat=99.79
+t=2288.989  rss_mb=352.0  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.48  cb_p99=290us max_gap=21.5ms  gil_max=0.8ms  lat=99.85
+t=2319.184  rss_mb=352.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.94  cb_p99=463us max_gap=21.5ms  gil_max=0.7ms  lat=100.33
+t=2349.381  rss_mb=352.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=46.19  cb_p99=552us max_gap=22.0ms  gil_max=0.7ms  lat=99.94
+t=2379.577  rss_mb=352.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.5  cb_p99=385us max_gap=21.5ms  gil_max=0.7ms  lat=99.88
+t=2409.776  rss_mb=352.8  cpu_pct=5.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.65  cb_p99=247us max_gap=21.7ms  gil_max=0.9ms  lat=100.04
+t=2439.981  rss_mb=352.8  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.62  cb_p99=449us max_gap=21.5ms  gil_max=0.9ms  lat=100.0
+t=2470.189  rss_mb=352.8  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.88  cb_p99=355us max_gap=21.5ms  gil_max=0.7ms  lat=100.27
+t=2500.407  rss_mb=352.9  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.56  cb_p99=498us max_gap=21.5ms  gil_max=0.9ms  lat=99.98
+t=2530.614  rss_mb=352.9  cpu_pct=5.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.48  cb_p99=850us max_gap=21.5ms  gil_max=2.0ms  lat=99.85
+t=2560.826  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.96  cb_p99=247us max_gap=21.5ms  gil_max=0.9ms  lat=100.33
+t=2591.035  rss_mb=352.9  cpu_pct=7.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.71  cb_p99=278us max_gap=21.5ms  gil_max=0.6ms  lat=100.12
+t=2621.247  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.19  cb_p99=423us max_gap=21.5ms  gil_max=1.1ms  lat=99.58
+t=2651.46  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=51.73  cb_p99=386us max_gap=21.4ms  gil_max=1.2ms  lat=100.08
+t=2681.678  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.77  cb_p99=389us max_gap=21.5ms  gil_max=0.7ms  lat=100.21
+t=2711.898  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=19.27  cb_p99=426us max_gap=21.5ms  gil_max=1.6ms  lat=99.67
+t=2742.123  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.71  cb_p99=266us max_gap=21.5ms  gil_max=1.2ms  lat=100.06
+t=2772.353  rss_mb=352.9  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.69  cb_p99=373us max_gap=21.5ms  gil_max=0.7ms  lat=100.1
+t=2802.589  rss_mb=352.9  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.5  cb_p99=1152us max_gap=21.9ms  gil_max=1.2ms  lat=99.9
+t=2832.818  rss_mb=352.9  cpu_pct=5.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.54  cb_p99=1045us max_gap=21.5ms  gil_max=1.1ms  lat=99.94
+t=2863.052  rss_mb=352.9  cpu_pct=5.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.56  cb_p99=320us max_gap=21.5ms  gil_max=3.6ms  lat=99.96
+t=2893.289  rss_mb=352.9  cpu_pct=5.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.67  cb_p99=532us max_gap=21.5ms  gil_max=2.1ms  lat=100.06
+t=2923.532  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=948us max_gap=21.5ms  gil_max=3.3ms  lat=100.15
+t=2953.77  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.71  cb_p99=363us max_gap=21.5ms  gil_max=0.7ms  lat=100.1
+t=2984.012  rss_mb=353.0  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.73  cb_p99=235us max_gap=21.5ms  gil_max=3.3ms  lat=100.12
+t=3014.255  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=24.81  cb_p99=522us max_gap=21.5ms  gil_max=0.7ms  lat=99.88
+t=3044.498  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.81  cb_p99=377us max_gap=21.5ms  gil_max=2.2ms  lat=100.19
+t=3074.747  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.56  cb_p99=238us max_gap=21.5ms  gil_max=0.8ms  lat=99.98
+t=3105.013  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.58  cb_p99=2785us max_gap=22.4ms  gil_max=2.8ms  lat=99.98
+t=3135.262  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.58  cb_p99=1944us max_gap=22.1ms  gil_max=1.9ms  lat=99.98
+t=3165.514  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.6  cb_p99=853us max_gap=21.8ms  gil_max=1.2ms  lat=100.0
+t=3195.773  rss_mb=353.0  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.5  cb_p99=316us max_gap=21.5ms  gil_max=1.3ms  lat=99.9
+t=3226.221  rss_mb=353.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=25.1  cb_p99=403us max_gap=21.5ms  gil_max=0.7ms  lat=100.15
+t=3256.481  rss_mb=353.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.92  cb_p99=955us max_gap=22.1ms  gil_max=1.4ms  lat=100.33
+t=3286.749  rss_mb=353.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.46  cb_p99=1543us max_gap=22.0ms  gil_max=1.2ms  lat=99.88
+t=3317.013  rss_mb=353.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.6  cb_p99=313us max_gap=21.6ms  gil_max=0.8ms  lat=99.98
+t=3347.276  rss_mb=353.2  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=413us max_gap=22.5ms  gil_max=1.1ms  lat=100.15
+t=3377.54  rss_mb=353.2  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=40.96  cb_p99=425us max_gap=21.5ms  gil_max=0.7ms  lat=100.02
+t=3407.809  rss_mb=354.1  cpu_pct=5.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.67  cb_p99=397us max_gap=21.5ms  gil_max=0.7ms  lat=100.06
+t=3438.082  rss_mb=354.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.81  cb_p99=226us max_gap=21.6ms  gil_max=1.8ms  lat=100.19
+t=3468.362  rss_mb=354.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.71  cb_p99=1196us max_gap=21.8ms  gil_max=2.2ms  lat=100.1
+t=3498.64  rss_mb=354.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.31  cb_p99=566us max_gap=21.4ms  gil_max=1.2ms  lat=99.71
+t=3528.923  rss_mb=354.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.98  cb_p99=432us max_gap=22.9ms  gil_max=1.6ms  lat=100.33
+t=3559.203  rss_mb=354.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=35.75  cb_p99=1438us max_gap=22.8ms  gil_max=1.4ms  lat=100.17
+t=3589.483  rss_mb=354.1  cpu_pct=6.9  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=24.33  cb_p99=493us max_gap=21.5ms  gil_max=0.6ms  lat=99.38
+WARNING:haywire.core.execution.flow_queue:
+--------------------------------------------------------
+Total Runs            : 1 iterations for flow_BeginPlayEventNode_01e12ceb
+Total Executed Nodes  : 2
+Executed Nodes per run: 2 avg
+Executed Nodes range  : 2-2
+Min time per run      : 13.86 ms (iteration 1)
+Max time per run      : 13.86 ms (iteration 1)
+Avg time per run      : 13.86 ms
+Avg time per node     : 6.93 ms
+--------------------------------------------------------
+
+WARNING:haywire.core.execution.flow_queue:
+--------------------------------------------------------
+Total Runs            : 675068 iterations for flow_AudioEventNode_9e4955a2
+Total Executed Nodes  : 1350136
+Executed Nodes per run: 2 avg
+Executed Nodes range  : 2-2
+Min time per run      : 46.28 μs (iteration 17524)
+Max time per run      : 15.59 ms (iteration 1)
+Avg time per run      : 64.51 μs
+Avg time per node     : 32.25 μs
+--------------------------------------------------------
+
+{
+ "name": "dur-linux-3.12",
+ "knobs": {
+  "line_block": 256,
+  "chunk": 256,
+  "buffer_s": 0.02
+ },
+ "env": {
+  "python": "3.12.12",
+  "platform": "Linux-7.2.15-1-omarchy-x86_64-with-glibc2.44",
+  "machine": "x86_64",
+  "portaudio": "PortAudio V19.7.0-devel, revision unknown",
+  "commit": "80be3cb29",
+  "switch_interval_s": 0.005,
+  "pipewire": [
+   "Linked with libpipewire 1.6.9"
+  ]
+ },
+ "seconds": 3600.6,
+ "stop_s": 0.146,
+ "final": {
+  "in_block": 256,
+  "in_latency_ms": 21.33,
+  "in_lost": 0,
+  "in_overflows": 0,
+  "in_missed": 0,
+  "out_queue_ms": 35.31,
+  "out_depth": 1695,
+  "out_period": 1024,
+  "out_device_frames": 2048,
+  "out_target": 2048,
+  "drift_integral": -30.865,
+  "out_stalls": 0,
+  "out_late": 0,
+  "out_dropped": 0,
+  "out_overrun_frames": 0
+ },
+ "after_warmup": {
+  "in_lost": 0,
+  "in_overflows": 0,
+  "in_missed": 0,
+  "out_stalls": 0,
+  "out_late": 0,
+  "out_dropped": 0
+ },
+ "callback": {
+  "paths": [
+   "jack"
+  ],
+  "calls": 168767,
+  "frames_per_s": 48000.3,
+  "line_frames_per_s": 48000.3,
+  "line_rate": 48000,
+  "lines": 1,
+  "since_first_s": 3600.3,
+  "frames_per_call": [
+   1024
+  ],
+  "cb_dur_us": {
+   "n": 168767,
+   "p50": 130.31667784522992,
+   "p99": 506.99070827470445,
+   "max": 6512.216757982969
+  },
+  "cb_gap_ms": {
+   "n": 168766,
+   "p50": 21.13489039836648,
+   "p99": 21.627185237270204,
+   "max": 28.381274547427893
+  }
+ },
+ "gil_wait_max_ms": 61.59,
+ "in_peak": null,
+ "loopback": {
+  "latency_ms": {
+   "n": 3601,
+   "p50": 100.0,
+   "p99": 106.52083333333333,
+   "max": 111.04166666666666,
+   "min": 85.75
+  },
+  "clicks_sent": 3601,
+  "clicks_back": 3601,
+  "loop_overflows": 0,
+  "loop_underflows": 0,
+  "peak_ref": 0.483641117811203,
+  "peak_cap": 0.484147310256958,
+  "error": null
+ }
+}

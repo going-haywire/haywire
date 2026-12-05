@@ -1,0 +1,33 @@
+date: 2026-12-05T21:09:03+01:00
+uname: Linux maymarchy 7.2.15-1-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 02 Nov 2026 10:32:17 +0000 x86_64 GNU/Linux
+commit: 80be3cb29cec98f32c5e45e03b61c3f1ebf8fc26
+pipewire: Linked with libpipewire 1.6.9
+pactl info:
+  Server String: /run/user/1000/pulse/native
+  Library Protocol Version: 35
+  Server Protocol Version: 35
+  Is Local: yes
+  Client Index: 39317
+  Tile Size: 65472
+  User Name: maybites
+  Host Name: maymarchy
+  Server Name: PulseAudio (on PipeWire 1.6.9)
+  Server Version: 15.0.0
+  Default Sample Specification: float32le 2ch 48000Hz
+  Default Channel Map: front-left,front-right
+  Default Sink: alsa_output.usb-HP__Inc_HyperX_Virtual_Surround_Sound_00000000-00.analog-stereo
+  Default Source: alsa_input.usb-HP__Inc_HyperX_Virtual_Surround_Sound_00000000-00.analog-stereo
+  Cookie: a56e:db89
+settings metadata (read only):
+  Found "settings" metadata 31
+  update: id:0 key:'log.level' value:'2' type:''
+  update: id:0 key:'clock.rate' value:'48000' type:''
+  update: id:0 key:'clock.allowed-rates' value:'[ 48000 ]' type:''
+  update: id:0 key:'clock.quantum' value:'1024' type:''
+  update: id:0 key:'clock.min-quantum' value:'32' type:''
+  update: id:0 key:'clock.max-quantum' value:'2048' type:''
+  update: id:0 key:'clock.force-quantum' value:'0' type:''
+  update: id:0 key:'clock.force-rate' value:'0' type:''
+cpu:  Intel(R) Core(TM) i7-7700K CPU @ 4.20GHz, 8 cores
+memory: MemTotal:       32789936 kB
+run through: directly
