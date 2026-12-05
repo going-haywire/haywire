@@ -811,6 +811,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
+  
 
             </a>
             
@@ -854,6 +861,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -1112,7 +1126,7 @@
     
   
   
-    <span class="md-status md-status--stable"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2146,6 +2160,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
             </a>
@@ -3849,6 +3870,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
 
       </a>
     </li>
@@ -3948,6 +3976,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -4899,7 +4934,7 @@
     
   
   
-    <span class="md-status md-status--accepted"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5074,7 +5109,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5627,6 +5662,7 @@ you answer each Check there and submit, and the agent reads the Findings back.</
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>uv<span class="w"> </span>run<span class="w"> </span>mypy<span class="w">                                </span><span class="c1"># types: the paths in [tool.mypy] files (tests/ too), as CI checks them</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>uv<span class="w"> </span>run<span class="w"> </span>mypy<span class="w"> </span>&lt;path&gt;<span class="w">                         </span><span class="c1"># one package, while iterating</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>&lt;tests<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>changed<span class="w"> </span>area&gt;<span class="w"> </span>-q
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">               </span><span class="c1"># docs: after a change under docs/ or to an embedded file</span>
 </span></code></pre></div>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/path/to/file.py<span class="w"> </span>-q<span class="w">                </span><span class="c1"># one file: the default while iterating</span>
@@ -5647,7 +5683,7 @@ run it locally (it rewrites <code>uv.lock</code> and <code>.venv</code>, so the 
 <h2 id="build-packages-and-docs">Build packages and docs<a class="headerlink" href="#build-packages-and-docs" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>uv<span class="w"> </span>build<span class="w"> </span>--package<span class="w"> </span>haywire-core<span class="w">          </span><span class="c1"># build one package</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>serve<span class="w">                      </span><span class="c1"># preview this site at http://127.0.0.1:8000</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">             </span><span class="c1"># what the docs deploy checks</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">             </span><span class="c1"># what CI and the docs deploy check</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>docs<span class="w"> </span>barn/haybale-mylib<span class="w">   </span><span class="c1"># one library&#39;s generated docs (README/OVERVIEW/QUICKREF/docs/*.md)</span>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>docs<span class="w"> </span>--all<span class="w">                </span><span class="c1"># every in-repo library, one load</span>
 </span></code></pre></div>

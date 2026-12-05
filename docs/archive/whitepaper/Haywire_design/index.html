@@ -807,6 +807,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
+  
 
             </a>
             
@@ -850,6 +857,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -1108,7 +1122,7 @@
     
   
   
-    <span class="md-status md-status--stable"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2136,6 +2150,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
             </a>
@@ -3691,6 +3712,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
 
       </a>
     </li>
@@ -3790,6 +3818,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -4741,7 +4776,7 @@
     
   
   
-    <span class="md-status md-status--accepted"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4916,7 +4951,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5407,9 +5442,9 @@
 <h1 id="haywire-node-system-specification-v100">Haywire Node System - Specification v1.0.0<a class="headerlink" href="#haywire-node-system-specification-v100" title="Permanent link">&para;</a></h1>
 <h2 id="table-of-contents">Table of Contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="#haywire-node-system---specification-v100">Haywire Node System - Specification v1.0.0</a></li>
+<li><a href="#haywire-node-system-specification-v100">Haywire Node System - Specification v1.0.0</a></li>
 <li><a href="#table-of-contents">Table of Contents</a></li>
-<li><a href="#credits--license">Credits \&amp; License</a></li>
+<li><a href="#credits-license">Credits \&amp; License</a></li>
 <li><a href="#overview">Overview</a><ul>
 <li><a href="#key-differentiators">Key Differentiators</a></li>
 <li><a href="#related-projects">Related Projects</a></li>
@@ -5426,8 +5461,8 @@
 <li><a href="#connection-types">Connection Types</a><ul>
 <li><a href="#on-connections-edges-hooks-and-pipes">On Connections, Edges, Hooks and Pipes</a></li>
 <li><a href="#edges">Edges</a></li>
-<li><a href="#control-edges---hooks">Control-edges -&gt; Hooks</a></li>
-<li><a href="#data-edges---pipes">Data-edges -&gt; Pipes</a></li>
+<li><a href="#control-edges-hooks">Control-edges -&gt; Hooks</a></li>
+<li><a href="#data-edges-pipes">Data-edges -&gt; Pipes</a></li>
 <li><a href="#cycles">Cycles</a></li>
 </ul>
 </li>
@@ -5445,7 +5480,7 @@
 </ul>
 </li>
 <li><a href="#node-components">Node Components</a><ul>
-<li><a href="#ports-inlets--outlets--pins">Ports: Inlets \&amp; Outlets \&amp; Pins</a></li>
+<li><a href="#ports-inlets-outlets-pins">Ports: Inlets \&amp; Outlets \&amp; Pins</a></li>
 <li><a href="#pins">Pins</a></li>
 <li><a href="#explanation-to-connection-types">Explanation to connection-types</a></li>
 <li><a href="#control-inlets">Control Inlets</a></li>
@@ -5466,7 +5501,7 @@
 <li><a href="#lazy-evaluation">Lazy Evaluation</a></li>
 <li><a href="#callback-system">Callback System</a></li>
 <li><a href="#flow">Flow</a></li>
-<li><a href="#overview-1">Overview</a></li>
+<li><a href="#overview_1">Overview</a></li>
 <li><a href="#from-graph-to-flow">From Graph to Flow</a></li>
 <li><a href="#the-dual-flow-model">The Dual-Flow Model</a><ul>
 <li><a href="#control-flow">Control Flow</a></li>
@@ -5477,7 +5512,7 @@
 <li><a href="#finding-and-loading-available-node-libraries">Finding and Loading available Node Libraries</a></li>
 <li><a href="#loading-graphs-from-json-and-instantiating-required-nodes">Loading Graphs from JSON and instantiating required Nodes</a></li>
 <li><a href="#assembly">Assembly</a></li>
-<li><a href="#overview-2">Overview</a></li>
+<li><a href="#overview_2">Overview</a></li>
 <li><a href="#assembly-steps">Assembly Steps</a><ul>
 <li><a href="#graph-validation">Graph Validation</a></li>
 <li><a href="#graph-cleaning">Graph Cleaning</a></li>
@@ -5525,7 +5560,7 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <p>Haywire is a Blueprint-inspired visual programming system that combines <strong>execution flow</strong> with <strong>data flow</strong> to enable imperative-style programming within a visual graph interface. Unlike pure dataflow systems, Haywire uses explicit control connections to define execution order while maintaining data connections for value passing.</p>
 <h3 id="key-differentiators">Key Differentiators<a class="headerlink" href="#key-differentiators" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Dual-flow architecture</strong>: <a href="#pin-system">Control pins</a> define execution order, <a href="#pin-system">data pins</a> pass values</li>
+<li><strong>Dual-flow architecture</strong>: <a href="#pins">Control pins</a> define execution order, <a href="#pins">data pins</a> pass values</li>
 <li><strong>State machine execution</strong>: Complex control flows with pause/resume capabilities managed by the <a href="#the-virtual-machine">Haywire Virtual Machine</a></li>
 <li><strong>Event-driven model</strong>: Multiple independent execution chains triggered by <a href="#node-types">Event nodes</a></li>
 <li><strong>Just-in-time assembly</strong>: Dynamic <a href="#just-in-time-assembly">flow compilation</a> for performance</li>
@@ -5539,29 +5574,29 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <p><strong>Execution Flow vs Data Flow</strong></p>
 <p>Unlike pure dataflow systems (<a href="https://github.com/comfyanonymous/ComfyUI">ComfyUI</a>, <a href="https://github.com/langflow-ai/langflow">Langflow</a>, <a href="https://github.com/chaiNNer-org/chaiNNer">ChaiNNer</a>, <a href="https://github.com/leon-thomm/Ryven">Ryven</a>, etc.) that primarily pass data between nodes, Haywire uses an execution flow model in combination with a data flow model:</p>
 <ul>
-<li>Connections between <a href="#pin-system">Control-pins</a> specify the order of operations</li>
-<li>Connections between <a href="#pin-system">Data-pins</a> pass values between nodes</li>
+<li>Connections between <a href="#pins">Control-pins</a> specify the order of operations</li>
+<li>Connections between <a href="#pins">Data-pins</a> pass values between nodes</li>
 <li>This dual-pin system allows for imperative-style programming within a visual graph</li>
 <li>Nodes with Control-pins are called <a href="#node-types">Control-nodes</a>, those without are <a href="#node-types">Data-nodes</a></li>
-<li>The graph that is described by the connections between Control-pins is called <a href="#control-flow-vs-data-flow">Control-graph</a> and assembled into the Control-flow</li>
-<li>The graph that is described by the connections between Data-pins is called <a href="#control-flow-vs-data-flow">Data-graph</a> and assembled into a Data-flow</li>
+<li>The graph that is described by the connections between Control-pins is called <a href="#the-dual-flow-model">Control-graph</a> and assembled into the Control-flow</li>
+<li>The graph that is described by the connections between Data-pins is called <a href="#the-dual-flow-model">Data-graph</a> and assembled into a Data-flow</li>
 </ul>
 <p>This combination of explicit Control-flow, Data-flow, <a href="#execution-context-management">state management</a>, and <a href="#just-in-time-assembly">just in time Assembly</a> strategies allows Haywires to support more complex execution patterns than simple dataflow systems while maintaining visual clarity.</p>
 <hr />
 <h1 id="graph-structure">Graph Structure<a class="headerlink" href="#graph-structure" title="Permanent link">&para;</a></h1>
 <h2 id="the-graph-as-container">The Graph as Container<a class="headerlink" href="#the-graph-as-container" title="Permanent link">&para;</a></h2>
 <h3 id="the-graph">The Graph<a class="headerlink" href="#the-graph" title="Permanent link">&para;</a></h3>
-<p>The Haywire Graph is a data structure that describes the flow of data and control between nodes. As such, it is a collection of <a href="#variables">Variables</a>, <a href="#connection-types">Connections</a> and instantiations of <a href="#node-architecture">Nodes</a> and <a href="#graph-as-node-pattern">Graph-nodes</a>. All are described further down in their respective sections.</p>
+<p>The Haywire Graph is a data structure that describes the flow of data and control between nodes. As such, it is a collection of <a href="#variables">Variables</a>, <a href="#connection-types">Connections</a> and instantiations of <a href="#node-architecture">Nodes</a> and <a href="#the-graph-node">Graph-nodes</a>. All are described further down in their respective sections.</p>
 <ul>
-<li>A Graph can contain multiple disconnected node-trees that are assembled into individual <a href="#flow-execution-model">Flows</a>.</li>
-<li>A Graph cannot be executed directly. Only <a href="#flow-execution-model">Flows</a> can be executed.</li>
+<li>A Graph can contain multiple disconnected node-trees that are assembled into individual <a href="#flow-execution">Flows</a>.</li>
+<li>A Graph cannot be executed directly. Only <a href="#flow-execution">Flows</a> can be executed.</li>
 </ul>
 <h3 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">&para;</a></h3>
 <p>Only <a href="#graph-structure">Graphs</a> have <a href="#variables">Variables</a>. <a href="#variables">Variables</a> are used to enhance functionality of the <a href="#graph-structure">Graph</a> and allow statefulness during execution runs between nodes (and subsequent execution runs).</p>
 <ul>
 <li><a href="#variables">Variables</a> can be of specified datatypes.</li>
 <li><a href="#variables">Variables</a> have a default value that can be set on creation or by the user via the user interface.</li>
-<li>They are read/write accessible by the internal <a href="#worker-function-execution">Worker-function</a> of <a href="#node-types">Control-nodes</a></li>
+<li>They are read/write accessible by the internal <a href="#worker-function">Worker-function</a> of <a href="#node-types">Control-nodes</a></li>
 <li>When a <a href="#graph-structure">Graph</a> is stored to file, the default value is stored.</li>
 </ul>
 <p>The reason nodes have no <a href="#variables">Variables</a> is because they are not meant to be stateful. Nodes are meant to be stateless and their output should only depend on their input. There are exception though, like the <a href="#node-types">Loopback-nodes</a> that need to be stateful to function properly.</p>
@@ -5589,37 +5624,37 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <li><strong>Module</strong> is a graph that can be used in multiple instances within any Graph.</li>
 </ul>
 <p><strong>Subgraphs</strong> and <strong>Abstractions</strong> are stored with their parent graphs. <strong>Modules</strong> are stored on the local file system and are treated like custom nodes.</p>
-<p>As with nodes, a Graph-node can be of the type control or data, depending if it contains a <a href="#pin-system">Control-pin</a>.</p>
+<p>As with nodes, a Graph-node can be of the type control or data, depending if it contains a <a href="#pins">Control-pin</a>.</p>
 <p><strong>Requirements:</strong></p>
 <ul>
 <li>A Graph-node <strong>must</strong> contain one <a href="#node-types">Source-node</a> and one <a href="#node-types">Sink-node</a> and <strong>cannot</strong> have any other <a href="#node-types">Event-</a> or <a href="#node-types">Output-nodes</a>.</li>
 </ul>
 <h2 id="connection-types">Connection Types<a class="headerlink" href="#connection-types" title="Permanent link">&para;</a></h2>
 <h3 id="on-connections-edges-hooks-and-pipes">On Connections, Edges, Hooks and Pipes<a class="headerlink" href="#on-connections-edges-hooks-and-pipes" title="Permanent link">&para;</a></h3>
-<p>To distinguish clearly between the visual representation of a Graph and the functional representation of a Flow, Haywire makes a clear distinction between the two on the level of connections, too. And in order to keep terms clear, when "connection(s)" is used in this text it is meant in a colloquial manner, while <a href="#edges">Edges</a>, <a href="#control-edges---hooks">Hooks</a>, and <a href="#data-edges---pipes">Pipes</a> are used to describe the effective data representation of the connections. So pay attention to the context in which "connections" are used:</p>
+<p>To distinguish clearly between the visual representation of a Graph and the functional representation of a Flow, Haywire makes a clear distinction between the two on the level of connections, too. And in order to keep terms clear, when "connection(s)" is used in this text it is meant in a colloquial manner, while <a href="#edges">Edges</a>, <a href="#control-edges-hooks">Hooks</a>, and <a href="#data-edges-pipes">Pipes</a> are used to describe the effective data representation of the connections. So pay attention to the context in which "connections" are used:</p>
 <ul>
 <li>
 <p>On the Graph level, the connections between the Control- and Data-nodes describe also <a href="#edges">Edges</a>.</p>
 </li>
 <li>
-<p>On the Control-Flow level, the connections between the Control-nodes describe also <a href="#control-edges---hooks">Hooks</a>.</p>
+<p>On the Control-Flow level, the connections between the Control-nodes describe also <a href="#control-edges-hooks">Hooks</a>.</p>
 </li>
 <li>
-<p>On the Data-Flow level, the connections between the Data-nodes describe also <a href="#data-edges---pipes">Pipes</a>.</p>
+<p>On the Data-Flow level, the connections between the Data-nodes describe also <a href="#data-edges-pipes">Pipes</a>.</p>
 </li>
 </ul>
-<p><a href="#control-edges---hooks">Hooks</a> and <a href="#data-edges---pipes">Pipes</a> come only into existence during the <a href="#assembly-process">Assembly step</a> and are only used in the orchestration of Control- and Data-Flows.</p>
-<p>To summarize, for each <a href="#edges">Edge</a> there is either a corresponding <a href="#control-edges---hooks">Hook</a> or <a href="#data-edges---pipes">Pipe</a> and all of them can be called "connections".</p>
+<p><a href="#control-edges-hooks">Hooks</a> and <a href="#data-edges-pipes">Pipes</a> come only into existence during the <a href="#assembly">Assembly step</a> and are only used in the orchestration of Control- and Data-Flows.</p>
+<p>To summarize, for each <a href="#edges">Edge</a> there is either a corresponding <a href="#control-edges-hooks">Hook</a> or <a href="#data-edges-pipes">Pipe</a> and all of them can be called "connections".</p>
 <h3 id="edges">Edges<a class="headerlink" href="#edges" title="Permanent link">&para;</a></h3>
 <p><a href="#edges">Edges</a> define the connections between nodes in a Graph.</p>
 <p>There are three types of edges:</p>
 <ul>
 <li><strong>Control-edges</strong> are used to control the flow of execution between nodes.</li>
 <li><strong>Data-edges</strong> are used to transfer data between nodes.</li>
-<li><strong>Callback-edges</strong> are used to trigger an <a href="#node-types">Event-node</a> from another <a href="#flow-execution-model">Flow</a>. Contrary to Control- and Data-edges, Callback-edges are only used during the <a href="#assembly-process">Assembly step</a> to connect <a href="#flow-execution-model">Flows</a> through events.</li>
+<li><strong>Callback-edges</strong> are used to trigger an <a href="#node-types">Event-node</a> from another <a href="#flow-execution">Flow</a>. Contrary to Control- and Data-edges, Callback-edges are only used during the <a href="#assembly">Assembly step</a> to connect <a href="#flow-execution">Flows</a> through events.</li>
 </ul>
 <p>An <a href="#edges">Edge</a> is a simple data structure (see <a href="#complete-edge-data-structure">complete structure in Appendix</a>) that contains the output-node's node-id, outlet-pin-id, outlet-pin-data-type and input-node's node-id, inlet-pin-id, inlet-pin-data-type.</p>
-<p>Usually, only pins of the same type can be connected. But Haywire allows for connection between <a href="#pin-system">Data-pins</a> of different types if there are compatible adapters available. For <a href="#pin-system">Control-pins</a>, there are no data-types and such restrictions are not necessary.</p>
+<p>Usually, only pins of the same type can be connected. But Haywire allows for connection between <a href="#pins">Data-pins</a> of different types if there are compatible adapters available. For <a href="#pins">Control-pins</a>, there are no data-types and such restrictions are not necessary.</p>
 <p>Edges are consirdered 'linked' when they are connected between two nodes and both the inlet and the outlet ports have accepted the connection.</p>
 <p><strong>Current Implementation: EdgeWrapper Lifecycle</strong></p>
 <p>Edges are managed through <code>EdgeWrapper</code> which handles their complete lifecycle:</p>
@@ -5640,9 +5675,9 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <h3 id="control-edges-hooks">Control-edges -&gt; Hooks<a class="headerlink" href="#control-edges-hooks" title="Permanent link">&para;</a></h3>
 <p>TBD</p>
 <h3 id="data-edges-pipes">Data-edges -&gt; Pipes<a class="headerlink" href="#data-edges-pipes" title="Permanent link">&para;</a></h3>
-<p>After the <a href="#assembly-process">Assembly Process</a>, each <a href="#pin-system">Data-pin-outlet</a> that has one/many connections will hold the same number of <a href="#data-edges---pipes">Pipes</a>. Each <a href="#data-edges---pipes">Pipe</a> holds within it self the reference to the connected <a href="#pin-system">Data-pin-inlet's</a> value. If the outlet-pin-data-type is different from the inlet-pin-data-type, the <a href="#data-edges---pipes">Pipe</a> also contains an adapter that will automatically transform the data.</p>
-<p>The idea: when the nodes <a href="#worker-function-execution">worker function</a> is finished and the <a href="#pin-system">data-pin-outlet</a> is set, all its containing <a href="#data-edges---pipes">Pipes</a> will be updated with the new value and automatically cascade the change to the connected <a href="#pin-system">data-pin-inlets</a> and set them to dirty.</p>
-<p>If an adapter is not available, the Editor should have shown an error when the edge was created. At the latest, the <a href="#assembly-process">Assembly Process</a> would have thrown an error, too.</p>
+<p>After the <a href="#assembly">Assembly Process</a>, each <a href="#pins">Data-pin-outlet</a> that has one/many connections will hold the same number of <a href="#data-edges-pipes">Pipes</a>. Each <a href="#data-edges-pipes">Pipe</a> holds within it self the reference to the connected <a href="#pins">Data-pin-inlet's</a> value. If the outlet-pin-data-type is different from the inlet-pin-data-type, the <a href="#data-edges-pipes">Pipe</a> also contains an adapter that will automatically transform the data.</p>
+<p>The idea: when the nodes <a href="#worker-function">worker function</a> is finished and the <a href="#pins">data-pin-outlet</a> is set, all its containing <a href="#data-edges-pipes">Pipes</a> will be updated with the new value and automatically cascade the change to the connected <a href="#pins">data-pin-inlets</a> and set them to dirty.</p>
+<p>If an adapter is not available, the Editor should have shown an error when the edge was created. At the latest, the <a href="#assembly">Assembly Process</a> would have thrown an error, too.</p>
 <h3 id="cycles">Cycles<a class="headerlink" href="#cycles" title="Permanent link">&para;</a></h3>
 <p><a href="#cycles">Cycles</a> are connections between nodes that form a loop.</p>
 <ul>
@@ -5656,9 +5691,9 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <h3 id="the-node">The node<a class="headerlink" href="#the-node" title="Permanent link">&para;</a></h3>
 <p>A Haywire node is arguably the most central element of the system. A node consists of</p>
 <ul>
-<li><strong><a href="#ports-inlets--outlets--pins">Ports</a></strong> (Inlets and Outlets) to configure behavior and transfer data to and from other nodes.</li>
-<li><strong><a href="#pin-system">Pins</a></strong> to connect to and from other nodes.</li>
-<li><strong><a href="#worker-function-execution">Worker-function</a></strong> that contains its main logic.</li>
+<li><strong><a href="#ports-inlets-outlets-pins">Ports</a></strong> (Inlets and Outlets) to configure behavior and transfer data to and from other nodes.</li>
+<li><strong><a href="#pins">Pins</a></strong> to connect to and from other nodes.</li>
+<li><strong><a href="#worker-function">Worker-function</a></strong> that contains its main logic.</li>
 </ul>
 <p><strong>Current Implementation: Node Lifecycle Management</strong></p>
 <p>Nodes are managed through <code>NodeWrapper</code> which provides:</p>
@@ -5685,49 +5720,49 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <ul>
 <li>Drive execution flow</li>
 <li>Process and transform data</li>
-<li>Have both at least one <a href="#pin-system">Control-pin-inlet</a> and <a href="#pin-system">Control-pin-outlet</a></li>
+<li>Have both at least one <a href="#pins">Control-pin-inlet</a> and <a href="#pins">Control-pin-outlet</a></li>
 <li>Examples: Time-consuming algorithms, branches, loops, function calls</li>
 </ul>
 <h3 id="data-nodes">Data Nodes<a class="headerlink" href="#data-nodes" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Process and transform data</li>
-<li>Have <strong>only</strong> <a href="#pin-system">Data-pins</a> (no control pins)</li>
+<li>Have <strong>only</strong> <a href="#pins">Data-pins</a> (no control pins)</li>
 <li>Examples: Lightweight algorithms, math operations, data transformations</li>
 </ul>
 <h3 id="event-nodes">Event Nodes<a class="headerlink" href="#event-nodes" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Entry points for starting execution of flows</li>
 <li>Special kind of <a href="#node-types">control nodes</a> with no input pins</li>
-<li>Not allowed inside of <a href="#graph-as-node-pattern">Graph-nodes</a></li>
+<li>Not allowed inside of <a href="#the-graph-node">Graph-nodes</a></li>
 <li>Examples: BeginPlay, Tick, user input events</li>
 </ul>
 <h3 id="output-nodes">Output Nodes<a class="headerlink" href="#output-nodes" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Exit points for ending the execution of flows</li>
 <li>Special <a href="#node-types">control nodes</a> with no output pins</li>
-<li>Not allowed inside of <a href="#graph-as-node-pattern">Graph-nodes</a>.</li>
+<li>Not allowed inside of <a href="#the-graph-node">Graph-nodes</a>.</li>
 <li>Examples: End, Return, Stop</li>
 </ul>
 <h3 id="graph-nodes">Graph Nodes<a class="headerlink" href="#graph-nodes" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Nodes that encapsulate a <a href="#graph-as-node-pattern">subgraph</a></li>
-<li>Can have <a href="#pin-system">Control-pins</a> and/or <a href="#pin-system">Data-pins</a></li>
+<li>Nodes that encapsulate a <a href="#the-graph-node">subgraph</a></li>
+<li>Can have <a href="#pins">Control-pins</a> and/or <a href="#pins">Data-pins</a></li>
 <li>Thus can be the equivalent of Control-nodes or Data-nodes depending on pin configuration</li>
 <li>Behave like other Control-nodes or Data-nodes</li>
 <li>Can have <a href="#variables">variables</a> like Graphs.</li>
-<li>Three variants: <a href="#graph-as-node-pattern">Subgraph, Abstraction, Module</a></li>
+<li>Three variants: <a href="#the-graph-node">Subgraph, Abstraction, Module</a></li>
 </ul>
 <h3 id="source-node">Source-node<a class="headerlink" href="#source-node" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Special kind of Event-node</li>
-<li>Used only inside <a href="#graph-as-node-pattern">Graph-nodes</a></li>
+<li>Used only inside <a href="#the-graph-node">Graph-nodes</a></li>
 <li>Starts the execution of the Graph-node</li>
 <li>Its pin-outlets are dynamically configured by its Graph-node defined pin-inlets.</li>
 </ul>
 <h3 id="sink-node">Sink-node<a class="headerlink" href="#sink-node" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Special kind of output-node</li>
-<li>Used to only inside <a href="#graph-as-node-pattern">Graph-nodes</a></li>
+<li>Used to only inside <a href="#the-graph-node">Graph-nodes</a></li>
 <li>Exit the execution of the Graph-node</li>
 <li>Its pin-inlets are dynamically configured by its Graph-node defined pin-outlets.</li>
 </ul>
@@ -5747,7 +5782,7 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 - Changes trigger callbacks (e.g., <code>on_change='reconfigure_ports'</code>) that:
   - Can add/remove/enable/disable other Inlets and Outlets
   - May invalidate incompatible Connections
-- Accessible read-only by the internal <a href="#worker-function-execution">Worker-function</a>
+- Accessible read-only by the internal <a href="#worker-function">Worker-function</a>
 - Serialized via "recipe" format (creation parameters, not runtime values)</p>
 <p><strong>Note:</strong> "Properties" as a separate concept have been removed. All configuration is now done through Inlets with appropriate callbacks.</p>
 <p><strong>Hierarchical Port Organization (Implementation Enhancement):</strong></p>
@@ -5770,7 +5805,7 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 </ul>
 <p>This hierarchical system keeps complex nodes manageable while maintaining clean serialization (groups/sections are metadata, not separate node types).</p>
 <h4 id="pins">Pins<a class="headerlink" href="#pins" title="Permanent link">&para;</a></h4>
-<p><a href="#pin-system">Pins</a> are the visual icon to connect to and from a node. <a href="#pin-system">Pins</a> have a selection of different <a href="#configs">configs</a> that define their behaviour:</p>
+<p><a href="#pins">Pins</a> are the visual icon to connect to and from a node. <a href="#pins">Pins</a> have a selection of different <a href="#overview-of-nodes-configurables">configs</a> that define their behaviour:</p>
 <ul>
 <li><strong>Flow-type</strong> defines if it is a control, data or callback pin</li>
 <li><strong>Socket-type</strong> defines if the pin is an inlet (for getting event/data in) or an outlet (for sending event/data out)</li>
@@ -5879,19 +5914,19 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 <ul>
 <li>Inlets are of specified data_types and data_categories.</li>
 <li>Inlets can have a default value that can be set on creation or by the user via the user interface.</li>
-<li>They are only read accessible by the internal <a href="#worker-function-execution">Worker-function</a></li>
-<li>They can be directly set by <a href="#pin-system">Data-pin-inlets</a>.</li>
-<li>They can be set to required or optional to be connected to a <a href="#pin-system">Data-pin-outlet</a>.</li>
+<li>They are only read accessible by the internal <a href="#worker-function">Worker-function</a></li>
+<li>They can be directly set by <a href="#pins">Data-pin-inlets</a>.</li>
+<li>They can be set to required or optional to be connected to a <a href="#pins">Data-pin-outlet</a>.</li>
 <li>If the inlet is set to required, no widget is displayed.</li>
 <li>When a <a href="#graph-structure">Graph</a> is stored to file, only the default value is stored.</li>
-<li>If the Inlet has a data-type that can be edited via UI, the UI-Widget is displayed and is in effect a virtually attached Data source and sets the <a href="#pin-system">Data-pin-inlet</a> like a <a href="#pin-system">Data-pin-outlet</a> would.</li>
+<li>If the Inlet has a data-type that can be edited via UI, the UI-Widget is displayed and is in effect a virtually attached Data source and sets the <a href="#pins">Data-pin-inlet</a> like a <a href="#pins">Data-pin-outlet</a> would.</li>
 </ul>
 <h4 id="data-outlets">Data Outlets<a class="headerlink" href="#data-outlets" title="Permanent link">&para;</a></h4>
 <p><a href="#data-outlets">Data Outlets</a> are used to send data out of a node.</p>
 <ul>
 <li><a href="#data-outlets">Data Outlets</a> are of specified datatypes.</li>
-<li><a href="#data-outlets">Data Outlets</a> are <strong>required</strong> to be set by the internal <a href="#worker-function-execution">Worker-function</a>. This assures a consistent behavior.</li>
-<li>They are only write accessible by the internal <a href="#worker-function-execution">Worker-function</a>.</li>
+<li><a href="#data-outlets">Data Outlets</a> are <strong>required</strong> to be set by the internal <a href="#worker-function">Worker-function</a>. This assures a consistent behavior.</li>
+<li>They are only write accessible by the internal <a href="#worker-function">Worker-function</a>.</li>
 <li><strong>Current Implementation:</strong> Outlets can have UI widgets for display/debugging purposes (e.g., to show output values).</li>
 </ul>
 <h4 id="overview-of-nodes-configurables">Overview of Nodes Configurables<a class="headerlink" href="#overview-of-nodes-configurables" title="Permanent link">&para;</a></h4>
@@ -5961,10 +5996,10 @@ Released under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC-B
 - <strong>Callback system:</strong> Ports have <code>on_change</code>, <code>on_connect</code>, <code>on_disconnect</code> callbacks
 - <strong>Serialization:</strong> Ports use "recipe" format (creation parameters) rather than storing runtime values</p>
 <h3 id="worker-function">Worker Function<a class="headerlink" href="#worker-function" title="Permanent link">&para;</a></h3>
-<p>This is where the real work is done. Each node, no matter of type, has one <a href="#worker-function-execution">Worker-function</a>. However, depending of the type of the node, the <a href="#worker-function-execution">Worker-function</a> is called through different mechanisms.</p>
-<p>The <a href="#worker-function-execution">Worker-function</a> has access to the nodes internal Data Inlets (including configuration ports), <a href="#variables">Variables</a> (for Control-nodes), and is able to set the <a href="#data-outlets">Data Outlets</a>.</p>
+<p>This is where the real work is done. Each node, no matter of type, has one <a href="#worker-function">Worker-function</a>. However, depending of the type of the node, the <a href="#worker-function">Worker-function</a> is called through different mechanisms.</p>
+<p>The <a href="#worker-function">Worker-function</a> has access to the nodes internal Data Inlets (including configuration ports), <a href="#variables">Variables</a> (for Control-nodes), and is able to set the <a href="#data-outlets">Data Outlets</a>.</p>
 <p>It returns status information that is interpreted differently depending on the execution/evaluation mechanism.</p>
-<p>More details can by found under <a href="#worker-function-execution/evaluation">Worker function execution/evaluation</a></p>
+<p>More details can by found under <a href="#worker-function-executionevaluation">Worker function execution/evaluation</a></p>
 <h3 id="data-types-and-categories">Data Types and Categories<a class="headerlink" href="#data-types-and-categories" title="Permanent link">&para;</a></h3>
 <p>The inlets or outlets define the Data-types and Data-category they require. This can be any python class. For the UI, Haywire provides a set of icons and colors to denote specific data-types.</p>
 <p>The Data-types include <code>int</code>, <code>float</code>, <code>str</code>, <code>bool</code>, <code>bytes</code>, <code>object</code>
@@ -6004,21 +6039,21 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <h2 id="lazy-evaluation">Lazy Evaluation<a class="headerlink" href="#lazy-evaluation" title="Permanent link">&para;</a></h2>
 <p>This feature makes the evaluation of the Data-Flow more efficient by excluding unnecessary computations. This is done by specifying inside the node under which conditions which Inlets can be ignored to be evaluated.</p>
 <p>The Lazy Evaluation algorithm covers differnt areas of the haywire system, from node initialisation to execution.</p>
-<p>The <a href="#assembly-process">assembler</a> is responsible for generating the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> for each <a href="#node-types">Control-node</a>. If Inlets have a lazy evaluation flag and the Data-Flows can be lazily evaluated, the VirtualMachine that lazily evaluates the Data-Flow would need some additional information beforehand. Haywire has the method <code>def ON_VALIDATION_LAZY</code> that is called before the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> can be evaluated lazily or not. If this is the case, depending on which Data Inlets are required, only certain steps of the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> need to be evaluated.</p>
+<p>The <a href="#assembly">assembler</a> is responsible for generating the <a href="#the-dual-flow-model">localized Data-Flow</a> for each <a href="#node-types">Control-node</a>. If Inlets have a lazy evaluation flag and the Data-Flows can be lazily evaluated, the VirtualMachine that lazily evaluates the Data-Flow would need some additional information beforehand. Haywire has the method <code>def ON_VALIDATION_LAZY</code> that is called before the <a href="#the-dual-flow-model">localized Data-Flow</a> can be evaluated lazily or not. If this is the case, depending on which Data Inlets are required, only certain steps of the <a href="#the-dual-flow-model">localized Data-Flow</a> need to be evaluated.</p>
 <p>The complete <a href="#complete-lazy-evaluation-algorithm">Lazy Evaluation Algorithm</a> is detailed in the <a href="#appendix">Appendix</a>.</p>
 <h2 id="callback-system">Callback System<a class="headerlink" href="#callback-system" title="Permanent link">&para;</a></h2>
-<p>Callbacks are used to notify other nodes about events that have occurred. With the Haywire system, it is the mechanism that allows from within executed <a href="#flow-execution-model">Flows</a> to trigger other <a href="#flow-execution-model">Flows</a> within the same <a href="#graph-structure">Graph</a>.</p>
+<p>Callbacks are used to notify other nodes about events that have occurred. With the Haywire system, it is the mechanism that allows from within executed <a href="#flow-execution">Flows</a> to trigger other <a href="#flow-execution">Flows</a> within the same <a href="#graph-structure">Graph</a>.</p>
 <p>Lets first disentangle the concepts of triggers, <a href="#node-types">Events-nodes</a>, Control-connections and Callbacks. In the context of Haywire,</p>
-<p><strong>triggers</strong> are the events that are generated by the outside system, while <strong><a href="#node-types">Event-node</a></strong> are the mechanism to pass on this trigger into the flow. Once an <strong><a href="#node-types">Event-node</a></strong> is triggered, it will emit through its <a href="#pin-system">Control-pin-outlet</a> (and its <a href="#pin-system">Data-pin-outlet</a> if so required).</p>
+<p><strong>triggers</strong> are the events that are generated by the outside system, while <strong><a href="#node-types">Event-node</a></strong> are the mechanism to pass on this trigger into the flow. Once an <strong><a href="#node-types">Event-node</a></strong> is triggered, it will emit through its <a href="#pins">Control-pin-outlet</a> (and its <a href="#pins">Data-pin-outlet</a> if so required).</p>
 <p><strong>callbacks</strong> is a mechanism to generate a <strong>trigger</strong> from within another flow. From the point of view of an <strong><a href="#node-types">Event-node</a></strong>, this looks like an event from the outside system, since it is generated by a flow that runs within a separate thread.</p>
-<p><strong><a href="#pin-system">Callback-pin-outlets</a> can only be implemented by <a href="#node-types">Event-nodes</a></strong>, since this are the nodes that trigger flows.</p>
-<p>On first sight, this seems to be counter-intuitive, why should an <a href="#node-types">Event-node</a> have a <a href="#pin-system">Callback-pin-outlet</a>. It is actually listening to a trigger, so shouldn't it have a <a href="#pin-system">Callback-pin-inlet</a> instead? The answer is no. The callback connection needs always be initiated by the listener, which is in this case the <a href="#node-types">Event-node</a> that is listening for the event. In other words: The callback connection is used by its node to notify other nodes that it is interested in the event and is asking for a callback. Though this is a bit misleading: the callback connection is only used during the <a href="#assembly-process">Assembly step</a>. This means that the callback connection is not used during the execution of any of the flows involved.</p>
+<p><strong><a href="#pins">Callback-pin-outlets</a> can only be implemented by <a href="#node-types">Event-nodes</a></strong>, since this are the nodes that trigger flows.</p>
+<p>On first sight, this seems to be counter-intuitive, why should an <a href="#node-types">Event-node</a> have a <a href="#pins">Callback-pin-outlet</a>. It is actually listening to a trigger, so shouldn't it have a <a href="#pins">Callback-pin-inlet</a> instead? The answer is no. The callback connection needs always be initiated by the listener, which is in this case the <a href="#node-types">Event-node</a> that is listening for the event. In other words: The callback connection is used by its node to notify other nodes that it is interested in the event and is asking for a callback. Though this is a bit misleading: the callback connection is only used during the <a href="#assembly">Assembly step</a>. This means that the callback connection is not used during the execution of any of the flows involved.</p>
 <p>Also, an <a href="#node-types">Event-node</a> can by definition have no pin-inlets.</p>
 <hr />
 <h1 id="flow">Flow<a class="headerlink" href="#flow" title="Permanent link">&para;</a></h1>
 <h2 id="overview_1">Overview<a class="headerlink" href="#overview_1" title="Permanent link">&para;</a></h2>
-<p><a href="#flow-execution-model">Flows</a> are used to organize and execute a sequence of nodes. A <a href="#flow-execution-model">Flow</a> is assembled by the <a href="#assembly-process">Assembler</a> from a <a href="#graph-structure">Graph</a>. A <a href="#flow-execution-model">Flow</a> has always at least one <a href="#node-types">Event-node</a> as an entry point.</p>
-<p>Each <a href="#flow-execution-model">Flow</a> keeps a reference of the <a href="#graph-structure">Graph</a> it is assembled from and uses the Graphs instantiations of <a href="#node-architecture">Nodes</a>, <a href="#graph-as-node-pattern">Subgraphs</a> etc to execute/evaluate the nodes. Thus, during the Interpretation of a <a href="#flow-execution-model">Flow</a>, the <a href="#graph-structure">Graph</a> is used as the database of the <a href="#flow-execution-model">Flow</a>. Once the Interpretation is finished, the Graphs nodes are reset to their default state.</p>
+<p><a href="#flow-execution">Flows</a> are used to organize and execute a sequence of nodes. A <a href="#flow-execution">Flow</a> is assembled by the <a href="#assembly">Assembler</a> from a <a href="#graph-structure">Graph</a>. A <a href="#flow-execution">Flow</a> has always at least one <a href="#node-types">Event-node</a> as an entry point.</p>
+<p>Each <a href="#flow-execution">Flow</a> keeps a reference of the <a href="#graph-structure">Graph</a> it is assembled from and uses the Graphs instantiations of <a href="#node-architecture">Nodes</a>, <a href="#the-graph-node">Subgraphs</a> etc to execute/evaluate the nodes. Thus, during the Interpretation of a <a href="#flow-execution">Flow</a>, the <a href="#graph-structure">Graph</a> is used as the database of the <a href="#flow-execution">Flow</a>. Once the Interpretation is finished, the Graphs nodes are reset to their default state.</p>
 <h2 id="from-graph-to-flow">From Graph to Flow<a class="headerlink" href="#from-graph-to-flow" title="Permanent link">&para;</a></h2>
 <p>Haywire uses a Control- (also known as an Execution-) flow model in combination with a Data-flow model.</p>
 <ul>
@@ -6029,13 +6064,13 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 </ul>
 <h2 id="the-dual-flow-model">The Dual-Flow Model<a class="headerlink" href="#the-dual-flow-model" title="Permanent link">&para;</a></h2>
 <p>Haywire's model is separating <strong>what executes when</strong>, and from <strong>what data flows where</strong>:</p>
-<p>During the <a href="#assembly-process">Assembly</a>, the Control-connections are traversed and the Control-flow is assembled. Then from each <a href="#node-types">Control-node</a>, the Data-graph is traversed and the localized Data-flow is assembled.</p>
+<p>During the <a href="#assembly">Assembly</a>, the Control-connections are traversed and the Control-flow is assembled. Then from each <a href="#node-types">Control-node</a>, the Data-graph is traversed and the localized Data-flow is assembled.</p>
 <h3 id="control-flow">Control Flow<a class="headerlink" href="#control-flow" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Defines the sequence of operations</li>
 <li>Follows Control-connections from <a href="#node-types">Control-node</a> to <a href="#node-types">Control-node</a></li>
 <li>Each control connection is essentially a "goto next instruction"</li>
-<li>Connected <a href="#pin-system">control pins</a> specify execution order</li>
+<li>Connected <a href="#pins">control pins</a> specify execution order</li>
 <li>Supports complex patterns: loops, branches, conditionals</li>
 <li>Start at <a href="#node-types">Event-nodes</a> (BeginPlay, Tick, InputAction, etc.)</li>
 </ul>
@@ -6043,8 +6078,8 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <ul>
 <li>Passes values between nodes</li>
 <li>generated from local Data-graph around a <a href="#node-types">Control-node</a> to be local node-related dependency tree of <a href="#node-types">Data-nodes</a></li>
-<li>Connects <a href="#pin-system">data pins</a> to transfer information</li>
-<li>Evaluated locally around each control node through <a href="#control-flow-vs-data-flow">localized Data-flow</a></li>
+<li>Connects <a href="#pins">data pins</a> to transfer information</li>
+<li>Evaluated locally around each control node through <a href="#the-dual-flow-model">localized Data-flow</a></li>
 <li>Every time a <a href="#node-types">Control-node</a> is executed, its localized Data-flow is evaluated.</li>
 <li>Supports <a href="#lazy-evaluation">lazy evaluation</a> strategies</li>
 </ul>
@@ -6058,13 +6093,13 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <hr />
 <h1 id="assembly">Assembly<a class="headerlink" href="#assembly" title="Permanent link">&para;</a></h1>
 <h2 id="overview_2">Overview<a class="headerlink" href="#overview_2" title="Permanent link">&para;</a></h2>
-<p>As mentioned, <a href="#graph-structure">Graphs</a> core entity consist of <a href="#node-architecture">Nodes</a> and Connections. The <a href="#assembly-process">Assembly</a> converts a <a href="#graph-structure">Graph</a> into executable <a href="#flow-execution-model">Flows</a>. This is realized with the creation of a new data structure that can be executed (<a href="#flow-execution-model">Flow</a>) rather than be descriptive (<a href="#graph-structure">Graph</a>)</p>
+<p>As mentioned, <a href="#graph-structure">Graphs</a> core entity consist of <a href="#node-architecture">Nodes</a> and Connections. The <a href="#assembly">Assembly</a> converts a <a href="#graph-structure">Graph</a> into executable <a href="#flow-execution">Flows</a>. This is realized with the creation of a new data structure that can be executed (<a href="#flow-execution">Flow</a>) rather than be descriptive (<a href="#graph-structure">Graph</a>)</p>
 <ul>
-<li>The <a href="#graph-structure">Graph</a> is analyzed to identify execution paths, starting at <a href="#node-types">Event-nodes</a> and following <a href="#pin-system">Control-pins</a></li>
-<li>At each <a href="#node-types">Control-node</a>, its <a href="#pin-system">Data-pin</a> node dependencies are separated into a local Data-graph with a predefined sequence of execution for each involved node called a <a href="#control-flow-vs-data-flow">localized Data-flow</a>.</li>
+<li>The <a href="#graph-structure">Graph</a> is analyzed to identify execution paths, starting at <a href="#node-types">Event-nodes</a> and following <a href="#pins">Control-pins</a></li>
+<li>At each <a href="#node-types">Control-node</a>, its <a href="#pins">Data-pin</a> node dependencies are separated into a local Data-graph with a predefined sequence of execution for each involved node called a <a href="#the-dual-flow-model">localized Data-flow</a>.</li>
 <li>whenever a the graph is manipulated (connection is added or removed), the <a href="#just-in-time-assembly">just in time Assembly</a> mechanism adapts the respective flow to the new graph description.</li>
 </ul>
-<p>Lets first focus on a complete <a href="#assembly-process">Assembly</a> of a graph into flows:</p>
+<p>Lets first focus on a complete <a href="#assembly">Assembly</a> of a graph into flows:</p>
 <p>We assume:</p>
 <ul>
 <li>graph is loaded from a file.</li>
@@ -6079,7 +6114,7 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <li>Node checking:<ul>
 <li>Checking for validity of node-types (see chapter of <a href="#node-types">node types</a> for details)</li>
 <li>Checking for multiples of the same <a href="#node-types">Event-nodes</a> (not allowed since undefined which Control-flow is should have precedence)</li>
-<li>Checking for <a href="#node-types">source</a> and <a href="#node-types">sink nodes</a> inside <a href="#graph-as-node-pattern">Graph-nodes</a> (required to be functional)</li>
+<li>Checking for <a href="#node-types">source</a> and <a href="#node-types">sink nodes</a> inside <a href="#the-graph-node">Graph-nodes</a> (required to be functional)</li>
 </ul>
 </li>
 </ul>
@@ -6089,8 +6124,8 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 </ul>
 <h3 id="graph-preprocessing">Graph Preprocessing<a class="headerlink" href="#graph-preprocessing" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Storing Control-flow connections in their respective outlet-pins. This is because the Control-flow propagates in the direction from <a href="#pin-system">Control-pin-outlet</a> to <a href="#pin-system">Control-pin-inlet</a>. The next-to-be-executed-controlnode <a href="#pin-system">Control-pin-inlet</a> doesn't need to know with what node it is connected. It is actually allowed to be connected to multiple nodes. Once the node is executed, the VM will inform the from where the Control-flow came from.</li>
-<li>Storing Data-flow connections in their respective inlet-pins. This is because the Data-flow is assembled through backpropagation from the <a href="#pin-system">Data-pin-inlets</a> of its respective <a href="#node-types">Control-node</a>. the <a href="#pin-system">Data-pin-outlets</a> doesn't need to know with which inlet-pins it is connected to at the time of <a href="#assembly-process">Assembly</a>. once the Data-flow is created though, the outlet-pins "know" where to send their results. (this mechanism is not yet defined and can benefit from a suitable solution)</li>
+<li>Storing Control-flow connections in their respective outlet-pins. This is because the Control-flow propagates in the direction from <a href="#pins">Control-pin-outlet</a> to <a href="#pins">Control-pin-inlet</a>. The next-to-be-executed-controlnode <a href="#pins">Control-pin-inlet</a> doesn't need to know with what node it is connected. It is actually allowed to be connected to multiple nodes. Once the node is executed, the VM will inform the from where the Control-flow came from.</li>
+<li>Storing Data-flow connections in their respective inlet-pins. This is because the Data-flow is assembled through backpropagation from the <a href="#pins">Data-pin-inlets</a> of its respective <a href="#node-types">Control-node</a>. the <a href="#pins">Data-pin-outlets</a> doesn't need to know with which inlet-pins it is connected to at the time of <a href="#assembly">Assembly</a>. once the Data-flow is created though, the outlet-pins "know" where to send their results. (this mechanism is not yet defined and can benefit from a suitable solution)</li>
 </ul>
 <h3 id="flow-identification">Flow identification<a class="headerlink" href="#flow-identification" title="Permanent link">&para;</a></h3>
 <ul>
@@ -6104,11 +6139,11 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <h3 id="flow-assembly">Flow assembly<a class="headerlink" href="#flow-assembly" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Stepping through each <a href="#node-types">Control-node</a>:</li>
-<li>its <a href="#pin-system">Data-pin-inlet</a> dependencies are separated into a localized Data-graph (containing only nodes and connections that influence the <a href="#pin-system">Data-pin-inlets</a> of the <a href="#node-types">Control-node</a> in focus).</li>
+<li>its <a href="#pins">Data-pin-inlet</a> dependencies are separated into a localized Data-graph (containing only nodes and connections that influence the <a href="#pins">Data-pin-inlets</a> of the <a href="#node-types">Control-node</a> in focus).</li>
 <li>Checking for loops in the Data-graph (not allowed with the exception of loops that contain a <a href="#node-types">Control-node</a>)</li>
-<li>the Data-graph is sorted into a predefined sequence of executions called a <a href="#control-flow-vs-data-flow">localized Data-flow</a>.</li>
-<li>the <a href="#control-flow-vs-data-flow">localized Data-flow</a> is stored within the <a href="#node-types">Control-node</a>, ready to be executed.</li>
-<li>It does all of it iteratively with each <a href="#graph-as-node-pattern">Graph-node</a> as well.</li>
+<li>the Data-graph is sorted into a predefined sequence of executions called a <a href="#the-dual-flow-model">localized Data-flow</a>.</li>
+<li>the <a href="#the-dual-flow-model">localized Data-flow</a> is stored within the <a href="#node-types">Control-node</a>, ready to be executed.</li>
+<li>It does all of it iteratively with each <a href="#the-graph-node">Graph-node</a> as well.</li>
 <li>It identifies the <a href="#node-types">Event-nodes</a> and makes them available for hooking it up with the execution mechanism of the whole haystack.</li>
 </ul>
 <h3 id="just-in-time-assembly">Just-In-Time Assembly<a class="headerlink" href="#just-in-time-assembly" title="Permanent link">&para;</a></h3>
@@ -6127,7 +6162,7 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 </ul>
 <h4 id="execution-context-management">Execution Context Management<a class="headerlink" href="#execution-context-management" title="Permanent link">&para;</a></h4>
 <ul>
-<li>Tracks which node should execute next based on <a href="#pin-system">Control-pin</a> connections</li>
+<li>Tracks which node should execute next based on <a href="#pins">Control-pin</a> connections</li>
 <li>Manages global (from the outside) and local <a href="#variables">variables</a> and passing them between nodes</li>
 </ul>
 <h4 id="control-flow-translation">Control Flow Translation<a class="headerlink" href="#control-flow-translation" title="Permanent link">&para;</a></h4>
@@ -6148,52 +6183,52 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <li>Maintains execution context</li>
 </ul>
 <h2 id="flow-execution">Flow Execution<a class="headerlink" href="#flow-execution" title="Permanent link">&para;</a></h2>
-<p>Each <a href="#flow-execution-model">Flow</a> has a Scheduler that manages the execution of the <a href="#flow-execution-model">Flow</a>. It makes sure that the <a href="#flow-execution-model">Flow</a> is executed from the <a href="#node-types">Event-node</a> that matches the trigger type.</p>
-<p>Once a <a href="#flow-execution-model">Flow</a> is executed, the scheduler locks the <a href="#flow-execution-model">Flow</a> for exclusive execution. All other Triggers are queued inside the Trigger-queue until the <a href="#flow-execution-model">Flow</a> is finished.</p>
+<p>Each <a href="#flow-execution">Flow</a> has a Scheduler that manages the execution of the <a href="#flow-execution">Flow</a>. It makes sure that the <a href="#flow-execution">Flow</a> is executed from the <a href="#node-types">Event-node</a> that matches the trigger type.</p>
+<p>Once a <a href="#flow-execution">Flow</a> is executed, the scheduler locks the <a href="#flow-execution">Flow</a> for exclusive execution. All other Triggers are queued inside the Trigger-queue until the <a href="#flow-execution">Flow</a> is finished.</p>
 <p>Depending on the Trigger-queue's configuration, the Trigger-queue can be configured to either block or drop incoming events.</p>
-<p><a href="#flow-execution-model">Flows</a> should allowed to be executed in parallel. Not yet clear which architecture to use.</p>
+<p><a href="#flow-execution">Flows</a> should allowed to be executed in parallel. Not yet clear which architecture to use.</p>
 <h3 id="control-flow-execution">Control Flow Execution<a class="headerlink" href="#control-flow-execution" title="Permanent link">&para;</a></h3>
-<p>When a <a href="#flow-execution-model">Flow</a> is executed, it creates two stacks:</p>
+<p>When a <a href="#flow-execution">Flow</a> is executed, it creates two stacks:</p>
 <ul>
 <li>The first stack is the Done-stack, which contains the nodes that have been executed.</li>
 <li>The second stack is the Loopback-stack, which contains the <a href="#node-types">Loopback-nodes</a>.</li>
 </ul>
 <p>Once a <a href="#node-types">Control-node</a> is executed, VM pushes it onto the Done-stack, and if its a <a href="#node-types">Loopback-node</a>, its pushed onto the Loopback-stack.</p>
 <p><a href="#node-types">Loopback-nodes</a> are <a href="#node-types">Control-nodes</a> that have one or multiple execution branches that have to come back to the node to continue. <a href="#node-types">Loopback-nodes</a> are designated as such by a flag.</p>
-<p>Once a branch finds its end without an <a href="#node-types">Output-node</a> (which would end the <a href="#flow-execution-model">Flow</a>), the VM checks the Loopback-stack for any <a href="#node-types">Loopback-nodes</a> that are waiting for the branch to complete. If there are no <a href="#node-types">Loopback-nodes</a> waiting, the <a href="#flow-execution-model">Flow</a> is considered complete.</p>
+<p>Once a branch finds its end without an <a href="#node-types">Output-node</a> (which would end the <a href="#flow-execution">Flow</a>), the VM checks the Loopback-stack for any <a href="#node-types">Loopback-nodes</a> that are waiting for the branch to complete. If there are no <a href="#node-types">Loopback-nodes</a> waiting, the <a href="#flow-execution">Flow</a> is considered complete.</p>
 <p>If there are <a href="#node-types">Loopback-nodes</a> waiting, the VM gets the last one out of the stack and removes all the nodes in the Done-stack up to the <a href="#node-types">Loopback-node</a>.</p>
-<p>It then continues executing the <a href="#flow-execution-model">Flow</a> from the <a href="#node-types">Loopback-node</a>.</p>
+<p>It then continues executing the <a href="#flow-execution">Flow</a> from the <a href="#node-types">Loopback-node</a>.</p>
 <p>If there are cycles in the Control-Flow that spiral into infinity, the Done-stack will eventually overflow, causing the VM to throw an error.</p>
 <h3 id="worker-function-executionevaluation">Worker function execution/evaluation<a class="headerlink" href="#worker-function-executionevaluation" title="Permanent link">&para;</a></h3>
 <h4 id="for-control-nodes">for Control-nodes<a class="headerlink" href="#for-control-nodes" title="Permanent link">&para;</a></h4>
-<p>The VM follows the <a href="#pin-system">Control-pins</a> from node to node. To recap quickly: During the <a href="#assembly-process">Assembly</a> of the <a href="#graph-structure">Graph</a>, the connections, which are stored within the graph, are transferred to the respective pins. After <a href="#assembly-process">Assembly</a> of the <a href="#graph-structure">Graph</a>, there is a Control-flow containing a reference to each connected <a href="#node-types">Control-node</a> (TBD).</p>
+<p>The VM follows the <a href="#pins">Control-pins</a> from node to node. To recap quickly: During the <a href="#assembly">Assembly</a> of the <a href="#graph-structure">Graph</a>, the connections, which are stored within the graph, are transferred to the respective pins. After <a href="#assembly">Assembly</a> of the <a href="#graph-structure">Graph</a>, there is a Control-flow containing a reference to each connected <a href="#node-types">Control-node</a> (TBD).</p>
 <ol>
 <li>
-<p>After the VM executed the previous <a href="#node-types">Control-node</a>, its return value indicates which <a href="#pin-system">Control-pin-outlet</a> it has to follow. This identifies the next to be executed <a href="#node-types">Control-node</a>.</p>
+<p>After the VM executed the previous <a href="#node-types">Control-node</a>, its return value indicates which <a href="#pins">Control-pin-outlet</a> it has to follow. This identifies the next to be executed <a href="#node-types">Control-node</a>.</p>
 </li>
 <li>
-<p>Before the <a href="#node-types">Control-node's</a> <a href="#worker-function-execution">Worker-function</a> is called, it first evaluates the <a href="#node-types">Control-node's</a> <a href="#control-flow-vs-data-flow">localized Data-flow</a> to update the <a href="#pin-system">Data-pin-inlets</a>.</p>
+<p>Before the <a href="#node-types">Control-node's</a> <a href="#worker-function">Worker-function</a> is called, it first evaluates the <a href="#node-types">Control-node's</a> <a href="#the-dual-flow-model">localized Data-flow</a> to update the <a href="#pins">Data-pin-inlets</a>.</p>
 </li>
 <li>
-<p>Then it executes the <a href="#worker-function-execution">Worker-function</a>. It provides a reference to</p>
+<p>Then it executes the <a href="#worker-function">Worker-function</a>. It provides a reference to</p>
 </li>
 <li>
 <p><strong>A global context</strong>: The global context comes in form of a dict and contains any data a dict can contain, including user specific data and references to data stored outside of the evaluation engine.</p>
 </li>
 <li><strong>A local context</strong>: The local context comes in form of a dict and gives access to the local graph and its <a href="#variables">variables</a>.</li>
-<li><strong>Control-pin</strong>: The identity of the <a href="#pin-system">Control-pin-input</a> that is executed.</li>
+<li><strong>Control-pin</strong>: The identity of the <a href="#pins">Control-pin-input</a> that is executed.</li>
 <li><strong>Control-node</strong>: The identity of the node that called.</li>
 <li>
 <p>etc.</p>
 </li>
 <li>
-<p>Within the <a href="#worker-function-execution">Worker-function</a> at the end of its process,</p>
+<p>Within the <a href="#worker-function">Worker-function</a> at the end of its process,</p>
 </li>
 <li>
-<p>it sets the respective <a href="#pin-system">Data-pin-outlets</a>.</p>
+<p>it sets the respective <a href="#pins">Data-pin-outlets</a>.</p>
 </li>
 <li>
-<p>then returns status information that includes the information which <a href="#pin-system">Control-pin-outlet</a> is to be followed.</p>
+<p>then returns status information that includes the information which <a href="#pins">Control-pin-outlet</a> is to be followed.</p>
 </li>
 <li>
 <p>The VM takes this info, identifies the next <a href="#node-types">Control-node</a></p>
@@ -6203,16 +6238,16 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 </li>
 </ol>
 <h4 id="for-data-nodes">for Data-nodes<a class="headerlink" href="#for-data-nodes" title="Permanent link">&para;</a></h4>
-<p>To recap quickly: After <a href="#assembly-process">Assembly</a> of the graph, there is a <a href="#control-flow-vs-data-flow">localized Data-flow</a> for each <a href="#node-types">Control-node</a>. A <a href="#control-flow-vs-data-flow">localized Data-flow</a> is nothing but a sorted list of the <a href="#node-types">Data-nodes</a> that need to be evaluated in sequence to get the values for the <a href="#pin-system">Data-pin-inlets</a> of the <a href="#node-types">Control-node</a>.</p>
-<p>Before the execution of the <a href="#worker-function-execution">Worker-function</a> of a <a href="#node-types">Control-node</a>, its <a href="#control-flow-vs-data-flow">localized Data-flow</a> is <strong>required</strong> to be evaluated first.</p>
+<p>To recap quickly: After <a href="#assembly">Assembly</a> of the graph, there is a <a href="#the-dual-flow-model">localized Data-flow</a> for each <a href="#node-types">Control-node</a>. A <a href="#the-dual-flow-model">localized Data-flow</a> is nothing but a sorted list of the <a href="#node-types">Data-nodes</a> that need to be evaluated in sequence to get the values for the <a href="#pins">Data-pin-inlets</a> of the <a href="#node-types">Control-node</a>.</p>
+<p>Before the execution of the <a href="#worker-function">Worker-function</a> of a <a href="#node-types">Control-node</a>, its <a href="#the-dual-flow-model">localized Data-flow</a> is <strong>required</strong> to be evaluated first.</p>
 <p>The evaluation of an individual <a href="#node-types">Data-node</a> follows these steps:</p>
-<p>Before the <a href="#node-types">Data-node's</a> <a href="#worker-function-execution">Worker-function</a> is called, it checks first if any of its own <a href="#pin-system">Data-pin-inlets</a> are dirty (value has changed).</p>
+<p>Before the <a href="#node-types">Data-node's</a> <a href="#worker-function">Worker-function</a> is called, it checks first if any of its own <a href="#pins">Data-pin-inlets</a> are dirty (value has changed).</p>
 <ol>
 <li>
 <p>If this is the case:</p>
 </li>
 <li>
-<p>then it runs the <a href="#worker-function-execution">Worker-function</a>. It provides a reference to</p>
+<p>then it runs the <a href="#worker-function">Worker-function</a>. It provides a reference to</p>
 </li>
 <li>
 <p><strong>A global context</strong>: The global context comes in form of a dict and contains any data a dict can contain, including user specific data and references to data stored outside of the evaluation engine.</p>
@@ -6221,16 +6256,16 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <p><strong>A local context</strong>: The local context comes in form of a dict and gives access to the local graph and its <a href="#variables">variables</a>.</p>
 </li>
 <li>
-<p>Within the <a href="#worker-function-execution">Worker-function</a> at the end of its process,</p>
+<p>Within the <a href="#worker-function">Worker-function</a> at the end of its process,</p>
 </li>
 <li>
-<p>it updates the <a href="#pin-system">Data-pin-outlets</a> so its connected downstream <a href="#pin-system">Data-pin-inlets</a> are set to dirty (value has changed).</p>
+<p>it updates the <a href="#pins">Data-pin-outlets</a> so its connected downstream <a href="#pins">Data-pin-inlets</a> are set to dirty (value has changed).</p>
 </li>
 <li>
 <p>If there are no dirty inlets:</p>
 </li>
 <li>
-<p>the <a href="#worker-function-execution">Worker-function</a> is not called. And no outlets are updated.</p>
+<p>the <a href="#worker-function">Worker-function</a> is not called. And no outlets are updated.</p>
 </li>
 <li>
 <p>The sequence hops to the next <a href="#node-types">Data-node</a>.</p>
@@ -6242,22 +6277,22 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <hr />
 <h1 id="interpreter">Interpreter<a class="headerlink" href="#interpreter" title="Permanent link">&para;</a></h1>
 <ul>
-<li>The <a href="#interpreter">Interpreter</a> is responsible for running the individual <a href="#flow-execution-model">Flows</a> in their own Threads.</li>
-<li>It is responsible for piping external events to trigger the <a href="#flow-execution-model">Flows</a> that have matching <a href="#node-types">Event-nodes</a>.</li>
+<li>The <a href="#interpreter">Interpreter</a> is responsible for running the individual <a href="#flow-execution">Flows</a> in their own Threads.</li>
+<li>It is responsible for piping external events to trigger the <a href="#flow-execution">Flows</a> that have matching <a href="#node-types">Event-nodes</a>.</li>
 </ul>
 <hr />
 <h1 id="outstanding-design-questions">Outstanding Design Questions<a class="headerlink" href="#outstanding-design-questions" title="Permanent link">&para;</a></h1>
 <h2 id="for-author-clarification">For Author Clarification<a class="headerlink" href="#for-author-clarification" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
-<p><strong>Parallel Flow Execution</strong>: Should <a href="#flow-execution-model">flows</a> run in parallel? This impacts:</p>
+<p><strong>Parallel Flow Execution</strong>: Should <a href="#flow-execution">flows</a> run in parallel? This impacts:</p>
 </li>
 <li>
 <p><a href="#graph-structure">Graph</a> reference management (each flow needs separate instance?)</p>
 </li>
 <li>Thread safety requirements</li>
 <li>State management complexity</li>
-<li>Only <a href="#graph-structure">Graphs</a> containing one <a href="#flow-execution-model">Flow</a> can run in parallel.</li>
+<li>Only <a href="#graph-structure">Graphs</a> containing one <a href="#flow-execution">Flow</a> can run in parallel.</li>
 <li>They have to be designed to be truly stateless.</li>
 <li>
 <p>What would be the best architecture to cover both parallel and sequential execution?</p>
@@ -6273,7 +6308,7 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 </li>
 <li>Runtime behavior when outputs aren't set</li>
 <li>
-<p>Integration with <a href="#data-edges---pipes">pipe system</a></p>
+<p>Integration with <a href="#data-edges-pipes">pipe system</a></p>
 </li>
 <li>
 <p><strong>Variable Scope</strong>: <a href="#variables">Variables</a> are <a href="#graph-structure">Graph</a>-only, but some nodes (like loops) seem to need state. How is this resolved?</p>
@@ -6288,7 +6323,7 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <p><strong>What is the best way to implement this?</strong></p>
 </li>
 <li>
-<p><strong>Check the <a href="#complete-assembly-steps">Assembly steps</a> for missing requirements and generation steps.</strong></p>
+<p><strong>Check the <a href="#assembly-steps">Assembly steps</a> for missing requirements and generation steps.</strong></p>
 </li>
 </ol>
 <h2 id="suggested-enhancements">Suggested Enhancements<a class="headerlink" href="#suggested-enhancements" title="Permanent link">&para;</a></h2>
@@ -6404,26 +6439,26 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <li>Some Inlets are configured to be lazy</li>
 <li>A ON_VALIDATION_LAZY function is defined to determine if the condition for a lazy evaluation is given.</li>
 </ul>
-<p><strong>Setup</strong> of a <a href="#node-types">Data-node</a> with the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> of this <a href="#node-types">Control-node</a></p>
+<p><strong>Setup</strong> of a <a href="#node-types">Data-node</a> with the <a href="#the-dual-flow-model">localized Data-Flow</a> of this <a href="#node-types">Control-node</a></p>
 <ul>
 <li>Some Inlets are configured to be lazy</li>
 <li>A ON_VALIDATION_LAZY function is defined to determine if the condition for a lazy evaluation is given.</li>
 </ul>
-<p><strong><a href="#assembly-process">Assembly</a></strong></p>
+<p><strong><a href="#assembly">Assembly</a></strong></p>
 <ul>
-<li>On the <a href="#node-types">Control-node</a>, the <a href="#assembly-process">assembler</a> creates a bit mask with a bit for each data-inlet. each data-inlet gets its own bit mask called EVAL_MASK where the bit that represents the inlet is set to 1, while all other bits are set to 0.</li>
-<li>On the <a href="#node-types">Data-node</a>, the ON_VALIDATION_LAZY function is called to determine which Data-inlets to follow in the backpropagation.(This, by the way has a severe edge case: the ON_VALIDATION_LAZY function on a <a href="#node-types">Data-node</a> should make its decision at assembly time for performance reasons. Otherwise the re-assembly of the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> would be required on each execution of the <a href="#node-types">Control-node</a>, which we want to avoid. But implementing <a href="#lazy-evaluation">Lazy Evaluation</a> in a consistent manner for the user means that changes of <a href="#properties">Properties</a> or Inlets that could affect this decision on the <a href="#node-types">Data-node</a> during runtime actually needs to trigger a re-assembly of the <a href="#control-flow-vs-data-flow">localized Data-Flow</a>. Otherwise, the evaluation of the Data-Flow could lead to incoherent results. A slight performance penalty is preferable over an inconsistent user experience.)</li>
-<li>Upon generation of the <a href="#control-flow-vs-data-flow">localized Data-Flow</a>, this bit mask is passed on during the backpropagation, and is binary OR'ed with other bit masks from the same <a href="#node-types">Control-node</a> if they merge at that specific <a href="#node-types">Data-node</a>. This OR'ed bit mask is then passed further during backpropagation. At the end there is a list of all the required <a href="#node-types">Data-nodes</a> and their respective OR'ed bit masks (EVAL_MASK). Then the correct sequence of <a href="#node-types">Data-nodes</a> is determined to evaluate the Data-Flow correctly. This EVAL_MASK shows which Data-inlets require the evaluation of this specific <a href="#node-types">Data-node</a>.</li>
+<li>On the <a href="#node-types">Control-node</a>, the <a href="#assembly">assembler</a> creates a bit mask with a bit for each data-inlet. each data-inlet gets its own bit mask called EVAL_MASK where the bit that represents the inlet is set to 1, while all other bits are set to 0.</li>
+<li>On the <a href="#node-types">Data-node</a>, the ON_VALIDATION_LAZY function is called to determine which Data-inlets to follow in the backpropagation.(This, by the way has a severe edge case: the ON_VALIDATION_LAZY function on a <a href="#node-types">Data-node</a> should make its decision at assembly time for performance reasons. Otherwise the re-assembly of the <a href="#the-dual-flow-model">localized Data-Flow</a> would be required on each execution of the <a href="#node-types">Control-node</a>, which we want to avoid. But implementing <a href="#lazy-evaluation">Lazy Evaluation</a> in a consistent manner for the user means that changes of <a href="#overview-of-nodes-configurables">Properties</a> or Inlets that could affect this decision on the <a href="#node-types">Data-node</a> during runtime actually needs to trigger a re-assembly of the <a href="#the-dual-flow-model">localized Data-Flow</a>. Otherwise, the evaluation of the Data-Flow could lead to incoherent results. A slight performance penalty is preferable over an inconsistent user experience.)</li>
+<li>Upon generation of the <a href="#the-dual-flow-model">localized Data-Flow</a>, this bit mask is passed on during the backpropagation, and is binary OR'ed with other bit masks from the same <a href="#node-types">Control-node</a> if they merge at that specific <a href="#node-types">Data-node</a>. This OR'ed bit mask is then passed further during backpropagation. At the end there is a list of all the required <a href="#node-types">Data-nodes</a> and their respective OR'ed bit masks (EVAL_MASK). Then the correct sequence of <a href="#node-types">Data-nodes</a> is determined to evaluate the Data-Flow correctly. This EVAL_MASK shows which Data-inlets require the evaluation of this specific <a href="#node-types">Data-node</a>.</li>
 </ul>
 <p><strong>Evaluation</strong></p>
 <ul>
 <li>On execution of the <a href="#node-types">Control-node</a>, the VM creates a bit mask called LAZY_MASK with a bit for each data-inlet, all set to 1.</li>
 <li>then the ON_VALIDATION_LAZY function is called to determine if the Data-Flow can be evaluated lazily or not. If this is the case, it sets the bits inside LAZY_MASK representing the data-inlets that are not needed to 0, while all others stay 1.</li>
-<li>Then the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> is evaluated:</li>
+<li>Then the <a href="#the-dual-flow-model">localized Data-Flow</a> is evaluated:</li>
 <li>It goes to the next <a href="#node-types">Data-node</a> in the sequence.</li>
-<li>First it checks if the <a href="#node-types">Data-Nodes</a> ON_VALIDATION_LAZY function has a different result than the previous run (i.e. during <a href="#assembly-process">Assembly</a>).<ul>
-<li>If yes, the evaluation of the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> is stopped</li>
-<li>The VM reassembles the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> from scratch.</li>
+<li>First it checks if the <a href="#node-types">Data-Nodes</a> ON_VALIDATION_LAZY function has a different result than the previous run (i.e. during <a href="#assembly">Assembly</a>).<ul>
+<li>If yes, the evaluation of the <a href="#the-dual-flow-model">localized Data-Flow</a> is stopped</li>
+<li>The VM reassembles the <a href="#the-dual-flow-model">localized Data-Flow</a> from scratch.</li>
 <li>and restarts the evaluation process.</li>
 <li>If no, it continues ..</li>
 </ul>
@@ -6436,12 +6471,12 @@ The Data-category include <code>scalar</code>, <code>list</code>, <code>tuple</c
 <li>sets the dirtied Data-Inlets to clean.</li>
 </ul>
 </li>
-<li>If not it continues. The <a href="#node-types">Data-node</a> has not been evaluated yet, so if downstream a <a href="#node-types">Control-node</a> with a different <a href="#control-flow-vs-data-flow">localized Data-Flow</a> encounters this node, it will only then be evaluated.</li>
+<li>If not it continues. The <a href="#node-types">Data-node</a> has not been evaluated yet, so if downstream a <a href="#node-types">Control-node</a> with a different <a href="#the-dual-flow-model">localized Data-Flow</a> encounters this node, it will only then be evaluated.</li>
 </ul>
 </li>
 <li>continues with the next <a href="#node-types">Data-node</a> in the sequence..</li>
 </ul>
-<p>It is not clear yet how fast the reassembly of the <a href="#control-flow-vs-data-flow">localized Data-Flow</a> from scratch is. I hope for an efficient algorithm. Depending on the time saved by lazy evaluation, it might be worth it. Its left to the node-designer to decide if such an effort makes sense. If there is no ON_VALIDATION_LAZY function defined, the algorithm should run at nominal speed. The additional binary AND operation and if statements in each step should be negligible.</p>
+<p>It is not clear yet how fast the reassembly of the <a href="#the-dual-flow-model">localized Data-Flow</a> from scratch is. I hope for an efficient algorithm. Depending on the time saved by lazy evaluation, it might be worth it. Its left to the node-designer to decide if such an effort makes sense. If there is no ON_VALIDATION_LAZY function defined, the algorithm should run at nominal speed. The additional binary AND operation and if statements in each step should be negligible.</p>
 
 
 

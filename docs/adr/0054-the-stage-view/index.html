@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A Blueprint-inspired visual programming system — dual-flow control + data, library plugin model, hot-reload-first development.">
+        <meta name="description" content="The stage is a second layout channel; stage view is a second keep-alive canvas per open level that shows on-stage nodes at stage coordinates relative to a fixed origin. It is a display, not a mode: editing is the same as in patch view, and a skin draws on-stage pins only when told `on_stage`; the skin a stage view draws with is the node's stage skin (ADR 0056)">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>0054 the stage view - Haywire Documentation</title>
+        <title>The stage view - Haywire Documentation</title>
       
     
     
@@ -110,7 +110,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              0054 the stage view
+              The stage view
             
           </span>
         </div>
@@ -803,6 +803,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
+  
 
             </a>
             
@@ -846,6 +853,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -1104,7 +1118,7 @@
     
   
   
-    <span class="md-status md-status--stable"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2132,6 +2146,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
             </a>
@@ -3687,6 +3708,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
 
       </a>
     </li>
@@ -3786,6 +3814,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -4737,7 +4772,7 @@
     
   
   
-    <span class="md-status md-status--accepted"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4912,7 +4947,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5298,13 +5333,6 @@
 
 
 
-<hr />
-<p>name: the-stage-view
-description: The stage is a second layout channel; stage view is a second keep-alive canvas per open level that shows on-stage nodes at stage coordinates relative to a fixed origin. It is a display, not a mode: editing is the same as in patch view, and a skin draws on-stage pins only when told <code>on_stage</code>; the skin a stage view draws with is the node's stage skin (ADR 0056)
-status: accepted
-see-also: ADR-0029, ADR-0051, ADR-0053, ADR-0056
-level: core</p>
-<hr />
 <h1 id="the-stage-view">The stage view<a class="headerlink" href="#the-stage-view" title="Permanent link">&para;</a></h1>
 <p><strong>Context.</strong></p>
 <ul>
@@ -5357,6 +5385,9 @@ level: core</p>
 
 
 
+
+  
+  
 
 
 

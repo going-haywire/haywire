@@ -817,6 +817,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
+  
 
             </a>
             
@@ -860,6 +867,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -1247,7 +1261,7 @@
     
   
   
-    <span class="md-status md-status--stable"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2281,6 +2295,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
             </a>
@@ -3836,6 +3857,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
 
       </a>
     </li>
@@ -3935,6 +3963,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -4886,7 +4921,7 @@
     
   
   
-    <span class="md-status md-status--accepted"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5061,7 +5096,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5605,7 +5640,7 @@
 <p><strong><code>CompoundType</code> means "container", and code acts on that.</strong> <code>AdapterFactory</code> builds element-wise adapter chains for compounds, and <code>pin_render</code> gives them collection iconography. A type holding zero-or-one that inherited <code>CompoundType</code> for the parameterisation machinery would get both behaviours silently and wrongly. That is why <code>WrapperType</code> exists as a separate family rather than as a <code>CompoundType</code> subclass — see <a href="../../../adr/0033-absence-is-a-type/">ADR 0033</a>.</p>
 <p><strong>Parameterised identity differs between the two.</strong> A <code>CompoundType[T]</code> <strong>shares</strong> its parent's <code>class_identity</code>, so every <code>ARRAY[*]</code> reports one colour and one widget key and differs only in its element. A <code>WrapperType[T]</code> stamps a <strong>per-parameterisation</strong> identity instead: it keeps the wrapper's <code>registry_key</code> and <code>widget_key</code> (a graph must resolve back to the wrapper, and the wrapper's own widget renders the row) but takes the element's colour and declared widget properties — without which <code>OPTIONAL[VEC3F]</code> would reach <code>VectorWidget</code> with no <code>vec_meta</code> and be unrenderable.</p>
 <h2 id="4-live-examples-from-the-codebase">4. Live examples from the codebase<a class="headerlink" href="#4-live-examples-from-the-codebase" title="Permanent link">&para;</a></h2>
-<p>Source: <a href="../../../barn/haybale-example/haybale_example/types/"><code>barn/haybale-example/haybale_example/types/</code></a></p>
+<p>Source: <code>barn/haybale-example/haybale_example/types/</code></p>
 <p><strong>Derived primitive type</strong> — <code>TEMPERATURE</code> extends <code>FLOAT</code> with a custom widget binding. Inherits all FLOAT adapters automatically; a <code>TEMPERATURE</code> outlet connects to any <code>FLOAT</code> inlet with no extra adapter:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nd">@type</span><span class="p">(</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Temperature&quot;</span><span class="p">,</span>

@@ -817,6 +817,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
+  
 
             </a>
             
@@ -860,6 +867,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -1121,7 +1135,7 @@
     
   
   
-    <span class="md-status md-status--stable"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2364,6 +2378,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
             </a>
@@ -3919,6 +3940,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
 
       </a>
     </li>
@@ -4018,6 +4046,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -4969,7 +5004,7 @@
     
   
   
-    <span class="md-status md-status--accepted"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5144,7 +5179,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6192,7 +6227,7 @@
 </span></code></pre></div>
 <p><strong>Hot-reload.</strong> <code>PanelRegistry</code> extends <code>BaseRegistry</code>. New panel classes are picked up at the host editor's next render boundary. Existing panel instances are re-instantiated on the next <code>poll → draw</code> cycle. Surface ids are the stable lookup key, so reloads don't break surface tabs.</p>
 <h2 id="4-live-examples-from-the-codebase">4. Live examples from the codebase<a class="headerlink" href="#4-live-examples-from-the-codebase" title="Permanent link">&para;</a></h2>
-<p>Source: <a href="../../../barn/haybale-testing/haybale_testing/panels/graph/menu/"><code>barn/haybale-testing/haybale_testing/panels/graph/menu/</code></a></p>
+<p>Source: <code>barn/haybale-testing/haybale_testing/panels/graph/menu/</code></p>
 <p><strong>Simple action panel</strong> — <code>TestDeleteNodeMenuPanel</code> from <code>barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py</code>. Demonstrates the minimal action-panel skeleton: <code>@panel</code> decorator, <code>actions: TestNodeActions</code> class-body annotation, <code>poll()</code> checking <code>EditState</code>, <code>draw()</code> rendering with <code>with layout: hui.menu_row(...)</code> and dispatching through <code>self.actions</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">TestNodeMenu</span><span class="p">,</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Delete Node&quot;</span><span class="p">,</span>

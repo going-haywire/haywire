@@ -809,6 +809,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
+  
 
             </a>
             
@@ -852,6 +859,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -1110,7 +1124,7 @@
     
   
   
-    <span class="md-status md-status--stable"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2138,6 +2152,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
             </a>
@@ -3693,6 +3714,13 @@
   </span>
   
   
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
 
       </a>
     </li>
@@ -3792,6 +3820,13 @@
     
   </span>
   
+  
+    
+  
+  
+    <span class="md-status md-status--placeholder"></span>
+  
+
   
 
       </a>
@@ -5219,7 +5254,7 @@
     
   
   
-    <span class="md-status md-status--accepted"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5394,7 +5429,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -8298,7 +8333,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>GraphContainer</strong></td>
-<td>An abstract base class (ABC) that a source library subclasses to host a graph in <strong>GraphEditor</strong>: supplies <code>binding_id</code>, <code>editor</code>, <code>path</code>, <code>unsaved</code>, <code>display_name</code>, and <code>save()</code>. <code>editor</code>/<code>path</code>/<code>unsaved</code> are plain annotations rather than abstract properties, so a dataclass subclass can satisfy them with fields. <strong>GraphEntry</strong> is the haystack-flavoured implementation. See <a href="../../barn/haybale-graph-editor/">haybale-graph-editor</a></td>
+<td>An abstract base class (ABC) that a source library subclasses to host a graph in <strong>GraphEditor</strong>: supplies <code>binding_id</code>, <code>editor</code>, <code>path</code>, <code>unsaved</code>, <code>display_name</code>, and <code>save()</code>. <code>editor</code>/<code>path</code>/<code>unsaved</code> are plain annotations rather than abstract properties, so a dataclass subclass can satisfy them with fields. <strong>GraphEntry</strong> is the haystack-flavoured implementation. See <code>barn/haybale-graph-editor/</code></td>
 <td>Graph host, graph holder; protocol (it is nominal inheritance, not structural)</td>
 </tr>
 <tr>
@@ -8353,7 +8388,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>pre-hydration</strong></td>
-<td>The step that upgrades a parsed graph dict to the current <strong><code>format_version</code></strong> before <code>load_from_dict</code> reads it, so the loader never grows <code>if "old_key" in data</code> branches. A chain of <code>Upgrader</code> subclasses (one per structural change, each recursing into its predecessor); each decides for itself, via <code>detect()</code>, whether a dict is already its shape — the signal may be <code>format_version</code> or, for versions predating it, a structural marker. Adding a version means adding <code>vN.py</code> and repointing the chain head. A version can also apply a release's bundled component renames (v6: the 0.6 key maps, <a href="../../adr/0091-a-release-that-renames-components-migrates-graphs-on-load/">ADR 0091</a>). Lives in <a href="../../packages/haywire-core/src/haywire/core/graph/prehydration/"><code>haywire.core.graph.prehydration</code></a></td>
+<td>The step that upgrades a parsed graph dict to the current <strong><code>format_version</code></strong> before <code>load_from_dict</code> reads it, so the loader never grows <code>if "old_key" in data</code> branches. A chain of <code>Upgrader</code> subclasses (one per structural change, each recursing into its predecessor); each decides for itself, via <code>detect()</code>, whether a dict is already its shape — the signal may be <code>format_version</code> or, for versions predating it, a structural marker. Adding a version means adding <code>vN.py</code> and repointing the chain head. A version can also apply a release's bundled component renames (v6: the 0.6 key maps, <a href="../../adr/0091-a-release-that-renames-components-migrates-graphs-on-load/">ADR 0091</a>). Lives in <code>haywire.core.graph.prehydration</code></td>
 <td>Migration (nothing is written back — the upgrade is in-memory, persisted only by a later save); back-compat shims in the loader</td>
 </tr>
 </tbody>
