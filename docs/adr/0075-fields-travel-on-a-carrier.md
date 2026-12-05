@@ -3,7 +3,6 @@ name: fields-travel-on-a-carrier
 description: Any type deriving from CARRIER holds named fields, stamped and read through pins a Metadata node declares by key and type; manipulating nodes drop fields, and an absent read writes the pin type's default
 status: accepted
 see-also: ADR-0013, ADR-0033, ADR-0034, ADR-0043
-level: architectural
 ---
 
 # Fields travel on a carrier, and pins show what a node needs

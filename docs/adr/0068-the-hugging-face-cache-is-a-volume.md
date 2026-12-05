@@ -3,7 +3,6 @@ name: the-hugging-face-cache-is-a-volume
 description: The Hugging Face cache is the volume haybale-models:volume:hf-cache, shared with other HF tools by default, always passed as cache_dir, never deleted by haywire
 status: superseded-in-part by ADR-0073, ADR-0074
 see-also: ADR-0065, ADR-0067, ADR-0073, ADR-0074
-level: library
 ---
 
 # The Hugging Face cache is a volume, shared by default, never deleted by haywire

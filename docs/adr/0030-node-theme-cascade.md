@@ -2,7 +2,6 @@
 name: node-theme-cascade
 description: Node styling travels as a CSS custom-property cascade across four tiers, so a skin consumes vars and never reads a theme, a graph, or a node in Python
 status: superseded-in-part by ADR-0031
-level: architectural
 ---
 
 # Node styling is a CSS cascade, not a Python merge

@@ -4,7 +4,7 @@ Task `chore/dependency-floors`.
 
 | Status | landed; decided 2026-11-25 (A(a) B(b) C(a) D(a)) |
 |---|---|
-| Landed in | [#239](https://github.com/going-haywire/haywire/pull/239), ADR 0095, CS-I5 in `docs/reference/coding-standards.md`, `.insights/project_uv_lowest_direct_relocks.md`, `scripts/check_deps.py`; the org libraries' floors job (*later* in §2) in [going-haywire/.github#12](https://github.com/going-haywire/.github/pull/12) |
+| Landed in | [#239](https://github.com/going-haywire/haywire/pull/239), ADR 0095, CS-I5 in `docs/reference/coding-standards.md`, `docs/guides/development.md` (*Tests*), `scripts/check_deps.py`; the org libraries' floors job (*later* in §2) in [going-haywire/.github#12](https://github.com/going-haywire/.github/pull/12) |
 | Decided | 2026-11-25: A(a), B(b), C(a), D(a) |
 | Implemented | in the PR of this branch; the ADR, CS-I5 and the insight there are canonical, this page is the proposal as sent |
 
@@ -21,7 +21,7 @@ cap guards a real break.
 |---|---|---|
 | The decision and its reasons | `docs/adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md` (0095 is free on every remote branch) | Same format as 0087, which it sits beside: 0087 covers internal floors, 0095 third-party ones |
 | The rule a review cites | `docs/reference/coding-standards.md`, new **CS-I5** under *I · Imports* (CS-I2 *Dependencies point one way* already lives there) | It meets the page's three tests: no tool checks "a reason, no cap", the opencv floor cost a blocked visiongraph 1.3.0, and the code disagrees with itself today (exact pins next to bare names) |
-| The uv trap found while testing | `.insights/project_uv_lowest_direct_relocks.md` plus an entry in the index | A silent failure: see *2. The trap* |
+| The uv trap found while testing | `.insights/project_uv_lowest_direct_relocks.md` plus an entry in the index (since folded into `docs/guides/development.md`, *Tests*) | A silent failure: see *2. The trap* |
 | How to run it locally | One line in `docs/guides/development.md`, *Tests* | Every command lives there |
 
 ### Draft ADR 0095

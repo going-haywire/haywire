@@ -3,7 +3,6 @@ name: a-worker-exception-bails-by-run-policy
 description: A worker exception is reported, the node retried at its next evaluation, and the run bails — ends the branch, the frame or the run — by the graph's on_exception_bail policy; nothing after the exception runs on the failed node's stale outlets
 status: accepted
 see-also: ADR-0061, ADR-0064
-level: framework
 ---
 
 # A worker exception bails by run policy

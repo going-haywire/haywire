@@ -1,4 +1,4 @@
-# Spandrel haybale — design spec (inquisition-settled 2026-10-30, unbuilt)
+# Spandrel haybale — design spec (inquisition-settled 2026-10-30)
 
 | | |
 |---|---|
@@ -540,14 +540,14 @@ The state icon is an indicator only (not clickable): a widget cannot reach its s
 | S0 | **spike:** IMAGE value class + accessors + benchmarks (camera frame u8 BGR → GPU fp16 → SR → display within 33 ms at 1080p) | haybale-image | — | done — gate met after tuning (778d98316, merged to master 2026-10-30) — plan removed after landing (git history) |
 | S1 | PATH types, volumes (née anchors), resolver, volumes.toml, picker, Volumes editor, CLI | haywire-core builtin + haybale-studio + CLI | — | done (merged ff to master 17f31b352, 2026-10-30; plan removed after landing) |
 | S1b | the volumes file is the volume list (S1b-Q1–Q9) | haywire-core builtin + haybale-studio + CLI | S1 | done (merged ff to master 17f31b352, 2026-10-30; plan removed after landing) |
-| S2 | failure poisoning + failed-stays-dirty **+ benchmarks (§2.3)** | haywire-core VM | — | done (squashed on feat/s2-failure-poisoning, backup tag spandrel-s2-full, unmerged, 2026-10-30; reworked to bail-by-policy S2-Q10; live check passed) — [plan](2026-10-30-s2-failure-poisoning.md) |
+| S2 | failure poisoning + failed-stays-dirty **+ benchmarks (§2.3)** | haywire-core VM | — | done (squashed on feat/s2-failure-poisoning, backup tag spandrel-s2-full, 2026-10-30, on master as 7a399f123 and e3910de71; reworked to bail-by-policy S2-Q10; live check passed) — [plan](2026-10-30-s2-failure-poisoning.md) |
 | S4 | Run Button, For Each File, Path Exists?, Output Path | haybale-core | S1, S2 | done (merged ff to master 4add63fc2, 2026-10-31; live check passed; deferred minors listed in §2.2) — [plan](2026-10-30-s4-batch-nodes.md) |
 | S5 | rest of haybale-image | haybale-image (+ Split Path, Create Folder in haybale-core) | S0, S1 | done (merged ff to master b2fbfb565, 2026-10-31; still render live-checked, rest listed in §2.4) — [plan](2026-10-31-s5-haybale-image.md) |
 | S4b | List Files, Loop Array, Step Array | haybale-core | S4 | done (fcc03b7e2, merged with S5, 2026-10-31; slideshow live-checked) — decisions in §2.2 |
 | S6 | haybale-models (+ graph notices in graph-editor/haystack, catalog registry in core) | haybale-models | S1 | done (merged ff to master 4f2ebd3b2, 2026-11-01; live check passed incl. the S6b model picker; follow-ups and deferred minors listed in §2.1 and §2.5) — [plan](2026-10-31-s6-haybale-models.md) |
 | S3 | `--torch-backend` setting | haybale-marketplace | — | done (9d651f6b2 + widget 4dfdbd423 on master, 2026-11-01; live-checked; no slice plan — implemented inline; deviations in §2.6) |
 | S7 | spandrel nodes + settings | haybale-spandrel | S3, S5, S6 | done (haywire-repo `feat/s7-spandrel` 9c2a6096b…, haybale-spandrel `feat/s7-spandrel` b5da8d9…cc6788c, merged ff to master 2026-11-03; live check passed incl. batch + Upscaler macro; Inpaint live check is a priority follow-up; deviations in §2.7) — [plan](2026-11-01-s7-spandrel-nodes.md) |
-| S8 | extra arches → non-commercial architectures setting (reverses Q19B/Q33A, 2026-11-03) | haybale-spandrel | S7 | done (haybale-spandrel 30aa239 + haywire-repo on `feat/s8-noncommercial`, 2026-11-04, unmerged; deviations in §2.7) — [plan](2026-11-03-s8-noncommercial-arches.md) |
+| S8 | extra arches → non-commercial architectures setting (reverses Q19B/Q33A, 2026-11-03) | haybale-spandrel | S7 | done (haybale-spandrel 30aa239 + haywire-repo on `feat/s8-noncommercial`, 2026-11-04; the haywire-repo part reached master with fe325eaf0; deviations in §2.7) — [plan](2026-11-03-s8-noncommercial-arches.md) |
 | S9 | ~~visiongraph frame adapters~~ replaced by the [carrier metadata design](2026-11-06-carrier-metadata-design.md) | haybale-visiongraph | S5 | superseded |
 
 If S0 misses the realtime budget, revisit Q27 before S1.

@@ -3,7 +3,6 @@ name: model-sources
 description: The files behind one kind of address are found and fetched by a model source. haybale-models owns a fixed set of built-in sources, looked up by address prefix; libraries never register sources
 status: accepted
 see-also: ADR-0067, ADR-0068, ADR-0071, ADR-0073, ADR-0074
-level: library
 ---
 
 # Model sources

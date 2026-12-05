@@ -3,7 +3,6 @@ name: a-release-is-the-merge-of-a-release-pr-and-ci-tags-it
 description: A release is the merge of a release PR holding only the version bump; the merge run passes the PR gate, builds, tags and publishes in one run, so the user no longer pushes tags and "who may publish" becomes "who may merge"
 status: accepted
 see-also: ADR-0087, ADR-0089
-level: architectural
 ---
 
 # A release is the merge of a release PR, and CI tags it

@@ -7,7 +7,7 @@
 
 Builds on: S6 (haybale-models, [2026-10-31-s6-haybale-models.md](2026-10-31-s6-haybale-models.md)),
 ADR 0065 (named volumes), ADR 0067 (models identified by digest), ADR 0068 (the Hugging Face cache is a volume),
-[model-catalogs guide](../../guides/model-catalogs.md).
+[model-catalogs guide](../../docs/guides/model-catalogs.md).
 
 ---
 
@@ -412,5 +412,5 @@ Docs
 - Amend ADR 0068: framework caches are read-only except files haybale-models fetched for a catalog entry (MS-Q12).
 
 **Docs to update when slices land**
-- [model-catalogs guide](../../guides/model-catalogs.md): `cache`, `recommended`, `commercial`, whole-repo `hf://`; §3.1 "Workers never download" gains MS-Q14's recommendation.
+- [model-catalogs guide](../../docs/guides/model-catalogs.md): `cache`, `recommended`, `commercial`, whole-repo `hf://`; §3.1 "Workers never download" gains MS-Q14's recommendation.
 - Node canon: pass the resolved path to the framework (MS-Q14).

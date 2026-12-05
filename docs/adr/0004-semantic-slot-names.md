@@ -2,7 +2,6 @@
 name: semantic-slot-names
 description: Replace positional-string AppShell slot identifiers with the semantic SlotName StrEnum as a clean break, no migration shim
 status: accepted
-level: architectural
 ---
 
 # Rename workspace slots to semantic `SlotName` members, clean break

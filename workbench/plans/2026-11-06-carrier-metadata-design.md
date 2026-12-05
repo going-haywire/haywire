@@ -10,8 +10,8 @@ Settled by design conversation on 2026-11-06. Reverses non-goal 8 of
 
 | Plan | Repo | Status |
 |---|---|---|
-| [A: carrier types and Metadata nodes](2026-11-06-carrier-metadata.md) | haywire-repo | built 2026-11-06; Write Fields and MAT3/MAT4 added 2026-11-07; live-checked 2026-11-07; PR #8 |
-| [B: visiongraph on image types](2026-11-06-visiongraph-on-image-types.md) | haybale-visiongraph | committed on feat/image-types (1fdf507); webcam live-checked 2026-11-07 (gray path and OAK-D depth not tested); needs A released |
+| [A: carrier types and Metadata nodes](2026-11-06-carrier-metadata.md) | haywire-repo | built 2026-11-06; Write Fields and MAT3/MAT4 added 2026-11-07; merged 2026-11-07 in [#8](https://github.com/going-haywire/haywire/pull/8), whose body still owed a live check; none is on record |
+| [B: visiongraph on image types](2026-11-06-visiongraph-on-image-types.md) | haybale-visiongraph | committed on feat/image-types (1fdf507); webcam live-checked 2026-11-07 (gray path and OAK-D depth not tested); merged 2026-11-07 in [haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1) |
 
 ## 1. Why
 

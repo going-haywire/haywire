@@ -3,7 +3,6 @@ name: reload-and-reset-are-undoable
 description: A node Reset and a successful hot reload rebuild the node pristine through init(), and each is one undo step per graph whose Undo rebuilds the nodes exactly from their data from before
 status: superseded-in-part by ADR-0062
 see-also: ADR-0053, ADR-0058, ADR-0062
-level: framework
 ---
 
 # Reload and Reset are undoable

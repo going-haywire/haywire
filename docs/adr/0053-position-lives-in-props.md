@@ -3,7 +3,6 @@ name: position-lives-in-props
 description: A node's position lives only in its props posX/posY; the saved "position" key is dropped with no upgrader, a layout channel names the fields a canvas reads and writes, and moves take that channel
 status: accepted
 see-also: ADR-0029, ADR-0051
-level: core
 ---
 
 # A node's position lives in its props

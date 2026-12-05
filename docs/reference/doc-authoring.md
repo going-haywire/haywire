@@ -143,7 +143,7 @@ own front matter (below).
 
 ### ADRs
 
-An ADR's front matter (`name`, `description`, `status`, `see-also`, `level`) is copied
+An ADR's front matter (`name`, `description`, `status`, `see-also`) is copied
 from the latest ADR. Its `status` is one of:
 
 | `status` | Meaning |

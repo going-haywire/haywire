@@ -3,7 +3,6 @@ name: the-catalog-entry-entitles-remove
 description: A catalog entry entitles haybale-models to remove that entry's files from any volume that holds them — Models volume, framework caches, Hugging Face cache — whoever fetched them; and Cancel is offered only where a download can really stop
 status: accepted
 see-also: ADR-0068, ADR-0072, ADR-0073
-level: library
 ---
 
 # The catalog entry entitles Remove; Cancel only where a download stops

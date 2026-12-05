@@ -3,7 +3,6 @@ name: swinglets
 description: A third port type, the swinglet, may be either end of an edge; each port holds an incoming and an outgoing link set, and the formal check is positive
 status: accepted
 see-also: ADR-0036, ADR-0042, ADR-0043, ADR-0044, ADR-0047
-level: architectural
 ---
 
 # Swinglets: a port that may be either end of an edge

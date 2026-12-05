@@ -126,7 +126,7 @@ jobs:
   # Every direct requirement at its floor (ADR 0095): Linux and the non-browser tier, since a
   # resolution is the same on every platform. UV_RESOLUTION reaches every uv command (a plain
   # one relocks at highest) and --upgrade drops the lock's versions, which uv would otherwise
-  # keep (.insights/project_uv_lowest_direct_relocks.md).
+  # keep (docs/guides/development.md, *Tests*).
   floors:
     name: floors
     runs-on: ubuntu-24.04
