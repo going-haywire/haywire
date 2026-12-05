@@ -2,7 +2,7 @@
 
 Date: 2026-12-05 · Issue: [#349](https://github.com/going-haywire/haywire/issues/349) · Refs: [#342](https://github.com/going-haywire/haywire/issues/342) (real output latency, fixed in #350), [#343](https://github.com/going-haywire/haywire/issues/343) (one device both ways, revive tries again, fixed in #348), [#344](https://github.com/going-haywire/haywire/issues/344) (`missed`, fixed in #347), [#323](https://github.com/going-haywire/haywire/issues/323) (a callback without the GIL) · Evidence: [2026-12-04-audio-soak-results.md](2026-12-04-audio-soak-results.md) · Precedent: [2026-11-28-audio-device-manager.md](2026-11-28-audio-device-manager.md) (device health, badge, fold-out)
 
-| Status | proposal: needs the owner's decisions D1–D9 (below). No code changes. |
+| Status | decided (the owner, 2026-12-05): D1 a · D2 b · D3 b · D4 a · D5 c · D6 a · D7 a · D8 a · D9 c, every recommendation. The hint sentences of §4 and the editor texts of D9 are drafts, worded with the owner when built. No code changes. |
 |---|---|
 
 Scope: Device In, Device Out, and the Audio Devices editor texts they feed. Counters stay
@@ -272,7 +272,7 @@ Each with lettered options and a recommendation.
 - **b)** Traffic-light words: *OK*, *Warning*, *Failed*.
 - **c)** Audio-tool words: *Clean*, *Glitching*, *Lost device*.
 
-Recommend **a**: each name says what happens, and *Reviving*/*Not working* match the editor
+**Decided: a** (the owner, 2026-12-05). Recommend **a**: each name says what happens, and *Reviving*/*Not working* match the editor
 rows, so the node and the editor never use two words for one thing.
 
 **D2. How the state shows on the card** (touches public API).
@@ -285,7 +285,7 @@ rows, so the node and the editor never use two words for one thing.
   `--hw-danger`): the line itself turns amber/red. New widget API.
 - **d)** A new node health indicator in core (a dot in the header, every node could use it).
 
-Recommend **b** now, **c** as a follow-up only if the badge proves too quiet on stage (B).
+**Decided: b** (the owner, 2026-12-05). Recommend **b** now, **c** as a follow-up only if the badge proves too quiet on stage (B).
 Note: today's badge is always warning-toned; *Not working* in danger tone would need c or a
 `NodeWarning` severity (new API), so with b *Not working* is amber like the others and its
 wording carries the difference.
@@ -296,7 +296,7 @@ wording carries the difference.
 - **c)** Until the graph stops, or the user clears it.
 - **d)** 10 s live, and the node keeps a quiet "last dropout 03:12" in the badge menu until stop.
 
-Recommend **b**: long enough to be seen at a glance (B), short enough to clear once fixed
+**Decided: b** (the owner, 2026-12-05). Recommend **b**: long enough to be seen at a glance (B), short enough to clear once fixed
 (the user sees the change work). C's history goes to the fold-out and the log (D7); **d** only
 if the owner wants history on the node.
 
@@ -306,7 +306,7 @@ if the owner wants history on the node.
 - **c)** None on the node; fold-out and Farmhand only.
 - **d)** End to end (needs a measure across the graph; not available).
 
-Recommend **a**, whole ms, as `· 11 ms`: it is the one number users tune (Block Size, Prefill,
+**Decided: a** (the owner, 2026-12-05). Recommend **a**, whole ms, as `· 11 ms`: it is the one number users tune (Block Size, Prefill,
 Device Buffer), and both figures are now real.
 
 **D5. Counters for Farmhand** (new public API either way but **a**).
@@ -315,7 +315,7 @@ Device Buffer), and both figures are now real.
 - **c)** A haybale-audio Farmhand tool (`audio_status`): every device side's health and numbers, and every running Device In/Out's counters by cause, in one call.
 - **d)** Log only; `studio_soak.py` reads `studio.log`.
 
-Recommend **c**: it keeps the node clean, gives agents one call for both the editor's and the
+**Decided: c** (the owner, 2026-12-05). Recommend **c**: it keeps the node clean, gives agents one call for both the editor's and the
 nodes' numbers, and `studio_soak.py` switches to it. **b** is the cheaper fallback, but it is a
 port on every node (owner-reserved: counters in the node's UI).
 
@@ -324,7 +324,7 @@ port on every node (owner-reserved: counters in the node's UI).
 - **b)** In the badge menu under the hint, small: "since start: 2 late, 0 stalls".
 - **c)** In the status label's tooltip.
 
-Recommend **a**: the issue's point; the fold-out already answers "how many on this device".
+**Decided: a** (the owner, 2026-12-05). Recommend **a**: the issue's point; the fold-out already answers "how many on this device".
 
 **D7. Log policy.**
 - **a)** One INFO line per dropout burst (the first dropout after a clean hold time, then a
@@ -332,14 +332,14 @@ Recommend **a**: the issue's point; the fold-out already answers "how many on th
 - **b)** A line every N seconds while running (a heartbeat with all counters).
 - **c)** Nothing new.
 
-Recommend **a**: it gives C the *when* without flooding a long run; D reads the totals in
+**Decided: a** (the owner, 2026-12-05). Recommend **a**: it gives C the *when* without flooding a long run; D reads the totals in
 Farmhand.
 
 **D8. `queue_short` (the setting cannot work) before any stall happened.**
 - **a)** State *Dropouts* with "Raise Prefill" at once, before a stall (as today's `— raise Prefill`).
 - **b)** Only once a stall happens.
 
-Recommend **a**: the warning is certain, and it names the setting before the user hears it.
+**Decided: a** (the owner, 2026-12-05). Recommend **a**: the warning is certain, and it names the setting before the user hears it.
 
 **D9. The editor's health texts** (wording reserved for the owner).
 - **a)** Row line short (`Input · silent, reviving`, `Input · silent, revive failed`), the
@@ -348,7 +348,7 @@ Recommend **a**: the warning is certain, and it names the setting before the use
 - **b)** As today: reason, failure and advice on the row.
 - **c)** As a, and the Linux advice drops the manual `pactl` steps, since *Revive* runs them.
 
-Recommend **c**: *Revive* does what the `pactl` text tells the user to type; the row stays one
+**Decided: c** (the owner, 2026-12-05). Recommend **c**: *Revive* does what the `pactl` text tells the user to type; the row stays one
 readable line; the detail stays one hover away for D.
 
 ## 7. Checks before building
