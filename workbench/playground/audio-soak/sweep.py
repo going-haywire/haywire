@@ -50,6 +50,9 @@ PLANS: dict[str, list[tuple[str, list[str]]]] = {
         for b in (300, 20, 5)
         for p in (8, 4, 2, 1)
     ],
+    # Device Out's real latency against its Device Buffer (#342), on one device for both directions,
+    # so the input's gap when the output opens (#343) shows in `missed_ms`.
+    "latency": [(f"buf{b}", ["--prefill", "4", "--buffer-ms", str(b)]) for b in (300, 100, 50, 20, 10, 5)],
     # Load in the graph.
     "load": [
         ("base", []),
@@ -210,6 +213,8 @@ COLUMNS = [
     "in_missed_pct",
     "lat_p50_ms",
     "lat_max_ms",
+    "out_ms",
+    "missed_ms",
     "clicks",
     "cb_p50_us",
     "cb_p99_us",
@@ -285,6 +290,12 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         "in_missed_pct": missed_pct,
         "lat_p50_ms": round(lat["p50"], 1) if lat.get("p50") is not None else "",
         "lat_max_ms": round(lat["max"], 1) if lat.get("max") is not None else "",
+        # Device Out's latency as PortAudio reports it, and the input Device In missed over the whole
+        # run, warm-up included (#343's gap when the output opens).
+        "out_ms": round(1000 * final["out_device_frames"] / rate_of(summary), 1)
+        if final.get("out_device_frames")
+        else "",
+        "missed_ms": round(1000 * final["in_missed"] / rate_of(summary)) if "in_missed" in final else "",
         "clicks": f"{back}/{sent}" if sent is not None else "",
         "cb_p50_us": round(cb.get("cb_dur_us", {}).get("p50", 0)),
         "cb_p99_us": round(cb.get("cb_dur_us", {}).get("p99", 0)),
@@ -298,6 +309,10 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         "in_block": final.get("in_block"),
         "note": "; ".join(note),
     }
+
+
+def rate_of(summary: dict[str, Any]) -> int:
+    return int(summary.get("args", {}).get("rate", 48000))
 
 
 def write_table(plan: str, rows: list[dict[str, Any]], header: str) -> None:
@@ -317,7 +332,9 @@ def main() -> int:
     p.add_argument("--only", default="")
     p.add_argument("--tag", default="", help="suffix of the plan's result names (e.g. the Python version)")
     p.add_argument("--list", action="store_true")
-    p.add_argument("--retable", action="store_true", help="rebuild the plan's table from its results, run nothing")
+    p.add_argument(
+        "--retable", action="store_true", help="rebuild the plan's table from its results, run nothing"
+    )
     a, extra = p.parse_known_args()  # anything else goes to every soak.py run
     if a.list or not a.plan:
         for name, steps in PLANS.items():
@@ -335,8 +352,14 @@ def main() -> int:
         for step, _ in PLANS[a.plan]:
             summary_path = RESULTS / f"{plan_name}-{step}.summary.json"
             if summary_path.exists():
-                rows.append(row_of(step, json.loads(summary_path.read_text()), RESULTS / f"{plan_name}-{step}.jsonl"))
-        old = (RESULTS / f"{plan_name}.md").read_text().split("\n\n|")[0] if (RESULTS / f"{plan_name}.md").exists() else header
+                rows.append(
+                    row_of(step, json.loads(summary_path.read_text()), RESULTS / f"{plan_name}-{step}.jsonl")
+                )
+        old = (
+            (RESULTS / f"{plan_name}.md").read_text().split("\n\n|")[0]
+            if (RESULTS / f"{plan_name}.md").exists()
+            else header
+        )
         write_table(plan_name, rows, old)
         return 0
     for step, flags in PLANS[a.plan]:

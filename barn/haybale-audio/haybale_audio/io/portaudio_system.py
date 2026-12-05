@@ -54,6 +54,17 @@ _PORTAUDIO_ADVICE = {
     -9998: "it does not have this many channels; choose fewer",
 }
 
+#: The share of the Device Buffer asked of PortAudio under Core Audio (macOS). Its blocking output
+#: keeps a ring of its own besides the device buffer, of at least three device buffers rounded up to
+#: a power of two, and the Line keeps it full: asked for the whole Device Buffer, the output plays
+#: 3-5 times as much (#342). A quarter brings ring and device buffer to about the Device Buffer.
+CORE_AUDIO_SHARE = 0.25
+#: The least latency asked under Core Audio, in seconds. The ring is at least twice the latency asked,
+#: so from 5.4 ms on (at 48 kHz) it holds 1024 frames or more, four of the Line's writes
+#: (``lines.CHUNK_FRAMES``), whatever the device's own latency. A ring of two writes runs dry
+#: between them: tens of ``late`` a minute in the soak, on BlackHole and on the MacBook speakers.
+CORE_AUDIO_LEAST_S = 0.006
+
 #: Held while a stream opens and while PortAudio restarts, so a refresh cannot pull the device list
 #: from under a stream being opened.
 _PORTAUDIO = threading.Lock()
@@ -221,7 +232,7 @@ class PortAudioOutputBackend:
                     samplerate=sample_rate,
                     channels=channels,
                     dtype="float32",
-                    latency=latency if latency is not None else "high",
+                    latency=asked_latency(latency, sys.platform),
                     extra_settings=_extra_settings(sd, index, "output"),
                 )
             except sd.PortAudioError as exc:
@@ -231,8 +242,30 @@ class PortAudioOutputBackend:
         return _PortAudioOutput(stream, sample_rate)
 
 
+def asked_latency(latency: float | None, platform: str) -> float | str:
+    """Return the latency to ask PortAudio for, so the output plays about ``latency`` seconds.
+
+    Args:
+        latency: The Device Buffer in seconds; ``None`` for the device's default.
+        platform: ``sys.platform``.
+
+    Example:
+        >>> asked_latency(0.1, "darwin"), asked_latency(0.02, "linux"), asked_latency(None, "darwin")
+        (0.025, 0.02, 'high')
+    """
+    if latency is None:
+        return "high"
+    if platform == "darwin":  # PortAudio's only host API there is Core Audio
+        return max(latency * CORE_AUDIO_SHARE, CORE_AUDIO_LEAST_S)
+    return latency
+
+
 class _PortAudioOutput:
-    """An ``sounddevice`` output stream with the buffer size in frames."""
+    """An ``sounddevice`` output stream with the buffer size in frames.
+
+    The buffer is what PortAudio reports as the stream's latency: the device's buffer, its fixed
+    latency and, under Core Audio, the ring of the blocking stream.
+    """
 
     #: PortAudio reports a device that stops by its error on the next call instead.
     failure: str | None = None
