@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | doctrine decided 2026-12-05 (1a 2a 3a 4a 5a 6a 7a 8a); P1 in progress ([#352](https://github.com/going-haywire/haywire/issues/352)); P2–P9 await round-3 decisions |
+| Status | doctrine decided 2026-12-05 (1a 2a 3a 4a 5a 6a 7a 8a); P1 in progress ([#352](https://github.com/going-haywire/haywire/issues/352), PR [#353](https://github.com/going-haywire/haywire/pull/353)); P2–P9 await round-3 decisions |
 | Lead | docs ◆ lead (core main folder) |
 | Date | 2026-12-05 |
 
