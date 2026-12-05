@@ -46,6 +46,9 @@ DEFAULT_PRINCIPAL = "farmhand"
 STATUS_TOOL = "farmhand_studio_status"
 CONNECT_TOOL = "farmhand_studio_connect"
 
+#: Cap for waiting on the first studio connect attempt before answering list_tools/list_resources.
+FIRST_ATTEMPT_WAIT_S = 3.0
+
 _DOCS_PREFIX = "farmhand://docs/"
 _MANIFEST_URI = "farmhand://docs/_manifest"
 _DEV_PREFIX = "farmhand://dev/"
@@ -216,6 +219,8 @@ class Bridge:
         principal: The agent principal whose token is sent to a studio that requires one.
         document: The security document to read the token from; ``None`` is the user's.
         poll_s: How often to look for the studio and check the connection.
+        first_attempt_wait_s: Cap for waiting on the first connect attempt before answering
+            ``list_tools`` / ``list_resources`` (so a harness that lists once sees studio tools).
     """
 
     def __init__(
@@ -225,11 +230,13 @@ class Bridge:
         principal: str = DEFAULT_PRINCIPAL,
         document: Path | None = None,
         poll_s: float = 2.0,
+        first_attempt_wait_s: float = FIRST_ATTEMPT_WAIT_S,
     ) -> None:
         self.project = project
         self.principal = principal
         self.document = document
         self.poll_s = poll_s
+        self.first_attempt_wait_s = first_attempt_wait_s
         self.developer_root = developer_docs(project)
         self.server: Server = Server("farmhand", instructions=product_index(self.developer_root))
         self._downstream: ServerSession | None = None
@@ -238,6 +245,8 @@ class Bridge:
         self._connected_to: StudioTarget | None = None
         self._manual: tuple[int, str | None] | None = None
         self._last_problem = "no studio is running for this project"
+        # Set when the first connect attempt ends (tools fetched, refused, failed, or no studio).
+        self._first_attempt_done = anyio.Event()
         self._register()
 
     # -- where to connect ----------------------------------------------
@@ -261,12 +270,23 @@ class Bridge:
 
     # -- the upstream connection ---------------------------------------
 
+    def _mark_first_attempt_done(self) -> None:
+        """Release waiters of the first connect attempt; later calls are no-ops."""
+        if not self._first_attempt_done.is_set():
+            self._first_attempt_done.set()
+
+    async def _wait_for_first_attempt(self) -> None:
+        """Wait until the first connect attempt ends, or until ``first_attempt_wait_s`` elapses."""
+        with anyio.move_on_after(self.first_attempt_wait_s):
+            await self._first_attempt_done.wait()
+
     async def run_upstream(self) -> None:
         """Look for the studio, stay connected while it answers, and repeat; runs until cancelled."""
         while True:
             target = self.target()
             if target is None:
                 self._last_problem = "no studio is running for this project"
+                self._mark_first_attempt_done()
             else:
                 await self._connect(target)
             await anyio.sleep(self.poll_s)
@@ -279,6 +299,7 @@ class Bridge:
                 f"named {self.principal!r}: ask the user to run `haywire user add {self.principal} --agent "
                 "--tier edit` in their own terminal"
             )
+            self._mark_first_attempt_done()
             return
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         try:
@@ -291,6 +312,7 @@ class Bridge:
                 self._upstream = session
                 self._connected_to = target
                 await self._refresh_tools()
+                self._mark_first_attempt_done()
                 await self._announce()
                 logger.info("Connected to the studio at %s", target.url)
                 while self.target() == target:
@@ -309,6 +331,7 @@ class Bridge:
             else:
                 self._last_problem = f"the studio at {target.url} went away"
             logger.debug("Studio connection ended", exc_info=True)
+            self._mark_first_attempt_done()
         finally:
             if self._upstream is not None:
                 self._upstream = None
@@ -387,6 +410,7 @@ class Bridge:
         @server.list_tools()
         async def list_tools() -> list[types.Tool]:
             self._capture_session()
+            await self._wait_for_first_attempt()
             return self._own_tools() + self._upstream_tools
 
         @server.call_tool(validate_input=False)
@@ -412,6 +436,7 @@ class Bridge:
         @server.list_resources()
         async def list_resources() -> list[types.Resource]:
             self._capture_session()
+            await self._wait_for_first_attempt()
             own = self._developer_resources()
             if self._upstream is not None:
                 return (await self._upstream.list_resources()).resources + own
