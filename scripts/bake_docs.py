@@ -18,7 +18,8 @@ The result is written to a gitignored mirror under the haywire-core package dir
 (``src/haywire/_baked_docs/``) that the wheel force-includes as ``haywire/docs``.
 
 Run before ``uv build`` in the full workspace (barn packages installed so
-snippet sources resolve):
+snippet sources resolve), after ``scripts/generate_reference.py`` has written
+the API reference and the ADR index into ``docs/``:
 
     uv run python scripts/bake_docs.py [--version vX.Y.Z] [--out DIR]
 
@@ -41,6 +42,8 @@ from pymdownx.snippets import SnippetExtension, SnippetPreprocessor
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCS_ROOT = REPO_ROOT / "docs"
 DEFAULT_OUT = REPO_ROOT / "packages" / "haywire-core" / "src" / "haywire" / "_baked_docs"
+#: The page ``scripts/generate_reference.py`` writes first; without it the wheel would ship no API reference.
+API_INDEX = DOCS_ROOT / "reference" / "api" / "index.md"
 CORE_PYPROJECT = REPO_ROOT / "packages" / "haywire-core" / "pyproject.toml"
 
 GITHUB_BLOB_BASE = "https://github.com/going-haywire/haywire/blob"
@@ -187,6 +190,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if not API_INDEX.is_file():
+        print(f"No API reference at {API_INDEX}: run scripts/generate_reference.py first.", file=sys.stderr)
+        return 1
     version = args.version or core_version()
     bake(Path(args.out), version)
     return 0

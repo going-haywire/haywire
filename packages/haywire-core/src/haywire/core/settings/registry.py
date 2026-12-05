@@ -740,15 +740,22 @@ class SettingsRegistry(BaseRegistry[Settings]):
         self._notify_subscribers({name: SettingValue.unset()})
 
     def has_definition(self, name: str) -> bool:
+        """Return whether a setting is defined under the key ``name``, by a schema or by ``define()``."""
         return name in self._definitions
 
     def get_definition(self, name: str) -> setting | None:
+        """Return the setting defined under the key ``name``, or ``None`` if there is none."""
         return self._definitions.get(name)
 
     def all_definitions(self) -> dict[str, setting]:
+        """Return every defined setting by its key, in a new dict."""
         return dict(self._definitions)
 
     def definitions_by_category(self) -> dict[str, list[setting]]:
+        """Return the defined settings grouped by category, each group ordered by ``order``, then by key.
+
+        A category none of whose settings is still defined is left out.
+        """
         result = {}
         for category, names in self._categories.items():
             defns = [self._definitions[n] for n in names if n in self._definitions]

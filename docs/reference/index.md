@@ -8,4 +8,5 @@
 - [Coding standards](coding-standards.md)
 - [Writing a doc page](doc-authoring.md)
 - [Publishing releases](publish_releases.md)
-- API reference (auto-generated, future)
+- [API reference](api/index.md) (generated)
+- [Architecture decisions](../adr/index.md) (generated)

@@ -150,6 +150,11 @@ def get_type_registry() -> TypeRegistry:
 
 
 def get_catalog_registry() -> CatalogRegistry:
+    """Return the registry of the model catalog entries every library registered.
+
+    Raises:
+        RuntimeError: The studio has not set up its services yet.
+    """
     if _catalog_registry is None:
         raise RuntimeError(
             "CatalogRegistry not set in ambient context. Ensure DI is initialised before "
@@ -193,6 +198,11 @@ def get_signal_dispatcher() -> SignalDispatcher:
 
 
 def get_workspace_root() -> Path:
+    """Return the folder of the project the studio runs in, the one holding ``.haywire/`` and ``barn/``.
+
+    Raises:
+        RuntimeError: The studio has not set up its services yet.
+    """
     if _workspace_root is None:
         raise RuntimeError(
             "workspace_root not set in ambient context. "
@@ -202,6 +212,11 @@ def get_workspace_root() -> Path:
 
 
 def get_library_state_container() -> LibraryStateContainer:
+    """Return the container of the live library states, app-scoped and per session.
+
+    Raises:
+        RuntimeError: The studio has not set up its services yet.
+    """
     if _library_state_container is None:
         raise RuntimeError(
             "LibraryStateContainer not set in ambient context. "

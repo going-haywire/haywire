@@ -60,6 +60,7 @@ dev = [
     "haybale-models",
     "mkdocs-material>=9.7.6",
     "deptry>=0.25.1",
+    "griffe>=2.4.1",
 ]
 
 [tool.mypy]

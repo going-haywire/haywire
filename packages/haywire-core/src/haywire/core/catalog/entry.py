@@ -112,10 +112,12 @@ class CatalogEntry:
 
     @property
     def class_identity(self) -> BaseIdentity:
+        """The entry's identity, under the name a component class carries it."""
         return self.identity
 
     @property
     def class_library(self) -> LibraryIdentity:
+        """The identity of the library that ships the entry, under the name a component class carries it."""
         return self.library
 
     def fields(self) -> dict[str, Any]:

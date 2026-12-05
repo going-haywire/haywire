@@ -58,6 +58,7 @@ class BaseWidget(IWidget, ABC):
         ...
 
     def get_value(self) -> Any:
+        """Return the current value of the port or setting this widget shows."""
         return self.port.get_value()
 
     def accepts_write(self) -> bool:

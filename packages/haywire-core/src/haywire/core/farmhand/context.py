@@ -42,6 +42,28 @@ class Fenceable(Protocol):
 
 
 class FarmhandContext:
+    """The facade a Farmhand tool's ``run`` receives, one per call.
+
+    Reach the studio through it rather than around it: it resolves states and registries,
+    broadcasts signals to the open browser sessions, runs blocking work off the UI loop,
+    streams progress to the agent, checks the caller's access tier, and makes the call one
+    undo step.
+
+    Example::
+
+        async def run(self, ctx: FarmhandContext) -> dict:
+            state = ctx.state(MarketplaceState)          # a library's AppState
+            report = await ctx.offload(state.refresh)    # blocking work, off the UI loop
+            return {"summary": f"Refreshed: {report.haybales_resolved} haybales resolved."}
+
+        async def run(self, ctx: FarmhandContext, binding_id: str, registry_key: str) -> dict:
+            editor = _editor(ctx, binding_id)
+            ctx.fence(editor)                            # this call is one undo step
+            wrapper = editor.create_wrapper(registry_key, (3750.0, 3750.0))
+            ctx.broadcast(GraphDataMutated())            # open browser sessions redraw
+            return {"node_id": wrapper.node_id}
+    """
+
     def __init__(
         self,
         progress_reporter: Callable[[str], Awaitable[None]] | None = None,
@@ -126,4 +148,5 @@ class FarmhandContext:
         self._fenced.clear()
 
     def workspace_root(self) -> Path:
+        """Return the folder of the project the studio runs in."""
         return Path(get_workspace_root())

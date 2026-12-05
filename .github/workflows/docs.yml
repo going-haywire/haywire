@@ -32,6 +32,9 @@ jobs:
       - name: Install workspace
         run: uv sync --dev
 
+      - name: Generate the API reference and the ADR index
+        run: uv run python scripts/generate_reference.py
+
       - name: Build docs
         run: uv run mkdocs build --strict   # outputs to ./site (site_dir in mkdocs.yml)
 
