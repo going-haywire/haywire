@@ -745,7 +745,7 @@ def test_device_out_shows_its_dropout_hint_on_its_badge_and_logs_the_burst(
     clock = [0.0]
     node.hb_dropouts = DropoutWatch(clock=lambda: clock[0], what=lambda: "Device Out 'Headset'")
     write = _context("write")
-    caplog.set_level("INFO", logger="haybale_audio.manager.dropouts")
+    caplog.set_level("WARNING", logger="haybale_audio.manager.dropouts")
 
     assert node.worker(write, audio=_block(0.1)) == "next"
     assert node.wrapper.state.warnings == []

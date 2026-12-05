@@ -55,8 +55,8 @@ class DropoutWatch:
 
     ``look`` takes each cause's count so far; a count above the one of the last look is a new
     dropout. A count below it (the device was taken again, so its counts restarted) is no dropout.
-    A burst of dropouts is logged (INFO) when it starts and when the node is clean for ``hold_s``
-    again, with each cause's count since the node started.
+    A burst of dropouts is logged as a warning (the audio is degraded, still running) when it starts
+    and when the node is clean for ``hold_s`` again, with each cause's count since the node started.
 
     Args:
         hold_s: Seconds a cause is shown after its last dropout.
@@ -103,9 +103,9 @@ class DropoutWatch:
         if (shown is None) != (self._shown is None):
             totals = ", ".join(f"{cause.name} {count}" for cause, count in self._counts.items())
             if shown is not None:
-                logger.info("%s: dropouts start. %s (%s)", self._what(), shown.hint, totals)
+                logger.warning("%s: dropouts start. %s (%s)", self._what(), shown.hint, totals)
             else:
-                logger.info("%s: dropouts ended (%s since it started)", self._what(), totals)
+                logger.warning("%s: dropouts ended (%s since it started)", self._what(), totals)
         self._shown = shown
         return shown
 
