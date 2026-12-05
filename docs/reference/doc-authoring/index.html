@@ -5104,6 +5104,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="5. Front matter">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#adrs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ADRs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5598,6 +5615,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="5. Front matter">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#adrs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ADRs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5874,7 +5908,63 @@ hyphens, punctuation dropped (<code>### 5.1 Dry run</code> → <code>#51-dry-run
 </table>
 <p>Front matter is YAML: quote a value that holds <code>:</code> (<code>scope: "Core perspective: …"</code>).
 MkDocs drops front matter it cannot parse without a word. An ADR in <code>docs/adr/</code> has its
-own front matter: copy it from the latest ADR.</p>
+own front matter (below).</p>
+<h3 id="adrs">ADRs<a class="headerlink" href="#adrs" title="Permanent link">&para;</a></h3>
+<p>An ADR's front matter (<code>name</code>, <code>description</code>, <code>status</code>, <code>see-also</code>) is copied
+from the latest ADR. Its <code>status</code> is one of:</p>
+<table>
+<thead>
+<tr>
+<th><code>status</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accepted</code></td>
+<td>The decision holds.</td>
+</tr>
+<tr>
+<td><code>superseded-in-part by ADR-NNNN</code></td>
+<td>A later ADR replaced part of it; more than one successor is a list (<code>by ADR-0073, ADR-0074</code>). The body says which part and links the successor.</td>
+</tr>
+<tr>
+<td><code>superseded by ADR-NNNN</code></td>
+<td>A later ADR replaced all of it, and the body says so.</td>
+</tr>
+</tbody>
+</table>
+<p>A number is never reused. Five are missing:</p>
+<table>
+<thead>
+<tr>
+<th>Number</th>
+<th>What happened</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0015</td>
+<td><em>Promotion storage-key id</em>, folded into <a href="../../adr/0014-promotion-as-direction/">ADR 0014</a> as its amendment on 2026-07-05 (<code>b07aca751</code>).</td>
+</tr>
+<tr>
+<td>0016</td>
+<td><em>Cell-authoritative settings</em>, folded into <a href="../../adr/0013-settings-single-cell/">ADR 0013</a> as its amendment on 2026-07-05 (<code>b07aca751</code>).</td>
+</tr>
+<tr>
+<td>0020</td>
+<td><em>UiState, three-valued chrome</em>: named by the commits that built it (2026-07-06, <code>54552b7a5</code>) and linked from the setting canon, but the file was never committed; the dead link went on 2026-08-12 (<code>da98951b8</code>). The decision lives in the <a href="../../components/settings/setting-canon/">setting canon</a> and the glossary's <em>UiState</em>; ADR 0033 still cites it.</td>
+</tr>
+<tr>
+<td>0021</td>
+<td><em>watch() is a shadow() preset</em>, added on 2026-07-07 (<code>062c36e48</code>) and deleted in the ADR clean-up of 2026-08-12 (<code>306279714</code>). The decision lives in the <a href="../../components/settings/setting-canon/">setting canon</a>.</td>
+</tr>
+<tr>
+<td>0024</td>
+<td><em>Library metadata, single source</em>, folded into <a href="../../adr/0025-haybale-toml-is-canon/">ADR 0025</a> on 2026-08-12 (<code>306279714</code>).</td>
+</tr>
+</tbody>
+</table>
 <h2 id="6-the-build">6. The build<a class="headerlink" href="#6-the-build" title="Permanent link">&para;</a></h2>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </span></code></pre></div>

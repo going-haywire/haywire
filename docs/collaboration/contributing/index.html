@@ -5731,14 +5731,30 @@ three scripts are links into <code>dev/scripts/</code>.</p>
      one file; other files link to it instead of repeating it.</li>
 <li><strong>Plans and handoffs go in <code>workbench/plans/</code></strong>, never in <code>docs/</code>, which holds only
      published documentation. Permanent files (code, docs, skills) never link to a plan.</li>
-<li><strong>Tests never pin wording.</strong> A test checks what a message carries, not how it is
-     phrased: <a href="https://github.com/going-haywire/haywire/blob/master/tests/README.md#text-in-tests">Text in tests</a>.</li>
-<li><strong>Never change a version number</strong> (<code>pyproject.toml</code>, <code>haybale.toml</code>, <code>&gt;=</code> pins).
-     Releases are lockstep across all packages and only the maintainer cuts them.</li>
-<li><strong>Files that steer agents or CI</strong> (<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.mcp.json</code>, <code>t3.json</code>, <code>.claude/</code>,
-     <code>.github/</code>, and in core <code>dev/</code>)
-     may be changed, but the maintainer reads every line of such a change before merging;
-     the pull request gets the label <code>agent files</code> until then.</li>
+<li>
+<p><strong>A plan opens with a Status row</strong>, in a two-column table under its title, kept
+     current as the plan moves:</p>
+<div class="language-markdown highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>| | |
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>|---|---|
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>| Status | landed; decided 2026-11-28 (1a 2b 3a) |
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>| Landed in | [<span class="nt">#&lt;n&gt;</span>](<span class="na">https://github.com/going-haywire/haywire/pull/&lt;n&gt;</span>), ADR &lt;nnnn&gt;, &lt;page or path&gt; |
+</span></code></pre></div>
+<p>The state is one word first: <code>draft</code> (written, nothing decided), <code>decided</code> (the
+ owner's word, with its date), <code>landed</code> (merged, with a <em>Landed in</em> row linking the
+ pull requests and where the outcome now lives: an ADR, a page, the code) or <code>dropped</code>
+ (with why). A plan in slices gives the state of the whole, then each slice's. A
+ <a href="../workflow/#live-check">live check</a> adds <code>live-checked</code> with a link to the pull
+ request's section. <code>unknown</code> marks an older plan whose state the evidence does not
+ settle, until the owner says.
+   - <strong>Tests never pin wording.</strong> A test checks what a message carries, not how it is
+ phrased: <a href="https://github.com/going-haywire/haywire/blob/master/tests/README.md#text-in-tests">Text in tests</a>.
+   - <strong>Never change a version number</strong> (<code>pyproject.toml</code>, <code>haybale.toml</code>, <code>&gt;=</code> pins).
+ Releases are lockstep across all packages and only the maintainer cuts them.
+   - <strong>Files that steer agents or CI</strong> (<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.mcp.json</code>, <code>t3.json</code>, <code>.claude/</code>,
+ <code>.github/</code>, and in core <code>dev/</code>)
+ may be changed, but the maintainer reads every line of such a change before merging;
+ the pull request gets the label <code>agent files</code> until then.</p>
+</li>
 </ol>
 <h2 id="opening-the-pull-request">Opening the pull request<a class="headerlink" href="#opening-the-pull-request" title="Permanent link">&para;</a></h2>
 <p>Push to your fork and open the pull request against <code>going-haywire/haywire</code> <code>master</code>
