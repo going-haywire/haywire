@@ -700,4 +700,6 @@ def backend(choice: str) -> str:
 
 
 if __name__ == "__main__":
-    raise SystemExit(loopback_main())
+    code = loopback_main()
+    sys.stdout.flush()
+    os._exit(code)  # past the interpreter's teardown, as soak.py: the totals are written already

@@ -93,7 +93,9 @@ def main() -> int:
     p.add_argument("--tabs", type=int, default=1)
     p.add_argument("--minutes", type=float, default=5)
     p.add_argument("--meters", action="store_true")
-    p.add_argument("--graph", default="soak_loop_64ch", help="the running graph's name in the Haystack panel")
+    p.add_argument(
+        "--graph", default="soak_loop_64ch", help="the running graph's name in the Haystack panel"
+    )
     p.add_argument("--loop-device", default="BlackHole 16ch")
     p.add_argument("--ref-ch", type=int, default=15)
     p.add_argument("--cap-ch", type=int, default=0)
@@ -131,7 +133,12 @@ def main() -> int:
                 opened = f"meters not opened: {exc!r}"[:300]
         started = time.monotonic()
         with (out / f"{a.name}.studio.jsonl").open("w") as f:
-            f.write(json.dumps({"event": "start", "tabs": a.tabs, "graph_shown": shown, "meters": opened, "pid": pid}) + "\n")
+            f.write(
+                json.dumps(
+                    {"event": "start", "tabs": a.tabs, "graph_shown": shown, "meters": opened, "pid": pid}
+                )
+                + "\n"
+            )
             while time.monotonic() - started < a.minutes * 60:
                 time.sleep(1)
                 row = {

@@ -35,6 +35,7 @@ import gc
 import importlib
 import json
 import logging
+import os
 import platform
 import subprocess
 import sys
@@ -707,6 +708,7 @@ def main(argv: list[str] | None = None) -> int:
         gil.stop()
         sampler.stop()
         interpreter.shutdown()
+        close_lines(handles)
 
     summary: dict[str, Any] = {
         "name": args.name,
@@ -737,6 +739,29 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def close_lines(handles: dict[str, Any]) -> None:
+    """Close the device Lines now: a stopped graph only pauses them, for the grace period.
+
+    A JACK client left open when the process ends runs its threads into Python's teardown, and the
+    process ends in a segmentation fault (found on Linux, JACK on PipeWire).
+    """
+    from haybale_audio.manager.node_devices import device_lines
+
+    seen: list[Any] = [device_lines()]
+    for wrapper in [*handles["ins"], *handles["outs"]]:
+        node = wrapper.node
+        for user in (getattr(node, "hb_input", None), getattr(node, "hb_output", None)):
+            seen.append(getattr(user, "_lines", None))
+    closed: list[Any] = []
+    for lines in seen:
+        if lines is not None and not any(lines is c for c in closed):
+            closed.append(lines)
+            try:
+                lines.close_all()
+            except Exception as exc:  # teardown: say so, the results are written already
+                print(f"closing the Lines failed: {exc!r}", flush=True)
+
+
 def pair_speech(ends: list[float], texts: list[dict[str, Any]]) -> dict[str, Any]:
     """End of each utterance → the first text that came out after it."""
     delays, model = [], []
@@ -757,4 +782,10 @@ def pair_speech(ends: list[float], texts: list[dict[str, Any]]) -> dict[str, Any
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    code = main()
+    # Out without the interpreter's teardown: the sound system's threads (JACK's above all) may still
+    # call into Python while it tears down, which ends the process in a segmentation fault once every
+    # result is written.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)

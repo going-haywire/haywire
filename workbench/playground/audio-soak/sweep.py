@@ -403,7 +403,7 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 returncode = f"none: killed after {timeout:.0f} s"
         summary_path = RESULTS / f"{name}.summary.json"
-        if returncode != 0 or not summary_path.exists():
+        if not summary_path.exists():
             rows.append(
                 {
                     "step": step,
@@ -412,6 +412,10 @@ def main() -> int:
             )
         else:
             rows.append(row_of(step, json.loads(summary_path.read_text()), RESULTS / f"{name}.jsonl"))
+            if returncode != 0:  # measured in full, then failed on its way out: the row stands, noted
+                rows[-1]["note"] = "; ".join(
+                    x for x in (rows[-1]["note"], f"exit {returncode} after the summary") if x
+                )
         print(
             "   ",
             {
