@@ -370,6 +370,30 @@ readable line; the detail stays one hover away for D.
 4. Docs: the two node docstrings (their counter paragraphs), `AudioDevicesEditor`'s docstring,
    the generated docs.
 
+## After #323 (a callback in C, without the GIL)
+
+The design names causes, not counters, so #323 changes which counter feeds a cause and leaves
+the people, the journey, the states, the hints and D1–D9 as they are.
+
+| Part | After #323 |
+|---|---|
+| *Haywire was busy* (in) | Still needed, and it gets rarer: a GIL hold fills the C ring instead of skipping input, and only a hold longer than the ring loses audio. It is fed by a new ring-overflow count instead of `overflow` and `missed`; `missed` should read 0 on the C path and can stay as a safety check. |
+| `late` → *raise the Device Buffer* | Same hint. The C output's ring is sized to the Device Buffer, so running dry still means Python did not refill it within that time. The count comes from the ring instead of `OutputLine.late_writes`. |
+| `stalls`, `lost`, `dropped` | Unchanged: they belong to the graph, not to the callback. |
+| Latency (D4) | Unchanged on the node; Device Out plays the Device Buffer exactly (`asked_latency` goes, per #323's comment). |
+| *Reviving*, *Not working* | Unchanged for real silence (unplug, PipeWire's silent USB device, AUHAL -50 on one device both ways, which #323's comment says a C callback keeps). The false *silent* revive after a long GIL hold (torch, 5.4 s) goes away. |
+| §7 checks | `missed` at rest and the long GIL hold no longer matter on the C path, but still do on the Python fallback. |
+| D5 (counters to Farmhand) | More useful: the ring counts are new and need a place agents read. |
+
+Two limits:
+
+- **Linux first.** #323 ships manylinux wheels first and keeps the Python callbacks everywhere
+  else, and macOS is where the soak lost input. Until macOS has the C callback, everything above
+  holds there as written.
+- **A duplex stream per device** (#323's comment, to decide during that rewrite) opens and
+  revives both directions of one device together. Then a revive puts the device's Device In and
+  Device Out in *Reviving* at the same moment; the states stay per node.
+
 ## Not in this pass
 
 - Other audio nodes (Recorder, Clip Player …) and their status lines.
