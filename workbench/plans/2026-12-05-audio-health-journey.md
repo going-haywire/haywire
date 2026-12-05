@@ -55,7 +55,7 @@ sequenceDiagram
     participant D as Device
     U->>N: add Device In (or Out)
     N->>M: badge refresh (health of "System default")
-    M-->>N: closed → no badge; status "Idle"
+    M-->>N: closed → no badge, status "Idle"
     Note over U: ① keep System default, or pick a device
     U->>N: Device = "Focusrite"
     N->>M: health("Focusrite", input)
@@ -106,7 +106,7 @@ sequenceDiagram
     D--xN: device ran dry (late +1)
     N-->>U: state Dropouts (amber badge), hint "The device ran dry. Raise its Device Buffer in Audio devices."
     N->>F: log once per burst: cause + counts
-    E-->>U: row bar amber 2 s; fold-out "1 dropout"
+    E-->>U: row bar amber 2 s, fold-out "1 dropout"
     Note over U: ④ ignore (a one-off) or act after the set
     U->>E: Device Buffer 20 → 40 ms
     Note over N: no further dropout for the hold time (D3)
