@@ -3141,6 +3141,7 @@ def register_routes(library_service) -> None:
         from unittest.mock import MagicMock
 
         from haybale_studio.editors.volumes_editor import VolumesEditor
+        from haybale_studio.states.volumes_state import VolumesState
         from haywire.core.volumes import VolumeStore, set_volume_store
 
         if theme_css:
@@ -3155,6 +3156,7 @@ def register_routes(library_service) -> None:
         set_volume_store(store)
         context = MagicMock()
         context.can_admin.return_value = True
+        context.data = {VolumesState: VolumesState()}  # no Add request waiting
         with ui.element("div").style(f"width: {width}px; height: 400px").props('data-testid="volumes-host"'):
             container = ui.column().classes("w-full h-full")
             VolumesEditor(MagicMock()).draw(context, container)
