@@ -1,13 +1,13 @@
 [project]
 name = "haybale-studio"
-version = "0.6.9"
+version = "0.6.10"
 description = "Library for haywire studio"
 requires-python = ">=3.12"
 license = {text = "MIT"}
 
 dependencies = [
-    "haywire-core>=0.6.9",
-    "haywire-studio>=0.6.9",
+    "haywire-core>=0.6.10",
+    "haywire-studio>=0.6.10",
     "nicegui>=3.18.0",
 ]
 keywords = ["experimental", "project-local"]
