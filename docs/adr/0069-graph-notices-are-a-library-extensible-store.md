@@ -3,7 +3,6 @@ name: graph-notices-are-a-library-extensible-store
 description: GraphAppState holds notices that any library posts about an open graph; the haystack row shows them as an icon with a count and a popup with each notice's action
 status: accepted
 see-also: ADR-0067
-level: framework
 ---
 
 # Graph notices are a library-extensible store on GraphAppState

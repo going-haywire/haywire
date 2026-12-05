@@ -1,5 +1,10 @@
 # Marketplace editor: cleanup, row actions, curated-marketplace pointer
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-30 (§4); slices 1–3 live-checked ([#320](https://github.com/going-haywire/haywire/pull/320#live-check), [#322](https://github.com/going-haywire/haywire/pull/322#live-check), [#324](https://github.com/going-haywire/haywire/pull/324#live-check)) |
+| Landed in | slice 1 [#320](https://github.com/going-haywire/haywire/pull/320), slice 2 [#322](https://github.com/going-haywire/haywire/pull/322), slice 3 [#324](https://github.com/going-haywire/haywire/pull/324); `barn/haybale-marketplace/haybale_marketplace/editors/` |
+
 *Decided 2026-11-30 (§4). Issue: [#318](https://github.com/going-haywire/haywire/issues/318). Done: all three slices live-checked.*
 Ground: [2026-11-30-marketplace-editor-review.md](2026-11-30-marketplace-editor-review.md)
 (cited below as "review"). `B` = `library_browser_editor.py`, `O` = `library_overview_editor.py`,

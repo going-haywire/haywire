@@ -1,7 +1,12 @@
 # Grown pin removal: companion ports and the `on_pin_removed` hook pair
 
-Settled in an inquisition on 2026-11-14 (questions Q1–Q18 below). Design only: nothing is
-built yet. Inputs: the feasibility brief from the main checkout and the haybale-protokol
+| | |
+|---|---|
+| Status | landed; decided 2026-11-14; framework, mixer adoption and docs landed, and the haybale-protokol adoption (OSC) landed in its repository |
+| Landed in | [#103](https://github.com/going-haywire/haywire/pull/103), [haybale-protokol#9](https://github.com/going-haywire/haybale-protokol/pull/9), ADR 0082, `docs/components/nodes/node-canon.md` §7, `docs/guides/ports.md` (*Companions*), `packages/haywire-core/src/haywire/core/node/base.py` |
+
+Settled in an inquisition on 2026-11-14 (questions Q1–Q18 below); built as the Status
+table at the end says. Inputs: the feasibility brief from the main checkout and the haybale-protokol
 brief (OSC Receive / OSC Send, `ArgPins`).
 
 ## Problem
@@ -137,6 +142,7 @@ class BaseNode:
 | Slice | State |
 |---|---|
 | Design | Settled 2026-11-14 |
-| Framework + tests | Done 2026-11-14 on `feature/removePort`. Deviations: the undo snapshot covers only the port, ports with an owner and resolved folds, so an unrelated port's bad value cannot break a removal; `AddPortTestNode`'s `Str` side is the testbed (a `Note` companion in a resolved fold). |
-| Mixer adoption | Done 2026-11-14 on `feature/removePort`. Deviation: `_upgrade_saved_inputs()` sets `origin` and `owner` on the saved `Gain`/`Mute` in place instead of re-adding them, so value, order and edges stay untouched. |
-| Docs + ADR | Done 2026-11-14 on `feature/removePort`: ADR 0082, node canon §7 (two subsections, live embeds from `AddPortTestNode`) and its hook reference, ports guide *Companions*, glossary marks dropped. |
+| Framework + tests | Done 2026-11-14 on `feature/removePort`, merged in [#103](https://github.com/going-haywire/haywire/pull/103). Deviations: the undo snapshot covers only the port, ports with an owner and resolved folds, so an unrelated port's bad value cannot break a removal; `AddPortTestNode`'s `Str` side is the testbed (a `Note` companion in a resolved fold). |
+| Mixer adoption | Done 2026-11-14 on `feature/removePort`, merged in [#103](https://github.com/going-haywire/haywire/pull/103). Deviation: `_upgrade_saved_inputs()` sets `origin` and `owner` on the saved `Gain`/`Mute` in place instead of re-adding them, so value, order and edges stay untouched. |
+| Docs + ADR | Done 2026-11-14 on `feature/removePort`, merged in [#103](https://github.com/going-haywire/haywire/pull/103): ADR 0082, node canon §7 (two subsections, live embeds from `AddPortTestNode`) and its hook reference, ports guide *Companions*, glossary marks dropped. |
+| haybale-protokol adoption | Done 2026-11-15 in its repository: [haybale-protokol#9](https://github.com/going-haywire/haybale-protokol/pull/9) (OSC follows a pin removed from its menu) |

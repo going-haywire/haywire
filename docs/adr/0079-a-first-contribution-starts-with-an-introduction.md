@@ -3,7 +3,6 @@ name: a-first-contribution-starts-with-an-introduction
 description: Before a first pull request, a contributor writes an introduction issue themselves and the maintainer accepts it with a label; a pull request without one is welcomed, labelled and held at the merge, never failed or closed
 status: accepted
 see-also: ADR-0080
-level: architectural
 ---
 
 # A first contribution starts with an introduction

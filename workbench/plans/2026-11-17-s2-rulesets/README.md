@@ -1,5 +1,10 @@
 # S2 rulesets: the commands the user runs
 
+| | |
+|---|---|
+| Status | landed; applied by the user 2026-11-17 (workflow review S2): rulesets 27491634 Permanent refs, 27491647 Release tags and 26753369 MasterMerger, all three `active` on 2026-12-05 |
+| Landed in | [#137](https://github.com/going-haywire/haywire/pull/137), ADR 0089, the GitHub rulesets of going-haywire/haywire |
+
 Decision Q11 of [the workflow review](../2026-11-16-workflow-review.md). Run from the
 repository root, in this order, as the user (the hook blocks these `gh api` writes for
 agents). Each JSON file is the full request body.

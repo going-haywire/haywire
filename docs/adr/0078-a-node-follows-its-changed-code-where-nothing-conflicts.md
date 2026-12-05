@@ -3,7 +3,6 @@ name: a-node-follows-its-changed-code-where-nothing-conflicts
 description: When a node's class changed its declaration, the node's saved ports follow the code field by field and keep what the user or the node changed; the node is reset only where both changed the same thing
 status: accepted
 see-also: ADR-0062, ADR-0076, ADR-0077
-level: framework
 ---
 
 # A node follows its changed code where nothing conflicts

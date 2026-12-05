@@ -3,7 +3,6 @@ name: a-placements-interior-is-runtime-state
 description: A macro placement's interior is never serialized and is keyed by the card's node id, so the template file is the only copy of the definition; a reload is absorbed in place rather than rebuilt, which is what keeps port values, the label and surviving edges
 status: accepted
 see-also: ADR-0036, ADR-0037
-level: architectural
 ---
 
 # A placement's interior is runtime state

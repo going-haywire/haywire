@@ -1,5 +1,9 @@
 # Visiongraph Round 6 Implementation Plan — Sample Depth + Colorize Depth
 
+| | |
+|---|---|
+| Status | dropped (owner, 2026-12-05): never built, and the `DEPTH_FRAME` both nodes read has since been replaced by haybale-image's depth type ([haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1)); decided 2026-07-06 (round-6 inquisition Q1–Q10) |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Two new haybale-visiongraph nodes — **Sample Depth** (median Z-depth in meters at a normalized coordinate of a `DEPTH_FRAME`) and **Colorize Depth** (`DEPTH_FRAME` → viewable colormapped frame) — implementing the design settled in the round-6 inquisition (Q1-Q10), plus the notes.md vocabulary/non-goals record.

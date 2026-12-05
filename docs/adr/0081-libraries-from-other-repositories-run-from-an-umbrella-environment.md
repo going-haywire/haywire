@@ -2,7 +2,6 @@
 name: libraries-from-other-repositories-run-from-an-umbrella-environment
 description: Libraries that live in their own repositories are never linked into barn/; a separate umbrella environment beside the repositories installs every package editable to run the full studio, while each repository keeps its own environment for its tests and CI
 status: accepted
-level: architectural
 ---
 
 # Libraries from other repositories run from an umbrella environment

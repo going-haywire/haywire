@@ -3,7 +3,6 @@ name: show-widget-strategy
 description: ShowWidgetStrategy enum gives each DataPort explicit per-direction control over inline widget visibility vs. link state, replacing one hardcoded rule
 status: superseded-in-part by ADR-0043, ADR-0044
 see-also: ADR-0043, ADR-0044
-level: architectural
 ---
 
 # `ShowWidgetStrategy` — per-port control of widget visibility vs. link state

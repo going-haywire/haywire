@@ -1,5 +1,10 @@
 # Marketplace editor review: how it is rendered (2026-11-30)
 
+| | |
+|---|---|
+| Status | landed; findings, followed by [the plan](2026-11-30-marketplace-editor-plan.md) for [#318](https://github.com/going-haywire/haywire/issues/318) |
+| Landed in | this note [#319](https://github.com/going-haywire/haywire/pull/319); the follow-up [#320](https://github.com/going-haywire/haywire/pull/320), [#322](https://github.com/going-haywire/haywire/pull/322), [#324](https://github.com/going-haywire/haywire/pull/324) |
+
 Findings note ahead of the owner's planned changes and additions to the marketplace
 editor. No code was changed. Read from source at `5a1383c79` (master). Everything below
 was read in the code. Points under *Observations* that depend on browser behaviour are

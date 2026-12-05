@@ -3,7 +3,6 @@ name: a-dependency-floor-is-the-oldest-version-known-to-work
 description: a published package's third-party requirement has a floor that is the oldest version known to work, raised only for a feature or fix it needs, with no cap or pin without a known break; a CI job tests every floor with uv's lowest-direct resolution
 status: accepted
 see-also: ADR-0087
-level: architectural
 ---
 
 # A dependency floor is the oldest version known to work

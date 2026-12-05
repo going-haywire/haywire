@@ -3,7 +3,6 @@ name: a-graph-file-stores-what-differs-from-the-code
 description: A saved port holds its floor plus what differs from its node's declaration, a load runs init() first, and the file names its libraries and declarations once (format v5)
 status: accepted
 see-also: ADR-0005, ADR-0019, ADR-0058, ADR-0062
-level: architectural
 ---
 
 # A graph file stores what differs from the code

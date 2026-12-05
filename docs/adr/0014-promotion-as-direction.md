@@ -1,9 +1,8 @@
 ---
 name: promotion-as-direction
 description: Promotion is a field plus a PortType direction; a setting and its promoted port share one cell as two views (superseded in part by ADR 0019 and, for freeze-on-disconnect, ADR 0040)
-status: accepted
+status: superseded-in-part by ADR-0019, ADR-0040
 see-also: ADR-0018, ADR-0019, ADR-0040
-level: architectural
 ---
 
 # Promotion is a field + a direction; a setting and a promoted port are one cell, two views

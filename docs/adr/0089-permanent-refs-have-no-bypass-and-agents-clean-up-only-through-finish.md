@@ -3,7 +3,6 @@ name: permanent-refs-have-no-bypass-and-agents-clean-up-only-through-finish
 description: master, gh-pages and the v* tags are protected by a ruleset with no bypass at all, a second ruleset gates merges with admin bypass only through a PR, and agents remove their merged branches and worktrees only through a finish script the hook allows
 status: accepted
 see-also: ADR-0080, ADR-0088
-level: architectural
 ---
 
 # Permanent refs have no bypass; agents clean up only through `finish`

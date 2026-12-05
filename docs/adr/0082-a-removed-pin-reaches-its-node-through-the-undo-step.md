@@ -3,7 +3,6 @@ name: a-removed-pin-reaches-its-node-through-the-undo-step
 description: Ports that exist for a grown port name it as their owner and are removed with it wherever ports are destroyed; the node hears of the user's removal through on_pin_removed and on_pin_restored, called by the undo step, which keeps what the node needs to reverse its reaction
 status: accepted
 see-also: ADR-0034, ADR-0064
-level: framework
 ---
 
 # A removed pin reaches its node through the undo step

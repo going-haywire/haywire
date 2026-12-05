@@ -115,6 +115,7 @@ run it locally (it rewrites `uv.lock` and `.venv`, so the last line puts both ba
 ```sh
 export UV_RESOLUTION=lowest-direct   # every uv command, or a plain one relocks at highest
 uv sync --upgrade --all-extras --dev # --upgrade: otherwise uv keeps the versions the lock holds
+uv pip list                          # check the floors are what got installed before trusting a green run
 uv run pytest -m "not browser and not perf" -n 4 -q
 unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 ```

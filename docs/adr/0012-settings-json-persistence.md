@@ -2,7 +2,6 @@
 name: settings-json-persistence
 description: Settings persistence switches from TOML to JSON, serializing each tier value through its declared IType's to_dict/from_dict at the disk edge
 status: accepted
-level: architectural
 ---
 
 # Persist settings as JSON; serialize each tier value through its IType at the disk edge

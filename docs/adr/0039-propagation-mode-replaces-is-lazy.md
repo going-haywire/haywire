@@ -3,7 +3,6 @@ name: propagation-mode-replaces-is-lazy
 description: An edge's delivery timing is one Propagation mode — lazy, eager or immediate — replacing the is_lazy flag; immediate is locked by the flow type and a promoted outlet's edges are locked lazy (immediate is now a wire role, not a mode — ADR 0042)
 status: superseded-in-part by ADR-0042
 see-also: ADR-0014, ADR-0033, ADR-0036, ADR-0042
-level: architectural
 ---
 
 # An edge's delivery timing is one Propagation mode, and some modes are locked

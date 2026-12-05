@@ -3,7 +3,6 @@ name: the-view-picks-the-skin
 description: Each node has a patch skin and a stage skin, each resolved framework < graph < node; a canvas draws with its view's skin and still tells the skin the view (`on_stage`). Skins carry tags that the skin lists filter on, and a stage canvas refuses any new edge it would not draw
 status: accepted
 see-also: ADR-0054
-level: core
 ---
 
 # The view picks the skin
