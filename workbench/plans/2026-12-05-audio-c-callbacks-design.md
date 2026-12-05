@@ -22,11 +22,11 @@ Date: 2026-12-05 · Branch: `docs/audio-c-callbacks-design` · Issue: [#323](htt
   cibuildwheel, in a repository of its own. haybale-audio stays pure Python and falls back to
   today's Python callbacks wherever the package is missing or fails to load.
 - **Recommended platform order:** PortAudio first (macOS, where the soak measured silent input
-  loss of 2–71 % under GIL load), JACK second, with a Linux baseline run of the soak before
-  either. This reverses the issue's "Linux first"; the reason is the soak's finding.
+  loss of 2–71 % under GIL load), JACK second; decided once a Linux baseline run of the soak
+  (slice 0) has numbers for both platforms. This would reverse the issue's "Linux first".
 - **The PipeWire config folder stays as long as the Python fallback can run on JACK.** With the C
   callback it is applied only when the fallback is in use; whether it can go entirely is decided
-  by a cancel stress run (slice 6).
+  by a cancel stress run (slice 5).
 - **Success is decided by numbers** from the soak's GIL sweep and the loopback clicks: 0 % input
   lost for every hold shorter than the ring, and the counters equal to the measured loss for the
   holds that are longer (see *Measurement plan*).
@@ -199,9 +199,12 @@ GIL load is measured on macOS (PortAudio) and not yet on Linux at all.
 - **O-c. Both in one go.** One release of the C package covering both, but a slice twice the size
   and two platforms to measure at once.
 
-**Recommendation: O-b, preceded by a Linux baseline** (slice 0): the soak's GIL sweep on Linux
-with JACK on PipeWire, so the JACK slice has a before. If the baseline shows Linux losing input
-the way macOS does, O-b still holds; if it shows the JACK path losing more, swap slices 2–3 and 4.
+**Decided (owner, 2026-12-05): this choice waits for the Linux baseline** (slice 0): the soak's
+GIL sweep on Linux with JACK on PipeWire. It is the evidence for O, and the JACK slice's before.
+Slice 0 blocks only this decision and slice 4; slices 1–2 can run beside it.
+
+**Recommendation, until then: O-b.** If the baseline shows Linux losing input the way macOS does,
+O-b holds; if it shows the JACK path losing more, O-a, and slice 4 moves before slices 2–3.
 
 Windows: same code as macOS (PortAudio), so it costs a wheel and a test run, not a slice. Its
 wheel is in the C package's matrix from its first release (option W-a in slice 1) or later.
@@ -318,7 +321,7 @@ approve.
 
 | # | Slice | Where | Done when |
 |---|---|---|---|
-| 0 | **Linux baseline.** Run the soak's GIL sweep and hour run on Linux (JACK on PipeWire, a loopback sink); teach `CallbackProbe` to time the JACK process callback; write the numbers into the soak results. | monorepo, `workbench/` | the Linux row of the *before* column is filled |
+| 0 | **Linux baseline**, before decision O and slice 4, beside slices 1–2 (owner, 2026-12-05). A task of the lead on the Mac (`test/audio-soak-linux`) teaches the harness JACK: `CallbackProbe` times `_JackInput._process` (today it wraps only `sounddevice.InputStream`, so on JACK the callback columns and `in_short_pct` stay empty), `in_short_pct` counts what reaches `InputLine._on_audio` on both paths, and one script sets up a PipeWire null sink and runs the GIL sweep and an hour at rest unattended. The owner runs it on the Linux machine (no agent there) and pushes the result files; the task writes them into the soak results. | monorepo, `workbench/` | the Linux row of the *before* column is filled |
 | 1 | **The C package.** SPSC ring, counters, PortAudio and JACK callbacks (both: the C is small, and one ABI saves a second release), `rt_abi_version`; C unit tests (ring, ADC gaps from the shared table, a fake device driving the callbacks); cibuildwheel for macOS and manylinux (W-a: Windows too, W-b: later). Released as 0.1.0. | new repository | wheels on PyPI for the chosen platforms |
 | 2 | **PortAudio input in C.** `rt_streams` loader and `_RtInput`; `PortAudioInputBackend.open` returns it when the library loaded; the F-b switch and the status line; reader thread; liveness from `frames_delivered`; `DeviceInput` queue raised to the ring depth; soak probe reads the counters. | haybale-audio, harness | the macOS GIL rows meet *after* |
 | 3 | **PortAudio output in C.** `_RtOutput` with a ring sized to the Device Buffer; `asked_latency`, `CORE_AUDIO_SHARE`, `CORE_AUDIO_LEAST_S` used only by the fallback; one-device runs for X-c. | haybale-audio | output `late` and latency rows recorded; X decided |
@@ -336,7 +339,7 @@ where the package is missing, against fake device drivers (no sound card in CI).
 | P: form of the C code | a separate cffi ABI-mode shared library · b in haybale-audio · c API mode · d rtmixer · e child process · f free-threaded | **a** |
 | N: home and name | a new repository · b monorepo folder; name | **a**; name yours (not `haybale-*`) |
 | D: dependency | a markers · b extra · c everywhere with sdist | **a** |
-| O: platform order | a Linux first · b PortAudio first · c both | **b**, after the Linux baseline |
+| O: platform order | a Linux first · b PortAudio first · c both | decided after slice 0; **b** unless Linux loses more |
 | W: Windows wheel | a in 0.1.0 · b later | **a** (the code is the same as macOS) |
 | F: fallback | a automatic · b + settings switch · c + env var | **b** |
 | C: PipeWire folder | a keep · b only with the fallback · c remove | **b**, after the stress |
