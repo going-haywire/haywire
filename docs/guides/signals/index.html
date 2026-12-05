@@ -6148,7 +6148,7 @@
 </span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>
 </span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>    <span class="n">editor</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseEditor</span><span class="p">]</span>
 </span></code></pre></div>
-<p>Naming the class means importing it, which a publisher cannot always do: <code>haywire-core</code> may never import a barn library. So <code>Reveal</code> is one member of a family rooted at <code>RevealSignal</code>, which carries <code>binding_id</code> and <code>label</code> and <em>nothing</em> about which editor. Subclasses that name no editor (<code>RevealComponentSource</code>, <code>RevealComponentDocs</code>, <code>RevealSource</code>) are claimed by whichever editor class declares <code>@reveal_on</code> for them — the publisher describes <em>what</em> to show, the editor decides that it is the one to show it. See <a href="../../components/editors/editor-canon/#3-important-concepts">components/editors</a> for the decorator and its hook contract.</p>
+<p>Naming the class means importing it, which a publisher cannot always do: <code>haywire-core</code> may never import a barn library. So <code>Reveal</code> is one member of a family rooted at <code>RevealSignal</code>, which carries <code>binding_id</code> and <code>label</code> and <em>nothing</em> about which editor. Subclasses that name no editor (<code>RevealComponentSource</code>, <code>RevealComponentDocs</code>, <code>RevealSource</code>, <code>RevealAddVolume</code>) are claimed by whichever editor class declares <code>@reveal_on</code> for them — the publisher describes <em>what</em> to show, the editor decides that it is the one to show it. See <a href="../../components/editors/editor-canon/#3-important-concepts">components/editors</a> for the decorator and its hook contract.</p>
 <p><code>Signal</code> and <code>CommandSignal</code> both carry the <code>cross_session: ClassVar[bool] = False</code> flag from <code>Signal</code>. Override on a subclass to opt into cross-session broadcast:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">LibraryCatalogChanged</span><span class="p">(</span><span class="n">Signal</span><span class="p">):</span>
@@ -6233,6 +6233,11 @@
 <td>A ledger entry's triage state changed (seen/deleted)</td>
 <td>✅</td>
 </tr>
+<tr>
+<td><code>VolumesChanged</code></td>
+<td>The volumes file changed (a volume added, edited, removed or reset); subscribers re-read <code>list_volumes()</code></td>
+<td>✅</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Imperatives</strong> — "do Y"; conventionally one subscriber (the AppShell):</p>
@@ -6263,6 +6268,11 @@
 <tr>
 <td><code>RevealSource</code></td>
 <td>"Open this file" — <code>binding_id</code> <em>is</em> the path, no editor named</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>RevealAddVolume</code></td>
+<td>"Let the user add this volume" — the Volumes editor's Add dialog, filled in; the user adds or cancels</td>
 <td>—</td>
 </tr>
 <tr>

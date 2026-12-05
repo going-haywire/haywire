@@ -4434,6 +4434,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How a library adds a volume">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#asking-the-user-for-a-volume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Asking the user for a volume
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5532,6 +5549,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How a library adds a volume">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#asking-the-user-for-a-volume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Asking the user for a volume
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5653,6 +5687,7 @@
 <p>Everything in an entry except its key can be changed: label, description and location. <code>location</code> must be absolute; <code>label</code> defaults to the key's name part. <code>suggested</code>, on a library's volume only, is the location its library suggests (see below); the library writes it, and a non-absolute one is ignored with a warning.</p>
 <p><code>VolumeStore</code> reads and writes the file. It re-reads the file when its modification time or size changes. A write re-reads the file under a per-file lock, applies the change, and replaces the file atomically (a temporary file renamed over it), so libraries adding volumes from several threads at once lose nothing. When reading, a bad entry (an invalid key, a relative location) is logged and skipped. An unreadable file lists only the project volume, and writes to it raise <code>ValueError</code> instead of overwriting it. An entry in the older form <code>[volumes] scans = "/abs"</code> reads as the user volume <code>scans</code> and is rewritten in the table form on the next write.</p>
 <p>The ambient store comes from <code>get_volume_store()</code>; <code>set_volume_store()</code> installs another, which tests use with a store on a temporary path.</p>
+<p>After every write that changed the file (<code>add</code>, <code>update</code>, <code>remove</code>, <code>reset</code>, <code>ensure</code>), the store calls the zero-arg listeners added with <code>add_listener</code>, outside its lock and on the writing thread. The studio adds one to the ambient store at startup (<code>HaywireApp._wire_store_broadcasts</code>) and broadcasts <code>VolumesChanged</code> to every session, after hopping onto the event loop. A write from another process, such as <code>haywire volumes</code> on the command line, sends nothing; an open Volumes editor shows it on its next redraw.</p>
 <p>The file is not a setting: the app never writes the global settings tier, and workspace <code>settings.json</code> is committed with the project, while volumes are per machine.</p>
 <h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
 <p>A volume key follows the registry-key pattern <code>&lt;library-id&gt;:volume:&lt;name&gt;</code> (<code>^[a-z][a-z0-9-]*:volume:[a-z][a-z0-9_-]*$</code>). The prefix says who added the volume:</p>
@@ -5674,7 +5709,7 @@
 </tr>
 <tr>
 <td><code>user:volume:scans</code></td>
-<td>a user, in the Volumes editor or the CLI (<code>user_volume_key("scans")</code>)</td>
+<td>a user, in the Volumes editor or the CLI (<code>user_volume_key("scans")</code>), also when a library asked for it (see below)</td>
 </tr>
 </tbody>
 </table>
@@ -5713,6 +5748,15 @@
 <p><code>ensure_volume</code> adds the entry only when the key is absent, and records its <code>location</code> as the entry's <code>suggested</code> location, also on an entry that already exists. It never changes a volume's label, description or location once the volume exists, and never creates the folder: the library creates it when it first writes there. It is safe on every enable and hot reload; it writes the file only when something changed.</p>
 <p>A library's volume cannot be deleted. <code>VolumeStore.reset(key)</code> (the editor's "Reset to suggested location", <code>haywire volumes reset</code>) writes <code>suggested</code> back to <code>location</code> at once, so the volume never disappears while its library depends on it. Only user volumes (<code>user:volume:…</code>) can be deleted; the key tells which is which (<code>is_user_volume_key</code>). Uninstalling the library leaves its entry in the file.</p>
 <p>The suggested location of a library's volume is the library's choice. For model weights the suggestion is <code>~/.haywire/db/&lt;module&gt;/models</code>, so a tool that resets a library's data under <code>~/.haywire/db/</code> has to leave a <code>models</code> folder alone.</p>
+<h3 id="asking-the-user-for-a-volume">Asking the user for a volume<a class="headerlink" href="#asking-the-user-for-a-volume" title="Permanent link">&para;</a></h3>
+<p>A library never writes a user volume itself. To have the user add one (a folder the library made, to open in the studio's editors), it publishes <code>RevealAddVolume</code> in the session:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">RevealAddVolume</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">context</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">RevealAddVolume</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;agent-claude&quot;</span><span class="p">,</span> <span class="n">volume_label</span><span class="o">=</span><span class="s2">&quot;Agent Claude Code&quot;</span><span class="p">,</span> <span class="n">location</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">folder</span><span class="p">))</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">)</span>
+</span></code></pre></div>
+<p>The Volumes editor answers it (<code>@reveal_on</code>): it comes to the front with its Add dialog filled in. The user may change any field and presses Add, which makes <code>user:volume:&lt;name&gt;</code>, or Cancel, which writes nothing. With no Volumes editor installed, or in a session without <code>admin</code>, nothing answers. <code>volume_label</code> is the volume's label; the signal's own <code>label</code> is the revealed tab's, as on every <code>RevealSignal</code>.</p>
 <h2 id="the-value">The value<a class="headerlink" href="#the-value" title="Permanent link">&para;</a></h2>
 <p><code>VolumePath(volume, relative)</code> is a frozen dataclass; <code>volume</code> is the volume key. <code>relative</code> is a POSIX-style string (<code>/</code> separators) kept <strong>verbatim</strong>: nothing in the class rewrites or validates it. It serializes as <code>{"volume": ..., "relative": ...}</code>; a missing volume means the project volume.</p>
 <p>An optional third field, <code>base</code>, marks the folder a listing started from, a leading part of <code>relative</code>. List Files and For Each File set it to their <code>Folder</code>; every other node that builds a path leaves it empty. <code>subpath</code> is the part of <code>relative</code> below <code>base</code> (all of <code>relative</code> when <code>base</code> is empty or not a leading part). <code>base</code> takes no part in equality or hashing, and is serialized only when set. Split Path splits a path at its base into <code>Base</code>, <code>Subfolder</code>, <code>Name</code> and <code>Extension</code>.</p>
@@ -5736,7 +5780,7 @@
 <p>Its <code>mode</code> property selects <code>file</code> (existing file), <code>folder</code>, or <code>save</code> (a folder plus a file name typed in the browser). <code>extensions</code> filters the files the browser lists. The browser popup is built from the shared folder tree in <code>haywire/ui/elements/folder_tree.py</code> (<code>FolderTreeModel</code> and <code>folder_tree</code>), the same eager-then-lazy tree the file browser editor uses.</p>
 <h2 id="the-volumes-editor">The Volumes editor<a class="headerlink" href="#the-volumes-editor" title="Permanent link">&para;</a></h2>
 <p><code>VolumesEditor</code> (<code>barn/haybale-studio/haybale_studio/editors/volumes_editor.py</code>) is an editor with <code>requires=AccessTier.ADMIN</code>. It shows one row per volume: the label, and below it the location (or "not defined on this machine") with a missing marker. The location line crops its middle to fit the row (<code>hui.fitted_path</code>, <code>haywire/ui/elements/path_fit.py</code>: the line carries the path's parts, and a ResizeObserver script writes the longest split of them that fits), with the full path as its tooltip.</p>
-<p>A row's button opens the volume's details in a modal. When the session holds <code>admin</code>, the modal edits label, description and location (the key is shown, not editable). A user volume offers Delete; a library's volume shows its suggested location and offers "Reset to suggested location" instead (no button when no suggestion is recorded). The project volume, and every volume for a session without <code>admin</code>, opens read-only. The header's add button opens an Add modal: a name (the key is <code>user:volume:&lt;name&gt;</code>), label, description and location. Writes go through <code>VolumeStore</code>; a store error shows in the modal and keeps it open. Locations are typed as absolute server paths, since the browser cannot pick a folder on the server.</p>
+<p>A row's button opens the volume's details in a modal. When the session holds <code>admin</code>, the modal edits label, description and location (the key is shown, not editable). A user volume offers Delete; a library's volume shows its suggested location and offers "Reset to suggested location" instead (no button when no suggestion is recorded). The project volume, and every volume for a session without <code>admin</code>, opens read-only. The header's add button opens an Add modal: a name (the key is <code>user:volume:&lt;name&gt;</code>), label, description and location; <code>RevealAddVolume</code> opens the same modal filled in. Writes go through <code>VolumeStore</code>; a store error shows in the modal and keeps it open. Every open Volumes editor redraws its rows on <code>VolumesChanged</code>, so a write in one session, or a library's <code>ensure_volume</code>, shows at once in every session. Locations are typed as absolute server paths, since the browser cannot pick a folder on the server.</p>
 <h2 id="the-cli">The CLI<a class="headerlink" href="#the-cli" title="Permanent link">&para;</a></h2>
 <p><code>haywire volumes</code> (<code>packages/haywire-studio/src/haywire_studio/cli/volumescmd.py</code>) edits the same file on the server. <code>set</code>, <code>remove</code> and <code>reset</code> take a key, or its name part when exactly one volume has that name. Folders are made absolute against the current directory and never created.</p>
 <table>
