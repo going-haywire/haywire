@@ -305,8 +305,11 @@ def test_an_open_device_is_working_and_silent_once_it_delivers_nothing(state, sy
     assert "pactl suspend-source <name> 1, then 0" in health.reason
     assert not health.healthy
     assert state.unhealthy(), "the editor's dot"
-    system.in_backend.stream.feed(0.1)
-    assert wait_until(lambda: state.health("Headset", "input").state == "working")
+    # Delivering on every look: one block makes the Line work for only NO_AUDIO_SECONDS (0.2 s here),
+    # a window a loaded runner can miss between two looks.
+    assert wait_until(
+        lambda: (system.in_backend.stream.feed(0.1), state.health("Headset", "input").state == "working")[1]
+    )
     device.close()
     assert state.health("Headset", "input").state == "closed"
     assert heard[-1] == "closed"

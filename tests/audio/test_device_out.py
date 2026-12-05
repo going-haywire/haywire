@@ -557,3 +557,50 @@ def test_status_before_the_period_is_measured():
     out = _output(FakeBackend())
     out.write(_block(0.1))
     assert status_text(out).startswith("Playing 2 ch at 48000 Hz, queue 5 ms, period –, stalls 0")
+
+
+# --- the latency asked of PortAudio (#342) ------------------------------------------------
+
+
+def test_core_audio_is_asked_for_a_quarter_of_the_device_buffer():
+    """Core Audio's blocking output adds a ring of three or more device buffers: a quarter in all."""
+    from haybale_audio.io.portaudio_system import asked_latency
+
+    assert asked_latency(0.3, "darwin") == pytest.approx(0.075)
+    assert asked_latency(0.04, "darwin") == pytest.approx(0.01)
+
+
+def test_core_audio_is_asked_for_enough_that_its_ring_holds_four_writes():
+    from haybale_audio.io.portaudio_system import asked_latency
+
+    assert asked_latency(0.02, "darwin") == pytest.approx(0.006)
+
+
+def test_other_host_apis_and_the_device_default_are_asked_as_set():
+    from haybale_audio.io.portaudio_system import asked_latency
+
+    assert asked_latency(0.02, "linux") == pytest.approx(0.02)
+    assert asked_latency(0.02, "win32") == pytest.approx(0.02)
+    assert asked_latency(None, "darwin") == "high"
+
+
+def test_the_output_opens_with_the_latency_asked(monkeypatch):
+    from haybale_audio.io.portaudio_system import PortAudioOutputBackend
+
+    opened: list[Any] = []
+
+    class OutputStream:
+        latency = 0.0253
+
+        def __init__(self, **kwargs: Any) -> None:
+            opened.append(kwargs["latency"])
+
+    sd = MagicMock()
+    sd.OutputStream = OutputStream
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr("haybale_audio.io.portaudio_system._index", lambda device, kind: 0)
+    monkeypatch.setattr("haybale_audio.io.portaudio_system._extra_settings", lambda sd, index, kind: None)
+    stream = PortAudioOutputBackend().open("Speakers", 48000, 2, latency=0.1)
+    assert opened == [pytest.approx(0.025)]
+    assert stream.buffer_frames == 1214, "what the device holds is what PortAudio reports, ring and all"
