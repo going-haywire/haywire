@@ -6,11 +6,11 @@
 [[haybales]]
 name = "haybale-image"
 label = "Image"
-version = "0.6.9"
-require = "haywire-core>=0.6.9"
+version = "0.6.10"
+require = "haywire-core>=0.6.10"
 description = "Image types, IO and viewers shared by vision and ML libraries"
 source = "pypi"
-install_spec = "haybale-image==0.6.9"
+install_spec = "haybale-image==0.6.10"
 tags = ["image"]
 on_reload = "none"
 origin = "https://github.com/going-haywire/haywire"
