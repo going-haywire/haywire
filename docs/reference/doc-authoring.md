@@ -158,8 +158,7 @@ see-also:
 
 Front matter is YAML: quote a value that holds `: ` (`scope: "Core perspective: …"`).
 MkDocs drops front matter it cannot parse without a word. An ADR in `docs/adr/` has its
-own front matter: copy it from the latest ADR. The [ADR index](../adr/index.md) is
-generated from it (`status`, `supersedes`) and from each ADR's heading.
+own front matter: copy it from the latest ADR.
 
 ## 6. The build
 
@@ -168,9 +167,9 @@ uv run python scripts/generate_reference.py   # the API reference and the ADR in
 uv run mkdocs build --strict
 ```
 
-The script writes `reference/api/` and `adr/index.md` from the docstrings of
-`haywire.api` and `haywire.api.workbench` and from the ADRs; the build links to them, so it
-runs first. CI runs both on every pull request, and the script once more with `--check`,
+The script writes `reference/api/` from the docstrings of `haywire.api` and
+`haywire.api.workbench`, and the [ADR index](../adr/index.md) from each ADR's front matter
+(`status`, `supersedes`) and heading; the build links to them, so it runs first. CI runs both on every pull request, and the script once more with `--check`,
 which fails when a public name, or a public method or property of a public class, has no
 docstring. The build fails on a dead link, a missing anchor, a link to a file outside
 `docs/`, and a missing snippet file or tag. Run both after you change a link, an embed or a

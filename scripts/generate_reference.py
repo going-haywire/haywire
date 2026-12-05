@@ -1092,8 +1092,10 @@ def adr_index(adr_dir: Path) -> str:
         "# Architecture decisions",
         "",
         "Each ADR records one decision: its context, the decision, the alternatives considered and its "
-        "consequences. A successor replaces the decision, in whole or in part. Generated from each ADR's "
-        "front matter (`status`, `supersedes`) and heading.",
+        "consequences. A successor replaces the decision, in whole or in part. A number is never reused: "
+        "what each status means, and why some numbers are missing, is in "
+        "[Writing a doc page](../reference/doc-authoring.md#adrs). Generated from each ADR's front "
+        "matter (`status`, `supersedes`) and heading.",
         "",
         "| ADR | Title | Status | Successor |",
         "|---|---|---|---|",
