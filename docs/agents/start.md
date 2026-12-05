@@ -70,6 +70,9 @@ named `farmhand`, which they create once per machine, also in their own terminal
 
 ## 3b. Develop Haywire: the clones
 
+The same setup for people, with every command, is
+[Developing Haywire: setup](../guides/development.md#setup); the steps below are the agent's.
+
 1. **The GitHub CLI**, logged in. Check `gh --version` and `gh auth status`. If it is missing, the
    person installs it ([cli.github.com](https://cli.github.com/)); logging in is theirs:
    `gh auth login`, then `gh auth setup-git`. The workflow's hooks also need `jq`

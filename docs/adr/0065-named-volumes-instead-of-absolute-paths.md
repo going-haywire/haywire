@@ -2,8 +2,7 @@
 name: named-volumes-instead-of-absolute-paths
 description: Graphs store paths as (volume key, relative); ~/.haywire/volumes.toml is the list of volumes on the machine; libraries add theirs from AppState.on_enable; escapes are refused, symlinks below the root are checked and not followed in the result
 status: accepted
-see-also: ADR-0016, ADR-0060
-level: framework
+see-also: ADR-0060
 ---
 
 # Named volumes instead of absolute paths

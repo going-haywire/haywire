@@ -3,7 +3,6 @@ name: the-stage-view
 description: "The stage is a second layout channel; stage view is a second keep-alive canvas per open level that shows on-stage nodes at stage coordinates relative to a fixed origin. It is a display, not a mode: editing is the same as in patch view, and a skin draws on-stage pins only when told `on_stage`; the skin a stage view draws with is the node's stage skin (ADR 0056)"
 status: accepted
 see-also: ADR-0029, ADR-0051, ADR-0053, ADR-0056
-level: core
 ---
 
 # The stage view

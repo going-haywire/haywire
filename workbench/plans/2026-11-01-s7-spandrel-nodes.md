@@ -1,5 +1,10 @@
 # S7 — spandrel nodes + settings Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-01 (S7-Q1–Q18) |
+| Landed in | haybale-spandrel [`b5da8d9`](https://github.com/going-haywire/haybale-spandrel/commit/b5da8d9)…[`cc6788c`](https://github.com/going-haywire/haybale-spandrel/commit/cc6788c) and haywire [`9c2a6096b`](https://github.com/going-haywire/haywire/commit/9c2a6096b)…[`844424df4`](https://github.com/going-haywire/haywire/commit/844424df4) (on master 2026-11-03, before pull requests), ADR 0071, `barn/haybale-spandrel/haybale_spandrel/` in going-haywire/haybale-spandrel |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (chosen: inline, S7-Q18B). Steps use checkbox (`- [ ]`) syntax for tracking. **Never commit without the user's explicit consent** — "Commit" steps mean "stage and ask".
 
 **Goal:** Load spandrel image models from haybale-models references and run them as haywire nodes (Load Model, Upscale Image, Inpaint, Model Info), with library settings for device, precision and memory budget, a small catalog and a "Batch Upscale Folder" macro.

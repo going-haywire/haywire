@@ -3,7 +3,6 @@ name: the-simple-path-is-the-floor
 description: The path from haywire init to the Share wizard needs only git and a host account and nothing added to the product may break it; conveniences are bonuses, advanced users get guidance not enforcement, and the org's own libraries are advanced users whose workflow lives in the org's skill and templates, not in the product
 status: accepted
 see-also: ADR-0079, ADR-0081
-level: architectural
 ---
 
 # The simple path is the floor

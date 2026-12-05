@@ -3,7 +3,6 @@ name: callback-absence-and-immediate-guards
 description: A wire type may hold absence (callback ports are None when unsubscribed, saved as null, dropped by pools); an immediate inlet fires only on change and drops a write that closes a loop
 status: accepted
 see-also: ADR-0033, ADR-0039, ADR-0040, ADR-0041, ADR-0042
-level: architectural
 ---
 
 # Callback absence and the immediate guards

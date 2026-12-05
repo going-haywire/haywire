@@ -3,7 +3,6 @@ name: a-model-loader-lives-with-its-framework-library
 description: A framework library owns its model loader, its loaded-model types and its Load node; haybale-models owns model files, the catalog, the picker and the loaded-models pool. A loader's outlet takes its model kind from the first inlet it is connected to, and the picker offers only that kind
 status: accepted
 see-also: ADR-0067, ADR-0068, ADR-0070
-level: library
 ---
 
 # A model loader lives with its framework library

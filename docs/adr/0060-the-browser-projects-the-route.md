@@ -4,7 +4,6 @@ description: The browser gates input from what the server declares, not from its
 status: accepted
 see-also: ADR-0055, ADR-0051, ADR-0027
 supersedes: ADR-0055 (section "The browser layer")
-level: framework
 ---
 
 # The browser projects the route

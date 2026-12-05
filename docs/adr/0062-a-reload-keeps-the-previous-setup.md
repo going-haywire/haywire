@@ -3,7 +3,6 @@ name: a-reload-keeps-the-previous-setup
 description: A hot reload rebuilds nodes pristine and records no undo step; each node whose setup changed keeps its previous setup, which the user applies or dismisses from the card, in every graph
 status: accepted
 see-also: ADR-0058, ADR-0059, ADR-0061
-level: framework
 ---
 
 # A reload keeps the previous setup

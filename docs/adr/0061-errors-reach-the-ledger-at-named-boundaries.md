@@ -3,7 +3,6 @@ name: errors-reach-the-ledger-at-named-boundaries
 description: Failures on the studio's editing, running, load/save, hot-reload and Farmhand pathways reach the error ledger through report_failure at a short list of named error boundaries; a Refusal marks an expected rejection and stays out; repeats merge into the unseen entry
 status: accepted
 see-also: ADR-0055, ADR-0059
-level: core
 ---
 
 # Errors reach the ledger at named boundaries

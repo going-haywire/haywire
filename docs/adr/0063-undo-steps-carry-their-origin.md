@@ -3,7 +3,6 @@ name: undo-steps-carry-their-origin
 description: Every undo step records who recorded it (a session or a Farmhand call), a history lists itself read-only and reports changes, and the History editor shows a file's whole history with that origin
 status: accepted
 see-also: ADR-0055, ADR-0059
-level: framework
 ---
 
 # Undo steps carry their origin

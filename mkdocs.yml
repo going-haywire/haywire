@@ -92,97 +92,89 @@ extra_javascript:
   - https://unpkg.com/mermaid@11.17.2/dist/mermaid.min.js
   - javascripts/mermaid-theme.js
 
-# The tabs are the readers: Using Haywire (the studio), Writing libraries (nodes and the
-# other extension points, haybale packaging and sharing), Developing Haywire (the
-# repository, how people work together, system internals); Reference and Archive serve
-# all three. Regrouping here changes no page address: that comes from the file path.
-# components/ holds extension-point stories; haybale/ the library/package/marketplace
-# story; guides/ cross-component patterns and worked examples; collaboration/ who does
-# what across authors, users, contributors and maintainers; architecture/ system
-# internals; reference/ shared truth (glossary, design guide).
+# The tabs are the readers: Use (studio users), Build (library authors), Develop
+# (contributors) and Reference (all three; Archive sits in it). Inside a tab the pages group
+# by Diátaxis kind (Tutorials, How-to, Concepts, Reference), and only the kinds that have
+# pages appear. A page's kind follows from its doc_template, through the map in
+# docs/reference/doc-authoring.md (§2). A tab's first page is where its door on the home
+# page leads. Regrouping here changes no page address, which comes from the file path, so a
+# page is filed by its reader and kind whatever folder it sits in.
 nav:
   - Home: index.md
 
-  - Using Haywire:
-      - Setting up with an agent: agents/start.md
-      - Guides:
+  - Use:
+      - How-to:
+          - Subscribe and install: collaboration/subscribe-and-install.md
           - Subscribing to marketplaces: guides/subscribing-to-marketplaces.md
-          - Security: guides/security.md
           - Flow meters: guides/flow-meters.md
+          - Security: guides/security.md
+          - Setting up with an agent: agents/start.md
 
-  - Writing libraries:
-      - Perspectives:
-          - Node author: welcome/user/index.md
-          - Workbench extender: welcome/advanced/index.md
-      - Components:
-          - Nodes: components/nodes/node-canon.md
-          - Datatypes: components/datatypes/datatype-canon.md
-          - Adapters: components/adapters/adapter-canon.md
-          - Settings: components/settings/setting-canon.md
-          - Widgets: components/widgets/widget-canon.md
-          - Skins: components/skins/skin-canon.md
-          - Themes: components/themes/theme-canon.md
-          - Editors: components/editors/editor-canon.md
-          - Panels: components/panels/panel-canon.md
-          - States: components/states/state-canon.md
-          - Farmhands: components/farmhands/farmhand-canon.md
-      - Haybale:
-          - Authoring a haybale: haybale/haybale-canon.md
-          - Metadata flow: haybale/metadata-flow.md
-          - Marketplace: haybale/marketplace/marketplace-canon.md
-          - Marketplace — architecture: haybale/marketplace/haybale-marketplace-arch.md
-          - Curated marketplace: haybale/marketplace/curated-marketplace.md
-      - Guides:
-          - Node roles: guides/node-roles.md
-          - Ports: guides/ports.md
-          - Signals: guides/signals.md
-          - Panels: guides/panels.md
-          - Model catalogs: guides/model-catalogs.md
-          - Graph notices: guides/graph-notices.md
-          - Renaming a library: guides/rename-library.md
-          - Renaming components: guides/rename-components.md
-          - Sharing libraries: guides/sharing-libraries.md
-          - Publishing to PyPI: guides/publish-to-pypi.md
-
-  - Developing Haywire:
-      - Start here:
-          - Core perspective: welcome/core/index.md
-          - Setup and commands: guides/development.md
-      - Collaboration:
-          - collaboration/index.md
-          - Basics: collaboration/basics.md
-          - Contributing: collaboration/contributing.md
-          - The workflow: collaboration/workflow.md
-          - Agent tooling, what lives where: collaboration/agent-tooling.md
-          - Library authors:
+  - Build:
+      - How-to:
+          - Components:
+              - Nodes: components/nodes/node-canon.md
+              - Datatypes: components/datatypes/datatype-canon.md
+              - Adapters: components/adapters/adapter-canon.md
+              - Settings: components/settings/setting-canon.md
+              - Widgets: components/widgets/widget-canon.md
+              - Skins: components/skins/skin-canon.md
+              - Themes: components/themes/theme-canon.md
+              - Editors: components/editors/editor-canon.md
+              - Panels: components/panels/panel-canon.md
+              - States: components/states/state-canon.md
+              - Farmhands: components/farmhands/farmhand-canon.md
+          - Across components:
+              - Node roles: guides/node-roles.md
+              - Ports: guides/ports.md
+              - Signals: guides/signals.md
+              - Panels: guides/panels.md
+              - Model catalogs: guides/model-catalogs.md
+              - Graph notices: guides/graph-notices.md
+              - Multi-step flows: architecture/design/stepper-arch.md
+          - Libraries and sharing:
+              - Authoring a haybale: haybale/haybale-canon.md
+              - Library marketplace: haybale/marketplace/marketplace-canon.md
+              - Sharing libraries: guides/sharing-libraries.md
               - Create and first share: collaboration/create-and-share.md
               - Share an update: collaboration/share-an-update.md
+              - Publishing to PyPI: guides/publish-to-pypi.md
+              - Renaming a library: guides/rename-library.md
+              - Renaming components: guides/rename-components.md
               - Rename, then share: collaboration/rename-then-share.md
-          - Users:
-              - Subscribe and install: collaboration/subscribe-and-install.md
-          - Contributors:
-              - A first contribution: collaboration/first-contribution.md
-          - Maintainers:
-              - A task with its live check: collaboration/task-with-live-check.md
-              - A fork's pull request: collaboration/fork-pull-request.md
-              - A change across core and a library: collaboration/core-and-library-change.md
-              - A core release: collaboration/core-release.md
-              - A library release: collaboration/library-release.md
-              - Lead and tasks: collaboration/lead-and-tasks.md
-              - The brief: collaboration/brief.md
-              - Orchestrators:
-                  - collaboration/orchestrators/index.md
-                  - T3 Code: collaboration/orchestrators/t3.md
-                  - T3 Code, for agents: collaboration/orchestrators/t3-agent.md
-                  - herdr: collaboration/orchestrators/herdr.md
-                  - herdr, for agents: collaboration/orchestrators/herdr-agent.md
-              - A new org library: collaboration/new-org-library.md
-              - A developer's workstation: collaboration/workstation.md
-              - A second machine: collaboration/second-machine.md
-      - Architecture:
+      - Concepts:
+          - Metadata flow: haybale/metadata-flow.md
+
+  - Develop:
+      - How-to:
+          - Setup and commands: guides/development.md
+          - Working together:
+              - collaboration/index.md
+              - Basics: collaboration/basics.md
+              - Contributing: collaboration/contributing.md
+              - The workflow: collaboration/workflow.md
+              - Contributors:
+                  - A first contribution: collaboration/first-contribution.md
+              - Maintainers:
+                  - A task with its live check: collaboration/task-with-live-check.md
+                  - A fork's pull request: collaboration/fork-pull-request.md
+                  - A change across core and a library: collaboration/core-and-library-change.md
+                  - A core release: collaboration/core-release.md
+                  - Publishing releases: reference/publish_releases.md
+                  - A library release: collaboration/library-release.md
+                  - Lead and tasks: collaboration/lead-and-tasks.md
+                  - Orchestrators:
+                      - collaboration/orchestrators/index.md
+                      - T3 Code: collaboration/orchestrators/t3.md
+                      - T3 Code, for agents: collaboration/orchestrators/t3-agent.md
+                      - herdr: collaboration/orchestrators/herdr.md
+                      - herdr, for agents: collaboration/orchestrators/herdr-agent.md
+                  - A new org library: collaboration/new-org-library.md
+                  - A developer's workstation: collaboration/workstation.md
+                  - A second machine: collaboration/second-machine.md
+      - Concepts:
           - Overview: architecture/overview/overview-arch.md
           - Design: architecture/design/design-arch.md
-          - Stepper (multi-step flows): architecture/design/stepper-arch.md
           - Graph: architecture/graph/graph-arch.md
           - Execution:
               - Overview: architecture/execution/execution-arch.md
@@ -194,8 +186,9 @@ nav:
               - Worker exceptions: architecture/execution/failures/exceptions-arch.md
               - Callbacks: architecture/execution/callbacks/callbacks-arch.md
           - Library system: architecture/library-system/library-system-arch.md
-          - Sharing — pipeline: architecture/sharing/share-pipeline-arch.md
-          - Sharing — agent-safe release design: architecture/sharing/agent-safe-release-design.md
+          - Marketplace: haybale/marketplace/haybale-marketplace-arch.md
+          - Curated marketplace: haybale/marketplace/curated-marketplace.md
+          - Share pipeline: architecture/sharing/share-pipeline-arch.md
           - Hot-reload: architecture/hot-reload/hot-reload-arch.md
           - Settings: architecture/settings/settings-arch.md
           - Session and state: architecture/session-and-state/session-and-state-arch.md
@@ -207,6 +200,9 @@ nav:
               - Workspace: architecture/studio/workspace/workspace-arch.md
               - Canvas: architecture/studio/canvas/canvas-arch.md
               - Rendering: architecture/studio/rendering/rendering-arch.md
+      - Reference:
+          - Agent tooling, what lives where: collaboration/agent-tooling.md
+          - The brief: collaboration/brief.md
 
   - Reference:
       - Index: reference/index.md
@@ -219,12 +215,10 @@ nav:
       - Coding standards: reference/coding-standards.md
       - Questionnaire: reference/questionnaire.md
       - Writing a doc page: reference/doc-authoring.md
-      - Publishing releases: reference/publish_releases.md
       - File formats:
           - haybale.toml: reference/files/haybale-toml.md
           - pyproject.toml: reference/files/pyproject-toml.md
           - marketstall.toml: reference/files/marketstall-toml.md
           - marketplace.toml: reference/files/marketplace-toml.md
-
-  - Archive:
-      - Whitepaper: archive/whitepaper/Haywire_design.md
+      - Archive:
+          - Whitepaper: archive/whitepaper/Haywire_design.md

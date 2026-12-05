@@ -1,6 +1,11 @@
 # Component naming scheme: review and rename plan
 
-Date: 2026-11-21 · Status: decided — D1 A, D2 A, D3 A, D4 A, D5 A, D6 B(b), D7 A (revised: `DEPTH_BUFFER`), D8 A, D9 B
+| | |
+|---|---|
+| Status | decided 2026-11-21 — D1 A, D2 A, D3 A, D4 A, D5 A, D6 B(b), D7 A (revised: `DEPTH_BUFFER`), D8 A, D9 B; S0–S4 landed, S5 (the naming check as a CI gate) not built: on `origin/master` the check is only a report line of `haywire docs` |
+| Landed in | [#170](https://github.com/going-haywire/haywire/pull/170) (S0), [#171](https://github.com/going-haywire/haywire/pull/171) (S1), [#173](https://github.com/going-haywire/haywire/pull/173), [#176](https://github.com/going-haywire/haywire/pull/176), [#177](https://github.com/going-haywire/haywire/pull/177), [#178](https://github.com/going-haywire/haywire/pull/178), [#179](https://github.com/going-haywire/haywire/pull/179), [#180](https://github.com/going-haywire/haywire/pull/180) (S2), [#197](https://github.com/going-haywire/haywire/pull/197), [#200](https://github.com/going-haywire/haywire/pull/200) (S3, v0.6.0), [haybale-visiongraph#7](https://github.com/going-haywire/haybale-visiongraph/pull/7), [haybale-spandrel#5](https://github.com/going-haywire/haybale-spandrel/pull/5), [haybale-protokol#12](https://github.com/going-haywire/haybale-protokol/pull/12), [haybale-stream#16](https://github.com/going-haywire/haybale-stream/pull/16), [haybale-comfyui#8](https://github.com/going-haywire/haybale-comfyui/pull/8) (S4); ADR 0091, `docs/reference/component-naming.md`, `packages/haywire-core/src/haywire/core/renames/0.6/` |
+
+Date: 2026-11-21
 
 ## 1. What was reviewed
 

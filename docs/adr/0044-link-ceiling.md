@@ -3,7 +3,6 @@ name: link-ceiling
 description: A port's link count is a ceiling the framework derives from the port's role and its field's storage; a port can only narrow it (single_link); allow_multiple_links is gone
 status: accepted
 see-also: ADR-0003, ADR-0042, ADR-0043
-level: architectural
 ---
 
 # The link ceiling

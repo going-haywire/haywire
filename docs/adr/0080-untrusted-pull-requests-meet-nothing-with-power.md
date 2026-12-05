@@ -3,7 +3,6 @@ name: untrusted-pull-requests-meet-nothing-with-power
 description: Code and text from a fork's pull request never reach anything that holds write rights, secrets or tools — workflows with rights read only metadata and uploaded data, agent sessions never start in a fork's checkout, a reviewer that reads the pull request can do nothing, and files that steer agents or CI hold the merge until read line by line
 status: accepted
 see-also: ADR-0079
-level: architectural
 ---
 
 # Untrusted pull requests meet nothing with power

@@ -1,5 +1,10 @@
 # S4 — Run Button, For Each File, Path Exists?, Output Path — Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-10-30 (S4-Q1–Q20) |
+| Landed in | [`ad71d57da`](https://github.com/going-haywire/haywire/commit/ad71d57da)…[`4add63fc2`](https://github.com/going-haywire/haywire/commit/4add63fc2) (on master 2026-10-31, before pull requests), `barn/haybale-core/haybale_core/nodes/` (`emits/run_button.py`, `for_each_file.py`, `path_exists.py`, `output_path.py`) |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Batch building blocks in haybale-core: a click runs a flow, the flow iterates a folder's files,

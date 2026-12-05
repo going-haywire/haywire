@@ -3,7 +3,6 @@ name: refuse-only-what-breaks
 description: The framework refuses a configuration only where a mechanism breaks, and states the rule by that mechanism, not by a category of type or wire; it defuses the breaking path where it can
 status: accepted
 see-also: ADR-0003, ADR-0034, ADR-0042, ADR-0044
-level: architectural
 ---
 
 # Refuse only what breaks

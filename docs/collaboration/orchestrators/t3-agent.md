@@ -99,24 +99,13 @@ its worktree is gone, so unsettling it starts no session. A follow-up is a new t
 In every T3 session the session-start hook runs the slot's `doctor.py` and says what T3's own
 settings lack; pass that list to the user in your first reply, before other work (T3 does not
 display the hook's `systemMessage`), with the docs link the hook gives. The user changes them in
-T3:
-
-- *Settings → Worktrees → Cleanup*: *Delete merged worktrees* on; *Keep worktrees with local
-  changes* on, *Uncommitted changes*.
-- Branch naming: semantic (`feat/`, `fix/`, …).
-
-A project's `t3.json` scripts the user imports in T3 (*Project settings → <project\> → Actions →
-Import scripts*), never with `t3_project_update`: it reports success, but T3 runs the copies in
-`~/.t3/userdata/settings.json` (`projectSettingsOverrides.<projectId>.defaultProjectScripts`)
-and ignores that write once project settings are folded (pingdotgg/t3code#14991). On T3 before
-0.1.11, which dropped `async` on import, *Worktree setup* needs `"async": false` there by hand.
-When a worktree's setup never ran, the hook
+T3, as [T3 Code: setup](t3.md#setup) says. A project's `t3.json` scripts the user imports in the
+app; never write them with `t3_project_update`, which reports success while T3 ignores the write
+([T3 Code: things to know](t3.md#things-to-know)). When a worktree's setup never ran, the hook
 says so: the scripts are probably not imported.
-
-- *Storage cleanup* (off by default) keeps branches; `finish --sweep` deletes them.
 
 ## A second machine
 
-A linked environment: `t3_thread_launch` with its `environmentId` starts a thread, worktree
-included, on that machine. The second machine's lead is a peer, as in
-[second-machine.md](../second-machine.md).
+Setting the machine up: [second-machine.md](../second-machine.md). In T3 it is a linked
+environment: `t3_thread_launch` with its `environmentId` starts a thread, worktree included,
+on that machine. Its lead is a peer.

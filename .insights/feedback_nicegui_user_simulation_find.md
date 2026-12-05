@@ -6,7 +6,7 @@ type: feedback
 
 `nicegui.testing.User` + `user_simulation()` gives real rendering without a
 browser (fast `@pytest.mark.unit` tier, no Playwright, no
-`.insights/project_playwright_asyncio_order_trap.md` ordering hazard). Two
+ordering hazard: `tests/README.md`, *Browser tests run last*). Two
 things about it cost a debugging session each.
 
 ## 1. `user.find("Text")` matches every element kind, and `kind=` is ignored

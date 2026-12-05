@@ -2,7 +2,6 @@
 name: settings-single-cell
 description: A setting's per-instance value moves from an untyped local-store dict into a per-field DataField cell, the same cell model a port uses
 status: accepted
-level: architectural
 ---
 
 # A setting's per-instance value lives in a per-field DataField cell (single-cell model)
