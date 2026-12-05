@@ -1,3 +1,9 @@
+---
+status: draft
+doc_template: guide
+scope: Writing a multi-step flow on the stepper shell — when an operation deserves steps, the pieces, a worked flow, and the rules that keep plan before apply
+---
+
 # Stepper — multi-step flows
 
 `haywire.ui.components.stepper` is the shell for operations that are worth

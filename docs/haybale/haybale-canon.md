@@ -270,8 +270,8 @@ band).
 
 **SemVer.** MAJOR for breaking changes (renamed nodes, changed port types,
 removed components), MINOR for backward-compatible additions, PATCH for fixes.
-You never keep the two copies in sync by hand: `haywire share` bumps
-`haybale.toml`, generates `[project] version` from it, and tags `v<version>`.
+Publishing sets the version for you:
+[Sharing libraries](../guides/sharing-libraries.md#2-publishing).
 
 ## 6. Hot-reload
 
@@ -356,15 +356,11 @@ this" rather than "this changed". See [ADR-0005](../adr/0005-compatibility-warni
 
 ## 8. Installing
 
-| Command | Result | Hot-reload | Use when |
-| --- | --- | --- | --- |
-| `uv pip install -e /abs/path` | Editable — source stays on disk | yes | Local development |
-| `uv pip install <name>` | Regular — copied into site-packages | no | Using a published library |
-| `uv pip install git+https://…` | Regular — checked out into the pip cache | no | Installing from git |
-| `uv pip install "<name> @ git+…#subdirectory=…"` | Regular — monorepo subdirectory | no | One repo, many haybales |
-
-The studio's [library manager](marketplace/marketplace-canon.md) wraps these
-behind a UI; users rarely run them directly.
+A library you develop is an editable install (`uv pip install -e <path>`; the
+libraries in a project's own `barn/` already are), the only kind hot-reload
+watches (§6). How a published library reaches its users, and how they install it
+through the studio's [library manager](marketplace/marketplace-canon.md):
+[Sharing libraries](../guides/sharing-libraries.md).
 
 ## 9. Compliance contract
 
@@ -502,9 +498,9 @@ from haywire.api import (
 | `uv run haywire init my-project --dev` | Also link the framework packages to your haywire checkout by path, and register every dev-repo sibling as a project heap. `share` refuses a git publish while those links are present ([sharing guide §4.3](../guides/sharing-libraries.md#43-no-path-sources-outside-the-repository)) |
 | `uv run haywire docs barn/haybale-mylib` | Generate docs for one library |
 | `uv run haywire docs --all` | Generate docs for every in-repo library |
-| `uv run haywire deps check` | Read-only drift check; exits 1 on drift. A PR gate |
-| `uv run haywire share --bump patch` | Publish the whole project in lockstep |
-| `uv run haywire share --dry-run` | Report what a publish would do; write nothing |
+
+Publishing and its checks (`haywire share`, `haywire deps check`):
+[Sharing libraries](../guides/sharing-libraries.md#22-the-cli).
 
 ### Common pitfalls
 

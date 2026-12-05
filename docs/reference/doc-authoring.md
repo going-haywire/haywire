@@ -52,10 +52,10 @@ Each `doc_template` is one kind:
 | `canonical-example` | how-to | extension-point authoring guide: what it solves → how it fits → worked example → pitfalls | `components/nodes/node-canon.md` |
 | `system-reference` | concept | framework-internals deep dive: overview → lifecycle → key types → extension points | `architecture/design/design-arch.md` |
 | `impl-spec` | concept | implementation-level spec (data flow, file formats, internal contracts) | `haybale/metadata-flow.md` |
-| `perspective-index` | concept | landing page for one of the three welcome perspectives | `welcome/advanced/index.md` |
 | `reference` | reference | lookup table / field-by-field spec | `reference/files/marketstall-toml.md` |
 | `glossary` | reference | the one term-definitions page | `reference/glossary.md` |
 | `design-guide` | reference | the one design-tokens page | `reference/design-guide.md` |
+| `landing` | — | the one home page, outside the tabs: what Haywire is, the three doors, how to start | `index.md` |
 
 A template is a promise other pages of its kind keep: use an existing one before adding
 one.
@@ -156,7 +156,8 @@ an embed.
 - `components/<area>/<area>-canon.md`: extension points. `architecture/<area>/<area>-arch.md`:
   framework parts. `haybale/`: libraries, packaging, marketplaces. `guides/`: tasks across
   components. `collaboration/`: how people work together. `reference/`: shared truth.
-  `welcome/`: the perspective entry points. `archive/`: kept, not maintained. A new page goes into `nav:` in `mkdocs.yml` too.
+  `archive/`: kept, not maintained. A folder is a topic, not a reader: a new page also goes
+  into `nav:` in `mkdocs.yml`, under its reader's tab and its kind.
 - Second person, present tense; what a page solves before how it works.
 - A page changes in the same change as the behaviour it describes. Glossary entries and
   ADRs describe what landed and are written with the code; a design session collects
