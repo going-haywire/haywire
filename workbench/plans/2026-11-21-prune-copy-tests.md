@@ -1,5 +1,10 @@
 # Prune tests that pin hand-written copy
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-21 (see [Outcome](#outcome-2026-11-21)); the stable handles for the wording tests still match wait in [#166](https://github.com/going-haywire/haywire/issues/166) (open) |
+| Landed in | [#165](https://github.com/going-haywire/haywire/pull/165), `tests/README.md` (*Text in tests*) |
+
 Date: 2026-11-21 · Branch: `test/prune-copy-tests` · Tests only, no product code.
 
 ## Rule

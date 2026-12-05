@@ -1,3 +1,12 @@
+---
+status: draft
+doc_template: guide
+scope: Cutting a release of the haywire monorepo's lockstep packages and deploying the marketplace — prerequisites, configuration, the local and CI phases, and recovery
+see-also:
+  - ../collaboration/core-release.md
+  - ../guides/sharing-libraries.md
+---
+
 # Publishing Releases
 
 This document is the operational reference for cutting a release of the haywire monorepo's

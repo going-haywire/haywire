@@ -3,7 +3,6 @@ name: a-data-node-runs-at-least-once-per-instance
 description: A data node runs its worker on its first execution after it is created, then only when a port is dirty; creation marks nothing dirty and fires no on_change
 status: accepted
 see-also: ADR-0066
-level: framework
 ---
 
 # A data node runs at least once per instance

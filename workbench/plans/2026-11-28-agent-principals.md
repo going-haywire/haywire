@@ -1,5 +1,10 @@
 # A read-only roster read for agent principals
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-28 (1–4) |
+| Landed in | [#296](https://github.com/going-haywire/haywire/pull/296), ADR 0027 (amended), `packages/haywire-core/src/haywire/core/access/provider.py`, `haywire.api.workbench` |
+
 Branch `feat/agent-principals`, 2026-11-28. Issue: [#292](https://github.com/going-haywire/haywire/issues/292).
 Design round 2, 2.7 of [the research](2026-11-28-haybale-agents-research.md).
 

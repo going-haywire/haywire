@@ -2,8 +2,9 @@
 
 Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github.com/going-haywire/haywire/issues/232) (part 3) · For: [#323](https://github.com/going-haywire/haywire/issues/323) · Harness: [workbench/playground/audio-soak/](../playground/audio-soak/README.md)
 
-| Status | measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner) |
+| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner) |
 |---|---|
+| Landed in | [#345](https://github.com/going-haywire/haywire/pull/345) (harness and results, `workbench/playground/audio-soak/`); the bugs it found fixed in [#347](https://github.com/going-haywire/haywire/pull/347) (#344), [#348](https://github.com/going-haywire/haywire/pull/348) (#343), [#350](https://github.com/going-haywire/haywire/pull/350) (#342); [#323](https://github.com/going-haywire/haywire/issues/323) still open; ADR 0102, `docs/haybale/audio/audio-arch.md` |
 
 ## Summary
 

@@ -4,8 +4,9 @@ Task `fix/chip-select-node-widgets` (started as `design/chip-select-node-widgets
 side: going-haywire/haybale-protokol#27 (cleanup, `after-core-release`), the workarounds
 added in going-haywire/haybale-protokol#26 (`haybale_protokol/chips.py`).
 
-| Status | |
+| Status | landed; decided 2026-11-25 (1A 2A 3A, then 3A+) and 2026-11-26 (tip option b); live-checked ([#254](https://github.com/going-haywire/haywire/pull/254#live-check)) |
 |---|---|
+| Landed in | [#254](https://github.com/going-haywire/haywire/pull/254), library cleanup [going-haywire/haybale-protokol#32](https://github.com/going-haywire/haybale-protokol/pull/32), `docs/components/widgets/widget-canon.md`, design guide §4.5, `.insights/feedback_quasar_field_moves_attributes.md` |
 | Decided | 2026-11-25: 1A, 2A, 3A, no 3C flag, `min_width=120`, Gap 4 and the `data-hw-requires` split go to their own issues. Later the same day the owner added 3A+: `LabelWidget.config(properties={"wrap": True})`, with a default `max_height` of 80px. 2026-11-26: the label's hover tip is the port's tip, with the label's full text as its second line (option b) |
 | Implemented | on this branch; the widget canon, design guide §4.5 and `.insights/feedback_quasar_field_moves_attributes.md` are canonical, this page is the proposal as sent |
 

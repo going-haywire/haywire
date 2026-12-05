@@ -1,5 +1,10 @@
 # C2: `list_volumes` in the Author API, a loopback flag on `SessionContext` (#292)
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-29 (1a 2a 3b 4a) |
+| Landed in | [#305](https://github.com/going-haywire/haywire/pull/305), ADR 0027, ADR 0065, `docs/architecture/volumes/volumes-arch.md`, `haywire.api` (`list_volumes`, `VolumeStatus`), `SessionContext.from_loopback` |
+
 Core side of haybale-agents' S2, decisions 4b, 6b, 9a. Status: **decided 1a 2a 3b 4a (owner, 2026-11-29); implemented.** See *As built*.
 
 **Lifted (lead, 2026-11-29):** the owner decided S2's 14a 15a 16a: a per-profile `local_only`

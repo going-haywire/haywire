@@ -2,7 +2,6 @@
 name: collapse-settings-tiers
 description: Settings resolution collapses from a six-case mode chain to highest-priority-set-tier-wins; SettingMode and OVERRIDE are removed
 status: accepted
-level: architectural
 ---
 
 # Collapse the settings resolution model to highest-priority-set-wins; drop OVERRIDE / SettingMode

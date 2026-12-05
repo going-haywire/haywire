@@ -3,7 +3,6 @@ name: a-release-that-renames-components-migrates-graphs-on-load
 description: The component renames of a lockstep release ship as key maps in haywire-core, and a new graph file format version applies them to every older file as it loads
 status: accepted
 see-also: ADR-0076, ADR-0085
-level: framework
 ---
 
 # A release that renames components migrates graphs on load

@@ -1,5 +1,10 @@
 # Release gates and live checks in the workflow: design and slices
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-15; slices 1–3 landed; slice 2's step 5 (the monorepo's labels) waits, by design, for a first reminder the user agrees to: no `todo-pre-release` or `after-core-release` label on going-haywire/haywire on 2026-12-05 |
+| Landed in | [#119](https://github.com/going-haywire/haywire/pull/119), [#121](https://github.com/going-haywire/haywire/pull/121), [haybale-stream#12](https://github.com/going-haywire/haybale-stream/pull/12), [haybale-protokol#4](https://github.com/going-haywire/haybale-protokol/pull/4), [haybale-comfyui#2](https://github.com/going-haywire/haybale-comfyui/pull/2), [haybale-spandrel#2](https://github.com/going-haywire/haybale-spandrel/pull/2), [haybale-visiongraph#3](https://github.com/going-haywire/haybale-visiongraph/pull/3), `docs/guides/sharing-libraries.md` §7.1, `scripts/release_sweep.py` |
+
 Design pass for going-haywire/haywire#110, extended by the user on 2026-11-15 to bring
 the Questionnaire (ADR 0083, `docs/reference/questionnaire.md`) into the documented
 workflow. Settled with the user on 2026-11-15: every **(rec)** option below was chosen

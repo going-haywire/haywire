@@ -2,8 +2,9 @@
 
 Date: 2026-11-28 · Follows: [2026-11-28-audio-linux-devices.md](2026-11-28-audio-linux-devices.md) (its PR) · Precedents: haybale-protokol's Device list, Lines and gate health (`haybale-protokol/docs/design.md` §3, §10); haybale-haystack's flow meters (`barn/haybale-haystack/haybale_haystack/flow_meter.py`).
 
-| Status | decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working), merged ([#332](https://github.com/going-haywire/haywire/pull/332)); slice 5 (the monitoring fold-out) in [#335](https://github.com/going-haywire/haywire/pull/335), measured, live-checked ([#335](https://github.com/going-haywire/haywire/pull/335#live-check)) |
+| Status | landed; decided (the owner, 2026-11-28); slices 1 and 2 live-checked (below); slice 3 in [#317](https://github.com/going-haywire/haywire/pull/317), live-checked in five rounds ([#317](https://github.com/going-haywire/haywire/pull/317)), merged; slice 4 (revive) built, live-checked in two rounds (the revive itself not seen live: a replugged headset came back working), merged ([#332](https://github.com/going-haywire/haywire/pull/332)); slice 5 (the monitoring fold-out) in [#335](https://github.com/going-haywire/haywire/pull/335), measured, live-checked ([#335](https://github.com/going-haywire/haywire/pull/335#live-check)) |
 |---|---|
+| Landed in | slice 1 [#302](https://github.com/going-haywire/haywire/pull/302), slice 2 [#304](https://github.com/going-haywire/haywire/pull/304), slice 3 [#317](https://github.com/going-haywire/haywire/pull/317), slice 4 [#332](https://github.com/going-haywire/haywire/pull/332), slice 5 [#335](https://github.com/going-haywire/haywire/pull/335); `barn/haybale-audio/haybale_audio/states/devices_state.py`, `barn/haybale-audio/haybale_audio/editors/devices_editor.py`; ADR 0099, ADR 0100, ADR 0101, ADR 0102, `docs/haybale/audio/audio-arch.md` |
 
 ## Why
 

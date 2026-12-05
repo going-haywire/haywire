@@ -1,5 +1,10 @@
 # Agent tooling: goals before mechanisms
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-22; S1–S6 landed 2026-11-22/23, S1–S5 live-checked (the *Live check* sections of [#216](https://github.com/going-haywire/haywire/pull/216), [#217](https://github.com/going-haywire/haywire/pull/217), [#218](https://github.com/going-haywire/haywire/pull/218), [#219](https://github.com/going-haywire/haywire/pull/219), [#222](https://github.com/going-haywire/haywire/pull/222)); #203 and #209–#214 closed |
+| Landed in | [#215](https://github.com/going-haywire/haywire/pull/215) (plan), [#216](https://github.com/going-haywire/haywire/pull/216), [#217](https://github.com/going-haywire/haywire/pull/217), [#218](https://github.com/going-haywire/haywire/pull/218), [#219](https://github.com/going-haywire/haywire/pull/219), [#220](https://github.com/going-haywire/haywire/pull/220), [#222](https://github.com/going-haywire/haywire/pull/222), [#223](https://github.com/going-haywire/haywire/pull/223), [.github#5](https://github.com/going-haywire/.github/pull/5), [.github#6](https://github.com/going-haywire/.github/pull/6), [.github#7](https://github.com/going-haywire/.github/pull/7), [haybale-comfyui#10](https://github.com/going-haywire/haybale-comfyui/pull/10), [haybale-protokol#22](https://github.com/going-haywire/haybale-protokol/pull/22), [haybale-spandrel#7](https://github.com/going-haywire/haybale-spandrel/pull/7), [haybale-stream#18](https://github.com/going-haywire/haybale-stream/pull/18), [haybale-visiongraph#9](https://github.com/going-haywire/haybale-visiongraph/pull/9); ADR 0092, ADR 0093, ADR 0094; `dev/`, `docs/agents/start.md` |
+
 Issue: [#203](https://github.com/going-haywire/haywire/issues/203) (one marketplace for every
 Haywire plugin, and how library worktrees get haywire-dev). Design session 2026-11-22.
 

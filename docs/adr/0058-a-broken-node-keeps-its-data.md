@@ -3,7 +3,6 @@ name: a-broken-node-keeps-its-data
 description: A node whose class is missing or fails to construct is held by an ErrorNode stand-in that keeps the graph editable and saves the node's original data back, so the real node returns with its values once its class works
 status: accepted
 see-also: ADR-0053
-level: framework
 ---
 
 # A broken node keeps its data

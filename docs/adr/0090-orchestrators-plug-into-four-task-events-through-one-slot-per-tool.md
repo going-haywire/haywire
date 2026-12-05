@@ -3,7 +3,6 @@ name: orchestrators-plug-into-four-task-events-through-one-slot-per-tool
 description: the repository stays orchestrator-neutral; a task has four events (created, viewed, message the lead, merged), each with one neutral part, and every orchestrator (T3 Code, herdr, …) is an optional slot that only translates those events to the neutral parts
 status: accepted
 see-also: ADR-0089, ADR-0081
-level: architectural
 ---
 
 # Orchestrators plug into four task events through one slot per tool

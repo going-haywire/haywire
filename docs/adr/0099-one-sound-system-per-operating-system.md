@@ -3,7 +3,6 @@ name: one-sound-system-per-operating-system
 description: haybale-audio reaches the devices through one sound system per operating system — JACK directly on Linux wherever a JACK server answers, one client per stream; PortAudio on macOS, Windows and Linux without JACK; PortAudio's JACK host API and timeout fences rejected; the studio's JACK clients run under a PipeWire configuration of its own that never cancels their threads
 status: accepted
 see-also: ADR-0100, ADR-0101, ADR-0102
-level: library
 ---
 
 # One sound system per operating system

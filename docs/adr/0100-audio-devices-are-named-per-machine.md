@@ -3,7 +3,6 @@ name: audio-devices-are-named-per-machine
 description: the audio device list is per machine (~/.haywire/audio-devices.toml), mapping a name the user chooses to what the sound system calls the device; graphs store that name; saved machine names keep working without a migration; a saved name matches exactly or by a trailing number, never by a guess; System default is an entry that needs no setup and is never removed
 status: accepted
 see-also: ADR-0099, ADR-0101, ADR-0102
-level: library
 ---
 
 # Audio devices are named per machine

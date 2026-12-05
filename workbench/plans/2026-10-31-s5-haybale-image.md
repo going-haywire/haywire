@@ -1,5 +1,10 @@
 # S5 — haybale-image: types, adapters, codecs, Load / Save / View Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-10-31 (S5-Q1–Q22) |
+| Landed in | [`ea614cc1a`](https://github.com/going-haywire/haywire/commit/ea614cc1a)…[`b2fbfb565`](https://github.com/going-haywire/haywire/commit/b2fbfb565) (on master 2026-10-31, before pull requests), `barn/haybale-image/haybale_image/`, `barn/haybale-core/haybale_core/nodes/split_path.py`, `barn/haybale-core/haybale_core/nodes/create_folder.py` |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Turn haybale-image from a value class into a usable image library: IMAGE types and adapters, file codecs, Load / Save / View / Image Info nodes, plus the path nodes batch saving needs (Split Path, Create Folder, Output Path's `folder` outlet).

@@ -1,9 +1,12 @@
 # Release and development workflow review: design and slices
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-16; complete 2026-11-20: S1–S8 landed, S3 live-checked ([PR #140, *Live check*](https://github.com/going-haywire/haywire/pull/140)); the steps below are kept as the record |
+| Landed in | [#135](https://github.com/going-haywire/haywire/pull/135) (S1), [#137](https://github.com/going-haywire/haywire/pull/137) (S2), [#140](https://github.com/going-haywire/haywire/pull/140) (S3), [#141](https://github.com/going-haywire/haywire/pull/141) (S4), [#143](https://github.com/going-haywire/haywire/pull/143) (S5), [#146](https://github.com/going-haywire/haywire/pull/146) (S6), [#151](https://github.com/going-haywire/haywire/pull/151) (S7), [#157](https://github.com/going-haywire/haywire/pull/157), [#159](https://github.com/going-haywire/haywire/pull/159), [#160](https://github.com/going-haywire/haywire/pull/160) (S8); ADR 0086, ADR 0087, ADR 0088, ADR 0089, ADR 0090; `docs/collaboration/`, `dev/` |
+
 Settled with the user in an inquisition on 2026-11-16 (questions Q1–Q26 below). Each
 slice's last task marks its row in *Status* done, with commit, date and deviations.
-
-**Complete** (2026-11-20): S1–S8 are done; the steps below are kept as the record.
 
 ## Starting a session on this plan
 

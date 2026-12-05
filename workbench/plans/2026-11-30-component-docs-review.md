@@ -2,7 +2,8 @@
 
 | | |
 |---|---|
-| Status | findings; no code changed; *Needs a decision* at the end |
+| Status | landed; decided 2026-11-30 (D1–D4, *Owner's answers*) on the review's findings |
+| Landed in | [#321](https://github.com/going-haywire/haywire/pull/321), `packages/haywire-studio/src/haywire_studio/packaging/docs/render.py`, `barn/haybale-studio/haybale_studio/editors/component_docs_editor.py`, `hw-doc` in the design guide |
 | Branch | `docs/component-docs-review` |
 | Issue | none (an issue is the owner's word) |
 

@@ -2,8 +2,7 @@
 name: unlinking-reveals-the-own-value
 description: A port keeps its own value and, while an edge feeds it, the linked value in front of it; removing the last edge shows the own value — one rule for every port, edge kind and propagation mode; supersedes ADR 0014's freeze-on-disconnect
 status: accepted
-see-also: ADR-0014, ADR-0016, ADR-0019, ADR-0033, ADR-0036, ADR-0039
-level: architectural
+see-also: ADR-0013, ADR-0014, ADR-0019, ADR-0033, ADR-0036, ADR-0039
 ---
 
 # Unlinking reveals a port's own value

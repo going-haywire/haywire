@@ -3,7 +3,6 @@ name: operate-tier-and-the-canvas-lock
 description: A fourth access tier, operate, may change values on shown widgets only; a per-session, per-level lock caps the level mode at operate and never raises it; writes are gated where they land
 status: accepted
 see-also: ADR-0027, ADR-0050
-level: ui
 ---
 
 # The operate tier and the canvas lock

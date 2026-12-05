@@ -3,7 +3,6 @@ name: models-are-identified-by-digest
 description: A model is named by a file reference (URI plus sha256) or a catalog reference that follows the catalog; the variant comes from the host, not from the graph
 status: accepted
 see-also: ADR-0065
-level: library
 ---
 
 # Models are identified by digest; catalog references follow the catalog

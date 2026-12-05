@@ -3,7 +3,6 @@ name: callbacks-cross-a-subgraph-boundary
 description: An immediate interface port relays each write across the card at wiring time, as a reroute does along an edge; reconcile resyncs both sides, execution copies only deferred values, a bare ADD grows any flow, and a graph tree validates under one lock — supersedes ADR 0036's "A callback may not cross the boundary"
 status: accepted
 see-also: ADR-0036, ADR-0037, ADR-0038, ADR-0039, ADR-0040
-level: architectural
 ---
 
 # Callbacks cross a Subgraph boundary through an immediate relay

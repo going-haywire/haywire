@@ -156,8 +156,8 @@ finds instead is a wasted round.
    ```
 
    Add errors the ledger logged during the round (`get_errors` from `ledger_seq.posted`)
-   below the table. A plan's *Status* row says `live-checked` and links to the PR's
-   section.
+   below the table. A plan's *Status* row (its states: [Contributing](contributing.md#making-the-change))
+   adds `live-checked` and links to the PR's section.
 
 ## Committing
 

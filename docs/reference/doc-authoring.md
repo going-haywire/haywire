@@ -1,7 +1,7 @@
 ---
 status: current
 doc_template: reference
-scope: The rules a page of this docs site follows — the kinds of docs and where each one's truth lives, the refactor test, the templates and their Diátaxis kinds, embedding and naming code, the shape of a concept page, front matter, and the strict build
+scope: The rules a page of this docs site follows — the kinds of docs and where each one's truth lives, the refactor test, the templates and their Diátaxis kinds, embedding and naming code, the shape of a concept page, front matter (an ADR's status and its missing numbers included), and the strict build
 see-also:
   - ../adr/0098-docs-say-what-the-code-cant.md
   - coding-standards.md
@@ -52,10 +52,10 @@ Each `doc_template` is one kind:
 | `canonical-example` | how-to | extension-point authoring guide: what it solves → how it fits → worked example → pitfalls | `components/nodes/node-canon.md` |
 | `system-reference` | concept | framework-internals deep dive: overview → lifecycle → key types → extension points | `architecture/design/design-arch.md` |
 | `impl-spec` | concept | implementation-level spec (data flow, file formats, internal contracts) | `haybale/metadata-flow.md` |
-| `perspective-index` | concept | landing page for one of the three welcome perspectives | `welcome/advanced/index.md` |
 | `reference` | reference | lookup table / field-by-field spec | `reference/files/marketstall-toml.md` |
 | `glossary` | reference | the one term-definitions page | `reference/glossary.md` |
 | `design-guide` | reference | the one design-tokens page | `reference/design-guide.md` |
+| `landing` | — | the one home page, outside the tabs: what Haywire is, the three doors, how to start | `index.md` |
 
 A template is a promise other pages of its kind keep: use an existing one before adding
 one.
@@ -139,7 +139,28 @@ see-also:
 
 Front matter is YAML: quote a value that holds `: ` (`scope: "Core perspective: …"`).
 MkDocs drops front matter it cannot parse without a word. An ADR in `docs/adr/` has its
-own front matter: copy it from the latest ADR.
+own front matter (below).
+
+### ADRs
+
+An ADR's front matter (`name`, `description`, `status`, `see-also`) is copied
+from the latest ADR. Its `status` is one of:
+
+| `status` | Meaning |
+|---|---|
+| `accepted` | The decision holds. |
+| `superseded-in-part by ADR-NNNN` | A later ADR replaced part of it; more than one successor is a list (`by ADR-0073, ADR-0074`). The body says which part and links the successor. |
+| `superseded by ADR-NNNN` | A later ADR replaced all of it, and the body says so. |
+
+A number is never reused. Five are missing:
+
+| Number | What happened |
+|---|---|
+| 0015 | *Promotion storage-key id*, folded into [ADR 0014](../adr/0014-promotion-as-direction.md) as its amendment on 2026-07-05 (`b07aca751`). |
+| 0016 | *Cell-authoritative settings*, folded into [ADR 0013](../adr/0013-settings-single-cell.md) as its amendment on 2026-07-05 (`b07aca751`). |
+| 0020 | *UiState, three-valued chrome*: named by the commits that built it (2026-07-06, `54552b7a5`) and linked from the setting canon, but the file was never committed; the dead link went on 2026-08-12 (`da98951b8`). The decision lives in the [setting canon](../components/settings/setting-canon.md) and the glossary's *UiState*; ADR 0033 still cites it. |
+| 0021 | *watch() is a shadow() preset*, added on 2026-07-07 (`062c36e48`) and deleted in the ADR clean-up of 2026-08-12 (`306279714`). The decision lives in the [setting canon](../components/settings/setting-canon.md). |
+| 0024 | *Library metadata, single source*, folded into [ADR 0025](../adr/0025-haybale-toml-is-canon.md) on 2026-08-12 (`306279714`). |
 
 ## 6. The build
 
@@ -156,7 +177,8 @@ an embed.
 - `components/<area>/<area>-canon.md`: extension points. `architecture/<area>/<area>-arch.md`:
   framework parts. `haybale/`: libraries, packaging, marketplaces. `guides/`: tasks across
   components. `collaboration/`: how people work together. `reference/`: shared truth.
-  `welcome/`: the perspective entry points. `archive/`: kept, not maintained. A new page goes into `nav:` in `mkdocs.yml` too.
+  `archive/`: kept, not maintained. A folder is a topic, not a reader: a new page also goes
+  into `nav:` in `mkdocs.yml`, under its reader's tab and its kind.
 - Second person, present tense; what a page solves before how it works.
 - A page changes in the same change as the behaviour it describes. Glossary entries and
   ADRs describe what landed and are written with the code; a design session collects

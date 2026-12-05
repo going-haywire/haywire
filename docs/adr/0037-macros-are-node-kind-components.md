@@ -3,7 +3,6 @@ name: macros-are-node-kind-components
 description: A macro is a node kind whose component is a .hwm file rather than a Python class — registered through a DocumentRegistry that satisfies the class contract, so the factory, the add-node menu, the docs generator and the hot-reload relay reach every placement with no machinery of their own
 status: accepted
 see-also: ADR-0036, ADR-0038
-level: architectural
 ---
 
 # A macro is a node kind, and its component is a file

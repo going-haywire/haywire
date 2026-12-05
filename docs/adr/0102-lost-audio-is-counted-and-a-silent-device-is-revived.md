@@ -3,7 +3,6 @@ name: lost-audio-is-counted-and-a-silent-device-is-revived
 description: an audio callback only copies and queues, never calls into the graph; every place audio can be lost has a counter the user sees, including input the device skipped without a flag (missed, from its timestamps); a Line silent for two seconds is revived once by itself and on request, retried while it stays silent; an input an output's open stops is opened again in place
 status: accepted
 see-also: ADR-0010, ADR-0099, ADR-0101
-level: library
 ---
 
 # Lost audio is counted, and a silent device is revived

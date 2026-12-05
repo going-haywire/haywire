@@ -3,7 +3,6 @@ name: one-line-per-device-and-direction
 description: every node, meter and test tone on a device shares one open stream per direction, a Line, owned by the device manager; it opens the whole device at its own rate; the output Line sums its users; each user picks channels, converts and reblocks for itself; the last user pauses the Line for the grace period; users carry on when the device returns, without a graph restart
 status: accepted
 see-also: ADR-0099, ADR-0100, ADR-0102
-level: library
 ---
 
 # One Line per device and direction

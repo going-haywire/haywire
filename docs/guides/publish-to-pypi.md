@@ -159,13 +159,9 @@ The first upload creates the PyPI project, so `haywire share` cannot do it the o
 
 ## 7. Cutting a release
 
-With setup done, releasing is the normal share flow:
-
-```sh
-haywire share --bump patch
-```
-
-That bumps the version, regenerates docs, rebuilds `marketstall.toml`, commits, tags `v0.0.2`, and pushes. The tag push triggers the workflow: tests → wheel → PyPI → feed. Watch it in the Actions tab; the whole run is typically a couple of minutes.
+With setup done, a release is the ordinary share flow:
+[Sharing libraries §2](./sharing-libraries.md#2-publishing). Its tag push, or the merge of
+its release PR, starts the workflow (§4); watch it in the Actions tab.
 
 Verify by checking `https://pypi.org/project/haybale-my-lib/` shows the new version, then installing it clean:
 

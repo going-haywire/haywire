@@ -2,7 +2,6 @@
 name: surface-model
 description: Panels attach to a Surface and may themselves host Surfaces, so one recursive rule — host renders surface renders panel renders host — covers menus, submenus, toolbars, and inspector tabs alike
 status: accepted
-level: architectural
 ---
 
 # The surface model
