@@ -38,6 +38,8 @@ Everything in an entry except its key can be changed: label, description and loc
 
 The ambient store comes from `get_volume_store()`; `set_volume_store()` installs another, which tests use with a store on a temporary path.
 
+After every write that changed the file (`add`, `update`, `remove`, `reset`, `ensure`), the store calls the zero-arg listeners added with `add_listener`, outside its lock and on the writing thread. The studio adds one to the ambient store at startup (`HaywireApp._wire_store_broadcasts`) and broadcasts `VolumesChanged` to every session, after hopping onto the event loop. A write from another process, such as `haywire volumes` on the command line, sends nothing; an open Volumes editor shows it on its next redraw.
+
 The file is not a setting: the app never writes the global settings tier, and workspace `settings.json` is committed with the project, while volumes are per machine.
 
 ## Keys
@@ -48,7 +50,7 @@ A volume key follows the registry-key pattern `<library-id>:volume:<name>` (`^[a
 | --- | --- |
 | `haywire-core:volume:project` | built in |
 | `haybale-models:volume:models` | the haybale-models library |
-| `user:volume:scans` | a user, in the Volumes editor or the CLI (`user_volume_key("scans")`) |
+| `user:volume:scans` | a user, in the Volumes editor or the CLI (`user_volume_key("scans")`), also when a library asked for it (see below) |
 
 A key never changes once the volume exists; renaming a volume means adding a new one.
 
@@ -69,6 +71,20 @@ A library adds its volume from its `AppState.on_enable` with `ensure_volume`:
 A library's volume cannot be deleted. `VolumeStore.reset(key)` (the editor's "Reset to suggested location", `haywire volumes reset`) writes `suggested` back to `location` at once, so the volume never disappears while its library depends on it. Only user volumes (`user:volume:…`) can be deleted; the key tells which is which (`is_user_volume_key`). Uninstalling the library leaves its entry in the file.
 
 The suggested location of a library's volume is the library's choice. For model weights the suggestion is `~/.haywire/db/<module>/models`, so a tool that resets a library's data under `~/.haywire/db/` has to leave a `models` folder alone.
+
+### Asking the user for a volume
+
+A library never writes a user volume itself. To have the user add one (a folder the library made, to open in the studio's editors), it publishes `RevealAddVolume` in the session:
+
+```python
+from haywire.api.workbench import RevealAddVolume
+
+context.session.publish(
+    RevealAddVolume(name="agent-claude", volume_label="Agent Claude Code", location=str(folder))
+)
+```
+
+The Volumes editor answers it (`@reveal_on`): it comes to the front with its Add dialog filled in. The user may change any field and presses Add, which makes `user:volume:<name>`, or Cancel, which writes nothing. With no Volumes editor installed, or in a session without `admin`, nothing answers. `volume_label` is the volume's label; the signal's own `label` is the revealed tab's, as on every `RevealSignal`.
 
 ## The value
 
@@ -109,7 +125,7 @@ Its `mode` property selects `file` (existing file), `folder`, or `save` (a folde
 
 `VolumesEditor` (`barn/haybale-studio/haybale_studio/editors/volumes_editor.py`) is an editor with `requires=AccessTier.ADMIN`. It shows one row per volume: the label, and below it the location (or "not defined on this machine") with a missing marker. The location line crops its middle to fit the row (`hui.fitted_path`, `haywire/ui/elements/path_fit.py`: the line carries the path's parts, and a ResizeObserver script writes the longest split of them that fits), with the full path as its tooltip.
 
-A row's button opens the volume's details in a modal. When the session holds `admin`, the modal edits label, description and location (the key is shown, not editable). A user volume offers Delete; a library's volume shows its suggested location and offers "Reset to suggested location" instead (no button when no suggestion is recorded). The project volume, and every volume for a session without `admin`, opens read-only. The header's add button opens an Add modal: a name (the key is `user:volume:<name>`), label, description and location. Writes go through `VolumeStore`; a store error shows in the modal and keeps it open. Locations are typed as absolute server paths, since the browser cannot pick a folder on the server.
+A row's button opens the volume's details in a modal. When the session holds `admin`, the modal edits label, description and location (the key is shown, not editable). A user volume offers Delete; a library's volume shows its suggested location and offers "Reset to suggested location" instead (no button when no suggestion is recorded). The project volume, and every volume for a session without `admin`, opens read-only. The header's add button opens an Add modal: a name (the key is `user:volume:<name>`), label, description and location; `RevealAddVolume` opens the same modal filled in. Writes go through `VolumeStore`; a store error shows in the modal and keeps it open. Every open Volumes editor redraws its rows on `VolumesChanged`, so a write in one session, or a library's `ensure_volume`, shows at once in every session. Locations are typed as absolute server paths, since the browser cannot pick a folder on the server.
 
 ## The CLI
 

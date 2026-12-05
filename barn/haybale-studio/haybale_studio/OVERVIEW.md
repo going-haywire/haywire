@@ -24,6 +24,7 @@ Library for haywire studio
 ## States
 - **File Browser State** — Per-session state for the FileBrowser editor.
 - **Questionnaire** — The Questionnaire an agent posted for a live check, its answers and its status
+- **Volumes State** — Per-session state for the Volumes editor.
 
 ## Panels
 - **Activity** — Farmhand activity tracker: in-memory history size, audit log path.

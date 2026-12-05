@@ -285,3 +285,74 @@ def test_user_volume_key():
     assert user_volume_key("scans") == "user:volume:scans"
     with pytest.raises(ValueError, match="Bad Name"):
         user_volume_key("Bad Name")
+
+
+# -- listeners: the store calls them after each write that changed the file
+
+
+def _counting(store: VolumeStore) -> list[int]:
+    calls: list[int] = []
+    store.add_listener(lambda: calls.append(1))
+    return calls
+
+
+def test_every_write_that_changes_the_file_calls_the_listeners(tmp_path, volume_store):
+    calls = _counting(volume_store)
+    volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path / "s")
+    volume_store.update("user:volume:scans", label="Scanner")
+    volume_store.remove("user:volume:scans")
+    ensure_volume(MODELS, label="Models", description="", location=tmp_path / "m")
+    volume_store.update(MODELS, location=tmp_path / "elsewhere")
+    volume_store.reset(MODELS)
+    assert len(calls) == 6
+
+
+def test_a_write_that_changes_nothing_calls_no_listener(tmp_path, volume_store):
+    ensure_volume(MODELS, label="Models", description="", location=tmp_path / "m")
+    calls = _counting(volume_store)
+    ensure_volume(MODELS, label="Models", description="", location=tmp_path / "m")
+    volume_store.reset(MODELS)  # already at its suggested location
+    assert volume_store.remove("user:volume:none") is False
+    assert calls == []
+
+
+def test_a_refused_write_calls_no_listener(tmp_path, volume_store):
+    volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
+    calls = _counting(volume_store)
+    with pytest.raises(ValueError, match="already exists"):
+        volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
+    assert calls == []
+
+
+def test_a_raising_listener_does_not_stop_the_others_or_the_write(tmp_path, volume_store):
+    def broken() -> None:
+        raise RuntimeError("boom")
+
+    volume_store.add_listener(broken)
+    calls = _counting(volume_store)
+    volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
+    assert calls == [1]
+    assert VolumeStore(volume_store.path).entry("user:volume:scans") is not None
+
+
+def test_a_removed_listener_is_not_called_and_adding_twice_calls_once(tmp_path, volume_store):
+    calls: list[int] = []
+
+    def listener() -> None:
+        calls.append(1)
+
+    volume_store.add_listener(listener)
+    volume_store.add_listener(listener)
+    volume_store.add("user:volume:a", label="A", description="", location=tmp_path)
+    volume_store.remove_listener(listener)
+    volume_store.remove_listener(listener)  # no-op
+    volume_store.add("user:volume:b", label="B", description="", location=tmp_path)
+    assert calls == [1]
+
+
+def test_listeners_run_after_the_lock_is_released(tmp_path, volume_store):
+    seen: list[str] = []
+    # A listener that reads the store would deadlock if it ran under the file's lock.
+    volume_store.add_listener(lambda: seen.extend(e.key for e in volume_store.entries()))
+    volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
+    assert "user:volume:scans" in seen

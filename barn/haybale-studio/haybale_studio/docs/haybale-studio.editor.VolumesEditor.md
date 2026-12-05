@@ -12,6 +12,9 @@ project's folder and cannot be changed. The header's add button adds a volume.
 A location that does not exist on this machine (unplugged drive, folder not
 created yet) is marked *missing*; it is still a valid location.
 
+``RevealAddVolume`` brings the editor to the front with the Add modal filled
+in; ``VolumesChanged`` redraws the rows, in every session.
+
 ## Reference
 
 - default_slot: `action`

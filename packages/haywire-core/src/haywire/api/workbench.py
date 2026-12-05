@@ -60,6 +60,7 @@ from haywire.core.signals import (
     Paste,
     Redo,
     Reveal,
+    RevealAddVolume,
     RevealComponentDocs,
     RevealComponentSource,
     RevealGraphInstance,
@@ -70,6 +71,7 @@ from haywire.core.signals import (
     SelectionMoved,
     Signal,
     Undo,
+    VolumesChanged,
     signal_field,
 )
 from haywire.core.state import AppState, LibraryState, SessionState, StateRegistry, state
@@ -139,6 +141,7 @@ __all__ = [
     "GraphUnsavedChanged",
     "LibraryCatalogChanged",
     "Reveal",
+    "RevealAddVolume",
     "RevealComponentDocs",
     "RevealComponentSource",
     "RevealGraphInstance",
@@ -146,6 +149,7 @@ __all__ = [
     "RevealSource",
     "SelectionMoved",
     "Signal",
+    "VolumesChanged",
     "react_on",
     "redraw_on",
     "reveal_on",

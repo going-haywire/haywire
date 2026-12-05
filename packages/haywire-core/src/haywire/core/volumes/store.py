@@ -72,7 +72,10 @@ class VolumeStore:
     rewritten in the table form on the next write. Bad entries are logged and
     skipped; an unreadable file lists only the project volume and refuses writes.
     The file is re-read when its modification time or size changes. Writes are
-    serialized per file and replace the file atomically.
+    serialized per file and replace the file atomically. After a write that
+    changed the file, every listener added with :meth:`add_listener` is called
+    with no arguments, outside the lock; the studio turns that into
+    ``VolumesChanged``.
 
     Example::
 
@@ -92,6 +95,32 @@ class VolumeStore:
         self.path: Path = path if path is not None else Path.home() / ".haywire" / "volumes.toml"
         self._stamp: tuple[int, int] | None = None
         self._cache: dict[str, VolumeEntry] = {}
+        self._listeners: list[Callable[[], None]] = []
+
+    # -------------------------------------------------------------- listeners
+
+    def add_listener(self, listener: Callable[[], None]) -> None:
+        """Call *listener* with no arguments after each write that changed the file. Idempotent per object.
+
+        The listener runs on the writing thread, which need not be the event loop's.
+        """
+        if listener not in self._listeners:
+            self._listeners.append(listener)
+
+    def remove_listener(self, listener: Callable[[], None]) -> None:
+        """Stop calling *listener*; no-op if it was never added."""
+        try:
+            self._listeners.remove(listener)
+        except ValueError:
+            pass
+
+    def _notify(self) -> None:
+        """Call every listener; one that raises is logged and the rest still run."""
+        for listener in tuple(self._listeners):
+            try:
+                listener()
+            except Exception:
+                logger.warning("Volume store listener %r raised; continuing", listener, exc_info=True)
 
     # ------------------------------------------------------------------ reads
 
@@ -331,8 +360,14 @@ class VolumeStore:
 
         Only the changed volumes' tables are rewritten; comments, skipped entries and
         other tables stay as they are. Valid entries in the older ``name = "/abs"``
-        form are rewritten as tables.
+        form are rewritten as tables. The listeners are called after a write, once
+        the lock is released.
         """
+        if self._write_locked(apply):
+            self._notify()
+
+    def _write_locked(self, apply: Callable[[dict[str, VolumeEntry]], bool]) -> bool:
+        """Do :meth:`_mutate`'s work under the file's lock; return whether the file was written."""
         with _lock_for(self.path):
             if self.path.exists():
                 try:
@@ -343,11 +378,12 @@ class VolumeStore:
                 doc, entries, written_as = tomlkit.document(), {}, {}
             before = dict(entries)
             if not apply(entries):
-                return
+                return False
             _sync(doc, before, entries, written_as)
             self._replace_file(tomlkit.dumps(doc))
             st = self.path.stat()
             self._stamp, self._cache = (st.st_mtime_ns, st.st_size), dict(entries)
+            return True
 
     def _replace_file(self, text: str) -> None:
         """Write *text* to a temporary file next to the volumes file, then rename it over it."""
