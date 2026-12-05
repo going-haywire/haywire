@@ -296,12 +296,13 @@ class Pressure:
 
 def collect(handles: dict[str, Any]) -> dict[str, Any]:
     row: dict[str, Any] = {}
-    lost = overflows = 0
+    lost = overflows = missed = 0
     for din in handles["ins"]:
         device = getattr(din.node, "hb_input", None)
         if device is not None:
             lost += device.lost
             overflows += device.overflows
+            missed += getattr(device, "missed_frames", 0)  # counted since #344
             row.setdefault("in_block", device.block_frames)
             row.setdefault("in_latency_ms", round(device.latency * 1000, 2))
             line = device.line
@@ -310,7 +311,7 @@ def collect(handles: dict[str, Any]) -> dict[str, Any]:
                 row["in_cpu_load"] = round(float(stream.cpu_load), 4)
             if device.waiting:
                 row["in_waiting"] = device.waiting
-    row["in_lost"], row["in_overflows"] = lost, overflows
+    row["in_lost"], row["in_overflows"], row["in_missed"] = lost, overflows, missed
     stalls = late = dropped = overruns = 0
     for out in handles["outs"]:
         output = getattr(out.node, "hb_output", None)
@@ -698,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
         "final": final,
         "after_warmup": {
             k: final.get(k, 0) - base.get(k, 0)
-            for k in ("in_lost", "in_overflows", "out_stalls", "out_late", "out_dropped")
+            for k in ("in_lost", "in_overflows", "in_missed", "out_stalls", "out_late", "out_dropped")
         },
         "callback": probe.totals(),
         "gil_wait_max_ms": round(gil.max_late * 1000, 2),

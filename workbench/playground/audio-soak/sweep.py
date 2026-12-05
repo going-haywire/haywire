@@ -207,6 +207,7 @@ COLUMNS = [
     "stalls",
     "late",
     "in_short_pct",
+    "in_missed_pct",
     "lat_p50_ms",
     "lat_max_ms",
     "clicks",
@@ -266,6 +267,13 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         frames = max(cb.get("frames_per_call") or [256])
         rate = summary.get("args", {}).get("rate", 48000)
         short = round(100 * (1 - calls / seconds * frames / rate), 1)
+    # What Device In's own count (`missed`, #344) says over the same window, for comparison.
+    counted = [r for r in rows if "in_missed" in r and r["t"] > 10]
+    missed_pct: Any = ""
+    if len(counted) > 1:
+        seconds = counted[-1]["t"] - counted[0]["t"]
+        rate = summary.get("args", {}).get("rate", 48000)
+        missed_pct = round(100 * (counted[-1]["in_missed"] - counted[0]["in_missed"]) / (seconds * rate), 1)
     return {
         "step": step,
         "lost": aw.get("in_lost"),
@@ -273,6 +281,7 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         "stalls": aw.get("out_stalls"),
         "late": aw.get("out_late"),
         "in_short_pct": short,
+        "in_missed_pct": missed_pct,
         "lat_p50_ms": round(lat["p50"], 1) if lat.get("p50") is not None else "",
         "lat_max_ms": round(lat["max"], 1) if lat.get("max") is not None else "",
         "clicks": f"{back}/{sent}" if sent is not None else "",
