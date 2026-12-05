@@ -132,6 +132,7 @@ nav:
           - Marketplace: haybale/marketplace/marketplace-canon.md
           - Marketplace — architecture: haybale/marketplace/haybale-marketplace-arch.md
           - Curated marketplace: haybale/marketplace/curated-marketplace.md
+          - Live audio (haybale-audio): haybale/audio/audio-arch.md
       - Guides:
           - Node roles: guides/node-roles.md
           - Ports: guides/ports.md
