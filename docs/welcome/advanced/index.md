@@ -1,7 +1,7 @@
 ---
 status: placeholder
 doc_template: perspective-index
-scope: Advanced perspective: editors, panels, themes, skins, states, libraries, haybale packaging
+scope: "Advanced perspective: editors, panels, themes, skins, states, libraries, haybale packaging"
 ---
 
 # Advanced perspective

@@ -137,7 +137,9 @@ see-also:
 | `see-also` | optional | relative paths to the few pages a reader goes to next |
 | `serve` | optional | `product`: listed in the index the Farmhand bridge gives every agent session, served as `farmhand://docs/<path>` from the docs haywire-core ships (snippets expanded, links rewritten). `developer`: listed for sessions in the org's repositories, served as `farmhand://dev/<path>` from the folder `[tool.haywire.agents] developer-docs` names, as written. Mark only the pages an agent should read before a task; every page is in `farmhand://docs/_manifest`. |
 
-An ADR in `docs/adr/` has its own front matter: copy it from the latest ADR.
+Front matter is YAML: quote a value that holds `: ` (`scope: "Core perspective: …"`).
+MkDocs drops front matter it cannot parse without a word. An ADR in `docs/adr/` has its
+own front matter: copy it from the latest ADR.
 
 ## 6. The build
 

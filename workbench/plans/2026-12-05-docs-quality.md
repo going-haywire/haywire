@@ -73,7 +73,7 @@ Entry points: user → `README.md` → agent prompt to `agents/start.md` (writte
 
 **F8 — Vocabulary.** Glossary: *Marketplace* defined twice, no *Studio*, *Workbench* has 3 meanings, 12 stale "(new)" tags; avoided aliases still common (*plugin* for library: 50 hits).
 
-Minor: README badges for non-existent workflows; 11 READMEs keep an old `share --save` placeholder (marker kept verbatim); `serve: developer` undocumented; status vocabulary drift (draft/current/accepted/stable); `.claude/skills/trim-docs/` empty; MkDocs 2.0 breaks Material — Zensical move (already noted in `mkdocs.yml`) becomes due.
+Minor: README badges for non-existent workflows; 11 READMEs keep an old `share --save` placeholder (marker kept verbatim); `serve: developer` undocumented; status vocabulary drift (draft/current/accepted/stable); `.claude/skills/trim-docs/` empty; MkDocs 2.0 breaks Material — Zensical move (already noted in `mkdocs.yml`) becomes due. **Decided 2026-12-05 (1a):** stay on MkDocs 1.6 + Material (end of life 2027-05-05; Material caps `mkdocs<2`); move to Zensical as its own package once it leaves beta, before that date. Zensical 0.1.5 built this site with `--strict` and failed on a missing tag, a dead link and a bad anchor; it runs no `hooks:` or MkDocs plugins, so generated pages (ADR index, API reference) are files, which also serves Farmhand (#353).
 
 ## Structure
 

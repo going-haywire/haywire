@@ -1,7 +1,7 @@
 ---
 status: placeholder
 doc_template: system-reference
-scope: Umbrella: how a Graph becomes runtime behaviour. Indexes the six sub-stories
+scope: "Umbrella: how a Graph becomes runtime behaviour. Indexes the six sub-stories"
 see-also:
   - ../../archive/whitepaper/Haywire_design.md
 ---
