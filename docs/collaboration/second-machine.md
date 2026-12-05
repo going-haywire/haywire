@@ -20,7 +20,7 @@ work moves between them only through pushed branches.
   (`.mcp.json`), so it needs nothing more.
 - `gh auth login`, then `gh auth setup-git`: git pushes over HTTPS with the same login.
 - Optionally, the orchestrator you use on the first machine, set up to reach this one, to
-  run its sessions from one place: its file in [orchestrators/](orchestrators/) says how.
+  run its sessions from one place: its file in [orchestrators/](orchestrators/index.md) says how.
 
 ## The main checkout
 

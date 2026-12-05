@@ -329,7 +329,7 @@ from haywire.api.workbench import AppSettingsSurface, ExecutionInspectorSurface
 
 ## 4. Live examples from the codebase
 
-Source: [`barn/haybale-testing/haybale_testing/panels/graph/menu/`](../../../barn/haybale-testing/haybale_testing/panels/graph/menu/)
+Source: `barn/haybale-testing/haybale_testing/panels/graph/menu/`
 
 **Simple action panel** — `TestDeleteNodeMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py`. Demonstrates the minimal action-panel skeleton: `@panel` decorator, `actions: TestNodeActions` class-body annotation, `poll()` checking `EditState`, `draw()` rendering with `with layout: hui.menu_row(...)` and dispatching through `self.actions`:
 

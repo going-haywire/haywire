@@ -184,7 +184,7 @@ No author code is needed — the framework handles the loop.
 
 ## 4. Live examples from the codebase
 
-Source: [`barn/haybale-testing/haybale_testing/themes/`](../../../barn/haybale-testing/haybale_testing/themes/)
+Source: `barn/haybale-testing/haybale_testing/themes/`
 
 **Workbench-flavoured** — `TestDarkTheme` sets every token category (backgrounds, borders, text, accents, status, node chrome, edges, canvas, topbar, sidebars, panels, statusbar, console). `TestLightTheme` inherits from `BaseTheme` directly and overrides only the values that differ from a light palette — demonstrating partial subclassing:
 

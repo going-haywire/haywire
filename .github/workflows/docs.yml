@@ -33,7 +33,7 @@ jobs:
         run: uv sync --dev
 
       - name: Build docs
-        run: uv run mkdocs build   # outputs to ./site (site_dir in mkdocs.yml)
+        run: uv run mkdocs build --strict   # outputs to ./site (site_dir in mkdocs.yml)
 
       - name: Deploy to gh-pages/docs
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
