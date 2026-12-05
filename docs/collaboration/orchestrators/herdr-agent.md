@@ -74,6 +74,7 @@ folder, the branch is already gone) and closes the space.
 
 ## A second machine
 
-Install herdr on it and add it to the first machine's herdr under *Settings → Machines*
-(its host from `~/.ssh/config`), to run its sessions from one place. `hc ls` then lists
-the live agents of both machines.
+Setting the machine up: [second-machine.md](../second-machine.md). To run its sessions from
+one place, install herdr on it and add it to the first machine's herdr under
+*Settings → Machines* (its host from `~/.ssh/config`); `hc ls` then lists the live agents
+of both machines.

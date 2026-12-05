@@ -1,9 +1,10 @@
 ---
 status: draft
 doc_template: guide
-scope: Working on the Haywire repository itself — clone and setup, a project wired to the local clone, running, testing, linting, and building docs
+scope: Working on the Haywire repositories — the clones of core and the libraries and their setup, a project wired to the local clone, running, testing, linting, and building docs
 see-also:
-  - doc-authoring.md
+  - ../reference/doc-authoring.md
+  - ../collaboration/workstation.md
   - publish-to-pypi.md
   - ../reference/publish_releases.md
 ---
@@ -28,16 +29,39 @@ Haywire is a **uv workspace monorepo**. The root `pyproject.toml` is the workspa
 
 ## Setup
 
-Clone your fork (or the repository itself, if you have write access):
+You need [uv](https://docs.astral.sh/uv/), git, `jq` (the workflow's hooks use it) and the
+[GitHub CLI](https://cli.github.com/), logged in: `gh auth login`, then `gh auth setup-git`.
+
+Clone core as `haywire-repo`, the name the libraries reach it by: the repository itself if you
+have write access, your fork otherwise.
 
 ```sh
-gh repo fork going-haywire/haywire --clone   # origin = your fork, upstream = going-haywire/haywire
-cd haywire
+gh repo clone going-haywire/haywire haywire-repo                        # write access
+gh repo fork going-haywire/haywire --clone && mv haywire haywire-repo   # origin = your fork, upstream = going-haywire/haywire
+cd haywire-repo
 uv sync --all-extras --dev
-uv run playwright install chromium            # browser tests
+uv run playwright install chromium                                       # browser tests
 ```
 
 uv downloads a matching Python (3.12 or newer) if none is installed. All workspace packages install as editable, so changes take effect immediately.
+
+**Libraries of other repositories.** To work on one too, put every clone in one folder, the
+[umbrella](https://github.com/going-haywire/umbrella#readme), with core inside it and each
+library you work on beside core (a contributor forks a library the same way):
+
+```sh
+gh repo clone going-haywire/umbrella haywire
+cd haywire
+# core here, as above (haywire-repo); then each library beside it:
+gh repo clone going-haywire/haybale-<name>
+cd haybale-<name>
+uv sync --frozen
+```
+
+For several libraries in one studio, the umbrella's `bin/umbrella-sync` builds one environment
+with every library cloned on the machine (its README). Each clone's committed files give an
+agent session there the workflow's hooks and the Farmhand bridge, with nothing to install.
+[A developer's workstation](../collaboration/workstation.md) draws the layout.
 
 ## Scaffold a project against your clone
 
