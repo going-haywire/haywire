@@ -175,9 +175,13 @@ class DeviceOutNode(BaseNode):
     def post_init(self) -> None:
         self.hb_output: DeviceOutput | None = None
         self.hb_status_at = 0.0
-        self.hb_dropouts = DropoutWatch()
+        self.hb_dropouts = DropoutWatch(what=lambda: f"Device Out '{self.output.device}'")
         self.hb_badge = AudioDeviceBadge(
-            self, "output", lambda: str(self.output.device), on_health=self.hb_health_changed
+            self,
+            "output",
+            lambda: str(self.output.device),
+            on_health=self.hb_health_changed,
+            counters=self.hb_counters,
         )
         self.hb_badge.start()
         self.output._subscribe_field("device", self.hb_device_changed)
@@ -192,7 +196,11 @@ class DeviceOutNode(BaseNode):
     def hb_health_changed(self, health: DeviceHealth) -> None:
         output = getattr(self, "hb_output", None)
         if output is not None and output.waiting is None:
-            set_status(self, silent_status(health) or status_text(output, self.hb_dropouts.look({})))
+            set_status(self, silent_status(health) or status_text(output, self.hb_dropouts.shown))
+
+    def hb_counters(self) -> dict[str, Any] | None:
+        output = getattr(self, "hb_output", None)
+        return counters(output) if output is not None else None
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_close()
@@ -257,7 +265,34 @@ def status_text(out: DeviceOutput, dropout: Dropout | None = None) -> str:
     """
     if out.waiting is not None:
         return f"Waiting for the device: {out.waiting}"
+    state = "Playing" if dropout is None else DROPOUTS
+    return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {latency_ms(out):.0f} ms"
+
+
+def latency_ms(out: DeviceOutput) -> float:
+    """Return the milliseconds a block written to ``out`` waits: its queue and the device's buffer."""
     line = out.line
     device_ms = 1000 * line.device_frames / out.sample_rate if line is not None and out.sample_rate else 0.0
-    state = "Playing" if dropout is None else DROPOUTS
-    return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {out.queue_ms + device_ms:.0f} ms"
+    return out.queue_ms + device_ms
+
+
+def counters(out: DeviceOutput) -> dict[str, Any]:
+    """Return what a playing ``out`` counts, for Farmhand: its dropouts since it started, and its queue.
+
+    ``stalls`` are restarts after the queue ran dry, ``late`` the times the device ran dry,
+    ``dropped_frames`` the frames dropped because the queue was full, ``dropped_blocks`` the blocks
+    dropped while the device was not there.
+    """
+    return {
+        "stalls": out.underruns,
+        "late": out.late_writes,
+        "dropped_frames": out.overruns,
+        "dropped_blocks": out.dropped,
+        "queue_ms": round(out.queue_ms, 1),
+        "period_frames": out.period_frames,
+        "latency_ms": round(latency_ms(out), 1),
+        "queue_short": out.queue_short,
+        "channels": out.channels,
+        "sample_rate": out.sample_rate,
+        "waiting": out.waiting,
+    }

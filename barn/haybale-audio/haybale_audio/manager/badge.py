@@ -43,6 +43,8 @@ class AudioDeviceBadge:
         device: Returns the device the node names now, as saved.
         state: Returns the app's ``AudioDevicesState``; the app's own by default.
         on_health: Called with the device's health when a draw finds it changed, on the drawing thread.
+        counters: Returns the node's counters while it plays or records, else ``None``
+            (``counters()``).
     """
 
     def __init__(
@@ -52,12 +54,14 @@ class AudioDeviceBadge:
         device: Callable[[], str],
         state: Callable[[], AudioDevicesState | None] | None = None,
         on_health: Callable[[DeviceHealth], None] | None = None,
+        counters: Callable[[], dict[str, Any] | None] | None = None,
     ) -> None:
         self._node = node
         self._kind: Kind = kind
         self._device = device
         self._get_state = state or audio_devices_state
         self._on_health = on_health
+        self._counters = counters
         self._hint: str | None = None
         self.health: DeviceHealth | None = None
         """The device's health when the badge was last drawn; ``None`` before the first draw."""
@@ -95,6 +99,23 @@ class AudioDeviceBadge:
         state = self._get_state()
         if state is not None:
             state.note_use(self, None, self._kind)
+
+    @property
+    def node(self) -> Any:
+        """The node the badge is on."""
+        return self._node
+
+    @property
+    def kind(self) -> Kind:
+        return self._kind
+
+    def device(self) -> str:
+        """Return the device the node names now, as saved."""
+        return self._device()
+
+    def counters(self) -> dict[str, Any] | None:
+        """Return the node's counters while it plays or records; ``None`` while it does not."""
+        return self._counters() if self._counters is not None else None
 
     def set_hint(self, hint: str | None) -> None:
         """Show ``hint`` on the badge while the device works; ``None`` removes it.

@@ -220,9 +220,13 @@ class DeviceInNode(BaseNode):
         self.hb_input: DeviceInput | None = None
         self.hb_pump: BlockPump | None = None
         self.hb_status_at = 0.0
-        self.hb_dropouts = DropoutWatch()
+        self.hb_dropouts = DropoutWatch(what=lambda: f"Device In '{self.recording.device}'")
         self.hb_badge = AudioDeviceBadge(
-            self, "input", lambda: str(self.recording.device), on_health=self.hb_health_changed
+            self,
+            "input",
+            lambda: str(self.recording.device),
+            on_health=self.hb_health_changed,
+            counters=self.hb_counters,
         )
         self.hb_badge.start()
         self.recording._subscribe_field("device", self.hb_device_changed)
@@ -238,7 +242,11 @@ class DeviceInNode(BaseNode):
         # A silent device delivers no blocks, which would report it: say it here.
         device = getattr(self, "hb_input", None)
         if device is not None and device.waiting is None:
-            set_status(self, silent_status(health) or status_text(device, self.hb_dropouts.look({})))
+            set_status(self, silent_status(health) or status_text(device, self.hb_dropouts.shown))
+
+    def hb_counters(self) -> dict[str, Any] | None:
+        device = getattr(self, "hb_input", None)
+        return counters(device) if device is not None else None
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_stop()
@@ -347,6 +355,24 @@ def status_text(device: DeviceInput, dropout: Dropout | None = None) -> str:
     state = "Listening" if dropout is None else DROPOUTS
     latency_ms = device.latency * 1000
     return f"{state} · {_recorded(device)} · {rate_text(device.sample_rate)} · {latency_ms:.0f} ms"
+
+
+def counters(device: DeviceInput) -> dict[str, Any]:
+    """Return what a recording ``device`` counts, for Farmhand: its losses since it started, and its format.
+
+    ``lost`` are blocks dropped because the flow ran behind, ``overflow`` the times the device lost
+    input while the program was busy, ``missed_ms`` the input it skipped by its own clock.
+    """
+    return {
+        "lost": device.lost,
+        "overflow": device.overflows,
+        "missed_ms": round(device.missed_seconds * 1000),
+        "latency_ms": round(device.latency * 1000, 1),
+        "channels": device.channels,
+        "sample_rate": device.sample_rate,
+        "block_size": device.block_size,
+        "waiting": device.waiting,
+    }
 
 
 def _recorded(device: DeviceInput) -> str:

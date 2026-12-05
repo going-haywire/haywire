@@ -21,9 +21,8 @@ Run it with the worktree's own environment (it has Playwright and haywire-studio
 
     uv run python workbench/playground/audio-soak/studio_soak.py --name studio-tabs4 --tabs 4 --minutes 10
 
-The nodes' counters (Device In's ``lost``/``overflow``, Device Out's ``stalls``/``late``) are on
-their status lines: read them through Farmhand (``haybale-graph-editor_inspect_node``, ``status``)
-before and after.
+The nodes' counters (Device In's ``lost``/``overflow``/``missed_ms``, Device Out's
+``stalls``/``late``) come from Farmhand's ``haybale-audio_status``: read them before and after.
 """
 
 from __future__ import annotations

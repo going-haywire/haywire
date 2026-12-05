@@ -33,6 +33,9 @@ Audio blocks, events and routing shared by speech and streaming libraries
 ## Settings
 - **Audio** — The audio device manager
 
+## Farmhands
+- **Audio status** — The Device In and Device Out nodes' counters, and each audio device's health.
+
 ## States
 - **Audio devices** — This machine's audio devices: their names, whether each works now, and one open stream per device shared by every node using it
 

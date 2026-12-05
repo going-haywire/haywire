@@ -1,7 +1,8 @@
 """What a Device In or Device Out shows about its audio: one state, and one hint when it drops out.
 
 - ``Dropout``: a cause of dropouts and the one sentence that names what to change.
-- ``DropoutWatch``: the worst cause seen within the hold time, from the node's counters.
+- ``DropoutWatch``: the worst cause seen within the hold time, from the node's counters; it logs
+  each burst of dropouts when it starts and when it ends.
 - ``input_dropouts`` and ``output_dropouts``: a node's counters by cause.
 - ``silent_status``: the status of a node whose device went silent.
 
@@ -11,12 +12,15 @@ state and the hint only.
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from haybale_audio.io.device import DeviceInput, DeviceOutput
 from haybale_audio.manager.health import DeviceHealth
+
+logger = logging.getLogger(__name__)
 
 #: Seconds a node shows *Dropouts* after its last dropout.
 HOLD_S = 10.0
@@ -26,20 +30,24 @@ DROPOUTS = "Dropouts"
 
 @dataclass(frozen=True)
 class Dropout:
-    """A cause of dropouts: ``rank`` orders the causes, lowest first (what the user can act on)."""
+    """A cause of dropouts: ``rank`` orders the causes, lowest first (what the user can act on).
+
+    ``name`` is the cause's counter as the log and Farmhand name it.
+    """
 
     rank: int
+    name: str
     hint: str
 
 
 #: Device In's queue overflowed: the flow fell behind the device.
-GRAPH_BEHIND = Dropout(0, "Input dropouts: the graph can't keep up. Make it lighter.")
+GRAPH_BEHIND = Dropout(0, "lost", "Input dropouts: the graph can't keep up. Make it lighter.")
 #: Device Out's queue ran dry, or Prefill cannot hold a device period.
-GRAPH_LATE = Dropout(1, "Dropouts: the graph delivers audio late. Raise Prefill.")
+GRAPH_LATE = Dropout(1, "stalls", "Dropouts: the graph delivers audio late. Raise Prefill.")
 #: The output device ran dry while audio played.
-DEVICE_DRY = Dropout(2, "Dropouts: the device ran dry. Raise its Device Buffer in Audio devices.")
+DEVICE_DRY = Dropout(2, "late", "Dropouts: the device ran dry. Raise its Device Buffer in Audio devices.")
 #: The device lost or skipped input while the program was busy.
-BUSY = Dropout(3, "Input dropouts: Haywire was busy.")
+BUSY = Dropout(3, "busy", "Input dropouts: Haywire was busy.")
 
 
 class DropoutWatch:
@@ -47,10 +55,13 @@ class DropoutWatch:
 
     ``look`` takes each cause's count so far; a count above the one of the last look is a new
     dropout. A count below it (the device was taken again, so its counts restarted) is no dropout.
+    A burst of dropouts is logged (INFO) when it starts and when the node is clean for ``hold_s``
+    again, with each cause's count since the node started.
 
     Args:
         hold_s: Seconds a cause is shown after its last dropout.
         clock: Returns the time in seconds.
+        what: Returns the node and device the log names, such as ``Device Out 'Speakers'``.
 
     Example::
 
@@ -59,9 +70,16 @@ class DropoutWatch:
         watch.look(output_dropouts(out))  # DEVICE_DRY once ``late_writes`` grew, for 10 s
     """
 
-    def __init__(self, hold_s: float = HOLD_S, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        hold_s: float = HOLD_S,
+        clock: Callable[[], float] = time.monotonic,
+        what: Callable[[], str] = lambda: "An audio node",
+    ) -> None:
         self._hold_s = hold_s
         self._clock = clock
+        self._what = what
+        self._shown: Dropout | None = None
         self._counts: dict[Dropout, int] = {}
         self._seen: dict[Dropout, float] = {}
         """When each cause last dropped out."""
@@ -81,12 +99,30 @@ class DropoutWatch:
         for cause in now:
             self._seen[cause] = at
         held = [cause for cause, seen in self._seen.items() if at - seen < self._hold_s]
-        return min(held, key=lambda cause: cause.rank) if held else None
+        shown = min(held, key=lambda cause: cause.rank) if held else None
+        if (shown is None) != (self._shown is None):
+            totals = ", ".join(f"{cause.name} {count}" for cause, count in self._counts.items())
+            if shown is not None:
+                logger.info("%s: dropouts start. %s (%s)", self._what(), shown.hint, totals)
+            else:
+                logger.info("%s: dropouts ended (%s since it started)", self._what(), totals)
+        self._shown = shown
+        return shown
+
+    @property
+    def shown(self) -> Dropout | None:
+        """The cause the last ``look`` returned."""
+        return self._shown
+
+    def counts(self) -> dict[str, int]:
+        """Return each cause's count at the last ``look``, by its name."""
+        return {cause.name: count for cause, count in self._counts.items()}
 
     def reset(self) -> None:
         """Forget every count and dropout: the node stopped."""
         self._counts.clear()
         self._seen.clear()
+        self._shown = None
 
 
 def input_dropouts(device: DeviceInput) -> dict[Dropout, int]:

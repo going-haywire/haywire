@@ -4,6 +4,7 @@ followed when the device goes away and comes back; on fake sound systems.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import threading
 import time
@@ -718,3 +719,71 @@ def test_an_input_that_does_not_open_again_closes_its_line(stopping_device) -> N
     device.lines.take_output(HEADSET, _Quiet())
     assert wait_until(lambda: line.closed)
     assert "did not open again" in line.lost_text
+
+
+# -- what the nodes show and report ------------------------------------------------------------
+
+
+def _status_tool(state: AudioDevicesState, detail: bool = False) -> dict[str, Any]:
+    tool = importlib.import_module("haybale_audio.farmhands.audio_status").AudioStatusTool()
+    ctx: Any = SimpleNamespace(state=lambda cls: state)
+    return asyncio.run(tool.run(ctx, detail=detail))
+
+
+@pytest.mark.integration
+def test_device_out_shows_its_dropout_hint_on_its_badge_and_logs_the_burst(
+    graph_with_library_system, app_state, system, monkeypatch, caplog
+):
+    from haybale_audio.manager.dropouts import DEVICE_DRY, DropoutWatch
+
+    app_state.save_device(AudioDevice("Headset", output=HEADSET))
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.output.device = "Headset"
+    late = [0]
+    monkeypatch.setattr(mod, "output_dropouts", lambda out: {DEVICE_DRY: late[0]})
+    clock = [0.0]
+    node.hb_dropouts = DropoutWatch(clock=lambda: clock[0], what=lambda: "Device Out 'Headset'")
+    write = _context("write")
+    caplog.set_level("INFO", logger="haybale_audio.manager.dropouts")
+
+    assert node.worker(write, audio=_block(0.1)) == "next"
+    assert node.wrapper.state.warnings == []
+    late[0] = 1
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.1))
+    assert [w.message for w in node.wrapper.state.warnings] == [DEVICE_DRY.hint]
+    assert "Device Out 'Headset': dropouts start." in caplog.text
+
+    clock[0] += 10.0
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.1))
+    assert node.wrapper.state.warnings == []
+    assert "Device Out 'Headset': dropouts ended (late 1 since it started)" in caplog.text
+    node.worker(_context("stop"))
+
+
+@pytest.mark.integration
+def test_the_status_tool_reports_each_running_node_and_open_device(
+    graph_with_library_system, app_state, system
+):
+    app_state.save_device(AudioDevice("Headset", output=HEADSET))
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.output.device = "Headset"
+    node.on_assembly()  # the badge reads the devices, and the state knows the node uses it
+    assert _status_tool(app_state)["nodes"] == [], "not running"
+    assert [row["running"] for row in _status_tool(app_state, detail=True)["nodes"]] == [False]
+
+    assert node.worker(_context("write"), audio=_block(0.1)) == "next"
+    report = _status_tool(app_state)
+    (row,) = report["nodes"]
+    assert (row["node_id"], row["node"], row["device"]) == (node.node_id, "Device Out", "Headset")
+    assert {"stalls", "late", "dropped_frames", "dropped_blocks", "latency_ms"} <= set(row["counters"])
+    assert row["counters"]["late"] == 0
+    assert row["status"].startswith("Playing · ")
+    (device,) = [d for d in report["devices"] if d["device"] == "Headset"]
+    assert (device["side"], device["state"]) == ("output", "working")
+    assert device["numbers"]["sample_rate"] == 48000
+    assert report["summary"].startswith("1 audio nodes running, 0 with dropouts")
+    node.worker(_context("stop"))
