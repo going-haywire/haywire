@@ -35,7 +35,9 @@ The Device Buffer is the device's, set where the device is added in Audio device
 System default and a device not added). The device takes a whole period at once, so the queue
 and the Device Buffer must hold one period and about 20 ms of the flow's jitter, or playback
 stalls on every period; the status then ends in `raise Prefill`. On Linux the Device Buffer is
-at least two of PipeWire's periods, which holds it.
+at least two of PipeWire's periods, which holds it. On macOS the device plays about the Device
+Buffer, in steps: 300 ms plays about 420 ms, 20 ms about 30 ms, and nothing below about 25 ms
+(40 ms on the built-in speakers). Audio devices shows the latency the device plays.
 
 A device that goes away, or is not plugged in when the graph starts, does not stop the run:
 the status says what it waits for, the blocks are dropped and counted, and playback carries on
