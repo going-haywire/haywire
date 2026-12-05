@@ -1,7 +1,7 @@
 """Monitoring a device in the Audio Devices editor: its meters, numbers, listening and the test tone.
 
 - ``SideTap``: one reader's peaks of a device's side, following its Line as it opens and closes.
-- ``side_numbers``: the side's rate, period, latency and dropouts, read from its Line.
+- ``side_numbers``: the side's rate, period, latency, dropouts and missed input, read from its Line.
 - ``RowLevel``: the collapsed row's bar, its loudest channel held for a while, in a few steps.
 
 Everything here runs on the event loop (the editor's timer, the meters' route). Listening and the
@@ -68,20 +68,28 @@ class SideTap:
 
 @dataclass(frozen=True)
 class SideNumbers:
-    """What a running side reports: its rate, period, latency and dropouts."""
+    """What a running side reports: its rate, period, latency, dropouts and the input it missed."""
 
     sample_rate: int
     period_frames: int
     latency_ms: float
     dropouts: int
     channels: int
+    missed_ms: float = 0.0
+    """Input the device never delivered; always 0 for an output."""
 
     def text(self) -> str:
-        """The fold-out's line: ``48 kHz · 2 ch · period 256 · latency 10 ms · 0 dropouts``."""
+        """The fold-out's line: ``48 kHz · 2 ch · period 256 · latency 10 ms · 0 dropouts``.
+
+        An input that missed input ends with ``· missed 120 ms``.
+        """
         rate = f"{self.sample_rate / 1000:g} kHz"
         period = f"period {self.period_frames}" if self.period_frames else "period —"
         dropouts = f"{self.dropouts} dropout{'' if self.dropouts == 1 else 's'}"
-        return f"{rate} · {self.channels} ch · {period} · latency {self.latency_ms:.0f} ms · {dropouts}"
+        missed = f" · missed {self.missed_ms:.0f} ms" if self.missed_ms else ""
+        return (
+            f"{rate} · {self.channels} ch · {period} · latency {self.latency_ms:.0f} ms · {dropouts}{missed}"
+        )
 
 
 def side_numbers(line: Line) -> SideNumbers:
@@ -96,8 +104,14 @@ def side_numbers(line: Line) -> SideNumbers:
             line.channels,
         )
     assert isinstance(line, InputLine)
+    rate = line.sample_rate or 1
     return SideNumbers(
-        line.sample_rate, line.block_frames, 1000 * line.latency, line.overflows, line.channels
+        line.sample_rate,
+        line.block_frames,
+        1000 * line.latency,
+        line.overflows + line.gaps,
+        line.channels,
+        1000 * line.missed_frames / rate,
     )
 
 

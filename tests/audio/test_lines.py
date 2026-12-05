@@ -151,7 +151,7 @@ def test_the_input_callback_copies_a_block_once_for_every_user(monkeypatch):
 
     monkeypatch.setattr(DeviceInput, "put", spy)
     data = np.tile(np.arange(4, dtype=np.float32), (256, 1))
-    stream.callback(data, False)
+    stream.callback(data, False, 0)
     assert len(shared) == 2
     assert shared[0] is shared[1], "one copy, handed to both"
     assert shared[0] is not data, "a copy: the device reuses its buffer"
@@ -159,7 +159,7 @@ def test_the_input_callback_copies_a_block_once_for_every_user(monkeypatch):
     assert block is not None
     assert (block.channels, block.sample_rate) == (4, 48000)
     for _ in range(3):
-        stream.callback(data, False)
+        stream.callback(data, False, 0)
     converted = pair.read()
     assert converted is not None
     assert (converted.channels, converted.sample_rate, converted.frames) == (2, 16000, 64)

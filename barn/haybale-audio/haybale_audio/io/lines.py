@@ -490,7 +490,7 @@ class OutputLine(Line):
 class InputLine(Line):
     """An input stream whose blocks every user gets, copied once on the device's thread.
 
-    The callback only records the time and the overflow, copies the block, folds the copy's peaks
+    The callback only records the time and the lost input, copies the block, folds the copy's peaks
     into the meter and puts the copy in each user's queue: it never waits on the rest of the
     program.
     """
@@ -504,6 +504,10 @@ class InputLine(Line):
         self._audio_at = 0.0
         self.overflows = 0
         """Times the device itself lost input because the program held the interpreter too long."""
+        self.missed_frames = 0
+        """Input frames the device never delivered, counted by the sound system from its clock."""
+        self.gaps = 0
+        """Times the device skipped input (``missed_frames``)."""
         self.block_frames = 0
         """Frames of the last block the device delivered."""
         self._blocks = 0
@@ -524,12 +528,15 @@ class InputLine(Line):
         stream.start()
         self._start_thread(lambda: self._watch(stream), "audio-in-line")
 
-    def _on_audio(self, data: np.ndarray, overflowed: bool) -> None:
+    def _on_audio(self, data: np.ndarray, overflowed: bool, missed: int) -> None:
         # The device's thread, at every block: one copy, and a put per user that never waits.
         self._audio_at = time.monotonic()
         self._blocks += 1
         if overflowed:
             self.overflows += 1
+        if missed:
+            self.missed_frames += missed
+            self.gaps += 1
         self.block_frames = data.shape[0]
         users = self._users
         if users:

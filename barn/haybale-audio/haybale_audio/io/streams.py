@@ -13,8 +13,10 @@ import numpy as np
 
 from haybale_audio.io.devices import DeviceEntry, Kind
 
-#: Called on the device's thread with (frames, channels) float32 and whether the device lost input.
-InputCallback = Callable[[np.ndarray, bool], None]
+#: Called on the device's thread with each block: (frames, channels) float32, whether the device
+#: reported lost input, and the frames it never delivered just before this block, counted by the
+#: sound system from its own clock (0 when it cannot tell).
+InputCallback = Callable[[np.ndarray, bool, int], None]
 
 
 class OutputStream(Protocol):
