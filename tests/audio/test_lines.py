@@ -5,6 +5,7 @@ followed when the device goes away and comes back; on fake sound systems.
 from __future__ import annotations
 
 import importlib
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -584,3 +585,134 @@ def test_a_graph_saved_with_a_device_buffer_on_the_node_loads_without_it(graph_w
     assert int(loaded.output.prefill) == 12, "the node's other settings load"
     assert not hasattr(type(loaded.output), "buffer_ms")
     assert "buffer_ms" not in loaded.ports
+
+
+# -- one device both ways: the input stopped by the output's open (#343) ------------------------
+
+
+class _Collect:
+    """An input user that counts the blocks it is handed."""
+
+    def __init__(self) -> None:
+        self.blocks = 0
+
+    def put(self, data: np.ndarray) -> None:
+        self.blocks += 1
+
+
+class _Quiet:
+    """An output user that plays nothing."""
+
+    playing = False
+
+    def pull(self, frames: int) -> np.ndarray | None:
+        return None
+
+    def late(self, frames: int) -> bool:
+        return False
+
+
+class _Device:
+    """A fake device both ways whose input streams deliver every 5 ms on a thread, as Core Audio
+    would; ``stops_input`` makes an output's open stop the input stream that runs (AUHAL -50).
+    """
+
+    def __init__(self, stops_input: bool) -> None:
+        self.input = FakeInputBackend()
+        self.output = FakeBackend()
+        self.dead: set[int] = set()
+        self.opened_inputs = 0
+        device = self
+        open_input, open_output = self.input.open, self.output.open
+
+        def opening_input(*args: Any, **kwargs: Any) -> Any:
+            device.opened_inputs += 1
+            return open_input(*args, **kwargs)
+
+        def opening_output(*args: Any, **kwargs: Any) -> Any:
+            if stops_input and device.input.stream is not None:
+                device.dead.add(id(device.input.stream))
+            return open_output(*args, **kwargs)
+
+        self.input.open = opening_input  # type: ignore[method-assign]
+        self.output.open = opening_output  # type: ignore[method-assign]
+        self.lines = own_lines(output_backend=self.output, input_backend=self.input, threaded=False)
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._deliver, daemon=True)
+        self._thread.start()
+
+    def _deliver(self) -> None:
+        while not self._done.wait(0.005):
+            stream = self.input.stream
+            if stream is not None and stream.state == "started" and id(stream) not in self.dead:
+                stream.feed(0.1)
+
+    def close(self) -> None:
+        self._done.set()
+        self._thread.join(timeout=2.0)
+        self.lines.close_all()
+
+
+@pytest.fixture
+def stopping_device():
+    device = _Device(stops_input=True)
+    yield device
+    device.close()
+
+
+def test_an_input_the_output_s_open_stops_is_opened_again_for_the_same_users(stopping_device) -> None:
+    device = stopping_device
+    user = _Collect()
+    line = device.lines.take_input(HEADSET, user)
+    assert wait_until(lambda: user.blocks > 10)
+    first = device.input.stream
+    device.lines.take_output(HEADSET, _Quiet())
+    assert wait_until(lambda: device.input.stream is not first), "opened again"
+    assert first is not None
+    assert first.state == "closed"
+    blocks = user.blocks
+    assert wait_until(lambda: user.blocks > blocks + 10), "the same user gets the new stream's blocks"
+    assert device.lines.get("input", HEADSET) is line, "the same Line"
+    assert line.gaps == 1
+    assert line.missed_frames >= 0.2 * line.sample_rate, "the gap counts as missed input"
+    assert not line.silent
+
+
+def test_an_input_that_goes_on_delivering_is_not_opened_again() -> None:
+    device = _Device(stops_input=False)
+    try:
+        user = _Collect()
+        line = device.lines.take_input(HEADSET, user)
+        assert wait_until(lambda: user.blocks > 10)
+        device.lines.take_output(HEADSET, _Quiet())
+        time.sleep(1.2)  # past the watch
+        assert device.opened_inputs == 1
+        assert line.gaps == 0
+    finally:
+        device.close()
+
+
+def test_only_an_output_on_the_same_device_starts_the_watch(stopping_device) -> None:
+    device = stopping_device
+    user = _Collect()
+    device.lines.take_input(HEADSET, user)
+    assert wait_until(lambda: user.blocks > 10)
+    device.dead.add(id(device.input.stream))  # stops by itself, with no output on its device
+    device.lines.take_output(BUILT_IN, _Quiet())
+    time.sleep(1.2)
+    assert device.opened_inputs == 1, "left to the silent Line's revive"
+
+
+def test_an_input_that_does_not_open_again_closes_its_line(stopping_device) -> None:
+    device = stopping_device
+    user = _Collect()
+    line = device.lines.take_input(HEADSET, user)
+    assert wait_until(lambda: user.blocks > 10)
+
+    def refuse(*args: Any, **kwargs: Any) -> Any:
+        raise Refusal("Cannot open the input device: cannot do in current context.")
+
+    device.input.open = refuse
+    device.lines.take_output(HEADSET, _Quiet())
+    assert wait_until(lambda: line.closed)
+    assert "did not open again" in line.lost_text

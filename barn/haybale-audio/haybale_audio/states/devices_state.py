@@ -78,8 +78,6 @@ class Revive:
 
     failure: str | None = None
     """Why it failed; ``None`` while it is under way."""
-    retry_s: float | None = None
-    """Seconds after the failure it is tried again; ``None`` when it is not."""
 
     @property
     def reviving(self) -> bool:
@@ -419,7 +417,7 @@ class AudioDevicesState(AppState):
                         self._revives.pop(key, None)
                         self._revive_tried.discard(key)
                         return
-                    self._revives[key] = Revive(failure, retry_s)
+                    self._revives[key] = Revive(failure)
                     wake.clear()
                 self._schedule_changed()
                 logger.info("Reviving %s is tried again in %g s", current.what, retry_s)
@@ -832,9 +830,8 @@ def _line_health(line: Line | None, kind: Kind, text: str, revive: Revive | None
     if line.silent:
         what = "delivers" if kind == "input" else "takes"
         if revive is not None:
-            again = f" Tried again in {revive.retry_s:g} s." if revive.retry_s is not None else ""
             return DeviceHealth(
-                "silent", f"{text}: silent, revive failed: {revive.failure}.{again} {silence_advice(kind)}"
+                "silent", f"{text}: silent, revive failed: {revive.failure}. {silence_advice(kind)}"
             )
         return DeviceHealth(
             "silent", f"{text}: {what} no audio for {NO_AUDIO_SECONDS:g} s. {silence_advice(kind)}"

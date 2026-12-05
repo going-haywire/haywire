@@ -252,7 +252,7 @@ def test_a_revive_that_fails_says_why_and_is_tried_again_ever_less_often(state, 
     health = state.health("Headset", "input")
     assert health.state == "silent"
     assert not health.reviving
-    assert ": silent, revive failed: pactl is not installed. Tried again in " in health.reason
+    assert ": silent, revive failed: pactl is not installed. " in health.reason
     assert wait_until(lambda: len(times) >= 5), "tried again while the Line stays silent"
     waits = [b - a for a, b in zip(times, times[1:], strict=False)]
     assert waits[0] < waits[2], "the waits grow"
@@ -278,7 +278,7 @@ def test_revive_asked_for_while_one_waits_to_try_again_tries_at_once(
     monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_S", 60.0)
     monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_MAX_S", 60.0)
     system.revive_result = Refusal("pactl is not installed")
-    assert wait_until(lambda: "Tried again in 60 s" in _reason(state))
+    assert wait_until(lambda: "revive failed" in _reason(state))
     system.revive_result = True
     system.on_revive = lambda kind, device: recording.feeding.set()
     state.revive("Headset", "input")  # the button
@@ -326,7 +326,7 @@ def test_under_portaudio_a_stream_opened_again_that_stays_silent_is_opened_again
         return len(streams) >= 3
 
     assert wait_until(opened_again), "opened again, and again while it stays silent"
-    assert wait_until(lambda: "revive failed: it still delivers no audio. Tried again in " in _reason(state))
+    assert wait_until(lambda: "revive failed: it still delivers no audio. " in _reason(state))
     recording.feeding.set()
     assert wait_until(lambda: state.health("Headset", "input").state == "working")
 

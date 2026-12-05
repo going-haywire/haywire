@@ -11,7 +11,9 @@ reblocks for itself, on its own thread.
 - ``OutputLine``: a thread of its own feeds the device with the sum of every user's audio
   (``OutputUser.pull``), so two Device Outs on one device play together.
 - ``InputLine``: the device's callback copies each block once and hands that copy to every user
-  (``InputUser.put``); a thread of its own watches the stream.
+  (``InputUser.put``); a thread of its own watches the stream. When an output Line opens on the
+  same device, the input Line opens its own stream again if it stops (Core Audio stops a running
+  input whose device buffer the output changes, #343).
 
 Each Line's thread reports the Line ``silent`` once the device takes or delivers no audio for
 ``NO_AUDIO_SECONDS``, and ``working`` again when it does. A Line whose stream the sound system
@@ -52,6 +54,10 @@ WATCH_SECONDS = 0.1
 PERIOD_SAMPLES = 32
 #: Seconds a running device may deliver, or take, no audio before its Line is silent.
 NO_AUDIO_SECONDS = 2.0
+#: Seconds an input Line watches for its stream stopping after an output opened on its device.
+OUTPUT_OPENED_WATCH_SECONDS = 1.0
+#: Seconds without input, in that watch, after which the input has stopped and is opened again.
+STOPPED_SECONDS = 0.25
 
 #: A Line's key: its direction and the device it opened (a name, an index, ``None`` the default).
 LineKey = tuple[Kind, str | int | None]
@@ -511,6 +517,10 @@ class InputLine(Line):
         self.block_frames = 0
         """Frames of the last block the device delivered."""
         self._blocks = 0
+        self._watch_stop_until = 0.0
+        """Until when (monotonic) the stream is opened again if it stops: an output just opened."""
+        self._gap_from: float | None = None
+        """When the stream opened again in place last delivered; its next block counts the gap."""
 
     @property
     def latency(self) -> float:
@@ -526,11 +536,27 @@ class InputLine(Line):
         self._stream = stream
         self._audio_at = time.monotonic()
         stream.start()
-        self._start_thread(lambda: self._watch(stream), "audio-in-line")
+        self._start_thread(self._watch, "audio-in-line")
+
+    def output_opened(self) -> None:
+        """An output Line opened on this device: open the stream again if it stops in the next moment.
+
+        Core Audio stops a running input when a second stream on its device sets another device
+        buffer size (AUHAL -50); only a new stream delivers again. The watch opens it again in
+        place, for the same users, once the input has been quiet for ``STOPPED_SECONDS`` within
+        ``OUTPUT_OPENED_WATCH_SECONDS``.
+        """
+        self._watch_stop_until = time.monotonic() + OUTPUT_OPENED_WATCH_SECONDS
 
     def _on_audio(self, data: np.ndarray, overflowed: bool, missed: int) -> None:
         # The device's thread, at every block: one copy, and a put per user that never waits.
-        self._audio_at = time.monotonic()
+        now = time.monotonic()
+        gap_from, self._gap_from = self._gap_from, None
+        if gap_from is not None and self.sample_rate:
+            # The first block of a stream opened again in place: what the device delivered nothing
+            # for, less this block's own frames, is input lost.
+            missed += max(0, round((now - gap_from) * self.sample_rate) - data.shape[0])
+        self._audio_at = now
         self._blocks += 1
         if overflowed:
             self.overflows += 1
@@ -545,19 +571,59 @@ class InputLine(Line):
             for user in users:
                 user.put(planar)  # type: ignore[attr-defined]  # users are InputUsers
 
-    def _watch(self, stream: InputStream) -> None:
+    def _watch(self) -> None:
         while not self._stop.wait(WATCH_SECONDS):
-            if stream.failure is not None:
+            stream = self._stream
+            if stream is not None and stream.failure is not None:
                 self.failure = stream.failure
                 logger.info("Recording from %s ended: %s", self.what, self.failure)
                 self.close()
                 return
             if self.paused:
                 continue  # paused, the device delivers nothing on purpose
-            if time.monotonic() - self._audio_at > NO_AUDIO_SECONDS:
+            now = time.monotonic()
+            quiet = now - self._audio_at
+            if now < self._watch_stop_until and quiet > STOPPED_SECONDS:
+                self._watch_stop_until = 0.0
+                if not self._open_again():
+                    return
+                continue
+            if quiet > NO_AUDIO_SECONDS:
                 self._set_silent(True)
             elif self._blocks:
                 self._ran()
+
+    def _open_again(self) -> bool:
+        """Open the stream again in place, for the same users; ``False`` when it failed and closed."""
+        logger.info(
+            "%s stopped when an output opened on it: it is opened again",
+            self.what[0].upper() + self.what[1:],
+        )
+        try:
+            with self._transition:
+                if self._closed or self.paused:
+                    return True
+                old, self._stream = self._stream, None
+                if old is not None:
+                    try:
+                        old.stop()
+                        old.close()
+                    except Exception:
+                        # Teardown: a stopped stream may not close cleanly; it is dropped.
+                        logger.debug("closing %s failed", self.what, exc_info=True)
+                self._gap_from = self._audio_at
+                stream = self._backend.open(
+                    self.device, self.sample_rate, self.channels, LINE_BLOCK, self._on_audio
+                )
+                self._stream = stream
+                stream.start()
+        except Exception as exc:
+            # Boundary: the sound system. The Line closes, and its users wait for the device.
+            logger.warning("Opening %s again failed: %s", self.what, exc)
+            self.failure = f"it did not open again: {exc}"
+            self.close()
+            return False
+        return True
 
     def _pause(self) -> None:
         stream = self._stream
@@ -650,8 +716,12 @@ class Lines:
                 ("output", device), self._output_backend(), self._grace_s, latency, self._threaded
             )
 
+        before = self.get("output", device)
         line = self._take(("output", device), user, make)
         assert isinstance(line, OutputLine)
+        recording = self.get("input", device)
+        if line is not before and isinstance(recording, InputLine):
+            recording.output_opened()
         return line
 
     def take_input(self, device: str | int | None, user: InputUser) -> InputLine:
