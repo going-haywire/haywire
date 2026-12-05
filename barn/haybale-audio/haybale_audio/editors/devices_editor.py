@@ -704,7 +704,8 @@ class AudioDevicesEditor(BaseEditor):
                 .tooltip(
                     "Audio the output holds ahead, shared by every Device Out on it. It keeps playing "
                     "while the program is busy for less than this, and delays the sound as much; 0 uses "
-                    "the device's default. On Linux it is at least two of PipeWire's periods."
+                    "the device's default. On Linux it is at least two of PipeWire's periods. On macOS "
+                    "the device plays at least about 25–40 ms, depending on the device."
                 )
                 .mark("audio-device-form-buffer")
             )
