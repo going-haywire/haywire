@@ -449,10 +449,6 @@
          <lastmod>2026-12-05</lastmod>
     </url>
     <url>
-         <loc>https://going-haywire.github.io/haywire/docs/architecture/sharing/agent-safe-release-design/</loc>
-         <lastmod>2026-12-05</lastmod>
-    </url>
-    <url>
          <loc>https://going-haywire.github.io/haywire/docs/architecture/sharing/share-pipeline-arch/</loc>
          <lastmod>2026-12-05</lastmod>
     </url>
@@ -754,18 +750,6 @@
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/reference/files/pyproject-toml/</loc>
-         <lastmod>2026-12-05</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/welcome/advanced/</loc>
-         <lastmod>2026-12-05</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/welcome/core/</loc>
-         <lastmod>2026-12-05</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/welcome/user/</loc>
          <lastmod>2026-12-05</lastmod>
     </url>
 </urlset>
