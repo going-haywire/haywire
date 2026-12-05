@@ -351,7 +351,8 @@ class _JackInput(_JackStream):
                 data = np.concatenate((self._pending, data))
             whole = len(data) - len(data) % self._block_size
             for start in range(0, whole, self._block_size):
-                self._callback(data[start : start + self._block_size], self._lost_input)
+                # JACK reports lost input by its xruns, without a count of frames.
+                self._callback(data[start : start + self._block_size], self._lost_input, 0)
                 self._lost_input = False
             self._pending = data[whole:]
         except Exception as exc:

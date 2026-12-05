@@ -35,9 +35,11 @@ and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The s
 The status shows what is recorded: channels, sample rate and block size, and the device's
 input latency.
 
-Two counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
+Three counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
 more than half a second. `overflow` counts the times the device itself lost input because the
-program was busy too long.
+program was busy too long. `missed` is the input the device never delivered, by its own
+clock: on macOS the device skips the input while the program is busy, and only this counter
+shows it.
 
 Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
 absorbs the difference.

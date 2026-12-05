@@ -12,11 +12,12 @@ output's Device Buffer: the audio the device holds ahead, shared by every Device
 refresh button reads the devices again at once.
 
 The chevron folds a row out to monitor its device, side by side: one meter per channel with a
-clip mark, the sample rate, channels, period, latency and dropouts. *Listen* (OPERATE) opens an
-input no graph uses, so its meters show; *Test tone* (OPERATE) plays a short, quiet tone on an
-output. Folded in, the row shows one bar: its loudest channel, held for two seconds, green, amber
-after a clip or a dropout, red while the device does not work. The ``Meters`` setting turns the
-meters and the bar off; the numbers and the buttons stay.
+clip mark, the sample rate, channels, period, latency and dropouts, and for an input the audio
+it missed (`missed 120 ms`: input the device skipped while the program was busy). *Listen*
+(OPERATE) opens an input no graph uses, so its meters show; *Test tone* (OPERATE) plays a
+short, quiet tone on an output. Folded in, the row shows one bar: its loudest channel, held for
+two seconds, green, amber after a clip or a dropout, red while the device does not work. The
+``Meters`` setting turns the meters and the bar off; the numbers and the buttons stay.
 
 A silent side is revived once by itself, and its fold-out offers *Revive* (OPERATE) to try
 again: on Linux the sound server suspends and resumes the device (PipeWire's Pulse layer,

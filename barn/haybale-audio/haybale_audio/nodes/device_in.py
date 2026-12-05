@@ -161,9 +161,11 @@ class DeviceInNode(BaseNode):
     The status shows what is recorded: channels, sample rate and block size, and the device's
     input latency.
 
-    Two counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
+    Three counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
     more than half a second. `overflow` counts the times the device itself lost input because the
-    program was busy too long.
+    program was busy too long. `missed` is the input the device never delivered, by its own
+    clock: on macOS the device skips the input while the program is busy, and only this counter
+    shows it.
 
     Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
     absorbs the difference.
@@ -313,7 +315,8 @@ def status_text(device: DeviceInput) -> str:
     """Return the status line of a running ``device``: what it really delivers, and what it lost."""
     return (
         f"Listening {_recorded(device)} at {device.sample_rate} Hz, blocks {device.block_size}, "
-        f"latency {device.latency * 1000:.1f} ms, lost {device.lost}, overflow {device.overflows}"
+        f"latency {device.latency * 1000:.1f} ms, lost {device.lost}, overflow {device.overflows}, "
+        f"missed {device.missed_seconds * 1000:.0f} ms"
     )
 
 

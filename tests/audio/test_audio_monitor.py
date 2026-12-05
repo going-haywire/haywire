@@ -319,6 +319,12 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     numbers = side_numbers(line)
     assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
     assert "48 kHz · 2 ch · period 256" in numbers.text()
+    assert numbers.text().endswith("0 dropouts"), "nothing missed, nothing said"
+    system.in_backend.stream.feed(missed=4800)
+    system.in_backend.stream.feed(overflowed=True)
+    numbers = side_numbers(line)
+    assert (numbers.dropouts, numbers.missed_ms) == (2, 100.0), "a gap is a dropout too"
+    assert numbers.text().endswith("· 2 dropouts · missed 100 ms")
     line.remove_user(user)
     assert line.closed, "no grace period here: the last user closes it"
     assert tap.take() is None

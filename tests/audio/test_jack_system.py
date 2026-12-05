@@ -300,7 +300,11 @@ def test_portaudio_has_no_watch():
 
 
 def _callback(blocks: list[tuple[np.ndarray, bool]]) -> Any:
-    return lambda data, overflowed: blocks.append((data.copy(), overflowed))
+    def record(data: np.ndarray, overflowed: bool, missed: int) -> None:
+        assert missed == 0, "JACK reports lost input by its xruns"
+        blocks.append((data.copy(), overflowed))
+
+    return record
 
 
 def test_a_device_jack_does_not_list_is_refused(server):

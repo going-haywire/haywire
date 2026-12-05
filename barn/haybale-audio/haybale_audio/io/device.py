@@ -342,8 +342,9 @@ class DeviceInput:
     The device's clock paces the blocks. The Line's callback puts each block in this user's queue,
     which holds about ``QUEUE_SECONDS`` of audio; a block that finds it full is lost and counted
     in ``lost``. ``overflows`` counts the times the device itself lost input because the program
-    held the interpreter too long. ``read`` picks the channels, converts the rate and cuts the
-    blocks to ``block_size``, on the reading thread.
+    held the interpreter too long, and ``missed_frames`` the input it never delivered, by its
+    clock. ``read`` picks the channels, converts the rate and cuts the blocks to ``block_size``,
+    on the reading thread.
 
     ``sample_rate`` is the device's own when ``None``; another is converted. ``channels`` (a
     ``ChannelChoice``) is all of the device's when ``None``; a count more than the device has
@@ -394,6 +395,7 @@ class DeviceInput:
         self._retry = _Retry()
         self._closed = threading.Event()
         self._overflow_base = 0
+        self._missed_base = 0
         self.sample_rate = 0
         self.channels = 0  # channels of each block
         self.device_channels = 0  # channels the device delivers
@@ -424,6 +426,17 @@ class DeviceInput:
     @property
     def overflows(self) -> int:
         return self._line.overflows - self._overflow_base if self._line is not None else 0
+
+    @property
+    def missed_frames(self) -> int:
+        """Input frames the device never delivered since this user took its Line, at its rate."""
+        return self._line.missed_frames - self._missed_base if self._line is not None else 0
+
+    @property
+    def missed_seconds(self) -> float:
+        """``missed_frames`` in seconds; 0 while not recording."""
+        line = self._line
+        return self.missed_frames / line.sample_rate if line is not None and line.sample_rate else 0.0
 
     def open(self) -> None:
         """Take the device's Line, or wait for the device when it is not there (``waiting``).
@@ -498,6 +511,7 @@ class DeviceInput:
         self._reblocker.reset()
         self._queue.maxsize = max(MIN_QUEUE_BLOCKS, math.ceil(QUEUE_SECONDS * line.sample_rate / LINE_BLOCK))
         self._overflow_base = line.overflows
+        self._missed_base = line.missed_frames
         self._line = line
         self.waiting = None
         return True

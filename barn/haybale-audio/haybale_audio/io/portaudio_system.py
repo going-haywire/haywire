@@ -284,8 +284,11 @@ class PortAudioInputBackend:
     ) -> InputStream:
         import sounddevice as sd  # optional: needs the PortAudio library
 
+        gaps = AdcGaps(sample_rate)
+
         def on_audio(indata: np.ndarray, frames: int, time: Any, status: Any) -> None:
-            callback(indata, bool(status.input_overflow))
+            missed = gaps.missed(float(time.inputBufferAdcTime), frames)
+            callback(indata, bool(status.input_overflow), missed)
 
         index = _index(device, "input")
         with _PORTAUDIO:
@@ -303,7 +306,44 @@ class PortAudioInputBackend:
             except sd.PortAudioError as exc:
                 # Without its traceback, as on output: the failed stream would block a refresh.
                 raise _open_refusal("input", device, exc) from exc.with_traceback(None)
-        return _PortAudioInput(stream)
+        return _PortAudioInput(stream, gaps)
+
+
+class AdcGaps:
+    """Counts the input frames a device never delivered, from the ADC time of each block.
+
+    While the program holds the interpreter, PortAudio's callback waits for it, and Core Audio
+    drops the cycles it missed without flagging them. The block after the wait was recorded
+    later than the last block's end: the frames between are gone. A host API that reports no time
+    (0) counts nothing.
+
+    Example:
+        >>> gaps = AdcGaps(48000)
+        >>> gaps.missed(1.0, 256), gaps.missed(1.0 + 256 / 48000, 256)
+        (0, 0)
+        >>> gaps.missed(1.0 + 1024 / 48000, 256)
+        512
+    """
+
+    def __init__(self, sample_rate: int) -> None:
+        self._rate = sample_rate
+        self._next: float | None = None
+        """The ADC time the next block starts at when nothing is lost; ``None`` before a first."""
+
+    def reset(self) -> None:
+        """Forget the last block: a stream started again after a pause has a gap that is no loss."""
+        self._next = None
+
+    def missed(self, adc_time: float, frames: int) -> int:
+        """Return the frames missing before a block of ``frames`` recorded at ``adc_time`` seconds."""
+        expected = self._next
+        self._next = adc_time + frames / self._rate if adc_time > 0 else None
+        if expected is None or self._next is None:
+            return 0
+        gap = round((adc_time - expected) * self._rate)
+        # Half a block of tolerance: the clock's rounding is no loss, and a clock that went back
+        # (the device restarted) only sets the next expected time.
+        return gap if gap > frames // 2 else 0
 
 
 class _PortAudioInput:
@@ -312,10 +352,12 @@ class _PortAudioInput:
     #: PortAudio reports a device that stops by its silence.
     failure: str | None = None
 
-    def __init__(self, stream: Any) -> None:
+    def __init__(self, stream: Any, gaps: AdcGaps) -> None:
         self._stream = stream
+        self._gaps = gaps
 
     def start(self) -> None:
+        self._gaps.reset()
         self._stream.start()
 
     def stop(self) -> None:
