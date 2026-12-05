@@ -3,7 +3,6 @@ name: a-library-imports-the-framework-through-the-author-api
 description: Two modules, haywire.api (components) and haywire.api.workbench (panels, editors, Farmhand tools; provisional), are the only import paths with a compatibility promise; a name enters when a library uses it and the docs teach it; everything else under haywire is internal by rule, enforced in this repository by lint and two tests
 status: accepted
 see-also: ADR-0005, ADR-0085
-level: framework
 ---
 
 # A library imports the framework through the Author API

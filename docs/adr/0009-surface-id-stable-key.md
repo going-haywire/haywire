@@ -2,7 +2,6 @@
 name: surface-id-stable-key
 description: Surface-related state keys on the stable Surface.id string, not the class object, to survive hot-reload class identity churn
 status: accepted
-level: architectural
 ---
 
 # Surface routing keys on the stable `Surface.id` string, not the class object

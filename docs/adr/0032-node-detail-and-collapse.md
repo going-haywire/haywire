@@ -2,7 +2,6 @@
 name: node-detail-and-collapse
 description: Scattered per-node display flags collapse into two inherited axes — a boolean Node collapse (graph < node) and an ordinal NodeDetail (framework < graph < node) — both construction gates resolved through one skin-facing visibility object; selection stops changing how a node renders, and zoom-driven LOD is left untouched as a separate paint-only concern
 status: accepted
-level: architectural
 ---
 
 # Node collapse and NodeDetail: two inherited axes, resolved once, gating construction

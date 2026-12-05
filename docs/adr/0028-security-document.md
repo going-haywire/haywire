@@ -2,7 +2,6 @@
 name: security-document
 description: Every startup-read control that decides who can reach the studio and what they can do once there moves into one 0600 document, ~/.haywire/security.json, because splitting it was the defect
 status: accepted
-level: architectural
 ---
 
 # The security document

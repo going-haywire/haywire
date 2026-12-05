@@ -1,5 +1,10 @@
 # Visiongraph on Image Types Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-06 (see the [design](2026-11-06-carrier-metadata-design.md)); live-checked in part: webcam only, the gray path and the OAK-D camera not checked ([haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1), *Checked*) |
+| Landed in | [haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1), `barn/haybale-visiongraph/haybale_visiongraph/nodes/frame_event_node.py` in going-haywire/haybale-visiongraph |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace visiongraph's `RGB_FRAME`, `GRAY_FRAME` and `DEPTH_FRAME` with `IMAGE_RGB`, `IMAGE_GRAY` and `DEPTH`.

@@ -3,7 +3,6 @@ name: flows-that-share-a-node-share-a-runner
 description: Flows that share a control node run on one runner thread (an execution group); a data node executed by several groups runs under its wrapper's exec lock; structural batches wait for the frame barrier; a stop that times out kills the run, and stuck runners are abandoned
 status: accepted
 see-also: ADR-0002, ADR-0010, ADR-0043
-level: framework
 ---
 
 # Flows that share a node share a runner

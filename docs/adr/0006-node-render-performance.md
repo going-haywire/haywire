@@ -2,7 +2,6 @@
 name: node-render-performance
 description: Authoritative record of large-graph rendering perf work — measured root causes, upstream constraints, shipped optimizations, and declined levers
 status: accepted
-level: tactical
 ---
 
 # Large-graph rendering & interaction performance

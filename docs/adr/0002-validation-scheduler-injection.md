@@ -2,7 +2,6 @@
 name: validation-scheduler-injection
 description: Replace ValidationManager's hardcoded threading.Timer debounce with an injected ValidationScheduler, so the app chooses the execution thread
 status: accepted
-level: architectural
 ---
 
 # Inject the validation debounce scheduler instead of hardcoding `threading.Timer`

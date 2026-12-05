@@ -3,7 +3,6 @@ name: haybale-toml-is-canon
 description: Every piece of descriptive library metadata is authored in one haybale.toml file inside the package directory, read from disk at the point of use
 status: accepted
 supersedes: ADR-0024 (removed; content folded in above)
-level: architectural
 ---
 
 # `haybale.toml` is canon for library metadata

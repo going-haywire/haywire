@@ -2,7 +2,6 @@
 name: event-source-queue-mode
 description: queue_mode/max_queue_size move onto EventSource so an EVENT node can opt into DROP semantics instead of the hardcoded BLOCK scheduler queue
 status: accepted
-level: architectural
 ---
 
 # Carry queue mode on the EventSource so a flow can drop stale triggers (realtime)

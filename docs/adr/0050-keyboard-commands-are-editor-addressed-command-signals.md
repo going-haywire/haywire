@@ -3,7 +3,6 @@ name: keyboard-commands-are-editor-addressed-command-signals
 description: A keyboard shortcut publishes an EditorCommand, a CommandSignal addressed to one editor binding and gated by an access requirement; an editor claims a key by subscribing to the command that declares it
 status: accepted
 see-also: ADR-0027, ADR-0029, ADR-0049
-level: ui
 ---
 
 # Keyboard commands are editor-addressed command signals

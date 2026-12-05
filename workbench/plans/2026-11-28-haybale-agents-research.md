@@ -1,5 +1,10 @@
 # haybale-agents: research before design
 
+| | |
+|---|---|
+| Status | decided 2026-11-28 (round 1: 1–9; round 2: 2.1–2.12); slices C1, S0–S5 and S7a landed; S6, S7b and S8 decided, nothing merged |
+| Landed in | this research [#293](https://github.com/going-haywire/haywire/pull/293); C1 [#296](https://github.com/going-haywire/haywire/pull/296); S2's core side [#305](https://github.com/going-haywire/haywire/pull/305); in going-haywire/haybale-agents: S0 [#2](https://github.com/going-haywire/haybale-agents/pull/2), S1 [#3](https://github.com/going-haywire/haybale-agents/pull/3), S2 [#4](https://github.com/going-haywire/haybale-agents/pull/4), S3 [#7](https://github.com/going-haywire/haybale-agents/pull/7) and [#10](https://github.com/going-haywire/haybale-agents/pull/10), S4 [#8](https://github.com/going-haywire/haybale-agents/pull/8), S5 [#20](https://github.com/going-haywire/haybale-agents/pull/20), S7a [#11](https://github.com/going-haywire/haybale-agents/pull/11) |
+
 Branch `docs/haybale-agents-research`, 2026-11-28. Issue: [#292](https://github.com/going-haywire/haywire/issues/292).
 
 **Goal.** A new library, *haybale-agents* (working name), that runs an agent chat inside the

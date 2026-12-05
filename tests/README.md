@@ -62,6 +62,25 @@ failing, is a lock cycle until proven otherwise. Do not write one off as xdist
 flakiness — the suite is the only place this class of bug is currently
 observable, and the same cycle can hang a real studio session.
 
+## Browser tests run last
+
+pytest-playwright's sync API parks a running event loop in the main thread from the first
+browser test to the end of the session. Every async (anyio) test that runs after it fails
+with `RuntimeError: Cannot run the event loop while another loop is running`, or
+`Runner is closed` once anyio's cached runner is poisoned. `tests/conftest.py` keeps them
+apart: a `tryfirst` `pytest_collection_modifyitems` marks everything under
+`tests/ui/harness/` `browser`, and the `_BrowserTestsLast` plugin (`trylast`) sorts
+browser tests to the end of every run. Keep both halves. A Playwright test outside
+`tests/ui/harness/` carries `@pytest.mark.browser` itself, or it reopens the trap. A loop in
+a worker thread (`asyncio.new_event_loop()` inside a `threading.Thread`) is unaffected.
+
+## Ambient DI in tests
+
+Take the `test_injector` fixture; never call `create_test_injector()` in a test. Its
+providers repoint the ambient DI globals on first use, and the fixtures snapshot and
+restore them; without that, a later test that reads the ambient context fails depending
+on the order the tests ran in.
+
 ## Validation in tests
 
 Use `force_immediate_validation()` only when the test needs the `ValidationResult`
@@ -151,21 +170,35 @@ from the previous selection already passes a visibility wait; a field the browse
 scrolled into view is "in view" a frame before the canvas turns that scroll into
 a pan. Wait on the whole state the assertion reads. The same holds outside the
 browser: a fake file watcher waits for the file's text, not for the file to exist
-(`open(path, "x")` creates it empty). See
-[.insights/feedback_wait_true_before_the_action.md](../.insights/feedback_wait_true_before_the_action.md).
+(`open(path, "x")` creates it empty). Such a test fails once on a busy runner, usually
+macOS in CI, and passes on re-run: suspect the wait before calling it flaky.
 
 The other rules:
 
 - **Order, not latency.** To show that A does not wait for B, hold B on a gate the
   test opens after A has finished (the Farmhand stall test holds Block until
-  Release reaches it), instead of timing A against B's sleep.
+  Release reaches it), instead of timing A against B's sleep. A server that stalls
+  serves Release only after Block gives up, so the test fails for a stall and for
+  nothing else. Before calling a timing failure a stall, read the numbers: an
+  elapsed time, measured from before B started, that is still shorter than B's
+  sleep means A returned while B ran; the runner was slow.
 - **Time the code reads, the test controls.** A throttle or a debounce window is
   tested with a patched clock or with timers the test fires itself
   (`test_needs.py`, `test_file_watcher.py`), not by sleeping past the window.
+- **A rate is order and count:** each delivery after the previous one, none early;
+  never deliveries per second. A paced real-time loop never delivers early, but a
+  busy runner can deliver any block late: only the lower bound on wall-clock time
+  is exact.
 - **A timeout only bounds a failing run.** Make it generous (10 s and more): a
   passing run never waits for it.
 - **A fake server records before it answers.** The client can finish and the test
   assert before the server thread runs its next line.
+
+**Reproducing a race.** Uniform CPU load and Chromium CPU throttling rarely reproduce
+these. Delay the one call the test races instead (a monkeypatched sleep, a delayed
+server handler, a forced thread switch from a scratch pytest plugin), or record the
+intermediate state in the page (a capture-phase listener logging values with
+`performance.now()`).
 
 A sleep survives only before a negative assertion ("nothing happens"), where there
 is nothing to wait *for*, or where the sleep is itself the work under test. Each

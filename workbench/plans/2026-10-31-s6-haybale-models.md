@@ -1,5 +1,10 @@
 # S6 — haybale-models: model references, catalog, store, downloads, pool, graph notices Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-10-31 (S6-Q1–Q24) |
+| Landed in | [`5bd5d9b58`](https://github.com/going-haywire/haywire/commit/5bd5d9b58)…[`4f2ebd3b2`](https://github.com/going-haywire/haywire/commit/4f2ebd3b2) (on master 2026-11-01, before pull requests), ADR 0067, ADR 0068, ADR 0069, ADR 0070, `barn/haybale-models/`, `packages/haywire-core/src/haywire/core/catalog/` |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give haywire one way to name, find, fetch, verify, store and share-load ML model files: a `MODEL_REF` value a graph stores, catalog entries libraries ship, a digest-indexed store on a volume, the Hugging Face cache as a second volume, a download queue, a refcounted pool of loaded models, a Models editor, and a needs-list shown on the haystack row through a new, library-extensible graph-notice store.

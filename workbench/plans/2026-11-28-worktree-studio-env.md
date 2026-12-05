@@ -2,8 +2,9 @@
 
 Date: 2026-11-28 · Branch: `fix/worktree-studio-env` · Issue: [#299](https://github.com/going-haywire/haywire/issues/299) (and its comment)
 
-| Status | decided 2026-11-28 (1a–5a); built; checked live by the agent (below) |
+| Status | landed; decided 2026-11-28 (1a–5a); checked live by the agent (below; [#301](https://github.com/going-haywire/haywire/pull/301#live-check)) |
 |---|---|
+| Landed in | [#301](https://github.com/going-haywire/haywire/pull/301) (the check), [going-haywire/umbrella#4](https://github.com/going-haywire/umbrella/pull/4) (the lasting environment), `dev/scripts/studio.py`, `docs/collaboration/workflow.md` (*Parallel sessions*) |
 
 ## Reproduced (this machine, 2026-11-28)
 

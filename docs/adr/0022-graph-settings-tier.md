@@ -2,7 +2,6 @@
 name: graph-settings-tier
 description: A fourth Settings flavour, GraphSettings, adds a graph-scoped tier between framework and node, resolved through a chained mirror
 status: accepted
-level: architectural
 ---
 
 # Graphs own a settings tier: GraphSettings, chained mirrors, framework < graph < node

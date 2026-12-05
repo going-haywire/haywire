@@ -1,72 +1,25 @@
 ---
-name: Test runs used to persist into the developer's own workspace settings
-description: create_test_injector temp-redirected only the GLOBAL settings tier; the workspace tier — the one the app writes back to — was derived from workspace_root, which the conftest fixtures pass as the real repo root. Fixed by splitting workspace_settings_path from workspace_root.
+name: A settings path the app writes needs its own test override
+description: tests keep the real workspace_root for library discovery, so any settings file derived from it that the app writes back to must be redirected separately (workspace_settings_path), or test runs write into the developer's own .haywire/settings.json
 type: project
 ---
 
-# Tests wrote into `<repo>/.haywire/settings.json`
+# A settings path the app writes needs its own test override
 
-## Symptom
+**Symptom:** the studio renders every node with the error skin
+(`Skin 'skin-fw' not found, using error skin as fallback`), or keys like
+`test.persistent.framework.name` turn up in `<repo>/.haywire/settings.json`: a test run
+wrote into the developer's real workspace settings.
 
-Every node in the studio renders with the error skin:
+**The trap:** the test fixtures pass the real repo root as `workspace_root`, so library
+discovery works. Any path derived from `workspace_root` that the app *writes* lands in the
+developer's files. The workspace settings tier is such a path, so `create_test_injector`
+redirects it separately (`HaywireModule.workspace_settings_path`) under `use_temp_settings`,
+guarded by `tests/core/test_di/test_settings_path_isolation.py`. The write is easy to miss:
+`registry.set_global()` only changes the tier dict; the disk write comes from a settings
+descriptor's `__set__` (`save_to_json_debounced()`).
 
-```
-Skin 'skin-fw' not found, using error skin as fallback
-```
-
-`skin-fw` is not a skin key — real ones are `library:skin:Name`. It appears
-*only* in test files (`tests/core/test_node/test_node_skin_graph_tier.py`,
-`tests/core/test_settings/test_graph_mirror.py`). A test run had written it
-into the developer's real workspace settings, along with other artifacts like
-`test.persistent.framework.name = "x"`.
-
-## Cause
-
-Two tiers, only one of them isolated:
-
-- **global** — `settings_path`, which `create_test_injector` already redirected
-  to a `tempfile.mkdtemp()` under `use_temp_settings`.
-- **workspace** — derived as `<workspace_root>/.haywire/settings.json`, with no
-  override. And `workspace_root` is what the conftest fixtures deliberately set
-  to the real repo root (`workspace_root=str(project_root)`) so library
-  discovery works.
-
-The workspace tier is the one that *matters*: it is where the app writes back.
-A settings descriptor's `__set__` calls `registry.save_to_json_debounced()`
-(`descriptor.py`), so any test writing a mirrored/persistent setting persisted
-into the developer's live configuration.
-
-`registry.set_global()` alone does NOT write — it mutates the tier dict. The
-disk write comes from the descriptor path, which is why the leak is invisible
-when reading `set_global` in isolation.
-
-## Fix
-
-`HaywireModule` gained `workspace_settings_path`, split from `workspace_root`
-so a caller can keep the real workspace (for library discovery) while sending
-settings *writes* somewhere disposable. `create_test_injector` now redirects
-both tiers under `use_temp_settings`, into two distinct files.
-
-Guarded by `tests/core/test_di/test_settings_path_isolation.py`.
-
-## How to apply
-
-- A test needing a real `workspace_root` still gets isolated settings by
-  default. Pass `workspace_settings_path=` only to point somewhere specific.
-- When adding a new settings tier or a new path derived from `workspace_root`,
-  ask whether the app ever *writes* it. If so it needs its own override, or
-  tests will write to a developer's files.
-- To verify isolation empirically, checksum both settings files around a full
-  run:
-  `shasum -a 256 .haywire/settings.json ~/.haywire/settings.json > /tmp/b.txt`
-  … then `shasum -a 256 -c /tmp/b.txt`. Both must report OK.
-
-## Related
-
-An adjacent bug masked this one for a while: `_flatten` in
-`settings/persistence.py` treated any table containing a `default` key as a
-setting entry, so the real framework key `ui.node.default.skin.studio_skin`
-stopped flattening at `ui.node`. The registry then tried to auto-define a whole
-subtree as one setting and logged "no registered IType for Python type
-<class 'dict'>", silently dropping every setting beneath it — including the bad
-`skin-fw` value. Fixing the flattener is what made the pollution visible.
+**How to apply:** a new settings tier or file derived from `workspace_root` that the app
+ever writes needs its own override. To check isolation, checksum both settings files
+around a full run (`shasum -a 256 .haywire/settings.json ~/.haywire/settings.json >
+/tmp/b.txt`, then `shasum -a 256 -c /tmp/b.txt`); both must report OK.
