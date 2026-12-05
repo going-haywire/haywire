@@ -15,8 +15,10 @@ Device Out take: a device with an open Line is ``working``, or ``silent`` once i
 takes no audio. Under PortAudio, which reports no devices coming or going, every check reads
 the devices again while no Line is open; it cannot while one is.
 
-A silent Line is revived (``revive``) once each time it goes silent or opens silent, and on
+A silent Line is revived (``revive``) each time it goes silent or opens silent, and on
 request: through JACK the sound system suspends and resumes the device (PipeWire's Pulse
 layer); under PortAudio the Line closes, the devices are read again if no other Line is open,
 and its users open the device again. Health says ``silent, reviving`` meanwhile, and why a
-revive failed; a failed one is not tried again until the device worked or its Line closed.
+revive failed. A failed revive is tried again while the device's Line stays open and silent,
+after ``REVIVE_RETRY_S``, doubled after each failure up to ``REVIVE_RETRY_MAX_S``; a request
+tries it at once.

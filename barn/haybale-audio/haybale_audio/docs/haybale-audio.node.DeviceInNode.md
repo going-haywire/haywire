@@ -13,8 +13,9 @@ to add it in Audio devices.
 
 A badge on the node says when its device does not work now: not plugged in, not added on
 this machine, or silent (open, but it delivers no audio for 2 s). A silent device is revived
-once by itself, and Audio devices offers *Revive*; the badge says while it is reviving, and why
-a revive failed. It follows the device while the graph is open, running or not.
+by itself, again and again at longer intervals while it stays silent, and Audio devices offers
+*Revive*; the badge says while it is reviving, and why a revive failed. It follows the device
+while the graph is open, running or not.
 
 Several Device Ins on one device, in one graph or in several, share the device: each records
 its own channels at its own rate and block size. When the last one stops, the device stops
