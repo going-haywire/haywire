@@ -267,8 +267,9 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         frames = max(cb.get("frames_per_call") or [256])
         rate = summary.get("args", {}).get("rate", 48000)
         short = round(100 * (1 - calls / seconds * frames / rate), 1)
-    # What Device In's own count (`missed`, #344) says over the same window, for comparison.
-    counted = [r for r in rows if "in_missed" in r and r["t"] > 10]
+    # What Device In's own count (`missed`, #344) says over the same window, for comparison; the rows
+    # after the graph stopped read 0.
+    counted = [r for r in rows if "in_missed" in r and r.get("in_block") and r["t"] > 10]
     missed_pct: Any = ""
     if len(counted) > 1:
         seconds = counted[-1]["t"] - counted[0]["t"]
