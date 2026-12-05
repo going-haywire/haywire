@@ -19,10 +19,10 @@ short, quiet tone on an output. Folded in, the row shows one bar: its loudest ch
 two seconds, green, amber after a clip or a dropout, red while the device does not work. The
 ``Meters`` setting turns the meters and the bar off; the numbers and the buttons stay.
 
-A silent side is revived once by itself, and its fold-out offers *Revive* (OPERATE) to try
-again: on Linux the sound server suspends and resumes the device (PipeWire's Pulse layer,
-``pactl``), on macOS and Windows its stream is opened again. Its line says ``silent, reviving``
-meanwhile, and why a revive failed.
+A silent side is revived by itself, again at longer intervals while it stays silent, and its
+fold-out offers *Revive* (OPERATE) to try at once: on Linux the sound server suspends and
+resumes the device (PipeWire's Pulse layer, ``pactl``), on macOS and Windows its stream is
+opened again. Its line says ``silent, reviving`` meanwhile, and why a revive failed.
 
 System default is a device too, always first: its input and output are the devices the sound
 system chooses now. It is built in, so it cannot be removed or renamed; editing it changes its

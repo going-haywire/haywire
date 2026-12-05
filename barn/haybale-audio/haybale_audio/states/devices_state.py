@@ -59,6 +59,11 @@ REVIVE_WAIT_S = NO_AUDIO_SECONDS + 1.0
 REVIVE_THREAD = "audio-revive"
 #: Seconds between a revive's looks at the device's Line while it waits.
 REVIVE_POLL_S = 0.05
+#: Seconds before a failed revive is tried again, while the Line stays silent; doubled after each
+#: failure, up to ``REVIVE_RETRY_MAX_S``.
+REVIVE_RETRY_S = 1.0
+#: The longest wait between two tries of a revive.
+REVIVE_RETRY_MAX_S = 30.0
 
 #: Seconds the test tone may hold its device's Line at most.
 TONE_WAIT_S = 5.0
@@ -108,11 +113,13 @@ class AudioDevicesState(AppState):
     takes no audio. Under PortAudio, which reports no devices coming or going, every check reads
     the devices again while no Line is open; it cannot while one is.
 
-    A silent Line is revived (``revive``) once each time it goes silent or opens silent, and on
+    A silent Line is revived (``revive``) each time it goes silent or opens silent, and on
     request: through JACK the sound system suspends and resumes the device (PipeWire's Pulse
     layer); under PortAudio the Line closes, the devices are read again if no other Line is open,
     and its users open the device again. Health says ``silent, reviving`` meanwhile, and why a
-    revive failed; a failed one is not tried again until the device worked or its Line closed.
+    revive failed. A failed revive is tried again while the device's Line stays open and silent,
+    after ``REVIVE_RETRY_S``, doubled after each failure up to ``REVIVE_RETRY_MAX_S``; a request
+    tries it at once.
     """
 
     def __init__(self) -> None:
@@ -153,7 +160,9 @@ class AudioDevicesState(AppState):
         self._revives: dict[LineKey, Revive] = {}
         """The revives under way, and the ones that failed, by Line."""
         self._revive_tried: set[LineKey] = set()
-        """The Lines revived since they last worked: not revived again by themselves."""
+        """The Lines revived since they last worked: a revive under way tries them again itself."""
+        self._revive_wakes: dict[LineKey, threading.Event] = {}
+        """A revive's wake-up while it waits to try again, by Line: set, it tries at once."""
         self._revive_stop = threading.Event()
         self.lines = Lines(
             lambda: self.system().output_backend(),
@@ -166,6 +175,10 @@ class AudioDevicesState(AppState):
     def on_disable(self) -> None:
         self._disabled = True
         self._revive_stop.set()
+        with self._lock:
+            wakes = list(self._revive_wakes.values())
+        for wake in wakes:
+            wake.set()  # a revive waiting to try again ends
         self._stop_watch()
         self.lines.close_all()
 
@@ -345,7 +358,7 @@ class AudioDevicesState(AppState):
         self._start_revive(line)
 
     def _follow_revive(self, line: Line) -> None:
-        """Start the revive of a Line that went silent or opened silent, once until it works again."""
+        """Start the revive of a Line that went silent or opened silent; the revive tries again itself."""
         key = line.key
         start = False
         with self._lock:
@@ -372,13 +385,73 @@ class AudioDevicesState(AppState):
             revive = self._revives.get(line.key)
             if self._disabled or (revive is not None and revive.reviving):
                 return
+            wake = self._revive_wakes.get(line.key)
+            if wake is not None:  # waiting to try again: now
+                wake.set()
+                return
+            wake = self._revive_wakes[line.key] = threading.Event()
             self._revives[line.key] = Revive()
-        thread = threading.Thread(target=self._revive, args=(line,), name=REVIVE_THREAD, daemon=True)
+        thread = threading.Thread(
+            target=self._revive_until_running, args=(line, wake), name=REVIVE_THREAD, daemon=True
+        )
         thread.start()
         self._schedule_changed()
 
-    def _revive(self, line: Line) -> None:
-        """Revive ``line``'s device, then wait for it to run; on the revive's own thread."""
+    def _revive_until_running(self, line: Line, wake: threading.Event) -> None:
+        """Revive ``line``'s device, and try again while its Line stays silent; on the revive's thread.
+
+        Between tries it waits ``REVIVE_RETRY_S``, doubled after each failure up to
+        ``REVIVE_RETRY_MAX_S``; ``wake`` set (a request) ends the wait at once.
+        """
+        key = line.key
+        retry_s = REVIVE_RETRY_S
+        current: Line | None = line
+        try:
+            while current is not None:
+                failure = self._revive(current)
+                with self._lock:
+                    current = None if failure is None else self._still_silent(key)
+                    if current is None:
+                        # Revived, or nothing left to revive (its users left, it works, it paused):
+                        # its next silence starts a revive afresh.
+                        self._revives.pop(key, None)
+                        self._revive_tried.discard(key)
+                        return
+                    self._revives[key] = Revive(failure)
+                    wake.clear()
+                self._schedule_changed()
+                logger.info("Reviving %s is tried again in %g s", current.what, retry_s)
+                wake.wait(retry_s)
+                retry_s = min(retry_s * 2, REVIVE_RETRY_MAX_S)
+                with self._lock:
+                    current = self._still_silent(key)
+                    if current is None:
+                        self._revives.pop(key, None)
+                        self._revive_tried.discard(key)
+                        return
+                    self._revives[key] = Revive()
+                self._schedule_changed()
+        finally:
+            with self._lock:
+                if self._revive_wakes.get(key) is wake:
+                    del self._revive_wakes[key]
+            self._schedule_changed()
+
+    def _still_silent(self, key: LineKey) -> Line | None:
+        """The open Line of ``key`` a revive should try again: silent, or never run; else ``None``.
+
+        A Line opened again by the revive (under PortAudio) that has not delivered yet counts, though
+        it is not ``silent`` until ``NO_AUDIO_SECONDS`` passed. Called with the lock held.
+        """
+        if self._disabled or self._revive_stop.is_set():
+            return None
+        line = self.lines.get(*key)
+        if line is None or line.paused or (line.cycled and not line.silent):
+            return None
+        return line
+
+    def _revive(self, line: Line) -> str | None:
+        """Revive ``line``'s device once, then wait for it to run; return why it failed, or ``None``."""
         kind, device = line.key
         failure: str | None = None
         try:
@@ -398,12 +471,7 @@ class AudioDevicesState(AppState):
             failure = str(exc) or type(exc).__name__
         if failure is not None:
             logger.info("Reviving %s failed: %s", line.what, failure)
-        with self._lock:
-            if failure is None:
-                self._revives.pop(line.key, None)
-            else:
-                self._revives[line.key] = Revive(failure)
-        self._schedule_changed()
+        return failure
 
     def _read_again_for_revive(self, system: SoundSystem) -> None:
         if self.reads_again and self.lines.when_idle(lambda: system.refresh(idle=True)):

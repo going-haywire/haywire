@@ -1,5 +1,6 @@
-"""Reviving a silent device: once by itself, and on request; through ``pactl`` on Linux (a fake one
-here), by opening the stream again under PortAudio; on fake sound systems.
+"""Reviving a silent device: by itself, again with a back-off while it stays silent, and on
+request; through ``pactl`` on Linux (a fake one here), by opening the stream again under PortAudio;
+on fake sound systems.
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ import importlib
 import os
 import stat
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -26,6 +28,8 @@ from tests.audio.test_lines import _Plugged
 from tests.wait import wait_until
 
 pytestmark = pytest.mark.unit
+
+STATE_MODULE = importlib.import_module("haybale_audio.states.devices_state")
 
 HEADSET_SOURCE = "alsa_input.usb-HP__Inc_HyperX_Virtual_Surround_Sound_00000000-00.analog-stereo"
 HEADSET_SINK = "alsa_output.usb-HP__Inc_HyperX_Virtual_Surround_Sound_00000000-00.analog-stereo"
@@ -152,9 +156,13 @@ def system() -> _Plugged:
 
 @pytest.fixture
 def state(tmp_path: Path, system: _Plugged, monkeypatch: pytest.MonkeyPatch) -> Iterator[AudioDevicesState]:
-    """A state without its watch thread; a device is silent after 0.2 s, a revive waits 0.5 s."""
+    """A state without its watch thread; a device is silent after 0.2 s, a revive waits 0.5 s, and a
+    failed one is tried again after 0.1 s, then 0.2 s, then every 0.4 s.
+    """
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
-    monkeypatch.setattr(importlib.import_module("haybale_audio.states.devices_state"), "REVIVE_WAIT_S", 0.5)
+    monkeypatch.setattr(STATE_MODULE, "REVIVE_WAIT_S", 0.5)
+    monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_S", 0.1)
+    monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_MAX_S", 0.4)
     state = AudioDevicesState()
     state.system = lambda: system
     state.watch_s = lambda: 60.0
@@ -236,15 +244,41 @@ def test_a_device_is_revived_again_each_time_it_goes_silent_after_working(state,
     assert wait_until(lambda: state.health("Headset", "input").state == "working")
 
 
-def test_a_revive_that_fails_says_why_and_is_not_tried_again_by_itself(state, system, recording) -> None:
+def test_a_revive_that_fails_says_why_and_is_tried_again_ever_less_often(state, system, recording) -> None:
+    times: list[float] = []
     system.revive_result = Refusal("pactl is not installed")
+    system.on_revive = lambda kind, device: times.append(time.monotonic())
     assert wait_until(lambda: "revive failed" in _reason(state))
     health = state.health("Headset", "input")
     assert health.state == "silent"
     assert not health.reviving
     assert ": silent, revive failed: pactl is not installed. " in health.reason
-    threading.Event().wait(0.8)  # the Line stays silent, and reports so
-    assert system.revived == [("input", HEADSET)], "no loop"
+    assert wait_until(lambda: len(times) >= 5), "tried again while the Line stays silent"
+    waits = [b - a for a, b in zip(times, times[1:], strict=False)]
+    assert waits[0] < waits[2], "the waits grow"
+    assert max(waits) < 0.4 + 0.3, "up to the longest wait"
+    system.revive_result = True
+    system.on_revive = lambda kind, device: recording.feeding.set()
+    assert wait_until(lambda: state.health("Headset", "input").state == "working")
+    tries = len(system.revived)
+    threading.Event().wait(0.6)
+    assert len(system.revived) == tries, "a device that works is not revived again"
+
+
+def test_a_revive_after_which_the_device_stays_silent_has_failed(state, system, recording) -> None:
+    system.revive_result = True  # revived, but no audio comes
+    assert wait_until(lambda: "revive failed" in _reason(state))
+    assert ": silent, revive failed: it still delivers no audio. " in _reason(state)
+    assert system.revived[0] == ("input", HEADSET)
+
+
+def test_revive_asked_for_while_one_waits_to_try_again_tries_at_once(
+    state, system, recording, monkeypatch
+) -> None:
+    monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_S", 60.0)
+    monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_MAX_S", 60.0)
+    system.revive_result = Refusal("pactl is not installed")
+    assert wait_until(lambda: "revive failed" in _reason(state))
     system.revive_result = True
     system.on_revive = lambda kind, device: recording.feeding.set()
     state.revive("Headset", "input")  # the button
@@ -252,14 +286,19 @@ def test_a_revive_that_fails_says_why_and_is_not_tried_again_by_itself(state, sy
     assert len(system.revived) == 2
 
 
-def test_a_revive_after_which_the_device_stays_silent_has_failed(state, system, recording) -> None:
-    system.revive_result = True  # revived, but no audio comes
-    assert wait_until(lambda: "revive failed" in _reason(state))
-    assert ": silent, revive failed: it still delivers no audio. " in _reason(state)
-    assert system.revived == [("input", HEADSET)]
+def test_a_revive_stops_trying_once_its_users_left(state, system, recording) -> None:
+    system.revive_result = Refusal("pactl is not installed")
+    assert wait_until(lambda: len(system.revived) >= 2)
+    recording.close()
+    assert wait_until(lambda: not any(t.name == STATE_MODULE.REVIVE_THREAD for t in threading.enumerate()))
+    tries = len(system.revived)
+    threading.Event().wait(0.6)
+    assert len(system.revived) == tries
+    assert state.health("Headset", "input").state == "closed"
 
 
-def test_under_portaudio_the_revive_opens_the_stream_again(state, system, recording) -> None:
+def test_under_portaudio_the_revive_opens_the_stream_again(state, system, recording, monkeypatch) -> None:
+    monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_S", 60.0)  # one try here; the next test tries again
     state.reads_again = True  # macOS and Windows: the devices are read again while no Line is open
     system.revive_result = False  # PortAudio: open it again
     first = recording.stream
@@ -272,6 +311,24 @@ def test_under_portaudio_the_revive_opens_the_stream_again(state, system, record
     recording.feeding.set()
     assert wait_until(lambda: state.health("Headset", "input").state == "working")
     assert system.revived == [("input", HEADSET)], "the new Line is not revived again"
+
+
+def test_under_portaudio_a_stream_opened_again_that_stays_silent_is_opened_again(
+    state, system, recording
+) -> None:
+    # macOS (#343): the reopen itself can fail (AUHAL -10863): the new stream never calls back.
+    state.reads_again = True
+    system.revive_result = False
+    streams = {id(recording.stream)}
+
+    def opened_again() -> bool:
+        streams.add(id(recording.stream))
+        return len(streams) >= 3
+
+    assert wait_until(opened_again), "opened again, and again while it stays silent"
+    assert wait_until(lambda: "revive failed: it still delivers no audio. " in _reason(state))
+    recording.feeding.set()
+    assert wait_until(lambda: state.health("Headset", "input").state == "working")
 
 
 def test_under_portaudio_on_linux_the_devices_are_not_read_again(state, system, recording) -> None:
