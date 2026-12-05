@@ -1,20 +1,43 @@
-# Haywire Documentation
+---
+status: draft
+doc_template: landing
+scope: The home page — what Haywire is, the three ways in (Use, Build, Develop) with the first page of each, and how to start, yourself or through an agent
+---
 
-*This is a placeholder for the docs landing page.*
+# Haywire
 
-Pick what you are here for:
+Visual programming for you and your agent. Build graphs together in the browser, with as many people and agents as you like. New nodes run the moment they're written. Share yours with one button; install what others share.
 
-- **Using Haywire** — building and running graphs in the studio:
-  [subscribing to marketplaces](guides/subscribing-to-marketplaces.md),
-  [security](guides/security.md), [flow meters](guides/flow-meters.md)
-- **Writing libraries** — nodes, types, ports, adapters, settings, widgets, editors,
-  panels, themes, and packaging and sharing a haybale: start as a
-  [node author](welcome/user/index.md) or a [workbench extender](welcome/advanced/index.md)
-- **Developing Haywire** — working on the repositories themselves:
-  [the core perspective](welcome/core/index.md), [setup and commands](guides/development.md),
-  [how people work together](collaboration/index.md), [system internals](architecture/overview/overview-arch.md)
+## Three ways in
 
-For everyone:
+- **Use**: working in the studio. Start with
+  [Subscribe and install](collaboration/subscribe-and-install.md).
+- **Build**: writing your own nodes and libraries. Start with
+  [Nodes](components/nodes/node-canon.md).
+- **Develop**: working on Haywire itself. Start with
+  [Setup and commands](guides/development.md).
 
-- **[Reference](reference/index.md)** — glossary, design guide, file formats
-- **[Archive](archive/whitepaper/Haywire_design.md)** — foundational historical material (the original whitepaper)
+The [Reference](reference/index.md) (glossary, file formats, standards) serves all three.
+
+## Start
+
+**Yourself.** With [uv](https://docs.astral.sh/uv/getting-started/installation/) and git
+installed, create a project and open the studio:
+
+```sh
+uvx --python 3.12 --from haywire-studio haywire init my-project
+cd my-project
+uv run haywire
+```
+
+To work on Haywire itself, set up the clones as [Setup and commands](guides/development.md)
+says.
+
+**Ask your agent.** Tell your coding agent (Claude Code, Codex, Cursor, …):
+
+> Set me up for Haywire: read
+> https://raw.githubusercontent.com/going-haywire/haywire/master/docs/agents/start.md and
+> follow it.
+
+It checks your tools, asks whether you want to use Haywire or develop it, and takes you to a
+running studio with its tools in your agent session ([the page it follows](agents/start.md)).

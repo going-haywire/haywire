@@ -3,7 +3,6 @@ name: add-is-a-type
 description: A pin that grows a new port declares what it accepts through its IType (bare ADD, or ADD[T], a new type family), so an unconvertible edge is refused by the adapter layer instead of by node code
 status: superseded-in-part by ADR-0043
 see-also: ADR-0017, ADR-0033, ADR-0043
-level: architectural
 ---
 
 # A growing pin declares what it accepts

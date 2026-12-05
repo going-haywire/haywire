@@ -3,7 +3,6 @@ name: instance-edit-by-detach-with-origin
 description: A placement is edited by detaching it into a Group that remembers where it came from (its origin), across save and reload; a modified instance then offers four verbs, Revert to Macro, Update Macro, Forget Macro Origin and Save new Macro, each one undo step, and no verb writes a file except through the macro tab's own Save
 status: accepted
 see-also: ADR-0037, ADR-0038, ADR-0051
-level: ui
 ---
 
 # Instance edit by detach, with an origin

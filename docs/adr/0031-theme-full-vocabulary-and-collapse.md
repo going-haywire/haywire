@@ -2,7 +2,6 @@
 name: theme-full-vocabulary-and-collapse
 description: A theme may override any token in the shared vocabulary regardless of tier, widget content inside a node card is brought into the token cascade via CSS forwarding, WorkbenchTheme/NodeTheme collapse into one BaseTheme class distinguished by a required theme_type decorator argument, and theme registry keys drop to the standard 3-segment shape
 status: accepted
-level: architectural
 ---
 
 # A theme may draw from the full token vocabulary; one BaseTheme class; 3-segment keys

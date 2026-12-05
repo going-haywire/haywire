@@ -3,7 +3,6 @@ name: releases-are-batched-and-a-librarys-dependency-floor-guards-its-release
 description: Core releases when the user decides, not per library need; a library that needs unreleased core merges now with its dependency floor raised to the next patch, and share's preflight refuses a floor no PyPI release satisfies before tagging
 status: accepted
 see-also: ADR-0086, ADR-0081
-level: architectural
 ---
 
 # Releases are batched; a library's dependency floor guards its release

@@ -1,5 +1,10 @@
 # Contributor workflow: design and slices
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-13; slices 0–4 landed (spike results [#75](https://github.com/going-haywire/haywire/pull/75), S5 answered by the fork test in [#98](https://github.com/going-haywire/haywire/pull/98)) |
+| Landed in | [#80](https://github.com/going-haywire/haywire/pull/80), [#81](https://github.com/going-haywire/haywire/pull/81), [#82](https://github.com/going-haywire/haywire/pull/82), [#83](https://github.com/going-haywire/haywire/pull/83), [#101](https://github.com/going-haywire/haywire/pull/101), ADR 0079, ADR 0080, ADR 0081, `docs/collaboration/contributing.md`, `.github/workflows/pr-intake.yml`, `.github/workflows/test-results.yml` |
+
 Settled in an inquisition on 2026-11-13 (questions Q1–Q27 below). Each slice's last task
 marks its row in *Status* done, with commit, date and deviations.
 

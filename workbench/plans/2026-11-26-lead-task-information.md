@@ -2,7 +2,8 @@
 
 | | |
 |---|---|
-| Status | design round: draft, nothing decided |
+| Status | landed; decided 2026-11-26 (§5a: A3 B2 C1 D2 E1 F, G1 G2) |
+| Landed in | [#266](https://github.com/going-haywire/haywire/pull/266), `docs/collaboration/brief.md`, `docs/collaboration/lead-and-tasks.md`, `dev/scripts/worktree_setup.py` (`--lead`), `dev/scripts/tasks.py` (`--since`) |
 | Issue | #264 (T3 sessions aren't told their role or their lead) |
 | Inputs | #264; this session's core lead run on 2026-11-25/26 (#241, #242, #243, v0.6.5); the protokol #27 task |
 

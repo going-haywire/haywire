@@ -1,8 +1,9 @@
 # Author API: a declared public import path for library authors
 
-Status: design settled 2026-11-15 (design session, Q1–Q9). Slices 1, 3 and 4
-are built and slice 2 is built in part (see [Slices](#slices)); the names are
-decided ([Names decided](#names-decided)). Next: the rest of slice 2; slice 7 after a core release.
+| | |
+|---|---|
+| Status | decided 2026-11-15 (design session, Q1–Q9); slices 1 and 3–7 landed, slice 2 landed in part (see [Slices](#slices)); the names are decided ([Names decided](#names-decided)). Next: the rest of slice 2, [#115](https://github.com/going-haywire/haywire/issues/115) (open) |
+| Landed in | [#108](https://github.com/going-haywire/haywire/pull/108), [#112](https://github.com/going-haywire/haywire/pull/112), [#114](https://github.com/going-haywire/haywire/pull/114), slice 7: [haybale-visiongraph#4](https://github.com/going-haywire/haybale-visiongraph/pull/4), [haybale-spandrel#3](https://github.com/going-haywire/haybale-spandrel/pull/3), [haybale-comfyui#3](https://github.com/going-haywire/haybale-comfyui/pull/3), [haybale-stream#13](https://github.com/going-haywire/haybale-stream/pull/13), [haybale-protokol#6](https://github.com/going-haywire/haybale-protokol/pull/6); ADR 0084, ADR 0085, `packages/haywire-core/src/haywire/api/`, `tests/api/names.py`, `tests/api/allowlist.py` |
 
 ## Picking this up
 

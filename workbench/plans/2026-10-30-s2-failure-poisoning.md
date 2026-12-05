@@ -1,5 +1,10 @@
 # S2 — Failure poisoning and failed-stays-dirty — Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-10-30 (S2-Q1–Q9), reworked the same day by S2-Q10: a worker exception bails by run policy, and the poisoning machinery (failed and blocked flags) was dropped |
+| Landed in | [`7a399f123`](https://github.com/going-haywire/haywire/commit/7a399f123), [`e3910de71`](https://github.com/going-haywire/haywire/commit/e3910de71) (on master 2026-10-30, before pull requests), ADR 0066, `packages/haywire-core/src/haywire/core/execution/vm.py` |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (inline, the user's current choice) or superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A node whose worker raises no longer leaves a stale outlet that consumers silently run on. The

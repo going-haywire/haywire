@@ -3,7 +3,6 @@ name: a-name-leaves-the-author-api-through-a-deprecation-window
 description: A component API name is removed or changed incompatibly only after a minor release that deprecated it; the workbench API may change in any minor release; a deprecated name is served by a module __getattr__ that warns, and the library loader writes each notice to the error ledger
 status: accepted
 see-also: ADR-0084
-level: framework
 ---
 
 # A name leaves the Author API through a deprecation window

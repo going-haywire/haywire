@@ -1,12 +1,17 @@
 # Carrier types and Metadata nodes: design
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-06 (design conversation); plan A landed ([#8](https://github.com/going-haywire/haywire/pull/8)), plan B landed ([haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1)) |
+| Landed in | [#8](https://github.com/going-haywire/haywire/pull/8), [haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1), haybale-spandrel [`364c514`](https://github.com/going-haywire/haybale-spandrel/commit/364c514) (Upscale Image and Inpaint keep fields), ADR 0075, `packages/haywire-core/src/haywire/barn/builtin/carrier.py` |
+
 Settled by design conversation on 2026-11-06. Reverses non-goal 8 of
 [the spandrel spec](2026-10-30-spandrel-haybale-design.md) and replaces its S9 item.
 
 | Plan | Repo | Status |
 |---|---|---|
-| [A: carrier types and Metadata nodes](2026-11-06-carrier-metadata.md) | haywire-repo | built 2026-11-06; Write Fields and MAT3/MAT4 added 2026-11-07; live-checked 2026-11-07; PR #8 |
-| [B: visiongraph on image types](2026-11-06-visiongraph-on-image-types.md) | haybale-visiongraph | committed on feat/image-types (1fdf507); webcam live-checked 2026-11-07 (gray path and OAK-D depth not tested); needs A released |
+| [A: carrier types and Metadata nodes](2026-11-06-carrier-metadata.md) | haywire-repo | built 2026-11-06; Write Fields and MAT3/MAT4 added 2026-11-07; merged 2026-11-07 in [#8](https://github.com/going-haywire/haywire/pull/8), whose body still owed a live check; none is on record |
+| [B: visiongraph on image types](2026-11-06-visiongraph-on-image-types.md) | haybale-visiongraph | committed on feat/image-types (1fdf507); webcam live-checked 2026-11-07 (gray path and OAK-D depth not tested); merged 2026-11-07 in [haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1) |
 
 ## 1. Why
 

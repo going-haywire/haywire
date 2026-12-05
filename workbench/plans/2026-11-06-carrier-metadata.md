@@ -1,5 +1,10 @@
 # Carrier Types and Metadata Nodes Implementation Plan
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-06 (see the [design](2026-11-06-carrier-metadata-design.md)) |
+| Landed in | [#8](https://github.com/going-haywire/haywire/pull/8), ADR 0075, `packages/haywire-core/src/haywire/barn/builtin/carrier.py`, `packages/haywire-core/src/haywire/barn/builtin/nodes/metadata.py` |
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let any carrier value hold named fields, stamped and read through Metadata node pins declared in settings.

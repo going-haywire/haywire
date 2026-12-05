@@ -3,7 +3,6 @@ name: docs-say-what-the-code-cant
 description: code is the one truth for what and how; the docs hold only what code can't say (contracts and catalogues generated, tested examples embedded by tag, intent, orientation, process, traps); a sentence a behaviour-preserving refactor would change belongs in code; prose names code only as a checked reference; pages sit in audience tabs, one Diátaxis kind each, and the site and Farmhand serve the same pages
 status: accepted
 see-also: ADR-0085, ADR-0092, ADR-0093
-level: architectural
 ---
 
 # Docs say what the code can't

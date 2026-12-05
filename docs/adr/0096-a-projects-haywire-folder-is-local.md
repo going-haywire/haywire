@@ -2,7 +2,6 @@
 name: a-projects-haywire-folder-is-local
 description: nothing in a project's .haywire/ is committed; the folder ignores itself through a .gitignore holding *, heaps are derived from pyproject.toml, and the unread config.toml is retired
 status: accepted
-level: architectural
 ---
 
 # A project's `.haywire/` is local and ignores itself

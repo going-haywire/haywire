@@ -3,7 +3,6 @@ name: fold-replaces-group-and-section
 description: One container concept for ports — a pin-less, widget-less boolean port opened by a disclosure triangle, replacing both the GROUP-port group() and the never-adopted section()
 status: accepted
 see-also: ADR-0029, ADR-0030
-level: architectural
 ---
 
 # One way to contain ports: the fold

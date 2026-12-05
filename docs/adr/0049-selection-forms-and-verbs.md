@@ -3,7 +3,6 @@ name: selection-forms-and-verbs
 description: On the selection toolbar, a form needs a uniform selection and edits a neutral form for several elements; a verb acts on the subset it applies to
 status: accepted
 see-also: ADR-0029, ADR-0047
-level: ui
 ---
 
 # Selection forms and verbs

@@ -3,7 +3,6 @@ name: an-orchestrators-text-lives-in-the-docs
 description: an orchestrator's slot scripts live in core's dev/orchestrators/<tool>/, its agent how-to and a person's setup in docs/collaboration/orchestrators/; the neutral parts define the contract and name no tool
 status: accepted
 see-also: ADR-0090, ADR-0092
-level: architectural
 ---
 
 # An orchestrator's text lives in the docs

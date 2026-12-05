@@ -3,7 +3,6 @@ name: agent-tooling-comes-from-the-place-of-work
 description: a session's agent tooling comes from the folder it works in (its committed harness configs and its own Haywire environment), not from plugins installed per machine; all text lives in docs/, every other markdown file outside it points there
 status: accepted
 see-also: ADR-0086, ADR-0090, ADR-0093, ADR-0094
-level: architectural
 ---
 
 # Agent tooling comes from the place of work

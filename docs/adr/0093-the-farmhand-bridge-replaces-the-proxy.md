@@ -3,7 +3,6 @@ name: the-farmhand-bridge-replaces-the-proxy
 description: an agent session reaches its project's studio through haywire farmhand bridge, a stdio MCP server in haywire-studio started from the project's own environment, which reads the Farmhand principal's token itself
 status: accepted
 see-also: ADR-0028, ADR-0092
-level: architectural
 ---
 
 # The Farmhand bridge replaces the proxy

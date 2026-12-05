@@ -1,9 +1,13 @@
 # haybale-models as the one place for model files — design
 
-Status: settled by inquisition 2026-11-04 (MS-Q1–Q21); MS1 done 2026-11-04, MS2 done 2026-11-05, MS3 and MS3b done 2026-11-05, MS4, MS5 and MS7 done 2026-11-06 (merged to local master; haybale-visiongraph `feat/ms7-haybale-models` unmerged).
+| | |
+|---|---|
+| Status | landed; settled by inquisition 2026-11-04 (MS-Q1–Q21); MS1 done 2026-11-04, MS2, MS3 and MS3b done 2026-11-05, MS4, MS5 and MS7 done 2026-11-06, all landed; MS6 decided, not built (only when a source needs it) |
+| Landed in | [`fe325eaf0`](https://github.com/going-haywire/haywire/commit/fe325eaf0) (MS1–MS5 and MS7 squashed, on master 2026-11-06, before pull requests), [haybale-visiongraph #1](https://github.com/going-haywire/haybale-visiongraph/pull/1) (MS7's visiongraph part), ADR 0072, ADR 0073, ADR 0074, `barn/haybale-models/haybale_models/sources/` |
+
 Builds on: S6 (haybale-models, [2026-10-31-s6-haybale-models.md](2026-10-31-s6-haybale-models.md)),
 ADR 0065 (named volumes), ADR 0067 (models identified by digest), ADR 0068 (the Hugging Face cache is a volume),
-[model-catalogs guide](../../guides/model-catalogs.md).
+[model-catalogs guide](../../docs/guides/model-catalogs.md).
 
 ---
 
@@ -408,5 +412,5 @@ Docs
 - Amend ADR 0068: framework caches are read-only except files haybale-models fetched for a catalog entry (MS-Q12).
 
 **Docs to update when slices land**
-- [model-catalogs guide](../../guides/model-catalogs.md): `cache`, `recommended`, `commercial`, whole-repo `hf://`; §3.1 "Workers never download" gains MS-Q14's recommendation.
+- [model-catalogs guide](../../docs/guides/model-catalogs.md): `cache`, `recommended`, `commercial`, whole-repo `hf://`; §3.1 "Workers never download" gains MS-Q14's recommendation.
 - Node canon: pass the resolved path to the framework (MS-Q14).

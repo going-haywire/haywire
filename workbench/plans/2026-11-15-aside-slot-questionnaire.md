@@ -1,5 +1,10 @@
 # ASIDE slot and the Questionnaire: design and slices
 
+| | |
+|---|---|
+| Status | landed; decided 2026-11-15; slices 1–2 landed, live-checked 2026-11-15 (recorded in *Status* below; PR #105 has no *Live check* section) |
+| Landed in | [#105](https://github.com/going-haywire/haywire/pull/105), ADR 0083, `docs/reference/questionnaire.md`, `packages/haywire-core/src/haywire/ui/app/aside_slot.py`, `barn/haybale-studio/haybale_studio/questionnaire/` |
+
 Settled in an inquisition on 2026-11-15 (questions Q0–Q25 below). Each slice's last task
 marks its row in *Status* done, with commit, date and deviations.
 

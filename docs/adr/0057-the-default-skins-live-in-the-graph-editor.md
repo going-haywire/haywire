@@ -3,7 +3,6 @@ name: the-default-skins-live-in-the-graph-editor
 description: The default node skins (NodeSkin, Stacked, Split, Error), their geometry settings and the Skin panel ship in haybale-graph-editor, the only library that draws node cards; a stored haybale-studio skin key renders the error card
 status: accepted
 see-also: ADR-0056
-level: library
 ---
 
 # The default skins live in the graph editor
