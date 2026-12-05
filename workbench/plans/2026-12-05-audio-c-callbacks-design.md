@@ -22,8 +22,9 @@ Date: 2026-12-05 · Branch: `docs/audio-c-callbacks-design` · Issue: [#323](htt
   cibuildwheel, in a repository of its own. haybale-audio stays pure Python and falls back to
   today's Python callbacks wherever the package is missing or fails to load.
 - **Recommended platform order:** PortAudio first (macOS, where the soak measured silent input
-  loss of 2–71 % under GIL load), JACK second; decided once a Linux baseline run of the soak
-  (slice 0) has numbers for both platforms. This would reverse the issue's "Linux first".
+  loss of 2–71 % under GIL load), JACK second. The Linux baseline (slice 0, #364) shows JACK on
+  PipeWire losing input the same way (9.1 % at 100 ms holds, 50.1 % with 8 busy threads), not
+  more, so the order stands; it reverses the issue's "Linux first".
 - **The PipeWire config folder stays as long as the Python fallback can run on JACK.** With the C
   callback it is applied only when the fallback is in use; whether it can go entirely is decided
   by a cancel stress run (slice 5).
@@ -203,8 +204,27 @@ GIL load is measured on macOS (PortAudio) and not yet on Linux at all.
 GIL sweep on Linux with JACK on PipeWire. It is the evidence for O, and the JACK slice's before.
 Slice 0 blocks only this decision and slice 4; slices 1–2 can run beside it.
 
-**Recommendation, until then: O-b.** If the baseline shows Linux losing input the way macOS does,
-O-b holds; if it shows the JACK path losing more, O-a, and slice 4 moves before slices 2–3.
+The rule set before the baseline: if Linux loses input the way macOS does, O-b holds; if the JACK
+path loses more, O-a, and slice 4 moves before slices 2–3.
+
+**The baseline (slice 0, 2026-12-05, [#364](https://github.com/going-haywire/haywire/pull/364);
+[results](2026-12-04-audio-soak-results.md#linux-jack-on-pipewire-323-slice-0)): Linux loses input
+the same way, by the held time, with its counters at 0.** It loses less at short holds (20 ms:
+0.0 against 2.1 %, below one 21.3 ms JACK period), about the same at 50–100 ms, and more under
+long holds and collections (500 ms: 22.7 against 19.6 %; gc 10 M: 40.6 against 28.3 %). Its
+output does not drop out under holds (`late` 0: the JACK output already plays from a ring a
+callback reads), where macOS's does.
+
+One caveat to the comparison: the Linux figures count input at `InputLine._on_audio`, the macOS
+tables at PortAudio's callback. The two agree at rest and at 100 ms holds, but not at 8 busy
+threads: counted at the Line, macOS lost 35.5 %, not 70.6 %, so Linux's 50.1 % is *more* there.
+
+**Recommendation: O-b stands.** The two lose input on the same mechanism and by similar
+amounts: a little more on Linux under heavy load, a little less under light load. That is not
+the "JACK loses more" the rule meant. macOS still gains on both sides (the input, and the output
+dropouts and #342's latency that Linux does not have), and its harness and machine are at hand.
+The JACK slice has its before now, so it can follow without a further measurement. The platform
+order is the owner's word.
 
 Windows: same code as macOS (PortAudio), so it costs a wheel and a test run, not a slice. Its
 wheel is in the C package's matrix from its first release (option W-a in slice 1) or later.
@@ -306,7 +326,8 @@ C callback. Two devices (BlackHole 16ch in, MacBook speakers out, Device Buffer 
 | Churn 50 cycles × 2, edits | no hang, stop ≤ 1.1 s | the same |
 | One device both ways (#343) | input gap ~3 s per start, reopen | the same or better; every missed frame counted (X-c reads this) |
 | C callback cost | Python 60–70 µs p50, 280–430 µs p99 | `cb_max_ns` ≤ 50 µs at 64 channels, under every load |
-| Linux, JACK on PipeWire: the GIL sweep | measured in slice 0 | as the macOS rows |
+| Linux, JACK on PipeWire: the GIL sweep (slice 0, counted at the Line) | holds 20 / 50 / 100 / 200 / 500 ms: 0.0 / 3.4 / 9.1 / 14.5 / 22.7 % lost; gc 2 M / 10 M: 14.0 / 40.6 %; 8 busy threads 50.1 %; `late` 0 under holds; counters 0 | as the macOS rows |
+| Linux, hour at rest (slice 0) | 3601 / 3601 clicks, 0 lost / overflow / stalls / late, 100 ms p50 | the same |
 | Linux: cancel stress, folder off | hang within 4–65 cycles (#317) | 500 cycles, no hang |
 
 #323 counts as done when the macOS GIL rows and the Linux rows meet the *after* column. If the
@@ -321,7 +342,7 @@ approve.
 
 | # | Slice | Where | Done when |
 |---|---|---|---|
-| 0 | **Linux baseline**, before decision O and slice 4, beside slices 1–2 (owner, 2026-12-05). A task of the lead on the Mac (`test/audio-soak-linux`) teaches the harness JACK: `CallbackProbe` times `_JackInput._process` (today it wraps only `sounddevice.InputStream`, so on JACK the callback columns and `in_short_pct` stay empty), `in_short_pct` counts what reaches `InputLine._on_audio` on both paths, and one script sets up a PipeWire null sink and runs the GIL sweep and an hour at rest unattended. The owner runs it on the Linux machine (no agent there) and pushes the result files; the task writes them into the soak results. | monorepo, `workbench/` | the Linux row of the *before* column is filled |
+| 0 | **Linux baseline**, before decision O and slice 4, beside slices 1–2 (owner, 2026-12-05). A task of the lead on the Mac (`test/audio-soak-linux`) teaches the harness JACK: `CallbackProbe` times `_JackInput._process` (today it wraps only `sounddevice.InputStream`, so on JACK the callback columns and `in_short_pct` stay empty), `in_short_pct` counts what reaches `InputLine._on_audio` on both paths, and one script sets up a PipeWire null sink and runs the GIL sweep and an hour at rest unattended. The owner runs it on the Linux machine (no agent there) and pushes the result files; the task writes them into the soak results. | monorepo, `workbench/` | the Linux row of the *before* column is filled. **Done 2026-12-05** ([#364](https://github.com/going-haywire/haywire/pull/364)) |
 | 1 | **The C package.** SPSC ring, counters, PortAudio and JACK callbacks (both: the C is small, and one ABI saves a second release), `rt_abi_version`; C unit tests (ring, ADC gaps from the shared table, a fake device driving the callbacks); cibuildwheel for macOS and manylinux (W-a: Windows too, W-b: later). Released as 0.1.0. | new repository | wheels on PyPI for the chosen platforms |
 | 2 | **PortAudio input in C.** `rt_streams` loader and `_RtInput`; `PortAudioInputBackend.open` returns it when the library loaded; the F-b switch and the status line; reader thread; liveness from `frames_delivered`; `DeviceInput` queue raised to the ring depth; soak probe reads the counters. | haybale-audio, harness | the macOS GIL rows meet *after* |
 | 3 | **PortAudio output in C.** `_RtOutput` with a ring sized to the Device Buffer; `asked_latency`, `CORE_AUDIO_SHARE`, `CORE_AUDIO_LEAST_S` used only by the fallback; one-device runs for X-c. | haybale-audio | output `late` and latency rows recorded; X decided |
@@ -339,7 +360,7 @@ where the package is missing, against fake device drivers (no sound card in CI).
 | P: form of the C code | a separate cffi ABI-mode shared library · b in haybale-audio · c API mode · d rtmixer · e child process · f free-threaded | **a** |
 | N: home and name | a new repository · b monorepo folder; name | **a**; name yours (not `haybale-*`) |
 | D: dependency | a markers · b extra · c everywhere with sdist | **a** |
-| O: platform order | a Linux first · b PortAudio first · c both | decided after slice 0; **b** unless Linux loses more |
+| O: platform order | a Linux first · b PortAudio first · c both | **b**: slice 0 shows Linux losing input as macOS does, not more |
 | W: Windows wheel | a in 0.1.0 · b later | **a** (the code is the same as macOS) |
 | F: fallback | a automatic · b + settings switch · c + env var | **b** |
 | C: PipeWire folder | a keep · b only with the fallback · c remove | **b**, after the stress |
