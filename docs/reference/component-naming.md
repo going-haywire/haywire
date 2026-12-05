@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: current
 doc_template: reference
 scope: The naming scheme for node, data type and widget classes and their labels, and which of its rules `haywire docs` checks
 see-also:

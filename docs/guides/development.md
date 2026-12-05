@@ -71,6 +71,7 @@ uv run ruff format --check <changed files> # formatting; "ruff check" as an inst
 uv run mypy                                # types: the paths in [tool.mypy] files (tests/ too), as CI checks them
 uv run mypy <path>                         # one package, while iterating
 uv run pytest <tests of the changed area> -q
+uv run mkdocs build --strict               # docs: after a change under docs/ or to an embedded file
 ```
 
 ## Tests
@@ -101,7 +102,7 @@ unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 ```sh
 uv build --package haywire-core          # build one package
 uv run mkdocs serve                      # preview this site at http://127.0.0.1:8000
-uv run mkdocs build --strict             # what the docs deploy checks
+uv run mkdocs build --strict             # what CI and the docs deploy check
 uv run haywire docs barn/haybale-mylib   # one library's generated docs (README/OVERVIEW/QUICKREF/docs/*.md)
 uv run haywire docs --all                # every in-repo library, one load
 ```

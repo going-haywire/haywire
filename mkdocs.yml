@@ -6,6 +6,14 @@ site_url: https://going-haywire.github.io/haywire/docs/
 # workbench/, outside the site.
 docs_dir: docs
 
+# Link problems are warnings, so `mkdocs build --strict` (CI on every pull request) fails
+# on a dead link, a missing anchor or a link to a file outside docs/.
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+    unrecognized_links: warn
+
 # Material for MkDocs theme.
 # Zensical migration is the planned upgrade path; structure stays compatible.
 theme:

@@ -84,7 +84,7 @@ Two rules worth knowing before you add a type:
 
 ## 4. Live examples from the codebase
 
-Source: [`barn/haybale-example/haybale_example/types/`](../../../barn/haybale-example/haybale_example/types/)
+Source: `barn/haybale-example/haybale_example/types/`
 
 **Derived primitive type** — `TEMPERATURE` extends `FLOAT` with a custom widget binding. Inherits all FLOAT adapters automatically; a `TEMPERATURE` outlet connects to any `FLOAT` inlet with no extra adapter:
 

@@ -1,7 +1,7 @@
 ---
 status: placeholder
 doc_template: perspective-index
-scope: User perspective: writing nodes, types, ports, adapters, settings, widgets
+scope: "User perspective: writing nodes, types, ports, adapters, settings, widgets"
 ---
 
 # User perspective

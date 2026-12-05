@@ -2,9 +2,9 @@
 
 ## Table of Contents
 
-- [Haywire Node System - Specification v1.0.0](#haywire-node-system---specification-v100)
+- [Haywire Node System - Specification v1.0.0](#haywire-node-system-specification-v100)
   - [Table of Contents](#table-of-contents)
-  - [Credits \& License](#credits--license)
+  - [Credits \& License](#credits-license)
 - [Overview](#overview)
     - [Key Differentiators](#key-differentiators)
     - [Related Projects](#related-projects)
@@ -17,8 +17,8 @@
   - [Connection Types](#connection-types)
     - [On Connections, Edges, Hooks and Pipes](#on-connections-edges-hooks-and-pipes)
     - [Edges](#edges)
-    - [Control-edges -\> Hooks](#control-edges---hooks)
-    - [Data-edges -\> Pipes](#data-edges---pipes)
+    - [Control-edges -\> Hooks](#control-edges-hooks)
+    - [Data-edges -\> Pipes](#data-edges-pipes)
     - [Cycles](#cycles)
 - [Node Architecture](#node-architecture)
   - [Node Types](#node-types)
@@ -32,7 +32,7 @@
     - [Sink-node](#sink-node)
     - [Loopback-node\*\* Flag](#loopback-node-flag)
   - [Node Components](#node-components)
-    - [Ports: Inlets \& Outlets \& Pins](#ports-inlets--outlets--pins)
+    - [Ports: Inlets \& Outlets \& Pins](#ports-inlets-outlets-pins)
       - [Pins](#pins)
       - [Explanation to connection-types](#explanation-to-connection-types)
       - [Control Inlets](#control-inlets)
@@ -51,7 +51,7 @@
   - [Lazy Evaluation](#lazy-evaluation)
   - [Callback System](#callback-system)
 - [Flow](#flow)
-  - [Overview](#overview-1)
+  - [Overview](#overview_1)
   - [From Graph to Flow](#from-graph-to-flow)
   - [The Dual-Flow Model](#the-dual-flow-model)
     - [Control Flow](#control-flow)
@@ -60,7 +60,7 @@
   - [Finding and Loading available Node Libraries](#finding-and-loading-available-node-libraries)
   - [Loading Graphs from JSON and instantiating required Nodes](#loading-graphs-from-json-and-instantiating-required-nodes)
 - [Assembly](#assembly)
-  - [Overview](#overview-2)
+  - [Overview](#overview_2)
   - [Assembly Steps](#assembly-steps)
     - [Graph Validation](#graph-validation)
     - [Graph Cleaning](#graph-cleaning)
@@ -105,7 +105,7 @@ Haywire is a Blueprint-inspired visual programming system that combines **execut
 
 ### Key Differentiators
 
-- **Dual-flow architecture**: [Control pins](#pin-system) define execution order, [data pins](#pin-system) pass values
+- **Dual-flow architecture**: [Control pins](#pins) define execution order, [data pins](#pins) pass values
 - **State machine execution**: Complex control flows with pause/resume capabilities managed by the [Haywire Virtual Machine](#the-virtual-machine)
 - **Event-driven model**: Multiple independent execution chains triggered by [Event nodes](#node-types)
 - **Just-in-time assembly**: Dynamic [flow compilation](#just-in-time-assembly) for performance
@@ -120,12 +120,12 @@ Haywire is a Blueprint-inspired visual programming system that combines **execut
 
 Unlike pure dataflow systems ([ComfyUI](https://github.com/comfyanonymous/ComfyUI), [Langflow](https://github.com/langflow-ai/langflow), [ChaiNNer](https://github.com/chaiNNer-org/chaiNNer), [Ryven](https://github.com/leon-thomm/Ryven), etc.) that primarily pass data between nodes, Haywire uses an execution flow model in combination with a data flow model:
 
-- Connections between [Control-pins](#pin-system) specify the order of operations
-- Connections between [Data-pins](#pin-system) pass values between nodes
+- Connections between [Control-pins](#pins) specify the order of operations
+- Connections between [Data-pins](#pins) pass values between nodes
 - This dual-pin system allows for imperative-style programming within a visual graph
 - Nodes with Control-pins are called [Control-nodes](#node-types), those without are [Data-nodes](#node-types)
-- The graph that is described by the connections between Control-pins is called [Control-graph](#control-flow-vs-data-flow) and assembled into the Control-flow
-- The graph that is described by the connections between Data-pins is called [Data-graph](#control-flow-vs-data-flow) and assembled into a Data-flow
+- The graph that is described by the connections between Control-pins is called [Control-graph](#the-dual-flow-model) and assembled into the Control-flow
+- The graph that is described by the connections between Data-pins is called [Data-graph](#the-dual-flow-model) and assembled into a Data-flow
 
 This combination of explicit Control-flow, Data-flow, [state management](#execution-context-management), and [just in time Assembly](#just-in-time-assembly) strategies allows Haywires to support more complex execution patterns than simple dataflow systems while maintaining visual clarity.
 
@@ -137,10 +137,10 @@ This combination of explicit Control-flow, Data-flow, [state management](#execut
 
 ### The Graph
 
-The Haywire Graph is a data structure that describes the flow of data and control between nodes. As such, it is a collection of [Variables](#variables), [Connections](#connection-types) and instantiations of [Nodes](#node-architecture) and [Graph-nodes](#graph-as-node-pattern). All are described further down in their respective sections.
+The Haywire Graph is a data structure that describes the flow of data and control between nodes. As such, it is a collection of [Variables](#variables), [Connections](#connection-types) and instantiations of [Nodes](#node-architecture) and [Graph-nodes](#the-graph-node). All are described further down in their respective sections.
 
-- A Graph can contain multiple disconnected node-trees that are assembled into individual [Flows](#flow-execution-model).
-- A Graph cannot be executed directly. Only [Flows](#flow-execution-model) can be executed.
+- A Graph can contain multiple disconnected node-trees that are assembled into individual [Flows](#flow-execution).
+- A Graph cannot be executed directly. Only [Flows](#flow-execution) can be executed.
 
 ### Variables
 
@@ -148,7 +148,7 @@ Only [Graphs](#graph-structure) have [Variables](#variables). [Variables](#varia
 
 - [Variables](#variables) can be of specified datatypes.
 - [Variables](#variables) have a default value that can be set on creation or by the user via the user interface.
-- They are read/write accessible by the internal [Worker-function](#worker-function-execution) of [Control-nodes](#node-types)
+- They are read/write accessible by the internal [Worker-function](#worker-function) of [Control-nodes](#node-types)
 - When a [Graph](#graph-structure) is stored to file, the default value is stored.
 
 The reason nodes have no [Variables](#variables) is because they are not meant to be stateful. Nodes are meant to be stateless and their output should only depend on their input. There are exception though, like the [Loopback-nodes](#node-types) that need to be stateful to function properly.
@@ -183,7 +183,7 @@ There are three different ways a Graph-node can be implemented:
 
 **Subgraphs** and **Abstractions** are stored with their parent graphs. **Modules** are stored on the local file system and are treated like custom nodes.
 
-As with nodes, a Graph-node can be of the type control or data, depending if it contains a [Control-pin](#pin-system).
+As with nodes, a Graph-node can be of the type control or data, depending if it contains a [Control-pin](#pins).
 
 **Requirements:**
 
@@ -193,17 +193,17 @@ As with nodes, a Graph-node can be of the type control or data, depending if it 
 
 ### On Connections, Edges, Hooks and Pipes
 
-To distinguish clearly between the visual representation of a Graph and the functional representation of a Flow, Haywire makes a clear distinction between the two on the level of connections, too. And in order to keep terms clear, when "connection(s)" is used in this text it is meant in a colloquial manner, while [Edges](#edges), [Hooks](#control-edges---hooks), and [Pipes](#data-edges---pipes) are used to describe the effective data representation of the connections. So pay attention to the context in which "connections" are used:
+To distinguish clearly between the visual representation of a Graph and the functional representation of a Flow, Haywire makes a clear distinction between the two on the level of connections, too. And in order to keep terms clear, when "connection(s)" is used in this text it is meant in a colloquial manner, while [Edges](#edges), [Hooks](#control-edges-hooks), and [Pipes](#data-edges-pipes) are used to describe the effective data representation of the connections. So pay attention to the context in which "connections" are used:
 
 - On the Graph level, the connections between the Control- and Data-nodes describe also [Edges](#edges).
 
-- On the Control-Flow level, the connections between the Control-nodes describe also [Hooks](#control-edges---hooks).
+- On the Control-Flow level, the connections between the Control-nodes describe also [Hooks](#control-edges-hooks).
 
-- On the Data-Flow level, the connections between the Data-nodes describe also [Pipes](#data-edges---pipes).
+- On the Data-Flow level, the connections between the Data-nodes describe also [Pipes](#data-edges-pipes).
 
-[Hooks](#control-edges---hooks) and [Pipes](#data-edges---pipes) come only into existence during the [Assembly step](#assembly-process) and are only used in the orchestration of Control- and Data-Flows.
+[Hooks](#control-edges-hooks) and [Pipes](#data-edges-pipes) come only into existence during the [Assembly step](#assembly) and are only used in the orchestration of Control- and Data-Flows.
 
-To summarize, for each [Edge](#edges) there is either a corresponding [Hook](#control-edges---hooks) or [Pipe](#data-edges---pipes) and all of them can be called "connections".
+To summarize, for each [Edge](#edges) there is either a corresponding [Hook](#control-edges-hooks) or [Pipe](#data-edges-pipes) and all of them can be called "connections".
 
 ### Edges
 
@@ -213,11 +213,11 @@ There are three types of edges:
 
 - **Control-edges** are used to control the flow of execution between nodes.
 - **Data-edges** are used to transfer data between nodes.
-- **Callback-edges** are used to trigger an [Event-node](#node-types) from another [Flow](#flow-execution-model). Contrary to Control- and Data-edges, Callback-edges are only used during the [Assembly step](#assembly-process) to connect [Flows](#flow-execution-model) through events.
+- **Callback-edges** are used to trigger an [Event-node](#node-types) from another [Flow](#flow-execution). Contrary to Control- and Data-edges, Callback-edges are only used during the [Assembly step](#assembly) to connect [Flows](#flow-execution) through events.
 
 An [Edge](#edges) is a simple data structure (see [complete structure in Appendix](#complete-edge-data-structure)) that contains the output-node's node-id, outlet-pin-id, outlet-pin-data-type and input-node's node-id, inlet-pin-id, inlet-pin-data-type.
 
-Usually, only pins of the same type can be connected. But Haywire allows for connection between [Data-pins](#pin-system) of different types if there are compatible adapters available. For [Control-pins](#pin-system), there are no data-types and such restrictions are not necessary.
+Usually, only pins of the same type can be connected. But Haywire allows for connection between [Data-pins](#pins) of different types if there are compatible adapters available. For [Control-pins](#pins), there are no data-types and such restrictions are not necessary.
 
 Edges are consirdered 'linked' when they are connected between two nodes and both the inlet and the outlet ports have accepted the connection.
 
@@ -246,11 +246,11 @@ TBD
 
 ### Data-edges -> Pipes
 
-After the [Assembly Process](#assembly-process), each [Data-pin-outlet](#pin-system) that has one/many connections will hold the same number of [Pipes](#data-edges---pipes). Each [Pipe](#data-edges---pipes) holds within it self the reference to the connected [Data-pin-inlet's](#pin-system) value. If the outlet-pin-data-type is different from the inlet-pin-data-type, the [Pipe](#data-edges---pipes) also contains an adapter that will automatically transform the data.
+After the [Assembly Process](#assembly), each [Data-pin-outlet](#pins) that has one/many connections will hold the same number of [Pipes](#data-edges-pipes). Each [Pipe](#data-edges-pipes) holds within it self the reference to the connected [Data-pin-inlet's](#pins) value. If the outlet-pin-data-type is different from the inlet-pin-data-type, the [Pipe](#data-edges-pipes) also contains an adapter that will automatically transform the data.
 
-The idea: when the nodes [worker function](#worker-function-execution) is finished and the [data-pin-outlet](#pin-system) is set, all its containing [Pipes](#data-edges---pipes) will be updated with the new value and automatically cascade the change to the connected [data-pin-inlets](#pin-system) and set them to dirty.
+The idea: when the nodes [worker function](#worker-function) is finished and the [data-pin-outlet](#pins) is set, all its containing [Pipes](#data-edges-pipes) will be updated with the new value and automatically cascade the change to the connected [data-pin-inlets](#pins) and set them to dirty.
 
-If an adapter is not available, the Editor should have shown an error when the edge was created. At the latest, the [Assembly Process](#assembly-process) would have thrown an error, too.
+If an adapter is not available, the Editor should have shown an error when the edge was created. At the latest, the [Assembly Process](#assembly) would have thrown an error, too.
 
 ### Cycles
 
@@ -270,9 +270,9 @@ If an adapter is not available, the Editor should have shown an error when the e
 
 A Haywire node is arguably the most central element of the system. A node consists of
 
-- **[Ports](#ports-inlets--outlets--pins)** (Inlets and Outlets) to configure behavior and transfer data to and from other nodes.
-- **[Pins](#pin-system)** to connect to and from other nodes.
-- **[Worker-function](#worker-function-execution)** that contains its main logic.
+- **[Ports](#ports-inlets-outlets-pins)** (Inlets and Outlets) to configure behavior and transfer data to and from other nodes.
+- **[Pins](#pins)** to connect to and from other nodes.
+- **[Worker-function](#worker-function)** that contains its main logic.
 
 **Current Implementation: Node Lifecycle Management**
 
@@ -306,49 +306,49 @@ These are the basic building blocks of a Haywire graph:
 
 - Drive execution flow
 - Process and transform data
-- Have both at least one [Control-pin-inlet](#pin-system) and [Control-pin-outlet](#pin-system)
+- Have both at least one [Control-pin-inlet](#pins) and [Control-pin-outlet](#pins)
 - Examples: Time-consuming algorithms, branches, loops, function calls
 
 ### Data Nodes
 
 - Process and transform data
-- Have **only** [Data-pins](#pin-system) (no control pins)
+- Have **only** [Data-pins](#pins) (no control pins)
 - Examples: Lightweight algorithms, math operations, data transformations
 
 ### Event Nodes
 
 - Entry points for starting execution of flows
 - Special kind of [control nodes](#node-types) with no input pins
-- Not allowed inside of [Graph-nodes](#graph-as-node-pattern)
+- Not allowed inside of [Graph-nodes](#the-graph-node)
 - Examples: BeginPlay, Tick, user input events
 
 ### Output Nodes
 
 - Exit points for ending the execution of flows
 - Special [control nodes](#node-types) with no output pins
-- Not allowed inside of [Graph-nodes](#graph-as-node-pattern).
+- Not allowed inside of [Graph-nodes](#the-graph-node).
 - Examples: End, Return, Stop
 
 ### Graph Nodes
 
-- Nodes that encapsulate a [subgraph](#graph-as-node-pattern)
-- Can have [Control-pins](#pin-system) and/or [Data-pins](#pin-system)
+- Nodes that encapsulate a [subgraph](#the-graph-node)
+- Can have [Control-pins](#pins) and/or [Data-pins](#pins)
 - Thus can be the equivalent of Control-nodes or Data-nodes depending on pin configuration
 - Behave like other Control-nodes or Data-nodes
 - Can have [variables](#variables) like Graphs.
-- Three variants: [Subgraph, Abstraction, Module](#graph-as-node-pattern)
+- Three variants: [Subgraph, Abstraction, Module](#the-graph-node)
 
 ### Source-node
 
 - Special kind of Event-node
-- Used only inside [Graph-nodes](#graph-as-node-pattern)
+- Used only inside [Graph-nodes](#the-graph-node)
 - Starts the execution of the Graph-node
 - Its pin-outlets are dynamically configured by its Graph-node defined pin-inlets.
 
 ### Sink-node
 
 - Special kind of output-node
-- Used to only inside [Graph-nodes](#graph-as-node-pattern)
+- Used to only inside [Graph-nodes](#the-graph-node)
 - Exit the execution of the Graph-node
 - Its pin-inlets are dynamically configured by its Graph-node defined pin-outlets.
 
@@ -370,7 +370,7 @@ All node configurables are unified as **DataPorts** with behavior defined by fla
 - Changes trigger callbacks (e.g., `on_change='reconfigure_ports'`) that:
   - Can add/remove/enable/disable other Inlets and Outlets
   - May invalidate incompatible Connections
-- Accessible read-only by the internal [Worker-function](#worker-function-execution)
+- Accessible read-only by the internal [Worker-function](#worker-function)
 - Serialized via "recipe" format (creation parameters, not runtime values)
 
 **Note:** "Properties" as a separate concept have been removed. All configuration is now done through Inlets with appropriate callbacks.
@@ -398,7 +398,7 @@ This hierarchical system keeps complex nodes manageable while maintaining clean 
 
 #### Pins
 
-[Pins](#pin-system) are the visual icon to connect to and from a node. [Pins](#pin-system) have a selection of different [configs](#configs) that define their behaviour:
+[Pins](#pins) are the visual icon to connect to and from a node. [Pins](#pins) have a selection of different [configs](#overview-of-nodes-configurables) that define their behaviour:
 
 - **Flow-type** defines if it is a control, data or callback pin
 - **Socket-type** defines if the pin is an inlet (for getting event/data in) or an outlet (for sending event/data out)
@@ -463,20 +463,20 @@ Inlets are used to receive data.
 
 - Inlets are of specified data_types and data_categories.
 - Inlets can have a default value that can be set on creation or by the user via the user interface.
-- They are only read accessible by the internal [Worker-function](#worker-function-execution)
-- They can be directly set by [Data-pin-inlets](#pin-system).
-- They can be set to required or optional to be connected to a [Data-pin-outlet](#pin-system).
+- They are only read accessible by the internal [Worker-function](#worker-function)
+- They can be directly set by [Data-pin-inlets](#pins).
+- They can be set to required or optional to be connected to a [Data-pin-outlet](#pins).
 - If the inlet is set to required, no widget is displayed.
 - When a [Graph](#graph-structure) is stored to file, only the default value is stored.
-- If the Inlet has a data-type that can be edited via UI, the UI-Widget is displayed and is in effect a virtually attached Data source and sets the [Data-pin-inlet](#pin-system) like a [Data-pin-outlet](#pin-system) would.
+- If the Inlet has a data-type that can be edited via UI, the UI-Widget is displayed and is in effect a virtually attached Data source and sets the [Data-pin-inlet](#pins) like a [Data-pin-outlet](#pins) would.
 
 #### Data Outlets
 
 [Data Outlets](#data-outlets) are used to send data out of a node.
 
 - [Data Outlets](#data-outlets) are of specified datatypes.
-- [Data Outlets](#data-outlets) are **required** to be set by the internal [Worker-function](#worker-function-execution). This assures a consistent behavior.
-- They are only write accessible by the internal [Worker-function](#worker-function-execution).
+- [Data Outlets](#data-outlets) are **required** to be set by the internal [Worker-function](#worker-function). This assures a consistent behavior.
+- They are only write accessible by the internal [Worker-function](#worker-function).
 - **Current Implementation:** Outlets can have UI widgets for display/debugging purposes (e.g., to show output values).
 
 #### Overview of Nodes Configurables
@@ -498,13 +498,13 @@ Inlets are used to receive data.
 
 ### Worker Function
 
-This is where the real work is done. Each node, no matter of type, has one [Worker-function](#worker-function-execution). However, depending of the type of the node, the [Worker-function](#worker-function-execution) is called through different mechanisms.
+This is where the real work is done. Each node, no matter of type, has one [Worker-function](#worker-function). However, depending of the type of the node, the [Worker-function](#worker-function) is called through different mechanisms.
 
-The [Worker-function](#worker-function-execution) has access to the nodes internal Data Inlets (including configuration ports), [Variables](#variables) (for Control-nodes), and is able to set the [Data Outlets](#data-outlets).
+The [Worker-function](#worker-function) has access to the nodes internal Data Inlets (including configuration ports), [Variables](#variables) (for Control-nodes), and is able to set the [Data Outlets](#data-outlets).
 
 It returns status information that is interpreted differently depending on the execution/evaluation mechanism.
 
-More details can by found under [Worker function execution/evaluation](#worker-function-execution/evaluation)
+More details can by found under [Worker function execution/evaluation](#worker-function-executionevaluation)
 
 ### Data Types and Categories
 
@@ -552,23 +552,23 @@ This feature makes the evaluation of the Data-Flow more efficient by excluding u
 
 The Lazy Evaluation algorithm covers differnt areas of the haywire system, from node initialisation to execution.
 
-The [assembler](#assembly-process) is responsible for generating the [localized Data-Flow](#control-flow-vs-data-flow) for each [Control-node](#node-types). If Inlets have a lazy evaluation flag and the Data-Flows can be lazily evaluated, the VirtualMachine that lazily evaluates the Data-Flow would need some additional information beforehand. Haywire has the method `def ON_VALIDATION_LAZY` that is called before the [localized Data-Flow](#control-flow-vs-data-flow) can be evaluated lazily or not. If this is the case, depending on which Data Inlets are required, only certain steps of the [localized Data-Flow](#control-flow-vs-data-flow) need to be evaluated.
+The [assembler](#assembly) is responsible for generating the [localized Data-Flow](#the-dual-flow-model) for each [Control-node](#node-types). If Inlets have a lazy evaluation flag and the Data-Flows can be lazily evaluated, the VirtualMachine that lazily evaluates the Data-Flow would need some additional information beforehand. Haywire has the method `def ON_VALIDATION_LAZY` that is called before the [localized Data-Flow](#the-dual-flow-model) can be evaluated lazily or not. If this is the case, depending on which Data Inlets are required, only certain steps of the [localized Data-Flow](#the-dual-flow-model) need to be evaluated.
 
 The complete [Lazy Evaluation Algorithm](#complete-lazy-evaluation-algorithm) is detailed in the [Appendix](#appendix).
 
 ## Callback System
 
-Callbacks are used to notify other nodes about events that have occurred. With the Haywire system, it is the mechanism that allows from within executed [Flows](#flow-execution-model) to trigger other [Flows](#flow-execution-model) within the same [Graph](#graph-structure).
+Callbacks are used to notify other nodes about events that have occurred. With the Haywire system, it is the mechanism that allows from within executed [Flows](#flow-execution) to trigger other [Flows](#flow-execution) within the same [Graph](#graph-structure).
 
 Lets first disentangle the concepts of triggers, [Events-nodes](#node-types), Control-connections and Callbacks. In the context of Haywire,
 
-**triggers** are the events that are generated by the outside system, while **[Event-node](#node-types)** are the mechanism to pass on this trigger into the flow. Once an **[Event-node](#node-types)** is triggered, it will emit through its [Control-pin-outlet](#pin-system) (and its [Data-pin-outlet](#pin-system) if so required).
+**triggers** are the events that are generated by the outside system, while **[Event-node](#node-types)** are the mechanism to pass on this trigger into the flow. Once an **[Event-node](#node-types)** is triggered, it will emit through its [Control-pin-outlet](#pins) (and its [Data-pin-outlet](#pins) if so required).
 
 **callbacks** is a mechanism to generate a **trigger** from within another flow. From the point of view of an **[Event-node](#node-types)**, this looks like an event from the outside system, since it is generated by a flow that runs within a separate thread.
 
-**[Callback-pin-outlets](#pin-system) can only be implemented by [Event-nodes](#node-types)**, since this are the nodes that trigger flows.
+**[Callback-pin-outlets](#pins) can only be implemented by [Event-nodes](#node-types)**, since this are the nodes that trigger flows.
 
-On first sight, this seems to be counter-intuitive, why should an [Event-node](#node-types) have a [Callback-pin-outlet](#pin-system). It is actually listening to a trigger, so shouldn't it have a [Callback-pin-inlet](#pin-system) instead? The answer is no. The callback connection needs always be initiated by the listener, which is in this case the [Event-node](#node-types) that is listening for the event. In other words: The callback connection is used by its node to notify other nodes that it is interested in the event and is asking for a callback. Though this is a bit misleading: the callback connection is only used during the [Assembly step](#assembly-process). This means that the callback connection is not used during the execution of any of the flows involved.
+On first sight, this seems to be counter-intuitive, why should an [Event-node](#node-types) have a [Callback-pin-outlet](#pins). It is actually listening to a trigger, so shouldn't it have a [Callback-pin-inlet](#pins) instead? The answer is no. The callback connection needs always be initiated by the listener, which is in this case the [Event-node](#node-types) that is listening for the event. In other words: The callback connection is used by its node to notify other nodes that it is interested in the event and is asking for a callback. Though this is a bit misleading: the callback connection is only used during the [Assembly step](#assembly). This means that the callback connection is not used during the execution of any of the flows involved.
 
 Also, an [Event-node](#node-types) can by definition have no pin-inlets.
 
@@ -578,9 +578,9 @@ Also, an [Event-node](#node-types) can by definition have no pin-inlets.
 
 ## Overview
 
-[Flows](#flow-execution-model) are used to organize and execute a sequence of nodes. A [Flow](#flow-execution-model) is assembled by the [Assembler](#assembly-process) from a [Graph](#graph-structure). A [Flow](#flow-execution-model) has always at least one [Event-node](#node-types) as an entry point.
+[Flows](#flow-execution) are used to organize and execute a sequence of nodes. A [Flow](#flow-execution) is assembled by the [Assembler](#assembly) from a [Graph](#graph-structure). A [Flow](#flow-execution) has always at least one [Event-node](#node-types) as an entry point.
 
-Each [Flow](#flow-execution-model) keeps a reference of the [Graph](#graph-structure) it is assembled from and uses the Graphs instantiations of [Nodes](#node-architecture), [Subgraphs](#graph-as-node-pattern) etc to execute/evaluate the nodes. Thus, during the Interpretation of a [Flow](#flow-execution-model), the [Graph](#graph-structure) is used as the database of the [Flow](#flow-execution-model). Once the Interpretation is finished, the Graphs nodes are reset to their default state.
+Each [Flow](#flow-execution) keeps a reference of the [Graph](#graph-structure) it is assembled from and uses the Graphs instantiations of [Nodes](#node-architecture), [Subgraphs](#the-graph-node) etc to execute/evaluate the nodes. Thus, during the Interpretation of a [Flow](#flow-execution), the [Graph](#graph-structure) is used as the database of the [Flow](#flow-execution). Once the Interpretation is finished, the Graphs nodes are reset to their default state.
 
 ## From Graph to Flow
 
@@ -595,14 +595,14 @@ Haywire uses a Control- (also known as an Execution-) flow model in combination 
 
 Haywire's model is separating **what executes when**, and from **what data flows where**:
 
-During the [Assembly](#assembly-process), the Control-connections are traversed and the Control-flow is assembled. Then from each [Control-node](#node-types), the Data-graph is traversed and the localized Data-flow is assembled.
+During the [Assembly](#assembly), the Control-connections are traversed and the Control-flow is assembled. Then from each [Control-node](#node-types), the Data-graph is traversed and the localized Data-flow is assembled.
 
 ### Control Flow
 
 - Defines the sequence of operations
 - Follows Control-connections from [Control-node](#node-types) to [Control-node](#node-types)
 - Each control connection is essentially a "goto next instruction"
-- Connected [control pins](#pin-system) specify execution order
+- Connected [control pins](#pins) specify execution order
 - Supports complex patterns: loops, branches, conditionals
 - Start at [Event-nodes](#node-types) (BeginPlay, Tick, InputAction, etc.)
 
@@ -610,8 +610,8 @@ During the [Assembly](#assembly-process), the Control-connections are traversed 
 
 - Passes values between nodes
 - generated from local Data-graph around a [Control-node](#node-types) to be local node-related dependency tree of [Data-nodes](#node-types)
-- Connects [data pins](#pin-system) to transfer information
-- Evaluated locally around each control node through [localized Data-flow](#control-flow-vs-data-flow)
+- Connects [data pins](#pins) to transfer information
+- Evaluated locally around each control node through [localized Data-flow](#the-dual-flow-model)
 - Every time a [Control-node](#node-types) is executed, its localized Data-flow is evaluated.
 - Supports [lazy evaluation](#lazy-evaluation) strategies
 
@@ -635,13 +635,13 @@ See the playground examples for approaches to loading a graph from JSON, finding
 
 ## Overview
 
-As mentioned, [Graphs](#graph-structure) core entity consist of [Nodes](#node-architecture) and Connections. The [Assembly](#assembly-process) converts a [Graph](#graph-structure) into executable [Flows](#flow-execution-model). This is realized with the creation of a new data structure that can be executed ([Flow](#flow-execution-model)) rather than be descriptive ([Graph](#graph-structure))
+As mentioned, [Graphs](#graph-structure) core entity consist of [Nodes](#node-architecture) and Connections. The [Assembly](#assembly) converts a [Graph](#graph-structure) into executable [Flows](#flow-execution). This is realized with the creation of a new data structure that can be executed ([Flow](#flow-execution)) rather than be descriptive ([Graph](#graph-structure))
 
-- The [Graph](#graph-structure) is analyzed to identify execution paths, starting at [Event-nodes](#node-types) and following [Control-pins](#pin-system)
-- At each [Control-node](#node-types), its [Data-pin](#pin-system) node dependencies are separated into a local Data-graph with a predefined sequence of execution for each involved node called a [localized Data-flow](#control-flow-vs-data-flow).
+- The [Graph](#graph-structure) is analyzed to identify execution paths, starting at [Event-nodes](#node-types) and following [Control-pins](#pins)
+- At each [Control-node](#node-types), its [Data-pin](#pins) node dependencies are separated into a local Data-graph with a predefined sequence of execution for each involved node called a [localized Data-flow](#the-dual-flow-model).
 - whenever a the graph is manipulated (connection is added or removed), the [just in time Assembly](#just-in-time-assembly) mechanism adapts the respective flow to the new graph description.
 
-Lets first focus on a complete [Assembly](#assembly-process) of a graph into flows:
+Lets first focus on a complete [Assembly](#assembly) of a graph into flows:
 
 We assume:
 
@@ -658,7 +658,7 @@ We assume:
   - Node checking:
     - Checking for validity of node-types (see chapter of [node types](#node-types) for details)
     - Checking for multiples of the same [Event-nodes](#node-types) (not allowed since undefined which Control-flow is should have precedence)
-    - Checking for [source](#node-types) and [sink nodes](#node-types) inside [Graph-nodes](#graph-as-node-pattern) (required to be functional)
+    - Checking for [source](#node-types) and [sink nodes](#node-types) inside [Graph-nodes](#the-graph-node) (required to be functional)
 
 ### Graph Cleaning
 
@@ -666,8 +666,8 @@ We assume:
 
 ### Graph Preprocessing
 
-- Storing Control-flow connections in their respective outlet-pins. This is because the Control-flow propagates in the direction from [Control-pin-outlet](#pin-system) to [Control-pin-inlet](#pin-system). The next-to-be-executed-controlnode [Control-pin-inlet](#pin-system) doesn't need to know with what node it is connected. It is actually allowed to be connected to multiple nodes. Once the node is executed, the VM will inform the from where the Control-flow came from.
-- Storing Data-flow connections in their respective inlet-pins. This is because the Data-flow is assembled through backpropagation from the [Data-pin-inlets](#pin-system) of its respective [Control-node](#node-types). the [Data-pin-outlets](#pin-system) doesn't need to know with which inlet-pins it is connected to at the time of [Assembly](#assembly-process). once the Data-flow is created though, the outlet-pins "know" where to send their results. (this mechanism is not yet defined and can benefit from a suitable solution)
+- Storing Control-flow connections in their respective outlet-pins. This is because the Control-flow propagates in the direction from [Control-pin-outlet](#pins) to [Control-pin-inlet](#pins). The next-to-be-executed-controlnode [Control-pin-inlet](#pins) doesn't need to know with what node it is connected. It is actually allowed to be connected to multiple nodes. Once the node is executed, the VM will inform the from where the Control-flow came from.
+- Storing Data-flow connections in their respective inlet-pins. This is because the Data-flow is assembled through backpropagation from the [Data-pin-inlets](#pins) of its respective [Control-node](#node-types). the [Data-pin-outlets](#pins) doesn't need to know with which inlet-pins it is connected to at the time of [Assembly](#assembly). once the Data-flow is created though, the outlet-pins "know" where to send their results. (this mechanism is not yet defined and can benefit from a suitable solution)
 
 ### Flow identification
 
@@ -679,11 +679,11 @@ We assume:
 ### Flow assembly
 
 - Stepping through each [Control-node](#node-types):
-  - its [Data-pin-inlet](#pin-system) dependencies are separated into a localized Data-graph (containing only nodes and connections that influence the [Data-pin-inlets](#pin-system) of the [Control-node](#node-types) in focus).
+  - its [Data-pin-inlet](#pins) dependencies are separated into a localized Data-graph (containing only nodes and connections that influence the [Data-pin-inlets](#pins) of the [Control-node](#node-types) in focus).
   - Checking for loops in the Data-graph (not allowed with the exception of loops that contain a [Control-node](#node-types))
-  - the Data-graph is sorted into a predefined sequence of executions called a [localized Data-flow](#control-flow-vs-data-flow).
-  - the [localized Data-flow](#control-flow-vs-data-flow) is stored within the [Control-node](#node-types), ready to be executed.
-- It does all of it iteratively with each [Graph-node](#graph-as-node-pattern) as well.
+  - the Data-graph is sorted into a predefined sequence of executions called a [localized Data-flow](#the-dual-flow-model).
+  - the [localized Data-flow](#the-dual-flow-model) is stored within the [Control-node](#node-types), ready to be executed.
+- It does all of it iteratively with each [Graph-node](#the-graph-node) as well.
 - It identifies the [Event-nodes](#node-types) and makes them available for hooking it up with the execution mechanism of the whole haystack.
 
 ### Just-In-Time Assembly
@@ -706,7 +706,7 @@ The Haywire Virtual Machine (VM) maintains two control-flow- stacks
 
 #### Execution Context Management
 
-- Tracks which node should execute next based on [Control-pin](#pin-system) connections
+- Tracks which node should execute next based on [Control-pin](#pins) connections
 - Manages global (from the outside) and local [variables](#variables) and passing them between nodes
 
 #### Control Flow Translation
@@ -728,17 +728,17 @@ The Haywire Virtual Machine (VM) maintains two control-flow- stacks
 
 ## Flow Execution
 
-Each [Flow](#flow-execution-model) has a Scheduler that manages the execution of the [Flow](#flow-execution-model). It makes sure that the [Flow](#flow-execution-model) is executed from the [Event-node](#node-types) that matches the trigger type.
+Each [Flow](#flow-execution) has a Scheduler that manages the execution of the [Flow](#flow-execution). It makes sure that the [Flow](#flow-execution) is executed from the [Event-node](#node-types) that matches the trigger type.
 
-Once a [Flow](#flow-execution-model) is executed, the scheduler locks the [Flow](#flow-execution-model) for exclusive execution. All other Triggers are queued inside the Trigger-queue until the [Flow](#flow-execution-model) is finished.
+Once a [Flow](#flow-execution) is executed, the scheduler locks the [Flow](#flow-execution) for exclusive execution. All other Triggers are queued inside the Trigger-queue until the [Flow](#flow-execution) is finished.
 
 Depending on the Trigger-queue's configuration, the Trigger-queue can be configured to either block or drop incoming events.
 
-[Flows](#flow-execution-model) should allowed to be executed in parallel. Not yet clear which architecture to use.
+[Flows](#flow-execution) should allowed to be executed in parallel. Not yet clear which architecture to use.
 
 ### Control Flow Execution
 
-When a [Flow](#flow-execution-model) is executed, it creates two stacks:
+When a [Flow](#flow-execution) is executed, it creates two stacks:
 
 - The first stack is the Done-stack, which contains the nodes that have been executed.
 - The second stack is the Loopback-stack, which contains the [Loopback-nodes](#node-types).
@@ -747,11 +747,11 @@ Once a [Control-node](#node-types) is executed, VM pushes it onto the Done-stack
 
 [Loopback-nodes](#node-types) are [Control-nodes](#node-types) that have one or multiple execution branches that have to come back to the node to continue. [Loopback-nodes](#node-types) are designated as such by a flag.
 
-Once a branch finds its end without an [Output-node](#node-types) (which would end the [Flow](#flow-execution-model)), the VM checks the Loopback-stack for any [Loopback-nodes](#node-types) that are waiting for the branch to complete. If there are no [Loopback-nodes](#node-types) waiting, the [Flow](#flow-execution-model) is considered complete.
+Once a branch finds its end without an [Output-node](#node-types) (which would end the [Flow](#flow-execution)), the VM checks the Loopback-stack for any [Loopback-nodes](#node-types) that are waiting for the branch to complete. If there are no [Loopback-nodes](#node-types) waiting, the [Flow](#flow-execution) is considered complete.
 
 If there are [Loopback-nodes](#node-types) waiting, the VM gets the last one out of the stack and removes all the nodes in the Done-stack up to the [Loopback-node](#node-types).
 
-It then continues executing the [Flow](#flow-execution-model) from the [Loopback-node](#node-types).
+It then continues executing the [Flow](#flow-execution) from the [Loopback-node](#node-types).
 
 If there are cycles in the Control-Flow that spiral into infinity, the Done-stack will eventually overflow, causing the VM to throw an error.
 
@@ -759,25 +759,25 @@ If there are cycles in the Control-Flow that spiral into infinity, the Done-stac
 
 #### for Control-nodes
 
-The VM follows the [Control-pins](#pin-system) from node to node. To recap quickly: During the [Assembly](#assembly-process) of the [Graph](#graph-structure), the connections, which are stored within the graph, are transferred to the respective pins. After [Assembly](#assembly-process) of the [Graph](#graph-structure), there is a Control-flow containing a reference to each connected [Control-node](#node-types) (TBD).
+The VM follows the [Control-pins](#pins) from node to node. To recap quickly: During the [Assembly](#assembly) of the [Graph](#graph-structure), the connections, which are stored within the graph, are transferred to the respective pins. After [Assembly](#assembly) of the [Graph](#graph-structure), there is a Control-flow containing a reference to each connected [Control-node](#node-types) (TBD).
 
-0. After the VM executed the previous [Control-node](#node-types), its return value indicates which [Control-pin-outlet](#pin-system) it has to follow. This identifies the next to be executed [Control-node](#node-types).
+0. After the VM executed the previous [Control-node](#node-types), its return value indicates which [Control-pin-outlet](#pins) it has to follow. This identifies the next to be executed [Control-node](#node-types).
 
-1. Before the [Control-node's](#node-types) [Worker-function](#worker-function-execution) is called, it first evaluates the [Control-node's](#node-types) [localized Data-flow](#control-flow-vs-data-flow) to update the [Data-pin-inlets](#pin-system).
+1. Before the [Control-node's](#node-types) [Worker-function](#worker-function) is called, it first evaluates the [Control-node's](#node-types) [localized Data-flow](#the-dual-flow-model) to update the [Data-pin-inlets](#pins).
 
-2. Then it executes the [Worker-function](#worker-function-execution). It provides a reference to
+2. Then it executes the [Worker-function](#worker-function). It provides a reference to
 
    - **A global context**: The global context comes in form of a dict and contains any data a dict can contain, including user specific data and references to data stored outside of the evaluation engine.
    - **A local context**: The local context comes in form of a dict and gives access to the local graph and its [variables](#variables).
-   - **Control-pin**: The identity of the [Control-pin-input](#pin-system) that is executed.
+   - **Control-pin**: The identity of the [Control-pin-input](#pins) that is executed.
    - **Control-node**: The identity of the node that called.
    - etc.
 
-3. Within the [Worker-function](#worker-function-execution) at the end of its process,
+3. Within the [Worker-function](#worker-function) at the end of its process,
 
-   - it sets the respective [Data-pin-outlets](#pin-system).
+   - it sets the respective [Data-pin-outlets](#pins).
 
-4. then returns status information that includes the information which [Control-pin-outlet](#pin-system) is to be followed.
+4. then returns status information that includes the information which [Control-pin-outlet](#pins) is to be followed.
 
 5. The VM takes this info, identifies the next [Control-node](#node-types)
 
@@ -785,28 +785,28 @@ The VM follows the [Control-pins](#pin-system) from node to node. To recap quick
 
 #### for Data-nodes
 
-To recap quickly: After [Assembly](#assembly-process) of the graph, there is a [localized Data-flow](#control-flow-vs-data-flow) for each [Control-node](#node-types). A [localized Data-flow](#control-flow-vs-data-flow) is nothing but a sorted list of the [Data-nodes](#node-types) that need to be evaluated in sequence to get the values for the [Data-pin-inlets](#pin-system) of the [Control-node](#node-types).
+To recap quickly: After [Assembly](#assembly) of the graph, there is a [localized Data-flow](#the-dual-flow-model) for each [Control-node](#node-types). A [localized Data-flow](#the-dual-flow-model) is nothing but a sorted list of the [Data-nodes](#node-types) that need to be evaluated in sequence to get the values for the [Data-pin-inlets](#pins) of the [Control-node](#node-types).
 
-Before the execution of the [Worker-function](#worker-function-execution) of a [Control-node](#node-types), its [localized Data-flow](#control-flow-vs-data-flow) is **required** to be evaluated first.
+Before the execution of the [Worker-function](#worker-function) of a [Control-node](#node-types), its [localized Data-flow](#the-dual-flow-model) is **required** to be evaluated first.
 
 The evaluation of an individual [Data-node](#node-types) follows these steps:
 
-Before the [Data-node's](#node-types) [Worker-function](#worker-function-execution) is called, it checks first if any of its own [Data-pin-inlets](#pin-system) are dirty (value has changed).
+Before the [Data-node's](#node-types) [Worker-function](#worker-function) is called, it checks first if any of its own [Data-pin-inlets](#pins) are dirty (value has changed).
 
 1. If this is the case:
 
-2. then it runs the [Worker-function](#worker-function-execution). It provides a reference to
+2. then it runs the [Worker-function](#worker-function). It provides a reference to
 
    - **A global context**: The global context comes in form of a dict and contains any data a dict can contain, including user specific data and references to data stored outside of the evaluation engine.
    - **A local context**: The local context comes in form of a dict and gives access to the local graph and its [variables](#variables).
 
-3. Within the [Worker-function](#worker-function-execution) at the end of its process,
+3. Within the [Worker-function](#worker-function) at the end of its process,
 
-   - it updates the [Data-pin-outlets](#pin-system) so its connected downstream [Data-pin-inlets](#pin-system) are set to dirty (value has changed).
+   - it updates the [Data-pin-outlets](#pins) so its connected downstream [Data-pin-inlets](#pins) are set to dirty (value has changed).
 
 4. If there are no dirty inlets:
 
-   - the [Worker-function](#worker-function-execution) is not called. And no outlets are updated.
+   - the [Worker-function](#worker-function) is not called. And no outlets are updated.
 
 5. The sequence hops to the next [Data-node](#node-types).
 
@@ -816,8 +816,8 @@ Before the [Data-node's](#node-types) [Worker-function](#worker-function-executi
 
 # Interpreter
 
-- The [Interpreter](#interpreter) is responsible for running the individual [Flows](#flow-execution-model) in their own Threads.
-- It is responsible for piping external events to trigger the [Flows](#flow-execution-model) that have matching [Event-nodes](#node-types).
+- The [Interpreter](#interpreter) is responsible for running the individual [Flows](#flow-execution) in their own Threads.
+- It is responsible for piping external events to trigger the [Flows](#flow-execution) that have matching [Event-nodes](#node-types).
 
 ---
 
@@ -825,12 +825,12 @@ Before the [Data-node's](#node-types) [Worker-function](#worker-function-executi
 
 ## For Author Clarification
 
-1. **Parallel Flow Execution**: Should [flows](#flow-execution-model) run in parallel? This impacts:
+1. **Parallel Flow Execution**: Should [flows](#flow-execution) run in parallel? This impacts:
 
    - [Graph](#graph-structure) reference management (each flow needs separate instance?)
    - Thread safety requirements
    - State management complexity
-   - Only [Graphs](#graph-structure) containing one [Flow](#flow-execution-model) can run in parallel.
+   - Only [Graphs](#graph-structure) containing one [Flow](#flow-execution) can run in parallel.
    - They have to be designed to be truly stateless.
    - What would be the best architecture to cover both parallel and sequential execution?
 
@@ -840,7 +840,7 @@ Before the [Data-node's](#node-types) [Worker-function](#worker-function-executi
 
    - How outputs are validated as "required to be set"
    - Runtime behavior when outputs aren't set
-   - Integration with [pipe system](#data-edges---pipes)
+   - Integration with [pipe system](#data-edges-pipes)
 
 4. **Variable Scope**: [Variables](#variables) are [Graph](#graph-structure)-only, but some nodes (like loops) seem to need state. How is this resolved?
 
@@ -850,7 +850,7 @@ Before the [Data-node's](#node-types) [Worker-function](#worker-function-executi
 
 7. **What is the best way to implement this?**
 
-8. **Check the [Assembly steps](#complete-assembly-steps) for missing requirements and generation steps.**
+8. **Check the [Assembly steps](#assembly-steps) for missing requirements and generation steps.**
 
 ## Suggested Enhancements
 
@@ -971,26 +971,26 @@ see the Haywire node definition documentation
 - Some Inlets are configured to be lazy
 - A ON_VALIDATION_LAZY function is defined to determine if the condition for a lazy evaluation is given.
 
-**Setup** of a [Data-node](#node-types) with the [localized Data-Flow](#control-flow-vs-data-flow) of this [Control-node](#node-types)
+**Setup** of a [Data-node](#node-types) with the [localized Data-Flow](#the-dual-flow-model) of this [Control-node](#node-types)
 
 - Some Inlets are configured to be lazy
 - A ON_VALIDATION_LAZY function is defined to determine if the condition for a lazy evaluation is given.
 
-**[Assembly](#assembly-process)**
+**[Assembly](#assembly)**
 
-- On the [Control-node](#node-types), the [assembler](#assembly-process) creates a bit mask with a bit for each data-inlet. each data-inlet gets its own bit mask called EVAL_MASK where the bit that represents the inlet is set to 1, while all other bits are set to 0.
-- On the [Data-node](#node-types), the ON_VALIDATION_LAZY function is called to determine which Data-inlets to follow in the backpropagation.(This, by the way has a severe edge case: the ON_VALIDATION_LAZY function on a [Data-node](#node-types) should make its decision at assembly time for performance reasons. Otherwise the re-assembly of the [localized Data-Flow](#control-flow-vs-data-flow) would be required on each execution of the [Control-node](#node-types), which we want to avoid. But implementing [Lazy Evaluation](#lazy-evaluation) in a consistent manner for the user means that changes of [Properties](#properties) or Inlets that could affect this decision on the [Data-node](#node-types) during runtime actually needs to trigger a re-assembly of the [localized Data-Flow](#control-flow-vs-data-flow). Otherwise, the evaluation of the Data-Flow could lead to incoherent results. A slight performance penalty is preferable over an inconsistent user experience.)
-- Upon generation of the [localized Data-Flow](#control-flow-vs-data-flow), this bit mask is passed on during the backpropagation, and is binary OR'ed with other bit masks from the same [Control-node](#node-types) if they merge at that specific [Data-node](#node-types). This OR'ed bit mask is then passed further during backpropagation. At the end there is a list of all the required [Data-nodes](#node-types) and their respective OR'ed bit masks (EVAL_MASK). Then the correct sequence of [Data-nodes](#node-types) is determined to evaluate the Data-Flow correctly. This EVAL_MASK shows which Data-inlets require the evaluation of this specific [Data-node](#node-types).
+- On the [Control-node](#node-types), the [assembler](#assembly) creates a bit mask with a bit for each data-inlet. each data-inlet gets its own bit mask called EVAL_MASK where the bit that represents the inlet is set to 1, while all other bits are set to 0.
+- On the [Data-node](#node-types), the ON_VALIDATION_LAZY function is called to determine which Data-inlets to follow in the backpropagation.(This, by the way has a severe edge case: the ON_VALIDATION_LAZY function on a [Data-node](#node-types) should make its decision at assembly time for performance reasons. Otherwise the re-assembly of the [localized Data-Flow](#the-dual-flow-model) would be required on each execution of the [Control-node](#node-types), which we want to avoid. But implementing [Lazy Evaluation](#lazy-evaluation) in a consistent manner for the user means that changes of [Properties](#overview-of-nodes-configurables) or Inlets that could affect this decision on the [Data-node](#node-types) during runtime actually needs to trigger a re-assembly of the [localized Data-Flow](#the-dual-flow-model). Otherwise, the evaluation of the Data-Flow could lead to incoherent results. A slight performance penalty is preferable over an inconsistent user experience.)
+- Upon generation of the [localized Data-Flow](#the-dual-flow-model), this bit mask is passed on during the backpropagation, and is binary OR'ed with other bit masks from the same [Control-node](#node-types) if they merge at that specific [Data-node](#node-types). This OR'ed bit mask is then passed further during backpropagation. At the end there is a list of all the required [Data-nodes](#node-types) and their respective OR'ed bit masks (EVAL_MASK). Then the correct sequence of [Data-nodes](#node-types) is determined to evaluate the Data-Flow correctly. This EVAL_MASK shows which Data-inlets require the evaluation of this specific [Data-node](#node-types).
 
 **Evaluation**
 
 - On execution of the [Control-node](#node-types), the VM creates a bit mask called LAZY_MASK with a bit for each data-inlet, all set to 1.
 - then the ON_VALIDATION_LAZY function is called to determine if the Data-Flow can be evaluated lazily or not. If this is the case, it sets the bits inside LAZY_MASK representing the data-inlets that are not needed to 0, while all others stay 1.
-- Then the [localized Data-Flow](#control-flow-vs-data-flow) is evaluated:
+- Then the [localized Data-Flow](#the-dual-flow-model) is evaluated:
   - It goes to the next [Data-node](#node-types) in the sequence.
-  - First it checks if the [Data-Nodes](#node-types) ON_VALIDATION_LAZY function has a different result than the previous run (i.e. during [Assembly](#assembly-process)).
-    - If yes, the evaluation of the [localized Data-Flow](#control-flow-vs-data-flow) is stopped
-      - The VM reassembles the [localized Data-Flow](#control-flow-vs-data-flow) from scratch.
+  - First it checks if the [Data-Nodes](#node-types) ON_VALIDATION_LAZY function has a different result than the previous run (i.e. during [Assembly](#assembly)).
+    - If yes, the evaluation of the [localized Data-Flow](#the-dual-flow-model) is stopped
+      - The VM reassembles the [localized Data-Flow](#the-dual-flow-model) from scratch.
       - and restarts the evaluation process.
     - If no, it continues ..
   - Second it checks if any Data-Inlets are dirty.
@@ -999,7 +999,7 @@ see the Haywire node definition documentation
         - this means at least one Data-Inlet requires the evaluation of this [Data-node](#node-types).
         - it evaluates the node.
         - sets the dirtied Data-Inlets to clean.
-    - If not it continues. The [Data-node](#node-types) has not been evaluated yet, so if downstream a [Control-node](#node-types) with a different [localized Data-Flow](#control-flow-vs-data-flow) encounters this node, it will only then be evaluated.
+    - If not it continues. The [Data-node](#node-types) has not been evaluated yet, so if downstream a [Control-node](#node-types) with a different [localized Data-Flow](#the-dual-flow-model) encounters this node, it will only then be evaluated.
   - continues with the next [Data-node](#node-types) in the sequence..
 
-It is not clear yet how fast the reassembly of the [localized Data-Flow](#control-flow-vs-data-flow) from scratch is. I hope for an efficient algorithm. Depending on the time saved by lazy evaluation, it might be worth it. Its left to the node-designer to decide if such an effort makes sense. If there is no ON_VALIDATION_LAZY function defined, the algorithm should run at nominal speed. The additional binary AND operation and if statements in each step should be negligible.
+It is not clear yet how fast the reassembly of the [localized Data-Flow](#the-dual-flow-model) from scratch is. I hope for an efficient algorithm. Depending on the time saved by lazy evaluation, it might be worth it. Its left to the node-designer to decide if such an effort makes sense. If there is no ON_VALIDATION_LAZY function defined, the algorithm should run at nominal speed. The additional binary AND operation and if statements in each step should be negligible.

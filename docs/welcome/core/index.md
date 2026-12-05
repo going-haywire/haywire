@@ -1,7 +1,7 @@
 ---
 status: placeholder
 doc_template: perspective-index
-scope: Core perspective: system architecture, execution, library system, studio internals
+scope: "Core perspective: system architecture, execution, library system, studio internals"
 ---
 
 # Core perspective

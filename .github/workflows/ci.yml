@@ -1,5 +1,5 @@
-# The gate for master: lint, types, both test tiers and the tests at the dependency floors,
-# side by side.
+# The gate for master: lint, types, the docs build, both test tiers and the tests at the
+# dependency floors, side by side.
 # Runs on every pull request and on master. CI runs every test (--maxfail=0 overrides
 # pyproject's 5) so one run shows every failure. A draft PR runs on Linux only; once it is
 # ready for review, the test tiers run on macOS too. A newer push cancels the run of
@@ -43,6 +43,22 @@ jobs:
         run: uv run ruff check .
       - name: ruff format --check
         run: uv run ruff format --check .
+
+  # The docs site as docs.yml deploys it: strict, so a dead link, a bad anchor or a missing
+  # snippet file or tag fails (validation: in mkdocs.yml, ADR 0098).
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --dev
+      - name: mkdocs build --strict
+        run: uv run mkdocs build --strict
 
   # A package version changes only in a release PR ("chore: release vX.Y.Z").
   # Standard library only, so it needs no install and costs seconds.

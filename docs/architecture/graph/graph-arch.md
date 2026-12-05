@@ -1,7 +1,7 @@
 ---
 status: draft
 doc_template: impl-spec
-scope: The Graph as data structure: variables, validation pipeline, graph-nodes, haystacks, serialization
+scope: "The Graph as data structure: variables, validation pipeline, graph-nodes, haystacks, serialization"
 see-also:
   - ../../archive/whitepaper/Haywire_design.md
 ---

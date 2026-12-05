@@ -1,5 +1,5 @@
 ---
-status: stable
+status: current
 doc_template: canonical-example
 scope: Authoring widgets — BaseWidget subclasses, the @widget decorator, the build()/bind() surface, the on_model_changed() floor, lifecycle
 see-also:
