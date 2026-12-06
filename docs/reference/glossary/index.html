@@ -3689,7 +3689,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3759,7 +3759,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3778,12 +3778,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -3866,7 +3860,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3901,7 +3895,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3936,112 +3930,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4111,7 +4000,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4364,7 +4253,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6958,7 +6847,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Drain inlet</strong></td>
-<td>An inlet (<code>DRAIN[T]</code>, haybale-core) that keeps every value its one edge delivers, in order, until its node takes them with <code>self.drain(id)</code>, which empties it; for a node collecting values another flow writes at its own pace. Its field answers <code>queues_values()</code>; its edge is locked eager, and one from a promoted outlet fails validation. Holds <code>max_len</code> values, dropping and counting the oldest beyond that; never saved. See <a href="../../architecture/execution/edges/edges-arch/">edges-arch §5.3</a></td>
+<td>An inlet (<code>DRAIN[T]</code>, haybale-core) that keeps every value its one edge delivers, in order, until its node takes them with <code>self.drain(id)</code>, which empties it; for a node collecting values another flow writes at its own pace. Its field answers <code>queues_values()</code>; its edge is locked eager, and one from a promoted outlet fails validation. Holds <code>max_len</code> values, dropping and counting the oldest beyond that; never saved. See <a href="../../architecture/execution/edges/edges-arch/">edges</a></td>
 <td>Queue inlet, drain edge (it is the inlet, not the edge), drain propagation (not a mode)</td>
 </tr>
 <tr>
@@ -7099,7 +6988,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Flow</strong></td>
-<td>An executable unit produced by assembly, rooted at an EVENT node; contains a control flow DAG + per-node data flows. See <a href="../../architecture/execution/flow/flow-arch/">architecture/execution/flow</a></td>
+<td>An executable unit produced by assembly, rooted at an EVENT node; contains a control-flow map + a localized data flow per control node. See <a href="../../architecture/execution/execution-arch/">architecture/execution</a></td>
 <td>Execution graph, pipeline</td>
 </tr>
 <tr>
@@ -7114,7 +7003,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>VM</strong></td>
-<td>The two-stack virtual machine that interprets a Flow: a done-stack (prevents re-execution) + loopback-stack (loops). See <a href="../../architecture/execution/virtual-machine/virtual-machine-arch/">architecture/execution/virtual-machine</a></td>
+<td>The virtual machine that runs a Flow's frames: it walks the control nodes from the entry, evaluates each one's <strong>LocalizedDataFlow</strong> before it, and keeps a loopback stack for loops. One per running graph, shared by its runner threads, with no state between frames. See <a href="../../architecture/execution/execution-arch/">architecture/execution</a></td>
 <td>Runtime (too generic), executor</td>
 </tr>
 <tr>
@@ -7149,7 +7038,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>FlowQueue</strong></td>
-<td>The per-Flow component that owns the flow's trigger queue and queue mode; it decides whether and where an incoming Trigger waits, never when a frame runs — its frames run on its execution group's runner thread. One per Flow, hence one per EVENT node. See <a href="../../architecture/execution/flow/flow-arch/">architecture/execution/flow</a></td>
+<td>The per-Flow component that owns the flow's trigger queue and queue mode; it decides whether and where an incoming Trigger waits, never when a frame runs — its frames run on its execution group's runner thread. One per Flow, hence one per EVENT node. See <a href="../../architecture/execution/execution-arch/">architecture/execution</a></td>
 <td>FlowScheduler (its former name), scheduler (the execution group schedules frames), dispatcher</td>
 </tr>
 <tr>
@@ -7211,11 +7100,6 @@ Macro is registered and placed.</p>
 <td><strong>Propagation</strong></td>
 <td>When a value written to an outlet takes effect at the inlet across an edge: <strong>lazy</strong> (the inlet pulls the current value when its node executes; the write only marks it dirty, which is what lets a DATA node skip its worker) or <strong>eager</strong> (pushed on write, takes effect when the inlet's node executes). An edge's wire type lists the modes it may take: one entry locks it, and a wire type that allows none gives the edge no propagation — a callback edge takes effect on write by its role. An edge out of a promoted outlet is locked lazy, and an edge into a <strong>Drain inlet</strong> eager. See <a href="../../adr/0039-propagation-mode-replaces-is-lazy/">ADR 0039</a> and <a href="../../adr/0042-wire-types-replace-flowtype/">ADR 0042</a></td>
 <td>Eager push / Lazy pull (two of its values), immediate (a role, not a mode)</td>
-</tr>
-<tr>
-<td><strong>EVAL_MASK / LAZY_MASK</strong></td>
-<td>Per-inlet / per-control-node bitmasks computed during assembly to determine which DATA nodes actually run each step. See <a href="../../architecture/execution/lazy-evaluation/lazy-evaluation-arch/">architecture/execution/lazy-evaluation</a></td>
-<td>—</td>
 </tr>
 </tbody>
 </table>

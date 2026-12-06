@@ -3700,7 +3700,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3770,7 +3770,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3789,12 +3789,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -3877,7 +3871,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3912,7 +3906,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3947,112 +3941,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4122,7 +4011,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4739,7 +4628,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6487,7 +6376,7 @@
 </span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>  │
 </span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>  └── all class registries now populated; app proceeds
 </span></code></pre></div>
-<p>State classes registered via <code>StateRegistry</code> have a two-phase lifecycle that intersects this loop: instantiation happens per library as it enables, but <code>AppState.on_enable</code> is held back until the whole <code>enable_all_libraries()</code> loop returns and a catch-up pass runs. See <a href="../../session-and-state/session-and-state-arch/#31-appstate-lifecycle">session-and-state-arch §3.1</a> and <a href="../../session-and-state/session-and-state-arch/#52-librarysystemservice-wiring">§5.2</a> for the wiring and rationale.</p>
+<p>State classes registered via <code>StateRegistry</code> have a two-phase lifecycle that intersects this loop: instantiation happens per library as it enables, but <code>AppState.on_enable</code> is held back until the whole <code>enable_all_libraries()</code> loop returns and a catch-up pass runs. See <a href="../../session-and-state/session-and-state-arch/#invariants">session and state</a> for what this promises a state.</p>
 <h3 id="32-priority-order-when-multiple-sources-provide-the-same-library-id">3.2 Priority order when multiple sources provide the same library ID<a class="headerlink" href="#32-priority-order-when-multiple-sources-provide-the-same-library-id" title="Permanent link">&para;</a></h3>
 <table>
 <thead>

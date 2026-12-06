@@ -3689,7 +3689,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3759,7 +3759,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3778,12 +3778,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -3866,7 +3860,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3901,7 +3895,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3936,112 +3930,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4111,7 +4000,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4364,7 +4253,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6929,7 +6818,8 @@ recorded as a failure in the ledger.
 <h3 id="cs-e2-a-broad-except-is-a-boundary-or-best-effort-code-that-logs">CS-E2 · A broad <code>except</code> is a boundary or best-effort code that logs<a class="headerlink" href="#cs-e2-a-broad-except-is-a-boundary-or-best-effort-code-that-logs" title="Permanent link">&para;</a></h3>
 <p><code>except Exception</code> appears only:</p>
 <ul>
-<li>at a named boundary, which calls <code>report_failure</code> (errors-arch §3 and §6), or</li>
+<li>at a named boundary, which calls <code>report_failure</code>
+  (<a href="../../architecture/errors/errors-arch/#the-boundaries">errors-arch, <em>The boundaries</em></a>), or</li>
 <li>in best-effort code (cleanup, teardown, an optional feature) that logs with
   <code>exc_info</code> and says on the line why a failure there is harmless.</li>
 </ul>
@@ -7065,7 +6955,7 @@ a print. <strong>Enforced by</strong>: ruff <code>T20</code>, with per-file igno
 </tbody>
 </table>
 <p><strong>Why</strong>: a <code>logger.error</code> on a ledger pathway is a failure the Errors editor never shows
-(errors-arch §6). <strong>Enforced by</strong>: review. <strong>Scope</strong>: repo.</p>
+(<a href="../../architecture/errors/errors-arch/#the-boundaries">errors-arch</a>). <strong>Enforced by</strong>: review. <strong>Scope</strong>: repo.</p>
 <h3 id="cs-l4-a-command-that-changes-things-never-prompts-it-acts-and-dry-run-previews">CS-L4 · A command that changes things never prompts; it acts, and <code>--dry-run</code> previews<a class="headerlink" href="#cs-l4-a-command-that-changes-things-never-prompts-it-acts-and-dry-run-previews" title="Permanent link">&para;</a></h3>
 <p>Every command-line tool (a <code>haywire</code> subcommand, a script under <code>scripts/</code> or a skill's
 <code>scripts/</code>) takes all it needs from its flags. Run plainly, it does the work. With

@@ -3709,7 +3709,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3734,7 +3734,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3757,10 +3757,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#source-material" class="md-nav__link">
+  <a href="#parts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Source material
+        Parts
       
     </span>
   </a>
@@ -3768,10 +3768,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#todo" class="md-nav__link">
+  <a href="#invariants" class="md-nav__link">
     <span class="md-ellipsis">
       
-        TODO
+        Invariants
       
     </span>
   </a>
@@ -3846,7 +3846,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3865,12 +3865,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -3953,7 +3947,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3988,7 +3982,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4023,112 +4017,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4198,7 +4087,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4451,7 +4340,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5720,10 +5609,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#source-material" class="md-nav__link">
+  <a href="#parts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Source material
+        Parts
       
     </span>
   </a>
@@ -5731,10 +5620,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#todo" class="md-nav__link">
+  <a href="#invariants" class="md-nav__link">
     <span class="md-ellipsis">
       
-        TODO
+        Invariants
       
     </span>
   </a>
@@ -5759,25 +5648,102 @@
 
 
 <h1 id="overview-architecture">Overview — Architecture<a class="headerlink" href="#overview-architecture" title="Permanent link">&para;</a></h1>
-<p><em>This is a placeholder. Content has not yet been written.</em></p>
-<p><strong>Template:</strong> <code>system-reference</code> — when filled in, this file will follow the proven shape from <code>Library_System_Technical_Reference.md</code>:</p>
-<ol>
-<li><strong>Overview.</strong> What the system is.</li>
-<li><strong>Components.</strong> Numbered subsystems with file/class references.</li>
-<li><strong>Data flow.</strong> End-to-end sequences across components.</li>
-<li><strong>Performance / errors / boundaries.</strong> Operational concerns.</li>
-</ol>
-<p><strong>Scope.</strong> End-to-end tour of haywire as a system; links into all other architecture folders.</p>
-<h2 id="source-material">Source material<a class="headerlink" href="#source-material" title="Permanent link">&para;</a></h2>
-<p>When migrating, draw from:</p>
+<p>Haywire is a visual programming system: a user wires nodes into a <strong>graph</strong> in the
+<strong>studio</strong>, and the graph runs live while they edit it. It follows a dual-flow model:
+control edges decide what runs next, data edges carry values. The framework itself ships
+almost no content: nodes, datatypes, adapters, widgets, editors, panels, states, settings,
+themes, skins and Farmhand tools all come from <strong>libraries</strong> (haybales), core's own
+included, through one registration path. This page is the map; each part has its own
+concept page.</p>
+<pre class="mermaid"><code>flowchart LR
+    L[Libraries] --&gt;|components| R[Registries]
+    R --&gt; G[Graph]
+    S[Studio: editors, panels, canvas] --&gt;|edits| G
+    A[Agents through Farmhand] --&gt;|tools| S
+    G --&gt;|assembly| F[Flows]
+    F --&gt; VM[VM and execution groups]
+    VM --&gt;|values, errors| S</code></pre>
+<h2 id="parts">Parts<a class="headerlink" href="#parts" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Responsibility</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Library system</td>
+<td>Finds installed libraries, enables them, routes their components into the registries, and reloads them when their files change.</td>
+<td><a href="../../library-system/library-system-arch/">Library system</a>, <a href="../../hot-reload/hot-reload-arch/">hot reload</a></td>
+</tr>
+<tr>
+<td>Graph</td>
+<td>The document a user edits: nodes, edges, Subgraphs, Variables; validated in batches as it changes.</td>
+<td><a href="../../graph/graph-arch/">Graph</a></td>
+</tr>
+<tr>
+<td>Execution</td>
+<td>Assembles a graph into flows and runs them on execution groups' runner threads.</td>
+<td><a href="../../execution/execution-arch/">Execution</a></td>
+</tr>
+<tr>
+<td>Settings</td>
+<td>Values with a default in code that a user, a project, a graph or a node can override.</td>
+<td><a href="../../settings/settings-arch/">Settings</a></td>
+</tr>
+<tr>
+<td>Session and state</td>
+<td>A library's runtime data, app-wide or per browser session.</td>
+<td><a href="../../session-and-state/session-and-state-arch/">Session and state</a></td>
+</tr>
+<tr>
+<td>Errors</td>
+<td>Every failure on a main pathway lands in the error ledger; expected rejections go back to the caller.</td>
+<td><a href="../../errors/errors-arch/">Errors</a></td>
+</tr>
+<tr>
+<td>Studio</td>
+<td>The NiceGUI app: its shell, slots, editors and panels, the canvas, sessions and signals.</td>
+<td><a href="../../studio/studio-arch/">Studio</a></td>
+</tr>
+<tr>
+<td>Volumes</td>
+<td>Named per-machine roots that graphs reference instead of absolute paths.</td>
+<td><a href="../../volumes/volumes-arch/">Volumes</a></td>
+</tr>
+<tr>
+<td>Sharing</td>
+<td>Publishing libraries, and the marketplace that installs them.</td>
+<td><a href="../../sharing/share-pipeline-arch/">Share pipeline</a>, <a href="../../../haybale/marketplace/haybale-marketplace-arch/">marketplace</a></td>
+</tr>
+<tr>
+<td>Farmhand</td>
+<td>Agents use the studio through tools libraries contribute, and read these docs through the Farmhand bridge.</td>
+<td><a href="../../../components/farmhands/farmhand-canon/">Farmhand canon</a></td>
+</tr>
+</tbody>
+</table>
+<p>The code splits the same way: <code>haywire-core</code> holds the framework and the author API,
+<code>haywire-studio</code> the app, and the libraries live in <code>barn/</code> and in their own repositories.</p>
+<h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../../archive/whitepaper/Haywire_design/">Haywire_design.md (whitepaper)</a></li>
-</ul>
-<h2 id="todo">TODO<a class="headerlink" href="#todo" title="Permanent link">&para;</a></h2>
-<ul class="task-list">
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Write content</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Verify against codebase</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Archive source files</li>
+<li>A component is known by its registry key, <code>&lt;library&gt;:&lt;kind&gt;:&lt;name&gt;</code>, never by a Python
+  path; a graph file stores keys (<a href="../../../reference/glossary/">glossary</a>).</li>
+<li>A library reaches the framework only through the author API,
+  <a href="../../../reference/api/"><code>haywire.api</code></a>
+  (<a href="../../../adr/0084-a-library-imports-the-framework-through-the-author-api/">ADR 0084</a>).</li>
+<li>Every user edit takes one route and is undoable, whether a person or an agent makes it
+  (<a href="../../../adr/0055-every-user-edit-takes-the-edit-route/">ADR 0055</a>).</li>
+<li>A graph runs app-wide: every session sees the same run.</li>
+<li>Code changes take effect live: a changed file reloads its component, and the graphs that
+  use it rebuild the affected nodes.</li>
+<li>A broken component never loses the user's work: its node becomes a stand-in that keeps
+  its data (<a href="../../../adr/0058-a-broken-node-keeps-its-data/">ADR 0058</a>).</li>
+<li>The docs say what the code can't: contracts live in docstrings and are generated into the
+  <a href="../../../reference/api/">API reference</a>
+  (<a href="../../../adr/0098-docs-say-what-the-code-cant/">ADR 0098</a>).</li>
 </ul>
 
 

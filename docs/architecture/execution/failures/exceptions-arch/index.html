@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/architecture/execution/failures/exceptions-arch/">
       
       
-        <link rel="prev" href="../../lazy-evaluation/lazy-evaluation-arch/">
+        <link rel="prev" href="../../edges/edges-arch/">
       
       
         <link rel="next" href="../../callbacks/callbacks-arch/">
@@ -3700,7 +3700,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3770,7 +3770,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3791,12 +3791,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -3877,7 +3871,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3912,7 +3906,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3947,112 +3941,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4144,10 +4033,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-happens-on-an-exception" class="md-nav__link">
+  <a href="#what-happens" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What happens on an exception
+        What happens
       
     </span>
   </a>
@@ -4166,32 +4055,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#badge-and-ledger" class="md-nav__link">
+  <a href="#invariants" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Badge and ledger
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#executioncontextfailures" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ExecutionContext.failures
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#cost" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cost
+        Invariants
       
     </span>
   </a>
@@ -4231,7 +4098,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4484,7 +4351,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5753,10 +5620,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#what-happens-on-an-exception" class="md-nav__link">
+  <a href="#what-happens" class="md-nav__link">
     <span class="md-ellipsis">
       
-        What happens on an exception
+        What happens
       
     </span>
   </a>
@@ -5775,32 +5642,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#badge-and-ledger" class="md-nav__link">
+  <a href="#invariants" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Badge and ledger
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#executioncontextfailures" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ExecutionContext.failures
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#cost" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cost
+        Invariants
       
     </span>
   </a>
@@ -5825,24 +5670,35 @@
 
 
 <h1 id="worker-exceptions-architecture">Worker exceptions — Architecture<a class="headerlink" href="#worker-exceptions-architecture" title="Permanent link">&para;</a></h1>
-<p>When a node's worker raises, nothing after it may act on what it left behind: its outlets still hold an earlier run's values. So the VM reports the exception, makes the node retry at its next evaluation, and <strong>bails</strong>: it stops running the current branch, frame or run, as the graph's run policy says. Once something has raised, the VM spends nothing on efficiency; what matters is that the error is visible and the run reproducible. The why is in <a href="../../../../adr/0066-a-worker-exception-bails-by-run-policy/">ADR 0066</a>.</p>
-<p>Code: <code>packages/haywire-core/src/haywire/core/execution/vm.py</code> (<code>_fail</code>, <code>execute_control_flow</code>), <code>barn/haybale-haystack/haybale_haystack/settings/graph_run_settings.py</code>.</p>
-<h2 id="what-happens-on-an-exception">What happens on an exception<a class="headerlink" href="#what-happens-on-an-exception" title="Permanent link">&para;</a></h2>
-<p>A worker exception (raised by dirty resolution, <code>on_validate</code>, the worker, or parsing its result) is caught by the VM, which:</p>
+<p>When a node's worker raises, nothing after it may act on what it left behind: its outlets
+still hold an earlier run's values. So the VM reports the exception, makes the node retry
+at its next evaluation, and <strong>bails</strong>: it stops running the current branch, frame or run,
+as the graph's run policy says. Once something has raised, the VM spends nothing on
+efficiency; what matters is that the error is visible and the run reproducible
+(<a href="../../../../adr/0066-a-worker-exception-bails-by-run-policy/">ADR 0066</a>).</p>
+<h2 id="what-happens">What happens<a class="headerlink" href="#what-happens" title="Permanent link">&para;</a></h2>
+<p>An exception raised while a node runs (resolving its dirty ports, <code>on_validate</code>, the
+worker, or reading the worker's result) is caught by the VM, which:</p>
 <ol>
-<li><strong>reports it</strong> through <code>HaywireVM.catch_exception</code>: it is logged, recorded in the error ledger (deduplicated) and set as the node's <code>error_runtime</code>, so the card shows its error badge;</li>
-<li><strong>marks the node's data inlets dirty again</strong>, so its next evaluation retries it without anyone editing anything — a transient failure (an out-of-memory, a dropped camera frame) recovers on its own;</li>
-<li><strong>records it</strong> in the frame's <code>ExecutionContext.failures</code> as <code>(node, exception)</code>;</li>
+<li><strong>reports it</strong>: it is logged, recorded in the <a href="../../../errors/errors-arch/">error ledger</a>
+   and shown on the node's card as its error badge;</li>
+<li><strong>marks the node's data inlets dirty again</strong>, so its next evaluation retries it with
+   nothing edited, and a transient failure (an out-of-memory, a dropped camera frame)
+   recovers on its own;</li>
+<li><strong>lists it</strong> in the frame's <a href="../../../../reference/api/ExecutionContext/#failures"><code>ExecutionContext.failures</code></a>,
+   with the node that raised it;</li>
 <li><strong>bails</strong>, as far as the policy says.</li>
 </ol>
-<p>A data node that raises stops its control node's data flow: the control node does not run. A control node that raises bails the same way.</p>
+<p>A data node that raises stops its control node's data flow: the control node does not
+run. A control node that raises bails the same way.</p>
 <h2 id="the-bail-policy">The bail policy<a class="headerlink" href="#the-bail-policy" title="Permanent link">&para;</a></h2>
-<p><code>GraphRunSettings.on_exception_bail</code> (in the graph's run settings, persisted with the haystack) says how far a run gives up:</p>
+<p>The graph's run policy <code>on_exception_bail</code>, saved with the haystack, says how far a run
+gives up:</p>
 <table>
 <thead>
 <tr>
-<th>value</th>
-<th>effect</th>
+<th>Value</th>
+<th>Effect</th>
 </tr>
 </thead>
 <tbody>
@@ -5860,13 +5716,20 @@
 </tr>
 </tbody>
 </table>
-<p>The policy reaches the VM through the <code>Interpreter</code> as a callable, read at each exception, so changing it applies to a running graph at once. <code>run</code> asks the graph's entry to stop through <code>graph._validation.call_soon</code>, never on the runner thread, since stopping waits for the runners; the entry stops through its haystack and broadcasts <code>GraphDataMutated</code>, so every session's haystack shows the run as stopped.</p>
-<h2 id="badge-and-ledger">Badge and ledger<a class="headerlink" href="#badge-and-ledger" title="Permanent link">&para;</a></h2>
-<p>The error badge shows while the node keeps failing: a worker error is cleared from the card when the next frame of the flow that raised it starts, and set again if the node raises again. A stopped run keeps its errors on the cards; starting a new run clears them. The error ledger keeps every occurrence (deduplicated with a count).</p>
-<h2 id="executioncontextfailures"><code>ExecutionContext.failures</code><a class="headerlink" href="#executioncontextfailures" title="Permanent link">&para;</a></h2>
-<p>Each frame's context lists its worker exceptions in order, each with the node that raised it. A node that iterates (such as a loop over files) can compare the list's length before and after an iteration to see whether that iteration failed.</p>
-<h2 id="cost">Cost<a class="headerlink" href="#cost" title="Permanent link">&para;</a></h2>
-<p>The happy path pays one boolean test per data node and one attribute test per control node. The benchmark cases <code>graph_data_chain_ok</code>, <code>graph_data_chain_root_fails</code>, <code>graph_loop_half_failing</code> and <code>node_execute_raises</code> (<code>benchmarks/README.md</code>) measure the happy path and the exception path.</p>
+<h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The policy is read at each exception, so changing it applies to a running graph at once.</li>
+<li><code>run</code> stops the graph from outside the runner thread, since stopping waits for the
+  runners, and every session's haystack shows the run as stopped.</li>
+<li>The error badge shows while the node keeps failing: a worker error is cleared when the
+  next frame of the flow that raised it starts, and set again if the node raises again. A
+  stopped run keeps its errors on the cards; a new run clears them.</li>
+<li>The ledger keeps every occurrence, repeats merged with a count.</li>
+<li>A node that iterates (a loop over files) can compare the length of the frame's failures
+  list before and after an iteration to see whether that iteration failed.</li>
+<li>The path without an exception pays one test per node; the benchmarks in
+  <code>benchmarks/README.md</code> measure both paths.</li>
+</ul>
 
 
 

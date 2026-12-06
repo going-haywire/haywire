@@ -3700,7 +3700,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3770,7 +3770,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3789,12 +3789,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -3877,7 +3871,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3912,7 +3906,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3947,112 +3941,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../execution/lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4122,7 +4011,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4656,7 +4545,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6285,7 +6174,7 @@
 </tr>
 <tr>
 <td><code>StateRegistry</code></td>
-<td>Container disable/re-enable cycle — <code>on_disable</code> on old instance, swap class, <code>on_enable</code> on new instance (<a href="../../session-and-state/session-and-state-arch/#34-hot-reload-semantics">session-and-state §3.4</a>)</td>
+<td>Container disable/re-enable cycle — <code>on_disable</code> on old instance, swap class, <code>on_enable</code> on new instance (<a href="../../session-and-state/session-and-state-arch/#invariants">session and state</a>)</td>
 </tr>
 <tr>
 <td><code>PanelRegistry</code> / <code>EditorRegistry</code></td>
@@ -6320,10 +6209,10 @@
 <li><code>_test()</code> runs the chain against a sample value; on failure, edge transitions to non-functional and gets unlinked.</li>
 <li>On success, <code>link()</code> registers at the new ports — including any displaced/re-enableable edges in the ports' <code>LinkSet.all</code>.</li>
 </ol>
-<p>See <a href="../../execution/edges/edges-arch/#37-hot-reload-coordination-node-rebuild">edges §3.7</a> for full mechanics.</p>
+<p>See <a href="../../execution/edges/edges-arch/#invariants">edges</a>.</p>
 <h3 id="34-flow-reassembly">3.4 Flow reassembly<a class="headerlink" href="#34-flow-reassembly" title="Permanent link">&para;</a></h3>
-<p>Once edges have rebuilt and the dirty queue settles, <code>FlowAssemblyManager</code> reassembles the affected Flows. Only Flows whose reachable set includes a reloaded node/edge reassemble; unrelated Flows are untouched.</p>
-<p>See <a href="../../execution/assembly/assembly-arch/#34-hot-reload-coordination">assembly §3.4</a>.</p>
+<p>A reload of a node in a running graph parks the graph's execution groups at their frame barrier and stops the run; under the graph's <code>autorestart</code> it starts again, assembled from scratch. There is no partial reassembly.</p>
+<p>See <a href="../../execution/execution-arch/#invariants">execution</a>.</p>
 <h3 id="35-librarystate-reload-disable-enable">3.5 LibraryState reload — disable + enable<a class="headerlink" href="#35-librarystate-reload-disable-enable" title="Permanent link">&para;</a></h3>
 <p>State classes (<a href="../../../components/states/state-canon/">components/states</a>) follow a strict exit-before-enter discipline:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>1. on_disable() runs on the OLD instance, against the OLD class

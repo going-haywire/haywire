@@ -3828,7 +3828,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3898,7 +3898,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -3917,12 +3917,6 @@
   
     
     
-      
-        
-      
-        
-      
-        
       
         
       
@@ -4005,7 +3999,7 @@
     
   
   
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4040,7 +4034,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4075,112 +4069,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/flow/flow-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Flow
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/virtual-machine/virtual-machine-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machine
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
-  
-
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../architecture/execution/lazy-evaluation/lazy-evaluation-arch/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lazy evaluation
-  
-
-    
-  </span>
-  
-  
-    
-  
-  
-    <span class="md-status md-status--placeholder"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4250,7 +4139,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4503,7 +4392,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6196,7 +6085,7 @@
 <li><strong>One listener, many emitters:</strong> a <a href="../../reference/api/types/#callback"><code>CALLBACK</code></a> outlet fans out by its link ceiling, so a listener needs no flag to target several emitters (port detail in <a href="../ports/">guides/ports</a>).</li>
 <li><strong><code>POOLED[CALLBACK].as_inlet(...)</code></strong> on the emitter collects all connected listener IDs into a dict (port detail in <a href="../ports/">guides/ports</a>).</li>
 <li><strong><code>context.emit_callback(event_name=..., payload=...)</code></strong> dispatches to subscribers. Passing every subscriber name in one emit lets listeners set to <em>Pooled</em> share the callback.</li>
-<li><strong><code>delivery = bag(DeliverySettings)</code></strong> on the listener gives it the <em>Delivery</em> setting (Every / Pooled), passed into <a href="../../reference/api/CallbackEvent/"><code>CallbackEvent(delivery=...)</code></a> and re-read when the setting changes. See <a href="../../architecture/execution/callbacks/callbacks-arch/#25-delivery-every-or-pooled">callbacks §2.5</a>.</li>
+<li><strong><code>delivery = bag(DeliverySettings)</code></strong> on the listener gives it the <em>Delivery</em> setting (Every / Pooled), passed into <a href="../../reference/api/CallbackEvent/"><code>CallbackEvent(delivery=...)</code></a> and re-read when the setting changes. See <a href="../../architecture/execution/callbacks/callbacks-arch/#delivery-every-or-pooled">callbacks</a>.</li>
 <li><strong><code>context.trigger.payload</code></strong> delivers the emitter's payload to the listener's worker.</li>
 <li><strong><code>wrapper.request_graph_reassembly()</code></strong> is called when the subscription changes so the flow graph is rebuilt with the new wiring.</li>
 </ul>
