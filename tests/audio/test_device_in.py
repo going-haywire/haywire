@@ -619,7 +619,7 @@ def test_a_failed_open_does_not_block_the_refresh(monkeypatch):
         )
     kept.append(into.value)
     with pytest.raises(Refusal) as out:
-        PortAudioOutputBackend().open(None, 48000, 2)
+        PortAudioOutputBackend(python_callbacks=True).open(None, 48000, 2)
     kept.append(out.value)
     assert refresh_devices(), "the streams never opened"
     assert all(isinstance(refusal.__cause__, _PortAudioError) for refusal in kept), "the cause stays"
@@ -679,7 +679,7 @@ def test_a_device_that_does_not_open_is_refused_in_plain_words(monkeypatch, erro
 
     monkeypatch.setitem(sys.modules, "sounddevice", _failing_sounddevice(error))
     with pytest.raises(Refusal, match="Cannot open the output device 'Speakers'") as out:
-        PortAudioOutputBackend().open("Speakers", 48000, 2)
+        PortAudioOutputBackend(python_callbacks=True).open("Speakers", 48000, 2)
     assert expected in out.value.message
     with pytest.raises(Refusal, match="Cannot open the default input device") as into:
         PortAudioInputBackend(python_callbacks=True).open(

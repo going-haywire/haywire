@@ -356,6 +356,8 @@ class OutputLine(Line):
         """Frames the device's own buffer holds."""
         self.late_writes = 0
         """Writes after which the device had run dry while a user played."""
+        self.c_callback = False
+        """Whether a C callback feeds the device from a ring (``rt_streams``), rather than Python."""
         self._periods: deque[int] = deque(maxlen=PERIOD_SAMPLES)
         self._failed_pulls: set[int] = set()
         self._feeding = threading.Event()
@@ -376,6 +378,7 @@ class OutputLine(Line):
         self.meter = PeakMeter(self.channels)
         stream = self._backend.open(self.device, rate, self.channels, self.latency)
         self._stream = stream
+        self.c_callback = stream.delivered is not None
         self.device_frames = stream.buffer_frames
         stream.start()
         if self._threaded:

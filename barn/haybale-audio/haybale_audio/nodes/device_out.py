@@ -105,10 +105,12 @@ class DeviceOutSettings(NodeSettings):
         category="Output",
         description=(
             "What went wrong in playback since it started, as name=count pairs: stalls=0 late=0 "
-            "dropped_frames=0 dropped_blocks=0. stalls: restarts after the graph delivered late; "
-            "late: the times the device ran dry; dropped_frames: frames dropped because the queue was "
-            "full or a burst ran it far ahead; dropped_blocks: blocks dropped while the device was not "
-            "there. Promote it to config to show it on the card, or to an outlet to read it in the graph."
+            "dropped_frames=0 dropped_blocks=0 callback=C. stalls: restarts after the graph delivered "
+            "late; late: the times the device ran dry; dropped_frames: frames dropped because the "
+            "queue was full or a burst ran it far ahead; dropped_blocks: blocks dropped while the "
+            "device was not there; callback: C or Python, which callbacks play (Audio settings, "
+            "Python callbacks). Promote it to config to show it on the card, or to an outlet to read "
+            "it in the graph."
         ),
         widget=LabelWidget.config(),
         promotable=Promotable.OUTLET | Promotable.CONFIG,
@@ -159,8 +161,11 @@ class DeviceOutNode(BaseNode):
 
     While its device is silent the status says `Reviving the device`, or `Not working` when the
     revive failed. Audio devices shows the counts of each device. The Counters setting holds
-    the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`; promote it to
-    config to show it on the card, or to an outlet to read it in the graph.
+    the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0 callback=C`, the
+    last saying which callbacks play: C ones, which keep playing what the Device Buffer holds while
+    Haywire is busy, or Python ones, where the C library is missing or the Audio setting *Python
+    callbacks* asks for them; promote it to config to show it on the card, or to an outlet to read
+    it in the graph.
 
     The Device Buffer is the device's, set where the device is added in Audio devices (300 ms for
     System default and a device not added). The device takes a whole period at once, so the queue
@@ -306,15 +311,25 @@ def status_text(out: DeviceOutput, dropout: Dropout | None = None) -> str:
 
 
 def counter_line(out: DeviceOutput) -> str:
-    """Return the Counters text of a playing ``out``: ``stalls=0 late=0 dropped_frames=0 ...``."""
-    return counter_text(
-        {
-            "stalls": out.underruns,
-            "late": out.late_writes,
-            "dropped_frames": out.overruns,
-            "dropped_blocks": out.dropped,
-        }
-    )
+    """Return the Counters text of a playing ``out``: ``stalls=0 late=0 dropped_frames=0 ... callback=C``."""
+    counts: dict[str, int | str] = {
+        "stalls": out.underruns,
+        "late": out.late_writes,
+        "dropped_frames": out.overruns,
+        "dropped_blocks": out.dropped,
+    }
+    path = callback_text(out)
+    if path is not None:
+        counts["callback"] = path
+    return counter_text(counts)
+
+
+def callback_text(out: DeviceOutput) -> str | None:
+    """Say which callbacks play ``out``: ``C`` or ``Python``; ``None`` while it does not."""
+    c_callback = out.c_callback
+    if c_callback is None:
+        return None
+    return "C" if c_callback else "Python"
 
 
 def latency_ms(out: DeviceOutput) -> float:
@@ -329,7 +344,8 @@ def counters(out: DeviceOutput) -> dict[str, Any]:
 
     ``stalls`` are restarts after the queue ran dry, ``late`` the times the device ran dry,
     ``dropped_frames`` the frames dropped because the queue was full or a burst ran it far ahead,
-    ``dropped_blocks`` the blocks dropped while the device was not there.
+    ``dropped_blocks`` the blocks dropped while the device was not there, ``callback`` which
+    callbacks play (``C`` or ``Python``).
     """
     return {
         "stalls": out.underruns,
@@ -342,5 +358,6 @@ def counters(out: DeviceOutput) -> dict[str, Any]:
         "queue_short": out.queue_short,
         "channels": out.channels,
         "sample_rate": out.sample_rate,
+        "callback": callback_text(out),
         "waiting": out.waiting,
     }

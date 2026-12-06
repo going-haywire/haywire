@@ -9,7 +9,7 @@ it started. Device In counts `lost` (blocks dropped because the graph ran behind
 and `missed_ms` (input the device lost or skipped while Haywire was busy), and names its
 `callback`: `C` (haywire-audiocore) or `Python`. Device Out counts
 `stalls` (the graph delivered late), `late` (the device ran dry), `dropped_frames` and
-`dropped_blocks`.
+`dropped_blocks`, and names its `callback` the same way.
 
 For each device side that is open or does not work: its health, and while it is open the
 numbers the Audio Devices fold-out shows. Pass `detail=true` to add the nodes that are not
@@ -17,7 +17,7 @@ running and every device side.
 
 ## Agent Instructions
 
-Reports live audio: each running Device In and Device Out node (node_id, device, its status line, and its counters since it started: Device In lost, overflow, missed_ms, latency_ms, callback (C or Python); Device Out stalls, late, dropped_frames, dropped_blocks, queue_ms, period_frames, latency_ms, queue_short), and each device side that is open or does not work (state, reason, and while open its sample rate, channels, period, latency, dropouts, missed input and, for an input, its callback). Counters only grow while a node runs: call it before and after a run to compare. detail=true adds the nodes not running and every device side. Read-only.
+Reports live audio: each running Device In and Device Out node (node_id, device, its status line, and its counters since it started: Device In lost, overflow, missed_ms, latency_ms, callback (C or Python); Device Out stalls, late, dropped_frames, dropped_blocks, queue_ms, period_frames, latency_ms, queue_short, callback), and each device side that is open or does not work (state, reason, and while open its sample rate, channels, period, latency, dropouts, callback and, for an input, its missed input). Counters only grow while a node runs: call it before and after a run to compare. detail=true adds the nodes not running and every device side. Read-only.
 
 ## Reference
 

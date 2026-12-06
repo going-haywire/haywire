@@ -22,7 +22,7 @@ from typing import Any, Literal
 import numpy as np
 
 from haybale_audio.io.devices import DeviceEntry, Kind, SoundServer, find, sound_server
-from haybale_audio.io.rt_streams import RtInput, rt_library
+from haybale_audio.io.rt_streams import RtInput, RtOutput, rt_library
 from haybale_audio.io.streams import DeviceWatch, InputCallback, InputStream, OutputStream
 from haywire.api import Refusal
 
@@ -55,15 +55,18 @@ _PORTAUDIO_ADVICE = {
     -9998: "it does not have this many channels; choose fewer",
 }
 
-#: The share of the Device Buffer asked of PortAudio under Core Audio (macOS). Its blocking output
+#: The share of the Device Buffer asked of PortAudio under Core Audio (macOS), by the Python path
+#: only (the blocking output; the C callback's ``RtOutput`` plays a ring of the Device Buffer itself,
+#: and these two go once the Python path does). Its blocking output
 #: keeps a ring of its own besides the device buffer, of at least three device buffers rounded up to
 #: a power of two, and the Line keeps it full: asked for the whole Device Buffer, the output plays
 #: 3-5 times as much (#342). A quarter brings ring and device buffer to about the Device Buffer.
 CORE_AUDIO_SHARE = 0.25
-#: The least latency asked under Core Audio, in seconds. The ring is at least twice the latency asked,
-#: so from 5.4 ms on (at 48 kHz) it holds 1024 frames or more, four of the Line's writes
-#: (``lines.CHUNK_FRAMES``), whatever the device's own latency. A ring of two writes runs dry
-#: between them: tens of ``late`` a minute in the soak, on BlackHole and on the MacBook speakers.
+#: The least latency asked under Core Audio, in seconds, by the Python path only. The ring is at
+#: least twice the latency asked, so from 5.4 ms on (at 48 kHz) it holds 1024 frames or more, four
+#: of the Line's writes (``lines.CHUNK_FRAMES``), whatever the device's own latency. A ring of two
+#: writes runs dry between them: tens of ``late`` a minute in the soak, on BlackHole and on the
+#: MacBook speakers.
 CORE_AUDIO_LEAST_S = 0.006
 
 #: Held while a stream opens and while PortAudio restarts, so a refresh cannot pull the device list
@@ -122,8 +125,8 @@ class PortAudioSystem:
         """Return ``False``: PortAudio can only open the stream again, which the caller does."""
         return False
 
-    def output_backend(self) -> PortAudioOutputBackend:
-        return PortAudioOutputBackend()
+    def output_backend(self, *, python_callbacks: bool = False) -> PortAudioOutputBackend:
+        return PortAudioOutputBackend(python_callbacks=python_callbacks)
 
     def input_backend(self, *, python_callbacks: bool = False) -> PortAudioInputBackend:
         return PortAudioInputBackend(python_callbacks=python_callbacks)
@@ -209,7 +212,15 @@ def default_index(kind: Kind, host_apis: Sequence[Mapping[str, Any]], platform: 
 
 
 class PortAudioOutputBackend:
-    """Output through PortAudio; ``sounddevice`` loads on first use."""
+    """Output through PortAudio; ``sounddevice`` loads on first use.
+
+    Its streams play from haywire-audiocore's C callback (``rt_streams.RtOutput``) where that
+    library loads, and are PortAudio's blocking streams elsewhere, or when ``python_callbacks`` asks
+    for them.
+    """
+
+    def __init__(self, *, python_callbacks: bool = False) -> None:
+        self._python_callbacks = python_callbacks
 
     def device_info(self, device: str | int | None) -> tuple[int, int]:
         import sounddevice as sd  # optional: needs the PortAudio library
@@ -226,8 +237,19 @@ class PortAudioOutputBackend:
         import sounddevice as sd  # optional: needs the PortAudio library
 
         index = _index(device, "output")
+        rt = None if self._python_callbacks else rt_library()
         with _PORTAUDIO:
             try:
+                if rt is not None:
+                    return RtOutput(
+                        rt,
+                        sd,
+                        index,
+                        sample_rate,
+                        channels,
+                        latency,
+                        extra_settings=_extra_settings(sd, index, "output"),
+                    )
                 stream = sd.OutputStream(
                     device=index,
                     samplerate=sample_rate,
@@ -244,7 +266,9 @@ class PortAudioOutputBackend:
 
 
 def asked_latency(latency: float | None, platform: str) -> float | str:
-    """Return the latency to ask PortAudio for, so the output plays about ``latency`` seconds.
+    """Return the latency to ask PortAudio's blocking output for, so it plays about ``latency`` seconds.
+
+    The blocking output only: the C callback's output (``RtOutput``) plays its own ring.
 
     Args:
         latency: The Device Buffer in seconds; ``None`` for the device's default.
@@ -262,7 +286,7 @@ def asked_latency(latency: float | None, platform: str) -> float | str:
 
 
 class _PortAudioOutput:
-    """An ``sounddevice`` output stream with the buffer size in frames.
+    """An ``sounddevice`` blocking output stream with the buffer size in frames: the Python path.
 
     The buffer is what PortAudio reports as the stream's latency: the device's buffer, its fixed
     latency and, under Core Audio, the ring of the blocking stream.
@@ -270,6 +294,8 @@ class _PortAudioOutput:
 
     #: PortAudio reports a device that stops by its error on the next call instead.
     failure: str | None = None
+    #: No C callback feeds the device (``OutputStream.delivered``).
+    delivered: int | None = None
 
     def __init__(self, stream: Any, sample_rate: int) -> None:
         self._stream = stream

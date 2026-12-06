@@ -102,7 +102,7 @@ class FakeSystem:
         if self.watches:
             self.watches[-1].on_change()
 
-    def output_backend(self) -> OutputBackend:
+    def output_backend(self, *, python_callbacks: bool = False) -> OutputBackend:
         if self.output is None:
             raise AssertionError("the manager opens no stream")
         return self.output

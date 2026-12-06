@@ -102,8 +102,8 @@ class JackSystem:
         pulse.suspend_and_resume(kind, device)
         return True
 
-    def output_backend(self) -> JackOutputBackend:
-        return JackOutputBackend()
+    def output_backend(self, *, python_callbacks: bool = False) -> JackOutputBackend:
+        return JackOutputBackend()  # Python callbacks only, until JACK's are in C (#323 slice 4)
 
     def input_backend(self, *, python_callbacks: bool = False) -> JackInputBackend:
         return JackInputBackend()  # Python callbacks only, until JACK's are in C (#323 slice 4)
@@ -397,6 +397,9 @@ class _JackOutput(_JackStream):
     each period JACK's thread takes a period from it, so the room ``write_available`` reports grows
     by a period at a time, as a device's does.
     """
+
+    #: The callback is Python's (``OutputStream.delivered``).
+    delivered: int | None = None
 
     def __init__(self, client: Any, targets: list[str], latency: float | None) -> None:
         super().__init__(client)

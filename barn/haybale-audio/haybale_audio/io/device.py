@@ -228,6 +228,11 @@ class DeviceOutput:
         return self._line.late_writes - self._late_base if self._line is not None else 0
 
     @property
+    def c_callback(self) -> bool | None:
+        """Whether a C callback feeds the device rather than Python; ``None`` while not playing."""
+        return self._line.c_callback if self._line is not None else None
+
+    @property
     def queue_ms(self) -> float:
         """Milliseconds of audio queued for the device."""
         return self.depth * 1000 / self.sample_rate if self.sample_rate else 0.0

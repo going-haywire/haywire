@@ -165,7 +165,7 @@ class AudioDevicesState(AppState):
         """A revive's wake-up while it waits to try again, by Line: set, it tries at once."""
         self._revive_stop = threading.Event()
         self.lines = Lines(
-            lambda: self.system().output_backend(),
+            lambda: self.system().output_backend(python_callbacks=_python_callbacks_from_settings()),
             lambda: self.system().input_backend(python_callbacks=_python_callbacks_from_settings()),
             grace_s=lambda: self.grace_s(),
             on_changed=self._line_changed,

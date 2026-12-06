@@ -41,11 +41,12 @@ class AudioSettings(LibrarySettings):
         False,
         label="Python callbacks",
         description=(
-            "Record through Python callbacks instead of the C callbacks of haywire-audiocore. The "
-            "C callbacks keep recording while Haywire is busy, for up to 2 s; Python's lose that "
-            "input. On for a comparison, or when the C callbacks misbehave; Device In's Counters say "
-            "which ones a recording uses (callback=C or callback=Python). Applies when a device "
-            "opens. The C callbacks run on macOS, Windows and Linux without JACK."
+            "Record and play through Python callbacks instead of the C callbacks of "
+            "haywire-audiocore. The C callbacks keep recording while Haywire is busy, for up to 2 s, "
+            "and keep playing what the Device Buffer holds; Python's lose that input and can run "
+            "dry. On for a comparison, or when the C callbacks misbehave; Device In's and Device "
+            "Out's Counters say which ones a device uses (callback=C or callback=Python). Applies "
+            "when a device opens. The C callbacks run on macOS, Windows and Linux without JACK."
         ),
         category="Devices",
     )

@@ -40,6 +40,14 @@ class OutputStream(Protocol):
         """Why the sound system ended the stream, once it has; ``None`` while it plays."""
         ...
 
+    @property
+    def delivered(self) -> int | None:
+        """Frames the device took since the stream opened, counted by a C callback.
+
+        ``None`` where the device is fed by Python's callback or by a blocking stream.
+        """
+        ...
+
     def write(self, data: np.ndarray) -> bool:
         """Block until the device has room for ``data`` (frames, channels); return ``True`` if it ran dry."""
         ...
@@ -143,7 +151,9 @@ class SoundSystem(Protocol):
         """
         ...
 
-    def output_backend(self) -> OutputBackend: ...
+    def output_backend(self, *, python_callbacks: bool = False) -> OutputBackend:
+        """Return the output backend; ``python_callbacks`` keeps the Python path where C's would run."""
+        ...
 
     def input_backend(self, *, python_callbacks: bool = False) -> InputBackend:
         """Return the input backend; ``python_callbacks`` keeps the Python callbacks where C's would run."""

@@ -37,8 +37,11 @@ is counted (Counters) and logged, not shown. The causes:
 
 While its device is silent the status says `Reviving the device`, or `Not working` when the
 revive failed. Audio devices shows the counts of each device. The Counters setting holds
-the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`; promote it to
-config to show it on the card, or to an outlet to read it in the graph.
+the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0 callback=C`, the
+last saying which callbacks play: C ones, which keep playing what the Device Buffer holds while
+Haywire is busy, or Python ones, where the C library is missing or the Audio setting *Python
+callbacks* asks for them; promote it to config to show it on the card, or to an outlet to read
+it in the graph.
 
 The Device Buffer is the device's, set where the device is added in Audio devices (300 ms for
 System default and a device not added). The device takes a whole period at once, so the queue
@@ -82,7 +85,7 @@ Outputs:
 - **Device** (output) · default `'System default'` — Output device to play on: System default, or a device added in Audio devices, with its channels and sample rate. The graph saves the device's name, so it finds the device on another machine once it is added there. On Linux the list is always current. On macOS and Windows the refresh button reads the devices again, for one plugged in since the studio started; it works only while no audio node of the studio is running.
 - **Prefill** (output) · default `8` — Blocks queued before playback starts and kept queued. More blocks ride out longer stalls of the flow, with more delay. With the device's buffer (its Device Buffer in Audio devices) they must hold one device period and about 20 ms more; the node says when they don't.
 - **Status** (output) · default `'Idle'` — What the node does now, with one state word first: Listening or Playing, Dropouts, Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card by default; promote it to an outlet to read it in the graph.
-- **Counters** (output) · default `''` — What went wrong in playback since it started, as name=count pairs: stalls=0 late=0 dropped_frames=0 dropped_blocks=0. stalls: restarts after the graph delivered late; late: the times the device ran dry; dropped_frames: frames dropped because the queue was full or a burst ran it far ahead; dropped_blocks: blocks dropped while the device was not there. Promote it to config to show it on the card, or to an outlet to read it in the graph.
+- **Counters** (output) · default `''` — What went wrong in playback since it started, as name=count pairs: stalls=0 late=0 dropped_frames=0 dropped_blocks=0 callback=C. stalls: restarts after the graph delivered late; late: the times the device ran dry; dropped_frames: frames dropped because the queue was full or a burst ran it far ahead; dropped_blocks: blocks dropped while the device was not there; callback: C or Python, which callbacks play (Audio settings, Python callbacks). Promote it to config to show it on the card, or to an outlet to read it in the graph.
 
 ## Reference
 

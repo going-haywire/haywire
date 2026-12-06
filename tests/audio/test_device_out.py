@@ -32,6 +32,7 @@ class FakeStream:
         self.queued = 0  # frames the device holds; a test sets it to model a filled device buffer
         self.fail: Exception | None = None
         self.failure: str | None = None
+        self.delivered: int | None = None  # no C callback feeds it
 
     def start(self) -> None:
         self.state = "started"
@@ -625,7 +626,7 @@ def test_the_output_opens_with_the_latency_asked(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr("haybale_audio.io.portaudio_system._index", lambda device, kind: 0)
     monkeypatch.setattr("haybale_audio.io.portaudio_system._extra_settings", lambda sd, index, kind: None)
-    stream = PortAudioOutputBackend().open("Speakers", 48000, 2, latency=0.1)
+    stream = PortAudioOutputBackend(python_callbacks=True).open("Speakers", 48000, 2, latency=0.1)
     assert opened == [pytest.approx(0.025)]
     assert stream.buffer_frames == 1214, "what the device holds is what PortAudio reports, ring and all"
 
@@ -676,10 +677,10 @@ def test_node_counters_setting_follows_its_counts_and_can_be_promoted(
     write = MagicMock()
     write.control_pin = "write"
     node.worker(write, audio=_block(0.5))
-    assert node.output.counters == "stalls=0 late=0 dropped_frames=0 dropped_blocks=0"
+    assert node.output.counters == "stalls=0 late=0 dropped_frames=0 dropped_blocks=0 callback=Python"
     assert node.ports[field.storage_key].get_value() == node.output.counters, "the outlet shares it"
     node.hb_output.line.late_writes += 1
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.output.counters == "stalls=0 late=1 dropped_frames=0 dropped_blocks=0"
+    assert node.output.counters == "stalls=0 late=1 dropped_frames=0 dropped_blocks=0 callback=Python"
     node.hb_close()

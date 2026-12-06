@@ -1,4 +1,4 @@
-"""The C input callback (``rt_streams``): its loader, its stream and its Line, against a fake PortAudio.
+"""The C callbacks (``rt_streams``): loader, input and output streams, their Lines, on a fake PortAudio.
 
 The fake PortAudio opens nothing: the test calls haywire-audiocore's real callback where PortAudio's
 thread would, with the buffers and times PortAudio would hand it. Where the package is missing (a
@@ -16,8 +16,15 @@ import numpy as np
 import pytest
 
 from haybale_audio.io import rt_streams
-from haybale_audio.io.lines import LINE_BLOCK, InputLine
-from haybale_audio.io.rt_streams import RING_SECONDS, RtInput, RtLibrary, rt_library
+from haybale_audio.io.lines import LINE_BLOCK, InputLine, OutputLine
+from haybale_audio.io.rt_streams import (
+    OUTPUT_BLOCK,
+    RING_SECONDS,
+    RtInput,
+    RtLibrary,
+    RtOutput,
+    rt_library,
+)
 from tests.wait import wait_until
 
 pytestmark = pytest.mark.unit
@@ -127,7 +134,7 @@ def test_without_the_package_the_python_callbacks_run(monkeypatch, caplog):
         assert rt_library() is None
     said = [r.getMessage() for r in caplog.records if r.name == rt_streams.__name__]
     assert len(said) == 1, "said once"
-    assert said[0].startswith("Audio input runs Python callbacks")
+    assert said[0].startswith("Audio runs Python callbacks")
 
 
 def test_a_library_that_does_not_load_falls_back(monkeypatch):
@@ -296,3 +303,201 @@ def test_a_line_on_the_c_callback_says_so_and_stays_alive_through_a_hold(rt):
         assert line._audio_at == later, "and not once it stops"
     finally:
         line.close()
+
+
+# --- the output stream ----------------------------------------------------------------
+
+
+class Speaker:
+    """Calls an output stream's C callback as PortAudio's thread does, one period at a time."""
+
+    def __init__(self, rt: RtLibrary, stream: FakePortAudioStream, channels: int) -> None:
+        self._rt = rt
+        self._user_data = stream.kwargs["userdata"]
+        self._callback = stream.kwargs["callback"]
+        self._channels = channels
+        self._times = rt.ffi.new("rt_pa_time_info *")
+
+    def period(self, frames: int = OUTPUT_BLOCK, underflow: bool = False) -> np.ndarray:
+        """Take ``frames`` from the stream; return what the device plays."""
+        out = np.full((frames, self._channels), np.nan, dtype=np.float32)
+        flags = 0x4 if underflow else 0  # paOutputUnderflow
+        self._callback(
+            self._rt.ffi.NULL, self._rt.ffi.from_buffer(out), frames, self._times, flags, self._user_data
+        )
+        return out
+
+
+def _open_output(
+    rt: RtLibrary, latency: float | None = 0.02, channels: int = 2
+) -> tuple[RtOutput, Speaker, FakePortAudioStream]:
+    sd = FakeSounddevice(rt)
+    stream = RtOutput(rt, sd, 0, RATE, channels, latency)
+    return stream, Speaker(rt, sd.opened[0], channels), sd.opened[0]
+
+
+def test_the_backend_opens_the_c_output_unless_asked_for_python(rt, monkeypatch):
+    from haybale_audio.io import portaudio_system
+    from haybale_audio.io.portaudio_system import PortAudioOutputBackend
+
+    sd = FakeSounddevice(rt)
+    sd.PortAudioError = RuntimeError  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setattr(portaudio_system, "_index", lambda device, kind: 0)
+    monkeypatch.setattr(portaudio_system, "_extra_settings", lambda sd, index, kind: None)
+    stream = PortAudioOutputBackend().open(None, RATE, 2, 0.02)
+    assert isinstance(stream, RtOutput)
+    assert stream.delivered == 0
+    opened = sd.opened[0].kwargs
+    assert (opened["kind"], opened["latency"], opened["blocksize"]) == ("output", "low", OUTPUT_BLOCK)
+    stream.close()
+    assert sd.opened[0].closed
+
+    def blocking(**kwargs: Any) -> FakePortAudioStream:
+        stream = FakePortAudioStream(**kwargs)
+        sd.opened.append(stream)
+        return stream
+
+    monkeypatch.setattr(sd, "OutputStream", blocking, raising=False)
+    other = PortAudioOutputBackend(python_callbacks=True).open(None, RATE, 2, 0.02)
+    assert not isinstance(other, RtOutput)
+    assert other.delivered is None
+    assert sd.opened[-1].kwargs["latency"] == portaudio_system.asked_latency(0.02, sys.platform), (
+        "the Python path asks as before (#342)"
+    )
+
+
+def test_the_ring_holds_the_device_buffer(rt):
+    stream, _, device = _open_output(rt, latency=0.02)
+    assert stream.write_available == 960, "20 ms at 48 kHz"
+    assert stream.buffer_frames == 960 + round(device.latency * RATE), "and the device's own buffer"
+    stream.close()
+    short, _, device = _open_output(rt, latency=0.001)
+    assert short.write_available == 2 * OUTPUT_BLOCK, "at least two periods"
+    short.close()
+    default, _, device = _open_output(rt, latency=None)
+    assert device.kwargs["latency"] == "high", "the device's default buffer"
+    assert default.write_available == 2 * OUTPUT_BLOCK
+    default.close()
+
+
+def test_the_device_plays_what_was_written_then_zeros_and_says_it_ran_dry(rt):
+    stream, speaker, _ = _open_output(rt)
+    stream.start()
+    assert not stream.write(np.full((OUTPUT_BLOCK, 2), 0.5, dtype=np.float32))
+    assert stream.write_available == 960 - OUTPUT_BLOCK
+    played = speaker.period()
+    assert np.all(played == 0.5)
+    assert stream.write_available == 960, "the room grows by the period the device took"
+    assert stream.delivered == OUTPUT_BLOCK
+    played = speaker.period()
+    assert np.all(played == 0.0), "zeros, never what played before"
+    assert stream.write(np.zeros((OUTPUT_BLOCK, 2), dtype=np.float32)), "ran dry after something played"
+    assert not stream.write(np.zeros((OUTPUT_BLOCK, 2), dtype=np.float32)), "said once"
+    stream.close()
+
+
+def test_silence_before_anything_played_is_not_running_dry(rt):
+    stream, speaker, _ = _open_output(rt)
+    stream.start()
+    speaker.period()
+    assert not stream.write(np.zeros((OUTPUT_BLOCK, 2), dtype=np.float32))
+    stream.close()
+
+
+def test_a_full_ring_takes_no_more(rt):
+    stream, speaker, _ = _open_output(rt)
+    stream.start()
+    stream.write(np.full((2000, 2), 0.25, dtype=np.float32))
+    assert stream.write_available == 0
+    for _ in range(3):
+        assert np.all(speaker.period() == 0.25)
+    assert stream.write_available == 3 * OUTPUT_BLOCK
+    stream.close()
+
+
+def test_an_output_start_after_a_pause_forgets_what_the_ring_held(rt):
+    stream, speaker, _ = _open_output(rt)
+    stream.start()
+    stream.write(np.full((OUTPUT_BLOCK, 2), 0.5, dtype=np.float32))
+    stream.stop()
+    stream.start()
+    assert stream.write_available == 960
+    assert np.all(speaker.period() == 0.0)
+    assert not stream.write(np.zeros((OUTPUT_BLOCK, 2), dtype=np.float32)), "nothing played yet"
+    stream.close()
+
+
+def test_device_underflows_and_the_callbacks_cost_are_counted(rt):
+    stream, speaker, _ = _open_output(rt)
+    stream.start()
+    speaker.period(underflow=True)
+    counts = stream.counts()
+    assert (counts.overflows, counts.callbacks, counts.period_frames) == (1, 1, OUTPUT_BLOCK)
+    stream.close()
+
+
+class _OutputBackend:
+    def __init__(self, rt: RtLibrary) -> None:
+        self.sd = FakeSounddevice(rt)
+        self._rt = rt
+
+    def device_info(self, device: Any) -> tuple[int, int]:
+        return RATE, 2
+
+    def open(self, device: Any, rate: int, channels: int, latency: float | None = None) -> RtOutput:
+        return RtOutput(self._rt, self.sd, 0, rate, channels, latency)
+
+
+class _Tone:
+    """An output Line's user playing 0.25 on every channel."""
+
+    playing = True
+
+    def pull(self, frames: int) -> np.ndarray:
+        return np.full((2, frames), 0.25, dtype=np.float32)
+
+    def late(self, frames: int) -> bool:
+        return False
+
+
+def test_an_output_line_on_the_c_callback_says_so_and_plays_its_users(rt):
+    backend = _OutputBackend(rt)
+    line = OutputLine(("output", None), backend, lambda: 0.0, latency=0.02)
+    line.open()
+    tone = _Tone()
+    line.add_user(tone)
+    try:
+        assert line.c_callback
+        speaker = Speaker(rt, backend.sd.opened[0], 2)
+        assert wait_until(lambda: line._stream is not None and line._stream.write_available < 256)
+        assert wait_until(lambda: np.all(speaker.period() == 0.25)), "the Line fed the ring the device plays"
+        assert line.late_writes == 0
+    finally:
+        line.remove_user(tone)
+        line.close()
+
+
+def test_an_output_that_does_not_open_is_refused_and_frees_its_ring(rt, monkeypatch):
+    from haybale_audio.io import portaudio_system
+    from haybale_audio.io.portaudio_system import PortAudioOutputBackend
+    from haywire.api import Refusal
+
+    class PortAudioError(Exception):
+        pass
+
+    sd = FakeSounddevice(rt)
+    sd.PortAudioError = PortAudioError  # type: ignore[attr-defined]
+
+    def refuse(**kwargs: Any) -> FakePortAudioStream:
+        raise PortAudioError("Invalid number of channels", -9998)
+
+    monkeypatch.setattr(sd, "_StreamBase", refuse)
+    freed: list[Any] = []
+    monkeypatch.setattr(RtOutput, "_free", lambda self: freed.append(self))
+    monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setattr(portaudio_system, "_index", lambda device, kind: 0)
+    monkeypatch.setattr(portaudio_system, "_extra_settings", lambda sd, index, kind: None)
+    with pytest.raises(Refusal, match="does not have this many channels"):
+        PortAudioOutputBackend().open("Speakers", RATE, 64, 0.02)
+    assert len(freed) == 1, "the ring goes with the stream"
