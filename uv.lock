@@ -1048,8 +1048,10 @@ name = "haybale-audio"
 version = "0.6.10"
 source = { editable = "barn/haybale-audio" }
 dependencies = [
+    { name = "cffi" },
     { name = "fastapi" },
     { name = "haybale-core" },
+    { name = "haywire-audiocore", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or sys_platform == 'darwin'" },
     { name = "haywire-core" },
     { name = "jack-client", marker = "sys_platform == 'linux'" },
     { name = "nicegui" },
@@ -1061,8 +1063,10 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cffi", specifier = ">=1.17" },
     { name = "fastapi", specifier = ">=0.109.1" },
     { name = "haybale-core", editable = "barn/haybale-core" },
+    { name = "haywire-audiocore", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') or sys_platform == 'darwin'", specifier = ">=0.0.1" },
     { name = "haywire-core", editable = "packages/haywire-core" },
     { name = "jack-client", marker = "sys_platform == 'linux'", specifier = ">=0.5" },
     { name = "nicegui", specifier = ">=3.18.0" },
@@ -1274,6 +1278,18 @@ requires-dist = [
     { name = "haybale-graph-editor", editable = "barn/haybale-graph-editor" },
     { name = "haywire-core", editable = "packages/haywire-core" },
     { name = "nicegui", specifier = ">=3.18.0" },
+]
+
+[[package]]
+name = "haywire-audiocore"
+version = "0.0.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f6/30/fd7a865d5fa883b3dde7939cf491bcdf0b389ffa73d738d2ae0f3993ec45/haywire_audiocore-0.0.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:01e6fb283c6a6f8b5252f536c667fefab537bc1eff1f4f711a1eabe2f67dc27c", size = 10332, upload-time = "2026-12-06T10:15:56.499Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/3f/73f4036131981ff04430523a3a6352b6a3c20285e140596708935291c6a2/haywire_audiocore-0.0.1-py3-none-macosx_11_0_x86_64.whl", hash = "sha256:7510cb116c5106a31ff78237a762596ac9ce6fa1b755c48860bad00a9ac0fd30", size = 10578, upload-time = "2026-12-06T10:15:57.376Z" },
+    { url = "https://files.pythonhosted.org/packages/29/a1/60e66d294b6d11cf3354c89a7e959ef33a6830197ed22d7d5a353c1f73b7/haywire_audiocore-0.0.1-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:4af5e910036a5f6bae8392bc450005a15b8be20b5514218cc5463c80e520b54c", size = 13421, upload-time = "2026-12-06T10:15:58.244Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/1f/6d6c6b1b1daf81b1c9d9ae66995e5d55a3c2ee753a67d1acfbc4f6ca41e3/haywire_audiocore-0.0.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c503f1f713b6c03cd7ece490ddf712ec76b96ca9b0e9292ece86dc466e0e957a", size = 11824, upload-time = "2026-12-06T10:15:59.271Z" },
+    { url = "https://files.pythonhosted.org/packages/4d/6c/6c790bdbc55923ea8117e32ac62139b62901f8ef84ddf79a354748cbbaf1/haywire_audiocore-0.0.1-py3-none-win_amd64.whl", hash = "sha256:5550e28541408e9c7673e4772f971521e1a2393c106ac71b4af0af3186e71035", size = 62057, upload-time = "2026-12-06T10:16:00.183Z" },
 ]
 
 [[package]]

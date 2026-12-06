@@ -10,7 +10,8 @@ reblocks for itself, on its own thread.
 
 - ``OutputLine``: a thread of its own feeds the device with the sum of every user's audio
   (``OutputUser.pull``), so two Device Outs on one device play together.
-- ``InputLine``: the device's callback copies each block once and hands that copy to every user
+- ``InputLine``: the device's callback, or the stream's reader thread where the callback is C's
+  (``rt_streams``), copies each block once and hands that copy to every user
   (``InputUser.put``); a thread of its own watches the stream. When an output Line opens on the
   same device, the input Line opens its own stream again if it stops (Core Audio stops a running
   input whose device buffer the output changes, #343).
@@ -521,6 +522,10 @@ class InputLine(Line):
         """Until when (monotonic) the stream is opened again if it stops: an output just opened."""
         self._gap_from: float | None = None
         """When the stream opened again in place last delivered; its next block counts the gap."""
+        self._delivered: int | None = None
+        """The stream's ``delivered`` at the watch's last look, where the callback is C's."""
+        self.c_callback = False
+        """Whether the stream's callback is C's (``rt_streams``) rather than Python's."""
 
     @property
     def latency(self) -> float:
@@ -534,6 +539,7 @@ class InputLine(Line):
         self.meter = PeakMeter(self.channels)
         stream = self._backend.open(self.device, rate, self.channels, LINE_BLOCK, self._on_audio)
         self._stream = stream
+        self.c_callback = stream.delivered is not None
         self._audio_at = time.monotonic()
         stream.start()
         self._start_thread(self._watch, "audio-in-line")
@@ -582,6 +588,7 @@ class InputLine(Line):
             if self.paused:
                 continue  # paused, the device delivers nothing on purpose
             now = time.monotonic()
+            self._note_delivered(stream, now)
             quiet = now - self._audio_at
             if now < self._watch_stop_until and quiet > STOPPED_SECONDS:
                 self._watch_stop_until = 0.0
@@ -592,6 +599,19 @@ class InputLine(Line):
                 self._set_silent(True)
             elif self._blocks:
                 self._ran()
+
+    def _note_delivered(self, stream: InputStream | None, now: float) -> None:
+        """Count the device as delivering while its C callback's count grows.
+
+        The count grows while the rest of the program holds the interpreter, when no block reaches
+        Python: a long hold is not a silent device.
+        """
+        delivered = stream.delivered if stream is not None else None
+        if delivered is None:
+            return
+        if self._delivered is not None and delivered > self._delivered:
+            self._audio_at = now
+        self._delivered = delivered
 
     def _open_again(self) -> bool:
         """Open the stream again in place, for the same users; ``False`` when it failed and closed."""
@@ -616,6 +636,7 @@ class InputLine(Line):
                     self.device, self.sample_rate, self.channels, LINE_BLOCK, self._on_audio
                 )
                 self._stream = stream
+                self.c_callback = stream.delivered is not None
                 stream.start()
         except Exception as exc:
             # Boundary: the sound system. The Line closes, and its users wait for the device.

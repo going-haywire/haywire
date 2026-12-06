@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from haybale_audio.io.lines import InputLine
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.monitor import side_numbers
 from haybale_audio.states.devices_state import KINDS, AudioDevicesState
@@ -68,6 +69,8 @@ def device_rows(state: AudioDevicesState, detail: bool) -> list[dict[str, Any]]:
                 }
                 if kind == "input":
                     row["numbers"]["missed_ms"] = round(numbers.missed_ms)
+                    c_callback = isinstance(line, InputLine) and line.c_callback
+                    row["numbers"]["callback"] = "C" if c_callback else "Python"
             rows.append(row)
     return rows
 
@@ -76,10 +79,12 @@ def device_rows(state: AudioDevicesState, detail: bool) -> list[dict[str, Any]]:
     label="Audio status",
     description="The Device In and Device Out nodes' counters, and each audio device's health.",
     instructions="Reports live audio: each running Device In and Device Out node (node_id, device, its "
-    "status line, and its counters since it started: Device In lost, overflow, missed_ms, latency_ms; "
+    "status line, and its counters since it started: Device In lost, overflow, missed_ms, latency_ms, "
+    "callback (C or Python); "
     "Device Out stalls, late, dropped_frames, dropped_blocks, queue_ms, period_frames, latency_ms, "
     "queue_short), and each device side that is open or does not work (state, reason, and while open "
-    "its sample rate, channels, period, latency, dropouts and missed input). Counters only grow while "
+    "its sample rate, channels, period, latency, dropouts, missed input and, for an input, its "
+    "callback). Counters only grow while "
     "a node runs: call it before and after a run to compare. detail=true adds the nodes not running "
     "and every device side. Read-only.",
     registry_id="status",
@@ -91,7 +96,8 @@ class AudioStatusTool(Farmhand):
 
     For each running Device In and Device Out: its device, its status line and its counters since
     it started. Device In counts `lost` (blocks dropped because the graph ran behind), `overflow`
-    and `missed_ms` (input the device lost or skipped while Haywire was busy). Device Out counts
+    and `missed_ms` (input the device lost or skipped while Haywire was busy), and names its
+    `callback`: `C` (haywire-audiocore) or `Python`. Device Out counts
     `stalls` (the graph delivered late), `late` (the device ran dry), `dropped_frames` and
     `dropped_blocks`.
 

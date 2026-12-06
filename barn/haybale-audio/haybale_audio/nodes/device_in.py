@@ -154,10 +154,11 @@ class DeviceInSettings(NodeSettings):
         category="Input",
         description=(
             "What the recording lost since it started, as name=count pairs: lost=0 overflow=0 "
-            "missed_ms=0. lost: blocks dropped because the graph ran behind; overflow: the times the "
-            "device lost input while Haywire was busy; missed_ms: the input it skipped by its own "
-            "clock. Promote it to config to show it on the card, or to an outlet to read it in the "
-            "graph."
+            "missed_ms=0 callback=C. lost: blocks dropped because the graph ran behind; overflow: the "
+            "times the device lost input while Haywire was busy; missed_ms: the input it skipped by "
+            "its own clock, or that Haywire held up longer than the C callback's 2 s; callback: C "
+            "or Python, which callbacks record (Audio settings, Python callbacks). Promote it to "
+            "config to show it on the card, or to an outlet to read it in the graph."
         ),
         widget=LabelWidget.config(),
         promotable=Promotable.OUTLET | Promotable.CONFIG,
@@ -216,8 +217,10 @@ class DeviceInNode(BaseNode):
 
     While its device is silent the status says `Reviving the device`, or `Not working` when the
     revive failed. Audio devices shows the counts of each device. The Counters setting holds
-    the node's own counts as `lost=0 overflow=0 missed_ms=0`; promote it to config to show it on
-    the card, or to an outlet to read it in the graph.
+    the node's own counts as `lost=0 overflow=0 missed_ms=0 callback=C`, the last saying which
+    callbacks record: C ones, which keep recording while Haywire is busy, or Python ones, where
+    the C library is missing or the Audio setting *Python callbacks* asks for them. Promote it
+    to config to show it on the card, or to an outlet to read it in the graph.
 
     Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
     absorbs the difference.
@@ -412,19 +415,30 @@ def counters(device: DeviceInput) -> dict[str, Any]:
         "channels": device.channels,
         "sample_rate": device.sample_rate,
         "block_size": device.block_size,
+        "callback": callback_text(device),
         "waiting": device.waiting,
     }
 
 
 def counter_line(device: DeviceInput) -> str:
-    """Return the Counters text of a recording ``device``: ``lost=0 overflow=0 missed_ms=0``."""
-    return counter_text(
-        {
-            "lost": device.lost,
-            "overflow": device.overflows,
-            "missed_ms": round(device.missed_seconds * 1000),
-        }
-    )
+    """Return the Counters text of a recording ``device``: ``lost=0 overflow=0 missed_ms=0 callback=C``."""
+    counts: dict[str, int | str] = {
+        "lost": device.lost,
+        "overflow": device.overflows,
+        "missed_ms": round(device.missed_seconds * 1000),
+    }
+    path = callback_text(device)
+    if path is not None:
+        counts["callback"] = path
+    return counter_text(counts)
+
+
+def callback_text(device: DeviceInput) -> str | None:
+    """Say which callbacks record ``device``: ``C`` or ``Python``; ``None`` while it does not."""
+    c_callback = device.c_callback
+    if c_callback is None:
+        return None
+    return "C" if c_callback else "Python"
 
 
 def _recorded(device: DeviceInput) -> str:

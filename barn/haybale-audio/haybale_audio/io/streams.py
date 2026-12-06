@@ -13,9 +13,10 @@ import numpy as np
 
 from haybale_audio.io.devices import DeviceEntry, Kind
 
-#: Called on the device's thread with each block: (frames, channels) float32, whether the device
-#: reported lost input, and the frames it never delivered just before this block, counted by the
-#: sound system from its own clock (0 when it cannot tell).
+#: Called with each block, on the device's thread or, where the callback is C's, on the stream's
+#: reader thread: (frames, channels) float32, whether the device reported lost input, and the
+#: frames lost just before this block, counted by the sound system from its own clock and by the
+#: C callback's ring (0 when it cannot tell).
 InputCallback = Callable[[np.ndarray, bool, int], None]
 
 
@@ -64,6 +65,14 @@ class InputStream(Protocol):
     @property
     def latency(self) -> float:
         """Seconds from the device's input to the callback, as the device reports them."""
+        ...
+
+    @property
+    def delivered(self) -> int | None:
+        """Frames the device delivered since the stream opened, counted by a C callback.
+
+        ``None`` where the callback is Python's: a block reaching Python is the only sign of input.
+        """
         ...
 
     @property
@@ -136,4 +145,6 @@ class SoundSystem(Protocol):
 
     def output_backend(self) -> OutputBackend: ...
 
-    def input_backend(self) -> InputBackend: ...
+    def input_backend(self, *, python_callbacks: bool = False) -> InputBackend:
+        """Return the input backend; ``python_callbacks`` keeps the Python callbacks where C's would run."""
+        ...

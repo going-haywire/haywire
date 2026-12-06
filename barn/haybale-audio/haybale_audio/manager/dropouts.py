@@ -166,7 +166,7 @@ def rate_text(sample_rate: int) -> str:
     return f"{sample_rate / 1000:g} kHz"
 
 
-def counter_text(counts: Mapping[str, int]) -> str:
+def counter_text(counts: Mapping[str, int | str]) -> str:
     """Return ``counts`` as a node's Counters setting holds them: ``lost=0 overflow=1 missed_ms=12``.
 
     Names and counts hold no spaces, so splitting at spaces and then at ``=`` reads it back.
