@@ -381,6 +381,22 @@
          <lastmod>2026-12-06</lastmod>
     </url>
     <url>
+         <loc>https://going-haywire.github.io/haywire/docs/adr/0099-one-sound-system-per-operating-system/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/adr/0100-audio-devices-are-named-per-machine/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/adr/0101-one-line-per-device-and-direction/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
          <loc>https://going-haywire.github.io/haywire/docs/agents/start/</loc>
          <lastmod>2026-12-06</lastmod>
     </url>
@@ -690,6 +706,10 @@
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/haybale/metadata-flow/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/haybale/audio/audio-arch/</loc>
          <lastmod>2026-12-06</lastmod>
     </url>
     <url>
