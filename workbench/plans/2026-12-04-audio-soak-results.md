@@ -16,7 +16,7 @@ Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github
 - **The studio and wider streams hold too.** In the studio, with the graph shown in 4 browser tabs or with the Audio Devices meters streaming, 601 of 604 clicks came back and every counter read 0 (studio CPU 18–21 %). 64 channels, 4 Device Ins on one device, 3 across two devices, and the microphone in with BlackHole out all ran clean.
 - **Python 3.13 behaves like 3.12** on every sweep: the same block-size edges, the same 6 ms slow-node limit, and the same silent input loss under GIL load (65 % with 8 busy threads, 29 % with 10 M-object collections).
 - **Linux, JACK on PipeWire, loses input the same way** (2026-12-05): 9.1 % at 100 ms holds, 40.6 % with 10 M-object collections, 50.1 % with 8 busy threads, counters at 0; its output does not drop out under holds, and an hour at rest is clean at 100 ms end to end. See *Linux: JACK on PipeWire*.
-- **The C input callback (#323 slice 2) loses no input below its 2 s ring** (2026-12-06): 0.0 % at every hold, collection and busy-thread load where Python's lost up to 36 %, the torch import's 3.1 s beyond the ring counted to the frame. But Device Out then holds the late input: its queue sits at ~1 s after the first long hold. See *macOS: the C input callback*.
+- **The C input callback (#323 slice 2) loses no input below its 2 s ring** (2026-12-06): 0.0 % at every hold, collection and busy-thread load where Python's lost up to 36 %, the torch import's 3.1 s beyond the ring counted to the frame. Device Out then held the late input (its queue at ~1 s after the first long hold); it now drops a burst beyond its prefill, counted, and stays at ≤ 91 ms. See *macOS: the C input callback*.
 - **#323: worth it, for input integrity rather than for latency.** See *Recommendation on #323*.
 
 ## Machine and method
@@ -261,6 +261,26 @@ reaches the output. So a live passthrough (Device In → Device Out) plays about
 first long GIL hold, on the C path only. The output Line is still Python's (blocking writes), so its
 `late` under holds is the same on both paths (31–61/min); 8 busy threads give 1 399 (C) and 1 866
 (Python) a minute. The output rows of the measurement plan are slice 3's.
+
+**Fixed: Device Out drops a burst beyond its prefill** (owner's decision 1a on #375). A burst that
+runs Device Out's queue more than its prefill (at least 50 ms) above it drops the oldest audio down
+to the prefill, counted in `dropped_frames`. The C sweep again with it (`results/gil-3.12-c-trim.md`):
+
+| step | Device Out queue, p50 / max (ms) | dropped (frames) | stalls | late |
+|---|---|---|---|---|
+| base | 48 / 60 | 0 | 0 | 0 |
+| hog 20 ms | 43 / 83 | 7 431 | 0 | 37 |
+| hog 100 ms | 53 / 90 | 200 209 | 0 | 48 |
+| hog 500 ms | 45 / 89 | — | 0 | 26 |
+| gc 10 M | — | — | 1 | 38 |
+| 8 busy threads | 44 / 91 | 595 956 | 17 | 1 848 |
+| imports | 53 / 78 | 28 235 | 0 | 47 |
+| hog 50 ms, block 64 | 11 / 48 | 58 668 | 6 | 49 |
+
+The queue stays at or below 91 ms in every run, where it sat at ~1 s; input loss is unchanged (0 %).
+(— : the probe's window did not hold the count.) The two runs with stalls are those where the
+output itself starves (8 busy threads; a 5 ms prefill at block 64): the 1 s backlog hid them before,
+now they show. They are the output Line's, slice 3's.
 
 ## Bugs found
 
