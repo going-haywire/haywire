@@ -67,6 +67,7 @@ jobs:
           uv run haywire docs --all
           if [ -n "$(git status --porcelain)" ]; then
             git status --porcelain
+            git --no-pager diff
             echo "::error::Library docs are stale: run 'uv run haywire docs --all' and commit what changed."
             exit 1
           fi
