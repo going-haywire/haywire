@@ -5898,20 +5898,35 @@ parts fit, and what must stay true.</p>
     participant OutL as Output Line
     participant Dev2 as Device (output)
     Dev-&gt;&gt;InL: callback: copy once, queue per user
-    InL-&gt;&gt;DIn: user queue (about 0.5 s)
+    InL-&gt;&gt;DIn: user queue (2 s, the C callback's ring)
     DIn-&gt;&gt;G: channels, rate, reblock; deliver
     G-&gt;&gt;DOut: blocks
     DOut-&gt;&gt;OutL: pull buffer (drift, prefill)
     OutL-&gt;&gt;Dev2: feeder thread writes the sum of every user</code></pre>
+<p>Where haywire-audiocore's library loads (macOS, Windows, Linux without JACK; the Audio setting
+<em>Python callbacks</em> off), the input callback is C's: it copies each period into a 2 s ring and
+counts, and a reader thread of the stream hands the Line its blocks every half block. The Line's
+side of the diagram is the same on both paths; only the thread that calls it differs. A GIL held
+for less than the ring loses no input; a longer hold loses what found the ring full, counted as
+<code>missed</code> (<code>haybale_audio/io/rt_streams.py</code>, #323).</p>
 <p>Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
 device pulls at its own. Device Out's pull buffer resamples by a few hundred parts per million to
-hold its depth; nothing else corrects drift.</p>
+hold its depth; nothing else corrects drift. A burst that runs the buffer more than its prefill
+(at least 50 ms) ahead, as when the input catches up after a hold, drops the oldest audio down to
+the prefill and counts it in <code>dropped_frames</code>: the live output skips once, while Device In keeps
+every frame, rather than playing up to a second late from then on.</p>
 <h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A callback only copies and queues.</strong> It never calls into the graph, takes no graph lock and
-  builds no graph values (<a href="../../../adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived/">ADR 0102</a>).</li>
+  builds no graph values (<a href="../../../adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived/">ADR 0102</a>).
+  A C callback takes no GIL either: it only copies into its ring and counts.</li>
+<li><strong>Every path is chosen when a Line opens and can be forced back.</strong> The C callback runs where its
+  library loads; the Python callbacks stay for every other platform and for the Audio setting
+  <em>Python callbacks</em> (Barns tab, Audio panel), and Device In's Counters name the path (<code>callback=C</code>).</li>
 <li><strong>No loss is silent.</strong> Each place audio can be lost has a counter on the node's status:
   Device In's <code>lost</code>, <code>overflow</code> and <code>missed</code>; Device Out's <code>stalls</code>, <code>late</code> and <code>dropped</code>.</li>
+<li><strong>Live output never runs late for long</strong>: a burst beyond Device Out's prefill is dropped and
+  counted, not queued; a recording keeps it, only the playback skips.</li>
 <li><strong>One Line per device and direction</strong>, opened on the whole device at its own rate; each user
   converts for itself, on its own thread.</li>
 <li><strong>The grace period pauses, never closes</strong>: a paused Line runs no callback, so no stream needs
@@ -5981,7 +5996,8 @@ machine.</p>
 <h2 id="pending">Pending<a class="headerlink" href="#pending" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Health states as the user meets them: #349.</li>
-<li>Callbacks in C, so a held GIL loses no input: #323.</li>
+<li>Callbacks in C, so a held GIL loses no input: #323. PortAudio input is in C (slice 2);
+  PortAudio output, JACK and the PipeWire configuration follow.</li>
 </ul>
 <h2 id="history">History<a class="headerlink" href="#history" title="Permanent link">&para;</a></h2>
 <p>The plans that decided this, kept as they were: <code>workbench/plans/2026-11-24-audio-device-in.md</code>,
