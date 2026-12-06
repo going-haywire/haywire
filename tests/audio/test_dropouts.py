@@ -32,23 +32,50 @@ class _Clock:
         return self.now
 
 
-def test_a_cause_shows_for_the_hold_time_after_its_last_dropout() -> None:
+def test_a_cause_shows_once_it_repeats_and_for_the_hold_time_after_its_last_dropout() -> None:
     clock = _Clock()
     watch = DropoutWatch(hold_s=10.0, clock=clock)
     assert watch.look({DEVICE_DRY: 0, GRAPH_LATE: 0}) is None
     clock.now += 1
-    assert watch.look({DEVICE_DRY: 1, GRAPH_LATE: 0}) is DEVICE_DRY
+    assert watch.look({DEVICE_DRY: 1, GRAPH_LATE: 0}) is None, "a single dropout is not shown"
+    clock.now += 5
+    assert watch.look({DEVICE_DRY: 2, GRAPH_LATE: 0}) is DEVICE_DRY, "again within the hold time"
     clock.now += 9.5
-    assert watch.look({DEVICE_DRY: 1, GRAPH_LATE: 0}) is DEVICE_DRY, "held"
+    assert watch.look({DEVICE_DRY: 2, GRAPH_LATE: 0}) is DEVICE_DRY, "held"
     clock.now += 1
-    assert watch.look({DEVICE_DRY: 1, GRAPH_LATE: 0}) is None, "clean for the hold time"
+    assert watch.look({DEVICE_DRY: 2, GRAPH_LATE: 0}) is None, "clean for the hold time"
+
+
+def test_single_dropouts_further_apart_than_the_hold_time_are_never_shown(caplog) -> None:
+    clock = _Clock()
+    watch = DropoutWatch(hold_s=10.0, clock=clock, what=lambda: "Device In 'Mic'")
+    caplog.set_level("WARNING", logger="haybale_audio.manager.dropouts")
+    for count in range(1, 4):
+        clock.now += 30
+        assert watch.look({BUSY: count}) is None
+    assert caplog.text.count("Device In 'Mic': a single dropout (busy), not shown (busy ") == 3
+    assert "dropouts start" not in caplog.text
+
+
+def test_a_shown_cause_is_held_by_each_further_dropout() -> None:
+    clock = _Clock()
+    watch = DropoutWatch(hold_s=10.0, clock=clock)
+    watch.look({DEVICE_DRY: 1})
+    clock.now += 1
+    assert watch.look({DEVICE_DRY: 2}) is DEVICE_DRY
+    clock.now += 9
+    assert watch.look({DEVICE_DRY: 3}) is DEVICE_DRY
+    clock.now += 9
+    assert watch.look({DEVICE_DRY: 3}) is DEVICE_DRY, "held from the third"
 
 
 def test_the_cause_the_user_can_act_on_wins() -> None:
     watch = DropoutWatch(clock=_Clock())
-    assert watch.look({GRAPH_BEHIND: 1, BUSY: 1}) is GRAPH_BEHIND
+    watch.look({GRAPH_BEHIND: 1, BUSY: 1})
+    assert watch.look({GRAPH_BEHIND: 2, BUSY: 2}) is GRAPH_BEHIND
     watch = DropoutWatch(clock=_Clock())
-    assert watch.look({GRAPH_LATE: 1, DEVICE_DRY: 1}) is GRAPH_LATE
+    watch.look({GRAPH_LATE: 1, DEVICE_DRY: 1})
+    assert watch.look({GRAPH_LATE: 2, DEVICE_DRY: 2}) is GRAPH_LATE
 
 
 def test_a_cause_that_holds_now_shows_before_any_dropout() -> None:
@@ -62,14 +89,17 @@ def test_counts_that_restart_are_no_dropout() -> None:
     watch.look({BUSY: 5})
     clock.now += 20
     assert watch.look({BUSY: 0}) is None, "the device was taken again"
-    assert watch.look({BUSY: 1}) is BUSY
+    watch.look({BUSY: 1})
+    assert watch.look({BUSY: 2}) is BUSY
 
 
 def test_reset_forgets_every_dropout() -> None:
     watch = DropoutWatch(clock=_Clock())
     watch.look({BUSY: 1})
+    watch.look({BUSY: 2})
     watch.reset()
-    assert watch.look({BUSY: 1}) is BUSY, "counted again from 0"
+    assert watch.look({BUSY: 1}) is None, "counted again from 0, a single dropout"
+    assert watch.look({BUSY: 2}) is BUSY
     watch.reset()
     assert watch.look({}) is None
 

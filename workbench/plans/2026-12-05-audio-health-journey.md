@@ -2,7 +2,7 @@
 
 Date: 2026-12-05 · Issue: [#349](https://github.com/going-haywire/haywire/issues/349) · Refs: [#342](https://github.com/going-haywire/haywire/issues/342) (real output latency, fixed in #350), [#343](https://github.com/going-haywire/haywire/issues/343) (one device both ways, revive tries again, fixed in #348), [#344](https://github.com/going-haywire/haywire/issues/344) (`missed`, fixed in #347), [#323](https://github.com/going-haywire/haywire/issues/323) (a callback without the GIL) · Evidence: [2026-12-04-audio-soak-results.md](2026-12-04-audio-soak-results.md) · Precedent: [2026-11-28-audio-device-manager.md](2026-11-28-audio-device-manager.md) (device health, badge, fold-out)
 
-| Status | decided (the owner, 2026-12-05): D1 a · D2 b · D3 b · D4 a · D5 c · D6 a · D7 a · D8 a · D9 c, every recommendation. The hint sentences of §4 and the editor texts of D9 are drafts, worded with the owner when built. Slice 1 built in [#360](https://github.com/going-haywire/haywire/pull/360): the dropout hints as drafted, the device-state hints left as today's health reasons until slice 3. Slice 2 built in the same PR: `haybale-audio_status` (Farmhand) and a log line when a burst of dropouts starts and ends. Added on 2026-12-06 (the owner: 1 a · 2 a · 3 a): a *Counters* setting on each node, not promoted by default, promotable to config and outlet, holding the dropout counts as `name=count` pairs (`lost=0 overflow=0 missed_ms=0`; `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`); the status line stays, `haybale-audio_status` stays. |
+| Status | decided (the owner, 2026-12-05): D1 a · D2 b · D3 b · D4 a · D5 c · D6 a · D7 a · D8 a · D9 c, every recommendation. The hint sentences of §4 and the editor texts of D9 are drafts, worded with the owner when built. Slice 1 built in [#360](https://github.com/going-haywire/haywire/pull/360): the dropout hints as drafted, the device-state hints left as today's health reasons until slice 3. Slice 2 built in the same PR: `haybale-audio_status` (Farmhand) and a log line when a burst of dropouts starts and ends. Added on 2026-12-06 (the owner: 1 a · 2 a · 3 a): a *Counters* setting on each node, not promoted by default, promotable to config and outlet, holding the dropout counts as `name=count` pairs (`lost=0 overflow=0 missed_ms=0`; `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`); the status line stays, `haybale-audio_status` stays. Then (1 a · 2 a · a): *Dropouts* only when a cause repeats (D3, amended); no dismiss; a master-vs-branch studio measurement at 40 ms before a macOS issue is filed. |
 |---|---|
 
 Scope: Device In, Device Out, and the Audio Devices editor texts they feed. Counters stay
@@ -300,6 +300,13 @@ wording carries the difference.
 **Decided: b** (the owner, 2026-12-05). Recommend **b**: long enough to be seen at a glance (B), short enough to clear once fixed
 (the user sees the change work). C's history goes to the fold-out and the log (D7); **d** only
 if the owner wants history on the node.
+
+**Amended (the owner, 2026-12-06): a cause shows only once it repeats**, in two reports (0.5 s
+apart) within the 10 s. A single dropout is counted (Counters, Farmhand) and logged as a warning,
+not shown. Measured on macOS at a 100 ms Device Buffer: one 8 ms input gap about every 30 s,
+headless too, which lit the badge for 10 s each time. The warning is not dismissable: it clears
+itself 10 s after the last dropout and on stop, and with this rule it only shows what is worth
+acting on.
 
 **D4. Which latency on the node.**
 - **a)** Each node its own: Device In its input latency, Device Out queue + device (real since #350).

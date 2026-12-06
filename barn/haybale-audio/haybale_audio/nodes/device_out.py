@@ -134,8 +134,9 @@ class DeviceOutNode(BaseNode):
 
     The status shows what plays: `Playing · 2 ch · 48 kHz · 48 ms`, with the device's channels, its
     sample rate and the latency, the queue and the Device Buffer together. Crackling means the
-    device was not fed in time: the status says `Dropouts` for 10 s after the last one, and the
-    badge names the cause and what to change:
+    device was not fed in time. When it happens again within 10 s, the status says `Dropouts`
+    until 10 s pass without one, and the badge names the cause and what to change. A single one
+    is counted (Counters) and logged, not shown. The causes:
 
     - *the graph delivers audio late*: the flow did not deliver blocks fast enough. Raise Prefill.
     - *the device ran dry*: the program was busy longer than the Device Buffer. Raise the Device

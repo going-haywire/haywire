@@ -752,6 +752,11 @@ def test_device_out_shows_its_dropout_hint_on_its_badge_and_logs_the_burst(
     late[0] = 1
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.1))
+    assert node.wrapper.state.warnings == [], "a single one"
+    assert "Device Out 'Headset': a single dropout (late), not shown (late 1)" in caplog.text
+    late[0] = 2
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.1))
     assert [w.message for w in node.wrapper.state.warnings] == [DEVICE_DRY.hint]
     assert "Device Out 'Headset': dropouts start." in caplog.text
 
@@ -759,7 +764,7 @@ def test_device_out_shows_its_dropout_hint_on_its_badge_and_logs_the_burst(
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.1))
     assert node.wrapper.state.warnings == []
-    assert "Device Out 'Headset': dropouts ended (late 1 since it started)" in caplog.text
+    assert "Device Out 'Headset': dropouts ended (late 2 since it started)" in caplog.text
     node.worker(_context("stop"))
 
 

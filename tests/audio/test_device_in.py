@@ -378,10 +378,9 @@ def test_input_lost_or_skipped_while_busy_is_one_cause():
     stream.feed()
     assert watch.look(input_dropouts(device)) is None
     stream.feed(overflowed=True)
-    assert watch.look(input_dropouts(device)) is BUSY
-    watch = DropoutWatch()
+    assert watch.look(input_dropouts(device)) is None, "a single one"
     stream.feed(missed=960)
-    assert watch.look(input_dropouts(device)) is BUSY, "input the device skipped"
+    assert watch.look(input_dropouts(device)) is BUSY, "input the device skipped, the same cause"
     device.close()
 
 

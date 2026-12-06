@@ -1,8 +1,8 @@
 """What a Device In or Device Out shows about its audio: one state, and one hint when it drops out.
 
 - ``Dropout``: a cause of dropouts and the one sentence that names what to change.
-- ``DropoutWatch``: the worst cause seen within the hold time, from the node's counters; it logs
-  each burst of dropouts when it starts and when it ends.
+- ``DropoutWatch``: the worst cause that dropped out again within the hold time, from the node's
+  counters; it logs a single dropout, and each burst of dropouts when it starts and when it ends.
 - ``input_dropouts`` and ``output_dropouts``: a node's counters by cause.
 - ``silent_status``: the status of a node whose device went silent.
 - ``counter_text``: a node's counters as its Counters setting holds them, ``lost=0 overflow=1``.
@@ -23,8 +23,10 @@ from haybale_audio.manager.health import DeviceHealth
 
 logger = logging.getLogger(__name__)
 
-#: Seconds a node shows *Dropouts* after its last dropout.
+#: Seconds a node shows *Dropouts* after its last dropout; a cause shows once it drops out twice within it.
 HOLD_S = 10.0
+#: Looks with a new dropout of one cause, within ``HOLD_S``, before the node shows it.
+REPEATS = 2
 #: The state word of a node that dropped out within ``HOLD_S``.
 DROPOUTS = "Dropouts"
 
@@ -52,12 +54,14 @@ BUSY = Dropout(3, "busy", "Input dropouts: Haywire was busy.")
 
 
 class DropoutWatch:
-    """Which cause a node shows now: the worst one that dropped out within ``hold_s``.
+    """Which cause a node shows now: the worst one that keeps dropping out.
 
     ``look`` takes each cause's count so far; a count above the one of the last look is a new
     dropout. A count below it (the device was taken again, so its counts restarted) is no dropout.
-    A burst of dropouts is logged as a warning (the audio is degraded, still running) when it starts
-    and when the node is clean for ``hold_s`` again, with each cause's count since the node started.
+    A cause shows once it dropped out in ``REPEATS`` looks within ``hold_s``, and until it is clean
+    for ``hold_s``: a single dropout, such as one short input gap a minute, is counted and logged
+    but not shown. Logged as warnings (the audio is degraded, still running): a single dropout, and
+    a burst when it starts and when it ends, with each cause's count since the node started.
 
     Args:
         hold_s: Seconds a cause is shown after its last dropout.
@@ -68,7 +72,8 @@ class DropoutWatch:
 
         watch = DropoutWatch()
         watch.look(output_dropouts(out))  # None while it plays clean
-        watch.look(output_dropouts(out))  # DEVICE_DRY once ``late_writes`` grew, for 10 s
+        watch.look(output_dropouts(out))  # None after one late write: logged, not shown
+        watch.look(output_dropouts(out))  # DEVICE_DRY once it grew again within 10 s
     """
 
     def __init__(
@@ -82,8 +87,10 @@ class DropoutWatch:
         self._what = what
         self._shown: Dropout | None = None
         self._counts: dict[Dropout, int] = {}
-        self._seen: dict[Dropout, float] = {}
-        """When each cause last dropped out."""
+        self._seen: dict[Dropout, list[float]] = {}
+        """When each cause dropped out, the looks within ``hold_s``."""
+        self._held: dict[Dropout, float] = {}
+        """When each cause last held: dropped out again, or held at once (``now``)."""
 
     def look(self, counts: Mapping[Dropout, int], now: Iterable[Dropout] = ()) -> Dropout | None:
         """Return the cause to show, or ``None`` while nothing dropped out within the hold time.
@@ -93,20 +100,30 @@ class DropoutWatch:
             now: Causes that hold at this moment whatever the counts say (a Prefill too small).
         """
         at = self._clock()
+        single: Dropout | None = None
         for cause, count in counts.items():
             if count > self._counts.get(cause, 0):
-                self._seen[cause] = at
+                seen = [when for when in self._seen.get(cause, []) if at - when < self._hold_s]
+                self._seen[cause] = [*seen, at]
+                if len(seen) + 1 >= REPEATS or cause in self._held:
+                    self._held[cause] = at
+                elif single is None or cause.rank < single.rank:
+                    single = cause
             self._counts[cause] = count
         for cause in now:
-            self._seen[cause] = at
-        held = [cause for cause, seen in self._seen.items() if at - seen < self._hold_s]
+            self._held[cause] = at
+        held = [cause for cause, when in self._held.items() if at - when < self._hold_s]
+        for cause in [cause for cause in self._held if cause not in held]:
+            del self._held[cause]
         shown = min(held, key=lambda cause: cause.rank) if held else None
+        totals = ", ".join(f"{cause.name} {count}" for cause, count in self._counts.items())
         if (shown is None) != (self._shown is None):
-            totals = ", ".join(f"{cause.name} {count}" for cause, count in self._counts.items())
             if shown is not None:
                 logger.warning("%s: dropouts start. %s (%s)", self._what(), shown.hint, totals)
             else:
                 logger.warning("%s: dropouts ended (%s since it started)", self._what(), totals)
+        elif shown is None and single is not None:
+            logger.warning("%s: a single dropout (%s), not shown (%s)", self._what(), single.name, totals)
         self._shown = shown
         return shown
 
@@ -123,6 +140,7 @@ class DropoutWatch:
         """Forget every count and dropout: the node stopped."""
         self._counts.clear()
         self._seen.clear()
+        self._held.clear()
         self._shown = None
 
 

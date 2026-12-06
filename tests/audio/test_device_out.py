@@ -632,6 +632,10 @@ def test_node_says_dropouts_until_it_plays_clean_for_the_hold_time(graph_with_li
     late[0] = 1
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
+    assert node.ports["status"].get_value().startswith("Playing · "), "a single one"
+    late[0] = 2
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.5))
     assert node.ports["status"].get_value().startswith("Dropouts · ")
     clock[0] += 10.0
     node.hb_status_at = 0.0
