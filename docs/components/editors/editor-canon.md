@@ -1,7 +1,8 @@
 ---
+serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring editors — BaseEditor subclass, @editor decorator, draw lifecycle, @redraw_on/@react_on handler decorators, @reveal_on class-level reveal claims, Signal vocabulary, Reveal/RevealSignal/Close/BroadcastClose lifecycle commands, OpenBehavior tab modes
+scope: Read when adding an editor (a slot of the studio's workspace) — BaseEditor, @editor, the draw lifecycle, @redraw_on / @react_on handlers, @reveal_on, reveal and close commands, tab modes
 see-also:
   - ../panels/panel-canon.md
   - ../states/state-canon.md

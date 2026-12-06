@@ -15,6 +15,7 @@ from mcp.client.session import ClientSession
 from mcp.shared.memory import create_client_server_memory_streams
 
 from haywire.core.access import AccessTier
+from haywire.core.docs.links import LINK_RE
 from haywire.core.docs.tree import front_matter, served_docs
 from haywire_studio.auth.operations import add_agent
 from haywire_studio.farmhand.bridge import (
@@ -242,6 +243,32 @@ def test_a_developer_page_is_read_from_its_folder_and_never_outside_it(tmp_path)
         read_developer_doc(root, "../pyproject.toml")
 
 
+def test_a_developer_page_links_developer_pages_on_dev_and_other_pages_on_docs(tmp_path):
+    root = developer_docs(_developer_project(tmp_path))
+    assert root is not None
+    (root / "collaboration" / "brief.md").write_text(
+        "---\nserve: developer\n---\n# Brief\n"
+        "[workflow](workflow.md#live-check) [notes](notes.md) [ports](../guides/ports.md) "
+        "[`setting[INT]`](../reference/api/setting.md) [site](https://example.org/a.md)\n",
+        encoding="utf-8",
+    )
+    text = read_developer_doc(root, "collaboration/brief.md")
+    assert "[workflow](farmhand://dev/collaboration/workflow.md#live-check)" in text
+    assert "[notes](farmhand://docs/collaboration/notes.md)" in text
+    assert "[ports](farmhand://docs/guides/ports.md)" in text
+    assert "[`setting[INT]`](farmhand://docs/reference/api/setting.md)" in text
+    assert "[site](https://example.org/a.md)" in text
+
+
+def test_core_s_developer_pages_keep_no_relative_page_link():
+    root = developer_docs(Path(__file__).resolve().parents[2])
+    assert root is not None
+    for entry in served_docs("developer", root):
+        targets = LINK_RE.findall(read_developer_doc(root, entry["path"]))
+        relative = [t for _, t in targets if t.partition("#")[0].endswith(".md") and "://" not in t]
+        assert not relative, f"{entry['path']} keeps relative links: {relative}"
+
+
 def test_the_bridge_serves_developer_pages_without_a_studio(tmp_path):
     bridge = Bridge(_developer_project(tmp_path), poll_s=0.05)
 
@@ -253,6 +280,15 @@ def test_the_bridge_serves_developer_pages_without_a_studio(tmp_path):
     resources, text = _bridge_session(bridge, scenario)
     assert "farmhand://dev/collaboration/workflow.md" in resources
     assert "Rule." in text
+
+
+def test_every_canon_is_served_and_every_served_page_says_when_to_read_it():
+    docs = Path(__file__).resolve().parents[2] / "docs"
+    product = served_docs("product", docs)
+    canons = {p.relative_to(docs).as_posix() for p in docs.glob("**/*-canon.md") if p.parent.name != "adr"}
+    assert canons <= {e["path"] for e in product}
+    for entry in product + served_docs("developer", docs):
+        assert entry["scope"].startswith(("Read when ", "Read before ")), entry["path"]
 
 
 def test_core_declares_its_workflow_page():

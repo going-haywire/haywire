@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: glossary
-scope: Canonical haywire vocabulary; ubiquitous language with disambiguation
+scope: Read when a Haywire term is unclear or something new needs a name — the canonical vocabulary, ambiguous terms told apart
 see-also:
 ---
 

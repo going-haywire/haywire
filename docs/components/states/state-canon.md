@@ -1,7 +1,8 @@
 ---
+serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring AppState / SessionState classes — @state decorator, on_enable / on_disable, ctx.app_data and ctx.data access
+scope: Read when a library keeps runtime data (connections, caches, devices, models) — AppState / SessionState, @state, on_enable / on_disable, ctx.app_data and ctx.data
 see-also:
   - ../../architecture/session-and-state/session-and-state-arch.md
   - ../../guides/signals.md

@@ -2,7 +2,7 @@
 serve: developer
 status: current
 doc_template: reference
-scope: Read as a lead before starting a task — the brief's sections, to copy and fill in as the task's first message
+scope: Read before starting a task as its lead — the brief's sections, to copy and fill in as the task's first message
 see-also:
   - workflow.md
   - lead-and-tasks.md

@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring Farmhand MCP tools — @farmhand decorator, Farmhand base class, FarmhandContext facade, FarmhandError contract, input schema derivation, resource vs tool distinction, agent-facing output conventions (row shape, truncation, next-step hints)
+scope: Read when adding Farmhand tools for agents to a library — @farmhand, the Farmhand base class, FarmhandContext, FarmhandError, input schemas, resources vs tools, agent-facing output
 see-also:
   - ../../architecture/studio/studio-arch.md
   - ../../reference/glossary.md

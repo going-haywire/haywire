@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring node classes — BaseNode, @node decorator, lifecycle hooks, worker function, dynamic reconfiguration
+scope: Read when writing or changing a node — BaseNode, @node, lifecycle hooks, the worker, dynamic reconfiguration
 see-also:
   - ../../guides/ports.md
   - ../datatypes/datatype-canon.md

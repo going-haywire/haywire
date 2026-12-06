@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring BaseTheme subclasses with @theme, registering them in a library, hot-reload behaviour
+scope: Read when adding a theme to a library — BaseTheme subclasses with @theme, registration, hot reload
 see-also:
   - ../skins/skin-canon.md
   - ../../haybale/haybale-canon.md

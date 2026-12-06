@@ -2,7 +2,7 @@
 serve: developer
 status: current
 doc_template: reference
-scope: Read to find where a file of the development tooling lives, which layer it belongs to and who runs it — repo tooling, agent tooling, orchestration, in a project, core, an org library and going-haywire/.github
+scope: Read when looking for where a file of the development tooling lives, which layer it belongs to and who runs it — repo tooling, agent tooling, orchestration, in a project, core, an org library and going-haywire/.github
 see-also:
   - basics.md
   - workflow.md
