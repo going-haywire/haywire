@@ -4600,6 +4600,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4655,6 +4659,76 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture decisions
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
               
             
               
@@ -5124,10 +5198,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_9" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_11" >
         
           
-          <label class="md-nav__link" for="__nav_5_9" id="__nav_5_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="">
             
   
   
@@ -5145,8 +5219,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5333,10 +5407,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_10" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_12" >
         
           
-          <label class="md-nav__link" for="__nav_5_10" id="__nav_5_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_12" id="__nav_5_12_label" tabindex="">
             
   
   
@@ -5354,8 +5428,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_10">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5761,10 +5835,27 @@ does, write <code>;--8&lt;--</code>: the build drops the <code>;</code> and embe
 <code>haybale-example:node:MathOperationNode</code>. Read the library's distribution name from its
 <code>pyproject.toml</code> and an explicit <code>registry_id=</code> from the decorator, not from memory.</p>
 <h3 id="name-code-only-as-a-checked-reference">Name code only as a checked reference<a class="headerlink" href="#name-code-only-as-a-checked-reference" title="Permanent link">&para;</a></h3>
-<p>Prose names a symbol only as a checked reference: an autoref into the generated API
-reference, or a tag embed. The API reference and its autorefs are not built yet (P2);
-until then name as few symbols as you can, in backticks, and P3 turns them into checked
-references or removes them.</p>
+<p>Prose names a symbol only as a checked reference: a link to its page in the generated
+<a href="../api/">API reference</a>, or a tag embed. The link is relative, with the name in
+backticks as its text:</p>
+<div class="language-markdown highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>[<span class="sb">`BaseNode`</span>](../reference/api/BaseNode.md)                 &lt;!-- from a page in guides/ --&gt;
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>[<span class="sb">`BaseNode.value`</span>](../reference/api/BaseNode.md#value)     &lt;!-- a member: its section --&gt;
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>[<span class="sb">`FLOAT`</span>](../reference/api/types.md#float)                 &lt;!-- a builtin datatype --&gt;
+</span></code></pre></div>
+<ul>
+<li>A class or function of <code>haywire.api</code> or <code>haywire.api.workbench</code> has the page
+  <code>reference/api/&lt;Name&gt;.md</code>, and each of its members a section, anchored by the member's
+  name in lower case. A function whose name differs from a class's only in case is
+  <code>&lt;name&gt;-function.md</code> (<code>settings-function.md</code> beside <code>Settings.md</code>).</li>
+<li>A constant is a section of <code>constants.md</code>, a builtin datatype (<code>FLOAT</code>, <code>VEC2F</code>, …) of
+  <code>types.md</code>; the <a href="../api/">API index</a> lists every page.</li>
+<li>The strict build checks the page and the anchor, so a renamed or removed name fails it.</li>
+<li>A name outside the two modules is internal and has no page: name as few as you can, in
+  backticks. P3 of <code>workbench/plans/2026-12-05-docs-quality.md</code> turns the existing ones into
+  references or removes them.</li>
+</ul>
+<p>The pages are generated from the docstrings and never committed (§6): what a name does
+is its docstring's to say, the page's to link.</p>
 <p>A path to source is a backticked path or a GitHub URL, never a markdown link: a link to a
 file outside <code>docs/</code> fails the build.</p>
 <h3 id="links-between-pages">Links between pages<a class="headerlink" href="#links-between-pages" title="Permanent link">&para;</a></h3>
@@ -5772,14 +5863,14 @@ file outside <code>docs/</code> fails the build.</p>
 <code>orchestrators/</code>). An anchor is the heading as MkDocs writes it: lowercase, spaces to
 hyphens, punctuation dropped (<code>### 5.1 Dry run</code> → <code>#51-dry-run</code>).</p>
 <h2 id="5-front-matter">5. Front matter<a class="headerlink" href="#5-front-matter" title="Permanent link">&para;</a></h2>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nn">---</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">draft</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">doc_template</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">guide</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nt">scope</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Read when … — what the page covers</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nt">serve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">product</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nt">see-also</span><span class="p">:</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../reference/glossary.md</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="nn">---</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nn">---</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">draft</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">doc_template</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">guide</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nt">scope</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Read when … — what the page covers</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nt">serve</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">product</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">see-also</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">../reference/glossary.md</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nn">---</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -5845,7 +5936,8 @@ from the latest ADR. Its <code>status</code> is one of:</p>
 </tr>
 </tbody>
 </table>
-<p>A number is never reused. Five are missing:</p>
+<p>The <a href="../../adr/">ADR index</a> lists every ADR with its status and successor, generated
+from this front matter (§6). A number is never reused. Five are missing:</p>
 <table>
 <thead>
 <tr>
@@ -5877,11 +5969,16 @@ from the latest ADR. Its <code>status</code> is one of:</p>
 </tbody>
 </table>
 <h2 id="6-the-build">6. The build<a class="headerlink" href="#6-the-build" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_reference.py<span class="w">   </span><span class="c1"># the API reference and the ADR index, gitignored</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </span></code></pre></div>
-<p>CI runs it on every pull request. It fails on a dead link, a missing anchor, a link to a
-file outside <code>docs/</code>, and a missing snippet file or tag. Run it after you change a link or
-an embed.</p>
+<p>The script writes <code>reference/api/</code> from the docstrings of <code>haywire.api</code> and
+<code>haywire.api.workbench</code>, and the <a href="../../adr/">ADR index</a> from each ADR's front matter
+(<code>status</code>, <code>supersedes</code>) and heading; the build links to them, so it runs first. CI runs
+both on every pull request, and the script once more with <code>--check</code>, which fails when a
+public name, or a public method or property of a public class, has no docstring. The build fails on a dead link, a missing anchor, a link to a file outside
+<code>docs/</code>, and a missing snippet file or tag. Run both after you change a link, an embed or a
+public docstring.</p>
 <h2 id="7-where-a-page-lives-and-style">7. Where a page lives, and style<a class="headerlink" href="#7-where-a-page-lives-and-style" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>components/&lt;area&gt;/&lt;area&gt;-canon.md</code>: extension points. <code>architecture/&lt;area&gt;/&lt;area&gt;-arch.md</code>:
