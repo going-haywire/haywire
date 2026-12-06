@@ -4641,6 +4641,8 @@
       
         
       
+        
+      
     
     
     
@@ -4713,6 +4715,41 @@
     
   
     API reference
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
   
 
     
@@ -5235,10 +5272,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_11" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_12" >
         
           
-          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_12" id="__nav_5_12_label" tabindex="">
             
   
   
@@ -5256,8 +5293,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_11">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5444,10 +5481,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_12" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_13" >
         
           
-          <label class="md-nav__link" for="__nav_5_12" id="__nav_5_12_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="">
             
   
   
@@ -5465,8 +5502,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_12">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_13">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -6006,16 +6043,18 @@ from this front matter (§6). A number is never reused. Five are missing:</p>
 </tbody>
 </table>
 <h2 id="6-the-build">6. The build<a class="headerlink" href="#6-the-build" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_reference.py<span class="w">   </span><span class="c1"># the API reference and the ADR index, gitignored</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_reference.py<span class="w">   </span><span class="c1"># the API and CLI references and the ADR index, gitignored</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </span></code></pre></div>
 <p>The script writes <code>reference/api/</code> from the docstrings of <code>haywire.api</code> and
-<code>haywire.api.workbench</code>, and the <a href="../../adr/">ADR index</a> from each ADR's front matter
-(<code>status</code>, <code>supersedes</code>) and heading; the build links to them, so it runs first. CI runs
-both on every pull request, and the script once more with <code>--check</code>, which fails when a
-public name, or a public method or property of a public class, has no docstring. The build fails on a dead link, a missing anchor, a link to a file outside
-<code>docs/</code>, and a missing snippet file or tag. Run both after you change a link, an embed or a
-public docstring.</p>
+<code>haywire.api.workbench</code>, the <a href="../cli/">CLI reference</a> (<code>reference/cli/</code>) from the
+parser of the <code>haywire</code> command, and the <a href="../../adr/">ADR index</a> from each ADR's front
+matter (<code>status</code>, <code>supersedes</code>) and heading; the build links to them, so it runs first. CI
+runs both on every pull request, and the script once more with <code>--check</code>, which fails when a
+public name, or a public method or property of a public class, has no docstring, and when a
+command or an argument of the command line has no help text. The build fails on a dead link,
+a missing anchor, a link to a file outside <code>docs/</code>, and a missing snippet file or tag. Run
+both after you change a link, an embed, a public docstring or a command.</p>
 <h2 id="7-where-a-page-lives-and-style">7. Where a page lives, and style<a class="headerlink" href="#7-where-a-page-lives-and-style" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>components/&lt;area&gt;/&lt;area&gt;-canon.md</code>: extension points. <code>architecture/&lt;area&gt;/&lt;area&gt;-arch.md</code>:
