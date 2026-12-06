@@ -89,7 +89,10 @@ class BaseEditor(ABC):
     def draw(self, context: SessionContext, container: Element) -> None:
         """Build the editor UI into the given NiceGUI container element.
 
-        The orchestrator clears the container before calling this method.
+        The orchestrator clears the container before calling this method, on
+        the first assignment to a slot and after every ``@redraw_on`` handler:
+        element references kept from one draw are gone in the next. State that
+        must outlast a redraw lives on the instance, set in ``__init__``.
 
         Multi-instance editors (e.g. GraphEditor) read their own identity
         from :attr:`wrapper` (set by the slot at instance-creation time);
@@ -133,7 +136,8 @@ class BaseEditor(ABC):
     def cleanup(self) -> None:
         """Optional cleanup when the editor is permanently removed.
 
-        Override to release resources, cancel timers, etc.
+        Override to release resources, cancel timers, etc. The framework drops
+        the subscriptions of the ``@redraw_on`` / ``@react_on`` handlers itself.
         """
         pass
 

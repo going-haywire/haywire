@@ -28,13 +28,18 @@ class Farmhand:
         """Do the tool's work and return its result; implement it in a subclass.
 
         The tool's parameters are this method's own keyword parameters, after ``ctx``; their
-        type hints and defaults become the input schema (see ``input_schema``).
+        type hints and defaults become the input schema (see ``input_schema``). It must be
+        ``async``: ``@farmhand`` raises ``TypeError`` at class-definition time otherwise,
+        because the tool runs on the studio's own event loop.
 
         Args:
             ctx: The facade for this call: state, registries, broadcasts, offloading and progress.
 
         Returns:
-            The result the agent receives, as JSON-compatible data.
+            The result the agent receives, as JSON-compatible data. The host adds
+            ``summary: "<tool name>: ok"`` to a dict that has no ``summary``, and sends the
+            result both as text and as structured content from one ``json.dumps(result,
+            default=str)``: a value JSON cannot hold arrives as its ``repr``, not as an error.
 
         Raises:
             FarmhandError: For an expected failure (a bad argument, an id not found); the agent
@@ -52,7 +57,14 @@ class Farmhand:
 
     @classmethod
     def input_schema(cls) -> dict:
-        """Return the JSON input schema: ``input_schema_override``, or else one derived from ``run``."""
+        """Return the JSON input schema: ``input_schema_override``, or else one derived from ``run``.
+
+        The derived schema maps ``str``, ``int``, ``float``, ``bool``, ``dict`` and
+        ``list[T]`` to their JSON types, ``X | None`` to the schema of ``X``, and any other
+        annotation, or none, to "any JSON value". A parameter without a default is required.
+        It carries no ``enum``, no bounds and no per-parameter descriptions: set
+        ``input_schema_override`` for those, which replaces the derived schema whole.
+        """
         if cls.input_schema_override is not None:
             return cls.input_schema_override
         return derive_input_schema(cls.run)

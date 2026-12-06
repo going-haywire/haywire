@@ -7,6 +7,7 @@ from typing import Protocol, runtime_checkable
 from haywire.api.workbench import SessionContext, Surface
 
 
+# --8<-- [start:node_menu_surface]
 @runtime_checkable
 class TestNodeActions(Protocol):
     __test__: bool = False
@@ -30,3 +31,6 @@ class TestNodeMenu(Surface):
         from haybale_graph_editor.states.edit_state import EditState
 
         return ctx.data[EditState].active_node is not None
+
+
+# --8<-- [end:node_menu_surface]

@@ -74,6 +74,9 @@ def panel(**kwargs: Any):
         registry_id:  Unique ID for this panel. Defaults to the class name.
         redraw_on:    Tuple of Signal subclasses the panel wants its host
                       editor to redraw on. Empty tuple means no subscriptions.
+                      Only a persistent host (the properties editor)
+                      subscribes to them; a context menu or a flyout is
+                      built anew each time it opens and subscribes to none.
         requires:     Minimum AccessTier needed to see this panel — an
             :class:`AccessTier` or its string value ('view', 'edit', 'admin').
             Defaults to 'edit', so a panel that does not declare is hidden

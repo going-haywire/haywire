@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 class LibraryState(SignalSource):
     """Abstract marker base. Never directly subclassed by users.
 
+    A class that subclasses it directly registers, but the container never
+    instantiates it, and looking it up raises ``KeyError``.
+
     Exists as a type-system hierarchy root and as the registry-filter
     target for `issubclass(cls, LibraryState)`. Concrete bases are
     `AppState` (app-global) and `SessionState` (per-session).

@@ -62,7 +62,9 @@ class EditorCommand(CommandSignal):
             editor has focus. A focused ``input`` or ``textarea`` is blurred and
             refocused first, so its pending value is committed before the command.
         binding_id: The editor binding the command is addressed to.
-        position: Pointer position in the editor's own coordinates, if known.
+        position: Pointer position in the editor's own coordinates, if known: the
+            editor holds an element with the ``data-hw-pointer-local`` attribute
+            whose ``hwPointerLocal()`` returns ``[x, y]``. ``None`` otherwise.
 
     Example::
 
@@ -80,7 +82,7 @@ class EditorCommand(CommandSignal):
 
         class MyEditor(BaseEditor):
             @react_on(Rotate)
-            def _on_rotate(self, signal: Rotate) -> None:
+            def _on_rotate(self, ctx: SessionContext, signal: Rotate) -> None:
                 ...
     """
 

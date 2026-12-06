@@ -26,10 +26,15 @@ class BasePanel(ABC):
             actions: SelectionActions  # -> type-checker visibility only
 
             def draw(self, ctx, layout):
-                self.actions.delete_selection()
+                with layout:
+                    hui.menu_row("Delete Selection", on_click=self.actions.delete_selection)
 
     A panel whose surface declares no ``provides`` needs no ``actions:``
     annotation and leaves ``self.actions`` at ``None``.
+
+    The host builds a new instance for every draw, so a panel keeps nothing
+    between draws: UI state that must survive one (a folded section) goes in
+    the host's ``layout.state_bag``.
 
     A panel may also *host* surfaces of its own, declaring them with
     ``hosts=`` and rendering one with :meth:`render_surface` inside
@@ -56,7 +61,11 @@ class BasePanel(ABC):
 
     @classmethod
     def poll(cls, ctx: SessionContext) -> bool:
-        """Return whether the panel applies given current state."""
+        """Return whether the panel applies given current state.
+
+        Runs before every draw of the host, so keep it cheap. A ``poll`` that
+        raises counts as ``False``; the error is logged.
+        """
         return True
 
     @abstractmethod
@@ -95,6 +104,9 @@ class BasePanel(ABC):
         """Render ``surface``'s panels here, inside the caller's layout context.
 
         The nesting call, over the same machinery the outer hosts use.
+        ``surface`` must be one of the panel's ``hosts=``: the registry walks
+        ``hosts=`` for the redraw union without rendering anything, so an
+        undeclared surface renders an inline error label instead of its panels.
 
         ``actions`` decides the host the nested panels receive:
 

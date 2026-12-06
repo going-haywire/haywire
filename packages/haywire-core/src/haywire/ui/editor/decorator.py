@@ -27,8 +27,8 @@ def editor(**kwargs: Any):
     bare `@editor` form (no parens) is not supported.
 
     Sets class_identity on the class. Does NOT register the class —
-    registration happens when the library calls add_folder() in
-    register_components(), following the same pattern as @renderer and @widget.
+    registration happens when the library's register_components() adds the
+    editors' folder with add_folder_to_registry(), as for every component kind.
 
     For built-in framework editors, registration is bootstrapped directly
     in the DI provider via register_builtin_editors().
