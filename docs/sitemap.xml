@@ -529,10 +529,6 @@
          <lastmod>2026-12-06</lastmod>
     </url>
     <url>
-         <loc>https://going-haywire.github.io/haywire/docs/collaboration/create-and-share/</loc>
-         <lastmod>2026-12-06</lastmod>
-    </url>
-    <url>
          <loc>https://going-haywire.github.io/haywire/docs/collaboration/first-contribution/</loc>
          <lastmod>2026-12-06</lastmod>
     </url>
@@ -562,10 +558,6 @@
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/collaboration/share-an-update/</loc>
-         <lastmod>2026-12-06</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/collaboration/subscribe-and-install/</loc>
          <lastmod>2026-12-06</lastmod>
     </url>
     <url>
@@ -1702,6 +1694,26 @@
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/reference/files/pyproject-toml/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/use/create-and-share/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/use/first-graph/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/use/install-and-run/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/use/studio-tour/</loc>
+         <lastmod>2026-12-06</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/use/subscribe-and-install/</loc>
          <lastmod>2026-12-06</lastmod>
     </url>
 </urlset>
