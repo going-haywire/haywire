@@ -25,7 +25,27 @@ class BaseNode(NodeData):
 
     Declare ports in `init()` and do the work in `worker()`. Inside `worker()`,
     read a port with `value(id)` and write one with `out(id, value)`; both take
-    and return plain values, with no wrapping of your own.
+    and return plain values, with no wrapping of your own. The class is found
+    when its library registers the folder that holds it; the framework builds a
+    `NodeWrapper` for each node placed, loaded or rebuilt.
+
+    A node with only data ports is a data node: it runs when a node downstream
+    needs its output and one of its inputs changed, and its worker returns
+    `None`. A node with an `EXEC` inlet and outlet is a control node: it runs
+    when control reaches it, and its worker returns the id of the `EXEC` outlet
+    to continue through, or `None` to stop.
+
+    Saving, copying, undoing a delete and rebuilding all recreate a node from its
+    ports, its settings and `store`; `post_init()`, `on_assembly()` and
+    `on_startup()` rebuild the rest, and `cache` is never kept. A copy gets a new
+    node id.
+
+    A node never runs on two threads at once, but port `on_change` handlers,
+    settings handlers and a thread the node owns can reach it while `worker()`
+    runs: guard the state they share with the node's own lock, and write ports
+    from an owned thread only with `post_value()`. A value on an outlet crosses to
+    other execution groups as it is, so write a new value rather than changing
+    one in place (ADR 0064).
 
     A node in a module named `dev_*.py` or `*_dev.py` is not registered in the
     node registry automatically, but is still loaded and usable after a file
@@ -42,7 +62,9 @@ class BaseNode(NodeData):
             """Per-instance observable props (collapsed, locked, skin, position, …).
 
             Replaced on each instance by a ``NodeProperties`` instance at
-            construction, so ``self.props`` is never this class.
+            construction, so ``self.props`` is never this class. Writing a field
+            in ``NodeProperties.REDRAW_FIELDS`` redraws the card on its own;
+            position, theme, colour and size restyle it without a redraw.
             """
 
     def __init__(self, node_id: str, wrapper: NodeWrapper):
@@ -60,7 +82,10 @@ class BaseNode(NodeData):
 
         Called every time the node is built, before a saved node's ports, values
         and settings are loaded. It only adds ports and adds the same ones each
-        time; anything else belongs in ``post_init()``.
+        time; anything else belongs in ``post_init()``. It cannot read a value the
+        user sets, which is not loaded yet. Import a type or widget of another
+        library inside it, so the node's module still imports, and the node still
+        registers, when that library is missing.
         """
         pass
 

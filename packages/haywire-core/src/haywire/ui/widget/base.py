@@ -20,17 +20,37 @@ DISABLED_STYLE = "opacity: 0.5; pointer-events: none;"
 
 
 class BaseWidget(IWidget, ABC):
-    """The single canonical widget base.
+    """Base class of a widget: the control that shows and edits one value.
 
-    Floor (always available, serves any BaseType):
-      - ``build()``            : construct & return the NiceGUI root element.
-      - ``on_model_changed(v)``: override for arbitrary model→view sync. Fires on
-                                 every port change and once at render. Default
-                                 refreshes any ``bind()``-registered bindings.
+    A widget renders a port's value on a node card, or a setting's in a panel row.
+    Implement ``build()``, which returns the NiceGUI root element, and connect the
+    value to the view in one of two ways:
 
-    Sugar (flat-scalar convenience):
-      - ``bind(element, to=...)``: register a two-way (or one-way) binding from a
-                                   model field to a NiceGUI element property.
+    - ``bind()`` each element that shows a value, or a field of it; the binding
+      writes the element on every change of the value, and the value on every
+      edit of the element.
+    - override ``on_model_changed()`` and drive the view yourself, for a display
+      of the whole value such as an image preview.
+
+    ``self.port`` is the model the host hands the widget: ``id``,
+    ``widget_config``, ``data`` (the field), ``get_value()`` and ``set_value()``.
+    Its writes go through the host's edit route, which decides whether the edit
+    is allowed and marks the graph unsaved; a refused write returns ``False``,
+    and the widget shows the model's value again. A widget rendered without a
+    route is read-only. ``self._config`` holds the ``config()`` of the call
+    site; the widget's own options are under its ``"properties"`` key.
+
+    When the library reloads, a widget already on screen keeps its old class; one
+    built afterwards uses the new class.
+
+    Example::
+
+        @widget(description="A rotary knob")
+        class KnobWidget(BaseWidget):
+            def build(self):
+                props = self._config.get("properties", {})
+                knob = ui.knob(value=0, min=props.get("min", 0), max=props.get("max", 1))
+                return self.bind(knob, converter=PrimitiveUnwrappingConverter(default_value=0.0))
     """
 
     def __init__(self, port: WidgetModel):
@@ -114,11 +134,21 @@ class BaseWidget(IWidget, ABC):
                 el.style(add=DISABLED_STYLE)
 
     def on_model_changed(self, value: Any) -> None:
-        """Override for custom model→view sync. Default drives bind()-ings.
+        """Show ``value`` in the view; called on every change of the value and once at render.
 
-        Subclasses that override should call ``super().on_model_changed(value)``
-        to keep their bind()-registered elements live, or omit the super() call
-        to take full ownership of sync.
+        The default refreshes every ``bind()``-ed element. Override it to drive the
+        view yourself, and call ``super().on_model_changed(value)`` first if the
+        widget also has ``bind()``-ed elements; without the call, the override
+        alone keeps the view in step.
+
+        Args:
+            value: The value the model holds now.
+
+        Example::
+
+            def on_model_changed(self, value):
+                super().on_model_changed(value)
+                self._swatch.style(f"background: {value.hex}")
         """
         for binding in self._bindings:
             binding.sync_to_view()
@@ -134,11 +164,32 @@ class BaseWidget(IWidget, ABC):
         converter: BindingConverter | None = None,
         one_way: bool = False,
     ) -> Any:
-        """Register a binding from model field ``to`` to ``element.prop``.
+        """Bind ``element.prop`` to the model value, or to a field of it.
 
-        ``to="value"`` (default) binds the whole port value (primitive case).
-        ``to="x"`` / ``to="position.x"`` navigates a BaseType field path.
-        Returns ``element`` so it composes inside ``with ui.row():`` blocks.
+        Call it in ``build()``, once per element that shows a value. The binding
+        writes the element on every change of the value and, unless ``one_way``,
+        writes the value back on each ``event`` of the element.
+
+        Args:
+            element: The NiceGUI element to bind.
+            to: The model field: ``"value"`` for the whole value, or a field path of
+                a structured value (``"x"``, ``"position.x"``).
+            prop: The element property that shows it; ``"text"`` for a label.
+            event: The element event that signals a user's edit.
+            converter: Translates between the model value and the view value;
+                ``PrimitiveUnwrappingConverter()`` if omitted.
+            one_way: Show the value only, for a read-only element.
+
+        Returns:
+            ``element``, so the call composes inside ``with ui.row():`` blocks.
+
+        Example::
+
+            def build(self):
+                with ui.row() as root:
+                    self.bind(ui.number(label="X"), to="x")
+                    self.bind(ui.number(label="Y"), to="y")
+                return root
         """
         binding = PropertyBinding(
             source_property=to,
@@ -183,10 +234,11 @@ class BaseWidget(IWidget, ABC):
         return self.ui_element
 
     def cleanup(self) -> None:
-        """Final teardown.
+        """Release the widget: its subscription to the value, its bindings, then ``_on_cleanup()``.
 
-        Drops the dispatch subscription, deactivates bindings,
-        then calls the subclass hook ``_on_cleanup()``. Idempotent.
+        Called when the element is removed or the page closes; calling it again does
+        nothing. Do not override it: override ``_on_cleanup()`` to release what the
+        subclass owns, so this teardown always runs.
         """
         if self._cleaned_up:
             return
@@ -208,8 +260,8 @@ class BaseWidget(IWidget, ABC):
         self._cleaned_up = True
 
     def _on_cleanup(self) -> None:
-        """Override to release subclass-owned resources (e.g. a backend).
+        """Release what the subclass owns (a backend, a timer, a widget built inside it).
 
-        Called by the final ``cleanup()``; do NOT override ``cleanup()`` itself.
+        ``cleanup()`` calls it last.
         """
         ...

@@ -76,11 +76,40 @@ class Promotion(NamedTuple):
 
 @dataclass_transform(field_specifiers=(setting,))
 class Settings:
-    """Base Settings class for observable settings.
+    """Base class of a settings bag: typed, observable fields declared with ``setting()``.
 
-    Subclasses declare typed settings using ``setting()``.  When a
-    ``SettingsRegistry`` is injected, ``setting`` fields gain full
-    workspace/global tier resolution.
+    Declare a ``NodeSettings`` bag on a node or a ``LibrarySettings`` bag in a
+    library. When a ``SettingsRegistry`` is injected, fields resolve through the
+    workspace and global tiers.
+
+    A bag's attribute names are its fields, which become graph and settings-file
+    keys and panel labels, so a field name never starts with ``_``; class
+    definition raises ``TypeError`` otherwise. Every framework operation on a bag
+    is therefore ``_``-prefixed:
+
+    - ``_subscribe_field(field, callback)`` calls ``callback(value, old)`` on every
+      write to one field, from any writer (the panel, a reset, an edge into its
+      promoted port); ``_subscribe(callback)`` calls ``callback(name, value, old)``
+      for every field. ``_unsubscribe(callback)`` and ``_cleanup()`` detach them.
+    - ``_reset(name)`` and ``_reset_all()`` drop local values, so the fields track
+      the tier below again; ``_is_locally_set(name)`` says whether one holds a value
+      of its own.
+    - ``_set_ui_state(name, state)`` and ``_set_ui_state_all(state, category=None)``
+      set a field's presentation in the panel (``UiState``); ``_effective_ui_state(name)``
+      combines it with the ``enabled_when`` and ``visible_when`` entries of the
+      field's ``metadata`` (``(sibling_field, value)``, same bag only) by severity.
+      ``_subscribe_ui_state(callback)`` hears its changes, never a value change.
+    - ``_subscribe_promotion(callback)`` calls ``callback(name, direction)`` when a
+      field is promoted, demoted (``direction`` is ``None``) or restored from a saved
+      graph in another state.
+
+    Example::
+
+        def post_init(self):
+            self.filter._subscribe_field("scale", self._on_scale)
+
+        def _on_scale(self, value, old):
+            self.cache.scaled = value * 2
     """
 
     # Class-level fallback for subclasses (FrameworkSettings, LibrarySettings)

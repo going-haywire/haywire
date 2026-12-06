@@ -176,6 +176,13 @@ def render_pin(
     framework's. A glyph declared on the port or its type wins over it either
     way — see :class:`~haywire.ui.skin.pin_icons.PinIconResolver`.
 
+    In a vertical layout the pin is turned by the custom property
+    ``--hw-pin-rotate``, not by ``transform``: a CSS rule that scales a pin writes
+    ``transform: var(--hw-pin-rotate, ) scale(...)``, or it undoes the turn. A pin
+    given the class ``hw-pin-reveal`` stays hidden, keeping its box, until its card
+    is hovered or an edge is dragged; hide a pin no other way, since a pin with no
+    box reads as sitting at the viewport's origin.
+
     The ``data-pin-id`` emitted below is also what makes the pin menu work:
     the canvas detects a pin structurally from it, exactly as it detects a
     node or an edge, and opens the framework's ``PinMenu``. A skin therefore

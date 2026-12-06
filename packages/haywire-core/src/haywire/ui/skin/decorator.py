@@ -16,55 +16,40 @@ T = TypeVar("T")
 
 
 def skin(**kwargs: Any) -> Callable[[type[T]], type[T]]:
-    """Decorator to register a class as a node skin.
+    """Register a ``BaseSkin`` subclass as a node skin of its library.
 
-    Always invoked with parentheses — `@skin(...)` or `@skin()`. The bare
-    `@skin` form (no parens) is not supported.
-
-    Accepts any SkinIdentity field as a keyword argument. Common arguments include:
+    Always called with parentheses. The user picks a node's skin for the patch and
+    for the stage, each for the studio, a graph or one node; the tags decide which
+    of those lists offer the skin (``skin_choices``). A write that names any skin is
+    accepted.
 
     Args:
-        label (str, optional): Human-readable display name for the skin.
-            Defaults to class name if not provided.
-        description (str, optional): Human-readable description of the skin.
-            Defaults to empty string.
-        is_default (bool, optional): Whether this skin should be the default fallback.
-            Defaults to False.
-        is_error (bool, optional): Whether this skin should handle error cases.
-            Defaults to False.
-        tags (list[str], optional): What the skin is for, which decides the skin lists
-            it is offered in (see ``haywire.core.skin.tags``). Defaults to ``["general"]``.
-        deprecation_warning (str, optional): Deprecation warning message for the skin.
-            Defaults to empty string.
-        registry_id (str, optional): Unique identifier for the skin within its library.
-            Defaults to class name if not provided.
+        label: The name shown in the skin picker; the class name if omitted.
+        description: One sentence shown with the skin.
+        tags: What the skin is for; ``[SKIN_TAG_GENERAL]`` (any node) if omitted.
+            ``SKIN_TAG_STAGE_ONLY`` keeps it out of the patch lists.
+            ``SKIN_TAG_SPECIAL`` with a tag naming one node kind (such as
+            ``SKIN_TAG_WIDGET_NODE``, or ``SKIN_TAG_GRAPH_NODE`` for Graph-nodes)
+            offers it only for that kind.
+        hidden: Keep the skin out of every skin list; it still registers, and a
+            node that names it is drawn with it.
+        registry_id: The skin's id in its library's registry key; the class name if
+            omitted.
+        deprecation_warning: A message shown wherever the skin is listed, for a
+            skin on its way out.
 
-    Any other keyword arguments will be passed through to the SkinIdentity constructor.
-    See the SkinIdentity dataclass for the complete list of available fields.
+    Raises:
+        TypeError: If the class is not a ``BaseSkin`` subclass, or an argument is
+            unknown.
 
-    Usage:
-        # Minimal usage - uses class name for registry_id
-        @skin()
-        class MySkin(BaseSkin): ...
+    Example::
 
-        # Common customization
-        @skin(description="Custom node skin")
-        class MySkin(BaseSkin): ...
-
-        # Full customization
-        @skin(
-            description="Custom node skin for special cases",
-            is_default=False
-        )
-        class CustomSkin(BaseSkin): ...
-
-        # Default skin
-        @skin(is_default=True, description="Default node skin")
-        class DefaultSkin(BaseSkin): ...
-
-        # Error skin
-        @skin(is_error=True, description="Error node skin")
-        class ErrorSkin(BaseSkin): ...
+        @skin(label="Title", description="The node's title, with its pins on the card's edges")
+        class TitleSkin(BaseSkin):
+            def render(self, main_card, wrapper, *, on_stage):
+                main_card.classes("node-card drag-handle zoom-pan-lod0")
+                with main_card:
+                    ui.label(wrapper.node.display_label)
     """
 
     def decorator(inner_cls: type[T]) -> type[T]:

@@ -1,16 +1,5 @@
-# haywire/ui/themes/theme_decorators.py
-"""Decorator for registering BaseTheme subclasses.
-
-@theme(theme_type=..., ...) — marks a BaseTheme subclass for auto-discovery
-by ThemeRegistry when a library calls add_folder(). ``theme_type`` is
-required (``'workbench'`` or ``'node'``) — it decides where the studio
-injects this theme's declarations (``:root`` vs ``.graph-canvas`` /
-``.ui-node-slot``), the same role ``node_type`` plays for ``@node``.
-
-Consistent with @node, @editor, @panel, @settings pattern:
-  - Derives library identity via derive_library_identity()
-  - Attaches class_library so hot-reload works
-"""
+# haywire/ui/themes/decorator.py
+"""The ``@theme`` decorator, which registers a theme."""
 
 from __future__ import annotations
 
@@ -26,39 +15,36 @@ _VALID_THEME_TYPES = ("workbench", "node")
 
 
 def theme(*, theme_type: str, **kwargs: Any) -> Callable[[type[T]], type[T]]:
-    """Decorator that registers a BaseTheme subclass.
+    """Register a ``BaseTheme`` subclass as a theme of its library.
 
-    Always invoked with parentheses — `@theme(...)`. The bare `@theme` form
-    (no parens) is not supported.
+    Always called with parentheses. A library registers its themes by adding the
+    folder that holds them to the ``ThemeRegistry``; the user then picks one in the
+    studio.
 
     Args:
-        theme_type: Required. ``'workbench'`` for the app shell (injected at
-            ``:root``) or ``'node'`` for node/graph-scoped overrides
-            (injected at ``.graph-canvas`` / ``.ui-node-slot``).
-        label: Human-readable display name. Defaults to registry_id.
-        description: Human-readable description. Defaults to ''.
-        registry_id: Unique theme identifier (e.g. 'haywire-dark', 'default').
-            Defaults to the class name. Used as the final segment of the
-            registry_key, which is the canonical lookup key.
-        deprecation_warning: Optional human-readable message shown when this
-            theme is listed anywhere. Empty string means not deprecated.
-        hidden: When True, the theme is registered and usable but excluded from
-            author-facing selection UIs (the theme picker). Used by testing
-            themes. See the glossary term **Hidden component**.
+        theme_type: Where the theme applies; required. ``'workbench'``: the whole
+            studio, written on ``:root``. ``'node'``: node cards, chosen for the
+            studio (``:root``), one graph (``.graph-canvas``) or one node
+            (``.ui-node-slot``); the nearest choice wins.
+        label: The name shown in the theme picker; the registry id if omitted.
+        description: One sentence shown with the theme.
+        registry_id: The theme's id in its library's registry key; the class name
+            if omitted.
+        deprecation_warning: A message shown wherever the theme is listed, for a
+            theme on its way out.
+        hidden: Keep the theme out of the theme picker; it still registers and works.
 
-    ``registry_key``, ``class_name`` and ``module`` are derived by the
-    decorator and must not be passed.
+    Raises:
+        ValueError: If ``theme_type`` is neither ``'workbench'`` nor ``'node'``.
+        TypeError: If the class is not a ``BaseTheme`` subclass, or an argument is
+            not one of the above.
 
-    Usage:
-        @theme(theme_type='workbench', label='Haywire Dark')
-        class HaywireDarkTheme(BaseTheme):
-            bg_page = '#12121e'
-            ...
+    Example::
 
-        @theme(theme_type='node', label='Default Node Theme')
-        class DefaultNodeTheme(BaseTheme):
-            node_bg = '#1e1e2e'
-            ...
+        @theme(theme_type="node", label="Ocean Nodes")
+        class OceanNodeTheme(BaseTheme):
+            node_bg = "#0d2137"
+            node_border_width = "2px"
     """
     if theme_type not in _VALID_THEME_TYPES:
         raise ValueError(f"@theme(theme_type=...) must be one of {_VALID_THEME_TYPES}, got {theme_type!r}")
