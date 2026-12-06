@@ -2,10 +2,14 @@
 
 Each subcommand module exposes a single ``register(subparsers)`` function
 that adds its parser, its flags, and — via ``set_defaults(handler=...)`` —
-the function to run. :func:`haywire_studio.app.main` iterates
-:data:`SUBCOMMANDS` and dispatches through whatever handler argparse leaves
-on the parsed namespace, so adding another subcommand means adding one
+the function to run. :func:`build_parser` iterates :data:`SUBCOMMANDS`, and
+:func:`haywire_studio.app.main` dispatches through whatever handler argparse
+leaves on the parsed namespace, so adding another subcommand means adding one
 module and one entry here; ``app.py`` is never touched again.
+
+Every command and argument has a ``help`` text: the generated CLI reference
+(``scripts/generate_reference.py``) is built from this parser, and its
+``--check`` fails on a missing one.
 
 Handlers return a process exit code and take the parsed ``Namespace``. They
 never call :func:`sys.exit` themselves, which keeps them callable from
@@ -63,4 +67,27 @@ SUBCOMMANDS: Sequence[_SubcommandModule] = (
     volumescmd,
 )
 
-__all__ = ["SUBCOMMANDS"]
+
+def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of the ``haywire`` command: its top-level flag and every subcommand.
+
+    Building it imports no studio code beyond the subcommand modules, so tools that read
+    the command line (the CLI reference) can call it without starting anything.
+    """
+    parser = argparse.ArgumentParser(
+        prog="haywire",
+        description="Haywire visual programming system. With no command, run the studio in this terminal.",
+    )
+    # The one top-level flag: it belongs to the no-command launch, which has no subparser of its own.
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Do not open a browser window on startup (headless/server use).",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    for subcommand in SUBCOMMANDS:
+        subcommand.register(subparsers)
+    return parser
+
+
+__all__ = ["SUBCOMMANDS", "build_parser"]
