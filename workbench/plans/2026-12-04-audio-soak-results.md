@@ -2,7 +2,7 @@
 
 Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github.com/going-haywire/haywire/issues/232) (part 3) · For: [#323](https://github.com/going-haywire/haywire/issues/323) · Harness: [workbench/playground/audio-soak/](../playground/audio-soak/README.md)
 
-| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner); on Linux (JACK on PipeWire), Python 3.12, the GIL sweep and an hour at rest (2026-12-05, [#364](https://github.com/going-haywire/haywire/pull/364)) |
+| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner); on Linux (JACK on PipeWire), Python 3.12, the GIL sweep and an hour at rest (2026-12-05, [#364](https://github.com/going-haywire/haywire/pull/364)); the macOS GIL sweep on the C input callback and on the forced Python one (2026-12-06, #323 slice 2) |
 |---|---|
 | Landed in | [#345](https://github.com/going-haywire/haywire/pull/345) (harness and results, `workbench/playground/audio-soak/`); the bugs it found fixed in [#347](https://github.com/going-haywire/haywire/pull/347) (#344), [#348](https://github.com/going-haywire/haywire/pull/348) (#343), [#350](https://github.com/going-haywire/haywire/pull/350) (#342); [#323](https://github.com/going-haywire/haywire/issues/323) still open; ADR 0102, `docs/haybale/audio/audio-arch.md` |
 
@@ -16,6 +16,7 @@ Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github
 - **The studio and wider streams hold too.** In the studio, with the graph shown in 4 browser tabs or with the Audio Devices meters streaming, 601 of 604 clicks came back and every counter read 0 (studio CPU 18–21 %). 64 channels, 4 Device Ins on one device, 3 across two devices, and the microphone in with BlackHole out all ran clean.
 - **Python 3.13 behaves like 3.12** on every sweep: the same block-size edges, the same 6 ms slow-node limit, and the same silent input loss under GIL load (65 % with 8 busy threads, 29 % with 10 M-object collections).
 - **Linux, JACK on PipeWire, loses input the same way** (2026-12-05): 9.1 % at 100 ms holds, 40.6 % with 10 M-object collections, 50.1 % with 8 busy threads, counters at 0; its output does not drop out under holds, and an hour at rest is clean at 100 ms end to end. See *Linux: JACK on PipeWire*.
+- **The C input callback (#323 slice 2) loses no input below its 2 s ring** (2026-12-06): 0.0 % at every hold, collection and busy-thread load where Python's lost up to 36 %, the torch import's 3.1 s beyond the ring counted to the frame. But Device Out then holds the late input: its queue sits at ~1 s after the first long hold. See *macOS: the C input callback*.
 - **#323: worth it, for input integrity rather than for latency.** See *Recommendation on #323*.
 
 ## Machine and method
@@ -204,6 +205,62 @@ Run by the owner on 2026-12-05 with `linux_run.sh` (results: [`results/linux-202
 **What it says for decision O** (the C-callback design, on `docs/audio-c-callbacks-design`): Linux loses input the way macOS does, a little less at short holds and more under large collections; the JACK path does not lose more. By the design's rule this keeps its recommendation, O-b (PortAudio first, JACK second). The rows above are the JACK slice's before.
 
 To repeat it, on the Linux machine in a checkout of this branch: `workbench/playground/audio-soak/linux_run.sh` (about 1 h 40 min; `--quick` for a try with 10 s runs). It adds one PipeWire virtual device for the run and removes it at the end, also on Ctrl-C or an error; nothing in PipeWire's configuration changes and nothing is installed (the script's header, the [harness README](../playground/audio-soak/README.md#linux)). It ends by printing the `git add`, `commit` and `push` lines for `workbench/playground/audio-soak/results/linux-<date>/`.
+
+## macOS: the C input callback (#323, slice 2)
+
+Run on 2026-12-06 on the same Mac, Python 3.12.0, haybale-audio on `feat/audio-rt-input` with
+haywire-audiocore 0.0.1. It is the GIL sweep twice on one install: **C** with the C input callback,
+**Python** with `soak.py --python-callbacks` (the Audio setting *Python callbacks*). Input is BlackHole
+16ch, output BlackHole 2ch (two devices, nothing aloud), Device Buffer 20 ms, 1 min a run. Tables:
+[`results/gil-3.12-c.md`](../playground/audio-soak/results/gil-3.12-c.md),
+[`results/gil-3.12-py.md`](../playground/audio-soak/results/gil-3.12-py.md). The output is still
+Python's in both (slice 3).
+
+**Input: below the 2 s ring the C path loses nothing, and the one hold above it is counted
+exactly.** The *after* rows of the design's measurement plan for the input are met.
+
+| Load from other threads | input lost, C | missed, C | input lost, Python | before (2026-12-04) | C callback max | ring high water | `late`/min C · Python | output queue C · Python |
+|---|---|---|---|---|---|---|---|---|
+| none | 0.0 % | 0 | 0.0 % | 0.4 % | 8 µs | 32 ms | 5 · 2 | 31 · 44 ms |
+| hold 5 ms each second | 0.0 % | 0 | 0.0 % | 0.4 % | 15 µs | 64 ms | 3 · 6 | 64 · 79 ms |
+| hold 20 ms | 0.0 % | 0 | 1.6 % | 2.1 % | 15 µs | 53 ms | 49 · 52 | 536 · 12 ms |
+| hold 50 ms | 0.0 % | 0 | 5.0 % | 5.2 % | 11 µs | 75 ms | 57 · 49 | 1 000 · 2 ms |
+| hold 100 ms | 0.0 % | 0 | 10.8 % | 10.1 % | 8 µs | 149 ms | 51 · 54 | 972 · 27 ms |
+| hold 200 ms every 2 s | 0.0 % | 0 | 11.6 % | 11.2 % | 11 µs | 288 ms | 36 · 31 | 955 · 1 ms |
+| hold 500 ms every 3 s | 0.0 % | 0 | 20.0 % | 19.6 % | 22 µs | 811 ms | 31 · 20 | 981 · 3 ms |
+| `gc.collect()` 2 M objects every 2 s | 0.0 % | 0 | 8.9 % | 10.1 % | 13 µs | 235 ms | 61 · 51 | 989 · 32 ms |
+| `gc.collect()` 10 M objects every 3 s | 0.6 % | 0 | 25.0 % | 28.3 % | 15 µs | 1 035 ms | 41 · 41 | 965 · 24 ms |
+| 2 busy Python threads | 0.0 % | 0 | 0.1 % | 1.1 % | 11 µs | 32 ms | 1 · 2 | 45 · 37 ms |
+| 8 busy Python threads | 0.0 % | 0 | 35.8 % | 70.6 % | 17 µs | 128 ms | 1 399 · 1 866 | 1 000 · 53 ms |
+| imports (torch, scipy.signal, sklearn, pandas, transformers) | 6.2 % | 3 120 ms | 0.4 % | 1.3 % | 15 µs | 2 000 ms | 108 · 13 | 982 · 55 ms |
+| hold 50 ms, blocks of 64 | 0.0 % | 0 | 4.4 % | 4.8 % | 21 µs | 64 ms | 53 · 54 | 986 · 8 ms |
+
+How the input lost is read here: the rate of frames that reached `InputLine._on_audio` after the first
+10 s, as the slope of their running count against the time of each sample, against 48 kHz (imports:
+the total over the window, since its one loss is real and a slope spreads it). The
+sweep tables' `in_short_pct` divides the total by the window instead, and so on the C path counts
+what is still in the ring when the window closes as lost: 0.5 % at 200 ms holds, 1.4 % at 500 ms,
+2.2 % at 10 M-object collections, each about one hold's worth (the frames the device delivered,
+`frames_delivered`, match the Line's count once the ring is read). The C callback's own counts agree:
+`ring_dropped` and `adc_missed` are 0 in every C row but imports, and its frames run at 48 kHz within
+±0.05 % in every row (0.28 % at gc 10 M, where the sampler's own timestamps wait for 1 s holds).
+
+- **The torch import** held the GIL for 5.1 s at once (imports in 11.2 s): the ring dropped 149 760
+  frames (3.12 s), and Device In's `missed` says 3 120 ms, the measured shortfall to the frame. No
+  *silent* revive: the Line saw the device deliver throughout. (The Python run's imports held the GIL
+  for 0.28 s only, its modules already in the file cache: not comparable.)
+- **The C callback** takes 8–22 µs at most under every load (target: ≤ 50 µs at 64 channels; this is
+  one channel of 16 recorded, the callback copies all 16), against 1.2–645 ms for the Python callback
+  under the same loads.
+- **Device In's counters** read `lost` 0 and `overflow` 0 in every row on both paths.
+
+**Output: the input the C path keeps now reaches Device Out late, and Device Out keeps it.** After
+the first hold of 20 ms or more, Device Out's queue sits at about 1 s (its capacity; target 43 ms)
+for the rest of the run, where on the Python path it stays at 2–55 ms: the input lost there never
+reaches the output. So a live passthrough (Device In → Device Out) plays about 1 s late after the
+first long GIL hold, on the C path only. The output Line is still Python's (blocking writes), so its
+`late` under holds is the same on both paths (31–61/min); 8 busy threads give 1 399 (C) and 1 866
+(Python) a minute. The output rows of the measurement plan are slice 3's.
 
 ## Bugs found
 
