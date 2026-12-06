@@ -94,6 +94,9 @@ code and nothing fails. `tests/scripts/test_docs_embeds.py` fails on one. To sho
 syntax itself, as this page does, write `;--8<--`: the build drops the `;` and embeds
 nothing.
 
+One exception: a file that cannot carry comment markers (a JSON catalog entry), or one
+that is copied whole (a node template), is embedded whole, `--8<-- "path"`.
+
 A library component's embed also prints its registry key,
 `<library>:<component type>:<class name or registry_id>` (see the
 [glossary](glossary.md)): from `MathOperationNode`, registry key
