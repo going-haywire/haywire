@@ -116,15 +116,13 @@ def node(**kwargs: Any) -> Callable[[type[T]], type[T]]:
         registry_id (str): Unique identifier within library. Default set to class name
         deprecation_warning (str): Advisory message shown on the node card and in
             the add-node menu when this node is deprecated. Default: ""
+        hidden (bool): Keep the node out of the add-node menu and node search; it
+            still registers and works in code, in saved graphs and on reload.
+            Default: False
         template (bool): Whether this node is a Node template, a starting point
             the New Node wizard copies into a library. Implies ``hidden=True``.
-            Default: False
-        _is_error (bool): Whether this is an error handler node. Default: False
-        _error_priority (int): Priority for error handling. Default: 0
-        _is_subgraph_input (bool): Whether this is the Subgraph Input boundary
-            node. Default: False
-        _is_subgraph_output (bool): Whether this is the Subgraph Output boundary
-            node. Default: False
+            A template uses only absolute imports and defines no module-level
+            names besides imports, so its copy stands alone. Default: False
 
     Behavior Fields (execution characteristics):
         node_type (NodeType): Primary node type classification. Default: NodeType(0)
