@@ -140,7 +140,8 @@ class GraphEntry(GraphContainer):
             the reason assembly or this entry gave, with no interpreter kept.
 
         Raises:
-            HaywireException: If a node's ``on_assembly()`` reports it not ready.
+            HaywireException: If a node's ``on_assembly()`` reports it not
+                ready, until #388 is fixed.
         """
         if not self.kind.is_executable():
             return CompileResult(
