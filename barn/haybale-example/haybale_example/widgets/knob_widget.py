@@ -7,6 +7,7 @@ from nicegui import ui
 from haywire.api import BaseWidget, PrimitiveUnwrappingConverter, widget
 
 
+# --8<-- [start:knob_widget]
 @widget(description="knob widget")
 class KnobWidget(BaseWidget):
     """Rotary knob widget for numeric ports.
@@ -40,3 +41,6 @@ class KnobWidget(BaseWidget):
             knob.classes("w-32 h-32"),
             converter=PrimitiveUnwrappingConverter(default_value=0.0),
         )
+
+
+# --8<-- [end:knob_widget]

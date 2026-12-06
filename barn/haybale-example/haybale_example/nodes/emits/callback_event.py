@@ -17,6 +17,7 @@ from haywire.api import (
 )
 
 
+# --8<-- [start:callback_event_node]
 @node(
     label="Callback Event",
     description="Listens for custom callbacks from other flows",
@@ -108,3 +109,6 @@ class CallbackEventNode(BaseNode):
 
         self.out("payload", payload)
         return "triggered"
+
+
+# --8<-- [end:callback_event_node]

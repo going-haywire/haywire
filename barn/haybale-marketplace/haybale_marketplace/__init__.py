@@ -5,6 +5,7 @@ from haywire.api.workbench import EditorRegistry, FarmhandRegistry, PanelRegistr
 from haywire.api import BaseLibrary, SettingsRegistry, library
 
 
+# --8<-- [start:marketplace_library]
 @library(
     file_watcher=True,
 )
@@ -52,3 +53,6 @@ class Library(BaseLibrary):
 
     def validate(self) -> bool:
         return True
+
+
+# --8<-- [end:marketplace_library]

@@ -30,10 +30,10 @@ Models are identified by digest, and a catalog reference follows the catalog: th
 Put one `.json` file per **catalog entry** in a `catalog/` folder of your library and register the folder:
 
 ```python
---8<-- "barn/haybale-example/haybale_example/__init__.py:49:50"
+--8<-- "barn/haybale-example/haybale_example/__init__.py:register_catalog_folder"
 ```
 
-The entry's registry key is `<library-id>:catalog:<file stem>` (component kind `catalog`, registered by `CatalogRegistry`), such as `haybale-example:catalog:1x-BroadcastToStudio-Compact-onnx`. A stem starts with a letter or digit and continues with letters, digits, `_` or `-`.
+The entry's registry key is `<library-id>:catalog:<file stem>` (component kind `catalog`, registered by [`CatalogRegistry`](../reference/api/CatalogRegistry.md)), such as `haybale-example:catalog:1x-BroadcastToStudio-Compact-onnx`. A stem starts with a letter or digit and continues with letters, digits, `_` or `-`.
 
 ### 2.1 File format
 
@@ -58,7 +58,7 @@ A **variant** is one item of `resources`. Its tags are `platform`, `type`, `back
 A single-file entry with two variants that differ in precision (the whole file is shipped in the demo library):
 
 ```json
---8<-- "barn/haybale-example/haybale_example/catalog/1x-BroadcastToStudio-Compact-onnx.json:24:45"
+--8<-- "barn/haybale-example/haybale_example/catalog/1x-BroadcastToStudio-Compact-onnx.json"
 ```
 
 A bundle, whose variant is several files stored together (a sketch; `files` replaces `urls` and `sha256` on the resource). This block is a schematic example: the `"…"` placeholders stand for real values, so it is not valid JSON as written.
@@ -127,7 +127,7 @@ The worker uses the best match **on this machine**. If a higher preference exist
 A node acquires its model lazily, in the worker, and releases it when the run ends. The pool is keyed by the resolved file plus a variant key you choose (device and dtype, say):
 
 ```python
---8<-- "barn/haybale-models/haybale_models/consumer.py:95:112"
+--8<-- "barn/haybale-models/haybale_models/consumer.py:acquire_and_release"
 ```
 
 Call `release_node(self)` from `on_shutdown`, and again from `on_teardown` as a backstop. The pool frees a model at once when its last holder releases it. There is no eviction: a model stays loaded while any running node holds it.

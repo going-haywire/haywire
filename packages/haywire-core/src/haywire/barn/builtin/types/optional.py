@@ -10,6 +10,7 @@ from haywire.core.types import WrapperType, type
 T = TypeVar("T")
 
 
+# --8<-- [start:optional_type]
 @type(
     label="Optional",
     description="A value of the wrapped type, or absence",
@@ -62,3 +63,6 @@ class OPTIONAL(WrapperType[T]):
       propagation — and "nothing to say this frame" is the honest downstream
       reading of *don't pass this parameter*.
     """
+
+
+# --8<-- [end:optional_type]

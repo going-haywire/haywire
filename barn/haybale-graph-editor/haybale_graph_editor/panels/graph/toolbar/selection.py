@@ -93,6 +93,7 @@ class CollapseToolbarPanel(BasePanel):
         btn.on("click", lambda _e=None: _toggle())
 
 
+# --8<-- [start:lock_toolbar_panel]
 @panel(
     surface=SelectionToolbar,
     label="Lock",
@@ -147,6 +148,9 @@ class LockToolbarPanel(BasePanel):
             tip.set_text(self._tip(now))
 
         btn.on("click", lambda _e=None: _toggle())
+
+
+# --8<-- [end:lock_toolbar_panel]
 
 
 @panel(

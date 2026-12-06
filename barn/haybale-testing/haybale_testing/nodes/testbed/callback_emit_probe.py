@@ -17,6 +17,7 @@ from haywire.api import (
 )
 
 
+# --8<-- [start:callback_emit_probe_node]
 @node(
     label="Callback Emit Probe",
     description="Test version of EmitCallback — emits a callback to trigger event nodes",
@@ -92,3 +93,6 @@ class CallbackEmitProbeNode(BaseNode):
                 )
 
         return "exec"
+
+
+# --8<-- [end:callback_emit_probe_node]

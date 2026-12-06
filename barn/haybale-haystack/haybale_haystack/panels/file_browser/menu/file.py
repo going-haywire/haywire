@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 _GRAPH_EXTS = frozenset({".haywire"})
 
 
+# --8<-- [start:open_in_haystack_menu_panel]
 @panel(
     surface=FileMenu,
     label="Load into Haystack",
@@ -66,3 +67,6 @@ class OpenInHaystackMenuPanel(BasePanel):
                 icon=hui.icon.graph,
                 on_click=_do_load,
             )
+
+
+# --8<-- [end:open_in_haystack_menu_panel]

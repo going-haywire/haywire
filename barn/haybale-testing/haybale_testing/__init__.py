@@ -21,6 +21,7 @@ from haywire.api import (
 from haywire.api.workbench import FarmhandRegistry, PanelRegistry, StateRegistry
 
 
+# --8<-- [start:testing_library]
 @library(
     file_watcher=True,
 )
@@ -81,6 +82,9 @@ class Library(BaseLibrary):
     def validate(self) -> bool:
         """Validate that the test library is properly structured"""
         return True
+
+
+# --8<-- [end:testing_library]
 
 
 # Export for entry point discovery

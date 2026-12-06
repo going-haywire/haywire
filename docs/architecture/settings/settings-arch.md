@@ -331,7 +331,7 @@ Everything else (mirror vs plain, set vs unset) rides that one `on_changed → p
 
 **Mirror-cell authority.** For a promoted mirror to read correctly headless, the setting keeps a **cross-mirror** field's cell synced to the resolved global (`_cell_for` seeds it, `_on_field_change` writes it, `reset` re-seeds, `__get__` reads it, `cleanup` unsubscribes). "Cross-mirror" = a `shadow`/`watch` of *another* setting (`bool(_mirror_key)` — the self-mirror stamping is gone, ADR 0013); a persistent field's live value is the registry-owned cell instead. Promotion does not change this: an unset promoted shadow keeps tracking its global in the cell's own value, behind any linked value (ADR 0040).
 
-**Value-less serialization; settings-first load.** A promoted port serializes with its type `recipe` like any other port, but omits `field_data` — the value round-trips through the settings block only. On load, settings bags restore *before* ports; `_bind_promoted_ports()` runs after ports deserialize and binds each promoted port to its setting's already-loaded cell (ADR 0014) — no propagation mid-load.
+**Value-less serialization; settings-first load.** A promoted port is not serialized in the node's ports block: the value and the promotion round-trip through the settings block only (ADR 0019). On load, settings bags restore *before* ports; `regenerate_promoted_ports()` then recreates each promoted port from its bag's record and binds it to its setting's already-loaded cell (ADR 0014), before edges wire — no propagation mid-load.
 
 **Unlinking reveals the own value.** The shared cell holds the setting's own value and, while an edge drives the promoted inlet, the linked value in front of it (`DataField`, ADR 0040). The setting reads what the node uses; saving and `reset` work on the own value; unlinking and demote show the own value again. Promotion marks nothing locally set, so an unset mirror keeps tracking its global.
 
@@ -630,7 +630,7 @@ Methods: `set(key, value)`, `reset(key)`.
 
 The settings UI harness in `tests/ui/harness/` lets Playwright tests verify rendered panel behaviour without spinning up the full Haywire app. It is a standalone NiceGUI app exposing three routes:
 
-- `GET /node?class=<dotted.ClassName>&bag=<bag_name>` — renders a `NodeSettings` bag via `render_reactive()`
+- `GET /node?class=<dotted.ClassName>&bag=<bag_name>` — renders a `NodeSettings` bag via `render_settings()`
 - `GET /schema?class=<dotted.ClassName>` — renders a `LibrarySettings` schema via `render_schema()`
 - `POST /api/set?key=<key>&value=<value>` — writes to the registry (for mirror propagation tests)
 

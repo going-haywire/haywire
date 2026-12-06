@@ -6,6 +6,7 @@ from __future__ import annotations
 from haywire.api import CALLBACK, EXEC, BaseNode, ExecutionContext, NodeType, node
 
 
+# --8<-- [start:edge_link_probe_node]
 @node(
     label="Edge Link Probe",
     search_tags=["testing", "edge", "link", "inlet", "outlet", "connection", "adapter"],
@@ -113,3 +114,6 @@ class EdgeLinkProbeNode(BaseNode):
     def worker(self, context: ExecutionContext) -> str | None:
         """Execute the node - return the constant value"""
         return None
+
+
+# --8<-- [end:edge_link_probe_node]

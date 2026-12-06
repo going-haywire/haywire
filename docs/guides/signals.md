@@ -12,48 +12,48 @@ see-also:
 
 A **signal** is anything that flows on the per-session bus. Editors and panels subscribe; writes trigger handlers. There are two equally first-class ways to author a signal:
 
-1. **`signal_field`** — declare a field on a host class; assignment emits.
-2. **Hand-authored `Signal` subclass** — declare a class; emit explicitly via `session.publish(...)`.
+1. **[`signal_field`](../reference/api/signal_field.md)** — declare a field on a host class; assignment emits.
+2. **Hand-authored [`Signal`](../reference/api/Signal.md) subclass** — declare a class; emit explicitly via `session.publish(...)`.
 
-Both paths produce signals that travel on the same `SignalBus`, are subscribed via the same `@redraw_on` / `@react_on` decorators, and follow the same hot-reload semantics. Picking between them is about *how the signal is shaped*, not *what it does*.
+Both paths produce signals that travel on the same `SignalBus`, are subscribed via the same [`@redraw_on`](../reference/api/redraw_on.md) / [`@react_on`](../reference/api/react_on.md) decorators, and follow the same hot-reload semantics. Picking between them is about *how the signal is shaped*, not *what it does*.
 
 ## Two equal authoring paths
 
-| Aspect            | `signal_field`                                       | Hand-authored `Signal` subclass                  |
+| Aspect            | [`signal_field`](../reference/api/signal_field.md)                                       | Hand-authored [`Signal`](../reference/api/Signal.md) subclass                  |
 | ----------------- | ---------------------------------------------------- | ------------------------------------------------ |
 | What you author   | A field on a `SignalSource` subclass                 | A class in your module                           |
 | Emit trigger      | Bare attribute assignment (`ctx.active_file = path`) | Explicit `session.publish(signal_instance)`      |
 | Payload           | None — handler reads the field back                  | Whatever fields you declare on the dataclass     |
-| Subscription key  | The field reference (`SessionContext.active_file`)   | The class (`SelectionMoved`)                     |
+| Subscription key  | The field reference ([`SessionContext.active_file`](../reference/api/SessionContext.md#active_file))   | The class ([`SelectionMoved`](../reference/api/SelectionMoved.md))                     |
 | Cross-session     | Derived from host class scope (AppState broadcasts)  | Set `cross_session: ClassVar[bool] = True`       |
 
-The decorators, the bus, the dispatch order, and the handler protocol are identical for both. You can mix them freely in one `@redraw_on(...)`.
+The decorators, the bus, the dispatch order, and the handler protocol are identical for both. You can mix them freely in one [`@redraw_on(...)`](../reference/api/redraw_on.md).
 
 ## When to use which
 
-Use **`signal_field`** when:
+Use **[`signal_field`](../reference/api/signal_field.md)** when:
 
 - A single value changed and "just look again" is the right semantic.
-- You'd otherwise pair a field with a sibling event class (`active_file` + `ActiveFileMoved`).
-- The host class already exists (`SessionContext`, your `SessionState`, your `AppState`).
+- You'd otherwise pair a field with a sibling event class that only announces the field changed.
+- The host class already exists ([`SessionContext`](../reference/api/SessionContext.md), your [`SessionState`](../reference/api/SessionState.md), your [`AppState`](../reference/api/AppState.md)).
 
 Use a **hand-authored Signal** when:
 
-- The signal carries payload that *isn't a field value* — a delta (`NodesMutated(added=..., removed=...)`), a reason (`SelectionMoved(reason="undo")`), a transient input (`KeyPressed(key="Esc")`).
-- The fact is coarse-grained and modeling it as per-field writes would produce signal storms during a multi-step operation (`HaystackReloaded`, `LibraryCatalogChanged`, `GraphDataMutated`).
-- You're modeling an imperative — "do X" — rather than an observation. Use `CommandSignal` for these (`Reveal`, `Close`, `BroadcastClose`).
+- The signal carries payload that *isn't a field value* — a delta (which nodes were added and removed), a reason (why something moved), a transient input (which key was pressed).
+- The fact is coarse-grained and modeling it as per-field writes would produce signal storms during a multi-step operation (`HaystackReloaded`, [`LibraryCatalogChanged`](../reference/api/LibraryCatalogChanged.md), [`GraphDataMutated`](../reference/api/GraphDataMutated.md)).
+- You're modeling an imperative — "do X" — rather than an observation. Use [`CommandSignal`](../reference/api/CommandSignal.md) for these ([`Reveal`](../reference/api/Reveal.md), [`Close`](../reference/api/Close.md), [`BroadcastClose`](../reference/api/BroadcastClose.md)).
 
 ## Path 1: `signal_field`
 
 ### Hosts
 
-`signal_field` works on the three `SignalSource` subclasses:
+[`signal_field`](../reference/api/signal_field.md) works on the three `SignalSource` subclasses:
 
 | Host             | Instance cardinality        | Emit cardinality           |
 | ---------------- | --------------------------- | -------------------------- |
-| `SessionContext` | one per session             | this session's bus         |
-| `SessionState`   | one per session per class   | this session's bus         |
-| `AppState`       | one, shared across sessions | broadcast to every session |
+| [`SessionContext`](../reference/api/SessionContext.md) | one per session             | this session's bus         |
+| [`SessionState`](../reference/api/SessionState.md)   | one per session per class   | this session's bus         |
+| [`AppState`](../reference/api/AppState.md)       | one, shared across sessions | broadcast to every session |
 
 A reader sees `class HaystackState(AppState):` and knows signal fields on it reach every session — the same way they know `ctx.app_data[HaystackState]` returns a shared instance. No flag at the field site re-states this; the base class already does.
 
@@ -67,16 +67,16 @@ class EditState(SessionState):
     selected_nodes: set[str] = signal_field(set())
 ```
 
-The annotation describes instance-level access — the value, not a wrapper. `signal_field(initial)` takes only the initial value. No signal class, no path argument, no flags.
+The annotation describes instance-level access — the value, not a wrapper. [`signal_field(initial)`](../reference/api/signal_field.md) takes only the initial value. No signal class, no path argument, no flags.
 
-Identical shape on `SessionContext`:
+Identical shape on [`SessionContext`](../reference/api/SessionContext.md):
 
 ```python
 class SessionContext(SignalSource):
     active_file: Optional[Path] = signal_field(None)
 ```
 
-And on `AppState` — the only difference is emit cardinality (writes broadcast to every session):
+And on [`AppState`](../reference/api/AppState.md) — the only difference is emit cardinality (writes broadcast to every session):
 
 ```python
 class HaystackState(AppState):
@@ -102,7 +102,7 @@ No `.value` anywhere.
 
 ### Accessing state from a session
 
-`SessionContext` exposes two scope-bound proxies. Reads look the same regardless of host scope:
+[`SessionContext`](../reference/api/SessionContext.md) exposes two scope-bound proxies. Reads look the same regardless of host scope:
 
 ```python
 # SessionContext — flat attribute on ctx.
@@ -143,7 +143,7 @@ ctx.active_library = new
 # `new is old` → False → fires. Subscribers re-read and rebind to v2.
 ```
 
-If the short-circuit were `==`-based, this assignment would skip silently. `active_library` on `SessionContext` is exactly this pattern.
+If the short-circuit were `==`-based, this assignment would skip silently. `active_library` on [`SessionContext`](../reference/api/SessionContext.md) is exactly this pattern.
 
 ### In-place mutation does not fire
 
@@ -168,23 +168,23 @@ edit.selected_nodes = new_set
 
 ### Declaring
 
-Inherit `Signal` for observations or `CommandSignal` for imperatives. Both are frozen dataclasses with `kw_only=True`:
+Inherit [`Signal`](../reference/api/Signal.md) for observations or [`CommandSignal`](../reference/api/CommandSignal.md) for imperatives. Both are frozen dataclasses with `kw_only=True`:
 
-An observation carries only what a subscriber cannot look up for itself. `SelectionMoved` deliberately carries **no** payload — subscribers read the current selection off the owning library's `SessionState`, so the signal cannot go stale relative to the state it announces:
+An observation carries only what a subscriber cannot look up for itself. [`SelectionMoved`](../reference/api/SelectionMoved.md) deliberately carries **no** payload — subscribers read the current selection off the owning library's [`SessionState`](../reference/api/SessionState.md), so the signal cannot go stale relative to the state it announces:
 
 ```python
 --8<-- "packages/haywire-core/src/haywire/core/signals/vocabulary.py:selection_moved"
 ```
 
-An imperative names its target. `Reveal` takes the **editor class**, not a string key — so a typo is a `NameError` at import rather than a silently dropped command, and the AppShell can read `class_identity.default_slot` straight off it:
+An imperative names its target. [`Reveal`](../reference/api/Reveal.md) takes the **editor class**, not a string key — so a typo is a `NameError` at import rather than a silently dropped command, and the AppShell can read `class_identity.default_slot` straight off it:
 
 ```python
 --8<-- "packages/haywire-core/src/haywire/core/signals/vocabulary.py:reveal"
 ```
 
-Naming the class means importing it, which a publisher cannot always do: `haywire-core` may never import a barn library. So `Reveal` is one member of a family rooted at `RevealSignal`, which carries `binding_id` and `label` and *nothing* about which editor. Subclasses that name no editor (`RevealComponentSource`, `RevealComponentDocs`, `RevealSource`, `RevealAddVolume`) are claimed by whichever editor class declares `@reveal_on` for them — the publisher describes *what* to show, the editor decides that it is the one to show it. See [components/editors](../components/editors/editor-canon.md#3-important-concepts) for the decorator and its hook contract.
+Naming the class means importing it, which a publisher cannot always do: `haywire-core` may never import a barn library. So [`Reveal`](../reference/api/Reveal.md) is one member of a family rooted at [`RevealSignal`](../reference/api/RevealSignal.md), which carries `binding_id` and `label` and *nothing* about which editor. Subclasses that name no editor ([`RevealComponentSource`](../reference/api/RevealComponentSource.md), [`RevealComponentDocs`](../reference/api/RevealComponentDocs.md), [`RevealSource`](../reference/api/RevealSource.md), [`RevealAddVolume`](../reference/api/RevealAddVolume.md)) are claimed by whichever editor class declares [`@reveal_on`](../reference/api/reveal_on.md) for them — the publisher describes *what* to show, the editor decides that it is the one to show it. See [components/editors](../components/editors/editor-canon.md#3-important-concepts) for the decorator and its hook contract.
 
-`Signal` and `CommandSignal` both carry the `cross_session: ClassVar[bool] = False` flag from `Signal`. Override on a subclass to opt into cross-session broadcast:
+[`Signal`](../reference/api/Signal.md) and [`CommandSignal`](../reference/api/CommandSignal.md) both carry the `cross_session: ClassVar[bool] = False` flag from [`Signal`](../reference/api/Signal.md). Override on a subclass to opt into cross-session broadcast:
 
 ```python
 --8<-- "packages/haywire-core/src/haywire/core/signals/vocabulary.py:library_catalog_changed"
@@ -204,9 +204,9 @@ ctx.session.publish(SelectionMoved())
 
 `Session.publish` routes the signal based on the class's `cross_session` flag — local signals go to this session's own bus, cross-session signals delegate to `SignalDispatcher.broadcast` which dispatches to every registered **peer** (including the originator).
 
-`publish` / `subscribe` are not `Session`'s own — they come from `SignalPeer`, and a `Session` is one *kind* of peer (the browser-tab kind). Non-browser peers — an agent-facing MCP host, a CLI, a headless embedding — join the same fan-out without a `WorkspaceManager` or a `SessionContext`. Nothing in `haywire.core.signals` imports NiceGUI or knows a browser exists.
+`publish` / `subscribe` are not `Session`'s own — they come from `SignalPeer`, and a `Session` is one *kind* of peer (the browser-tab kind). Non-browser peers — an agent-facing MCP host, a CLI, a headless embedding — join the same fan-out without a `WorkspaceManager` or a [`SessionContext`](../reference/api/SessionContext.md). Nothing in `haywire.core.signals` imports NiceGUI or knows a browser exists.
 
-`CommandSignal` subclasses travel the same way. The AppShell subscribes to each command type and routes it (e.g. `Reveal` opens the editor in its default slot).
+[`CommandSignal`](../reference/api/CommandSignal.md) subclasses travel the same way. The AppShell subscribes to each command type and routes it (e.g. [`Reveal`](../reference/api/Reveal.md) opens the editor in its default slot).
 
 ### Before you declare one: the framework vocabulary
 
@@ -216,69 +216,66 @@ Check this list first. It is **not** a catalogue of every signal in a running ap
 
 | Signal | Means | Cross-session |
 | --- | --- | --- |
-| `ActiveGraphMoved` | The active graph moved | — |
-| `SelectionMoved` | Node/edge selection moved on the canvas | — |
-| `RevealGraphInstance` | "Is this graph yours? If so, select this node/edge." Every open subscriber self-matches | — |
-| `GraphDataMutated` | Graph contents changed (nodes, edges, props) | ✅ |
-| `GraphUnsavedChanged` | A graph's unsaved state changed and nothing else a panel draws did (a value edit on a saved graph); unsaved markers subscribe to it | ✅ |
-| `LibraryCatalogChanged` | Installed-library set/state changed | ✅ |
-| `ErrorLogged` | A new error was recorded in the process-wide ledger | ✅ |
-| `ErrorLedgerChanged` | A ledger entry's triage state changed (seen/deleted) | ✅ |
-| `VolumesChanged` | The volumes file changed (a volume added, edited, removed or reset); subscribers re-read `list_volumes()` | ✅ |
+| [`ActiveGraphMoved`](../reference/api/ActiveGraphMoved.md) | The active graph moved | — |
+| [`SelectionMoved`](../reference/api/SelectionMoved.md) | Node/edge selection moved on the canvas | — |
+| [`RevealGraphInstance`](../reference/api/RevealGraphInstance.md) | "Is this graph yours? If so, select this node/edge." Every open subscriber self-matches | — |
+| [`GraphDataMutated`](../reference/api/GraphDataMutated.md) | Graph contents changed (nodes, edges, props) | ✅ |
+| [`GraphUnsavedChanged`](../reference/api/GraphUnsavedChanged.md) | A graph's unsaved state changed and nothing else a panel draws did (a value edit on a saved graph); unsaved markers subscribe to it | ✅ |
+| [`LibraryCatalogChanged`](../reference/api/LibraryCatalogChanged.md) | Installed-library set/state changed | ✅ |
+| [`ErrorLogged`](../reference/api/ErrorLogged.md) | A new error was recorded in the process-wide ledger | ✅ |
+| [`ErrorLedgerChanged`](../reference/api/ErrorLedgerChanged.md) | A ledger entry's triage state changed (seen/deleted) | ✅ |
+| [`VolumesChanged`](../reference/api/VolumesChanged.md) | The volumes file changed (a volume added, edited, removed or reset); subscribers re-read [`list_volumes()`](../reference/api/list_volumes.md) | ✅ |
 
 **Imperatives** — "do Y"; conventionally one subscriber (the AppShell):
 
 | Signal | Means | Cross-session |
 | --- | --- | --- |
-| `Reveal` | Bring a **named** editor to the front in its default slot | — |
-| `RevealComponentSource` | "Show this component's code" — a registry key, no editor named | — |
-| `RevealComponentDocs` | "Show this component's docs" — same shape, different claimant | — |
-| `RevealSource` | "Open this file" — `binding_id` *is* the path, no editor named | — |
-| `RevealAddVolume` | "Let the user add this volume" — the Volumes editor's Add dialog, filled in; the user adds or cancels | — |
-| `Close` | Close every tab bound to `binding_id`, this session | — |
-| `BroadcastClose` | Same, but every session — for facts, not clicks | ✅ |
+| [`Reveal`](../reference/api/Reveal.md) | Bring a **named** editor to the front in its default slot | — |
+| [`RevealComponentSource`](../reference/api/RevealComponentSource.md) | "Show this component's code" — a registry key, no editor named | — |
+| [`RevealComponentDocs`](../reference/api/RevealComponentDocs.md) | "Show this component's docs" — same shape, different claimant | — |
+| [`RevealSource`](../reference/api/RevealSource.md) | "Open this file" — `binding_id` *is* the path, no editor named | — |
+| [`RevealAddVolume`](../reference/api/RevealAddVolume.md) | "Let the user add this volume" — the Volumes editor's Add dialog, filled in; the user adds or cancels | — |
+| [`Close`](../reference/api/Close.md) | Close every tab bound to `binding_id`, this session | — |
+| [`BroadcastClose`](../reference/api/BroadcastClose.md) | Same, but every session — for facts, not clicks | ✅ |
 
-**Editor commands** — `EditorCommand` subclasses: "do Y in the editor bound to `binding_id`". A key press publishes one; only the wrapper of that binding delivers it, and only when the session's principal holds the command's `requires` tier ([ADR 0050](../adr/0050-keyboard-commands-are-editor-addressed-command-signals.md)):
+**Editor commands** — [`EditorCommand`](../reference/api/EditorCommand.md) subclasses: "do Y in the editor bound to `binding_id`". A key press publishes one; only the wrapper of that binding delivers it, and only when the session's principal holds the command's `requires` tier ([ADR 0050](../adr/0050-keyboard-commands-are-editor-addressed-command-signals.md)):
 
 | Signal | `command_id` | Default keys | Access |
 | --- | --- | --- | --- |
-| `Copy` | `copy` | `Mod+C` | view |
-| `Cut` | `cut` | `Mod+X` | edit |
-| `Paste` | `paste` | `Mod+V` (from the browser's `paste` event; carries `text`) | edit |
-| `Duplicate` | `duplicate` | `Mod+D` | edit |
-| `Delete` | `delete` | `Delete`, `Backspace` | edit |
-| `Undo` | `undo` | `Mod+Z` | edit |
-| `Redo` | `redo` | `Mod+Shift+Z`, `Mod+Y` | edit |
-| `SelectAll` | `select_all` | `Mod+A` | view |
-| `Save` | `save` | `Mod+S` (also from a focused text field) | edit |
+| [`Copy`](../reference/api/Copy.md) | `copy` | `Mod+C` | view |
+| [`Cut`](../reference/api/Cut.md) | `cut` | `Mod+X` | edit |
+| [`Paste`](../reference/api/Paste.md) | `paste` | `Mod+V` (from the browser's `paste` event; carries `text`) | edit |
+| [`Duplicate`](../reference/api/Duplicate.md) | `duplicate` | `Mod+D` | edit |
+| [`Delete`](../reference/api/Delete.md) | `delete` | `Delete`, `Backspace` | edit |
+| [`Undo`](../reference/api/Undo.md) | `undo` | `Mod+Z` | edit |
+| [`Redo`](../reference/api/Redo.md) | `redo` | `Mod+Shift+Z`, `Mod+Y` | edit |
+| [`SelectAll`](../reference/api/SelectAll.md) | `select_all` | `Mod+A` | view |
+| [`Save`](../reference/api/Save.md) | `save` | `Mod+S` (also from a focused text field) | edit |
 
 `Mod` is Cmd on macOS and Ctrl elsewhere. A command that does not apply in the target editor does nothing. A key whose command needs a tier the principal lacks does not reach the browser either: the studio shows "‹Label› needs ‹tier› access" instead.
 
 Two pairs look similar and are not interchangeable:
 
-- **`ErrorLogged` vs `ErrorLedgerChanged`** — the first fires only when a *new* error arrives (so it drives toasts and unseen badges); the second fires on triage mutations. Keying a "new error" indicator off the second makes it flash when the user marks something as read.
-- **`Close` vs `BroadcastClose`** — use `Close` for a session-local decision (this user dismissed a dialog) and `BroadcastClose` only when the underlying entity is gone for *everyone*.
-
-!!! note "Three of these are not exported from the package root"
-    `RevealGraphInstance`, `ErrorLogged`, and `ErrorLedgerChanged` are absent from `vocabulary.__all__` despite being used across the codebase. Import them from `haywire.core.signals` as usual — the omission is in `__all__`, not the module.
+- **[`ErrorLogged`](../reference/api/ErrorLogged.md) vs [`ErrorLedgerChanged`](../reference/api/ErrorLedgerChanged.md)** — the first fires only when a *new* error arrives (so it drives toasts and unseen badges); the second fires on triage mutations. Keying a "new error" indicator off the second makes it flash when the user marks something as read.
+- **[`Close`](../reference/api/Close.md) vs [`BroadcastClose`](../reference/api/BroadcastClose.md)** — use [`Close`](../reference/api/Close.md) for a session-local decision (this user dismissed a dialog) and [`BroadcastClose`](../reference/api/BroadcastClose.md) only when the underlying entity is gone for *everyone*.
 
 ### Navigating the studio with `Reveal`
 
-The most common `Reveal` use is not "open an editor" on its own — it is **point an editor at something and make sure the user is looking at it**. Those are two steps, and doing only the first is a common bug: the panel updates correctly while collapsed, and the user sees nothing happen.
+The most common [`Reveal`](../reference/api/Reveal.md) use is not "open an editor" on its own — it is **point an editor at something and make sure the user is looking at it**. Those are two steps, and doing only the first is a common bug: the panel updates correctly while collapsed, and the user sees nothing happen.
 
-`open_component_source` — function in `studio:editor:error_navigation`
+`open_component_source`, in `haybale_studio.editors.error_navigation`, points the source viewer at a component:
 
 ```python
---8<-- "barn/haybale-studio/haybale_studio/editors/error_navigation.py:64:74"
+--8<-- "barn/haybale-studio/haybale_studio/editors/error_navigation.py:open_component_source"
 ```
 
-Set the context field the editor follows, then publish `Reveal` so a collapsed slot pops open. `haybale_studio.editors.error_navigation` collects these helpers — prefer calling one over re-implementing the pair at each call site.
+It publishes [`RevealComponentSource`](../reference/api/RevealComponentSource.md), a [`RevealSignal`](../reference/api/RevealSignal.md) subclass that names what to show and no editor. The editor that declares [`@reveal_on(RevealComponentSource)`](../reference/api/reveal_on.md) sets the context field it follows, then the framework reveals its slot, so a collapsed slot pops open: both steps, in that order, declared once on the editor. `haybale_studio.editors.error_navigation` collects these helpers; call one rather than publishing at each call site.
 
-When the publisher cannot name the editor, the pairing moves into the editor instead: publish a `RevealSignal` subclass and let the editor's `@reveal_on` hook set the context field, with the framework doing the reveal. Same two steps, same order, declared once on the editor rather than repeated at every call site.
+A publisher that can import the editor class may take both steps itself: set the context field the editor follows, then publish [`Reveal`](../reference/api/Reveal.md).
 
 ### Hot-reload dependency rule
 
-When your library defines a `Signal` subclass that **another** library subscribes to, declare your library in the subscriber's `LibraryIdentity.dependencies`:
+When your library defines a [`Signal`](../reference/api/Signal.md) subclass that **another** library subscribes to, declare your library in the subscriber's `LibraryIdentity.dependencies`:
 
 ```python
 # In the subscriber library's identity:
@@ -291,7 +288,7 @@ LIBRARY = LibraryIdentity(
 )
 ```
 
-Without this, hot-reload of the signal-declaring library can leave the subscriber holding a stale class reference, causing `isinstance` checks to spuriously return `False`. Synthetic signals from `signal_field` follow the same rule: if you `@redraw_on(OtherLibState.some_field)`, declare `OtherLibState`'s library in your dependencies.
+Without this, hot-reload of the signal-declaring library can leave the subscriber holding a stale class reference, causing `isinstance` checks to spuriously return `False`. Synthetic signals from [`signal_field`](../reference/api/signal_field.md) follow the same rule: if you [`@redraw_on(OtherLibState.some_field)`](../reference/api/redraw_on.md), declare `OtherLibState`'s library in your dependencies.
 
 ## Subscribing — uniform across both paths
 
@@ -320,11 +317,11 @@ class FileViewerEditor(BaseEditor):
         ...
 ```
 
-`@redraw_on` triggers `wrapper.redraw()` after the handler returns — exactly once per dispatch pass even if several `@redraw_on` handlers on this editor match the same signal. `@react_on` is for pure side-effects without redraw.
+[`@redraw_on`](../reference/api/redraw_on.md) triggers `wrapper.redraw()` after the handler returns — exactly once per dispatch pass even if several [`@redraw_on`](../reference/api/redraw_on.md) handlers on this editor match the same signal. [`@react_on`](../reference/api/react_on.md) is for pure side-effects without redraw.
 
 ### Inside the handler
 
-**For `signal_field` signals**, the payload is empty. Read the field back:
+**For [`signal_field`](../reference/api/signal_field.md) signals**, the payload is empty. Read the field back:
 
 ```python
 @redraw_on(SessionContext.active_file)
@@ -361,7 +358,7 @@ Trivial loops (writing back the same value) self-terminate via the identity shor
 
 ### "I want to add reactive state to my library"
 
-Use `signal_field` on a `SessionState` or `AppState` subclass:
+Use [`signal_field`](../reference/api/signal_field.md) on a [`SessionState`](../reference/api/SessionState.md) or [`AppState`](../reference/api/AppState.md) subclass:
 
 ```python
 from haywire.api.workbench import SessionState, signal_field
@@ -373,11 +370,11 @@ class MyLibState(SessionState):
     selected_channels: set[int] = signal_field(set())
 ```
 
-Subscribers reference the field directly: `@redraw_on(MyLibState.active_device)`.
+Subscribers reference the field directly: [`@redraw_on(MyLibState.active_device)`](../reference/api/redraw_on.md).
 
 ### "I want to emit a coarse-grained event with payload"
 
-Author a `Signal` subclass:
+Author a [`Signal`](../reference/api/Signal.md) subclass:
 
 ```python
 @dataclass(frozen=True, kw_only=True)
@@ -397,7 +394,7 @@ ctx.session.publish(CalibrationCompleted(
 
 ### "I want to model an imperative"
 
-Use `CommandSignal`:
+Use [`CommandSignal`](../reference/api/CommandSignal.md):
 
 ```python
 @dataclass(frozen=True, kw_only=True)
@@ -410,11 +407,11 @@ class FlashLed(CommandSignal):
 ctx.session.publish(FlashLed(device_id="dev-1", duration_ms=200))
 ```
 
-A single subscriber (typically a device driver editor) handles it. Convention is one subscriber per `CommandSignal` type, but the bus does not enforce that.
+A single subscriber (typically a device driver editor) handles it. Convention is one subscriber per [`CommandSignal`](../reference/api/CommandSignal.md) type, but the bus does not enforce that.
 
 ### Adding a keyboard command
 
-A keyboard shortcut is an `EditorCommand`. To give your editor a key, subscribe to a command that declares it — one of the nine above, or your own:
+A keyboard shortcut is an [`EditorCommand`](../reference/api/EditorCommand.md). To give your editor a key, subscribe to a command that declares it — one of the nine above, or your own:
 
 ```python
 from dataclasses import dataclass
@@ -439,18 +436,18 @@ class MyEditor(BaseEditor):
 ```
 
 - **Subscribing claims the keys.** The keymap is built from the commands each editor class subscribes to; there is no separate registration. The handler runs only for key presses aimed at this editor's binding, from a principal holding `requires`.
-- **The editor root needs no work.** Slot tab panels already carry `data-hw-binding`, so a pointer-down anywhere in your editor's slot makes the slot the **active slot** and your editor the **target editor**; the slot's bar lights. Keys typed into a text field, or pressed inside an open dialog or Popup, stay with the page; the one exception is a command with `in_text_fields = True` (`Save`), which also fires from a text field. Before it, the focused `input` or `textarea` gets a bubbling `hw-commit` DOM event, then a blur and refocus, so a pending value commits first — a widget that commits on blur listens for `hw-commit` too.
+- **The editor root needs no work.** Slot tab panels already carry `data-hw-binding`, so a pointer-down anywhere in your editor's slot makes the slot the **active slot** and your editor the **target editor**; the slot's bar lights. Keys typed into a text field, or pressed inside an open dialog or Popup, stay with the page; the one exception is a command with `in_text_fields = True` ([`Save`](../reference/api/Save.md)), which also fires from a text field. Before it, the focused `input` or `textarea` gets a bubbling `hw-commit` DOM event, then a blur and refocus, so a pending value commits first — a widget that commits on blur listens for `hw-commit` too.
 - **Clashes are reported, not raised.** Two commands claiming one combo in the same editor, a browser-reserved combo (`Mod+W`, `Mod+T`, …), a combo that does not parse (see `normalize_combo`), or a `command_id` declared twice each log a warning to the error ledger; see `build_keymap` in `haywire.ui.keymap` for which one wins.
 - **Show the key on the menu row** with `hui.menu_row(..., command=Rotate)` or `hui.icon_action(..., command=Rotate)`; the row's `on_click` still calls the verb itself.
 - **No default uses Alt**, and Alt combinations are not guaranteed across keyboard layouts (outside macOS, Ctrl+Alt is AltGr and is matched on the character it types). Only the first `default_keys` entry is displayed.
 
 ## Constraints
 
-- **Hosts of `signal_field` must inherit `SignalSource`.** The three concrete bases are `SessionContext`, `SessionState`, `AppState`. A class that uses `signal_field()` without one of those fails at class-definition time with a clear error.
+- **Hosts of [`signal_field`](../reference/api/signal_field.md) must inherit `SignalSource`.** The three concrete bases are [`SessionContext`](../reference/api/SessionContext.md), [`SessionState`](../reference/api/SessionState.md), [`AppState`](../reference/api/AppState.md). A class that uses [`signal_field()`](../reference/api/signal_field.md) without one of those fails at class-definition time with a clear error.
 
-- **Shadowing `signal_field`s in subclasses is forbidden.** A subclass that redeclares a parent's signal field raises `TypeError` at class-definition. If a subclass needs different per-class behavior, model it as two different fields.
+- **Shadowing [`signal_field`](../reference/api/signal_field.md)s in subclasses is forbidden.** A subclass that redeclares a parent's signal field raises `TypeError` at class-definition. If a subclass needs different per-class behavior, model it as two different fields.
 
-- **Don't write `signal_field`s in `__init__`.** Container weakref wiring (the `self.session` / `self._dispatcher` references that `_signal_emit` derefs) is stamped between `cls()` and `on_enable()`. Writes during `__init__` predate the wiring and raise. Write in `on_enable()` or later.
+- **Don't write [`signal_field`](../reference/api/signal_field.md)s in `__init__`.** Container weakref wiring (the `self.session` / `self._dispatcher` references that `_signal_emit` derefs) is stamped between `cls()` and `on_enable()`. Writes during `__init__` predate the wiring and raise. Write in `on_enable()` or later.
 
 - **Hand-authored signals must be frozen dataclasses with `kw_only=True`.** This matches the framework's signal vocabulary; non-frozen or positional dataclasses won't interoperate cleanly with re-entrant write detection or the synthesis path.
 

@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
 
 
+# --8<-- [start:node_info_panel]
 @panel(
     surface=NodeInspector,
     requires=AccessTier.VIEW,
@@ -53,6 +54,9 @@ class NodeInfoPanel(BasePanel):
             hui.info_row("Label", str(label))
             hui.info_row("Class", str(cls_name))
             hui.info_row("ID", str(node_id))
+
+
+# --8<-- [end:node_info_panel]
 
 
 @panel(

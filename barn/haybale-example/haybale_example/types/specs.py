@@ -4,6 +4,7 @@ from __future__ import annotations
 from haywire.api import FLOAT, type
 
 
+# --8<-- [start:temperature_type]
 @type(
     label="Temperature",
     description="Temperature data types",
@@ -31,3 +32,6 @@ class TEMPERATURE(FLOAT):
     """
 
     pass
+
+
+# --8<-- [end:temperature_type]
