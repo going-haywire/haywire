@@ -42,13 +42,26 @@ class SkinIdentity(BaseIdentity):
 
 
 class BaseSkin(ABC):
-    """Abstract base class for all NodeSkin classes.
+    """Base class of a node skin: it draws a node's card.
 
-    NodeSkin classes define the look and structure of nodes.
-    They are cached and reused by the SkinFactory.
+    Implement ``render``. One instance of each skin draws every card that uses it,
+    in every graph and session, so a skin keeps no state per card between renders
+    and reads everything from the wrapper on each call.
 
-    Override ``pin_icons`` with a ``PinIconResolver`` subclass to restyle every
-    pin this skin draws; a glyph declared on a port or its type still wins.
+    A skin draws and never writes. Every control on a card is a widget drawn with
+    ``render_widget`` or ``render_setting_widget``, whose writes take the card's
+    edit route: it checks the level mode, marks the graph unsaved and records the
+    undo step. Below level mode ``edit`` a card takes pointer input only on
+    elements stamped with ``stamp_requires``; those two calls stamp their widgets.
+
+    The card's classes are a contract with the canvas: ``node-card`` (the card
+    follows a manual resize), ``zoom-pan-lod0`` (the hover and zoom detail) and
+    ``drag-handle`` (pressing that element drags the node). A card without one
+    renders, and silently loses that behaviour.
+
+    After ``render``, ``render_markers`` draws the diagnostics and comment badges.
+    Override ``pin_icons`` with a ``PinIconResolver`` subclass to restyle every pin
+    this skin draws; a glyph declared on a port or its type still wins.
     """
 
     class_identity: ClassVar[SkinIdentity]
@@ -257,23 +270,22 @@ class BaseSkin(ABC):
 
     @abstractmethod
     def render(self, main_card: ui.card, wrapper: NodeWrapper, *, on_stage: bool) -> UINodeCard:
-        """Render a node into the main_card.
+        """Draw the node into ``main_card``: the card's classes and style, its content, its pins.
 
-        Usage:
-        ```
-        # Set up main card appearance
-        main_card.classes().style()
+        Called on every redraw of the card. Draw pins with ``render_pin`` and
+        widgets with ``render_widget``. The node's collapse and layout direction
+        are resolved through the studio, graph and node settings; ``NodeSkin`` in
+        haybale-graph-editor reads both (``is_collapsed``, ``layout_of``). A skin
+        that ignores them draws every node unfolded and left to right: slower,
+        never broken.
 
-        with main_card:
-            # Add UI elements here
-        ```
         Args:
-            main_card: The NiceGUI ui.card() element to render the node into
-            wrapper: The NodeWrapper containing the HaywireNode to render
-            on_stage: True when drawing for a stage view. A stage canvas draws the node's
-                stage skin (``props.stage_skin``); a skin that suits both views draws its
-                stage card here, e.g. expanded and with only the on-stage pins.
-
+            main_card: The card to draw into: set its classes and style, then draw
+                inside ``with main_card:``.
+            wrapper: The node to draw, with its id.
+            on_stage: True when drawing for a stage view, which uses the node's
+                stage skin. A skin that suits both views draws its stage card here:
+                unfolded, left to right, with the on-stage pins only.
         """
         pass
 
@@ -298,6 +310,11 @@ class BaseSkin(ABC):
 
         ``False`` draws the card at full detail whatever the setting. Override to opt out
         in a view; the default honours it in both.
+
+        A skin that honours it builds every element and marks each with the rank that
+        shows it; the canvas hides the rest. The marks are classes: ``hw-detail-pins_all``
+        on an unlinked pin, ``hw-detail-widget`` on a widget's container,
+        ``hw-detail-label`` on a port label and ``hw-detail-diagnostic`` on diagnostics.
         """
         return True
 
