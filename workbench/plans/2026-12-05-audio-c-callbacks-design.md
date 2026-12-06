@@ -2,7 +2,7 @@
 
 Date: 2026-12-05 · Branch: `docs/audio-c-callbacks-design` · Issue: [#323](https://github.com/going-haywire/haywire/issues/323) · Evidence: [2026-12-04-audio-soak-results.md](2026-12-04-audio-soak-results.md) · Harness: [workbench/playground/audio-soak/](../playground/audio-soak/README.md)
 
-| Status | design only, waiting for the owner's word; no code, no repository, no package |
+| Status | design decided (owner, 2026-12-06); no code, no repository, no package yet. Slice 0 done ([#364](https://github.com/going-haywire/haywire/pull/364)) |
 |---|---|
 
 ## Summary
@@ -34,7 +34,7 @@ Date: 2026-12-05 · Branch: `docs/audio-c-callbacks-design` · Issue: [#323](htt
 
 ## What the C callback does
 
-One small C library, `rt` below (name reserved for the owner), with two stream kinds and no
+One small C library, `rt` below (package `haywire-audiocore`), with two stream kinds and no
 knowledge of Haywire.
 
 ### Input
@@ -172,12 +172,14 @@ rare, and every behaviour change stays in the monorepo.
 
 **Recommendation: N-a**, because the C code changes rarely and its release must not touch the
 monorepo's. Name: not `haybale-*`, which means a Haywire library (glossary); something like
-`haywire-rtaudio` or `haywire-audio-rt`. The owner names it.
+`haywire-rtaudio` or `haywire-audio-rt`.
+
+**Decided (owner, 2026-12-06): N-a, named `haywire-audiocore`.**
 
 ### Choice D: how haybale-audio depends on it
 
 - **D-a. A required dependency with platform markers** for exactly the platforms it has wheels
-  for (`"<name>>=0.1; sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine in 'x86_64 aarch64')"`).
+  for (`"haywire-audiocore>=0.1; sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine in 'x86_64 aarch64')"`).
   Everyone on those platforms gets it without asking; elsewhere the fallback runs.
 - **D-b. An extra** (`haybale-audio[rt]`). Users must know to ask; most would not.
 - **D-c. Required everywhere, with an sdist.** An unsupported platform then needs a compiler at
@@ -354,20 +356,22 @@ approve.
 Each haybale-audio slice keeps the Python path's tests and adds tests of the C path that skip
 where the package is missing, against fake device drivers (no sound card in CI).
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-05 and 2026-12-06)
 
-| Choice | Options | Recommendation |
+Every choice is decided, each as recommended.
+
+| Choice | Options | Decided |
 |---|---|---|
 | P: form of the C code | a separate cffi ABI-mode shared library · b in haybale-audio · c API mode · d rtmixer · e child process · f free-threaded | **a** |
-| N: home and name | a new repository · b monorepo folder; name | **a**; name yours (not `haybale-*`) |
+| N: home and name | a new repository · b monorepo folder | **a**, `haywire-audiocore` |
 | D: dependency | a markers · b extra · c everywhere with sdist | **a** |
-| O: platform order | a Linux first · b PortAudio first · c both **b, decided** (owner, 2026-12-06), after slice 0 |
-| W: Windows wheel | a in 0.1.0 · b later | **a** (the code is the same as macOS) |
+| O: platform order | a Linux first · b PortAudio first · c both | **b**, after slice 0 |
+| W: Windows wheel | a in 0.1.0 · b later | **a** |
 | F: fallback | a automatic · b + settings switch · c + env var | **b** |
-| C: PipeWire folder | a keep · b only with the fallback · c remove | **b**, after the stress |
+| C: PipeWire folder | a keep · b only with the fallback · c remove | **b**, after the cancel stress |
 | R: reader wait | a poll · b semaphore | **a** |
 | K: input ring depth | a 2 s · b by channels · c setting | **a** |
 | X: duplex stream | a two streams · b duplex · c decide after slice 3 | **c** |
 
-Build tooling (cibuildwheel, cffi), the new repository and every publish are the owner's;
-nothing in this plan touches `publish.yml` or the monorepo's release flow.
+Still the owner's at each step: creating the repository, the build tooling's set-up, and every
+publish. Nothing in this plan touches `publish.yml` or the monorepo's release flow.
