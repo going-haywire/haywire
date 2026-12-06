@@ -641,7 +641,7 @@ See [architecture/studio](../architecture/studio/studio-arch.md) for the studio 
 | **SurfaceToolbar** | The vertical strip of 36×36px square buttons inside the PropertiesEditor that switches the active Surface. Lists root Surfaces only — anything nested is rendered by a **hosting panel** inside the panel area. A surface whose `poll()` is false stays in place, greyed (`opacity: 0.3; pointer-events: none`) | ScopeToolbar, scope bar, surface selector |
 | **Session** | A per-browser-connection state object; one per connected client. See [architecture/session-and-state](../architecture/session-and-state/session-and-state-arch.md) | Connection, client |
 | **SessionContext** | The state bag passed to every editor and panel render call; contains active graph, node, edge, and theme references | Context (acceptable shorthand), state |
-| **Workspace** | A named layout preset that records which editor occupies each slot; saved to `.haywire/workspace_state.json`. See [architecture/studio/workspace](../architecture/studio/workspace/workspace-arch.md) | Layout, perspective |
+| **Workspace** | A named layout preset that records which editor occupies each slot; saved to `.haywire/workspace_state.json`. See [architecture/studio/app-shell](../architecture/studio/app-shell/app-shell-arch.md) | Layout, perspective |
 | **Skin** | A `BaseSkin` subclass that renders the visual shape of a node on the Graph Canvas; operates outside the `.hw-panel` cascade and uses only `--hw-node-*` and `--hw-canvas-*` tokens. See [components/skins](../components/skins/skin-canon.md) | Renderer (Skin is canonical in code), style |
 | **LayoutDirection** | Which way flow reads across a node card — `l2r`, `r2l`, `t2b`, `b2t` — deciding the card edge each pin sits on and how the Skin arranges content. Purely presentational: the execution engine imposes no directionality. Resolved **per node** through framework < graph < node (`node.props.layout_direction`), exactly like **Skin**, so one graph may mix directions and nothing may assume both ends of an Edge share an axis. Vertical values render inlets/outlets as bare pin strips (no labels, no inline Widgets — values are reached through the **Ports Panel**), leaving only config ports in the card body. Distinct from **Wire type**, which is a port's transport category | Flow direction (reads as a property of a wire type), orientation, node rotation |
 | **Widget** | An inline UI control bound to a port's value. Rendered inside the port's row on the node card (by the Skin), and — independently — inside the Ports Panel; the same port may have a live Widget instance in both surfaces at once, each with its own model subscription. See [components/widgets](../components/widgets/widget-canon.md) | Control, field input |
@@ -720,7 +720,7 @@ See [architecture/studio](../architecture/studio/studio-arch.md) for the studio 
 
 ## Signals
 
-See [guides/signals.md](../guides/signals.md) for authoring patterns; [architecture/studio](../architecture/studio/studio-arch.md) §2.5 for the bus dispatch model.
+See [guides/signals.md](../guides/signals.md) for authoring patterns; [architecture/studio](../architecture/studio/studio-arch.md#invariants) for the bus dispatch model.
 
 | Term | Definition | Aliases to avoid |
 | ---- | ---------- | ---------------- |

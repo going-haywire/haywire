@@ -1,4 +1,4 @@
-# packages/haywire-core/src/haywire/ui/workspace/manager.py
+# packages/haywire-core/src/haywire/core/session/workspace/manager.py
 """WorkspaceManager — dumb JSON persistence for the workspace snapshot.
 
 Holds a raw ``snapshot`` dict. Knows nothing about slots, editors, or
@@ -21,10 +21,14 @@ _STATE_FILENAME = "workspace_state.json"
 class WorkspaceManager:
     """Loads and saves the workspace snapshot dict to/from disk.
 
-    The snapshot is a plain dict with one key per slot name plus a
-    ``"haystack"`` key. The structure of each slot sub-dict is defined and
-    interpreted by the slot classes — WorkspaceManager is intentionally
-    unaware of it.
+    The snapshot is a plain dict with one key per slot name. The structure
+    of each slot sub-dict is defined and interpreted by the slot classes —
+    WorkspaceManager is intentionally unaware of it, and keeps any other key
+    an older file holds (a ``"haystack"`` key) as it is.
+
+    One instance per studio, shared by every session: a page builds its
+    layout from :attr:`snapshot`, and the file changes only through
+    :meth:`save`, which the studio calls when a user saves the layout.
 
     Attributes:
         snapshot: The raw dict loaded from disk, or ``{}`` if no file exists

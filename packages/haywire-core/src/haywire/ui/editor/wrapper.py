@@ -399,9 +399,9 @@ class EditorWrapper:
         The closure resolves the method by name on ``self._instance`` so
         subclass overrides hit; calls it with ``(ctx, event)``; and — if
         the binding's kind is ``"redraw_on"`` — calls ``self.redraw()``
-        after the handler returns. Handler exceptions are captured into
-        ``state.error_runtime``; the next handler still fires because
-        :class:`SignalBus` is error-isolated per handler.
+        after the handler returns. A handler exception is captured into
+        ``state.error_runtime`` and goes no further: it is not recorded in the
+        error ledger and nothing displays it. The next handler still fires.
 
         Idempotent in the sense that callers may call it after a successful
         ``_instantiate``; not idempotent if called twice without a matching
@@ -470,8 +470,9 @@ class EditorWrapper:
                     message=(f"{kind} handler '{method_name}' raised in editor '{self.editor_key}'"),
                 ).enrich(registry_key=self.editor_key)
                 # Do not redraw on failure: the redraw would re-run draw()
-                # with stale or invalid state. Author sees the error via
-                # the standard error placeholder on next natural redraw.
+                # with stale or invalid state. The error stays on the state:
+                # nothing displays error_runtime and it is not recorded in
+                # the error ledger.
                 return
             if kind == "redraw_on":
                 self.redraw()

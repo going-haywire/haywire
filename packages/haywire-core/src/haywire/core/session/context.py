@@ -1,4 +1,4 @@
-# packages/haywire-core/src/haywire/ui/context.py
+# packages/haywire-core/src/haywire/core/session/context.py
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -24,7 +24,8 @@ class SessionContext(SignalSource):
     Writing: bare attribute access — ``ctx.active_file = new_path``.
     Identity-equal writes are no-ops.
 
-    plain fields: session_id, app, session, app_data, date are non-reactive.
+    Plain fields (session_id, app, session, app_data, data, principal,
+    from_loopback) are not reactive.
 
     ``ctx.data`` is a typed proxy for ``SessionState`` lookups, scoped
     to this session;

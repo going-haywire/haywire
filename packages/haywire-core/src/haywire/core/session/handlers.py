@@ -22,8 +22,9 @@ subclasses a handler method should fire on by decorating the method:
 Two flavors, semantically distinct:
 
 - ``@redraw_on(*signal_types)`` — the framework calls ``wrapper.redraw()``
-  after the handler returns. Multiple ``@redraw_on`` handlers matching the
-  same signal still trigger exactly one redraw per dispatch pass.
+  after the handler returns. Each handler that runs redraws once: two
+  ``@redraw_on`` handlers on one editor matching the same signal redraw it
+  twice. A handler that raises gets no redraw.
 - ``@react_on(*signal_types)`` — pure side-effect channel. Framework does
   not auto-redraw. The author is responsible for any explicit
   ``wrapper.redraw()`` / ``wrapper.force_close()`` /
@@ -110,8 +111,11 @@ def redraw_on(*signal_types: Any) -> Callable[[Callable[..., None]], Callable[..
     The framework subscribes the decorated method to each ``signal_type`` on the
     owning editor's per-session bus at editor instantiation. When any of those
     signals publish, the framework calls the handler, then triggers
-    ``self.wrapper.redraw()`` once per dispatch pass (even if multiple
-    ``@redraw_on`` handlers on this editor match the same signal).
+    ``self.wrapper.redraw()``. Each handler that runs redraws once, so several
+    ``@redraw_on`` handlers on this editor matching the same signal redraw it
+    once each. A handler that raises gets no redraw; its error is kept on the
+    wrapper (``EditorWrapper.state.error_runtime``) and is not recorded in the
+    error ledger.
 
     Both kinds fire regardless of active state — backgrounded editors stay
     current via the same dispatch path.

@@ -53,10 +53,10 @@ class IconSlot(Slot):
     def set_footer(self, renderer: Callable[[], None] | None) -> None:
         """Install a renderer for the bar's footer region.
 
-        Framework chrome that is not an editor tab — today just the account
-        icon, deliberately shaped as a region rather than a single hook so a
-        second icon (settings, in the VS Code idiom) does not need a new seam.
-        Only the ACTION slot sets one.
+        Framework chrome that is not an editor tab, shaped as a region rather
+        than a single hook so a second icon (settings, in the VS Code idiom)
+        does not need a new seam. No slot sets one today: the account icon it
+        was made for sits in the TopBar.
         """
         self._footer_renderer = renderer
 

@@ -10,6 +10,9 @@ from nicegui import ui
 def advance(rerender: Callable[[], None], coro_factory: Callable[[], Awaitable[None]]):
     """Wrap an advance call so the panel re-renders afterwards.
 
+    For a step that stays in memory; a step that can take a second uses
+    :func:`busy_advance`, or the UI looks dead while it runs.
+
     Returns the coroutine rather than scheduling it: NiceGUI wraps a returned
     Awaitable with the parent slot before scheduling, which is what keeps
     ui.notify() and element creation working. Scheduling it ourselves would

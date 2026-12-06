@@ -75,7 +75,7 @@ class EditorIdentity(BaseIdentity):
 
         icon: Material Design icon name, e.g. 'account_tree'.
         default_slot: Which workspace slot this editor belongs in by default.
-            A :class:`SlotName` — one of ACTION, CONTEXT, EDIT, INFO.
+            A :class:`SlotName` — one of ACTION, CONTEXT, EDIT, INFO, ASIDE.
         opens: Instance-creation behavior. See OpenBehavior.
         order: Sort priority within a slot (lower = earlier in the bar).
             Editors without an explicit order default to 100; ties fall back
