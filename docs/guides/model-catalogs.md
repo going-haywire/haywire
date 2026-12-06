@@ -33,7 +33,7 @@ Put one `.json` file per **catalog entry** in a `catalog/` folder of your librar
 --8<-- "barn/haybale-example/haybale_example/__init__.py:register_catalog_folder"
 ```
 
-The entry's registry key is `<library-id>:catalog:<file stem>` (component kind `catalog`, registered by `CatalogRegistry`), such as `haybale-example:catalog:1x-BroadcastToStudio-Compact-onnx`. A stem starts with a letter or digit and continues with letters, digits, `_` or `-`.
+The entry's registry key is `<library-id>:catalog:<file stem>` (component kind `catalog`, registered by [`CatalogRegistry`](../reference/api/CatalogRegistry.md)), such as `haybale-example:catalog:1x-BroadcastToStudio-Compact-onnx`. A stem starts with a letter or digit and continues with letters, digits, `_` or `-`.
 
 ### 2.1 File format
 

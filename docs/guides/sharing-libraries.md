@@ -344,7 +344,7 @@ went wrong and the message mentions a manifest.
 
 ### 6.1 What sharing actually requires
 
-A **haybale library** is a Python package containing one `BaseLibrary` subclass plus the components it contributes (nodes, types, widgets, skins, adapters, themes, panels, editors, states, settings). Sharing one means making it findable and installable by other people without going through a central registry. The mechanism is a small TOML file you host yourself, called a **marketstall**, that lists what you publish and how to install it.
+A **haybale library** is a Python package containing one [`BaseLibrary`](../reference/api/BaseLibrary.md) subclass plus the components it contributes (nodes, types, widgets, skins, adapters, themes, panels, editors, states, settings). Sharing one means making it findable and installable by other people without going through a central registry. The mechanism is a small TOML file you host yourself, called a **marketstall**, that lists what you publish and how to install it.
 
 Three things have to be true for a shared library to land cleanly in someone else's project:
 

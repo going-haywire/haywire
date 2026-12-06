@@ -15,7 +15,7 @@ see-also:
 
 ## 1. What it solves
 
-A **port** is a typed, directional connection point on a node. As a node author, you create ports inside `init()` by calling type factory methods — `FLOAT.as_inlet('value')`, `MeshData.as_outlet('mesh')`, `EXEC.as_inlet('trigger')` — and pass each spec to `self.add(...)`. The framework constructs the right `DataPort` and attaches it to the node.
+A **port** is a typed, directional connection point on a node. As a node author, you create ports inside `init()` by calling type factory methods — `FLOAT.as_inlet('value')`, `MeshData.as_outlet('mesh')`, `EXEC.as_inlet('trigger')` — and pass each spec to `self.add(...)`. The framework constructs the right [`DataPort`](../reference/api/DataPort.md) and attaches it to the node.
 
 Ports are how nodes declare what they consume and produce. Once declared, they show up as pins on the canvas, accept connections, deliver values to your `worker()` function, and propagate outputs to downstream nodes. The same surface covers four distinct roles:
 
@@ -38,7 +38,7 @@ FLOAT (IType cls)   →   FLOAT.as_inlet(    →   DataPort instance
                                             self.add(spec) attaches it
 ```
 
-`as_inlet` / `as_outlet` / `as_config` return **port specs** (dicts). `self.add(spec)` consumes the spec, builds the `DataPort`, attaches its matching `DataField`, and registers it under `self.ports[id]`. From the worker, you access values via `self.value(id)` and `self.out(id, value)`.
+`as_inlet` / `as_outlet` / `as_config` return **port specs** (dicts). `self.add(spec)` consumes the spec, builds the [`DataPort`](../reference/api/DataPort.md), attaches its matching [`DataField`](../reference/api/DataField.md), and registers it under `self.ports[id]`. From the worker, you access values via `self.value(id)` and `self.out(id, value)`.
 
 **Boundaries.** What types exist and how to define them lives in [components/datatypes](../components/datatypes/datatype-canon.md). What widgets are bound to ports lives in [components/widgets](../components/widgets/widget-canon.md). The node lifecycle that calls your worker lives in [components/nodes](../components/nodes/node-canon.md). The runtime mechanics of edge build / adapter chain construction live in [architecture/execution/edges](../architecture/execution/edges/edges-arch.md).
 
@@ -66,13 +66,13 @@ FLOAT (IType cls)   →   FLOAT.as_inlet(    →   DataPort instance
 | `on_change` | `str` | Name of a node method to call when a value arrives at the port. Not accepted by `as_outlet` (raises `ValueError`): only the node writes an outlet |
 | `on_connect` | `str` | Name of a node method to call when an edge connects |
 | `on_disconnect` | `str` | Name of a node method to call when an edge disconnects |
-| `show_widget` | `ShowWidgetStrategy` | When the port's inline widget renders, relative to link state (see below) |
+| `show_widget` | [`ShowWidgetStrategy`](../reference/api/ShowWidgetStrategy.md) | When the port's inline widget renders, relative to link state (see below) |
 | `single_link` | `bool` | `True` narrows a port to one edge where its link ceiling allows many (ADR 0044) |
-| `store_strategy` | `StoreStrategy` | When values persist on graph save (older docs called this `store_data: bool` — out of date) |
+| `store_strategy` | [`StoreStrategy`](../reference/api/StoreStrategy.md) | When values persist on graph save (older docs called this `store_data: bool` — out of date) |
 
 The `on_change` callback is what you wire to a `hb_*` reconfigure method when a config port should rebuild dynamic ports. See [components/nodes](../components/nodes/node-canon.md) §3 for the rejig pattern.
 
-**Widget visibility (`show_widget`).** A `ShowWidgetStrategy` controlling whether a port's inline widget is rendered on the node card, relative to whether the pin is linked:
+**Widget visibility (`show_widget`).** A [`ShowWidgetStrategy`](../reference/api/ShowWidgetStrategy.md) controlling whether a port's inline widget is rendered on the node card, relative to whether the pin is linked:
 
 | Value | Not linked | Linked |
 |---|---|---|
@@ -121,9 +121,9 @@ def worker(self, context: ExecutionContext, value: float, name: str = 'default')
 
 `self.value(id)` returns the unwrapped value. `self.out(id, value)` writes the unwrapped value. Both work for primitives, complex types, arrays, and pooled (where the pooled inlet returns a `dict[source_id, value]`).
 
-**Connection-state checking.** Use `self.ports['id'].is_linked()` — returns `True` when at least one edge is linked to the port. Some older docs reference `is_connected` or `inlets[id].is_connected`; those names do not exist on the current API.
+**Connection-state checking.** Use `self.ports['id'].is_linked()` — returns `True` when at least one edge is linked to the port.
 
-**Underlying field access.** `port.data` returns the port's `DataField` — the typed storage behind the port. Compound shapes expose shape-specific helpers on it (`get_values_list()`, `get_source_ids()` for pooled; `get_item()`, `len()` for array). `port.stored_type` is a shortcut for the `IType` the field actually stores.
+**Underlying field access.** `port.data` returns the port's [`DataField`](../reference/api/DataField.md) — the typed storage behind the port. Compound shapes expose shape-specific helpers on it (`get_values_list()`, `get_source_ids()` for pooled; `get_item()`, `len()` for array). `port.stored_type` is a shortcut for the [`IType`](../reference/api/IType.md) the field actually stores.
 
 **Pooled access helpers.** A pooled inlet's value is a `dict[node_id, value]`. The underlying field also exposes:
 
@@ -140,7 +140,7 @@ inlet.data.get_source_ids()    # ['node_a', 'node_b', 'node_c']
 A fold is a real port, as any inlet or outlet is: it holds the open/closed
 state, serializes with the graph, and parents its children through
 `parent_fold`. Unlike a hand-declared port, the author supplies only a
-label — the framework mints a pin-less, widget-less `FOLD` port, whose header
+label — the framework mints a pin-less, widget-less [`FOLD`](../reference/api/types.md#fold) port, whose header
 carries a disclosure triangle, the label, and a checkbox showing the same
 open/closed boolean:
 
@@ -173,7 +173,7 @@ with self.fold('Solver', description='How the solver steps through time.'):
 ```
 
 **One direction per fold.** Every port added inside one fold must share the
-same `PortType` (inlet, outlet, or config) — a skin renders each direction in
+same [`PortType`](../reference/api/PortType.md) (inlet, outlet, or config) — a skin renders each direction in
 its own lane, so a fold spanning two would need its header drawn twice.
 Mixing raises `ValueError` at declaration time, from `init()`.
 
@@ -216,7 +216,7 @@ freely: a companion may sit in any fold, and a fold made with
 
 ### Ordering
 
-`DataPort.order` is the sort key every card and panel renders by. It defaults
+[`DataPort.order`](../reference/api/DataPort.md#order) is the sort key every card and panel renders by. It defaults
 to the order `init()` adds the ports in, so a node's declaration is its
 starting arrangement.
 
@@ -239,7 +239,7 @@ Reordering is one undo step per drop.
 The graph user may hide a port's whole row on the node card (pin, label and
 widget) with **Hide pin** in the pin's right-click menu, or with the eye in the
 **Properties → Ports** panel, which is also where a hidden port is shown again.
-The choice is `DataPort.hidden`, saved with the port, and each hide or show is
+The choice is [`DataPort.hidden`](../reference/api/DataPort.md#hidden), saved with the port, and each hide or show is
 one undo step that marks the graph unsaved. A hidden port with an edge keeps its
 pin in the stack near the node title, the same way a collapsed fold's linked
 ports do, so the edge keeps an endpoint. The node itself is unaffected: a hidden
@@ -285,7 +285,7 @@ The node's write replaces the widget value, and is saved when the `store_strateg
 
 Source: `barn/haybale-testing/haybale_testing/nodes/testbed/edge_link_probe.py`
 
-`EdgeLinkProbeNode` exercises every port shape in `init()`: primitive inlets and outlets, `ARRAY[T]` outlets, `POOLED[T]` inlets, and `EXEC` for control flow. It is purpose-built as a connection testbed, so its `worker` is intentionally empty:
+`EdgeLinkProbeNode` exercises every port shape in `init()`: primitive inlets and outlets, `ARRAY[T]` outlets, `POOLED[T]` inlets, and [`EXEC`](../reference/api/types.md#exec) for control flow. It is purpose-built as a connection testbed, so its `worker` is intentionally empty:
 
 ```python
 --8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/edge_link_probe.py:edge_link_probe_node"
@@ -298,12 +298,12 @@ What this example covers for port shapes:
 | Concept | Where it shows up |
 |---|---|
 | Primitive inlet / outlet | `TEST_BOOL`, `TEST_INT`, `TEST_FLOAT`, `TEST_STRING` |
-| Derived type inlet (hierarchy) | `TEST_TEMPERATURE` — subtype of `FLOAT` |
+| Derived type inlet (hierarchy) | `TEST_TEMPERATURE` — subtype of `TEST_FLOAT` |
 | `POOLED[T].as_inlet(...)` (inlet-only) | `pooled_bool_inlet`, `pooled_int_inlet`, etc. |
 | `ARRAY[T].as_outlet(...)` | `array_bool_outlet`, `array_int_outlet`, etc. |
 | `POOLED[ARRAY[T]].as_inlet(...)` | `pooled_array_string_inlet` — nested shapes |
-| `EXEC` inlet + outlet | `execute_inlet`, `execute_out` |
-| `CALLBACK` inlet + outlet | `callback_inlet`, `callback_outlet` |
+| [`EXEC`](../reference/api/types.md#exec) inlet + outlet | `execute_inlet`, `execute_out` |
+| [`CALLBACK`](../reference/api/types.md#callback) inlet + outlet | `callback_inlet`, `callback_outlet` |
 
 ### Pooled worker access
 
@@ -329,7 +329,7 @@ What this example covers for worker access:
 | `post_init()` for non-serializable state | `self.callback_index = 0` |
 | Worker named parameter binding | `custom_name`, `sequential_mode`, `edge_callbacks`, etc. |
 | `context.emit_callback(event_name=..., payload=...)` | dispatches to one listener by name (custom name, sequential mode) |
-| `context.emit_callback(event_name=[...], payload=..., backlog=self.backlog)` | one emit to every listener, so pooled ones share it; the `BacklogSettings` bag holds what waits ([callbacks §2.5](../architecture/execution/callbacks/callbacks-arch.md#25-delivery-every-or-pooled)) |
+| `context.emit_callback(event_name=[...], payload=..., backlog=self.backlog)` | one emit to every listener, so pooled ones share it; the [`BacklogSettings`](../reference/api/BacklogSettings.md) bag holds what waits ([callbacks §2.5](../architecture/execution/callbacks/callbacks-arch.md#25-delivery-every-or-pooled)) |
 
 For declarative settings instead of config ports, see [components/settings](../components/settings/setting-canon.md). For the lifecycle hooks that surround `worker()` (`init`, `post_init`, `on_validate`, etc.), see [components/nodes](../components/nodes/node-canon.md). For the dynamic `rejig()` pattern that adds and removes ports based on a config value, see [components/nodes §7](../components/nodes/node-canon.md#7-changing-ports-at-runtime).
 

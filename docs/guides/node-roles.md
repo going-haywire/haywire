@@ -11,7 +11,7 @@ see-also:
 
 # Node roles — worked examples
 
-The node authoring API — the `@node` decorator, lifecycle hooks, the worker contract, port access, `rejig()`, groups — is documented in [components/nodes/node-canon](../components/nodes/node-canon.md). This guide shows what's distinctive about each **role**: CONTROL, DATA, EVENT, and LOOPBACK. Each example is minimal — only the role-specific bits are explained inline; everything else is in the canon.
+The node authoring API — the [`@node`](../reference/api/node.md) decorator, lifecycle hooks, the worker contract, port access, `rejig()`, groups — is documented in [components/nodes/node-canon](../components/nodes/node-canon.md). This guide shows what's distinctive about each **role**: CONTROL, DATA, EVENT, and LOOPBACK. Each example is minimal — only the role-specific bits are explained inline; everything else is in the canon.
 
 ## CONTROL — multi-pin dispatch
 
@@ -65,11 +65,11 @@ from: `BeginPlayProbeNode` — registry_key: `haybale-testing:node:BeginPlayProb
 
 ### Callback event pair (listener + emitter)
 
-`event_subscription` also accepts `CallbackEvent(event_name=...)`, which lets one node trigger another by name. A callback listener needs a matching emitter, so we show the pair together.
+`event_subscription` also accepts [`CallbackEvent(event_name=...)`](../reference/api/CallbackEvent.md), which lets one node trigger another by name. A callback listener needs a matching emitter, so we show the pair together.
 
 **Listener** — source: `barn/haybale-example/haybale_example/nodes/emits/callback_event.py`
 
-`CallbackEventNode` listens for named callbacks from other flows. It broadcasts its own ID via a `CALLBACK` outlet so emitters can wire to it, and updates its `event_subscription` dynamically when the config changes:
+`CallbackEventNode` listens for named callbacks from other flows. It broadcasts its own ID via a [`CALLBACK`](../reference/api/types.md#callback) outlet so emitters can wire to it, and updates its `event_subscription` dynamically when the config changes:
 
 ```python
 --8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_event.py:callback_event_node"
@@ -89,10 +89,10 @@ from: `CallbackEmitNode` — registry_key: `haybale-example:node:CallbackEmitNod
 
 **What the pair shows:**
 
-- **One listener, many emitters:** a `CALLBACK` outlet fans out by its link ceiling, so a listener needs no flag to target several emitters (port detail in [guides/ports](./ports.md)).
+- **One listener, many emitters:** a [`CALLBACK`](../reference/api/types.md#callback) outlet fans out by its link ceiling, so a listener needs no flag to target several emitters (port detail in [guides/ports](./ports.md)).
 - **`POOLED[CALLBACK].as_inlet(...)`** on the emitter collects all connected listener IDs into a dict (port detail in [guides/ports](./ports.md)).
 - **`context.emit_callback(event_name=..., payload=...)`** dispatches to subscribers. Passing every subscriber name in one emit lets listeners set to *Pooled* share the callback.
-- **`delivery = bag(DeliverySettings)`** on the listener gives it the *Delivery* setting (Every / Pooled), passed into `CallbackEvent(delivery=...)` and re-read when the setting changes. See [callbacks §2.5](../architecture/execution/callbacks/callbacks-arch.md#25-delivery-every-or-pooled).
+- **`delivery = bag(DeliverySettings)`** on the listener gives it the *Delivery* setting (Every / Pooled), passed into [`CallbackEvent(delivery=...)`](../reference/api/CallbackEvent.md) and re-read when the setting changes. See [callbacks §2.5](../architecture/execution/callbacks/callbacks-arch.md#25-delivery-every-or-pooled).
 - **`context.trigger.payload`** delivers the emitter's payload to the listener's worker.
 - **`wrapper.request_graph_reassembly()`** is called when the subscription changes so the flow graph is rebuilt with the new wiring.
 

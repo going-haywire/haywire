@@ -46,7 +46,7 @@ The plugin owns **no registry state and no runtime parsing**. It calls `Marketpl
 
 ## 3. What the plugin ships
 
-`barn/haybale-marketplace/haybale_marketplace/` registers three component categories from its `Library.register_components()`: states (via `StateRegistry`), farmhands (via `FarmhandRegistry`), and editors (via `EditorRegistry`). **State is scanned first** — both the farmhand tools and the editor modules transitively import the state classes, and scanning them first keeps a single class object live (the same ordering rule `haybale-studio` follows).
+`barn/haybale-marketplace/haybale_marketplace/` registers three component categories from its `Library.register_components()`: states (via [`StateRegistry`](../../reference/api/StateRegistry.md)), farmhands (via [`FarmhandRegistry`](../../reference/api/FarmhandRegistry.md)), and editors (via [`EditorRegistry`](../../reference/api/EditorRegistry.md)). **State is scanned first** — both the farmhand tools and the editor modules transitively import the state classes, and scanning them first keeps a single class object live (the same ordering rule `haybale-studio` follows).
 
 ### Editors
 
@@ -67,7 +67,7 @@ the Overview editor opens by setting `context.active_component`.
 
 ### Farmhands (MCP tools)
 
-`farmhands/` registers into `FarmhandRegistry`: `catalog_tools.py` (list
+`farmhands/` registers into [`FarmhandRegistry`](../../reference/api/FarmhandRegistry.md): `catalog_tools.py` (list
 available, refresh, fetch library docs) and `install_tools.py` (dry-run
 install, install, uninstall). These are the marketplace verbs exposed to an
 agent over MCP.
@@ -95,20 +95,20 @@ URL would lock subscribers to whatever version they first subscribed to.
 
 | State | Kind | Owns |
 |---|---|---|
-| `MarketplaceState` | `AppState` | Marketplace orchestration for one session — wraps `haywire.core.marketstall` (`get_global()`, `get_project_haybales()`, `refresh()`, `remove_stale_haybale()`). The UI never calls marketstall functions directly. |
-| `LibraryManagerState` | `AppState` | A thin holder publishing the `LibraryManager` so other editors reach it via `ctx.app_data[LibraryManagerState].manager.X`. |
+| `MarketplaceState` | [`AppState`](../../reference/api/AppState.md) | Marketplace orchestration for one session — wraps `haywire.core.marketstall` (`get_global()`, `get_project_haybales()`, `refresh()`, `remove_stale_haybale()`). The UI never calls marketstall functions directly. |
+| `LibraryManagerState` | [`AppState`](../../reference/api/AppState.md) | A thin holder publishing the `LibraryManager` so other editors reach it via `ctx.app_data[LibraryManagerState].manager.X`. |
 
 ### The `LibraryManager` service
 
-`LibraryManager` (`library_manager.py`) is a **plain class, not an `AppState`** — it owns the install / uninstall / enable / disable / edit-identity verbs. Composition over inheritance: its constructor takes `(registry, project_dir)`, which an `AppState`'s bare `cls()` instantiation can't supply, so `LibraryManagerState` resolves those from the DI context in `on_enable()` and holds the manager. See [ADR-0001 §Why composition](../../adr/0001-haybale-marketplace-carveout.md).
+`LibraryManager` (`library_manager.py`) is a **plain class, not an [`AppState`](../../reference/api/AppState.md)** — it owns the install / uninstall / enable / disable / edit-identity verbs. Composition over inheritance: its constructor takes `(registry, project_dir)`, which an [`AppState`](../../reference/api/AppState.md)'s bare `cls()` instantiation can't supply, so `LibraryManagerState` resolves those from the DI context in `on_enable()` and holds the manager. See [ADR-0001 §Why composition](../../adr/0001-haybale-marketplace-carveout.md).
 
 ## 4. Important concepts
 
-**Optionality is the whole point.** Editors self-register into slots via `EditorRegistry`. If `haybale-marketplace` is not installed, the left-slot library browser simply doesn't appear; `haybale-studio` carries no `if marketplace_present:` branches. This is what makes the carve-out worth its one extra `.manager.` indirection — a build can omit or replace the installer cleanly.
+**Optionality is the whole point.** Editors self-register into slots via [`EditorRegistry`](../../reference/api/EditorRegistry.md). If `haybale-marketplace` is not installed, the left-slot library browser simply doesn't appear; `haybale-studio` carries no `if marketplace_present:` branches. This is what makes the carve-out worth its one extra `.manager.` indirection — a build can omit or replace the installer cleanly.
 
-**Persistence lives in the core registry, not here.** "Which libraries are disabled" is a property of the `LibraryRegistry`, not the installer. The editors call `manager.registry.enable_library(id)` / `disable_library(id)`; the registry writes through to `HostStore` (`<workspace>/.haywire/host.toml`, `[libraries] disabled`). There is no marketplace-owned persistence and no `AppState` in the enable/disable path. See [ADR-0001 §Why persistence moves out](../../adr/0001-haybale-marketplace-carveout.md).
+**Persistence lives in the core registry, not here.** "Which libraries are disabled" is a property of the `LibraryRegistry`, not the installer. The editors call `manager.registry.enable_library(id)` / `disable_library(id)`; the registry writes through to `HostStore` (`<workspace>/.haywire/host.toml`, `[libraries] disabled`). There is no marketplace-owned persistence and no [`AppState`](../../reference/api/AppState.md) in the enable/disable path. See [ADR-0001 §Why persistence moves out](../../adr/0001-haybale-marketplace-carveout.md).
 
-**It depends on `haybale-studio`, not the reverse.** `haybale-marketplace`'s `pyproject.toml` declares `haywire-core`, `haywire-studio` and `haybale-studio` (plus `nicegui`, `toml`, `packaging`) as dependencies — it consumes the studio's slots and editor base classes. `haybale-studio` declares no dependency on the marketplace; the relationship is strictly one-directional, which is what preserves optionality.
+**It depends on `haybale-studio`, not the reverse.** `haybale-marketplace`'s `pyproject.toml` declares `haywire-core` and `haybale-studio` (plus `nicegui` and `packaging`) as dependencies — it consumes the studio's slots and editor base classes. `haybale-studio` declares no dependency on the marketplace; the relationship is strictly one-directional, which is what preserves optionality.
 
 **`file_watcher=True`.** The plugin enables hot-reload like any editable haybale — edit an editor and the studio re-renders without restart (editable install only). Its entry point, `marketplace = "haybale_marketplace:Library"`, is declared like any other haybale's.
 
@@ -132,7 +132,7 @@ What this example exercises, beyond the ordinary:
 | Concept | Where |
 |---|---|
 | A standalone optional plugin registering studio UI | the whole package |
-| Three registry categories: states, farmhands, editors | three `add_folder_to_registry` calls |
+| Five registry categories: states, settings, farmhands, editors, panels | five `add_folder_to_registry` calls |
 | State-before-farmhands-before-editors scan ordering | comment in `register_components` |
 | Hot-reload for an editable plugin | `file_watcher=True` |
 
@@ -169,7 +169,7 @@ plain calls.
 | Pitfall | Why it matters |
 |---|---|
 | Adding a `haybale-marketplace` dependency from `haybale-studio` | Breaks optionality — the dependency must stay one-directional |
-| Making `LibraryManager` inherit `AppState` | Constructor-shape mismatch; the plugin publishes it via `LibraryManagerState` instead |
+| Making `LibraryManager` inherit [`AppState`](../../reference/api/AppState.md) | Constructor-shape mismatch; the plugin publishes it via `LibraryManagerState` instead |
 | Persisting disabled-state in the plugin | Persistence belongs to the core `LibraryRegistry` / `HostStore`, not the marketplace |
 | Scanning `editors/` before `states/` | Editor modules import state classes; wrong order leaves stale class objects |
 

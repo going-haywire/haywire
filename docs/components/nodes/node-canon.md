@@ -19,7 +19,7 @@ see-also:
 what you know from using the studio: cards on a canvas, the pins on them, the
 edges you draw between pins.
 
-**New terms in this chapter:** node class, `@node`, `init()`, `worker()`,
+**New terms in this chapter:** node class, [`@node`](../../reference/api/node.md), `init()`, `worker()`,
 DATA and CONTROL nodes, lifecycle hooks, `rejig()`.
 
 ## 1. What a node is
@@ -36,7 +36,7 @@ As a node author you write one Python class, and in it three things:
 
 | You write | What it is | Where |
 |---|---|---|
-| the decorator | the node's name, menu entry and kind | `@node(...)` above the class |
+| the decorator | the node's name, menu entry and kind | [`@node(...)`](../../reference/api/node.md) above the class |
 | the ports | what the node receives and sends | `init()` |
 | the worker | the computation | `worker()` |
 
@@ -65,7 +65,7 @@ BaseNode subclass  ──registers──►  NodeRegistry  ──places──►
                                                                run by the VM)
 ```
 
-You write only the left column. The framework builds a `NodeWrapper` each time
+You write only the left column. The framework builds a [`NodeWrapper`](../../reference/api/NodeWrapper.md) each time
 a node is placed, loaded or hot-reloaded; you never create one yourself.
 
 ## 3. A complete node
@@ -75,19 +75,19 @@ a node is placed, loaded or hot-reloaded; you never create one yourself.
 ```
 from: `MathOperationNode` — registry_key: `haybale-example:node:MathOperationNode`
 
-**The decorator — `@node(...)`.** `label`, `description`, `menu` (the canvas
+**The decorator — [`@node(...)`](../../reference/api/node.md).** `label`, `description`, `menu` (the canvas
 menu path), `search_tags`, `node_type`. Section 4 explains `node_type`.
 
-**The ports — `init()`.** Each `self.add(...)` adds one port. `FLOAT` is a
+**The ports — `init()`.** Each `self.add(...)` adds one port. [`FLOAT`](../../reference/api/types.md#float) is a
 **datatype** — what kind of value the port carries; `as_inlet` / `as_outlet`
 picks the side; `id` names the port; `widget=` and `default=` give an inlet its
-widget and starting value. Here you *use* the built-in `FLOAT` and
-`NumberWidget`; writing your own is the subject of the
+widget and starting value. Here you *use* the built-in [`FLOAT`](../../reference/api/types.md#float) and
+[`NumberWidget`](../../reference/api/NumberWidget.md); writing your own is the subject of the
 [datatype](../datatypes/datatype-canon.md) and
 [widget](../widgets/widget-canon.md) chapters. Everything a port accepts:
 [guides/ports](../../guides/ports.md).
 
-**Where the imports go.** Framework names (`FLOAT`, `NumberWidget`, `BaseNode`)
+**Where the imports go.** Framework names ([`FLOAT`](../../reference/api/types.md#float), [`NumberWidget`](../../reference/api/NumberWidget.md), [`BaseNode`](../../reference/api/BaseNode.md))
 are imported at the top of the file from `haywire.api`: they ship with the
 framework and cannot be missing. A type or widget from **another library** is
 imported inside `init()`:
@@ -116,17 +116,15 @@ else.
     of that name exists. A required parameter (no default) with no matching
     port raises `ValueError` when the worker's signature is analysed. Outside
     the worker — in a callback, say — read an inlet with `self.value('inlet_id')`.
-    (Older docs say `self.inlet(...)` / `self.set_outlet(...)`; those names are
-    gone.)
 
 ## 4. Data and control
 
 The edges you draw in the studio come in two kinds, and so do ports.
 
-**Data ports carry a value.** `FLOAT`, `INT`, an image — the value sits on the
+**Data ports carry a value.** [`FLOAT`](../../reference/api/types.md#float), [`INT`](../../reference/api/types.md#int), an image — the value sits on the
 port and anyone connected can read it.
 
-**Control ports carry the moment to run.** Their type is `EXEC`. An edge
+**Control ports carry the moment to run.** Their type is [`EXEC`](../../reference/api/types.md#exec). An edge
 between two control ports says "when this one finishes, run that one next".
 
 Every node is one of two kinds, chosen by its ports:
@@ -137,10 +135,10 @@ downstream needs its output, and if none of its inputs changed since its last
 run, it skips its worker — the answer would be the same. Its worker returns
 `None`.
 
-**A CONTROL node has at least one `EXEC` inlet and one `EXEC` outlet.** It runs
+**A CONTROL node has at least one [`EXEC`](../../reference/api/types.md#exec) inlet and one [`EXEC`](../../reference/api/types.md#exec) outlet.** It runs
 when control reaches its inlet, reading whatever data ports it has at that
 moment, and then decides where control goes next: **its worker returns the id
-of the `EXEC` outlet to continue through.**
+of the [`EXEC`](../../reference/api/types.md#exec) outlet to continue through.**
 
 ```python
 def worker(self, context: ExecutionContext, condition: bool) -> str | None:
@@ -152,10 +150,10 @@ Returning `None` ends that path.
 | Role | Ports | Runs when | Worker returns |
 |---|---|---|---|
 | **DATA** | data only | a consumer needs its output and an input changed | `None` |
-| **CONTROL** | `EXEC` in *and* out, plus any data ports | control reaches it | the `EXEC` outlet id to follow, or `None` to stop |
+| **CONTROL** | [`EXEC`](../../reference/api/types.md#exec) in *and* out, plus any data ports | control reaches it | the [`EXEC`](../../reference/api/types.md#exec) outlet id to follow, or `None` to stop |
 | **EVENT / OUTPUT / LOOPBACK** | special CONTROL roles | where a flow starts, ends, or loops | as CONTROL |
 
-`@node(node_type=...)` sets the default role; the `EXEC` ports you declare in
+[`@node(node_type=...)`](../../reference/api/node.md) sets the default role; the [`EXEC`](../../reference/api/types.md#exec) ports you declare in
 `init()` decide the actual one. Worked examples of every role:
 [guides/node-roles](../../guides/node-roles.md). Full taxonomy:
 [reference/glossary](../../reference/glossary.md) (**NodeType**).
@@ -179,7 +177,7 @@ On a load it runs first, and the saved node is then laid over it:
   label, a description, a default or a widget in `init()`, and every saved graph
   shows it the next time it opens.
 - **A port added later is stored whole.** A port a callback adds, or one grown
-  from an `ADD` pin, is not in the declaration, so the file keeps all of it.
+  from an [`ADD`](../../reference/api/types.md#add) pin, is not in the declaration, so the file keeps all of it.
 
 That gives one rule with two parts:
 
@@ -247,7 +245,7 @@ exactly as it was — whichever of these created it:
 | State | Lives in | Carried by save, copy, undo |
 |---|---|---|
 | Values the user sets or wires | **ports** | yes |
-| Configuration the user chooses | **settings** (your `NodeSettings` bags) | yes |
+| Configuration the user chooses | **settings** (your [`NodeSettings`](../../reference/api/NodeSettings.md) bags) | yes |
 | Anything else the node must remember — a counter, a picked item, a recorded take | **`self.store`** (`NodeStore`) | yes |
 | Objects built in code — helpers, parsers, lookup tables | **`post_init()`**, from the three above | rebuilt |
 | Values derived from the graph's structure | **`on_assembly()`** | rebuilt |
@@ -394,7 +392,7 @@ do not move), and a value whose meaning changes while the port stays the same.
 ### Choosing which ports are up for replacement
 
 `rejig()` takes `include=` and `exclude=`. Each is a regex string, or a list
-mixing exact port ids, `PortOrigin` values and compiled patterns (a list's
+mixing exact port ids, [`PortOrigin`](../../reference/api/PortOrigin.md) values and compiled patterns (a list's
 entries are OR'd). A port is flagged when it matches `include` and does *not*
 match `exclude` — named by both, it is spared. `include=None` means every port;
 `include=[]` means none.
@@ -408,7 +406,7 @@ with self.rejig(exclude=[PortOrigin.DECLARED]):
         self.add(port.spec())
 ```
 
-`PortOrigin` records where a port came from; `PortOrigin.DECLARED` means
+[`PortOrigin`](../../reference/api/PortOrigin.md) records where a port came from; [`PortOrigin.DECLARED`](../../reference/api/PortOrigin.md#declared) means
 "declared by the class itself". It is sturdier than an id pattern, which only
 works as long as a naming convention holds.
 
@@ -416,13 +414,13 @@ works as long as a naming convention holds.
 
 A **growing slot** is a port that, when the user connects an edge to it, turns
 into a real port of the edge's type and adds a fresh empty slot below. Declare
-a bare `ADD` port in `init()`. A bare `ADD` accepts data, control and callback
+a bare [`ADD`](../../reference/api/types.md#add) port in `init()`. A bare [`ADD`](../../reference/api/types.md#add) accepts data, control and callback
 edges alike.
 
 The two ports carry different origins — exactly what the previous subsection's
 filter is for:
 
-- the grown port is `PortOrigin.RESOLVED` — the user may remove it again;
+- the grown port is [`PortOrigin.RESOLVED`](../../reference/api/PortOrigin.md#resolved) — the user may remove it again;
 - the slot itself stays `DECLARED` — it is part of what the node *is*, so it
   cannot be removed or renamed.
 
@@ -506,7 +504,7 @@ same way, and a fold holds ports, not other folds (nesting raises). See
 
 ## 8. How the node is offered — menu, hidden, templates
 
-Three `@node(...)` options decide how a node appears in the add-node menu:
+Three [`@node(...)`](../../reference/api/node.md) options decide how a node appears in the add-node menu:
 
 - **`menu="a/b/c"`** — its path in the menu. An empty `menu=""` puts it under
   the top-level **Misc** category.
@@ -524,7 +522,7 @@ The copy never follows its template later — it is new code the user edits. Two
 rules keep the copy standalone, and
 `tests/core/test_authoring/test_templates_and_targets.py` enforces both for
 every registered template — **only absolute imports**, and **no module-level
-names besides imports**. The copy's `@node(...)` states `label`, `description`,
+names besides imports**. The copy's [`@node(...)`](../../reference/api/node.md) states `label`, `description`,
 `menu` and `search_tags` explicitly and drops `template`, `hidden`,
 `registry_id` and `deprecation_warning`; every other keyword (`node_type`, …)
 is kept as written. Any library may ship templates in its `nodes/` folder.
@@ -540,8 +538,8 @@ Builtin ships the Data template:
 with `hb_`, `my_`, `custom_` or `ext_`, so a future framework attribute cannot
 collide with them. `hb_` is the project convention for "node-author hook".
 
-**Settings instead of config ports.** A node can declare `NodeSettings` inner
-classes (`setting()`, `shadow()`, `watch()`) instead of config ports. See
+**Settings instead of config ports.** A node can declare [`NodeSettings`](../../reference/api/NodeSettings.md) inner
+classes ([`setting()`](../../reference/api/setting.md), [`shadow()`](../../reference/api/shadow.md), [`watch()`](../../reference/api/watch.md)) instead of config ports. See
 [components/settings](../settings/setting-canon.md).
 
 **The card redraws itself when its looks change.** Writing an appearance field
@@ -617,7 +615,7 @@ back to `"auto"` clears the minimum and the observer refills `props`.
 `Subgraph Output`) live in the framework's `builtin` library, are
 `hidden=True`, and start with no ports — collapsing a selection stamps their
 ports from the edges that cross it. The boundary pair carries
-`NodeType.BOUNDARY`, which is neither DATA nor CONTROL: one pair of classes
+[`NodeType.BOUNDARY`](../../reference/api/NodeType.md#boundary), which is neither DATA nor CONTROL: one pair of classes
 serves both kinds of crossing, and it keeps them out of the DATA shortcut from
 Section 4, so they run even with nothing feeding them. The Graph-node *derives*
 its role per instance — DATA when only data crosses, CONTROL otherwise — by
@@ -631,7 +629,7 @@ What the two embedded examples exercise:
 
 | Concept | Where it shows up |
 |---|---|
-| `@node(node_type=NodeType.DATA)` | both nodes |
+| [`@node(node_type=NodeType.DATA)`](../../reference/api/node.md) | both nodes |
 | `init()` declaring ports with `self.add(...)` | both nodes |
 | `worker()` with named inlet params | `MathOperationNode` — `value_a`, `value_b`, `operator` |
 | `self.out('id', value)` to write outlets | `MathOperationNode` — `self.out("result", result)` |
@@ -658,7 +656,7 @@ How the VM runs your worker:
 | Return value | Meaning |
 |---|---|
 | `None` | DATA node, or no further control flow |
-| `'outlet_id'` | continue control through that `EXEC` outlet |
+| `'outlet_id'` | continue control through that [`EXEC`](../../reference/api/types.md#exec) outlet |
 
 Parameter binding: a `worker` parameter named like an inlet receives that
 inlet's unwrapped value. Defaults make a parameter optional. A required

@@ -21,7 +21,7 @@ see-also:
 A **haybale** is a Python package that contributes nodes, types, adapters,
 widgets, skins, themes, settings, panels, editors, state and farmhands to a
 running Haywire app. It declares an entry point under `haywire.libraries` and
-contains exactly one `BaseLibrary` subclass decorated with `@library`.
+contains exactly one [`BaseLibrary`](../reference/api/BaseLibrary.md) subclass decorated with [`@library`](../reference/api/library.md).
 
 The glossary lists **Library** (the class) and **Haybale package** (the
 distribution) as meanings #1 and #3 of "library" — two views of one artifact,
@@ -182,8 +182,8 @@ decorator raises `TypeError` naming the file it moved to.
 | --- | --- | --- |
 | `file_watcher` | no | Hot-reload via filesystem observer. Development only; no publishing meaning |
 
-**Always use parentheses.** `@library` without them is unsupported — as with
-every component decorator (`@node()`, `@adapter()`, `@widget()`, …), even when
+**Always use parentheses.** [`@library`](../reference/api/library.md) without them is unsupported — as with
+every component decorator ([`@node()`](../reference/api/node.md), [`@adapter()`](../reference/api/adapter.md), [`@widget()`](../reference/api/widget.md), …), even when
 you pass no arguments.
 
 **`register_components()`** calls `add_folder_to_registry()` once per category.
@@ -204,19 +204,19 @@ instantiates it.
 
 | Registry class | Import path | Folder | Registers |
 | --- | --- | --- | --- |
-| `NodeRegistry` | `haywire.api` | `nodes/` | `@node` classes |
-| `TypeRegistry` | `haywire.api` | `types/` | `@type` classes |
-| `AdapterRegistry` | `haywire.api` | `adapters/` | `@adapter` classes |
-| `WidgetRegistry` | `haywire.api` | `widgets/` | `@widget` classes |
-| `SkinRegistry` | `haywire.api` | `skins/` | skin classes |
-| `ThemeRegistry` | `haywire.api` | `themes/` | `@theme(theme_type=...)` classes |
-| `SettingsRegistry` | `haywire.api` | `settings/` | `@settings` classes |
-| `StateRegistry` | `haywire.api.workbench` | `states/` | `AppState` / `SessionState` |
-| `EditorRegistry` | `haywire.api.workbench` | `editors/` | `@editor` classes |
-| `PanelRegistry` | `haywire.api.workbench` | `panels/` | `@panel` classes |
-| `FarmhandRegistry` | `haywire.api.workbench` | `farmhands/` | MCP tool classes |
-| `MacroRegistry` | `haywire.api` | `macros/` | `.hwm` macro documents |
-| `CatalogRegistry` | `haywire.api` | `catalog/` | model catalog JSON entries |
+| [`NodeRegistry`](../reference/api/NodeRegistry.md) | `haywire.api` | `nodes/` | [`@node`](../reference/api/node.md) classes |
+| [`TypeRegistry`](../reference/api/TypeRegistry.md) | `haywire.api` | `types/` | [`@type`](../reference/api/type.md) classes |
+| [`AdapterRegistry`](../reference/api/AdapterRegistry.md) | `haywire.api` | `adapters/` | [`@adapter`](../reference/api/adapter.md) classes |
+| [`WidgetRegistry`](../reference/api/WidgetRegistry.md) | `haywire.api` | `widgets/` | [`@widget`](../reference/api/widget.md) classes |
+| [`SkinRegistry`](../reference/api/SkinRegistry.md) | `haywire.api` | `skins/` | skin classes |
+| [`ThemeRegistry`](../reference/api/ThemeRegistry.md) | `haywire.api` | `themes/` | [`@theme(theme_type=...)`](../reference/api/theme.md) classes |
+| [`SettingsRegistry`](../reference/api/SettingsRegistry.md) | `haywire.api` | `settings/` | [`@settings`](../reference/api/settings-function.md) classes |
+| [`StateRegistry`](../reference/api/StateRegistry.md) | `haywire.api.workbench` | `states/` | [`AppState`](../reference/api/AppState.md) / [`SessionState`](../reference/api/SessionState.md) |
+| [`EditorRegistry`](../reference/api/EditorRegistry.md) | `haywire.api.workbench` | `editors/` | [`@editor`](../reference/api/editor.md) classes |
+| [`PanelRegistry`](../reference/api/PanelRegistry.md) | `haywire.api.workbench` | `panels/` | [`@panel`](../reference/api/panel.md) classes |
+| [`FarmhandRegistry`](../reference/api/FarmhandRegistry.md) | `haywire.api.workbench` | `farmhands/` | MCP tool classes |
+| [`MacroRegistry`](../reference/api/MacroRegistry.md) | `haywire.api` | `macros/` | `.hwm` macro documents |
+| [`CatalogRegistry`](../reference/api/CatalogRegistry.md) | `haywire.api` | `catalog/` | model catalog JSON entries |
 
 Most libraries need only the first six. **Scan `states/` first** when you
 register it — farmhand and editor modules transitively import state classes, and
@@ -229,7 +229,7 @@ A library imports the framework from two modules, the **Author API**:
 | Module | Holds | Promise |
 | --- | --- | --- |
 | `haywire.api` | nodes, types, adapters, widgets, skins, themes, settings, catalog, volumes, the library class, the builtin types and widgets | A name is removed or changed incompatibly only after a minor release in which it was deprecated |
-| `haywire.api.workbench` | panels, editors, states, signals, access, Farmhand tools, and the design system as `hui` | Provisional: may change in any minor release, listed in the release notes |
+| `haywire.api.workbench` | panels, editors, states, signals, access, Farmhand tools, and the design system as [`hui`](../reference/api/hui.md) | Provisional: may change in any minor release, listed in the release notes |
 
 ```python
 from haywire.api import FLOAT, BaseNode, ExecutionContext, NodeType, NumberWidget, node
@@ -373,11 +373,11 @@ pipeline.
 - **`pyproject.toml`** with `[project] name` (`haybale-*` by convention),
   `version`, `requires-python`, and a
   `[project.entry-points."haywire.libraries"]` entry resolving to a
-  `BaseLibrary` subclass.
+  [`BaseLibrary`](../reference/api/BaseLibrary.md) subclass.
 - **`haybale.toml`** inside the package, declaring at least `name`,
   `version` and `label`. Missing or malformed, that library alone fails to
   load and the error names the file.
-- **`@library`** carrying only `file_watcher`.
+- **[`@library`](../reference/api/library.md)** carrying only `file_watcher`.
 - **For PyPI publishing**: a valid PyPI package (Trusted Publisher recommended).
 - **For marketstall publishing**: a valid `marketstall.toml`.
 
@@ -451,12 +451,11 @@ from: `Library` — registry_key: `haybale-testing:library:Library`
 
 | Concept | Where |
 | --- | --- |
-| `@library(file_watcher=True)` | decoration |
-| `BaseLibrary` subclass with both required hooks | `class Library(BaseLibrary)` |
-| One `add_folder_to_registry` call per category | nine calls |
-| State scanned before farmhands and editors | comment in `register_components` |
+| [`@library(file_watcher=True)`](../reference/api/library.md) | decoration |
+| [`BaseLibrary`](../reference/api/BaseLibrary.md) subclass with both required hooks | `class Library(BaseLibrary)` |
+| One `add_folder_to_registry` call per category | ten calls |
+| States scanned late on purpose, an order the registries must survive | comment in `register_components` |
 | `validate()` returning `True` | `def validate` |
-| `__all__` exporting the class | last line |
 
 ---
 
@@ -466,7 +465,7 @@ from: `Library` — registry_key: `haybale-testing:library:Library`
 
 - [ ] Distribution `haybale-<name>` (hyphen); module `haybale_<name>` (underscore)
 - [ ] `haybale.toml` inside the package with `name`, `version`, `label`
-- [ ] `@library()` — parens always; only `file_watcher`
+- [ ] [`@library()`](../reference/api/library.md) — parens always; only `file_watcher`
 - [ ] `Library(BaseLibrary)` in `__init__.py` implementing `register_components` and `validate`
 - [ ] `__all__ = ['Library']`
 - [ ] `[project.entry-points."haywire.libraries"]` pointing at `<module>:Library`
@@ -506,8 +505,8 @@ Publishing and its checks (`haywire share`, `haywire deps check`):
 
 | Pitfall | Why it matters |
 | --- | --- |
-| Bare `@library` without parens | Unsupported — always invoke with `()` |
-| Passing `label`/`description`/`tags` to `@library(...)` | Raises `TypeError` — they live in `haybale.toml` |
+| Bare [`@library`](../reference/api/library.md) without parens | Unsupported — always invoke with `()` |
+| Passing `label`/`description`/`tags` to [`@library(...)`](../reference/api/library.md) | Raises `TypeError` — they live in `haybale.toml` |
 | Shipping a wheel without `haybale.toml` | Read from disk at runtime; the library cannot load |
 | Confusing `linked_libraries` with `[project] dependencies` | The first is hot-reload scope and module names; the second is pip requirements |
 | Hyphens in `linked_libraries` | Produces a scope matching no module; rejected at read time |

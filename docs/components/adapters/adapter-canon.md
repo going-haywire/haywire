@@ -12,7 +12,7 @@ see-also:
 
 ## 1. What it solves
 
-An **adapter** converts a value from one datatype to another so that ports of incompatible types can be connected. When a user drags an edge from a `Temperature` outlet to a `STRING` inlet, the framework asks the adapter registry: "is there a chain from `Temperature` to `STRING`?" If yes, an adapter chain is attached to the edge and values are converted automatically as they flow through it.
+An **adapter** converts a value from one datatype to another so that ports of incompatible types can be connected. When a user drags an edge from a `Temperature` outlet to a [`STRING`](../../reference/api/types.md#string) inlet, the framework asks the adapter registry: "is there a chain from `Temperature` to [`STRING`](../../reference/api/types.md#string)?" If yes, an adapter chain is attached to the edge and values are converted automatically as they flow through it.
 
 You author an adapter when:
 
@@ -20,7 +20,7 @@ You author an adapter when:
 - Two existing types need a conversion that's not built in (e.g. `Color → STRING` for hex export, `STRING → Color` for hex parsing).
 - You want to specialise the conversion priority when multiple paths exist.
 
-Adapters operate on **unwrapped values** — they receive and return raw Python objects (`float`, `str`, an instance of your custom class), never `IType` wrappers. Subclassing inheritance does most of the work for you: a derived primitive is automatically connectable to its ancestor type without any adapter (e.g. `Temperature` outlet → `FLOAT` inlet just works). You only need an adapter when the conversion is *not* a simple inheritance walk.
+Adapters operate on **unwrapped values** — they receive and return raw Python objects (`float`, `str`, an instance of your custom class), never [`IType`](../../reference/api/IType.md) wrappers. Subclassing inheritance does most of the work for you: a derived primitive is automatically connectable to its ancestor type without any adapter (e.g. `Temperature` outlet → [`FLOAT`](../../reference/api/types.md#float) inlet just works). You only need an adapter when the conversion is *not* a simple inheritance walk.
 
 ## 2. How it fits
 
@@ -47,21 +47,21 @@ The registry handles **chain assembly** automatically. If you register `Temperat
 
 The runtime mechanics — when chains are searched, how they are tested at edge-build time, when adapter chain rebuild happens after hot-reload — live in [architecture/execution/edges](../../architecture/execution/edges/edges-arch.md). This file documents the *authoring* surface only.
 
-**Boundaries.** Datatype declaration (`@type`, `PrimitiveType`, `BaseType`, the `default` dict) lives in [components/datatypes](../datatypes/datatype-canon.md). The edge lifecycle (validation, sample-test, link/unlink/detach) lives in [architecture/execution/edges](../../architecture/execution/edges/edges-arch.md).
+**Boundaries.** Datatype declaration ([`@type`](../../reference/api/type.md), [`PrimitiveType`](../../reference/api/PrimitiveType.md), [`BaseType`](../../reference/api/BaseType.md), the `default` dict) lives in [components/datatypes](../datatypes/datatype-canon.md). The edge lifecycle (validation, sample-test, link/unlink/detach) lives in [architecture/execution/edges](../../architecture/execution/edges/edges-arch.md).
 
 ## 3. Important concepts
 
-**The `@adapter` decorator.** Attaches `class_identity` (used by `BaseRegistry` for hot-reload), records `converts_from` and `converts_to`, and registers the adapter with `AdapterRegistry` automatically when its module is loaded.
+**The [`@adapter`](../../reference/api/adapter.md) decorator.** Attaches `class_identity` (used by `BaseRegistry` for hot-reload), records `converts_from` and `converts_to`, and registers the adapter with [`AdapterRegistry`](../../reference/api/AdapterRegistry.md) automatically when its module is loaded.
 
 | Parameter | Required | Purpose |
 |---|---|---|
-| `converts_from` | yes | Source `IType` class |
-| `converts_to` | yes | Target `IType` class |
+| `converts_from` | yes | Source [`IType`](../../reference/api/IType.md) class |
+| `converts_to` | yes | Target [`IType`](../../reference/api/IType.md) class |
 | `description` | no | Human-readable description |
 | `label` | no | Display name (defaults to class name) |
 | `priority` | no | Higher value wins when multiple adapters match the same pair |
 
-**`BaseAdapter` is the class to subclass.** It implements the `IAdapter` interface (`packages/haywire-core/src/haywire/core/adapter/base.py`). You implement two methods:
+**[`BaseAdapter`](../../reference/api/BaseAdapter.md) is the class to subclass.** It implements the `IAdapter` interface (`packages/haywire-core/src/haywire/core/adapter/base.py`). You implement two methods:
 
 | Method | Required | Purpose |
 |---|---|---|
@@ -74,7 +74,7 @@ Optional overrides:
 |---|---|---|
 | `get_test_repetitions()` | `1` | How many times to repeat the test (use higher values when conversion is non-deterministic and you want statistical confidence) |
 | `test(value)` | calls `execute(value)` | Custom test harness if the default sample-test is insufficient |
-| `execute(value)` | `convert(value)` then chains | Run the full adapter chain. You normally don't override this — `BaseAdapter` handles chaining automatically. |
+| `execute(value)` | `convert(value)` then chains | Run the full adapter chain. You normally don't override this — [`BaseAdapter`](../../reference/api/BaseAdapter.md) handles chaining automatically. |
 
 **Adapter chains are assembled, not authored.** You write single-step adapters. The framework finds chains. If `Temperature → FLOAT` and `FLOAT → STRING` are both registered, then `Temperature → STRING` is connectable for free with the chain `[T2F, F2S]`. You don't write a `Temperature → STRING` adapter unless the chained conversion is unacceptable (lossy, expensive, semantically wrong).
 
@@ -89,7 +89,7 @@ Optional overrides:
 
 This catches type errors at *connection* time, not at first execution — so users see "this edge cannot be made" in the UI rather than a crashed flow.
 
-**Hot-reload.** `AdapterRegistry` extends `BaseRegistry`. When an adapter file changes:
+**Hot-reload.** [`AdapterRegistry`](../../reference/api/AdapterRegistry.md) extends `BaseRegistry`. When an adapter file changes:
 
 1. The old class is unregistered.
 2. The new class is registered under the same `(converts_from, converts_to)` key.
@@ -147,7 +147,7 @@ What these examples exercise:
 
 | Concept | Where |
 |---|---|
-| `@adapter(converts_from=, converts_to=)` decorator | every class |
+| [`@adapter(converts_from=, converts_to=)`](../../reference/api/adapter.md) decorator | every class |
 | `convert()` operating on unwrapped values | every class |
 | `get_test_value()` returning a sample of the source type | every class |
 | `get_test_repetitions()` above 1 | `MapsStringArrayAdapter` |
@@ -165,7 +165,7 @@ What these examples exercise:
 | `TEST_BOOL → TEST_STRING` | `[BoolToInt, IntToFloat, FloatToString]` | auto-chained |
 | `TEST_STRING → TEST_BOOL` | rejected | no reverse adapters registered |
 
-For datatype declaration (the `Color` and `Temperature` classes themselves), see [components/datatypes](../datatypes/datatype-canon.md). For the edge build pipeline that consumes these adapters at connection time, see [architecture/execution/edges](../../architecture/execution/edges/edges-arch.md).
+For declaring the datatypes these adapters convert between, see [components/datatypes](../datatypes/datatype-canon.md). For the edge build pipeline that consumes these adapters at connection time, see [architecture/execution/edges](../../architecture/execution/edges/edges-arch.md).
 
 ---
 
@@ -173,8 +173,8 @@ For datatype declaration (the `Color` and `Temperature` classes themselves), see
 
 ### Authoring checklist
 
-- [ ] `@adapter(converts_from=Source, converts_to=Target)` decorator
-- [ ] Inherit from `BaseAdapter`
+- [ ] [`@adapter(converts_from=Source, converts_to=Target)`](../../reference/api/adapter.md) decorator
+- [ ] Inherit from [`BaseAdapter`](../../reference/api/BaseAdapter.md)
 - [ ] Implement `convert(self, value)` — operates on **unwrapped** Python values
 - [ ] Implement `get_test_value(self)` — return a sample of the source type
 - [ ] Override `get_test_repetitions()` if the conversion is non-deterministic
@@ -197,7 +197,7 @@ from haywire.api import BaseAdapter, adapter
 
 | Pitfall | Why it matters |
 |---|---|
-| Wrapping the return value in an `IType` (e.g. `return FLOAT(value)`) | `convert()` returns unwrapped values; the framework wraps them |
+| Wrapping the return value in an [`IType`](../../reference/api/IType.md) (e.g. `return FLOAT(value)`) | `convert()` returns unwrapped values; the framework wraps them |
 | `convert()` raising on bad input rather than returning a sensible fallback | Sample-testing rejects the chain; user can't make the edge |
 | Writing a `SourceWide → SourceNarrow` adapter without thinking through ambiguity | The framework will use it for *every* `Wide → Narrow` connection — make sure that's safe |
 | Forgetting `get_test_value()` | Edge build will fail — the chain can't be sample-tested |

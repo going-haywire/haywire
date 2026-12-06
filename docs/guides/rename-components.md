@@ -106,7 +106,7 @@ Two copies can stay stale, and the report doesn't list them:
 
 ### Parameterized types
 
-`ArrayType[INT]`, `PooledType[ArrayType[STRING]]` and `OPTIONAL[INT]` save as
+`ArrayType[INT]`, `PooledType[ArrayType[STRING]]` and [`OPTIONAL[INT]`](../reference/api/types.md#optional) save as
 the family's own key, with the element in a nested `element_type`:
 
 ```json

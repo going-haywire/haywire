@@ -15,12 +15,12 @@ see-also:
 
 ## 1. What it solves
 
-A **theme** controls the visual appearance of haywire. There is one theme class, `BaseTheme`, carrying the full `--hw-*` token vocabulary. A theme is either workbench-flavoured or node-flavoured, decided by the required `theme_type` argument on the `@theme` decorator — not by which class you subclass:
+A **theme** controls the visual appearance of haywire. There is one theme class, [`BaseTheme`](../../reference/api/BaseTheme.md), carrying the full `--hw-*` token vocabulary. A theme is either workbench-flavoured or node-flavoured, decided by the required `theme_type` argument on the [`@theme`](../../reference/api/theme.md) decorator — not by which class you subclass:
 
 - **`theme_type='workbench'`** — the *application shell*: page backgrounds, sidebars, top bar, status bar, panel surfaces, canvas grid, accent colours, edge colours, and the node tokens. Injected as CSS custom properties on `:root`.
 - **`theme_type='node'`** — the same token vocabulary, injected at a later cascade position (`.graph-canvas` or `.ui-node-slot` instead of `:root`), so it overrides only what the tier above it also set.
 
-`theme_type` is stamped onto `class_identity`; that field, not the class you subclass, is what `ThemeRegistry` and the studio branch on. As an author, you subclass `BaseTheme`, override only the tokens you want to change, decorate with `@theme(theme_type='workbench', label=...)` or `@theme(theme_type='node', label=...)`, and register the class in your library's `register_components()`.
+`theme_type` is stamped onto `class_identity`; that field, not the class you subclass, is what [`ThemeRegistry`](../../reference/api/ThemeRegistry.md) and the studio branch on. As an author, you subclass [`BaseTheme`](../../reference/api/BaseTheme.md), override only the tokens you want to change, decorate with [`@theme(theme_type='workbench', label=...)`](../../reference/api/theme.md) or [`@theme(theme_type='node', label=...)`](../../reference/api/theme.md), and register the class in your library's `register_components()`.
 
 **Nothing reads a theme in Python.** A skin emits `background: var(--hw-node-bg)` once and never branches on a theme, a graph, or a node. Overriding is pure CSS cascade — which is what makes a per-node colour a *style-write on a stable element* rather than a card redraw.
 
@@ -42,16 +42,16 @@ class BarTheme(BaseTheme):                                         CSS variables
    node_bg = '#123456'                                             live, no reload
 ```
 
-Every `BaseTheme` subclass shares two architectural facts:
+Every [`BaseTheme`](../../reference/api/BaseTheme.md) subclass shares two architectural facts:
 
 - **Plain string class attributes**, not `field()` descriptors. `__init_subclass__` wraps them into `_FieldProxy` objects collected in `_fields`.
-- **`ThemeRegistry`** (a `BaseRegistry` subclass) tracks registered classes by `registry_key`. Hot-reload is automatic — when a library reloads, the registry re-registers and the active theme is re-applied.
+- **[`ThemeRegistry`](../../reference/api/ThemeRegistry.md)** (a `BaseRegistry` subclass) tracks registered classes by `registry_key`. Hot-reload is automatic — when a library reloads, the registry re-registers and the active theme is re-applied.
 
 **Boundaries.** What CSS tokens *are* (the `--hw-*` design system) lives in [reference/design-guide](../../reference/design-guide.md). The studio shell that consumes themes lives in [architecture/studio](../../architecture/studio/studio-arch.md). The hot-reload pipeline that re-binds themes lives in [architecture/hot-reload](../../architecture/hot-reload/hot-reload-arch.md). The `theme` setting that selects the active theme lives in the [settings system](../settings/setting-canon.md).
 
 ## 3. Important concepts
 
-**The `@theme` decorator.** Required on every theme subclass, with `theme_type` a required keyword argument (`'workbench'` or `'node'`). Sets `class_identity` (used by `BaseRegistry` for hot-reload), derives `registry_key` from the library and class name, and accepts a `label` for display.
+**The [`@theme`](../../reference/api/theme.md) decorator.** Required on every theme subclass, with `theme_type` a required keyword argument (`'workbench'` or `'node'`). Sets `class_identity` (used by `BaseRegistry` for hot-reload), derives `registry_key` from the library and class name, and accepts a `label` for display.
 
 ```python
 @theme(theme_type='workbench', label='My Dark Theme')
@@ -170,11 +170,11 @@ def register_components(self, registries):
         theme_registry.register_node_theme(MyNodeTheme)
 ```
 
-A library can register any number of workbench and node themes. `registry_id` values must be unique within the library — and globally unique once libraries merge in `ThemeRegistry`. Prefix with the library name (`mylib-dark`, `mylib-nodes`) to avoid collisions.
+A library can register any number of workbench and node themes. `registry_id` values must be unique within the library — and globally unique once libraries merge in [`ThemeRegistry`](../../reference/api/ThemeRegistry.md). Prefix with the library name (`mylib-dark`, `mylib-nodes`) to avoid collisions.
 
-**Registry key format.** A theme's `registry_key` is the standard 3-segment `lib:theme:id` shape, the same shape every other component kind uses. `theme_type` lives entirely in `class_identity`, read by `ThemeRegistry`'s typed accessors (`get_workbench`/`get_node_theme` each filter by it and raise `KeyError` for the wrong flavour).
+**Registry key format.** A theme's `registry_key` is the standard 3-segment `lib:theme:id` shape, the same shape every other component kind uses. `theme_type` lives entirely in `class_identity`, read by [`ThemeRegistry`](../../reference/api/ThemeRegistry.md)'s typed accessors (`get_workbench`/`get_node_theme` each filter by it and raise `KeyError` for the wrong flavour).
 
-**Hot-reload.** `ThemeRegistry` extends `BaseRegistry`, so when a library's theme file changes:
+**Hot-reload.** [`ThemeRegistry`](../../reference/api/ThemeRegistry.md) extends `BaseRegistry`, so when a library's theme file changes:
 
 1. `BaseRegistry._unregister_class(registry_key)` removes the old class.
 2. The reloaded module re-runs `register_components()`, registering the updated class.
@@ -186,7 +186,7 @@ No author code is needed — the framework handles the loop.
 
 Source: `barn/haybale-testing/haybale_testing/themes/`
 
-**Workbench-flavoured** — `TestDarkTheme` sets every token category (backgrounds, borders, text, accents, status, node chrome, edges, canvas, topbar, sidebars, panels, statusbar, console). `TestLightTheme` inherits from `BaseTheme` directly and overrides only the values that differ from a light palette — demonstrating partial subclassing:
+**Workbench-flavoured** — `TestDarkTheme` sets every token category (backgrounds, borders, text, accents, status, node chrome, edges, canvas, topbar, sidebars, panels, statusbar, console). `TestLightTheme`, a second workbench theme in the same file, also inherits from [`BaseTheme`](../../reference/api/BaseTheme.md) directly and sets the same tokens to light values:
 
 ```python
 --8<-- "barn/haybale-testing/haybale_testing/themes/workbench.py:dark_theme"
@@ -212,12 +212,11 @@ What these examples exercise:
 
 | Concept | Where it shows up |
 | --- | --- |
-| Full `BaseTheme` covering every token category | `TestDarkTheme` |
+| Full [`BaseTheme`](../../reference/api/BaseTheme.md) covering every token category | `TestDarkTheme` |
 | Second workbench-flavoured variant in the same file | `TestLightTheme` |
-| `@theme(theme_type=..., label=...)` decorator | all three |
+| [`@theme(theme_type=..., label=...)`](../../reference/api/theme.md) decorator | all three |
 | Plain string attributes (not descriptors) | every token assignment |
 | Node-flavoured theme with node-specific tokens | `TestNodeTheme` |
-| Imports from canonical module paths | `haywire.ui.themes.workbench`, `haywire.ui.themes.decorator` |
 
 **Active theme selection** (user-side, in their TOML):
 
@@ -258,9 +257,9 @@ For the design tokens themselves (the `--hw-*` palette) and rules about when to 
 
 ### Authoring checklist
 
-- [ ] `@theme(theme_type=..., label='...')` decorator on every subclass — `theme_type` is required
+- [ ] [`@theme(theme_type=..., label='...')`](../../reference/api/theme.md) decorator on every subclass — `theme_type` is required
 - [ ] Class name ends in `Theme` and is library-prefixed for uniqueness
-- [ ] Inherit from `BaseTheme` (or another decorated `BaseTheme` subclass)
+- [ ] Inherit from [`BaseTheme`](../../reference/api/BaseTheme.md) (or another decorated [`BaseTheme`](../../reference/api/BaseTheme.md) subclass)
 - [ ] Override only the tokens you need; rest inherits silently
 - [ ] Register in `Library.register_components()` via the right method (`register_workbench` / `register_node_theme`)
 - [ ] Tests: `r.get_workbench(...).to_css_vars()` keys all start with `--hw-`; `class_identity.theme_type` matches the decorator argument used
