@@ -71,7 +71,7 @@ every frame, rather than playing up to a second late from then on.
   A C callback takes no GIL either: it only copies into its ring and counts.
 - **Every path is chosen when a Line opens and can be forced back.** The C callback runs where its
   library loads; the Python callbacks stay for every other platform and for the Audio setting
-  *Python callbacks*, and Device In's Counters name the path (`callback=C`).
+  *Python callbacks* (Barns tab, Audio panel), and Device In's Counters name the path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter on the node's status:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
 - **Live output never runs late for long**: a burst beyond Device Out's prefill is dropped and

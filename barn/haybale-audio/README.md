@@ -43,5 +43,8 @@ Audio blocks, events and routing shared by speech and streaming libraries
 ## States
 - **Audio devices** — This machine's audio devices: their names, whether each works now, and one open stream per device shared by every node using it
 
+## Panels
+- **Audio** — How the sound devices are watched, kept open, metered and recorded.
+
 ## Editors
 - **Audio Devices** — This machine's audio devices, whether each works now, and their levels
