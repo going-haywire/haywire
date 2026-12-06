@@ -149,10 +149,11 @@ sooner or later. Wait on the thing you are about to assert, never on a duration,
 and never assert how long something took:
 
 - `nav.goto_ready(page, url)` — navigate and wait for the client to be
-  interactive (`data-hw-synced`). Always use this over `page.goto`.
+  interactive (`data-hw-synced`, stamped last by every harness page and by
+  the studio's shell). Always use this over `page.goto`.
 - `nav.wait_for_canvas_settled(page)` — the canvas centres itself after
   `goto_ready` returns, through a server round trip, which moves every pin.
-  A harness canvas stamps `data-hw-fit-done` once the fit has run; this waits
+  Every canvas stamps `data-hw-fit-done` once the fit has run; this waits
   for the stamp, then for the transform to hold still. Call it before reading
   geometry, instead of sleeping.
 - `nav.next_frames(page, n)` — for work the page defers to
