@@ -180,10 +180,12 @@ class EditorWrapper:
 
     @property
     def state(self) -> EditorWrapperState:
+        """The lifecycle state of the editor: whether its class is imported, and the errors so far."""
         return self._state
 
     @property
     def instance(self) -> BaseEditor | None:
+        """The live editor, or ``None`` before it is built, after its teardown, or if building it failed."""
         return self._instance
 
     @property

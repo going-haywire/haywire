@@ -22,6 +22,7 @@ class ToolAnnotations:
     open_world_hint: bool = False
 
     def to_dict(self) -> dict:
+        """Return the hints under their MCP names (``readOnlyHint``, ``destructiveHint``, …)."""
         return {
             "readOnlyHint": self.read_only_hint,
             "destructiveHint": self.destructive_hint,

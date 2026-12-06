@@ -102,10 +102,29 @@ A library component's embed also prints its registry key,
 
 ### Name code only as a checked reference
 
-Prose names a symbol only as a checked reference: an autoref into the generated API
-reference, or a tag embed. The API reference and its autorefs are not built yet (P2);
-until then name as few symbols as you can, in backticks, and P3 turns them into checked
-references or removes them.
+Prose names a symbol only as a checked reference: a link to its page in the generated
+[API reference](api/index.md), or a tag embed. The link is relative, with the name in
+backticks as its text:
+
+```markdown
+[`BaseNode`](../reference/api/BaseNode.md)                 <!-- from a page in guides/ -->
+[`BaseNode.value`](../reference/api/BaseNode.md#value)     <!-- a member: its section -->
+[`FLOAT`](../reference/api/types.md#float)                 <!-- a builtin datatype -->
+```
+
+- A class or function of `haywire.api` or `haywire.api.workbench` has the page
+  `reference/api/<Name>.md`, and each of its members a section, anchored by the member's
+  name in lower case. A function whose name differs from a class's only in case is
+  `<name>-function.md` (`settings-function.md` beside `Settings.md`).
+- A constant is a section of `constants.md`, a builtin datatype (`FLOAT`, `VEC2F`, …) of
+  `types.md`; the [API index](api/index.md) lists every page.
+- The strict build checks the page and the anchor, so a renamed or removed name fails it.
+- A name outside the two modules is internal and has no page: name as few as you can, in
+  backticks. P3 of `workbench/plans/2026-12-05-docs-quality.md` turns the existing ones into
+  references or removes them.
+
+The pages are generated from the docstrings and never committed (§6): what a name does
+is its docstring's to say, the page's to link.
 
 A path to source is a backticked path or a GitHub URL, never a markdown link: a link to a
 file outside `docs/` fails the build.
@@ -152,7 +171,8 @@ from the latest ADR. Its `status` is one of:
 | `superseded-in-part by ADR-NNNN` | A later ADR replaced part of it; more than one successor is a list (`by ADR-0073, ADR-0074`). The body says which part and links the successor. |
 | `superseded by ADR-NNNN` | A later ADR replaced all of it, and the body says so. |
 
-A number is never reused. Five are missing:
+The [ADR index](../adr/index.md) lists every ADR with its status and successor, generated
+from this front matter (§6). A number is never reused. Five are missing:
 
 | Number | What happened |
 |---|---|
@@ -165,12 +185,17 @@ A number is never reused. Five are missing:
 ## 6. The build
 
 ```sh
+uv run python scripts/generate_reference.py   # the API reference and the ADR index, gitignored
 uv run mkdocs build --strict
 ```
 
-CI runs it on every pull request. It fails on a dead link, a missing anchor, a link to a
-file outside `docs/`, and a missing snippet file or tag. Run it after you change a link or
-an embed.
+The script writes `reference/api/` from the docstrings of `haywire.api` and
+`haywire.api.workbench`, and the [ADR index](../adr/index.md) from each ADR's front matter
+(`status`, `supersedes`) and heading; the build links to them, so it runs first. CI runs
+both on every pull request, and the script once more with `--check`, which fails when a
+public name, or a public method or property of a public class, has no docstring. The build fails on a dead link, a missing anchor, a link to a file outside
+`docs/`, and a missing snippet file or tag. Run both after you change a link, an embed or a
+public docstring.
 
 ## 7. Where a page lives, and style
 

@@ -25,27 +25,27 @@ _VEC_META: dict = {}
 
 
 class Vec2i(list):
-    pass
+    """A 2D integer vector as a list ``[x, y]``."""
 
 
 class Vec3i(list):
-    pass
+    """A 3D integer vector as a list ``[x, y, z]``."""
 
 
 class Vec4i(list):
-    pass
+    """A 4D integer vector as a list ``[w, x, y, z]``."""
 
 
 class Vec2f(list):
-    pass
+    """A 2D float vector as a list ``[x, y]``."""
 
 
 class Vec3f(list):
-    pass
+    """A 3D float vector as a list ``[x, y, z]``."""
 
 
 class Vec4f(list):
-    pass
+    """A 4D float vector as a list ``[w, x, y, z]``."""
 
 
 _VEC_META[Vec2i] = VecMeta(length=2, element_type=int, labels=("X", "Y"))

@@ -119,6 +119,7 @@ class BaseLibrary(ABC):
 
     @property
     def identity(self) -> LibraryIdentity:
+        """This library's identity, as the ``@library`` decorator set it on the class."""
         return self.__class__.class_identity
 
     def compatibility_warnings(self) -> list[CompatibilityWarning]:

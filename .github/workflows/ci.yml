@@ -45,7 +45,8 @@ jobs:
         run: uv run ruff format --check .
 
   # The docs site as docs.yml deploys it: strict, so a dead link, a bad anchor or a missing
-  # snippet file or tag fails (validation: in mkdocs.yml, ADR 0098).
+  # snippet file or tag fails (validation: in mkdocs.yml, ADR 0098). The API reference and the
+  # ADR index are generated first; a public name or member without a docstring fails.
   docs:
     name: docs
     runs-on: ubuntu-24.04
@@ -57,6 +58,10 @@ jobs:
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync --dev
+      - name: Every public name has a docstring
+        run: uv run python scripts/generate_reference.py --check
+      - name: Generate the API reference and the ADR index
+        run: uv run python scripts/generate_reference.py
       - name: mkdocs build --strict
         run: uv run mkdocs build --strict
 

@@ -8,6 +8,8 @@ Maintenance scripts run by humans or CI.
 | `check_release_versions.py` | Verify every package (and its `haybale.toml`) agrees on one version. |
 | `check_deps.py`             | Audit declared vs. imported deps per package (wraps `deptry`).       |
 | `generate_marketstall.py`   | CI marketstall generator for the published packages.                 |
+| `generate_reference.py`     | Generate the API reference and the ADR index into `docs/`; `--check` fails on a missing docstring. |
+| `bake_docs.py`              | Bake `docs/` for the haywire-core wheel, after `generate_reference.py`. |
 | `worktree_setup.py`         | Ready a new git worktree: branch, links, environment, studio port.   |
 | `release_sweep.py`          | Report what a release means for the organisation's libraries.        |
 | `finish.py`                 | Delete a merged branch's local and remote branch and its worktree.   |

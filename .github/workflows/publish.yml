@@ -120,6 +120,13 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
 
+      # The API pages and the ADR index are generated, never committed (ADR 0098); the bake
+      # below ships them in the wheel, so they are generated first, from the tagged source.
+      - name: Generate the API reference and the ADR index
+        run: uv run python scripts/generate_reference.py --version "v${VERSION}"
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+
       # The haywire-core wheel force-includes packages/haywire-core/src/haywire/
       # _baked_docs/ as haywire/docs/. A committed .gitkeep keeps the directory
       # present (so editable installs above don't fail the force-include), but

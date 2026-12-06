@@ -25,17 +25,34 @@ class Farmhand:
     input_schema_override: ClassVar[dict | None] = None
 
     async def run(self, ctx: FarmhandContext, *args: Any, **kwargs: Any) -> dict:
+        """Do the tool's work and return its result; implement it in a subclass.
+
+        The tool's parameters are this method's own keyword parameters, after ``ctx``; their
+        type hints and defaults become the input schema (see ``input_schema``).
+
+        Args:
+            ctx: The facade for this call: state, registries, broadcasts, offloading and progress.
+
+        Returns:
+            The result the agent receives, as JSON-compatible data.
+
+        Raises:
+            FarmhandError: For an expected failure (a bad argument, an id not found); the agent
+                receives its code and message.
+        """
         # *args/**kwargs mirror BaseNode.worker so concrete subclasses can declare
         # their own positional tool parameters without a signature-override error.
         raise NotImplementedError
 
     @classmethod
     def mcp_name(cls) -> str:
+        """Return the tool's name over MCP: ``<library>_<registry id>``."""
         lib_id, _, registry_id = cls.class_identity.registry_key.split(":")
         return f"{lib_id}_{registry_id}"
 
     @classmethod
     def input_schema(cls) -> dict:
+        """Return the JSON input schema: ``input_schema_override``, or else one derived from ``run``."""
         if cls.input_schema_override is not None:
             return cls.input_schema_override
         return derive_input_schema(cls.run)

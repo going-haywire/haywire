@@ -70,6 +70,11 @@ jobs:
         if: github.ref_type == 'tag'
         run: uv run python scripts/check_release_versions.py --expect "${GITHUB_REF_NAME#vTEST-}"
 
+      # The API pages and the ADR index are generated, never committed (ADR 0098); the bake
+      # below ships them in the wheel, so they are generated first.
+      - name: Generate the API reference and the ADR index
+        run: uv run python scripts/generate_reference.py --version "${GITHUB_REF_NAME/vTEST-/v}"
+
       # The haywire-core wheel force-includes the gitignored (never-committed)
       # _baked_docs/ tree as haywire/docs/, so it must be regenerated before the
       # build. The trigger tag is vTEST-X.Y.Z; strip the TEST- so the baked
