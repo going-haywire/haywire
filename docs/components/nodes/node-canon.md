@@ -526,10 +526,10 @@ names besides imports**. The copy's [`@node(...)`](../../reference/api/node.md) 
 `menu` and `search_tags` explicitly and drops `template`, `hidden`,
 `registry_id` and `deprecation_warning`; every other keyword (`node_type`, …)
 is kept as written. Any library may ship templates in its `nodes/` folder.
-Builtin ships the Data template:
+Builtin ships the Data template; this whole file is what the copy starts from:
 
 ```python
---8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py:data_node_template"
+--8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py"
 ```
 
 ## 9. Finer points — read when you need them

@@ -150,7 +150,7 @@ For everything ports-related (`as_config`, `on_change`, `on_connect`, port recon
 | `icon` | `str` | no | `None` | Pin icon (applies to all pin variants unless overridden). |
 | `icon_in` / `icon_out` | `str` | no | `None` | Inlet- / outlet-specific icon override. |
 | `icon_in_multi` / `icon_out_multi` | `str` | no | `None` | Multi-connection icon overrides. |
-| `wire_type` | [`type[WireType]`](../../reference/api/type.md) | no | none (inherited) | [`DataWire`](../../reference/api/DataWire.md), [`ControlWire`](../../reference/api/ControlWire.md), [`CallbackWire`](../../reference/api/CallbackWire.md), or a library-defined wire type. |
+| `wire_type` | `type[WireType]` | no | none (inherited) | [`DataWire`](../../reference/api/DataWire.md), [`ControlWire`](../../reference/api/ControlWire.md), [`CallbackWire`](../../reference/api/CallbackWire.md), or a library-defined wire type. |
 | `widget_key` | `str` | no | `None` | **NOT RECOMMENDED at type level** — prefer per-port `as_inlet(widget_key=...)`. |
 | `widget_config` | `dict` | no | `{}` | **NOT RECOMMENDED at type level** — see above. |
 | `store_strategy` | [`StoreStrategy`](../../reference/api/StoreStrategy.md) | no | `NONE` | When to persist field values on save. (Older docs called this `store_data: bool` — out of date.) |

@@ -5,7 +5,6 @@ from __future__ import annotations
 from haywire.api import FLOAT, BaseNode, ExecutionContext, NodeType, NumberWidget, node
 
 
-# --8<-- [start:data_node_template]
 @node(
     label="Data Node",
     description="Computes a value from its inputs each time the graph runs.",
@@ -37,6 +36,3 @@ class DataNodeTemplate(BaseNode):
 
     def worker(self, context: ExecutionContext, x: float = 0.0) -> None:
         self.out("result", x)
-
-
-# --8<-- [end:data_node_template]
