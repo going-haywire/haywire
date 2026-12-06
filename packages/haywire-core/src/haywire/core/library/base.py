@@ -218,7 +218,11 @@ class BaseLibrary(ABC):
 
     @abstractmethod
     def validate(self) -> bool:
-        """Validate that this library is properly structured"""
+        """Validate that this library is properly structured.
+
+        Every library implements it, but the framework does not call it yet:
+        returning ``False`` does not stop the library from loading.
+        """
         pass
 
     def add_folder_to_registry(

@@ -204,7 +204,8 @@ class LibraryRegistry:
         """Disable a specific library. Adds it to the persisted-disabled set.
 
         Returns False, changing nothing, for an unknown library and for an
-        ``InstallType.FOLDER`` one — the framework-owned `builtin` library.
+        ``InstallType.FOLDER`` one: the framework-owned `builtin` library, and
+        also any library loaded from a ``library_paths`` folder.
         Project-local libraries are not covered here; that guard needs
         workspace context and lives in the marketplace UI.
         """
