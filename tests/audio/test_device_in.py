@@ -284,7 +284,7 @@ def test_node_without_subscriber_does_not_open_the_device(graph_with_library_sys
     node = _node(graph_with_library_system, monkeypatch, backend)
     assert node.worker(_context("start")) is None
     assert backend.stream is None
-    assert node.ports["status"].get_value() == "No subscriber: connect an Audio Event"
+    assert node.ports["recording.status"].get_value() == "No subscriber: connect an Audio Event"
 
 
 @pytest.mark.integration
@@ -302,7 +302,7 @@ def test_node_delivers_device_blocks_to_its_subscribers_and_stops(graph_with_lib
     assert wait_until(lambda: ctx.emit_callback.call_count >= 3)
     assert node.worker(_context("stop")) == "stopped"
     assert stream.state == "closed"
-    assert node.ports["status"].get_value() == "Stopped"
+    assert node.ports["recording.status"].get_value() == "Stopped"
 
     payloads = [c.kwargs["payload"] for c in ctx.emit_callback.call_args_list]
     assert ctx.emit_callback.call_args_list[0].kwargs["event_name"] == ["listener"]
@@ -437,7 +437,9 @@ def test_a_recording_whose_device_went_away_waits_and_carries_on(graph_with_libr
     assert stream is not None
     backend.unplug()
     assert wait_until(lambda: stream.state == "closed"), "closed at once, not at the next stop"
-    assert wait_until(lambda: node.ports["status"].get_value().startswith("Waiting for the device: "))
+    assert wait_until(
+        lambda: node.ports["recording.status"].get_value().startswith("Waiting for the device: ")
+    )
     assert node.hb_pump is not None
     assert node.hb_pump.running, "the run goes on"
     backend.present = True
@@ -684,7 +686,7 @@ def test_node_shows_why_the_device_did_not_open(graph_with_library_system, monke
     _subscribed(node)
     with pytest.raises(Refusal):
         node.worker(_context("start"))
-    status = node.ports["status"].get_value()
+    status = node.ports["recording.status"].get_value()
     assert status == "Error: Cannot open the default input device: it is unavailable."
     assert node.hb_input is None
 
@@ -709,6 +711,6 @@ def test_device_out_shows_why_the_device_did_not_open(graph_with_library_system,
     block = importlib.import_module("haybale_audio.value").AudioBlock.silence(2, 256, 48000)
     with pytest.raises(Refusal):
         node.worker(_context("write"), audio=block)
-    assert node.ports["status"].get_value().startswith("Error: Cannot open the default output device")
+    assert node.ports["output.status"].get_value().startswith("Error: Cannot open the default output device")
     assert isinstance(node, mod.DeviceOutNode)
     assert node.hb_output is None

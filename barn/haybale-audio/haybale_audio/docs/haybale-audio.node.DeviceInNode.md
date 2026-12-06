@@ -66,7 +66,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the node does now, with one state word first: Listening or Playing, Dropouts, Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -79,9 +79,10 @@ Outputs:
 - **Channels** (recording) · default `'All device channels'` — Channels to record. A number records that many from the first: 2 is channels 1 and 2. Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the device's records all of them; channels it doesn't have are an error.
 - **Sample Rate** (recording) · default `'Device default'` — Samples per second. The device's own rate needs no conversion; another is converted from it. On Linux every device runs at PipeWire's rate.
 - **Block Size** (recording) · default `256` — Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms.
+- **Status** (recording) · default `'Idle'` — What the node does now, with one state word first: Listening or Playing, Dropouts, Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card by default; promote it to an outlet to read it in the graph.
 - **Counters** (recording) · default `''` — What the recording lost since it started, as name=count pairs: lost=0 overflow=0 missed_ms=0. lost: blocks dropped because the graph ran behind; overflow: the times the device lost input while Haywire was busy; missed_ms: the input it skipped by its own clock. Promote it to config to show it on the card, or to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
-- Settings: `recording.device`, `recording.channels`, `recording.sample_rate`, `recording.block_size`, `recording.counters`
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `recording.status` (`haywire-core:type:STRING`)
+- Settings: `recording.device`, `recording.channels`, `recording.sample_rate`, `recording.block_size`, `recording.status`, `recording.counters`

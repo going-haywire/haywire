@@ -9,8 +9,7 @@ from haybale_audio.emitter import (
     STATUS_INTERVAL,
     BlockPump,
     deliver_to_subscribers,
-    set_counters,
-    set_status,
+    post_setting,
 )
 from haybale_audio.io.device import (
     DEFAULT_DEVICE,
@@ -47,6 +46,7 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
     StoreStrategy,
@@ -133,6 +133,20 @@ class DeviceInSettings(NodeSettings):
             "Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms."
         ),
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Input",
+        description=(
+            "What the node does now, with one state word first: Listening or Playing, Dropouts, "
+            "Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card "
+            "by default; promote it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
     counters = setting[STRING](
         "",
@@ -229,15 +243,6 @@ class DeviceInNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(
-            STRING.as_config(
-                "status",
-                default="Idle",
-                label="Status",
-                widget=LabelWidget.config(),
-                store_strategy=StoreStrategy.NEVER,
-            )
-        )
         self.add(EXEC.as_outlet("started", label="Started"))
         self.add(EXEC.as_outlet("stopped", label="Stopped"))
 
@@ -269,11 +274,15 @@ class DeviceInNode(BaseNode):
         # A silent device delivers no blocks, which would report it: say it here.
         device = getattr(self, "hb_input", None)
         if device is not None and device.waiting is None:
-            set_status(self, silent_status(health) or status_text(device, self.hb_dropouts.shown))
+            self.hb_say(silent_status(health) or status_text(device, self.hb_dropouts.shown))
 
     def hb_counters(self) -> dict[str, Any] | None:
         device = getattr(self, "hb_input", None)
         return counters(device) if device is not None else None
+
+    def hb_say(self, text: str) -> None:
+        """Show ``text`` as the node's status, from any thread."""
+        post_setting(self, self.recording, "status", text)
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_stop()
@@ -289,7 +298,7 @@ class DeviceInNode(BaseNode):
             return self.hb_start(context)
         if context.control_pin == "stop":
             self.hb_stop()
-            set_status(self, "Stopped")
+            self.hb_say("Stopped")
             return "stopped"
         return None
 
@@ -299,12 +308,12 @@ class DeviceInNode(BaseNode):
         self.hb_stop()  # a recording that ended on its own may still hold its device
         self.hb_badge.refresh()
         if not (self.value("callbacks") or {}):
-            set_status(self, "No subscriber: connect an Audio Event")
+            self.hb_say("No subscriber: connect an Audio Event")
             return None
         try:
             channels = parse_channels(str(self.recording.channels))
         except Refusal as exc:
-            set_status(self, f"Error: {exc.message}")
+            self.hb_say(f"Error: {exc.message}")
             raise
         saved = str(self.recording.device)
         device = DeviceInput(
@@ -313,7 +322,7 @@ class DeviceInNode(BaseNode):
             block_size=int(self.recording.block_size),
             lines=device_lines(),
             resolve=lambda: device_to_open("input", saved),
-            on_wait=lambda reason: set_status(self, f"Waiting for the device: {reason}"),
+            on_wait=lambda reason: self.hb_say(f"Waiting for the device: {reason}"),
         )
         self.hb_input = device  # set first: a Line taken, then failing, is still given back
         self.hb_counter_line = None  # the counts start again: write them on the first report
@@ -321,7 +330,7 @@ class DeviceInNode(BaseNode):
             device.open()
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
             self.hb_stop()
-            set_status(self, f"Error: {exc.message}")
+            self.hb_say(f"Error: {exc.message}")
             raise
 
         def deliver(block: AudioBlock, number: int, seconds: float) -> None:
@@ -336,7 +345,7 @@ class DeviceInNode(BaseNode):
         )
         self.hb_pump.start()
         if device.waiting is None:
-            set_status(self, status_text(device))
+            self.hb_say(status_text(device))
         return "started"
 
     def hb_report(self, device: DeviceInput) -> None:
@@ -346,18 +355,18 @@ class DeviceInNode(BaseNode):
         self.hb_status_at = now
         dropout = self.hb_dropouts.look(input_dropouts(device))
         self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
-        set_status(self, silent_status(self.hb_badge.health) or status_text(device, dropout))
+        self.hb_say(silent_status(self.hb_badge.health) or status_text(device, dropout))
         line = counter_line(device)
         if line != self.hb_counter_line:
             self.hb_counter_line = line
-            set_counters(self, self.recording, line)
+            post_setting(self, self.recording, "counters", line)
 
     def hb_on_end(self, device: DeviceInput, error: Exception | None) -> None:
         # The pump's thread, when the recording of ``device`` ends on its own: free the device now.
         if error is None:
             return
         device.close()
-        set_status(self, f"Error: {error}")
+        self.hb_say(f"Error: {error}")
         # A device that went silent or away is a Refusal: shown in the error list all the same.
         report_failure(
             error, operation="Record from a sound device", refusals_fail=True, node_id=self.node_id

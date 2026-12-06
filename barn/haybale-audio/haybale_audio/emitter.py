@@ -136,19 +136,23 @@ def set_status(node: Any, text: str) -> None:
         logger.debug("status update for a closing node failed", exc_info=True)
 
 
-def set_counters(node: Any, settings: Any, text: str) -> None:
-    """Write ``text`` into the ``counters`` setting of ``settings``, the node's bag, from any thread.
+def post_setting(node: Any, settings: Any, field: str, value: Any) -> None:
+    """Write ``value`` into the ``field`` setting of ``settings``, the node's bag, from any thread.
 
     Like ``set_status``, the write runs on the graph's validation scheduler (the studio's event
-    loop), never on an audio thread: a promoted Counters port and the panel update there. A node
-    that is going away may have no graph left.
+    loop), never on an audio thread: the setting's promoted port and the panel update there. A
+    node that is going away may have no graph left.
+
+    Example::
+
+        post_setting(node, node.output, "status", "Stopped")
     """
 
     def write() -> None:
-        settings.counters = text
+        setattr(settings, field, value)
 
     try:
         node.wrapper.graph._validation.call_soon(write)
     except Exception:
         # The node is going away and has no graph left; nothing to show.
-        logger.debug("counters update for a closing node failed", exc_info=True)
+        logger.debug("%s update for a closing node failed", field, exc_info=True)

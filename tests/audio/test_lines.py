@@ -374,7 +374,9 @@ def test_device_in_carries_on_when_its_device_comes_back(graph_with_library_syst
 
     _unplug(app_state, system, HEADSET)
     assert wait_until(lambda: stream.state == "closed")
-    assert wait_until(lambda: node.ports["status"].get_value().startswith("Waiting for the device: "))
+    assert wait_until(
+        lambda: node.ports["recording.status"].get_value().startswith("Waiting for the device: ")
+    )
     assert app_state.health("Headset", "input").state == "not plugged in"
     assert [w.message for w in node.wrapper.state.warnings] == [f"{HEADSET} is not plugged in"]
     assert node.hb_pump is not None
@@ -410,7 +412,7 @@ def test_device_out_drops_while_its_device_is_away_and_plays_once_it_is_back(
     assert wait_until(lambda: stream.state == "closed")
     node.hb_status_at = 0.0
     assert node.worker(write, audio=_block(0.1)) == "next", "the run goes on"
-    assert node.ports["status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
+    assert node.ports["output.status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
     assert node.hb_output.dropped == 1, "counted, not shown"
 
     system.plug(HEADSET)
@@ -433,7 +435,9 @@ def test_a_device_not_plugged_in_when_the_graph_starts_is_waited_for(
     node.recording.device = "Headset"
     _subscribed(node)
     assert node.worker(_context("start")) == "started", "not an error: it waits"
-    assert node.ports["status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
+    assert (
+        node.ports["recording.status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
+    )
     system.plug(HEADSET)
     app_state.refresh()
     assert wait_until(lambda: system.in_backend.stream is not None)

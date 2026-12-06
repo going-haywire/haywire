@@ -10,6 +10,7 @@ from haybale_audio.states.devices_state import KINDS, AudioDevicesState
 from haywire.api.workbench import AccessTier, Farmhand, FarmhandContext, ToolAnnotations, farmhand
 
 _NODE = {"input": "Device In", "output": "Device Out"}
+_BAG = {"input": "recording", "output": "output"}
 
 
 def node_row(badge: AudioDeviceBadge, detail: bool) -> dict[str, Any] | None:
@@ -27,10 +28,9 @@ def node_row(badge: AudioDeviceBadge, detail: bool) -> dict[str, Any] | None:
     graph = getattr(getattr(node, "wrapper", None), "graph", None)
     if graph is not None:
         row["graph"] = getattr(graph, "filestem", None)
-    try:
-        row["status"] = node.ports["status"].get_value()
-    except (AttributeError, KeyError):  # a node half torn down has no ports left
-        pass
+    settings = getattr(node, _BAG[badge.kind], None)  # a node half torn down may have none
+    if settings is not None:
+        row["status"] = settings.status
     health = badge.health
     if health is not None and not health.healthy:
         row["device_health"] = health.reason

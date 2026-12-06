@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from haybale_audio.emitter import STATUS_INTERVAL, set_counters, set_status
+from haybale_audio.emitter import STATUS_INTERVAL, post_setting
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.dropouts import (
@@ -37,6 +37,7 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
     StoreStrategy,
@@ -83,6 +84,20 @@ class DeviceOutSettings(NodeSettings):
             "when they don't."
         ),
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Output",
+        description=(
+            "What the node does now, with one state word first: Listening or Playing, Dropouts, "
+            "Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card "
+            "by default; promote it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
     )
     counters = setting[STRING](
         "",
@@ -179,15 +194,6 @@ class DeviceOutNode(BaseNode):
         self.add(AUDIO_EXEC.as_inlet("write", label="Write"))
         self.add(EXEC.as_inlet("stop", label="Stop"))
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to play"))
-        self.add(
-            STRING.as_config(
-                "status",
-                default="Idle",
-                label="Status",
-                widget=LabelWidget.config(),
-                store_strategy=StoreStrategy.NEVER,
-            )
-        )
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
         self.add(INT.as_outlet("depth", label="Depth"))
 
@@ -217,11 +223,15 @@ class DeviceOutNode(BaseNode):
     def hb_health_changed(self, health: DeviceHealth) -> None:
         output = getattr(self, "hb_output", None)
         if output is not None and output.waiting is None:
-            set_status(self, silent_status(health) or status_text(output, self.hb_dropouts.shown))
+            self.hb_say(silent_status(health) or status_text(output, self.hb_dropouts.shown))
 
     def hb_counters(self) -> dict[str, Any] | None:
         output = getattr(self, "hb_output", None)
         return counters(output) if output is not None else None
+
+    def hb_say(self, text: str) -> None:
+        """Show ``text`` as the node's status, from any thread."""
+        post_setting(self, self.output, "status", text)
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_close()
@@ -235,7 +245,7 @@ class DeviceOutNode(BaseNode):
     def worker(self, context: ExecutionContext, audio: AudioBlock | None = None) -> str | None:
         if context.control_pin == "stop":
             self.hb_close()
-            set_status(self, "Stopped")
+            self.hb_say("Stopped")
             return None
         if audio is None:
             raise ValueError("write needs an audio block")
@@ -253,7 +263,7 @@ class DeviceOutNode(BaseNode):
             self.hb_output.write(audio)
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
             self.hb_close()
-            set_status(self, f"Error: {exc.message}")
+            self.hb_say(f"Error: {exc.message}")
             raise
         self.out("depth", self.hb_output.depth)
         now = time.monotonic()
@@ -265,11 +275,11 @@ class DeviceOutNode(BaseNode):
     def hb_report(self, output: DeviceOutput) -> None:
         dropout = self.hb_dropouts.look(output_dropouts(output), [GRAPH_LATE] if output.queue_short else [])
         self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
-        set_status(self, silent_status(self.hb_badge.health) or status_text(output, dropout))
+        self.hb_say(silent_status(self.hb_badge.health) or status_text(output, dropout))
         line = counter_line(output)
         if line != self.hb_counter_line:
             self.hb_counter_line = line
-            set_counters(self, self.output, line)
+            post_setting(self, self.output, "counters", line)
 
     def hb_close(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).

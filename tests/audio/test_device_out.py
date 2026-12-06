@@ -408,7 +408,7 @@ def test_node_plays_blocks_and_stops(graph_with_library_system, monkeypatch):
     assert node.worker(stop) is None
     assert backend.stream is not None
     assert backend.stream.state == "closed"
-    assert node.ports["status"].get_value() == "Stopped"
+    assert node.ports["output.status"].get_value() == "Stopped"
 
 
 @pytest.mark.integration
@@ -434,7 +434,7 @@ def test_node_says_what_it_waits_for_while_its_device_is_away(graph_with_library
     )
     node.hb_status_at = 0.0
     assert node.worker(write, audio=_block(0.5)) == "next", "the run goes on"
-    assert node.ports["status"].get_value() == (
+    assert node.ports["output.status"].get_value() == (
         "Waiting for the device: Cannot open the default output device: gone."
     )
     assert node.hb_output.dropped == 1, "counted, not shown"
@@ -628,19 +628,19 @@ def test_node_says_dropouts_until_it_plays_clean_for_the_hold_time(graph_with_li
     write = MagicMock()
     write.control_pin = "write"
     node.worker(write, audio=_block(0.5))
-    assert node.ports["status"].get_value().startswith("Playing · ")
+    assert node.ports["output.status"].get_value().startswith("Playing · ")
     late[0] = 1
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.ports["status"].get_value().startswith("Playing · "), "a single one"
+    assert node.ports["output.status"].get_value().startswith("Playing · "), "a single one"
     late[0] = 2
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.ports["status"].get_value().startswith("Dropouts · ")
+    assert node.ports["output.status"].get_value().startswith("Dropouts · ")
     clock[0] += 10.0
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.ports["status"].get_value().startswith("Playing · ")
+    assert node.ports["output.status"].get_value().startswith("Playing · ")
     node.hb_close()
 
 

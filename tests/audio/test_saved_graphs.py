@@ -124,6 +124,9 @@ def test_a_graph_saved_with_pooled_audio_settings_loads_without_them(
     player = nodes["FilePlayerNode"]
     assert not hasattr(player, "backlog")
     assert "backlog.size" not in player.ports
+    out = nodes["DeviceOutNode"]
+    assert "status" not in out.ports, "the status port of before is gone"
+    assert not out.output._is_promoted("status"), "the saved promotions win: promoted by hand once"
     assert all(e.state.is_valid() for e in graph.list_edge_wrappers())
 
     path = tmp_path / "resaved.haywire"
