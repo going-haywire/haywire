@@ -25,7 +25,7 @@ it can compute again ([`cache`](../../reference/api/BaseNode.md#cache)).
 
 | You write | What it is | Contract |
 |---|---|---|
-| a node's bag | an inner class of the node, or a shared one attached with `bag()` | [`NodeSettings`](../../reference/api/NodeSettings.md), [`bag`](../../reference/api/bag.md) |
+| a node's bag | a class of fields, attached to the node with `bag()` | [`NodeSettings`](../../reference/api/NodeSettings.md), [`bag`](../../reference/api/bag.md) |
 | a library's bag | a class registered with the decorator | [`LibrarySettings`](../../reference/api/LibrarySettings.md), [`@settings`](../../reference/api/settings-function.md) |
 | a field | its type, default, label, widget, range, promotion | [`setting`](../../reference/api/setting.md), [`Promotable`](../../reference/api/Promotable.md), [`UiState`](../../reference/api/UiState.md) |
 | a mirror | a node field that follows a library field until set | [`shadow`](../../reference/api/shadow.md), [`watch`](../../reference/api/watch.md) |
@@ -75,6 +75,10 @@ the Barns surface of the Properties editor with
 - **A field name never starts with `_`.** Field names become saved keys and panel
   labels, and every framework method on a bag is `_`-prefixed, so a class with such a
   field raises. Hide a field from the panel with `ui_state=UiState.HIDDEN`.
+- **Attach a bag with `bag()`.** An inner class works at runtime, but a type checker
+  then reads its fields as descriptors inside an annotated method, so `value *
+  self.scale.factor` fails the type check; [`bag()`](../../reference/api/bag.md) types
+  the attribute as the bag instance it is.
 - **React with `_subscribe_field()` in `post_init()`.** It hears every writer: the
   panel, a reset, an edge into the promoted port. Keep the bag on the node, so the
   subscription lives as long as it.

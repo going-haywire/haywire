@@ -10,6 +10,7 @@ from haywire.api import (
     ExecutionContext,
     NodeSettings,
     NodeType,
+    bag,
     node,
     setting,
     shadow,
@@ -17,6 +18,14 @@ from haywire.api import (
 
 
 # --8<-- [start:settings_example_node]
+class ScaleSettings(NodeSettings):
+    """How the example node scales its input."""
+
+    factor = setting[FLOAT](2.0, min=0.0, max=10.0, label="Factor")
+    mode = setting[CHOICES]("multiply", widget_config={"options": ["multiply", "add"]}, label="Mode")
+    enabled = shadow(TestingSettings.default_enabled, label="Enabled")
+
+
 @node(
     label="Settings Example",
     description="Scales a value by its own settings, switched by a library setting",
@@ -27,10 +36,7 @@ from haywire.api import (
 class SettingsExampleNode(BaseNode):
     """Scales its input by `factor`, or adds it, while the library's default switch is on."""
 
-    class scale(NodeSettings):
-        factor = setting[FLOAT](2.0, min=0.0, max=10.0, label="Factor")
-        mode = setting[CHOICES]("multiply", widget_config={"options": ["multiply", "add"]}, label="Mode")
-        enabled = shadow(TestingSettings.default_enabled, label="Enabled")
+    scale = bag(ScaleSettings)
 
     def init(self):
         self.add(FLOAT.as_inlet("value", default=1.0))
