@@ -304,7 +304,8 @@ recorded as a failure in the ledger.
 
 `except Exception` appears only:
 
-- at a named boundary, which calls `report_failure` (errors-arch §3 and §6), or
+- at a named boundary, which calls `report_failure`
+  ([errors-arch, *The boundaries*](../architecture/errors/errors-arch.md#the-boundaries)), or
 - in best-effort code (cleanup, teardown, an optional feature) that logs with
   `exc_info` and says on the line why a failure there is harmless.
 
@@ -467,7 +468,7 @@ a print. **Enforced by**: ruff `T20`, with per-file ignores for the CLI modules 
 | `ERROR` | a failure; on a pathway the ledger covers, report it with `report_failure` instead of `logger.error` |
 
 **Why**: a `logger.error` on a ledger pathway is a failure the Errors editor never shows
-(errors-arch §6). **Enforced by**: review. **Scope**: repo.
+([errors-arch](../architecture/errors/errors-arch.md#the-boundaries)). **Enforced by**: review. **Scope**: repo.
 
 ### CS-L4 · A command that changes things never prompts; it acts, and `--dry-run` previews
 

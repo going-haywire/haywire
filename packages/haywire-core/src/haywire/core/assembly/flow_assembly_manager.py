@@ -78,15 +78,24 @@ class FlowAssemblyManager:
 
         This is the main entry point for assembly. It:
         1. Validates the graph
-        2. Identifies event nodes
-        3. Builds a flow for each event node
-        4. Caches assembled flows
+        2. Runs ``on_assembly()`` on every node in the tree
+        3. Identifies event nodes
+        4. Builds a flow for each event node
+        5. Caches assembled flows
+
+        Each assembly starts from scratch and replaces the previous one. Of a
+        node's code it runs only ``on_assembly()``.
 
         Args:
             graph: Graph to assemble
 
         Returns:
-            List of assembled flows
+            List of assembled flows, one per event node; empty when the graph has none.
+
+        Raises:
+            RuntimeError: If a Subgraph breaks containment or is bound by more
+                than one Graph-node, or a data-only cycle exists.
+            HaywireException: If a node's ``on_assembly()`` reports it not ready.
         """
         logger.info(f"Assembling graph: {graph.graph_id}")
 

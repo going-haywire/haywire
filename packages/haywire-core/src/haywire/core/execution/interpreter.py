@@ -124,8 +124,8 @@ class Interpreter:
         2. Registers flows with event subscriptions, flow queues and callback listeners
         3. Partitions the flows into execution groups
 
-        Loading runs no node code: the groups' runners, and with them every
-        node's ``on_startup``, start in ``start_execution()``. A loaded graph
+        Loading runs no node code but ``on_assembly()``: the groups' runners,
+        and with them every node's ``on_startup``, start in ``start_execution()``. A loaded graph
         that is never started holds nothing, so loading serves as a compile
         check.
 

@@ -470,7 +470,6 @@ class LibrarySystemService:
         library_state_registry.add_registry_subscriber(panel_registry)
         library_state_registry.add_registry_subscriber(editor_registry)
 
-        # --8<-- [start:startup-state-wiring]
         # Startup wiring for the LibraryStateContainer's two-phase lifecycle.
         logger.debug("Scanning for libraries")
         library_registry.scan_for_libraries()
@@ -498,7 +497,6 @@ class LibrarySystemService:
         for library in library_registry._libraries.values():
             if library.enabled:
                 library_state_container.on_library_enabled(library)
-        # --8<-- [end:startup-state-wiring]
 
         self._log_library_discovery_results()
         self.log_registry_status()

@@ -8,7 +8,7 @@ see-also:
   - ../datatypes/datatype-canon.md
   - ../settings/setting-canon.md
   - ../../guides/node-roles.md
-  - ../../architecture/execution/virtual-machine/virtual-machine-arch.md
+  - ../../architecture/execution/execution-arch.md
   - ../../reference/glossary.md
   - ../../reference/component-naming.md
 ---
@@ -38,7 +38,7 @@ needs its output and an input changed. A node with an [`EXEC`](../../reference/a
 inlet and outlet is a **control node**: it runs when control reaches it, and its worker
 returns the outlet to continue through. Every role, worked through:
 [node roles](../../guides/node-roles.md). How the engine runs a worker:
-[virtual machine](../../architecture/execution/virtual-machine/virtual-machine-arch.md).
+[execution](../../architecture/execution/execution-arch.md).
 
 ## Examples
 
