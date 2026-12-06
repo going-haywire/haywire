@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from haybale_audio.emitter import STATUS_INTERVAL, set_status
+from haybale_audio.emitter import STATUS_INTERVAL, set_counters, set_status
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.dropouts import (
@@ -13,6 +13,7 @@ from haybale_audio.manager.dropouts import (
     GRAPH_LATE,
     Dropout,
     DropoutWatch,
+    counter_text,
     output_dropouts,
     rate_text,
     silent_status,
@@ -83,6 +84,21 @@ class DeviceOutSettings(NodeSettings):
         ),
         promotable=Promotable.CONFIG,
     )
+    counters = setting[STRING](
+        "",
+        label="Counters",
+        category="Output",
+        description=(
+            "What went wrong in playback since it started, as name=count pairs: stalls=0 late=0 "
+            "dropped_frames=0 dropped_blocks=0. stalls: restarts after the graph delivered late; "
+            "late: the times the device ran dry; dropped_frames: frames dropped because the queue was "
+            "full; dropped_blocks: blocks dropped while the device was not there. Promote it to "
+            "config to show it on the card, or to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
 
 
 @node(
@@ -126,7 +142,9 @@ class DeviceOutNode(BaseNode):
       Buffer in Audio devices.
 
     While its device is silent the status says `Reviving the device`, or `Not working` when the
-    revive failed. Audio devices shows the counts of each device.
+    revive failed. Audio devices shows the counts of each device. The Counters setting holds
+    the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`; promote it to
+    config to show it on the card, or to an outlet to read it in the graph.
 
     The Device Buffer is the device's, set where the device is added in Audio devices (300 ms for
     System default and a device not added). The device takes a whole period at once, so the queue
@@ -175,6 +193,8 @@ class DeviceOutNode(BaseNode):
     def post_init(self) -> None:
         self.hb_output: DeviceOutput | None = None
         self.hb_status_at = 0.0
+        self.hb_counter_line: str | None = None
+        """The Counters text last written, so an unchanged one is not written again."""
         self.hb_dropouts = DropoutWatch(what=lambda: f"Device Out '{self.output.device}'")
         self.hb_badge = AudioDeviceBadge(
             self,
@@ -227,6 +247,7 @@ class DeviceOutNode(BaseNode):
                 lines=device_lines(),
                 resolve=lambda: device_to_open("output", saved),
             )
+            self.hb_counter_line = None  # the counts start again: write them on the first report
         try:
             self.hb_output.write(audio)
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
@@ -244,6 +265,10 @@ class DeviceOutNode(BaseNode):
         dropout = self.hb_dropouts.look(output_dropouts(output), [GRAPH_LATE] if output.queue_short else [])
         self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
         set_status(self, silent_status(self.hb_badge.health) or status_text(output, dropout))
+        line = counter_line(output)
+        if line != self.hb_counter_line:
+            self.hb_counter_line = line
+            set_counters(self, self.output, line)
 
     def hb_close(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).
@@ -267,6 +292,18 @@ def status_text(out: DeviceOutput, dropout: Dropout | None = None) -> str:
         return f"Waiting for the device: {out.waiting}"
     state = "Playing" if dropout is None else DROPOUTS
     return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {latency_ms(out):.0f} ms"
+
+
+def counter_line(out: DeviceOutput) -> str:
+    """Return the Counters text of a playing ``out``: ``stalls=0 late=0 dropped_frames=0 ...``."""
+    return counter_text(
+        {
+            "stalls": out.underruns,
+            "late": out.late_writes,
+            "dropped_frames": out.overruns,
+            "dropped_blocks": out.dropped,
+        }
+    )
 
 
 def latency_ms(out: DeviceOutput) -> float:

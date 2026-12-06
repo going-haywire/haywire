@@ -361,6 +361,17 @@ def test_status_shows_what_is_recorded_and_its_latency():
     device.close()
 
 
+def test_counters_say_what_the_recording_lost():
+    counter_line = importlib.import_module("haybale_audio.nodes.device_in").counter_line
+    device, stream = _opened(FakeInputBackend(rate=48000))
+    stream.feed()
+    assert counter_line(device) == "lost=0 overflow=0 missed_ms=0"
+    stream.feed(overflowed=True)
+    stream.feed(missed=960)
+    assert counter_line(device) == "lost=0 overflow=1 missed_ms=20"
+    device.close()
+
+
 def test_input_lost_or_skipped_while_busy_is_one_cause():
     device, stream = _opened(FakeInputBackend())
     watch = DropoutWatch()

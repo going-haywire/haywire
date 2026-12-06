@@ -5,7 +5,13 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from haybale_audio.emitter import STATUS_INTERVAL, BlockPump, deliver_to_subscribers, set_status
+from haybale_audio.emitter import (
+    STATUS_INTERVAL,
+    BlockPump,
+    deliver_to_subscribers,
+    set_counters,
+    set_status,
+)
 from haybale_audio.io.device import (
     DEFAULT_DEVICE,
     ChannelChoice,
@@ -17,6 +23,7 @@ from haybale_audio.manager.dropouts import (
     DROPOUTS,
     Dropout,
     DropoutWatch,
+    counter_text,
     input_dropouts,
     rate_text,
     silent_status,
@@ -127,6 +134,21 @@ class DeviceInSettings(NodeSettings):
         ),
         promotable=Promotable.CONFIG,
     )
+    counters = setting[STRING](
+        "",
+        label="Counters",
+        category="Input",
+        description=(
+            "What the recording lost since it started, as name=count pairs: lost=0 overflow=0 "
+            "missed_ms=0. lost: blocks dropped because the graph ran behind; overflow: the times the "
+            "device lost input while Haywire was busy; missed_ms: the input it skipped by its own "
+            "clock. Promote it to config to show it on the card, or to an outlet to read it in the "
+            "graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
 
 
 @node(
@@ -178,7 +200,9 @@ class DeviceInNode(BaseNode):
       no setting for it.
 
     While its device is silent the status says `Reviving the device`, or `Not working` when the
-    revive failed. Audio devices shows the counts of each device.
+    revive failed. Audio devices shows the counts of each device. The Counters setting holds
+    the node's own counts as `lost=0 overflow=0 missed_ms=0`; promote it to config to show it on
+    the card, or to an outlet to read it in the graph.
 
     Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
     absorbs the difference.
@@ -220,6 +244,8 @@ class DeviceInNode(BaseNode):
         self.hb_input: DeviceInput | None = None
         self.hb_pump: BlockPump | None = None
         self.hb_status_at = 0.0
+        self.hb_counter_line: str | None = None
+        """The Counters text last written, so an unchanged one is not written again."""
         self.hb_dropouts = DropoutWatch(what=lambda: f"Device In '{self.recording.device}'")
         self.hb_badge = AudioDeviceBadge(
             self,
@@ -289,6 +315,7 @@ class DeviceInNode(BaseNode):
             on_wait=lambda reason: set_status(self, f"Waiting for the device: {reason}"),
         )
         self.hb_input = device  # set first: a Line taken, then failing, is still given back
+        self.hb_counter_line = None  # the counts start again: write them on the first report
         try:
             device.open()
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
@@ -319,6 +346,10 @@ class DeviceInNode(BaseNode):
         dropout = self.hb_dropouts.look(input_dropouts(device))
         self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
         set_status(self, silent_status(self.hb_badge.health) or status_text(device, dropout))
+        line = counter_line(device)
+        if line != self.hb_counter_line:
+            self.hb_counter_line = line
+            set_counters(self, self.recording, line)
 
     def hb_on_end(self, device: DeviceInput, error: Exception | None) -> None:
         # The pump's thread, when the recording of ``device`` ends on its own: free the device now.
@@ -373,6 +404,17 @@ def counters(device: DeviceInput) -> dict[str, Any]:
         "block_size": device.block_size,
         "waiting": device.waiting,
     }
+
+
+def counter_line(device: DeviceInput) -> str:
+    """Return the Counters text of a recording ``device``: ``lost=0 overflow=0 missed_ms=0``."""
+    return counter_text(
+        {
+            "lost": device.lost,
+            "overflow": device.overflows,
+            "missed_ms": round(device.missed_seconds * 1000),
+        }
+    )
 
 
 def _recorded(device: DeviceInput) -> str:

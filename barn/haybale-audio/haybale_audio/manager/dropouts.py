@@ -5,6 +5,7 @@
   each burst of dropouts when it starts and when it ends.
 - ``input_dropouts`` and ``output_dropouts``: a node's counters by cause.
 - ``silent_status``: the status of a node whose device went silent.
+- ``counter_text``: a node's counters as its Counters setting holds them, ``lost=0 overflow=1``.
 
 The counters stay on the device objects (``DeviceInput``, ``DeviceOutput``); the node shows the
 state and the hint only.
@@ -145,3 +146,11 @@ def silent_status(health: DeviceHealth | None) -> str | None:
 def rate_text(sample_rate: int) -> str:
     """Return a sample rate as the status shows it: ``48 kHz``, ``44.1 kHz``."""
     return f"{sample_rate / 1000:g} kHz"
+
+
+def counter_text(counts: Mapping[str, int]) -> str:
+    """Return ``counts`` as a node's Counters setting holds them: ``lost=0 overflow=1 missed_ms=12``.
+
+    Names and counts hold no spaces, so splitting at spaces and then at ``=`` reads it back.
+    """
+    return " ".join(f"{name}={count}" for name, count in counts.items())

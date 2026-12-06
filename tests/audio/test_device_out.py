@@ -638,3 +638,29 @@ def test_node_says_dropouts_until_it_plays_clean_for_the_hold_time(graph_with_li
     node.worker(write, audio=_block(0.5))
     assert node.ports["status"].get_value().startswith("Playing · ")
     node.hb_close()
+
+
+@pytest.mark.integration
+def test_node_counters_setting_follows_its_counts_and_can_be_promoted(
+    graph_with_library_system, monkeypatch
+):
+    from haywire.core.settings import Promotable
+    from haywire.core.types.enums import PortType
+
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend, threaded=False))
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    field = type(node.output).__dict__["counters"]
+    assert field._promotable == Promotable.OUTLET | Promotable.CONFIG
+    node.output._promote("counters", PortType.OUTLET)
+    write = MagicMock()
+    write.control_pin = "write"
+    node.worker(write, audio=_block(0.5))
+    assert node.output.counters == "stalls=0 late=0 dropped_frames=0 dropped_blocks=0"
+    assert node.ports[field.storage_key].get_value() == node.output.counters, "the outlet shares it"
+    node.hb_output.line.late_writes += 1
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.5))
+    assert node.output.counters == "stalls=0 late=1 dropped_frames=0 dropped_blocks=0"
+    node.hb_close()

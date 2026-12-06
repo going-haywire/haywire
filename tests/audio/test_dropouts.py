@@ -14,6 +14,7 @@ from haybale_audio.manager.dropouts import (
     GRAPH_BEHIND,
     GRAPH_LATE,
     DropoutWatch,
+    counter_text,
     rate_text,
     silent_status,
 )
@@ -147,3 +148,13 @@ def test_the_node_hears_of_each_change_of_health_once() -> None:
     badge.refresh()
     assert badge.health == state.now
     assert seen[-1] == state.now
+
+
+def test_counters_read_back_as_name_count_pairs():
+    text = counter_text({"lost": 0, "overflow": 2, "missed_ms": 12})
+    assert text == "lost=0 overflow=2 missed_ms=12"
+    assert {name: int(count) for name, count in (pair.split("=") for pair in text.split())} == {
+        "lost": 0,
+        "overflow": 2,
+        "missed_ms": 12,
+    }
