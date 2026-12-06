@@ -95,9 +95,11 @@ uv run ruff format --check <changed files> # formatting; "ruff check" as an inst
 uv run mypy                                # types: the paths in [tool.mypy] files (tests/ too), as CI checks them
 uv run mypy <path>                         # one package, while iterating
 uv run pytest <tests of the changed area> -q
-uv run python scripts/generate_reference.py --check  # docstrings: every public API name, method and property has one
-uv run python scripts/generate_reference.py          # docs: the API reference and the ADR index, then the build,
-uv run mkdocs build --strict                         # after a change under docs/, to an embedded file or a docstring
+uv run python scripts/generate_reference.py --check  # docstrings and help texts: every public API name, method and
+                                                     # property, every command and argument of the CLI has one
+uv run python scripts/generate_reference.py          # docs: the API and CLI references and the ADR index, then the build,
+uv run mkdocs build --strict                         # after a change under docs/, to an embedded file, a docstring or the CLI
+uv run haywire docs --all && git status --porcelain  # library docs: nothing listed, or commit what changed
 ```
 
 ## Tests
@@ -128,14 +130,14 @@ unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 
 ```sh
 uv build --package haywire-core          # build one package
-uv run python scripts/generate_reference.py  # first: the API reference and the ADR index (gitignored)
+uv run python scripts/generate_reference.py  # first: the API and CLI references and the ADR index (gitignored)
 uv run mkdocs serve                      # preview this site at http://127.0.0.1:8000
 uv run mkdocs build --strict             # what CI and the docs deploy check
 uv run haywire docs barn/haybale-mylib   # one library's generated docs (README/OVERVIEW/QUICKREF/docs/*.md)
 uv run haywire docs --all                # every in-repo library, one load
 ```
 
-The published site is built from `docs/` with Material for MkDocs and redeployed on every push to `master`. Its API reference (`docs/reference/api/`) and ADR index (`docs/adr/index.md`) are generated from the docstrings of `haywire.api` and `haywire.api.workbench` and from the ADRs' front matter; they are never committed, so run the script before `mkdocs serve` or `mkdocs build`, and again after you change a docstring. A checkout that has run it also serves them to agents over `farmhand://docs/reference/api/…`. See [Writing a doc page](../reference/doc-authoring.md) for conventions. Releases are lockstep across all packages; see [Publish releases](../reference/publish_releases.md).
+The published site is built from `docs/` with Material for MkDocs and redeployed on every push to `master`. Its API reference (`docs/reference/api/`), CLI reference (`docs/reference/cli/`) and ADR index (`docs/adr/index.md`) are generated from the docstrings of `haywire.api` and `haywire.api.workbench`, from the parser of the `haywire` command and from the ADRs' front matter; they are never committed, so run the script before `mkdocs serve` or `mkdocs build`, and again after you change a docstring or a command. A checkout that has run it also serves them to agents over `farmhand://docs/reference/api/…` and `farmhand://docs/reference/cli/…`. See [Writing a doc page](../reference/doc-authoring.md) for conventions. Releases are lockstep across all packages; see [Publish releases](../reference/publish_releases.md).
 
 ## Editor tip
 

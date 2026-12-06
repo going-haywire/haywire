@@ -1,7 +1,8 @@
-"""Tests for scripts/generate_reference.py: the API reference over a fixture package, and the ADR index."""
+"""Tests for scripts/generate_reference.py: the API reference, the ADR index and the CLI reference."""
 
 from __future__ import annotations
 
+import argparse
 import textwrap
 from pathlib import Path
 
@@ -313,3 +314,100 @@ def test_generate_writes_the_api_folder_and_the_adr_index(ref: gen.Reference, tm
     assert (pages, adrs) == (len(gen.render(ref)), 1)
     assert (docs / "reference" / "api" / "Node.md").is_file()
     assert "[0001](0001-first.md)" in (docs / "adr" / "index.md").read_text(encoding="utf-8")
+
+
+# -- CLI reference -------------------------------------------------------------------
+
+
+def _cli_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="tool", description="A tool. With no command, it waits.")
+    parser.add_argument("--quiet", action="store_true", help="Print nothing.")
+    commands = parser.add_subparsers(dest="command")
+    run = commands.add_parser("run", aliases=["r"], help="Run | a job")
+    run.add_argument("target", nargs="?", help="Folder to run in, <name> by default")
+    run.add_argument("--timeout", type=float, default=30.0, help="Seconds to wait (default: %(default)s).")
+    run.add_argument("--mode", choices=["fast", "safe"], default="safe", help="How to run")
+    run.add_argument("--tag", action="append", default=[], metavar="TAG", help="Add a_tag, repeatable.")
+    run.add_argument("--secret", help=argparse.SUPPRESS)
+    jobs = commands.add_parser("jobs", help="Manage jobs")
+    actions = jobs.add_subparsers(dest="jobs_command", required=True)
+    add = actions.add_parser("add", help="Add a job")
+    add.add_argument("name")
+    actions.add_parser("prune")
+    commands.add_parser("index", help="Build the index")
+    return parser
+
+
+def test_read_cli_walks_commands_arguments_defaults_and_choices() -> None:
+    root = gen.read_cli(_cli_parser())
+
+    assert root.name == "tool"
+    assert root.description == "A tool. With no command, it waits."
+    assert [c.name for c in root.walk()] == [
+        "tool",
+        "tool run",
+        "tool jobs",
+        "tool jobs add",
+        "tool jobs prune",
+        "tool index",
+    ]
+    run = root.subcommands[0]
+    assert run.summary == "Run | a job"
+    assert run.usage.startswith("usage: tool run [-h]")
+    assert [(a.invocation, a.default, a.choices) for a in run.arguments] == [
+        ("[target]", "", ()),
+        ("--timeout TIMEOUT", "30.0", ()),
+        ("--mode MODE", "safe", ("fast", "safe")),
+        ("--tag TAG", "", ()),
+    ]
+    assert run.arguments[1].help == "Seconds to wait (default: 30.0)."
+    assert [(a.invocation, a.default) for a in root.arguments] == [("--quiet", "")]
+
+
+def test_missing_help_names_each_command_and_argument_without_one() -> None:
+    assert gen.missing_help(gen.read_cli(_cli_parser())) == [
+        "tool jobs add name (argument)",
+        "tool jobs prune (command)",
+    ]
+
+
+def test_cli_index_lists_every_command_linked_to_its_page_or_section() -> None:
+    pages = gen.render_cli(gen.read_cli(_cli_parser()), "v1.2.3")
+
+    assert set(pages) == {"index.md", "run.md", "jobs.md", "index-command.md"}
+    index = pages["index.md"]
+    assert "serve: product" in index
+    assert "| `--quiet` |  | Print nothing. |" in index
+    assert "| [`tool run`](run.md) | Run \\| a job |" in index
+    assert "| [`tool jobs add`](jobs.md#tool-jobs-add) | Add a job |" in index
+    assert "| [`tool index`](index-command.md) | Build the index |" in index
+    assert "`v1.2.3`" in index
+
+
+def test_cli_command_page_has_usage_arguments_and_a_section_per_subcommand() -> None:
+    pages = gen.render_cli(gen.read_cli(_cli_parser()), "v1.2.3")
+
+    run = pages["run.md"]
+    assert "| `[target]` |  | Folder to run in, `<name>` by default |" in run
+    assert "| `--mode MODE` | `safe` | How to run. Choices: `fast`, `safe`. |" in run
+    assert "| `--tag TAG` |  | Add a\\_tag, repeatable. |" in run
+    assert "--secret" not in run
+    jobs = pages["jobs.md"]
+    assert "| [`tool jobs prune`](#tool-jobs-prune) |  |" in jobs
+    assert "## tool jobs add\n\nAdd a job\n\n```text\nusage: tool jobs add [-h] name\n```" in jobs
+
+
+def test_generate_cli_writes_the_cli_folder(tmp_path: Path) -> None:
+    docs = tmp_path / "docs"
+
+    assert gen.generate_cli(_cli_parser(), docs, "1.2.3") == 4
+    assert (docs / "reference" / "cli" / "jobs.md").is_file()
+    assert "`v1.2.3`" in (docs / "reference" / "cli" / "index.md").read_text(encoding="utf-8")
+
+
+def test_the_haywire_parser_reads_and_renders() -> None:
+    root = gen.read_cli(gen.cli_parser())
+    pages = gen.render_cli(root, "v0.0.0")
+
+    assert root.name == "haywire"
+    assert len(pages) == len(root.subcommands) + 1

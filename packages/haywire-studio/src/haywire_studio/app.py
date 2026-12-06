@@ -654,28 +654,13 @@ def main():
     """Route ``haywire <subcommand>``, or launch the app when given none.
 
     Every subcommand registers its own parser and handler in
-    :mod:`haywire_studio.cli`; this only wires them together, so adding one
-    never touches this file. A top-level flag (not a subcommand) is a
-    deliberate, documented exception — see ``--no-browser`` below.
+    :mod:`haywire_studio.cli`, which builds the parser
+    (:func:`haywire_studio.cli.build_parser`); this only dispatches, so adding
+    one never touches this file.
     """
-    import argparse
+    from haywire_studio.cli import build_parser  # heavy: every subcommand's module, needed only here
 
-    from haywire_studio.cli import SUBCOMMANDS
-
-    parser = argparse.ArgumentParser(
-        prog="haywire",
-        description="Haywire visual programming system",
-    )
-    parser.add_argument(
-        "--no-browser",
-        action="store_true",
-        help="Do not open a browser window on startup (headless/server use).",
-    )
-    subparsers = parser.add_subparsers(dest="command")
-    for subcommand in SUBCOMMANDS:
-        subcommand.register(subparsers)
-
-    args = parser.parse_args()
+    args = build_parser().parse_args()
 
     handler = getattr(args, "handler", None)
     if handler is None:

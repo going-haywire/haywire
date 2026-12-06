@@ -1,10 +1,12 @@
-"""Generate the API reference and the ADR index as Markdown under ``docs/``.
+"""Generate the API reference, the CLI reference and the ADR index as Markdown under ``docs/``.
 
 The API reference covers every name in ``haywire.api.__all__`` (stable) and
 ``haywire.api.workbench.__all__`` (provisional, ADR 0085). griffe reads the
 source statically: nothing is imported, and a re-exported name is documented
-where it is defined. The pages are never committed: the docs CI job, the site
-deploy and the wheel bake run this script before they build (ADR 0098).
+where it is defined. The CLI reference is read from the parser the ``haywire``
+command builds (``haywire_studio.cli.build_parser``), which is imported. The
+pages are never committed: the docs CI job, the site deploy and the wheel bake
+run this script before they build (ADR 0098).
 
 - ``docs/reference/api/index.md``: every public name, its kind, stability and
   one-line summary, served to agents by the Farmhand bridge.
@@ -14,11 +16,17 @@ deploy and the wheel bake run this script before they build (ADR 0098).
   gets ``<name>-function.md``.
 - ``docs/reference/api/constants.md`` and ``types.md``: the constants and the
   builtin datatypes (upper-case ``IType`` subclasses), a section each.
+- ``docs/reference/cli/index.md``: every command and subcommand with its
+  summary, and the top-level options, served to agents by the Farmhand bridge.
+- ``docs/reference/cli/<command>.md``: one page per top-level command, a
+  section per subcommand, each with its usage line and a table of its
+  arguments, defaults and help texts.
 - ``docs/adr/index.md``: number, title, status and successor of every ADR.
 
 ``--check`` writes nothing and fails when a public name, or a public method or
 property of a public class, has no docstring (an inherited one counts; a
-constant's ``#:`` comment counts as its docstring).
+constant's ``#:`` comment counts as its docstring), or when a command or an
+argument of the command line has no help text.
 
     uv run python scripts/generate_reference.py [--version vX.Y.Z] [--check]
 """
@@ -48,6 +56,8 @@ CORE_PYPROJECT = REPO_ROOT / "packages" / "haywire-core" / "pyproject.toml"
 API_DIR = Path("reference") / "api"
 #: Where the ADR index goes, relative to the docs root. Gitignored.
 ADR_INDEX = Path("adr") / "index.md"
+#: Where the CLI pages go, relative to the docs root. Gitignored and rewritten whole.
+CLI_DIR = Path("reference") / "cli"
 
 GITHUB_BLOB_BASE = "https://github.com/going-haywire/haywire/blob"
 STABILITY_ADR = "../../adr/0085-a-name-leaves-the-author-api-through-a-deprecation-window.md"
@@ -1133,6 +1143,238 @@ def _first_heading(text: str) -> str:
     return ""
 
 
+# -- CLI reference -------------------------------------------------------------------
+
+#: The width usage lines are wrapped at, so a page does not depend on the terminal that built it.
+USAGE_WIDTH = 88
+
+
+@dataclass(frozen=True)
+class CliArgument:
+    """One argument of a command, a positional or an option, as its command's table lists it."""
+
+    invocation: str
+    help: str
+    default: str
+    choices: tuple[str, ...]
+
+
+@dataclass
+class CliCommand:
+    """One command of the command line: its words, help, usage, arguments and subcommands."""
+
+    words: tuple[str, ...]
+    summary: str
+    description: str
+    usage: str
+    arguments: list[CliArgument] = field(default_factory=list)
+    subcommands: list[CliCommand] = field(default_factory=list)
+
+    @property
+    def name(self) -> str:
+        """Return the command as typed, such as ``haywire user add``."""
+        return " ".join(self.words)
+
+    def walk(self) -> Iterator[CliCommand]:
+        """Yield this command and every command below it, depth first."""
+        yield self
+        for sub in self.subcommands:
+            yield from sub.walk()
+
+
+def cli_parser() -> argparse.ArgumentParser:
+    """Return the parser of the ``haywire`` command, as the installed haywire-studio builds it."""
+    from haywire_studio.cli import build_parser  # heavy: every subcommand's module, needed only here
+
+    return build_parser()
+
+
+def read_cli(parser: argparse.ArgumentParser, words: tuple[str, ...] = (), summary: str = "") -> CliCommand:
+    """Return the command tree of ``parser``: its arguments and, recursively, its subcommands.
+
+    A help action, and an argument whose help is ``argparse.SUPPRESS``, are left out. An
+    alias of a subcommand is listed once, under the name it was added with.
+
+    Args:
+        parser: The parser of the command.
+        words: The command as typed (``("haywire", "user")``); the parser's ``prog`` when empty.
+        summary: The ``help`` its parent's ``add_parser`` gave it, which the parser does not keep.
+    """
+    words = words or (parser.prog,)
+    command = CliCommand(words, summary, parser.description or "", _usage(parser))
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            helps = {choice.dest: choice.help or "" for choice in action._choices_actions}
+            seen: set[int] = set()
+            for name, sub in action.choices.items():
+                if id(sub) not in seen:
+                    seen.add(id(sub))
+                    command.subcommands.append(read_cli(sub, (*words, name), helps.get(name, "")))
+        elif not isinstance(action, argparse._HelpAction) and action.help != argparse.SUPPRESS:
+            choices = tuple(str(c) for c in action.choices) if action.choices is not None else ()
+            command.arguments.append(
+                CliArgument(
+                    _invocation(action), _expand_help(action, parser.prog), _default(action), choices
+                )
+            )
+    return command
+
+
+def _usage(parser: argparse.ArgumentParser) -> str:
+    """Return the parser's usage line as ``-h`` prints it, wrapped at ``USAGE_WIDTH``."""
+    formatter = argparse.HelpFormatter(prog=parser.prog, width=USAGE_WIDTH)
+    formatter.add_usage(parser.usage, parser._actions, parser._mutually_exclusive_groups)
+    return formatter.format_help().strip()
+
+
+def _invocation(action: argparse.Action) -> str:
+    """Return how an argument is written: ``name``, ``[name]``, ``--flag`` or ``--option VALUE``."""
+    if not action.option_strings:
+        return _value_form(action, action.metavar if isinstance(action.metavar, str) else action.dest)
+    names = ", ".join(action.option_strings)
+    if action.nargs == 0:
+        return names
+    metavar = action.metavar if isinstance(action.metavar, str) else action.dest.upper()
+    return f"{names} {_value_form(action, metavar)}"
+
+
+def _value_form(action: argparse.Action, metavar: str) -> str:
+    nargs = action.nargs
+    if nargs == "?":
+        return f"[{metavar}]"
+    if nargs == "*":
+        return f"[{metavar} ...]"
+    if nargs == "+":
+        return f"{metavar} [{metavar} ...]"
+    if isinstance(nargs, int):
+        return " ".join([metavar] * nargs)
+    return metavar
+
+
+def _default(action: argparse.Action) -> str:
+    """Return the default worth showing, or ``""`` for a flag and for ``None``, ``""`` or ``[]``."""
+    default = action.default
+    if action.nargs == 0 or default is None or default is argparse.SUPPRESS or default in ("", []):
+        return ""
+    return str(default)
+
+
+def _expand_help(action: argparse.Action, prog: str) -> str:
+    """Return the help text with argparse's fields (``%(default)s``, ``%(prog)s``) filled in, or ``""``."""
+    text = action.help or ""
+    if "%" not in text:
+        return text
+    params = {**vars(action), "prog": prog}
+    if action.choices is not None:
+        params["choices"] = ", ".join(str(c) for c in action.choices)
+    return text % params
+
+
+def missing_help(root: CliCommand) -> list[str]:
+    """Return the commands and arguments below ``root`` that have no help text."""
+    missing: list[str] = []
+    for command in root.walk():
+        if command is not root and not command.summary:
+            missing.append(f"{command.name} (command)")
+        missing += [f"{command.name} {a.invocation} (argument)" for a in command.arguments if not a.help]
+    return missing
+
+
+_PLAIN_ESCAPES = str.maketrans(
+    {"\\": "\\\\", "`": "\\`", "*": "\\*", "_": "\\_", "[": "\\[", "|": "\\|", "<": "&lt;", "\n": " "}
+)
+
+
+def md_plain(text: str) -> str:
+    """Return a help text as one line of Markdown: a ``<placeholder>`` as code, the rest escaped."""
+    out: list[str] = []
+    pos = 0
+    for match in _PLACEHOLDER.finditer(text):
+        out += [text[pos : match.start()].translate(_PLAIN_ESCAPES), f"`{match.group(0)}`"]
+        pos = match.end()
+    out.append(text[pos:].translate(_PLAIN_ESCAPES))
+    return "".join(out).strip()
+
+
+def cli_page_name(command: CliCommand) -> str:
+    """Return the file name of the page of a top-level command: its name, ``index`` excepted."""
+    name = command.words[-1]
+    return f"{name}-command.md" if name.casefold() == "index" else f"{name}.md"
+
+
+def _arguments_table(command: CliCommand) -> list[str]:
+    if not command.arguments:
+        return []
+    out = ["| Argument | Default | Description |", "|---|---|---|"]
+    for argument in command.arguments:
+        text = md_plain(argument.help)
+        if argument.choices:
+            text += "" if text.endswith(".") or not text else "."
+            text += " Choices: " + ", ".join(f"`{c}`" for c in argument.choices) + "."
+        default = f"`{argument.default}`" if argument.default else ""
+        out.append(f"| `{argument.invocation}` | {default} | {text.strip()} |")
+    return [*out, ""]
+
+
+def _command_block(command: CliCommand) -> list[str]:
+    """Return a command's description, usage line and arguments table."""
+    text = command.description or command.summary
+    out = [md_plain(text), ""] if text else []
+    out += ["```text", command.usage, "```", ""]
+    return out + _arguments_table(command)
+
+
+def _commands_table(rows: Iterable[tuple[str, CliCommand]]) -> list[str]:
+    out = ["| Command | Summary |", "|---|---|"]
+    out += [f"| [`{command.name}`]({href}) | {md_plain(command.summary)} |" for href, command in rows]
+    return [*out, ""]
+
+
+def cli_command_page(command: CliCommand) -> str:
+    """Return the page of a top-level command: its own block, then a section per subcommand."""
+    out = _front_matter(f"The CLI reference of {command.name}: {command.summary or 'a command'}")
+    out += [f"# {command.name}", ""]
+    out += _command_block(command)
+    below = [sub for sub in command.walk() if sub is not command]
+    if below:
+        out += _commands_table((f"#{_slug(sub.name)}", sub) for sub in below)
+    for sub in below:
+        out += [f"## {sub.name}", ""]
+        out += _command_block(sub)
+    out += ["Back to the [CLI reference](index.md).", ""]
+    return _join(out)
+
+
+def cli_index_page(root: CliCommand, version_tag: str) -> str:
+    """Return the CLI index: the command's own options, then every command and subcommand, linked."""
+    out = _front_matter(
+        f"Read when you run or script a {root.name} command, or need one's arguments: every command "
+        "and subcommand with its summary, linked to its usage line, arguments and defaults",
+        serve="product",
+    )
+    out += ["# CLI reference", ""]
+    out += _command_block(root)
+    rows: list[tuple[str, CliCommand]] = []
+    for command in root.subcommands:
+        page = cli_page_name(command)
+        rows += [(page if sub is command else f"{page}#{_slug(sub.name)}", sub) for sub in command.walk()]
+    out += _commands_table(rows)
+    out += [
+        f"`{root.name} <command> -h` prints the same help in a terminal. Generated from the parser at "
+        f"`{version_tag}` (`haywire_studio.cli.build_parser`).",
+        "",
+    ]
+    return _join(out)
+
+
+def render_cli(root: CliCommand, version_tag: str) -> dict[str, str]:
+    """Return every CLI page, keyed by its file name in the CLI folder."""
+    pages = {"index.md": cli_index_page(root, version_tag)}
+    for command in root.subcommands:
+        pages[cli_page_name(command)] = cli_command_page(command)
+    return pages
+
+
 # -- writing -----------------------------------------------------------------------
 
 
@@ -1161,6 +1403,13 @@ def generate(source: Source, docs_root: Path, version: str) -> tuple[int, int]:
     return len(pages), adrs
 
 
+def generate_cli(parser: argparse.ArgumentParser, docs_root: Path, version: str) -> int:
+    """Write the CLI pages of ``parser`` under ``docs_root``; return how many."""
+    pages = render_cli(read_cli(parser), _version_tag(version))
+    write_pages(pages, docs_root / CLI_DIR)
+    return len(pages)
+
+
 def core_version() -> str:
     """Return haywire-core's version from its ``pyproject.toml``."""
     return tomllib.loads(CORE_PYPROJECT.read_text(encoding="utf-8"))["project"]["version"]
@@ -1176,14 +1425,20 @@ def _iter_lines(items: Iterable[str]) -> Iterator[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Generate the reference, or with ``--check`` report the missing docstrings; return the exit code."""
+    """Generate the references, or with ``--check`` report what has no docstring or help text.
+
+    Returns:
+        The exit code: 0, or 1 when ``--check`` found a missing docstring or help text.
+    """
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
         "--version", default=None, help="Release tag for source links (default: haywire-core's)."
     )
-    parser.add_argument("--check", action="store_true", help="Fail on a missing docstring; write nothing.")
+    parser.add_argument(
+        "--check", action="store_true", help="Fail on a missing docstring or help text; write nothing."
+    )
     parser.add_argument(
         "--docs", default=str(DOCS_ROOT), help=f"Docs root to write into (default: {DOCS_ROOT})."
     )
@@ -1194,11 +1449,22 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             print(f"{len(missing)} public names or members have no docstring:")
             print("\n".join(_iter_lines(missing)))
+        missing_cli = missing_help(read_cli(cli_parser()))
+        if missing_cli:
+            print(f"{len(missing_cli)} commands or arguments of the command line have no help text:")
+            print("\n".join(_iter_lines(missing_cli)))
+        if missing or missing_cli:
             return 1
-        print("Every public name, method and property has a docstring.")
+        print(
+            "Every public name, method and property has a docstring; every command and argument a help text."
+        )
         return 0
     pages, adrs = generate(CORE, Path(args.docs), version)
-    print(f"Wrote {pages} API pages to {API_DIR} and the index of {adrs} ADRs ({_version_tag(version)}).")
+    cli_pages = generate_cli(cli_parser(), Path(args.docs), version)
+    print(
+        f"Wrote {pages} API pages to {API_DIR}, {cli_pages} CLI pages to {CLI_DIR} and the index of "
+        f"{adrs} ADRs ({_version_tag(version)})."
+    )
     return 0
 
 
