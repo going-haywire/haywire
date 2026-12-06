@@ -23,11 +23,11 @@ class PrimitiveType[T](IType, ABC):
     stores the bare value, which is what a worker reads and an edge carries. An
     instance of the type only builds a default and saves and loads one value.
 
-    Override ``to_dict`` and ``from_dict`` to save and load the value: the inherited
-    ``from_dict`` returns the ``@type`` default and ignores what was saved. A type
-    derived from one that overrides them inherits theirs. To coerce what is written
-    to a port (an ``int`` reaching a float port), give the type a ``PrimitiveField``
-    subclass as its ``field_class``.
+    Override ``to_dict`` and ``from_dict`` to save and load the value: until #385 is
+    fixed, the inherited ``from_dict`` returns the ``@type`` default and ignores what
+    was saved. A type derived from one that overrides them inherits theirs. To coerce
+    what is written to a port (an ``int`` reaching a float port), give the type a
+    ``PrimitiveField`` subclass as its ``field_class``.
 
     A primitive cannot hold ``None``; a value that may be absent is ``OPTIONAL[T]``.
 
@@ -120,8 +120,8 @@ class PrimitiveType[T](IType, ABC):
     def from_dict(cls, data: dict) -> T:
         """Return the bare value loaded from ``to_dict`` output.
 
-        This default returns the ``@type`` default and ignores ``data``; a type
-        whose values are saved overrides it.
+        Until #385 is fixed, this default returns the ``@type`` default and ignores
+        ``data``; a type whose values are saved overrides it.
 
         Args:
             data: What ``to_dict`` returned.

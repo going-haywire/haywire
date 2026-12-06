@@ -72,13 +72,15 @@ feeds a `TEST_FLOAT` inlet and that a `TEST_FLOAT` outlet does not reach a
 
 ## Rules
 
-- **A new primitive overrides `from_dict`.** The inherited one returns the `@type`
-  default and ignores what was saved, so every saved value would load as the default.
-  A derived type inherits its parent's.
+- **A new primitive overrides `from_dict`.** Until
+  [#385](https://github.com/going-haywire/haywire/issues/385) is fixed, the inherited
+  one returns the `@type` default and ignores what was saved, so every saved value would
+  load as the default. A derived type inherits its parent's.
 - **A list or dict in `default=` is shared.** Every field of the type is built from the
-  one `default` dict, so a list in it is the same list in every port and in the type
-  itself: one node's change reaches them all. Copy it in the dataclass's
-  `__post_init__` (`self.items = list(self.items)`).
+  one `default` dict, so until [#386](https://github.com/going-haywire/haywire/issues/386)
+  is fixed a list in it is the same list in every port and in the type itself: one
+  node's change reaches them all. Copy it in the dataclass's `__post_init__`
+  (`self.items = list(self.items)`).
 - **A primitive never holds `None`.** `@type` refuses a primitive whose default is
   `None`. A value that may be absent is [`OPTIONAL[T]`](../../reference/api/types.md#optional).
 - **A structured type saves its fields as they are.** That works while every field is

@@ -27,9 +27,9 @@ class BaseTheme:
     ``--hw-bg-page``. The design guide lists the tokens. A length carries its unit
     in the value (``"3px"``): the value is pasted into CSS as text.
 
-    Only the attributes in the class's own body count: a subclass of another theme
-    does not inherit its values. A name that is not a token is ignored, without an
-    error.
+    Only the attributes in the class's own body count: until #384 is fixed, a
+    subclass of another theme does not inherit its values. A name that is not a token
+    is ignored, without an error.
 
     ``@theme(theme_type=...)`` decides where the values apply. A workbench theme
     applies to the whole studio and sets every token: one it leaves out keeps the

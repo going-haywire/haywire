@@ -31,7 +31,8 @@ def type(**kwargs) -> Callable[[builtins.type[T]], builtins.type[T]]:
             inherited. A ``PrimitiveType`` takes ``{'value': v}`` or the bare ``v``,
             never ``None``: a value that may be absent is ``OPTIONAL[T]``. A
             ``BaseType`` takes its dataclass fields. Every field of the type is built
-            from this one dict, so a list or dict in it is shared by all of them.
+            from this one dict, so until #386 is fixed a list or dict in it is shared
+            by all of them.
             On a wire type that ``holds_absence``, ``None`` makes the type's fields
             start absent.
         wire_type: The wire type the values travel on, such as ``DataWire``;
