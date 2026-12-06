@@ -6049,17 +6049,17 @@
 <h1 id="signals-authoring-guide">Signals — authoring guide<a class="headerlink" href="#signals-authoring-guide" title="Permanent link">&para;</a></h1>
 <p>A <strong>signal</strong> is anything that flows on the per-session bus. Editors and panels subscribe; writes trigger handlers. There are two equally first-class ways to author a signal:</p>
 <ol>
-<li><strong><code>signal_field</code></strong> — declare a field on a host class; assignment emits.</li>
-<li><strong>Hand-authored <code>Signal</code> subclass</strong> — declare a class; emit explicitly via <code>session.publish(...)</code>.</li>
+<li><strong><a href="../../reference/api/signal_field/"><code>signal_field</code></a></strong> — declare a field on a host class; assignment emits.</li>
+<li><strong>Hand-authored <a href="../../reference/api/Signal/"><code>Signal</code></a> subclass</strong> — declare a class; emit explicitly via <code>session.publish(...)</code>.</li>
 </ol>
-<p>Both paths produce signals that travel on the same <code>SignalBus</code>, are subscribed via the same <code>@redraw_on</code> / <code>@react_on</code> decorators, and follow the same hot-reload semantics. Picking between them is about <em>how the signal is shaped</em>, not <em>what it does</em>.</p>
+<p>Both paths produce signals that travel on the same <code>SignalBus</code>, are subscribed via the same <a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> / <a href="../../reference/api/react_on/"><code>@react_on</code></a> decorators, and follow the same hot-reload semantics. Picking between them is about <em>how the signal is shaped</em>, not <em>what it does</em>.</p>
 <h2 id="two-equal-authoring-paths">Two equal authoring paths<a class="headerlink" href="#two-equal-authoring-paths" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Aspect</th>
-<th><code>signal_field</code></th>
-<th>Hand-authored <code>Signal</code> subclass</th>
+<th><a href="../../reference/api/signal_field/"><code>signal_field</code></a></th>
+<th>Hand-authored <a href="../../reference/api/Signal/"><code>Signal</code></a> subclass</th>
 </tr>
 </thead>
 <tbody>
@@ -6080,8 +6080,8 @@
 </tr>
 <tr>
 <td>Subscription key</td>
-<td>The field reference (<code>SessionContext.active_file</code>)</td>
-<td>The class (<code>SelectionMoved</code>)</td>
+<td>The field reference (<a href="../../reference/api/SessionContext/#active_file"><code>SessionContext.active_file</code></a>)</td>
+<td>The class (<a href="../../reference/api/SelectionMoved/"><code>SelectionMoved</code></a>)</td>
 </tr>
 <tr>
 <td>Cross-session</td>
@@ -6090,23 +6090,23 @@
 </tr>
 </tbody>
 </table>
-<p>The decorators, the bus, the dispatch order, and the handler protocol are identical for both. You can mix them freely in one <code>@redraw_on(...)</code>.</p>
+<p>The decorators, the bus, the dispatch order, and the handler protocol are identical for both. You can mix them freely in one <a href="../../reference/api/redraw_on/"><code>@redraw_on(...)</code></a>.</p>
 <h2 id="when-to-use-which">When to use which<a class="headerlink" href="#when-to-use-which" title="Permanent link">&para;</a></h2>
-<p>Use <strong><code>signal_field</code></strong> when:</p>
+<p>Use <strong><a href="../../reference/api/signal_field/"><code>signal_field</code></a></strong> when:</p>
 <ul>
 <li>A single value changed and "just look again" is the right semantic.</li>
-<li>You'd otherwise pair a field with a sibling event class (<code>active_file</code> + <code>ActiveFileMoved</code>).</li>
-<li>The host class already exists (<code>SessionContext</code>, your <code>SessionState</code>, your <code>AppState</code>).</li>
+<li>You'd otherwise pair a field with a sibling event class that only announces the field changed.</li>
+<li>The host class already exists (<a href="../../reference/api/SessionContext/"><code>SessionContext</code></a>, your <a href="../../reference/api/SessionState/"><code>SessionState</code></a>, your <a href="../../reference/api/AppState/"><code>AppState</code></a>).</li>
 </ul>
 <p>Use a <strong>hand-authored Signal</strong> when:</p>
 <ul>
-<li>The signal carries payload that <em>isn't a field value</em> — a delta (<code>NodesMutated(added=..., removed=...)</code>), a reason (<code>SelectionMoved(reason="undo")</code>), a transient input (<code>KeyPressed(key="Esc")</code>).</li>
-<li>The fact is coarse-grained and modeling it as per-field writes would produce signal storms during a multi-step operation (<code>HaystackReloaded</code>, <code>LibraryCatalogChanged</code>, <code>GraphDataMutated</code>).</li>
-<li>You're modeling an imperative — "do X" — rather than an observation. Use <code>CommandSignal</code> for these (<code>Reveal</code>, <code>Close</code>, <code>BroadcastClose</code>).</li>
+<li>The signal carries payload that <em>isn't a field value</em> — a delta (which nodes were added and removed), a reason (why something moved), a transient input (which key was pressed).</li>
+<li>The fact is coarse-grained and modeling it as per-field writes would produce signal storms during a multi-step operation (<code>HaystackReloaded</code>, <a href="../../reference/api/LibraryCatalogChanged/"><code>LibraryCatalogChanged</code></a>, <a href="../../reference/api/GraphDataMutated/"><code>GraphDataMutated</code></a>).</li>
+<li>You're modeling an imperative — "do X" — rather than an observation. Use <a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a> for these (<a href="../../reference/api/Reveal/"><code>Reveal</code></a>, <a href="../../reference/api/Close/"><code>Close</code></a>, <a href="../../reference/api/BroadcastClose/"><code>BroadcastClose</code></a>).</li>
 </ul>
 <h2 id="path-1-signal_field">Path 1: <code>signal_field</code><a class="headerlink" href="#path-1-signal_field" title="Permanent link">&para;</a></h2>
 <h3 id="hosts">Hosts<a class="headerlink" href="#hosts" title="Permanent link">&para;</a></h3>
-<p><code>signal_field</code> works on the three <code>SignalSource</code> subclasses:</p>
+<p><a href="../../reference/api/signal_field/"><code>signal_field</code></a> works on the three <code>SignalSource</code> subclasses:</p>
 <table>
 <thead>
 <tr>
@@ -6117,17 +6117,17 @@
 </thead>
 <tbody>
 <tr>
-<td><code>SessionContext</code></td>
+<td><a href="../../reference/api/SessionContext/"><code>SessionContext</code></a></td>
 <td>one per session</td>
 <td>this session's bus</td>
 </tr>
 <tr>
-<td><code>SessionState</code></td>
+<td><a href="../../reference/api/SessionState/"><code>SessionState</code></a></td>
 <td>one per session per class</td>
 <td>this session's bus</td>
 </tr>
 <tr>
-<td><code>AppState</code></td>
+<td><a href="../../reference/api/AppState/"><code>AppState</code></a></td>
 <td>one, shared across sessions</td>
 <td>broadcast to every session</td>
 </tr>
@@ -6141,12 +6141,12 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">active_node</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">NodeWrapper</span><span class="p">]</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">selected_nodes</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="nb">set</span><span class="p">())</span>
 </span></code></pre></div>
-<p>The annotation describes instance-level access — the value, not a wrapper. <code>signal_field(initial)</code> takes only the initial value. No signal class, no path argument, no flags.</p>
-<p>Identical shape on <code>SessionContext</code>:</p>
+<p>The annotation describes instance-level access — the value, not a wrapper. <a href="../../reference/api/signal_field/"><code>signal_field(initial)</code></a> takes only the initial value. No signal class, no path argument, no flags.</p>
+<p>Identical shape on <a href="../../reference/api/SessionContext/"><code>SessionContext</code></a>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">SessionContext</span><span class="p">(</span><span class="n">SignalSource</span><span class="p">):</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">active_file</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
 </span></code></pre></div>
-<p>And on <code>AppState</code> — the only difference is emit cardinality (writes broadcast to every session):</p>
+<p>And on <a href="../../reference/api/AppState/"><code>AppState</code></a> — the only difference is emit cardinality (writes broadcast to every session):</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">HaystackState</span><span class="p">(</span><span class="n">AppState</span><span class="p">):</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">active_haystack</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">HaystackInfo</span><span class="p">]</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
 </span></code></pre></div>
@@ -6163,7 +6163,7 @@
 </span></code></pre></div>
 <p>No <code>.value</code> anywhere.</p>
 <h3 id="accessing-state-from-a-session">Accessing state from a session<a class="headerlink" href="#accessing-state-from-a-session" title="Permanent link">&para;</a></h3>
-<p><code>SessionContext</code> exposes two scope-bound proxies. Reads look the same regardless of host scope:</p>
+<p><a href="../../reference/api/SessionContext/"><code>SessionContext</code></a> exposes two scope-bound proxies. Reads look the same regardless of host scope:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># SessionContext — flat attribute on ctx.</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">path</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">active_file</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
@@ -6191,7 +6191,7 @@
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="n">ctx</span><span class="o">.</span><span class="n">active_library</span> <span class="o">=</span> <span class="n">new</span>
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># `new is old` → False → fires. Subscribers re-read and rebind to v2.</span>
 </span></code></pre></div>
-<p>If the short-circuit were <code>==</code>-based, this assignment would skip silently. <code>active_library</code> on <code>SessionContext</code> is exactly this pattern.</p>
+<p>If the short-circuit were <code>==</code>-based, this assignment would skip silently. <code>active_library</code> on <a href="../../reference/api/SessionContext/"><code>SessionContext</code></a> is exactly this pattern.</p>
 <h3 id="in-place-mutation-does-not-fire">In-place mutation does not fire<a class="headerlink" href="#in-place-mutation-does-not-fire" title="Permanent link">&para;</a></h3>
 <p>Signal fields follow Python reference semantics. Reassignment fires; mutation through the existing reference does not.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Fires — new object assigned.</span>
@@ -6206,8 +6206,8 @@
 </span></code></pre></div>
 <h2 id="path-2-hand-authored-signal-subclass">Path 2: Hand-authored <code>Signal</code> subclass<a class="headerlink" href="#path-2-hand-authored-signal-subclass" title="Permanent link">&para;</a></h2>
 <h3 id="declaring_1">Declaring<a class="headerlink" href="#declaring_1" title="Permanent link">&para;</a></h3>
-<p>Inherit <code>Signal</code> for observations or <code>CommandSignal</code> for imperatives. Both are frozen dataclasses with <code>kw_only=True</code>:</p>
-<p>An observation carries only what a subscriber cannot look up for itself. <code>SelectionMoved</code> deliberately carries <strong>no</strong> payload — subscribers read the current selection off the owning library's <code>SessionState</code>, so the signal cannot go stale relative to the state it announces:</p>
+<p>Inherit <a href="../../reference/api/Signal/"><code>Signal</code></a> for observations or <a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a> for imperatives. Both are frozen dataclasses with <code>kw_only=True</code>:</p>
+<p>An observation carries only what a subscriber cannot look up for itself. <a href="../../reference/api/SelectionMoved/"><code>SelectionMoved</code></a> deliberately carries <strong>no</strong> payload — subscribers read the current selection off the owning library's <a href="../../reference/api/SessionState/"><code>SessionState</code></a>, so the signal cannot go stale relative to the state it announces:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">SelectionMoved</span><span class="p">(</span><span class="n">Signal</span><span class="p">):</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Node/edge selection moved on the canvas.</span>
@@ -6217,7 +6217,7 @@
 </span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="sd">    ``active_node``).</span>
 </span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="sd">    &quot;&quot;&quot;</span>
 </span></code></pre></div>
-<p>An imperative names its target. <code>Reveal</code> takes the <strong>editor class</strong>, not a string key — so a typo is a <code>NameError</code> at import rather than a silently dropped command, and the AppShell can read <code>class_identity.default_slot</code> straight off it:</p>
+<p>An imperative names its target. <a href="../../reference/api/Reveal/"><code>Reveal</code></a> takes the <strong>editor class</strong>, not a string key — so a typo is a <code>NameError</code> at import rather than a silently dropped command, and the AppShell can read <code>class_identity.default_slot</code> straight off it:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">Reveal</span><span class="p">(</span><span class="n">RevealSignal</span><span class="p">):</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Bring a named editor to the front in its default slot.</span>
@@ -6235,8 +6235,8 @@
 </span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>
 </span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>    <span class="n">editor</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseEditor</span><span class="p">]</span>
 </span></code></pre></div>
-<p>Naming the class means importing it, which a publisher cannot always do: <code>haywire-core</code> may never import a barn library. So <code>Reveal</code> is one member of a family rooted at <code>RevealSignal</code>, which carries <code>binding_id</code> and <code>label</code> and <em>nothing</em> about which editor. Subclasses that name no editor (<code>RevealComponentSource</code>, <code>RevealComponentDocs</code>, <code>RevealSource</code>, <code>RevealAddVolume</code>) are claimed by whichever editor class declares <code>@reveal_on</code> for them — the publisher describes <em>what</em> to show, the editor decides that it is the one to show it. See <a href="../../components/editors/editor-canon/#3-important-concepts">components/editors</a> for the decorator and its hook contract.</p>
-<p><code>Signal</code> and <code>CommandSignal</code> both carry the <code>cross_session: ClassVar[bool] = False</code> flag from <code>Signal</code>. Override on a subclass to opt into cross-session broadcast:</p>
+<p>Naming the class means importing it, which a publisher cannot always do: <code>haywire-core</code> may never import a barn library. So <a href="../../reference/api/Reveal/"><code>Reveal</code></a> is one member of a family rooted at <a href="../../reference/api/RevealSignal/"><code>RevealSignal</code></a>, which carries <code>binding_id</code> and <code>label</code> and <em>nothing</em> about which editor. Subclasses that name no editor (<a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, <a href="../../reference/api/RevealComponentDocs/"><code>RevealComponentDocs</code></a>, <a href="../../reference/api/RevealSource/"><code>RevealSource</code></a>, <a href="../../reference/api/RevealAddVolume/"><code>RevealAddVolume</code></a>) are claimed by whichever editor class declares <a href="../../reference/api/reveal_on/"><code>@reveal_on</code></a> for them — the publisher describes <em>what</em> to show, the editor decides that it is the one to show it. See <a href="../../components/editors/editor-canon/#3-important-concepts">components/editors</a> for the decorator and its hook contract.</p>
+<p><a href="../../reference/api/Signal/"><code>Signal</code></a> and <a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a> both carry the <code>cross_session: ClassVar[bool] = False</code> flag from <a href="../../reference/api/Signal/"><code>Signal</code></a>. Override on a subclass to opt into cross-session broadcast:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">LibraryCatalogChanged</span><span class="p">(</span><span class="n">Signal</span><span class="p">):</span>
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;The library catalogue changed: what is installed, its state, or what is on offer.</span>
@@ -6266,8 +6266,8 @@
 </span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="n">ctx</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">SelectionMoved</span><span class="p">())</span>
 </span></code></pre></div>
 <p><code>Session.publish</code> routes the signal based on the class's <code>cross_session</code> flag — local signals go to this session's own bus, cross-session signals delegate to <code>SignalDispatcher.broadcast</code> which dispatches to every registered <strong>peer</strong> (including the originator).</p>
-<p><code>publish</code> / <code>subscribe</code> are not <code>Session</code>'s own — they come from <code>SignalPeer</code>, and a <code>Session</code> is one <em>kind</em> of peer (the browser-tab kind). Non-browser peers — an agent-facing MCP host, a CLI, a headless embedding — join the same fan-out without a <code>WorkspaceManager</code> or a <code>SessionContext</code>. Nothing in <code>haywire.core.signals</code> imports NiceGUI or knows a browser exists.</p>
-<p><code>CommandSignal</code> subclasses travel the same way. The AppShell subscribes to each command type and routes it (e.g. <code>Reveal</code> opens the editor in its default slot).</p>
+<p><code>publish</code> / <code>subscribe</code> are not <code>Session</code>'s own — they come from <code>SignalPeer</code>, and a <code>Session</code> is one <em>kind</em> of peer (the browser-tab kind). Non-browser peers — an agent-facing MCP host, a CLI, a headless embedding — join the same fan-out without a <code>WorkspaceManager</code> or a <a href="../../reference/api/SessionContext/"><code>SessionContext</code></a>. Nothing in <code>haywire.core.signals</code> imports NiceGUI or knows a browser exists.</p>
+<p><a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a> subclasses travel the same way. The AppShell subscribes to each command type and routes it (e.g. <a href="../../reference/api/Reveal/"><code>Reveal</code></a> opens the editor in its default slot).</p>
 <h3 id="before-you-declare-one-the-framework-vocabulary">Before you declare one: the framework vocabulary<a class="headerlink" href="#before-you-declare-one-the-framework-vocabulary" title="Permanent link">&para;</a></h3>
 <p>Check this list first. It is <strong>not</strong> a catalogue of every signal in a running app — any library may declare its own, and most do. It is the set defined by the framework in <code>haywire.core.signals.vocabulary</code>, which is the set every library can rely on being present. Reaching for one of these instead of inventing a near-duplicate is what keeps subscribers from having to listen for two signals that mean the same thing.</p>
 <p><strong>Observations</strong> — "X happened"; fan-out, anyone may subscribe:</p>
@@ -6281,48 +6281,48 @@
 </thead>
 <tbody>
 <tr>
-<td><code>ActiveGraphMoved</code></td>
+<td><a href="../../reference/api/ActiveGraphMoved/"><code>ActiveGraphMoved</code></a></td>
 <td>The active graph moved</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>SelectionMoved</code></td>
+<td><a href="../../reference/api/SelectionMoved/"><code>SelectionMoved</code></a></td>
 <td>Node/edge selection moved on the canvas</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>RevealGraphInstance</code></td>
+<td><a href="../../reference/api/RevealGraphInstance/"><code>RevealGraphInstance</code></a></td>
 <td>"Is this graph yours? If so, select this node/edge." Every open subscriber self-matches</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>GraphDataMutated</code></td>
+<td><a href="../../reference/api/GraphDataMutated/"><code>GraphDataMutated</code></a></td>
 <td>Graph contents changed (nodes, edges, props)</td>
 <td>✅</td>
 </tr>
 <tr>
-<td><code>GraphUnsavedChanged</code></td>
+<td><a href="../../reference/api/GraphUnsavedChanged/"><code>GraphUnsavedChanged</code></a></td>
 <td>A graph's unsaved state changed and nothing else a panel draws did (a value edit on a saved graph); unsaved markers subscribe to it</td>
 <td>✅</td>
 </tr>
 <tr>
-<td><code>LibraryCatalogChanged</code></td>
+<td><a href="../../reference/api/LibraryCatalogChanged/"><code>LibraryCatalogChanged</code></a></td>
 <td>Installed-library set/state changed</td>
 <td>✅</td>
 </tr>
 <tr>
-<td><code>ErrorLogged</code></td>
+<td><a href="../../reference/api/ErrorLogged/"><code>ErrorLogged</code></a></td>
 <td>A new error was recorded in the process-wide ledger</td>
 <td>✅</td>
 </tr>
 <tr>
-<td><code>ErrorLedgerChanged</code></td>
+<td><a href="../../reference/api/ErrorLedgerChanged/"><code>ErrorLedgerChanged</code></a></td>
 <td>A ledger entry's triage state changed (seen/deleted)</td>
 <td>✅</td>
 </tr>
 <tr>
-<td><code>VolumesChanged</code></td>
-<td>The volumes file changed (a volume added, edited, removed or reset); subscribers re-read <code>list_volumes()</code></td>
+<td><a href="../../reference/api/VolumesChanged/"><code>VolumesChanged</code></a></td>
+<td>The volumes file changed (a volume added, edited, removed or reset); subscribers re-read <a href="../../reference/api/list_volumes/"><code>list_volumes()</code></a></td>
 <td>✅</td>
 </tr>
 </tbody>
@@ -6338,43 +6338,43 @@
 </thead>
 <tbody>
 <tr>
-<td><code>Reveal</code></td>
+<td><a href="../../reference/api/Reveal/"><code>Reveal</code></a></td>
 <td>Bring a <strong>named</strong> editor to the front in its default slot</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>RevealComponentSource</code></td>
+<td><a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a></td>
 <td>"Show this component's code" — a registry key, no editor named</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>RevealComponentDocs</code></td>
+<td><a href="../../reference/api/RevealComponentDocs/"><code>RevealComponentDocs</code></a></td>
 <td>"Show this component's docs" — same shape, different claimant</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>RevealSource</code></td>
+<td><a href="../../reference/api/RevealSource/"><code>RevealSource</code></a></td>
 <td>"Open this file" — <code>binding_id</code> <em>is</em> the path, no editor named</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>RevealAddVolume</code></td>
+<td><a href="../../reference/api/RevealAddVolume/"><code>RevealAddVolume</code></a></td>
 <td>"Let the user add this volume" — the Volumes editor's Add dialog, filled in; the user adds or cancels</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>Close</code></td>
+<td><a href="../../reference/api/Close/"><code>Close</code></a></td>
 <td>Close every tab bound to <code>binding_id</code>, this session</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>BroadcastClose</code></td>
+<td><a href="../../reference/api/BroadcastClose/"><code>BroadcastClose</code></a></td>
 <td>Same, but every session — for facts, not clicks</td>
 <td>✅</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Editor commands</strong> — <code>EditorCommand</code> subclasses: "do Y in the editor bound to <code>binding_id</code>". A key press publishes one; only the wrapper of that binding delivers it, and only when the session's principal holds the command's <code>requires</code> tier (<a href="../../adr/0050-keyboard-commands-are-editor-addressed-command-signals/">ADR 0050</a>):</p>
+<p><strong>Editor commands</strong> — <a href="../../reference/api/EditorCommand/"><code>EditorCommand</code></a> subclasses: "do Y in the editor bound to <code>binding_id</code>". A key press publishes one; only the wrapper of that binding delivers it, and only when the session's principal holds the command's <code>requires</code> tier (<a href="../../adr/0050-keyboard-commands-are-editor-addressed-command-signals/">ADR 0050</a>):</p>
 <table>
 <thead>
 <tr>
@@ -6386,55 +6386,55 @@
 </thead>
 <tbody>
 <tr>
-<td><code>Copy</code></td>
+<td><a href="../../reference/api/Copy/"><code>Copy</code></a></td>
 <td><code>copy</code></td>
 <td><code>Mod+C</code></td>
 <td>view</td>
 </tr>
 <tr>
-<td><code>Cut</code></td>
+<td><a href="../../reference/api/Cut/"><code>Cut</code></a></td>
 <td><code>cut</code></td>
 <td><code>Mod+X</code></td>
 <td>edit</td>
 </tr>
 <tr>
-<td><code>Paste</code></td>
+<td><a href="../../reference/api/Paste/"><code>Paste</code></a></td>
 <td><code>paste</code></td>
 <td><code>Mod+V</code> (from the browser's <code>paste</code> event; carries <code>text</code>)</td>
 <td>edit</td>
 </tr>
 <tr>
-<td><code>Duplicate</code></td>
+<td><a href="../../reference/api/Duplicate/"><code>Duplicate</code></a></td>
 <td><code>duplicate</code></td>
 <td><code>Mod+D</code></td>
 <td>edit</td>
 </tr>
 <tr>
-<td><code>Delete</code></td>
+<td><a href="../../reference/api/Delete/"><code>Delete</code></a></td>
 <td><code>delete</code></td>
 <td><code>Delete</code>, <code>Backspace</code></td>
 <td>edit</td>
 </tr>
 <tr>
-<td><code>Undo</code></td>
+<td><a href="../../reference/api/Undo/"><code>Undo</code></a></td>
 <td><code>undo</code></td>
 <td><code>Mod+Z</code></td>
 <td>edit</td>
 </tr>
 <tr>
-<td><code>Redo</code></td>
+<td><a href="../../reference/api/Redo/"><code>Redo</code></a></td>
 <td><code>redo</code></td>
 <td><code>Mod+Shift+Z</code>, <code>Mod+Y</code></td>
 <td>edit</td>
 </tr>
 <tr>
-<td><code>SelectAll</code></td>
+<td><a href="../../reference/api/SelectAll/"><code>SelectAll</code></a></td>
 <td><code>select_all</code></td>
 <td><code>Mod+A</code></td>
 <td>view</td>
 </tr>
 <tr>
-<td><code>Save</code></td>
+<td><a href="../../reference/api/Save/"><code>Save</code></a></td>
 <td><code>save</code></td>
 <td><code>Mod+S</code> (also from a focused text field)</td>
 <td>edit</td>
@@ -6444,32 +6444,26 @@
 <p><code>Mod</code> is Cmd on macOS and Ctrl elsewhere. A command that does not apply in the target editor does nothing. A key whose command needs a tier the principal lacks does not reach the browser either: the studio shows "‹Label› needs ‹tier› access" instead.</p>
 <p>Two pairs look similar and are not interchangeable:</p>
 <ul>
-<li><strong><code>ErrorLogged</code> vs <code>ErrorLedgerChanged</code></strong> — the first fires only when a <em>new</em> error arrives (so it drives toasts and unseen badges); the second fires on triage mutations. Keying a "new error" indicator off the second makes it flash when the user marks something as read.</li>
-<li><strong><code>Close</code> vs <code>BroadcastClose</code></strong> — use <code>Close</code> for a session-local decision (this user dismissed a dialog) and <code>BroadcastClose</code> only when the underlying entity is gone for <em>everyone</em>.</li>
+<li><strong><a href="../../reference/api/ErrorLogged/"><code>ErrorLogged</code></a> vs <a href="../../reference/api/ErrorLedgerChanged/"><code>ErrorLedgerChanged</code></a></strong> — the first fires only when a <em>new</em> error arrives (so it drives toasts and unseen badges); the second fires on triage mutations. Keying a "new error" indicator off the second makes it flash when the user marks something as read.</li>
+<li><strong><a href="../../reference/api/Close/"><code>Close</code></a> vs <a href="../../reference/api/BroadcastClose/"><code>BroadcastClose</code></a></strong> — use <a href="../../reference/api/Close/"><code>Close</code></a> for a session-local decision (this user dismissed a dialog) and <a href="../../reference/api/BroadcastClose/"><code>BroadcastClose</code></a> only when the underlying entity is gone for <em>everyone</em>.</li>
 </ul>
-<div class="admonition note">
-<p class="admonition-title">Three of these are not exported from the package root</p>
-<p><code>RevealGraphInstance</code>, <code>ErrorLogged</code>, and <code>ErrorLedgerChanged</code> are absent from <code>vocabulary.__all__</code> despite being used across the codebase. Import them from <code>haywire.core.signals</code> as usual — the omission is in <code>__all__</code>, not the module.</p>
-</div>
 <h3 id="navigating-the-studio-with-reveal">Navigating the studio with <code>Reveal</code><a class="headerlink" href="#navigating-the-studio-with-reveal" title="Permanent link">&para;</a></h3>
-<p>The most common <code>Reveal</code> use is not "open an editor" on its own — it is <strong>point an editor at something and make sure the user is looking at it</strong>. Those are two steps, and doing only the first is a common bug: the panel updates correctly while collapsed, and the user sees nothing happen.</p>
-<p><code>open_component_source</code> — function in <code>studio:editor:error_navigation</code></p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">RevealComponentDocs</span>
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">context</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">RevealComponentDocs</span><span class="p">(</span><span class="n">registry_key</span><span class="o">=</span><span class="n">registry_key</span><span class="p">))</span>
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">open_component_source</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">SessionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Bring the CONTEXT-slot source viewer to ``registry_key`` and into view.</span>
+<p>The most common <a href="../../reference/api/Reveal/"><code>Reveal</code></a> use is not "open an editor" on its own — it is <strong>point an editor at something and make sure the user is looking at it</strong>. Those are two steps, and doing only the first is a common bug: the panel updates correctly while collapsed, and the user sees nothing happen.</p>
+<p><code>open_component_source</code>, in <code>haybale_studio.editors.error_navigation</code>, points the source viewer at a component:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">open_component_source</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">SessionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Bring the CONTEXT-slot source viewer to ``registry_key`` and into view.</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="sd">    The key-taking form of :func:`open_component`, which does the same for a</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="sd">    HaywireException&#39;s ``registry_key``.</span>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">RevealComponentSource</span>
 </span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="sd">    The key-taking form of :func:`open_component`, which does the same for a</span>
-</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a><span class="sd">    HaywireException&#39;s ``registry_key``.</span>
-</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>    <span class="n">context</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">RevealComponentSource</span><span class="p">(</span><span class="n">registry_key</span><span class="o">=</span><span class="n">registry_key</span><span class="p">))</span>
 </span></code></pre></div>
-<p>Set the context field the editor follows, then publish <code>Reveal</code> so a collapsed slot pops open. <code>haybale_studio.editors.error_navigation</code> collects these helpers — prefer calling one over re-implementing the pair at each call site.</p>
-<p>When the publisher cannot name the editor, the pairing moves into the editor instead: publish a <code>RevealSignal</code> subclass and let the editor's <code>@reveal_on</code> hook set the context field, with the framework doing the reveal. Same two steps, same order, declared once on the editor rather than repeated at every call site.</p>
+<p>It publishes <a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, a <a href="../../reference/api/RevealSignal/"><code>RevealSignal</code></a> subclass that names what to show and no editor. The editor that declares <a href="../../reference/api/reveal_on/"><code>@reveal_on(RevealComponentSource)</code></a> sets the context field it follows, then the framework reveals its slot, so a collapsed slot pops open: both steps, in that order, declared once on the editor. <code>haybale_studio.editors.error_navigation</code> collects these helpers; call one rather than publishing at each call site.</p>
+<p>A publisher that can import the editor class may take both steps itself: set the context field the editor follows, then publish <a href="../../reference/api/Reveal/"><code>Reveal</code></a>.</p>
 <h3 id="hot-reload-dependency-rule">Hot-reload dependency rule<a class="headerlink" href="#hot-reload-dependency-rule" title="Permanent link">&para;</a></h3>
-<p>When your library defines a <code>Signal</code> subclass that <strong>another</strong> library subscribes to, declare your library in the subscriber's <code>LibraryIdentity.dependencies</code>:</p>
+<p>When your library defines a <a href="../../reference/api/Signal/"><code>Signal</code></a> subclass that <strong>another</strong> library subscribes to, declare your library in the subscriber's <code>LibraryIdentity.dependencies</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># In the subscriber library&#39;s identity:</span>
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">LIBRARY</span> <span class="o">=</span> <span class="n">LibraryIdentity</span><span class="p">(</span>
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>    <span class="nb">id</span><span class="o">=</span><span class="s2">&quot;haybale_studio&quot;</span><span class="p">,</span>
@@ -6479,7 +6473,7 @@
 </span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    <span class="c1"># ...</span>
 </span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>Without this, hot-reload of the signal-declaring library can leave the subscriber holding a stale class reference, causing <code>isinstance</code> checks to spuriously return <code>False</code>. Synthetic signals from <code>signal_field</code> follow the same rule: if you <code>@redraw_on(OtherLibState.some_field)</code>, declare <code>OtherLibState</code>'s library in your dependencies.</p>
+<p>Without this, hot-reload of the signal-declaring library can leave the subscriber holding a stale class reference, causing <code>isinstance</code> checks to spuriously return <code>False</code>. Synthetic signals from <a href="../../reference/api/signal_field/"><code>signal_field</code></a> follow the same rule: if you <a href="../../reference/api/redraw_on/"><code>@redraw_on(OtherLibState.some_field)</code></a>, declare <code>OtherLibState</code>'s library in your dependencies.</p>
 <h2 id="subscribing-uniform-across-both-paths">Subscribing — uniform across both paths<a class="headerlink" href="#subscribing-uniform-across-both-paths" title="Permanent link">&para;</a></h2>
 <p>The decorators don't care which authoring path produced the signal:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionContext</span><span class="p">,</span> <span class="n">react_on</span><span class="p">,</span> <span class="n">redraw_on</span>
@@ -6503,9 +6497,9 @@
 </span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_refresh</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="n">signal</span><span class="p">):</span>
 </span><span id="__span-15-20"><a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a>        <span class="o">...</span>
 </span></code></pre></div>
-<p><code>@redraw_on</code> triggers <code>wrapper.redraw()</code> after the handler returns — exactly once per dispatch pass even if several <code>@redraw_on</code> handlers on this editor match the same signal. <code>@react_on</code> is for pure side-effects without redraw.</p>
+<p><a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> triggers <code>wrapper.redraw()</code> after the handler returns — exactly once per dispatch pass even if several <a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> handlers on this editor match the same signal. <a href="../../reference/api/react_on/"><code>@react_on</code></a> is for pure side-effects without redraw.</p>
 <h3 id="inside-the-handler">Inside the handler<a class="headerlink" href="#inside-the-handler" title="Permanent link">&para;</a></h3>
-<p><strong>For <code>signal_field</code> signals</strong>, the payload is empty. Read the field back:</p>
+<p><strong>For <a href="../../reference/api/signal_field/"><code>signal_field</code></a> signals</strong>, the payload is empty. Read the field back:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nd">@redraw_on</span><span class="p">(</span><span class="n">SessionContext</span><span class="o">.</span><span class="n">active_file</span><span class="p">)</span>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="k">def</span><span class="w"> </span><span class="nf">_on_file_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="n">signal</span><span class="p">):</span>
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>    <span class="n">path</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">active_file</span>        <span class="c1"># current value</span>
@@ -6528,7 +6522,7 @@
 <p>Trivial loops (writing back the same value) self-terminate via the identity short-circuit. Cross-field ping-pong is an author bug; the bus does not guard against it.</p>
 <h2 id="common-patterns">Common patterns<a class="headerlink" href="#common-patterns" title="Permanent link">&para;</a></h2>
 <h3 id="i-want-to-add-reactive-state-to-my-library">"I want to add reactive state to my library"<a class="headerlink" href="#i-want-to-add-reactive-state-to-my-library" title="Permanent link">&para;</a></h3>
-<p>Use <code>signal_field</code> on a <code>SessionState</code> or <code>AppState</code> subclass:</p>
+<p>Use <a href="../../reference/api/signal_field/"><code>signal_field</code></a> on a <a href="../../reference/api/SessionState/"><code>SessionState</code></a> or <a href="../../reference/api/AppState/"><code>AppState</code></a> subclass:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionState</span><span class="p">,</span> <span class="n">signal_field</span>
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
@@ -6537,9 +6531,9 @@
 </span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>    <span class="n">active_device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">DeviceInfo</span><span class="p">]</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
 </span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>    <span class="n">selected_channels</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="nb">set</span><span class="p">())</span>
 </span></code></pre></div>
-<p>Subscribers reference the field directly: <code>@redraw_on(MyLibState.active_device)</code>.</p>
+<p>Subscribers reference the field directly: <a href="../../reference/api/redraw_on/"><code>@redraw_on(MyLibState.active_device)</code></a>.</p>
 <h3 id="i-want-to-emit-a-coarse-grained-event-with-payload">"I want to emit a coarse-grained event with payload"<a class="headerlink" href="#i-want-to-emit-a-coarse-grained-event-with-payload" title="Permanent link">&para;</a></h3>
-<p>Author a <code>Signal</code> subclass:</p>
+<p>Author a <a href="../../reference/api/Signal/"><code>Signal</code></a> subclass:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">CalibrationCompleted</span><span class="p">(</span><span class="n">Signal</span><span class="p">):</span>
 </span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>    <span class="n">device_id</span><span class="p">:</span> <span class="nb">str</span>
@@ -6555,7 +6549,7 @@
 </span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="p">))</span>
 </span></code></pre></div>
 <h3 id="i-want-to-model-an-imperative">"I want to model an imperative"<a class="headerlink" href="#i-want-to-model-an-imperative" title="Permanent link">&para;</a></h3>
-<p>Use <code>CommandSignal</code>:</p>
+<p>Use <a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">FlashLed</span><span class="p">(</span><span class="n">CommandSignal</span><span class="p">):</span>
 </span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>    <span class="n">device_id</span><span class="p">:</span> <span class="nb">str</span>
@@ -6565,9 +6559,9 @@
 </span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="c1"># Emit from anywhere with a Session reference:</span>
 </span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="n">ctx</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">FlashLed</span><span class="p">(</span><span class="n">device_id</span><span class="o">=</span><span class="s2">&quot;dev-1&quot;</span><span class="p">,</span> <span class="n">duration_ms</span><span class="o">=</span><span class="mi">200</span><span class="p">))</span>
 </span></code></pre></div>
-<p>A single subscriber (typically a device driver editor) handles it. Convention is one subscriber per <code>CommandSignal</code> type, but the bus does not enforce that.</p>
+<p>A single subscriber (typically a device driver editor) handles it. Convention is one subscriber per <a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a> type, but the bus does not enforce that.</p>
 <h3 id="adding-a-keyboard-command">Adding a keyboard command<a class="headerlink" href="#adding-a-keyboard-command" title="Permanent link">&para;</a></h3>
-<p>A keyboard shortcut is an <code>EditorCommand</code>. To give your editor a key, subscribe to a command that declares it — one of the nine above, or your own:</p>
+<p>A keyboard shortcut is an <a href="../../reference/api/EditorCommand/"><code>EditorCommand</code></a>. To give your editor a key, subscribe to a command that declares it — one of the nine above, or your own:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 </span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClassVar</span>
 </span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>
@@ -6590,7 +6584,7 @@
 </span></code></pre></div>
 <ul>
 <li><strong>Subscribing claims the keys.</strong> The keymap is built from the commands each editor class subscribes to; there is no separate registration. The handler runs only for key presses aimed at this editor's binding, from a principal holding <code>requires</code>.</li>
-<li><strong>The editor root needs no work.</strong> Slot tab panels already carry <code>data-hw-binding</code>, so a pointer-down anywhere in your editor's slot makes the slot the <strong>active slot</strong> and your editor the <strong>target editor</strong>; the slot's bar lights. Keys typed into a text field, or pressed inside an open dialog or Popup, stay with the page; the one exception is a command with <code>in_text_fields = True</code> (<code>Save</code>), which also fires from a text field. Before it, the focused <code>input</code> or <code>textarea</code> gets a bubbling <code>hw-commit</code> DOM event, then a blur and refocus, so a pending value commits first — a widget that commits on blur listens for <code>hw-commit</code> too.</li>
+<li><strong>The editor root needs no work.</strong> Slot tab panels already carry <code>data-hw-binding</code>, so a pointer-down anywhere in your editor's slot makes the slot the <strong>active slot</strong> and your editor the <strong>target editor</strong>; the slot's bar lights. Keys typed into a text field, or pressed inside an open dialog or Popup, stay with the page; the one exception is a command with <code>in_text_fields = True</code> (<a href="../../reference/api/Save/"><code>Save</code></a>), which also fires from a text field. Before it, the focused <code>input</code> or <code>textarea</code> gets a bubbling <code>hw-commit</code> DOM event, then a blur and refocus, so a pending value commits first — a widget that commits on blur listens for <code>hw-commit</code> too.</li>
 <li><strong>Clashes are reported, not raised.</strong> Two commands claiming one combo in the same editor, a browser-reserved combo (<code>Mod+W</code>, <code>Mod+T</code>, …), a combo that does not parse (see <code>normalize_combo</code>), or a <code>command_id</code> declared twice each log a warning to the error ledger; see <code>build_keymap</code> in <code>haywire.ui.keymap</code> for which one wins.</li>
 <li><strong>Show the key on the menu row</strong> with <code>hui.menu_row(..., command=Rotate)</code> or <code>hui.icon_action(..., command=Rotate)</code>; the row's <code>on_click</code> still calls the verb itself.</li>
 <li><strong>No default uses Alt</strong>, and Alt combinations are not guaranteed across keyboard layouts (outside macOS, Ctrl+Alt is AltGr and is matched on the character it types). Only the first <code>default_keys</code> entry is displayed.</li>
@@ -6598,13 +6592,13 @@
 <h2 id="constraints">Constraints<a class="headerlink" href="#constraints" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
-<p><strong>Hosts of <code>signal_field</code> must inherit <code>SignalSource</code>.</strong> The three concrete bases are <code>SessionContext</code>, <code>SessionState</code>, <code>AppState</code>. A class that uses <code>signal_field()</code> without one of those fails at class-definition time with a clear error.</p>
+<p><strong>Hosts of <a href="../../reference/api/signal_field/"><code>signal_field</code></a> must inherit <code>SignalSource</code>.</strong> The three concrete bases are <a href="../../reference/api/SessionContext/"><code>SessionContext</code></a>, <a href="../../reference/api/SessionState/"><code>SessionState</code></a>, <a href="../../reference/api/AppState/"><code>AppState</code></a>. A class that uses <a href="../../reference/api/signal_field/"><code>signal_field()</code></a> without one of those fails at class-definition time with a clear error.</p>
 </li>
 <li>
-<p><strong>Shadowing <code>signal_field</code>s in subclasses is forbidden.</strong> A subclass that redeclares a parent's signal field raises <code>TypeError</code> at class-definition. If a subclass needs different per-class behavior, model it as two different fields.</p>
+<p><strong>Shadowing <a href="../../reference/api/signal_field/"><code>signal_field</code></a>s in subclasses is forbidden.</strong> A subclass that redeclares a parent's signal field raises <code>TypeError</code> at class-definition. If a subclass needs different per-class behavior, model it as two different fields.</p>
 </li>
 <li>
-<p><strong>Don't write <code>signal_field</code>s in <code>__init__</code>.</strong> Container weakref wiring (the <code>self.session</code> / <code>self._dispatcher</code> references that <code>_signal_emit</code> derefs) is stamped between <code>cls()</code> and <code>on_enable()</code>. Writes during <code>__init__</code> predate the wiring and raise. Write in <code>on_enable()</code> or later.</p>
+<p><strong>Don't write <a href="../../reference/api/signal_field/"><code>signal_field</code></a>s in <code>__init__</code>.</strong> Container weakref wiring (the <code>self.session</code> / <code>self._dispatcher</code> references that <code>_signal_emit</code> derefs) is stamped between <code>cls()</code> and <code>on_enable()</code>. Writes during <code>__init__</code> predate the wiring and raise. Write in <code>on_enable()</code> or later.</p>
 </li>
 <li>
 <p><strong>Hand-authored signals must be frozen dataclasses with <code>kw_only=True</code>.</strong> This matches the framework's signal vocabulary; non-frozen or positional dataclasses won't interoperate cleanly with re-entrant write detection or the synthesis path.</p>

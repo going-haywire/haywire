@@ -5838,7 +5838,7 @@
 
 <h1 id="ports-authoring-guide">Ports — Authoring Guide<a class="headerlink" href="#ports-authoring-guide" title="Permanent link">&para;</a></h1>
 <h2 id="1-what-it-solves">1. What it solves<a class="headerlink" href="#1-what-it-solves" title="Permanent link">&para;</a></h2>
-<p>A <strong>port</strong> is a typed, directional connection point on a node. As a node author, you create ports inside <code>init()</code> by calling type factory methods — <code>FLOAT.as_inlet('value')</code>, <code>MeshData.as_outlet('mesh')</code>, <code>EXEC.as_inlet('trigger')</code> — and pass each spec to <code>self.add(...)</code>. The framework constructs the right <code>DataPort</code> and attaches it to the node.</p>
+<p>A <strong>port</strong> is a typed, directional connection point on a node. As a node author, you create ports inside <code>init()</code> by calling type factory methods — <code>FLOAT.as_inlet('value')</code>, <code>MeshData.as_outlet('mesh')</code>, <code>EXEC.as_inlet('trigger')</code> — and pass each spec to <code>self.add(...)</code>. The framework constructs the right <a href="../../reference/api/DataPort/"><code>DataPort</code></a> and attaches it to the node.</p>
 <p>Ports are how nodes declare what they consume and produce. Once declared, they show up as pins on the canvas, accept connections, deliver values to your <code>worker()</code> function, and propagate outputs to downstream nodes. The same surface covers four distinct roles:</p>
 <ul>
 <li><strong>Inlets</strong> receive data or control into the node.</li>
@@ -5857,7 +5857,7 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>                          → spec dict
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>                                            self.add(spec) attaches it
 </span></code></pre></div>
-<p><code>as_inlet</code> / <code>as_outlet</code> / <code>as_config</code> return <strong>port specs</strong> (dicts). <code>self.add(spec)</code> consumes the spec, builds the <code>DataPort</code>, attaches its matching <code>DataField</code>, and registers it under <code>self.ports[id]</code>. From the worker, you access values via <code>self.value(id)</code> and <code>self.out(id, value)</code>.</p>
+<p><code>as_inlet</code> / <code>as_outlet</code> / <code>as_config</code> return <strong>port specs</strong> (dicts). <code>self.add(spec)</code> consumes the spec, builds the <a href="../../reference/api/DataPort/"><code>DataPort</code></a>, attaches its matching <a href="../../reference/api/DataField/"><code>DataField</code></a>, and registers it under <code>self.ports[id]</code>. From the worker, you access values via <code>self.value(id)</code> and <code>self.out(id, value)</code>.</p>
 <p><strong>Boundaries.</strong> What types exist and how to define them lives in <a href="../../components/datatypes/datatype-canon/">components/datatypes</a>. What widgets are bound to ports lives in <a href="../../components/widgets/widget-canon/">components/widgets</a>. The node lifecycle that calls your worker lives in <a href="../../components/nodes/node-canon/">components/nodes</a>. The runtime mechanics of edge build / adapter chain construction live in <a href="../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>.</p>
 <h2 id="3-important-concepts">3. Important concepts<a class="headerlink" href="#3-important-concepts" title="Permanent link">&para;</a></h2>
 <p><strong>Four creation methods.</strong> Every type has the same four factories:</p>
@@ -5940,7 +5940,7 @@
 </tr>
 <tr>
 <td><code>show_widget</code></td>
-<td><code>ShowWidgetStrategy</code></td>
+<td><a href="../../reference/api/ShowWidgetStrategy/"><code>ShowWidgetStrategy</code></a></td>
 <td>When the port's inline widget renders, relative to link state (see below)</td>
 </tr>
 <tr>
@@ -5950,13 +5950,13 @@
 </tr>
 <tr>
 <td><code>store_strategy</code></td>
-<td><code>StoreStrategy</code></td>
+<td><a href="../../reference/api/StoreStrategy/"><code>StoreStrategy</code></a></td>
 <td>When values persist on graph save (older docs called this <code>store_data: bool</code> — out of date)</td>
 </tr>
 </tbody>
 </table>
 <p>The <code>on_change</code> callback is what you wire to a <code>hb_*</code> reconfigure method when a config port should rebuild dynamic ports. See <a href="../../components/nodes/node-canon/">components/nodes</a> §3 for the rejig pattern.</p>
-<p><strong>Widget visibility (<code>show_widget</code>).</strong> A <code>ShowWidgetStrategy</code> controlling whether a port's inline widget is rendered on the node card, relative to whether the pin is linked:</p>
+<p><strong>Widget visibility (<code>show_widget</code>).</strong> A <a href="../../reference/api/ShowWidgetStrategy/"><code>ShowWidgetStrategy</code></a> controlling whether a port's inline widget is rendered on the node card, relative to whether the pin is linked:</p>
 <table>
 <thead>
 <tr>
@@ -6018,8 +6018,8 @@
 </span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">out</span><span class="p">(</span><span class="s1">&#39;result&#39;</span><span class="p">,</span> <span class="n">value</span> <span class="o">*</span> <span class="mf">2.0</span><span class="p">)</span>
 </span></code></pre></div>
 <p><code>self.value(id)</code> returns the unwrapped value. <code>self.out(id, value)</code> writes the unwrapped value. Both work for primitives, complex types, arrays, and pooled (where the pooled inlet returns a <code>dict[source_id, value]</code>).</p>
-<p><strong>Connection-state checking.</strong> Use <code>self.ports['id'].is_linked()</code> — returns <code>True</code> when at least one edge is linked to the port. Some older docs reference <code>is_connected</code> or <code>inlets[id].is_connected</code>; those names do not exist on the current API.</p>
-<p><strong>Underlying field access.</strong> <code>port.data</code> returns the port's <code>DataField</code> — the typed storage behind the port. Compound shapes expose shape-specific helpers on it (<code>get_values_list()</code>, <code>get_source_ids()</code> for pooled; <code>get_item()</code>, <code>len()</code> for array). <code>port.stored_type</code> is a shortcut for the <code>IType</code> the field actually stores.</p>
+<p><strong>Connection-state checking.</strong> Use <code>self.ports['id'].is_linked()</code> — returns <code>True</code> when at least one edge is linked to the port.</p>
+<p><strong>Underlying field access.</strong> <code>port.data</code> returns the port's <a href="../../reference/api/DataField/"><code>DataField</code></a> — the typed storage behind the port. Compound shapes expose shape-specific helpers on it (<code>get_values_list()</code>, <code>get_source_ids()</code> for pooled; <code>get_item()</code>, <code>len()</code> for array). <code>port.stored_type</code> is a shortcut for the <a href="../../reference/api/IType/"><code>IType</code></a> the field actually stores.</p>
 <p><strong>Pooled access helpers.</strong> A pooled inlet's value is a <code>dict[node_id, value]</code>. The underlying field also exposes:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">inlet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ports</span><span class="p">[</span><span class="s1">&#39;values&#39;</span><span class="p">]</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">inlet</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get_values_list</span><span class="p">()</span>   <span class="c1"># [v1, v2, v3]</span>
@@ -6030,7 +6030,7 @@
 <p>A fold is a real port, as any inlet or outlet is: it holds the open/closed
 state, serializes with the graph, and parents its children through
 <code>parent_fold</code>. Unlike a hand-declared port, the author supplies only a
-label — the framework mints a pin-less, widget-less <code>FOLD</code> port, whose header
+label — the framework mints a pin-less, widget-less <a href="../../reference/api/types/#fold"><code>FOLD</code></a> port, whose header
 carries a disclosure triangle, the label, and a checkbox showing the same
 open/closed boolean:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">fold</span><span class="p">(</span><span class="s1">&#39;Solver&#39;</span><span class="p">):</span>
@@ -6054,7 +6054,7 @@ tooltip, which appears when the pointer crosses the disclosure triangle:</p>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">INT</span><span class="o">.</span><span class="n">as_config</span><span class="p">(</span><span class="s1">&#39;substeps&#39;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">10</span><span class="p">))</span>
 </span></code></pre></div>
 <p><strong>One direction per fold.</strong> Every port added inside one fold must share the
-same <code>PortType</code> (inlet, outlet, or config) — a skin renders each direction in
+same <a href="../../reference/api/PortType/"><code>PortType</code></a> (inlet, outlet, or config) — a skin renders each direction in
 its own lane, so a fold spanning two would need its header drawn twice.
 Mixing raises <code>ValueError</code> at declaration time, from <code>init()</code>.</p>
 <p><strong>A fold holds ports, not other folds.</strong> Folds are one level deep; declaring
@@ -6085,7 +6085,7 @@ freely: a companion may sit in any fold, and a fold made with
 <strong>Companion port</strong> in the <a href="../../reference/glossary/">glossary</a> and
 <a href="../../components/nodes/node-canon/#ports-that-come-with-a-grown-port">node canon, §7</a>.</p>
 <h3 id="ordering">Ordering<a class="headerlink" href="#ordering" title="Permanent link">&para;</a></h3>
-<p><code>DataPort.order</code> is the sort key every card and panel renders by. It defaults
+<p><a href="../../reference/api/DataPort/#order"><code>DataPort.order</code></a> is the sort key every card and panel renders by. It defaults
 to the order <code>init()</code> adds the ports in, so a node's declaration is its
 starting arrangement.</p>
 <p>The graph user may override it by dragging a port in the <strong>Properties → Ports</strong>
@@ -6103,7 +6103,7 @@ already saved.</p>
 <p>The graph user may hide a port's whole row on the node card (pin, label and
 widget) with <strong>Hide pin</strong> in the pin's right-click menu, or with the eye in the
 <strong>Properties → Ports</strong> panel, which is also where a hidden port is shown again.
-The choice is <code>DataPort.hidden</code>, saved with the port, and each hide or show is
+The choice is <a href="../../reference/api/DataPort/#hidden"><code>DataPort.hidden</code></a>, saved with the port, and each hide or show is
 one undo step that marks the graph unsaved. A hidden port with an edge keeps its
 pin in the stack near the node title, the same way a collapsed fold's linked
 ports do, so the edge keeps an endpoint. The node itself is unaffected: a hidden
@@ -6148,7 +6148,7 @@ eye greyed out, and the pin menu offers no Hide pin. A fold has no eye either.</
 <h2 id="4-live-examples-from-the-codebase">4. Live examples from the codebase<a class="headerlink" href="#4-live-examples-from-the-codebase" title="Permanent link">&para;</a></h2>
 <h3 id="port-shapes-declaration">Port shapes — declaration<a class="headerlink" href="#port-shapes-declaration" title="Permanent link">&para;</a></h3>
 <p>Source: <code>barn/haybale-testing/haybale_testing/nodes/testbed/edge_link_probe.py</code></p>
-<p><code>EdgeLinkProbeNode</code> exercises every port shape in <code>init()</code>: primitive inlets and outlets, <code>ARRAY[T]</code> outlets, <code>POOLED[T]</code> inlets, and <code>EXEC</code> for control flow. It is purpose-built as a connection testbed, so its <code>worker</code> is intentionally empty:</p>
+<p><code>EdgeLinkProbeNode</code> exercises every port shape in <code>init()</code>: primitive inlets and outlets, <code>ARRAY[T]</code> outlets, <code>POOLED[T]</code> inlets, and <a href="../../reference/api/types/#exec"><code>EXEC</code></a> for control flow. It is purpose-built as a connection testbed, so its <code>worker</code> is intentionally empty:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Edge Link Probe&quot;</span><span class="p">,</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">search_tags</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;testing&quot;</span><span class="p">,</span> <span class="s2">&quot;edge&quot;</span><span class="p">,</span> <span class="s2">&quot;link&quot;</span><span class="p">,</span> <span class="s2">&quot;inlet&quot;</span><span class="p">,</span> <span class="s2">&quot;outlet&quot;</span><span class="p">,</span> <span class="s2">&quot;connection&quot;</span><span class="p">,</span> <span class="s2">&quot;adapter&quot;</span><span class="p">],</span>
@@ -6273,7 +6273,7 @@ eye greyed out, and the pin menu offers no Hide pin. A fold has no eye either.</
 </tr>
 <tr>
 <td>Derived type inlet (hierarchy)</td>
-<td><code>TEST_TEMPERATURE</code> — subtype of <code>FLOAT</code></td>
+<td><code>TEST_TEMPERATURE</code> — subtype of <code>TEST_FLOAT</code></td>
 </tr>
 <tr>
 <td><code>POOLED[T].as_inlet(...)</code> (inlet-only)</td>
@@ -6288,11 +6288,11 @@ eye greyed out, and the pin menu offers no Hide pin. A fold has no eye either.</
 <td><code>pooled_array_string_inlet</code> — nested shapes</td>
 </tr>
 <tr>
-<td><code>EXEC</code> inlet + outlet</td>
+<td><a href="../../reference/api/types/#exec"><code>EXEC</code></a> inlet + outlet</td>
 <td><code>execute_inlet</code>, <code>execute_out</code></td>
 </tr>
 <tr>
-<td><code>CALLBACK</code> inlet + outlet</td>
+<td><a href="../../reference/api/types/#callback"><code>CALLBACK</code></a> inlet + outlet</td>
 <td><code>callback_inlet</code>, <code>callback_outlet</code></td>
 </tr>
 </tbody>
@@ -6300,100 +6300,81 @@ eye greyed out, and the pin menu offers no Hide pin. A fold has no eye either.</
 <h3 id="pooled-worker-access">Pooled worker access<a class="headerlink" href="#pooled-worker-access" title="Permanent link">&para;</a></h3>
 <p>Source: <code>barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py</code></p>
 <p><code>CallbackEmitProbeNode</code> shows how a pooled inlet is consumed in a worker: the value arrives as a <code>dict</code>, iterated to dispatch to multiple listeners. It also demonstrates <code>on_change</code> on a pooled inlet, <code>post_init()</code> for non-serializable state, and <code>fold()</code> for a collapsible config section:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="n">BOOL</span><span class="p">,</span>
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    <span class="n">CALLBACK</span><span class="p">,</span>
-</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>    <span class="n">EXEC</span><span class="p">,</span>
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>    <span class="n">FLOAT</span><span class="p">,</span>
-</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>    <span class="n">STRING</span><span class="p">,</span>
-</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>    <span class="n">BacklogSettings</span><span class="p">,</span>
-</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>    <span class="n">BaseNode</span><span class="p">,</span>
-</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>    <span class="n">ExecutionContext</span><span class="p">,</span>
-</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>    <span class="n">NodeType</span><span class="p">,</span>
-</span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>    <span class="n">TextWidget</span><span class="p">,</span>
-</span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>    <span class="n">ToggleWidget</span><span class="p">,</span>
-</span><span id="__span-11-15"><a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>    <span class="n">bag</span><span class="p">,</span>
-</span><span id="__span-11-16"><a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>    <span class="n">node</span><span class="p">,</span>
-</span><span id="__span-11-17"><a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="p">)</span>
-</span><span id="__span-11-18"><a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a>
-</span><span id="__span-11-19"><a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a>
-</span><span id="__span-11-20"><a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a><span class="nd">@node</span><span class="p">(</span>
-</span><span id="__span-11-21"><a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Emit Probe&quot;</span><span class="p">,</span>
-</span><span id="__span-11-22"><a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Test version of EmitCallback — emits a callback to trigger event nodes&quot;</span><span class="p">,</span>
-</span><span id="__span-11-23"><a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a>    <span class="n">menu</span><span class="o">=</span><span class="s2">&quot;testing/callbacks&quot;</span><span class="p">,</span>
-</span><span id="__span-11-24"><a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a>    <span class="n">search_tags</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;test&quot;</span><span class="p">,</span> <span class="s2">&quot;callback&quot;</span><span class="p">,</span> <span class="s2">&quot;emit&quot;</span><span class="p">,</span> <span class="s2">&quot;trigger&quot;</span><span class="p">,</span> <span class="s2">&quot;event&quot;</span><span class="p">],</span>
-</span><span id="__span-11-25"><a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a>    <span class="n">node_type</span><span class="o">=</span><span class="n">NodeType</span><span class="o">.</span><span class="n">CONTROL</span><span class="p">,</span>
-</span><span id="__span-11-26"><a id="__codelineno-11-26" name="__codelineno-11-26" href="#__codelineno-11-26"></a><span class="p">)</span>
-</span><span id="__span-11-27"><a id="__codelineno-11-27" name="__codelineno-11-27" href="#__codelineno-11-27"></a><span class="k">class</span><span class="w"> </span><span class="nc">CallbackEmitProbeNode</span><span class="p">(</span><span class="n">BaseNode</span><span class="p">):</span>
-</span><span id="__span-11-28"><a id="__codelineno-11-28" name="__codelineno-11-28" href="#__codelineno-11-28"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Test-only control node that emits a named callback.&quot;&quot;&quot;</span>
-</span><span id="__span-11-29"><a id="__codelineno-11-29" name="__codelineno-11-29" href="#__codelineno-11-29"></a>
-</span><span id="__span-11-30"><a id="__codelineno-11-30" name="__codelineno-11-30" href="#__codelineno-11-30"></a>    <span class="n">backlog</span> <span class="o">=</span> <span class="n">bag</span><span class="p">(</span><span class="n">BacklogSettings</span><span class="p">)</span>
-</span><span id="__span-11-31"><a id="__codelineno-11-31" name="__codelineno-11-31" href="#__codelineno-11-31"></a>
-</span><span id="__span-11-32"><a id="__codelineno-11-32" name="__codelineno-11-32" href="#__codelineno-11-32"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">init</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="__span-11-33"><a id="__codelineno-11-33" name="__codelineno-11-33" href="#__codelineno-11-33"></a>        <span class="kn">from</span><span class="w"> </span><span class="nn">haybale_core.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">POOLED</span>
-</span><span id="__span-11-34"><a id="__codelineno-11-34" name="__codelineno-11-34" href="#__codelineno-11-34"></a>
-</span><span id="__span-11-35"><a id="__codelineno-11-35" name="__codelineno-11-35" href="#__codelineno-11-35"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">EXEC</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;execute&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Execute&quot;</span><span class="p">))</span>
-</span><span id="__span-11-36"><a id="__codelineno-11-36" name="__codelineno-11-36" href="#__codelineno-11-36"></a>
-</span><span id="__span-11-37"><a id="__codelineno-11-37" name="__codelineno-11-37" href="#__codelineno-11-37"></a>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">fold</span><span class="p">(</span><span class="s2">&quot;Custom Name&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">on_change</span><span class="o">=</span><span class="s2">&quot;redraw&quot;</span><span class="p">):</span>
-</span><span id="__span-11-38"><a id="__codelineno-11-38" name="__codelineno-11-38" href="#__codelineno-11-38"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-</span><span id="__span-11-39"><a id="__codelineno-11-39" name="__codelineno-11-39" href="#__codelineno-11-39"></a>                <span class="n">STRING</span><span class="o">.</span><span class="n">as_config</span><span class="p">(</span>
-</span><span id="__span-11-40"><a id="__codelineno-11-40" name="__codelineno-11-40" href="#__codelineno-11-40"></a>                    <span class="s2">&quot;custom_callback_name&quot;</span><span class="p">,</span>
-</span><span id="__span-11-41"><a id="__codelineno-11-41" name="__codelineno-11-41" href="#__codelineno-11-41"></a>                    <span class="n">default</span><span class="o">=</span><span class="s2">&quot;my_callback&quot;</span><span class="p">,</span>
-</span><span id="__span-11-42"><a id="__codelineno-11-42" name="__codelineno-11-42" href="#__codelineno-11-42"></a>                    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Name&quot;</span><span class="p">,</span>
-</span><span id="__span-11-43"><a id="__codelineno-11-43" name="__codelineno-11-43" href="#__codelineno-11-43"></a>                    <span class="n">widget</span><span class="o">=</span><span class="n">TextWidget</span><span class="o">.</span><span class="n">config</span><span class="p">(),</span>
-</span><span id="__span-11-44"><a id="__codelineno-11-44" name="__codelineno-11-44" href="#__codelineno-11-44"></a>                <span class="p">)</span>
-</span><span id="__span-11-45"><a id="__codelineno-11-45" name="__codelineno-11-45" href="#__codelineno-11-45"></a>            <span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nd">@node</span><span class="p">(</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Emit Probe&quot;</span><span class="p">,</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Test version of EmitCallback — emits a callback to trigger event nodes&quot;</span><span class="p">,</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="n">menu</span><span class="o">=</span><span class="s2">&quot;testing/callbacks&quot;</span><span class="p">,</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    <span class="n">search_tags</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;test&quot;</span><span class="p">,</span> <span class="s2">&quot;callback&quot;</span><span class="p">,</span> <span class="s2">&quot;emit&quot;</span><span class="p">,</span> <span class="s2">&quot;trigger&quot;</span><span class="p">,</span> <span class="s2">&quot;event&quot;</span><span class="p">],</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>    <span class="n">node_type</span><span class="o">=</span><span class="n">NodeType</span><span class="o">.</span><span class="n">CONTROL</span><span class="p">,</span>
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="p">)</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="k">class</span><span class="w"> </span><span class="nc">CallbackEmitProbeNode</span><span class="p">(</span><span class="n">BaseNode</span><span class="p">):</span>
+</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Test-only control node that emits a named callback.&quot;&quot;&quot;</span>
+</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>
+</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>    <span class="n">backlog</span> <span class="o">=</span> <span class="n">bag</span><span class="p">(</span><span class="n">BacklogSettings</span><span class="p">)</span>
+</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>
+</span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">init</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>        <span class="kn">from</span><span class="w"> </span><span class="nn">haybale_core.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">POOLED</span>
+</span><span id="__span-11-15"><a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>
+</span><span id="__span-11-16"><a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">EXEC</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;execute&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Execute&quot;</span><span class="p">))</span>
+</span><span id="__span-11-17"><a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a>
+</span><span id="__span-11-18"><a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">fold</span><span class="p">(</span><span class="s2">&quot;Custom Name&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">on_change</span><span class="o">=</span><span class="s2">&quot;redraw&quot;</span><span class="p">):</span>
+</span><span id="__span-11-19"><a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+</span><span id="__span-11-20"><a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a>                <span class="n">STRING</span><span class="o">.</span><span class="n">as_config</span><span class="p">(</span>
+</span><span id="__span-11-21"><a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a>                    <span class="s2">&quot;custom_callback_name&quot;</span><span class="p">,</span>
+</span><span id="__span-11-22"><a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a>                    <span class="n">default</span><span class="o">=</span><span class="s2">&quot;my_callback&quot;</span><span class="p">,</span>
+</span><span id="__span-11-23"><a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a>                    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Name&quot;</span><span class="p">,</span>
+</span><span id="__span-11-24"><a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a>                    <span class="n">widget</span><span class="o">=</span><span class="n">TextWidget</span><span class="o">.</span><span class="n">config</span><span class="p">(),</span>
+</span><span id="__span-11-25"><a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a>                <span class="p">)</span>
+</span><span id="__span-11-26"><a id="__codelineno-11-26" name="__codelineno-11-26" href="#__codelineno-11-26"></a>            <span class="p">)</span>
+</span><span id="__span-11-27"><a id="__codelineno-11-27" name="__codelineno-11-27" href="#__codelineno-11-27"></a>
+</span><span id="__span-11-28"><a id="__codelineno-11-28" name="__codelineno-11-28" href="#__codelineno-11-28"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+</span><span id="__span-11-29"><a id="__codelineno-11-29" name="__codelineno-11-29" href="#__codelineno-11-29"></a>            <span class="n">BOOL</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span>
+</span><span id="__span-11-30"><a id="__codelineno-11-30" name="__codelineno-11-30" href="#__codelineno-11-30"></a>                <span class="s2">&quot;sequential_mode&quot;</span><span class="p">,</span>
+</span><span id="__span-11-31"><a id="__codelineno-11-31" name="__codelineno-11-31" href="#__codelineno-11-31"></a>                <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Sequential&quot;</span><span class="p">,</span>
+</span><span id="__span-11-32"><a id="__codelineno-11-32" name="__codelineno-11-32" href="#__codelineno-11-32"></a>                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Sequential Mode - if multiple callbacks, emit in sequence&quot;</span><span class="p">,</span>
+</span><span id="__span-11-33"><a id="__codelineno-11-33" name="__codelineno-11-33" href="#__codelineno-11-33"></a>                <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span id="__span-11-34"><a id="__codelineno-11-34" name="__codelineno-11-34" href="#__codelineno-11-34"></a>                <span class="n">widget</span><span class="o">=</span><span class="n">ToggleWidget</span><span class="o">.</span><span class="n">config</span><span class="p">(),</span>
+</span><span id="__span-11-35"><a id="__codelineno-11-35" name="__codelineno-11-35" href="#__codelineno-11-35"></a>            <span class="p">)</span>
+</span><span id="__span-11-36"><a id="__codelineno-11-36" name="__codelineno-11-36" href="#__codelineno-11-36"></a>        <span class="p">)</span>
+</span><span id="__span-11-37"><a id="__codelineno-11-37" name="__codelineno-11-37" href="#__codelineno-11-37"></a>
+</span><span id="__span-11-38"><a id="__codelineno-11-38" name="__codelineno-11-38" href="#__codelineno-11-38"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">FLOAT</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;payload&quot;</span><span class="p">,</span> <span class="n">use_mode</span><span class="o">=</span><span class="s2">&quot;optional&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Payload&quot;</span><span class="p">))</span>
+</span><span id="__span-11-39"><a id="__codelineno-11-39" name="__codelineno-11-39" href="#__codelineno-11-39"></a>
+</span><span id="__span-11-40"><a id="__codelineno-11-40" name="__codelineno-11-40" href="#__codelineno-11-40"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">POOLED</span><span class="p">[</span><span class="n">CALLBACK</span><span class="p">]</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;edge_callback&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Trigger&quot;</span><span class="p">,</span> <span class="n">on_change</span><span class="o">=</span><span class="s2">&quot;printout&quot;</span><span class="p">))</span>
+</span><span id="__span-11-41"><a id="__codelineno-11-41" name="__codelineno-11-41" href="#__codelineno-11-41"></a>
+</span><span id="__span-11-42"><a id="__codelineno-11-42" name="__codelineno-11-42" href="#__codelineno-11-42"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">EXEC</span><span class="o">.</span><span class="n">as_outlet</span><span class="p">(</span><span class="s2">&quot;exec&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Then&quot;</span><span class="p">))</span>
+</span><span id="__span-11-43"><a id="__codelineno-11-43" name="__codelineno-11-43" href="#__codelineno-11-43"></a>
+</span><span id="__span-11-44"><a id="__codelineno-11-44" name="__codelineno-11-44" href="#__codelineno-11-44"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">post_init</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="__span-11-45"><a id="__codelineno-11-45" name="__codelineno-11-45" href="#__codelineno-11-45"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">=</span> <span class="mi">0</span>
 </span><span id="__span-11-46"><a id="__codelineno-11-46" name="__codelineno-11-46" href="#__codelineno-11-46"></a>
-</span><span id="__span-11-47"><a id="__codelineno-11-47" name="__codelineno-11-47" href="#__codelineno-11-47"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-</span><span id="__span-11-48"><a id="__codelineno-11-48" name="__codelineno-11-48" href="#__codelineno-11-48"></a>            <span class="n">BOOL</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span>
-</span><span id="__span-11-49"><a id="__codelineno-11-49" name="__codelineno-11-49" href="#__codelineno-11-49"></a>                <span class="s2">&quot;sequential_mode&quot;</span><span class="p">,</span>
-</span><span id="__span-11-50"><a id="__codelineno-11-50" name="__codelineno-11-50" href="#__codelineno-11-50"></a>                <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Sequential&quot;</span><span class="p">,</span>
-</span><span id="__span-11-51"><a id="__codelineno-11-51" name="__codelineno-11-51" href="#__codelineno-11-51"></a>                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Sequential Mode - if multiple callbacks, emit in sequence&quot;</span><span class="p">,</span>
-</span><span id="__span-11-52"><a id="__codelineno-11-52" name="__codelineno-11-52" href="#__codelineno-11-52"></a>                <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span id="__span-11-53"><a id="__codelineno-11-53" name="__codelineno-11-53" href="#__codelineno-11-53"></a>                <span class="n">widget</span><span class="o">=</span><span class="n">ToggleWidget</span><span class="o">.</span><span class="n">config</span><span class="p">(),</span>
-</span><span id="__span-11-54"><a id="__codelineno-11-54" name="__codelineno-11-54" href="#__codelineno-11-54"></a>            <span class="p">)</span>
-</span><span id="__span-11-55"><a id="__codelineno-11-55" name="__codelineno-11-55" href="#__codelineno-11-55"></a>        <span class="p">)</span>
-</span><span id="__span-11-56"><a id="__codelineno-11-56" name="__codelineno-11-56" href="#__codelineno-11-56"></a>
-</span><span id="__span-11-57"><a id="__codelineno-11-57" name="__codelineno-11-57" href="#__codelineno-11-57"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">FLOAT</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;payload&quot;</span><span class="p">,</span> <span class="n">use_mode</span><span class="o">=</span><span class="s2">&quot;optional&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Payload&quot;</span><span class="p">))</span>
-</span><span id="__span-11-58"><a id="__codelineno-11-58" name="__codelineno-11-58" href="#__codelineno-11-58"></a>
-</span><span id="__span-11-59"><a id="__codelineno-11-59" name="__codelineno-11-59" href="#__codelineno-11-59"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">POOLED</span><span class="p">[</span><span class="n">CALLBACK</span><span class="p">]</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;edge_callback&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Trigger&quot;</span><span class="p">,</span> <span class="n">on_change</span><span class="o">=</span><span class="s2">&quot;printout&quot;</span><span class="p">))</span>
-</span><span id="__span-11-60"><a id="__codelineno-11-60" name="__codelineno-11-60" href="#__codelineno-11-60"></a>
-</span><span id="__span-11-61"><a id="__codelineno-11-61" name="__codelineno-11-61" href="#__codelineno-11-61"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">EXEC</span><span class="o">.</span><span class="n">as_outlet</span><span class="p">(</span><span class="s2">&quot;exec&quot;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Then&quot;</span><span class="p">))</span>
-</span><span id="__span-11-62"><a id="__codelineno-11-62" name="__codelineno-11-62" href="#__codelineno-11-62"></a>
-</span><span id="__span-11-63"><a id="__codelineno-11-63" name="__codelineno-11-63" href="#__codelineno-11-63"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">post_init</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="__span-11-64"><a id="__codelineno-11-64" name="__codelineno-11-64" href="#__codelineno-11-64"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="__span-11-65"><a id="__codelineno-11-65" name="__codelineno-11-65" href="#__codelineno-11-65"></a>
-</span><span id="__span-11-66"><a id="__codelineno-11-66" name="__codelineno-11-66" href="#__codelineno-11-66"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">redraw</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-11-67"><a id="__codelineno-11-67" name="__codelineno-11-67" href="#__codelineno-11-67"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">wrapper</span><span class="o">.</span><span class="n">redraw</span><span class="p">()</span>
-</span><span id="__span-11-68"><a id="__codelineno-11-68" name="__codelineno-11-68" href="#__codelineno-11-68"></a>
-</span><span id="__span-11-69"><a id="__codelineno-11-69" name="__codelineno-11-69" href="#__codelineno-11-69"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">printout</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">new_value</span><span class="p">):</span>
-</span><span id="__span-11-70"><a id="__codelineno-11-70" name="__codelineno-11-70" href="#__codelineno-11-70"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="__span-11-71"><a id="__codelineno-11-71" name="__codelineno-11-71" href="#__codelineno-11-71"></a>
-</span><span id="__span-11-72"><a id="__codelineno-11-72" name="__codelineno-11-72" href="#__codelineno-11-72"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">worker</span><span class="p">(</span>
-</span><span id="__span-11-73"><a id="__codelineno-11-73" name="__codelineno-11-73" href="#__codelineno-11-73"></a>        <span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-11-74"><a id="__codelineno-11-74" name="__codelineno-11-74" href="#__codelineno-11-74"></a>        <span class="n">context</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span>
-</span><span id="__span-11-75"><a id="__codelineno-11-75" name="__codelineno-11-75" href="#__codelineno-11-75"></a>        <span class="n">custom_name</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span id="__span-11-76"><a id="__codelineno-11-76" name="__codelineno-11-76" href="#__codelineno-11-76"></a>        <span class="n">sequential_mode</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span id="__span-11-77"><a id="__codelineno-11-77" name="__codelineno-11-77" href="#__codelineno-11-77"></a>        <span class="n">edge_callbacks</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
-</span><span id="__span-11-78"><a id="__codelineno-11-78" name="__codelineno-11-78" href="#__codelineno-11-78"></a>        <span class="n">custom_callback_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="__span-11-79"><a id="__codelineno-11-79" name="__codelineno-11-79" href="#__codelineno-11-79"></a>        <span class="n">payload</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-</span><span id="__span-11-80"><a id="__codelineno-11-80" name="__codelineno-11-80" href="#__codelineno-11-80"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-11-81"><a id="__codelineno-11-81" name="__codelineno-11-81" href="#__codelineno-11-81"></a>        <span class="n">payload_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">payload</span><span class="p">}</span>
-</span><span id="__span-11-82"><a id="__codelineno-11-82" name="__codelineno-11-82" href="#__codelineno-11-82"></a>        <span class="k">if</span> <span class="n">custom_name</span><span class="p">:</span>
-</span><span id="__span-11-83"><a id="__codelineno-11-83" name="__codelineno-11-83" href="#__codelineno-11-83"></a>            <span class="n">context</span><span class="o">.</span><span class="n">emit_callback</span><span class="p">(</span><span class="n">event_name</span><span class="o">=</span><span class="n">custom_callback_name</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="n">payload_dict</span><span class="p">)</span>
-</span><span id="__span-11-84"><a id="__codelineno-11-84" name="__codelineno-11-84" href="#__codelineno-11-84"></a>        <span class="k">else</span><span class="p">:</span>
-</span><span id="__span-11-85"><a id="__codelineno-11-85" name="__codelineno-11-85" href="#__codelineno-11-85"></a>            <span class="k">if</span> <span class="n">sequential_mode</span><span class="p">:</span>
-</span><span id="__span-11-86"><a id="__codelineno-11-86" name="__codelineno-11-86" href="#__codelineno-11-86"></a>                <span class="n">edge_callback</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">edge_callbacks</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span><span class="p">]</span>
-</span><span id="__span-11-87"><a id="__codelineno-11-87" name="__codelineno-11-87" href="#__codelineno-11-87"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">edge_callbacks</span><span class="p">)</span>
-</span><span id="__span-11-88"><a id="__codelineno-11-88" name="__codelineno-11-88" href="#__codelineno-11-88"></a>                <span class="n">context</span><span class="o">.</span><span class="n">emit_callback</span><span class="p">(</span><span class="n">event_name</span><span class="o">=</span><span class="n">edge_callback</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="n">payload_dict</span><span class="p">)</span>
-</span><span id="__span-11-89"><a id="__codelineno-11-89" name="__codelineno-11-89" href="#__codelineno-11-89"></a>            <span class="k">else</span><span class="p">:</span>
-</span><span id="__span-11-90"><a id="__codelineno-11-90" name="__codelineno-11-90" href="#__codelineno-11-90"></a>                <span class="n">context</span><span class="o">.</span><span class="n">emit_callback</span><span class="p">(</span>
-</span><span id="__span-11-91"><a id="__codelineno-11-91" name="__codelineno-11-91" href="#__codelineno-11-91"></a>                    <span class="n">event_name</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">edge_callbacks</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">payload</span><span class="o">=</span><span class="n">payload_dict</span><span class="p">,</span> <span class="n">backlog</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">backlog</span>
-</span><span id="__span-11-92"><a id="__codelineno-11-92" name="__codelineno-11-92" href="#__codelineno-11-92"></a>                <span class="p">)</span>
-</span><span id="__span-11-93"><a id="__codelineno-11-93" name="__codelineno-11-93" href="#__codelineno-11-93"></a>
-</span><span id="__span-11-94"><a id="__codelineno-11-94" name="__codelineno-11-94" href="#__codelineno-11-94"></a>        <span class="k">return</span> <span class="s2">&quot;exec&quot;</span>
+</span><span id="__span-11-47"><a id="__codelineno-11-47" name="__codelineno-11-47" href="#__codelineno-11-47"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">redraw</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-11-48"><a id="__codelineno-11-48" name="__codelineno-11-48" href="#__codelineno-11-48"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">wrapper</span><span class="o">.</span><span class="n">redraw</span><span class="p">()</span>
+</span><span id="__span-11-49"><a id="__codelineno-11-49" name="__codelineno-11-49" href="#__codelineno-11-49"></a>
+</span><span id="__span-11-50"><a id="__codelineno-11-50" name="__codelineno-11-50" href="#__codelineno-11-50"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">printout</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">new_value</span><span class="p">):</span>
+</span><span id="__span-11-51"><a id="__codelineno-11-51" name="__codelineno-11-51" href="#__codelineno-11-51"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="__span-11-52"><a id="__codelineno-11-52" name="__codelineno-11-52" href="#__codelineno-11-52"></a>
+</span><span id="__span-11-53"><a id="__codelineno-11-53" name="__codelineno-11-53" href="#__codelineno-11-53"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">worker</span><span class="p">(</span>
+</span><span id="__span-11-54"><a id="__codelineno-11-54" name="__codelineno-11-54" href="#__codelineno-11-54"></a>        <span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-11-55"><a id="__codelineno-11-55" name="__codelineno-11-55" href="#__codelineno-11-55"></a>        <span class="n">context</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span>
+</span><span id="__span-11-56"><a id="__codelineno-11-56" name="__codelineno-11-56" href="#__codelineno-11-56"></a>        <span class="n">custom_name</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span id="__span-11-57"><a id="__codelineno-11-57" name="__codelineno-11-57" href="#__codelineno-11-57"></a>        <span class="n">sequential_mode</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span id="__span-11-58"><a id="__codelineno-11-58" name="__codelineno-11-58" href="#__codelineno-11-58"></a>        <span class="n">edge_callbacks</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+</span><span id="__span-11-59"><a id="__codelineno-11-59" name="__codelineno-11-59" href="#__codelineno-11-59"></a>        <span class="n">custom_callback_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="__span-11-60"><a id="__codelineno-11-60" name="__codelineno-11-60" href="#__codelineno-11-60"></a>        <span class="n">payload</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span id="__span-11-61"><a id="__codelineno-11-61" name="__codelineno-11-61" href="#__codelineno-11-61"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-11-62"><a id="__codelineno-11-62" name="__codelineno-11-62" href="#__codelineno-11-62"></a>        <span class="n">payload_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="n">payload</span><span class="p">}</span>
+</span><span id="__span-11-63"><a id="__codelineno-11-63" name="__codelineno-11-63" href="#__codelineno-11-63"></a>        <span class="k">if</span> <span class="n">custom_name</span><span class="p">:</span>
+</span><span id="__span-11-64"><a id="__codelineno-11-64" name="__codelineno-11-64" href="#__codelineno-11-64"></a>            <span class="n">context</span><span class="o">.</span><span class="n">emit_callback</span><span class="p">(</span><span class="n">event_name</span><span class="o">=</span><span class="n">custom_callback_name</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="n">payload_dict</span><span class="p">)</span>
+</span><span id="__span-11-65"><a id="__codelineno-11-65" name="__codelineno-11-65" href="#__codelineno-11-65"></a>        <span class="k">else</span><span class="p">:</span>
+</span><span id="__span-11-66"><a id="__codelineno-11-66" name="__codelineno-11-66" href="#__codelineno-11-66"></a>            <span class="k">if</span> <span class="n">sequential_mode</span><span class="p">:</span>
+</span><span id="__span-11-67"><a id="__codelineno-11-67" name="__codelineno-11-67" href="#__codelineno-11-67"></a>                <span class="n">edge_callback</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">edge_callbacks</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span><span class="p">]</span>
+</span><span id="__span-11-68"><a id="__codelineno-11-68" name="__codelineno-11-68" href="#__codelineno-11-68"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">callback_index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">edge_callbacks</span><span class="p">)</span>
+</span><span id="__span-11-69"><a id="__codelineno-11-69" name="__codelineno-11-69" href="#__codelineno-11-69"></a>                <span class="n">context</span><span class="o">.</span><span class="n">emit_callback</span><span class="p">(</span><span class="n">event_name</span><span class="o">=</span><span class="n">edge_callback</span><span class="p">,</span> <span class="n">payload</span><span class="o">=</span><span class="n">payload_dict</span><span class="p">)</span>
+</span><span id="__span-11-70"><a id="__codelineno-11-70" name="__codelineno-11-70" href="#__codelineno-11-70"></a>            <span class="k">else</span><span class="p">:</span>
+</span><span id="__span-11-71"><a id="__codelineno-11-71" name="__codelineno-11-71" href="#__codelineno-11-71"></a>                <span class="n">context</span><span class="o">.</span><span class="n">emit_callback</span><span class="p">(</span>
+</span><span id="__span-11-72"><a id="__codelineno-11-72" name="__codelineno-11-72" href="#__codelineno-11-72"></a>                    <span class="n">event_name</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">edge_callbacks</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">payload</span><span class="o">=</span><span class="n">payload_dict</span><span class="p">,</span> <span class="n">backlog</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">backlog</span>
+</span><span id="__span-11-73"><a id="__codelineno-11-73" name="__codelineno-11-73" href="#__codelineno-11-73"></a>                <span class="p">)</span>
+</span><span id="__span-11-74"><a id="__codelineno-11-74" name="__codelineno-11-74" href="#__codelineno-11-74"></a>
+</span><span id="__span-11-75"><a id="__codelineno-11-75" name="__codelineno-11-75" href="#__codelineno-11-75"></a>        <span class="k">return</span> <span class="s2">&quot;exec&quot;</span>
 </span></code></pre></div>
 <p>from: <code>CallbackEmitProbeNode</code> — registry_key: <code>haybale-testing:node:CallbackEmitProbeNode</code></p>
 <p>What this example covers for worker access:</p>
@@ -6439,7 +6420,7 @@ eye greyed out, and the pin menu offers no Hide pin. A fold has no eye either.</
 </tr>
 <tr>
 <td><code>context.emit_callback(event_name=[...], payload=..., backlog=self.backlog)</code></td>
-<td>one emit to every listener, so pooled ones share it; the <code>BacklogSettings</code> bag holds what waits (<a href="../../architecture/execution/callbacks/callbacks-arch/#25-delivery-every-or-pooled">callbacks §2.5</a>)</td>
+<td>one emit to every listener, so pooled ones share it; the <a href="../../reference/api/BacklogSettings/"><code>BacklogSettings</code></a> bag holds what waits (<a href="../../architecture/execution/callbacks/callbacks-arch/#25-delivery-every-or-pooled">callbacks §2.5</a>)</td>
 </tr>
 </tbody>
 </table>

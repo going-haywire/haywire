@@ -5682,18 +5682,18 @@
 
 <h1 id="state-canonical-example">State — Canonical Example<a class="headerlink" href="#state-canonical-example" title="Permanent link">&para;</a></h1>
 <h2 id="1-what-it-solves">1. What it solves<a class="headerlink" href="#1-what-it-solves" title="Permanent link">&para;</a></h2>
-<p>A <strong>state</strong> class is library-owned runtime data — the live, volatile slot in haywire's architecture. As a library author, you declare a Python class that holds connections, caches, device handles, ML models, or any other runtime structure that doesn't fit settings (which are persisted), graph variables (which are per-graph), or session UI fields (which are per-session UI selection state). The framework instantiates it once per scope, owns its lifecycle, and exposes the instance through a uniform class-keyed access pattern on both <code>SessionContext</code> (UI side) and <code>ExecutionContext</code> (node-execution side).</p>
+<p>A <strong>state</strong> class is library-owned runtime data — the live, volatile slot in haywire's architecture. As a library author, you declare a Python class that holds connections, caches, device handles, ML models, or any other runtime structure that doesn't fit settings (which are persisted), graph variables (which are per-graph), or session UI fields (which are per-session UI selection state). The framework instantiates it once per scope, owns its lifecycle, and exposes the instance through a uniform class-keyed access pattern on both <a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a> (UI side) and <a href="../../../reference/api/ExecutionContext/"><code>ExecutionContext</code></a> (node-execution side).</p>
 <p>There are two scopes, picked by <strong>base class</strong> (not by config string or decorator parameter):</p>
 <ul>
-<li><strong><code>AppState</code></strong> — one instance, shared across the entire app (every browser session, every VM execution).</li>
-<li><strong><code>SessionState</code></strong> — one instance per active UI session.</li>
+<li><strong><a href="../../../reference/api/AppState/"><code>AppState</code></a></strong> — one instance, shared across the entire app (every browser session, every VM execution).</li>
+<li><strong><a href="../../../reference/api/SessionState/"><code>SessionState</code></a></strong> — one instance per active UI session.</li>
 </ul>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>class LibraryState:               ← abstract marker — never directly subclassed by users
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    ...
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>class AppState(LibraryState):     ← one instance, app-global
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>class SessionState(LibraryState): ← one instance per session
 </span></code></pre></div>
-<p><strong>Mental rule: scope = base class.</strong> Inheritance picks multiplicity. No <code>scope=</code>, no namespace string. Pick <code>AppState</code> if every session and every flow should see the same instance; pick <code>SessionState</code> if each browser tab should get its own.</p>
+<p><strong>Mental rule: scope = base class.</strong> Inheritance picks multiplicity. No <code>scope=</code>, no namespace string. Pick <a href="../../../reference/api/AppState/"><code>AppState</code></a> if every session and every flow should see the same instance; pick <a href="../../../reference/api/SessionState/"><code>SessionState</code></a> if each browser tab should get its own.</p>
 <h2 id="2-how-it-fits">2. How it fits<a class="headerlink" href="#2-how-it-fits" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Author declares                Library registers              Container instantiates
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>─────────────────              ─────────────────              ──────────────────────
@@ -5721,7 +5721,7 @@
 <tbody>
 <tr>
 <td>Persistent app/library config</td>
-<td><code>LibrarySettings</code>, <code>FrameworkSettings</code> (<a href="../../settings/setting-canon/">components/settings</a>)</td>
+<td><a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a>, <code>FrameworkSettings</code> (<a href="../../settings/setting-canon/">components/settings</a>)</td>
 </tr>
 <tr>
 <td>Per-graph state</td>
@@ -5729,29 +5729,29 @@
 </tr>
 <tr>
 <td>Per-flow execution state</td>
-<td><code>ExecutionContext.local_ctx</code></td>
+<td><a href="../../../reference/api/ExecutionContext/#local_ctx"><code>ExecutionContext.local_ctx</code></a></td>
 </tr>
 <tr>
 <td>External system inputs to a flow</td>
-<td><code>ExecutionContext.global_ctx</code></td>
+<td><a href="../../../reference/api/ExecutionContext/#global_ctx"><code>ExecutionContext.global_ctx</code></a></td>
 </tr>
 <tr>
 <td>Per-session UI selection state</td>
-<td><code>SessionContext</code> signal fields</td>
+<td><a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a> signal fields</td>
 </tr>
 <tr>
 <td><strong>App-global library runtime state</strong></td>
-<td><strong><code>AppState</code></strong></td>
+<td><strong><a href="../../../reference/api/AppState/"><code>AppState</code></a></strong></td>
 </tr>
 <tr>
 <td><strong>Per-session library runtime state</strong></td>
-<td><strong><code>SessionState</code></strong></td>
+<td><strong><a href="../../../reference/api/SessionState/"><code>SessionState</code></a></strong></td>
 </tr>
 </tbody>
 </table>
-<p><strong>Boundaries.</strong> Framework mechanics — registry events, container subscription, hot-reload coordination, lifecycle ordering — live in <a href="../../../architecture/session-and-state/session-and-state-arch/">architecture/session-and-state</a>. The <code>LibrarySettings</code> system that AppState compositions sometimes wrap lives in <a href="../../settings/setting-canon/">components/settings</a>. The <code>Library</code> class that registers state folders lives in <a href="../../../haybale/haybale-canon/">haybale-canon</a>.</p>
+<p><strong>Boundaries.</strong> Framework mechanics — registry events, container subscription, hot-reload coordination, lifecycle ordering — live in <a href="../../../architecture/session-and-state/session-and-state-arch/">architecture/session-and-state</a>. The <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> system that AppState compositions sometimes wrap lives in <a href="../../settings/setting-canon/">components/settings</a>. The <code>Library</code> class that registers state folders lives in <a href="../../../haybale/haybale-canon/">haybale-canon</a>.</p>
 <h2 id="3-important-concepts">3. Important concepts<a class="headerlink" href="#3-important-concepts" title="Permanent link">&para;</a></h2>
-<p><strong>The <code>@state</code> decorator.</strong> Optional but recommended — sets <code>class_identity</code> and label metadata. Undecorated <code>AppState</code>/<code>SessionState</code> subclasses still work (the registry derives <code>class_identity</code> at registration time as a fallback), but use <code>@state</code> when you want explicit <code>label=</code>, <code>description=</code>, or <code>registry_id=</code>.</p>
+<p><strong>The <a href="../../../reference/api/state/"><code>@state</code></a> decorator.</strong> Optional but recommended — sets <code>class_identity</code> and label metadata. Undecorated <a href="../../../reference/api/AppState/"><code>AppState</code></a>/<a href="../../../reference/api/SessionState/"><code>SessionState</code></a> subclasses still work (the registry derives <code>class_identity</code> at registration time as a fallback), but use <a href="../../../reference/api/state/"><code>@state</code></a> when you want explicit <code>label=</code>, <code>description=</code>, or <code>registry_id=</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppState</span><span class="p">,</span> <span class="n">SessionState</span><span class="p">,</span> <span class="n">signal_field</span><span class="p">,</span> <span class="n">state</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nd">@state</span><span class="p">(</span><span class="n">label</span><span class="o">=</span><span class="s1">&#39;MIDI Pool&#39;</span><span class="p">)</span>
@@ -5771,7 +5771,7 @@
 <tr>
 <td><code>on_enable(self)</code></td>
 <td>After construction, after <code>self.session_id</code> is stamped (SessionState)</td>
-<td>Acquire resources — open sockets, scan hardware, instantiate a <code>LibrarySettings()</code></td>
+<td>Acquire resources — open sockets, scan hardware, instantiate a <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings()</code></a></td>
 </tr>
 <tr>
 <td><code>on_disable(self)</code></td>
@@ -5782,7 +5782,7 @@
 </table>
 <p>Both are optional and duck-typed. If absent, the framework skips them silently.</p>
 <p><strong>Do not call NiceGUI from <code>on_enable</code>.</strong> No <code>ui.notify()</code>, no element creation, no <code>ui.timer()</code>. The hook runs in a worker thread - detached from the nicegui's base thread.</p>
-<p><strong>Reactivity is opt-in via <code>signal_field()</code>.</strong> Plain attributes are not reactive — <code>devices: dict = {}</code> is a normal Python dict. <code>devices: list = signal_field([])</code> is a signal-emitting cell that re-renders subscribed UI panels when it's assigned a new value.</p>
+<p><strong>Reactivity is opt-in via <a href="../../../reference/api/signal_field/"><code>signal_field()</code></a>.</strong> Plain attributes are not reactive — <code>devices: dict = {}</code> is a normal Python dict. <code>devices: list = signal_field([])</code> is a signal-emitting cell that re-renders subscribed UI panels when it's assigned a new value.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">MidiPool</span><span class="p">(</span><span class="n">AppState</span><span class="p">):</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">devices</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">([])</span>        <span class="c1"># signal-emitting — UI re-renders on assignment</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">connections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Connection</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># plain — not reactive</span>
@@ -5799,7 +5799,7 @@
 </span></code></pre></div>
 <p><code>__getitem__</code> raises <code>KeyError</code> if the class isn't registered; <code>.get(Cls)</code> returns <code>None</code>. Use <code>__getitem__</code> when the dependency is part of your contract; use <code>.get</code> when absence is a valid runtime state.</p>
 <p>There is <strong>no string-keyed access</strong> (<code>ctx.app_data.midi</code>) and <strong>no namespace= kwarg</strong>. The class is the unambiguous identifier; type-checkers infer the correct return type from the class argument.</p>
-<p><strong><code>SessionContext</code> has both, <code>ExecutionContext</code> has only <code>app_data</code>.</strong> This is honest about the architecture: node graphs run app-globally — the VM has no notion of which UI session triggered execution. So:</p>
+<p><strong><a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a> has both, <a href="../../../reference/api/ExecutionContext/"><code>ExecutionContext</code></a> has only <code>app_data</code>.</strong> This is honest about the architecture: node graphs run app-globally — the VM has no notion of which UI session triggered execution. So:</p>
 <table>
 <thead>
 <tr>
@@ -5810,12 +5810,12 @@
 </thead>
 <tbody>
 <tr>
-<td><code>SessionContext</code> (UI)</td>
+<td><a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a> (UI)</td>
 <td>yes — <code>AppDataNamespace</code></td>
 <td>yes — <code>SessionDataNamespace</code></td>
 </tr>
 <tr>
-<td><code>ExecutionContext</code> (workers)</td>
+<td><a href="../../../reference/api/ExecutionContext/"><code>ExecutionContext</code></a> (workers)</td>
 <td>yes — <code>AppDataNamespace</code></td>
 <td>does not exist</td>
 </tr>
@@ -5840,8 +5840,8 @@
 </span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">):</span>
 </span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">pool</span> <span class="o">=</span> <span class="n">ctx</span><span class="o">.</span><span class="n">app_data</span><span class="p">[</span><span class="n">MidiPool</span><span class="p">]</span>   <span class="c1"># don&#39;t</span>
 </span></code></pre></div>
-<p><strong>Folder convention and registration order.</strong> State classes go in the library's <code>states/</code> folder; register that folder with <code>StateRegistry</code> in <code>register_components()</code>. The folder scan picks up both <code>AppState</code> and <code>SessionState</code> subclasses in one pass.</p>
-<p><strong>Recommended scan order in <code>register_components()</code>:</strong> <code>settings → state → nodes / panels / editors / themes</code>. This mirrors the framework's hot-reload propagation chain (<code>SettingsRegistry → StateRegistry → NodeRegistry</code>, <code>PanelRegistry</code>, <code>EditorRegistry</code>). Following the same order at first-load keeps initial-load aligned with hot-reload, so an <code>AppState</code> whose <code>on_enable</code> reads a <code>LibrarySettings()</code> value finds the schema already wired.</p>
+<p><strong>Folder convention and registration order.</strong> State classes go in the library's <code>states/</code> folder; register that folder with <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a> in <code>register_components()</code>. The folder scan picks up both <a href="../../../reference/api/AppState/"><code>AppState</code></a> and <a href="../../../reference/api/SessionState/"><code>SessionState</code></a> subclasses in one pass.</p>
+<p><strong>Recommended scan order in <code>register_components()</code>:</strong> <code>settings → state → nodes / panels / editors / themes</code>. This mirrors the framework's hot-reload propagation chain (<code>SettingsRegistry → StateRegistry → NodeRegistry</code>, <a href="../../../reference/api/PanelRegistry/"><code>PanelRegistry</code></a>, <a href="../../../reference/api/EditorRegistry/"><code>EditorRegistry</code></a>). Following the same order at first-load keeps initial-load aligned with hot-reload, so an <a href="../../../reference/api/AppState/"><code>AppState</code></a> whose <code>on_enable</code> reads a <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings()</code></a> value finds the schema already wired.</p>
 <p><strong><code>session_id</code> on SessionState.</strong> Stamped by the container <em>between</em> <code>cls()</code> and <code>on_enable</code>. Read it in <code>on_enable</code> or later — <code>__init__</code> runs before stamping:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">TimelineCursor</span><span class="p">(</span><span class="n">SessionState</span><span class="p">):</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="n">position</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">signal_field</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
@@ -5850,9 +5850,9 @@
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>        <span class="c1"># self.session_id is now available (str) — set by the container</span>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>        <span class="n">load_cursor_for</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">session_id</span><span class="p">)</span>
 </span></code></pre></div>
-<p><strong>Composing <code>LibrarySettings</code> inside <code>AppState</code>.</strong> Recommended pattern for state with persisted, user-tweakable knobs (poll rate, port, cache size). Both <code>__init__</code> and <code>on_enable</code> are safe instantiation sites — the container will not call either before the owning library's <code>enable()</code> has finished registering its <code>LibrarySettings</code> classes (see <a href="../../settings/setting-canon/#where-you-can-construct-it">settings: startup timing</a>). The <code>on_enable</code> placement is preferred as a matter of code discipline: it groups every resolved dependency (<code>SessionManager</code>, workspace root, settings) at one lifecycle point, makes the field types non-<code>Optional</code>-by-convention symmetric across all deps, and keeps <code>__init__</code> cheap.</p>
-<p>Class body instantiation is unsafe — at module import time the <code>SettingsRegistry</code> may not exist yet.</p>
-<p><strong><code>SessionState</code> is prohibited from composing <code>LibrarySettings</code>.</strong> Per-session state shouldn't read persisted singleton settings — if both apply to the same concern, hold the settings on a sibling <code>AppState</code> and reference it through <code>ctx.app_data[...]</code>.</p>
+<p><strong>Composing <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> inside <a href="../../../reference/api/AppState/"><code>AppState</code></a>.</strong> Recommended pattern for state with persisted, user-tweakable knobs (poll rate, port, cache size). Both <code>__init__</code> and <code>on_enable</code> are safe instantiation sites — the container will not call either before the owning library's <code>enable()</code> has finished registering its <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> classes (see <a href="../../settings/setting-canon/#where-you-can-construct-it">settings: startup timing</a>). The <code>on_enable</code> placement is preferred as a matter of code discipline: it groups every resolved dependency (<code>SessionManager</code>, workspace root, settings) at one lifecycle point, makes the field types non-<code>Optional</code>-by-convention symmetric across all deps, and keeps <code>__init__</code> cheap.</p>
+<p>Class body instantiation is unsafe — at module import time the <a href="../../../reference/api/SettingsRegistry/"><code>SettingsRegistry</code></a> may not exist yet.</p>
+<p><strong><a href="../../../reference/api/SessionState/"><code>SessionState</code></a> is prohibited from composing <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a>.</strong> Per-session state shouldn't read persisted singleton settings — if both apply to the same concern, hold the settings on a sibling <a href="../../../reference/api/AppState/"><code>AppState</code></a> and reference it through <code>ctx.app_data[...]</code>.</p>
 <p><strong>Hot-reload semantics.</strong> Implemented as <code>disable + enable</code>:</p>
 <ol>
 <li><code>on_disable</code> runs on the <em>old</em> instance against the <em>old</em> class.</li>
@@ -5870,7 +5870,7 @@
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">)</span>
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">signal_field</span>
 </span></code></pre></div>
-<p><strong>Per-library persistent storage.</strong> If your <code>AppState</code> needs to read or write files that should survive across sessions (a cache, a database, saved state), use <code>library_storage_dir(__name__)</code> from <code>haywire.core.storage</code>. It returns (and lazily creates) <code>~/.haywire/db/&lt;your_top_package&gt;/</code> — a directory that belongs to your library and is never touched by the framework on uninstall. The folder is named after the top-level <strong>module</strong> (<code>haybale_marketplace</code>), never the distribution (<code>haybale-marketplace</code>).</p>
+<p><strong>Per-library persistent storage.</strong> If your <a href="../../../reference/api/AppState/"><code>AppState</code></a> needs to read or write files that should survive across sessions (a cache, a database, saved state), use <a href="../../../reference/api/library_storage_dir/"><code>library_storage_dir(__name__)</code></a> from <code>haywire.core.storage</code>. It returns (and lazily creates) <code>~/.haywire/db/&lt;your_top_package&gt;/</code> — a directory that belongs to your library and is never touched by the framework on uninstall. The folder is named after the top-level <strong>module</strong> (<code>haybale_marketplace</code>), never the distribution (<code>haybale-marketplace</code>).</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">library_storage_dir</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyState</span><span class="p">(</span><span class="n">AppState</span><span class="p">):</span>
@@ -5879,7 +5879,7 @@
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_cache_file</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_db_dir</span> <span class="o">/</span> <span class="s2">&quot;cache.json&quot;</span>
 </span></code></pre></div>
 <p>Pass <code>__name__</code> — the same idiom as <code>logging.getLogger(__name__)</code>. The top-level package is derived automatically (<code>haybale_mylib.states</code> → <code>haybale_mylib</code>). The directory is created on first call and the call is idempotent. Do <strong>not</strong> call it in <code>__init__</code> — <code>on_enable</code> is the right lifecycle point, consistent with all other resolved dependencies.</p>
-<p><strong>A library that needs a volume.</strong> If your library reads or writes files that users should be able to place (model weights, a scan folder), give it a volume: call <code>ensure_volume</code> from <code>on_enable</code>. It adds the volume to <code>~/.haywire/volumes.toml</code> only when the key is absent, so it never overrides where the user moved it, and it never creates the folder. Graphs then refer to files as <code>(volume key, relative)</code>; see <a href="../../../architecture/volumes/volumes-arch/">volumes</a>.</p>
+<p><strong>A library that needs a volume.</strong> If your library reads or writes files that users should be able to place (model weights, a scan folder), give it a volume: call <a href="../../../reference/api/ensure_volume/"><code>ensure_volume</code></a> from <code>on_enable</code>. It adds the volume to <code>~/.haywire/volumes.toml</code> only when the key is absent, so it never overrides where the user moved it, and it never creates the folder. Graphs then refer to files as <code>(volume key, relative)</code>; see <a href="../../../architecture/volumes/volumes-arch/">volumes</a>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppState</span><span class="p">,</span> <span class="n">state</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">ensure_volume</span><span class="p">,</span> <span class="n">library_storage_dir</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
@@ -5895,7 +5895,7 @@
 </span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>        <span class="p">)</span>
 </span></code></pre></div>
 <h2 id="4-one-comprehensive-example">4. One comprehensive example<a class="headerlink" href="#4-one-comprehensive-example" title="Permanent link">&para;</a></h2>
-<p>A library <code>haybale_midi</code> that exercises both scopes: an <code>AppState</code> (<code>MidiPool</code>) holding live device handles plus a composed <code>LibrarySettings</code> for poll rate, and a <code>SessionState</code> (<code>MidiSelection</code>) tracking which device the active session has picked. Plus a panel and a worker reading both.</p>
+<p>A library <code>haybale_midi</code> that exercises both scopes: an <a href="../../../reference/api/AppState/"><code>AppState</code></a> (<code>MidiPool</code>) holding live device handles plus a composed <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> for poll rate, and a <a href="../../../reference/api/SessionState/"><code>SessionState</code></a> (<code>MidiSelection</code>) tracking which device the active session has picked. Plus a panel and a worker reading both.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># haybale_midi/states/midi_pool.py — AppState</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppState</span><span class="p">,</span> <span class="n">signal_field</span><span class="p">,</span> <span class="n">state</span>
@@ -6043,19 +6043,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>AppState</code> for app-global single-instance state</td>
+<td><a href="../../../reference/api/AppState/"><code>AppState</code></a> for app-global single-instance state</td>
 <td><code>MidiPool</code></td>
 </tr>
 <tr>
-<td><code>SessionState</code> for per-session state</td>
+<td><a href="../../../reference/api/SessionState/"><code>SessionState</code></a> for per-session state</td>
 <td><code>MidiSelection</code></td>
 </tr>
 <tr>
-<td><code>@state(label=...)</code> decorator</td>
+<td><a href="../../../reference/api/state/"><code>@state(label=...)</code></a> decorator</td>
 <td>both classes</td>
 </tr>
 <tr>
-<td><code>signal_field()</code> for reactive attributes</td>
+<td><a href="../../../reference/api/signal_field/"><code>signal_field()</code></a> for reactive attributes</td>
 <td><code>devices</code>, <code>selected_device_id</code></td>
 </tr>
 <tr>
@@ -6067,11 +6067,11 @@
 <td>both classes</td>
 </tr>
 <tr>
-<td>Composing <code>LibrarySettings</code> inside <code>AppState</code></td>
+<td>Composing <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> inside <a href="../../../reference/api/AppState/"><code>AppState</code></a></td>
 <td><code>MidiPool.config = MidiSettings()</code></td>
 </tr>
 <tr>
-<td>Instantiating <code>LibrarySettings</code> in <code>on_enable</code>, not <code>__init__</code></td>
+<td>Instantiating <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> in <code>on_enable</code>, not <code>__init__</code></td>
 <td><code>MidiPool.on_enable</code></td>
 </tr>
 <tr>
@@ -6100,19 +6100,19 @@
 </tr>
 </tbody>
 </table>
-<p>For the framework mechanics — <code>StateRegistry</code>, <code>LibraryStateContainer</code>, registry events, hot-reload pipeline, lifecycle ordering — see <a href="../../../architecture/session-and-state/session-and-state-arch/">architecture/session-and-state</a>.</p>
+<p>For the framework mechanics — <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a>, <code>LibraryStateContainer</code>, registry events, hot-reload pipeline, lifecycle ordering — see <a href="../../../architecture/session-and-state/session-and-state-arch/">architecture/session-and-state</a>.</p>
 <hr />
 <h2 id="quick-reference">Quick reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
 <h3 id="authoring-checklist">Authoring checklist<a class="headerlink" href="#authoring-checklist" title="Permanent link">&para;</a></h3>
 <ul class="task-list">
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Pick scope: <code>AppState</code> (one global) or <code>SessionState</code> (one per session)</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>@state(label='...')</code> decorator (optional but recommended)</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Inherit from chosen base; never inherit from <code>LibraryState</code> directly</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Use <code>signal_field()</code> for fields that should drive UI re-renders; plain attributes otherwise</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Pick scope: <a href="../../../reference/api/AppState/"><code>AppState</code></a> (one global) or <a href="../../../reference/api/SessionState/"><code>SessionState</code></a> (one per session)</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <a href="../../../reference/api/state/"><code>@state(label='...')</code></a> decorator (optional but recommended)</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Inherit from chosen base; never inherit from <a href="../../../reference/api/LibraryState/"><code>LibraryState</code></a> directly</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Use <a href="../../../reference/api/signal_field/"><code>signal_field()</code></a> for fields that should drive UI re-renders; plain attributes otherwise</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Implement <code>on_enable</code> / <code>on_disable</code> for resource lifecycle (both optional)</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Place file in <code>states/</code> folder; register the folder via <code>StateRegistry</code> in <code>register_components</code></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Place file in <code>states/</code> folder; register the folder via <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a> in <code>register_components</code></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> For SessionState: read <code>self.session_id</code> in <code>on_enable</code> (not <code>__init__</code>)</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> For AppState composing settings: instantiate <code>LibrarySettings()</code> in <code>on_enable</code> (not class body or <code>__init__</code>)</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> For AppState composing settings: instantiate <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings()</code></a> in <code>on_enable</code> (not class body or <code>__init__</code>)</li>
 </ul>
 <h3 id="imports">Imports<a class="headerlink" href="#imports" title="Permanent link">&para;</a></h3>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -6134,12 +6134,12 @@
 </thead>
 <tbody>
 <tr>
-<td>Panel (<code>SessionContext</code>)</td>
+<td>Panel (<a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a>)</td>
 <td><code>ctx.app_data[Cls]</code></td>
 <td><code>ctx.data[Cls]</code></td>
 </tr>
 <tr>
-<td>Worker (<code>ExecutionContext</code>)</td>
+<td>Worker (<a href="../../../reference/api/ExecutionContext/"><code>ExecutionContext</code></a>)</td>
 <td><code>exec_ctx.app_data[Cls]</code></td>
 <td>not available</td>
 </tr>
@@ -6156,7 +6156,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Inheriting from <code>LibraryState</code> directly</td>
+<td>Inheriting from <a href="../../../reference/api/LibraryState/"><code>LibraryState</code></a> directly</td>
 <td>The marker is excluded by the registry filter; nothing is registered</td>
 </tr>
 <tr>
@@ -6164,15 +6164,15 @@
 <td>Not stamped yet — read in <code>on_enable</code> or later</td>
 </tr>
 <tr>
-<td>Instantiating <code>LibrarySettings()</code> at class/module body</td>
-<td><code>SettingsRegistry</code> may not exist at import time — crashes with a <code>None</code> registry</td>
+<td>Instantiating <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings()</code></a> at class/module body</td>
+<td><a href="../../../reference/api/SettingsRegistry/"><code>SettingsRegistry</code></a> may not exist at import time — crashes with a <code>None</code> registry</td>
 </tr>
 <tr>
 <td>Caching <code>ctx.app_data[Cls]</code> in a long-lived <code>__init__</code></td>
 <td>Reference goes stale on hot-reload</td>
 </tr>
 <tr>
-<td>Composing <code>LibrarySettings</code> inside a <code>SessionState</code></td>
+<td>Composing <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a> inside a <a href="../../../reference/api/SessionState/"><code>SessionState</code></a></td>
 <td>Prohibited — per-session state must not read persisted settings</td>
 </tr>
 <tr>

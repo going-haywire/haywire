@@ -5827,7 +5827,7 @@
 <p>The plugin owns <strong>no registry state and no runtime parsing</strong>. It calls <code>MarketplaceState</code> for catalog data (which wraps <code>haywire.core.marketstall</code>) and <code>LibraryManager</code> for install verbs (which shells out to <code>uv</code> and asks the Library System to rescan). Enable/disable persistence belongs to the core <code>LibraryRegistry</code>, not the plugin.</p>
 <p><strong>Boundaries.</strong> <em>How</em> the editors, refresh pipeline, two-tier marketplace files, conflict resolution, and <code>InstallType</code>-gated actions work — see <a href="../haybale-marketplace-arch/">haybale-marketplace-arch</a>. <em>Why</em> the marketplace/marketstall trust model is shaped the way it is — see <a href="../haybale-marketplace-arch/#8-why-the-model-is-shaped-this-way">haybale-marketplace-arch §8</a>. What a haybale author writes, and how one is packaged and published — see <a href="../../haybale-canon/">haybale-canon</a>.</p>
 <h2 id="3-what-the-plugin-ships">3. What the plugin ships<a class="headerlink" href="#3-what-the-plugin-ships" title="Permanent link">&para;</a></h2>
-<p><code>barn/haybale-marketplace/haybale_marketplace/</code> registers three component categories from its <code>Library.register_components()</code>: states (via <code>StateRegistry</code>), farmhands (via <code>FarmhandRegistry</code>), and editors (via <code>EditorRegistry</code>). <strong>State is scanned first</strong> — both the farmhand tools and the editor modules transitively import the state classes, and scanning them first keeps a single class object live (the same ordering rule <code>haybale-studio</code> follows).</p>
+<p><code>barn/haybale-marketplace/haybale_marketplace/</code> registers three component categories from its <code>Library.register_components()</code>: states (via <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a>), farmhands (via <a href="../../../reference/api/FarmhandRegistry/"><code>FarmhandRegistry</code></a>), and editors (via <a href="../../../reference/api/EditorRegistry/"><code>EditorRegistry</code></a>). <strong>State is scanned first</strong> — both the farmhand tools and the editor modules transitively import the state classes, and scanning them first keeps a single class object live (the same ordering rule <code>haybale-studio</code> follows).</p>
 <h3 id="editors">Editors<a class="headerlink" href="#editors" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -5859,7 +5859,7 @@ are registered editors — they are helper modules the editors call.</p>
 plugin: it is <code>haybale-studio</code>'s <code>ComponentDocsEditor</code> (<code>CONTEXT</code> slot), which
 the Overview editor opens by setting <code>context.active_component</code>.</p>
 <h3 id="farmhands-mcp-tools">Farmhands (MCP tools)<a class="headerlink" href="#farmhands-mcp-tools" title="Permanent link">&para;</a></h3>
-<p><code>farmhands/</code> registers into <code>FarmhandRegistry</code>: <code>catalog_tools.py</code> (list
+<p><code>farmhands/</code> registers into <a href="../../../reference/api/FarmhandRegistry/"><code>FarmhandRegistry</code></a>: <code>catalog_tools.py</code> (list
 available, refresh, fetch library docs) and <code>install_tools.py</code> (dry-run
 install, install, uninstall). These are the marketplace verbs exposed to an
 agent over MCP.</p>
@@ -5890,66 +5890,73 @@ URL would lock subscribers to whatever version they first subscribed to.</p>
 <tbody>
 <tr>
 <td><code>MarketplaceState</code></td>
-<td><code>AppState</code></td>
+<td><a href="../../../reference/api/AppState/"><code>AppState</code></a></td>
 <td>Marketplace orchestration for one session — wraps <code>haywire.core.marketstall</code> (<code>get_global()</code>, <code>get_project_haybales()</code>, <code>refresh()</code>, <code>remove_stale_haybale()</code>). The UI never calls marketstall functions directly.</td>
 </tr>
 <tr>
 <td><code>LibraryManagerState</code></td>
-<td><code>AppState</code></td>
+<td><a href="../../../reference/api/AppState/"><code>AppState</code></a></td>
 <td>A thin holder publishing the <code>LibraryManager</code> so other editors reach it via <code>ctx.app_data[LibraryManagerState].manager.X</code>.</td>
 </tr>
 </tbody>
 </table>
 <h3 id="the-librarymanager-service">The <code>LibraryManager</code> service<a class="headerlink" href="#the-librarymanager-service" title="Permanent link">&para;</a></h3>
-<p><code>LibraryManager</code> (<code>library_manager.py</code>) is a <strong>plain class, not an <code>AppState</code></strong> — it owns the install / uninstall / enable / disable / edit-identity verbs. Composition over inheritance: its constructor takes <code>(registry, project_dir)</code>, which an <code>AppState</code>'s bare <code>cls()</code> instantiation can't supply, so <code>LibraryManagerState</code> resolves those from the DI context in <code>on_enable()</code> and holds the manager. See <a href="../../../adr/0001-haybale-marketplace-carveout/">ADR-0001 §Why composition</a>.</p>
+<p><code>LibraryManager</code> (<code>library_manager.py</code>) is a <strong>plain class, not an <a href="../../../reference/api/AppState/"><code>AppState</code></a></strong> — it owns the install / uninstall / enable / disable / edit-identity verbs. Composition over inheritance: its constructor takes <code>(registry, project_dir)</code>, which an <a href="../../../reference/api/AppState/"><code>AppState</code></a>'s bare <code>cls()</code> instantiation can't supply, so <code>LibraryManagerState</code> resolves those from the DI context in <code>on_enable()</code> and holds the manager. See <a href="../../../adr/0001-haybale-marketplace-carveout/">ADR-0001 §Why composition</a>.</p>
 <h2 id="4-important-concepts">4. Important concepts<a class="headerlink" href="#4-important-concepts" title="Permanent link">&para;</a></h2>
-<p><strong>Optionality is the whole point.</strong> Editors self-register into slots via <code>EditorRegistry</code>. If <code>haybale-marketplace</code> is not installed, the left-slot library browser simply doesn't appear; <code>haybale-studio</code> carries no <code>if marketplace_present:</code> branches. This is what makes the carve-out worth its one extra <code>.manager.</code> indirection — a build can omit or replace the installer cleanly.</p>
-<p><strong>Persistence lives in the core registry, not here.</strong> "Which libraries are disabled" is a property of the <code>LibraryRegistry</code>, not the installer. The editors call <code>manager.registry.enable_library(id)</code> / <code>disable_library(id)</code>; the registry writes through to <code>HostStore</code> (<code>&lt;workspace&gt;/.haywire/host.toml</code>, <code>[libraries] disabled</code>). There is no marketplace-owned persistence and no <code>AppState</code> in the enable/disable path. See <a href="../../../adr/0001-haybale-marketplace-carveout/">ADR-0001 §Why persistence moves out</a>.</p>
-<p><strong>It depends on <code>haybale-studio</code>, not the reverse.</strong> <code>haybale-marketplace</code>'s <code>pyproject.toml</code> declares <code>haywire-core</code>, <code>haywire-studio</code> and <code>haybale-studio</code> (plus <code>nicegui</code>, <code>toml</code>, <code>packaging</code>) as dependencies — it consumes the studio's slots and editor base classes. <code>haybale-studio</code> declares no dependency on the marketplace; the relationship is strictly one-directional, which is what preserves optionality.</p>
+<p><strong>Optionality is the whole point.</strong> Editors self-register into slots via <a href="../../../reference/api/EditorRegistry/"><code>EditorRegistry</code></a>. If <code>haybale-marketplace</code> is not installed, the left-slot library browser simply doesn't appear; <code>haybale-studio</code> carries no <code>if marketplace_present:</code> branches. This is what makes the carve-out worth its one extra <code>.manager.</code> indirection — a build can omit or replace the installer cleanly.</p>
+<p><strong>Persistence lives in the core registry, not here.</strong> "Which libraries are disabled" is a property of the <code>LibraryRegistry</code>, not the installer. The editors call <code>manager.registry.enable_library(id)</code> / <code>disable_library(id)</code>; the registry writes through to <code>HostStore</code> (<code>&lt;workspace&gt;/.haywire/host.toml</code>, <code>[libraries] disabled</code>). There is no marketplace-owned persistence and no <a href="../../../reference/api/AppState/"><code>AppState</code></a> in the enable/disable path. See <a href="../../../adr/0001-haybale-marketplace-carveout/">ADR-0001 §Why persistence moves out</a>.</p>
+<p><strong>It depends on <code>haybale-studio</code>, not the reverse.</strong> <code>haybale-marketplace</code>'s <code>pyproject.toml</code> declares <code>haywire-core</code> and <code>haybale-studio</code> (plus <code>nicegui</code> and <code>packaging</code>) as dependencies — it consumes the studio's slots and editor base classes. <code>haybale-studio</code> declares no dependency on the marketplace; the relationship is strictly one-directional, which is what preserves optionality.</p>
 <p><strong><code>file_watcher=True</code>.</strong> The plugin enables hot-reload like any editable haybale — edit an editor and the studio re-renders without restart (editable install only). Its entry point, <code>marketplace = "haybale_marketplace:Library"</code>, is declared like any other haybale's.</p>
 <h2 id="5-live-example-from-the-codebase">5. Live example from the codebase<a class="headerlink" href="#5-live-example-from-the-codebase" title="Permanent link">&para;</a></h2>
 <p>Source: <code>barn/haybale-marketplace/haybale_marketplace/__init__.py</code> — pulled in
 live, so it cannot drift from the code:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseLibrary</span><span class="p">,</span> <span class="n">SettingsRegistry</span><span class="p">,</span> <span class="n">library</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="nd">@library</span><span class="p">(</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">file_watcher</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="p">)</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">Library</span><span class="p">(</span><span class="n">BaseLibrary</span><span class="p">):</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Marketplace library — install/uninstall/enable UI.</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="sd">    - publishes the LibraryManager for editor consumption</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="sd">    - marketstall orchestration (parse/refresh/etc.)</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="sd">    - library browser, overview, component..</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="sd">    &quot;&quot;&quot;</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nd">@library</span><span class="p">(</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">file_watcher</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="p">)</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">Library</span><span class="p">(</span><span class="n">BaseLibrary</span><span class="p">):</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Marketplace library — install/uninstall/enable UI.</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="sd">    - publishes the LibraryManager for editor consumption</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="sd">    - marketstall orchestration (parse/refresh/etc.)</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="sd">    - library browser, overview, component..</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">register_components</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>        <span class="n">base_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span>
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">register_components</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>        <span class="n">base_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>        <span class="c1"># states/ MUST be scanned before editors/. Editor modules transitively</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>        <span class="c1"># import classes from states/ (e.g. LibraryManagerState, MarketplaceState);</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>        <span class="c1"># if a state module isn&#39;t in sys.modules yet, the editor&#39;s scan would</span>
-</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>        <span class="c1"># force_reload-replace the class object and leave already-imported</span>
-</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>        <span class="c1"># references stale. Same reasoning as haybale-studio&#39;s __init__.py.</span>
-</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
-</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;states&quot;</span><span class="p">),</span>
-</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">StateRegistry</span><span class="p">,</span>
-</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>        <span class="p">)</span>
-</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>
-</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
-</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;settings&quot;</span><span class="p">),</span>
-</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">SettingsRegistry</span><span class="p">,</span>
-</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>        <span class="p">)</span>
-</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>
-</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>        <span class="c1"># Register MCP tools (canonical order: after state — tools reference marketplace states)</span>
-</span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
-</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;farmhands&quot;</span><span class="p">),</span>
-</span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">FarmhandRegistry</span><span class="p">,</span>
-</span><span id="__span-1-37"><a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>        <span class="p">)</span>
-</span><span id="__span-1-38"><a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a>
-</span><span id="__span-1-39"><a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
-</span><span id="__span-1-40"><a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;editors&quot;</span><span class="p">),</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>        <span class="c1"># states/ MUST be scanned before editors/. Editor modules transitively</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>        <span class="c1"># import classes from states/ (e.g. LibraryManagerState, MarketplaceState);</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>        <span class="c1"># if a state module isn&#39;t in sys.modules yet, the editor&#39;s scan would</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>        <span class="c1"># force_reload-replace the class object and leave already-imported</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>        <span class="c1"># references stale. Same reasoning as haybale-studio&#39;s __init__.py.</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;states&quot;</span><span class="p">),</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">StateRegistry</span><span class="p">,</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>        <span class="p">)</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;settings&quot;</span><span class="p">),</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">SettingsRegistry</span><span class="p">,</span>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>        <span class="p">)</span>
+</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a>
+</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>        <span class="c1"># Register MCP tools (canonical order: after state — tools reference marketplace states)</span>
+</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
+</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;farmhands&quot;</span><span class="p">),</span>
+</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">FarmhandRegistry</span><span class="p">,</span>
+</span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a>        <span class="p">)</span>
+</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>
+</span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
+</span><span id="__span-1-37"><a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;editors&quot;</span><span class="p">),</span>
+</span><span id="__span-1-38"><a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">EditorRegistry</span><span class="p">,</span>
+</span><span id="__span-1-39"><a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a>        <span class="p">)</span>
+</span><span id="__span-1-40"><a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a>
+</span><span id="__span-1-41"><a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">add_folder_to_registry</span><span class="p">(</span>
+</span><span id="__span-1-42"><a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a>            <span class="n">folder_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">base_path</span> <span class="o">/</span> <span class="s2">&quot;panels&quot;</span><span class="p">),</span>
+</span><span id="__span-1-43"><a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a>            <span class="n">registry_cls</span><span class="o">=</span><span class="n">PanelRegistry</span><span class="p">,</span>
+</span><span id="__span-1-44"><a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a>        <span class="p">)</span>
+</span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a>
+</span><span id="__span-1-46"><a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="__span-1-47"><a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a>        <span class="k">return</span> <span class="kc">True</span>
 </span></code></pre></div>
 <p>from: <code>Library</code> — registry_key: <code>haybale-marketplace:library:Library</code></p>
 <p>It registers like any other haybale, and its descriptive metadata lives beside
@@ -5969,8 +5976,8 @@ authoring surface both share.</p>
 <td>the whole package</td>
 </tr>
 <tr>
-<td>Three registry categories: states, farmhands, editors</td>
-<td>three <code>add_folder_to_registry</code> calls</td>
+<td>Five registry categories: states, settings, farmhands, editors, panels</td>
+<td>five <code>add_folder_to_registry</code> calls</td>
 </tr>
 <tr>
 <td>State-before-farmhands-before-editors scan ordering</td>
@@ -6045,7 +6052,7 @@ plain calls.</p>
 <td>Breaks optionality — the dependency must stay one-directional</td>
 </tr>
 <tr>
-<td>Making <code>LibraryManager</code> inherit <code>AppState</code></td>
+<td>Making <code>LibraryManager</code> inherit <a href="../../../reference/api/AppState/"><code>AppState</code></a></td>
 <td>Constructor-shape mismatch; the plugin publishes it via <code>LibraryManagerState</code> instead</td>
 </tr>
 <tr>

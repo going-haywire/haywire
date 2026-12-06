@@ -5899,10 +5899,12 @@ one.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>--8&lt;-- &quot;barn/haybale-example/haybale_example/nodes/math_operation.py:math_op_worker&quot;
 </span></code></pre></div>
 <p>The build inlines it, and fails when the file or the tag is gone (<code>check_paths: true</code>).
-The line-range form (<code>path:start:end</code>) is <strong>deprecated</strong>: when lines move it shows the
-wrong code and nothing fails. Add none; the existing ones are converted to tags (P3 of
-<code>workbench/plans/2026-12-05-docs-quality.md</code>). To show the syntax itself, as this page
-does, write <code>;--8&lt;--</code>: the build drops the <code>;</code> and embeds nothing.</p>
+The line-range form (<code>path:start:end</code>) is not used: when lines move it shows the wrong
+code and nothing fails. <code>tests/scripts/test_docs_embeds.py</code> fails on one. To show the
+syntax itself, as this page does, write <code>;--8&lt;--</code>: the build drops the <code>;</code> and embeds
+nothing.</p>
+<p>One exception: a file that cannot carry comment markers (a JSON catalog entry), or one
+that is copied whole (a node template), is embedded whole, <code>--8&lt;-- "path"</code>.</p>
 <p>A library component's embed also prints its registry key,
 <code>&lt;library&gt;:&lt;component type&gt;:&lt;class name or registry_id&gt;</code> (see the
 <a href="../glossary/">glossary</a>): from <code>MathOperationNode</code>, registry key
@@ -5925,8 +5927,8 @@ backticks as its text:</p>
   <code>types.md</code>; the <a href="../api/">API index</a> lists every page.</li>
 <li>The strict build checks the page and the anchor, so a renamed or removed name fails it.</li>
 <li>A name outside the two modules is internal and has no page: name as few as you can, in
-  backticks. P3 of <code>workbench/plans/2026-12-05-docs-quality.md</code> turns the existing ones into
-  references or removes them.</li>
+  backticks. P4 of <code>workbench/plans/2026-12-05-docs-quality.md</code> removes the existing ones
+  that fail the refactor test (§1) as it rewrites each page.</li>
 </ul>
 <p>The pages are generated from the docstrings and never committed (§6): what a name does
 is its docstring's to say, the page's to link.</p>

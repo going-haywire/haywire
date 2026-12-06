@@ -6173,7 +6173,7 @@
 <p>A <strong>haybale</strong> is a Python package that contributes nodes, types, adapters,
 widgets, skins, themes, settings, panels, editors, state and farmhands to a
 running Haywire app. It declares an entry point under <code>haywire.libraries</code> and
-contains exactly one <code>BaseLibrary</code> subclass decorated with <code>@library</code>.</p>
+contains exactly one <a href="../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a> subclass decorated with <a href="../../reference/api/library/"><code>@library</code></a>.</p>
 <p>The glossary lists <strong>Library</strong> (the class) and <strong>Haybale package</strong> (the
 distribution) as meanings #1 and #3 of "library" — two views of one artifact,
 and this page covers both. What they are <em>not</em>: the <strong>Library System</strong>, the
@@ -6338,8 +6338,8 @@ decorator raises <code>TypeError</code> naming the file it moved to.</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Always use parentheses.</strong> <code>@library</code> without them is unsupported — as with
-every component decorator (<code>@node()</code>, <code>@adapter()</code>, <code>@widget()</code>, …), even when
+<p><strong>Always use parentheses.</strong> <a href="../../reference/api/library/"><code>@library</code></a> without them is unsupported — as with
+every component decorator (<a href="../../reference/api/node/"><code>@node()</code></a>, <a href="../../reference/api/adapter/"><code>@adapter()</code></a>, <a href="../../reference/api/widget/"><code>@widget()</code></a>, …), even when
 you pass no arguments.</p>
 <p><strong><code>register_components()</code></strong> calls <code>add_folder_to_registry()</code> once per category.
 It scans the folder, imports each <code>.py</code> file, and lets the decorators
@@ -6364,79 +6364,79 @@ instantiates it.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>NodeRegistry</code></td>
+<td><a href="../../reference/api/NodeRegistry/"><code>NodeRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>nodes/</code></td>
-<td><code>@node</code> classes</td>
+<td><a href="../../reference/api/node/"><code>@node</code></a> classes</td>
 </tr>
 <tr>
-<td><code>TypeRegistry</code></td>
+<td><a href="../../reference/api/TypeRegistry/"><code>TypeRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>types/</code></td>
-<td><code>@type</code> classes</td>
+<td><a href="../../reference/api/type/"><code>@type</code></a> classes</td>
 </tr>
 <tr>
-<td><code>AdapterRegistry</code></td>
+<td><a href="../../reference/api/AdapterRegistry/"><code>AdapterRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>adapters/</code></td>
-<td><code>@adapter</code> classes</td>
+<td><a href="../../reference/api/adapter/"><code>@adapter</code></a> classes</td>
 </tr>
 <tr>
-<td><code>WidgetRegistry</code></td>
+<td><a href="../../reference/api/WidgetRegistry/"><code>WidgetRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>widgets/</code></td>
-<td><code>@widget</code> classes</td>
+<td><a href="../../reference/api/widget/"><code>@widget</code></a> classes</td>
 </tr>
 <tr>
-<td><code>SkinRegistry</code></td>
+<td><a href="../../reference/api/SkinRegistry/"><code>SkinRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>skins/</code></td>
 <td>skin classes</td>
 </tr>
 <tr>
-<td><code>ThemeRegistry</code></td>
+<td><a href="../../reference/api/ThemeRegistry/"><code>ThemeRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>themes/</code></td>
-<td><code>@theme(theme_type=...)</code> classes</td>
+<td><a href="../../reference/api/theme/"><code>@theme(theme_type=...)</code></a> classes</td>
 </tr>
 <tr>
-<td><code>SettingsRegistry</code></td>
+<td><a href="../../reference/api/SettingsRegistry/"><code>SettingsRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>settings/</code></td>
-<td><code>@settings</code> classes</td>
+<td><a href="../../reference/api/settings-function/"><code>@settings</code></a> classes</td>
 </tr>
 <tr>
-<td><code>StateRegistry</code></td>
+<td><a href="../../reference/api/StateRegistry/"><code>StateRegistry</code></a></td>
 <td><code>haywire.api.workbench</code></td>
 <td><code>states/</code></td>
-<td><code>AppState</code> / <code>SessionState</code></td>
+<td><a href="../../reference/api/AppState/"><code>AppState</code></a> / <a href="../../reference/api/SessionState/"><code>SessionState</code></a></td>
 </tr>
 <tr>
-<td><code>EditorRegistry</code></td>
+<td><a href="../../reference/api/EditorRegistry/"><code>EditorRegistry</code></a></td>
 <td><code>haywire.api.workbench</code></td>
 <td><code>editors/</code></td>
-<td><code>@editor</code> classes</td>
+<td><a href="../../reference/api/editor/"><code>@editor</code></a> classes</td>
 </tr>
 <tr>
-<td><code>PanelRegistry</code></td>
+<td><a href="../../reference/api/PanelRegistry/"><code>PanelRegistry</code></a></td>
 <td><code>haywire.api.workbench</code></td>
 <td><code>panels/</code></td>
-<td><code>@panel</code> classes</td>
+<td><a href="../../reference/api/panel/"><code>@panel</code></a> classes</td>
 </tr>
 <tr>
-<td><code>FarmhandRegistry</code></td>
+<td><a href="../../reference/api/FarmhandRegistry/"><code>FarmhandRegistry</code></a></td>
 <td><code>haywire.api.workbench</code></td>
 <td><code>farmhands/</code></td>
 <td>MCP tool classes</td>
 </tr>
 <tr>
-<td><code>MacroRegistry</code></td>
+<td><a href="../../reference/api/MacroRegistry/"><code>MacroRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>macros/</code></td>
 <td><code>.hwm</code> macro documents</td>
 </tr>
 <tr>
-<td><code>CatalogRegistry</code></td>
+<td><a href="../../reference/api/CatalogRegistry/"><code>CatalogRegistry</code></a></td>
 <td><code>haywire.api</code></td>
 <td><code>catalog/</code></td>
 <td>model catalog JSON entries</td>
@@ -6464,7 +6464,7 @@ scanning state first keeps a single class object live.</p>
 </tr>
 <tr>
 <td><code>haywire.api.workbench</code></td>
-<td>panels, editors, states, signals, access, Farmhand tools, and the design system as <code>hui</code></td>
+<td>panels, editors, states, signals, access, Farmhand tools, and the design system as <a href="../../reference/api/hui/"><code>hui</code></a></td>
 <td>Provisional: may change in any minor release, listed in the release notes</td>
 </tr>
 </tbody>
@@ -6608,11 +6608,11 @@ pipeline.</p>
 <li><strong><code>pyproject.toml</code></strong> with <code>[project] name</code> (<code>haybale-*</code> by convention),
   <code>version</code>, <code>requires-python</code>, and a
   <code>[project.entry-points."haywire.libraries"]</code> entry resolving to a
-  <code>BaseLibrary</code> subclass.</li>
+  <a href="../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a> subclass.</li>
 <li><strong><code>haybale.toml</code></strong> inside the package, declaring at least <code>name</code>,
   <code>version</code> and <code>label</code>. Missing or malformed, that library alone fails to
   load and the error names the file.</li>
-<li><strong><code>@library</code></strong> carrying only <code>file_watcher</code>.</li>
+<li><strong><a href="../../reference/api/library/"><code>@library</code></a></strong> carrying only <code>file_watcher</code>.</li>
 <li><strong>For PyPI publishing</strong>: a valid PyPI package (Trusted Publisher recommended).</li>
 <li><strong>For marketstall publishing</strong>: a valid <code>marketstall.toml</code>.</li>
 </ul>
@@ -6759,9 +6759,6 @@ the codebase. Pulled in live, so it cannot drift:</p>
 </span><span id="__span-7-58"><a id="__codelineno-7-58" name="__codelineno-7-58" href="#__codelineno-7-58"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 </span><span id="__span-7-59"><a id="__codelineno-7-59" name="__codelineno-7-59" href="#__codelineno-7-59"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate that the test library is properly structured&quot;&quot;&quot;</span>
 </span><span id="__span-7-60"><a id="__codelineno-7-60" name="__codelineno-7-60" href="#__codelineno-7-60"></a>        <span class="k">return</span> <span class="kc">True</span>
-</span><span id="__span-7-61"><a id="__codelineno-7-61" name="__codelineno-7-61" href="#__codelineno-7-61"></a>
-</span><span id="__span-7-62"><a id="__codelineno-7-62" name="__codelineno-7-62" href="#__codelineno-7-62"></a>
-</span><span id="__span-7-63"><a id="__codelineno-7-63" name="__codelineno-7-63" href="#__codelineno-7-63"></a><span class="c1"># Export for entry point discovery</span>
 </span></code></pre></div>
 <p>from: <code>Library</code> — registry_key: <code>haybale-testing:library:Library</code></p>
 <table>
@@ -6773,28 +6770,24 @@ the codebase. Pulled in live, so it cannot drift:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>@library(file_watcher=True)</code></td>
+<td><a href="../../reference/api/library/"><code>@library(file_watcher=True)</code></a></td>
 <td>decoration</td>
 </tr>
 <tr>
-<td><code>BaseLibrary</code> subclass with both required hooks</td>
+<td><a href="../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a> subclass with both required hooks</td>
 <td><code>class Library(BaseLibrary)</code></td>
 </tr>
 <tr>
 <td>One <code>add_folder_to_registry</code> call per category</td>
-<td>nine calls</td>
+<td>ten calls</td>
 </tr>
 <tr>
-<td>State scanned before farmhands and editors</td>
+<td>States scanned late on purpose, an order the registries must survive</td>
 <td>comment in <code>register_components</code></td>
 </tr>
 <tr>
 <td><code>validate()</code> returning <code>True</code></td>
 <td><code>def validate</code></td>
-</tr>
-<tr>
-<td><code>__all__</code> exporting the class</td>
-<td>last line</td>
 </tr>
 </tbody>
 </table>
@@ -6804,7 +6797,7 @@ the codebase. Pulled in live, so it cannot drift:</p>
 <ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Distribution <code>haybale-&lt;name&gt;</code> (hyphen); module <code>haybale_&lt;name&gt;</code> (underscore)</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>haybale.toml</code> inside the package with <code>name</code>, <code>version</code>, <code>label</code></li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>@library()</code> — parens always; only <code>file_watcher</code></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <a href="../../reference/api/library/"><code>@library()</code></a> — parens always; only <code>file_watcher</code></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>Library(BaseLibrary)</code> in <code>__init__.py</code> implementing <code>register_components</code> and <code>validate</code></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>__all__ = ['Library']</code></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>[project.entry-points."haywire.libraries"]</code> pointing at <code>&lt;module&gt;:Library</code></li>
@@ -6864,11 +6857,11 @@ the codebase. Pulled in live, so it cannot drift:</p>
 </thead>
 <tbody>
 <tr>
-<td>Bare <code>@library</code> without parens</td>
+<td>Bare <a href="../../reference/api/library/"><code>@library</code></a> without parens</td>
 <td>Unsupported — always invoke with <code>()</code></td>
 </tr>
 <tr>
-<td>Passing <code>label</code>/<code>description</code>/<code>tags</code> to <code>@library(...)</code></td>
+<td>Passing <code>label</code>/<code>description</code>/<code>tags</code> to <a href="../../reference/api/library/"><code>@library(...)</code></a></td>
 <td>Raises <code>TypeError</code> — they live in <code>haybale.toml</code></td>
 </tr>
 <tr>

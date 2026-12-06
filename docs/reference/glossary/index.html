@@ -8612,7 +8612,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>PinMenu</strong></td>
-<td>The Surface (<code>id="pin"</code>, applies when <code>active_port</code> is set) for the per-pin right-click context menu (hosts <code>PortInfoPanel</code>). Distinct from <strong>PortInspector</strong> (the node-scoped ports list)</td>
+<td>The Surface (<code>id="pin"</code>, applies when <code>active_port</code> is set) for the per-pin right-click context menu. Distinct from <strong>PortInspector</strong> (the node-scoped ports list)</td>
 <td>per-pin menu scope, PinFocus</td>
 </tr>
 <tr>
@@ -8957,8 +8957,8 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Node visibility</strong></td>
-<td>The resolved answer to "which ports does this card draw", returned by <code>NodeSkin.show_of(wrapper)</code>. Composes <strong>Node collapse</strong> and <strong>Fold collapse</strong> into one value object exposing <code>show.collapsed</code> and a port filter (<code>show.ports(node)</code>). Does NOT carry <strong>NodeDetail</strong> (cut 2026-09, same day as NodeDetail's own CSS-filter redesign — see ADR 0032's "Superseded" section): it used to hold a <code>detail</code> field and four rank-derived properties a skin consulted to pick a <code>.hw-detail-*</code> class, but once every skin call site started writing that class unconditionally, nothing read them any more — <code>UINode._apply_detail_attr</code> already reads <code>props.detail</code> directly to stamp the DOM attribute canvas.vue's CSS keys off.</td>
-<td>show object, port filter</td>
+<td>Which ports a card draws: every port its folds leave open, or, when <strong>Node collapse</strong> folds the card, only the linked ones. A skin asks <code>NodeSkin.is_collapsed(wrapper)</code> and draws the node's visible or folded port list; there is no value object for it any more (ADR 0032, "Superseded" section). Does NOT cover <strong>NodeDetail</strong>, a CSS filter over elements that are always built.</td>
+<td>port filter</td>
 </tr>
 <tr>
 <td><strong>LOD</strong></td>

@@ -5616,13 +5616,13 @@
 
 <h1 id="datatype-canonical-example">Datatype — Canonical Example<a class="headerlink" href="#datatype-canonical-example" title="Permanent link">&para;</a></h1>
 <h2 id="1-what-it-solves">1. What it solves<a class="headerlink" href="#1-what-it-solves" title="Permanent link">&para;</a></h2>
-<p>A <strong>datatype</strong> in haywire is the <em>descriptor</em> of what kind of value flows through a port. It does <strong>not</strong> store data itself — that is the job of the matching <code>DataField</code>, selected by the framework based on the type category. As a node author, you define a type when you need to:</p>
+<p>A <strong>datatype</strong> in haywire is the <em>descriptor</em> of what kind of value flows through a port. It does <strong>not</strong> store data itself — that is the job of the matching <a href="../../../reference/api/DataField/"><code>DataField</code></a>, selected by the framework based on the type category. As a node author, you define a type when you need to:</p>
 <ul>
 <li>Carry a value with a specific Python representation (<code>float</code>, <code>int</code>, <code>str</code>, <code>bool</code>, <code>bytes</code>)</li>
 <li>Carry a structured object with multiple attributes (a <code>Frame</code>, a <code>Color</code>, a <code>MeshData</code>)</li>
-<li>Carry a control or callback signal (<code>EXEC</code>, <code>CALLBACK</code>)</li>
+<li>Carry a control or callback signal (<a href="../../../reference/api/types/#exec"><code>EXEC</code></a>, <a href="../../../reference/api/types/#callback"><code>CALLBACK</code></a>)</li>
 </ul>
-<p>Once registered with <code>@type</code>, your datatype becomes available to every node in your library: <code>MyType.as_inlet('id')</code> and <code>MyType.as_outlet('id')</code> work in any <code>init()</code> method, the canvas renders ports in the type's colour, and the adapter system can route values to/from compatible types.</p>
+<p>Once registered with <a href="../../../reference/api/type/"><code>@type</code></a>, your datatype becomes available to every node in your library: <code>MyType.as_inlet('id')</code> and <code>MyType.as_outlet('id')</code> work in any <code>init()</code> method, the canvas renders ports in the type's colour, and the adapter system can route values to/from compatible types.</p>
 <h2 id="2-how-it-fits">2. How it fits<a class="headerlink" href="#2-how-it-fits" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Type definition          Field selection            Worker sees
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>────────────────         ────────────────           ────────────
@@ -5631,24 +5631,24 @@
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>ARRAY[T]        →    ArrayField            →    list[T]
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>POOLED[T]       →    PooledField           →    dict[node_id, T]
 </span></code></pre></div>
-<p>You define the type. The framework instantiates the right field. The worker function sees the unwrapped value (for primitives) or the instance itself (for <code>BaseType</code>).</p>
+<p>You define the type. The framework instantiates the right field. The worker function sees the unwrapped value (for primitives) or the instance itself (for <a href="../../../reference/api/BaseType/"><code>BaseType</code></a>).</p>
 <p><strong>Boundaries.</strong> Three categories cover everything:</p>
 <ul>
-<li><strong><code>PrimitiveType[T]</code></strong> — wraps a single Python built-in.</li>
-<li><strong><code>BaseType</code></strong> — a structured object, declared as <code>@dataclass</code>.</li>
-<li><strong><code>CompoundType[T]</code></strong> — a typed collection. The core library already provides <code>ARRAY</code> and <code>POOLED</code>; you almost never define new compound types.</li>
+<li><strong><a href="../../../reference/api/PrimitiveType/"><code>PrimitiveType[T]</code></a></strong> — wraps a single Python built-in.</li>
+<li><strong><a href="../../../reference/api/BaseType/"><code>BaseType</code></a></strong> — a structured object, declared as <code>@dataclass</code>.</li>
+<li><strong><a href="../../../reference/api/CompoundType/"><code>CompoundType[T]</code></a></strong> — a typed collection. The core library already provides <code>ARRAY</code> and <code>POOLED</code>; you almost never define new compound types.</li>
 </ul>
 <p>Adapters live in <a href="../../adapters/adapter-canon/">components/adapters</a>; how the chain is built and tested at edge-link time lives in <a href="../../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>.</p>
 <h2 id="3-important-concepts">3. Important concepts<a class="headerlink" href="#3-important-concepts" title="Permanent link">&para;</a></h2>
-<p><strong>The <code>@type</code> decorator.</strong> Single decorator for every datatype, primitive or complex. It validates the <code>default</code> dict, attaches <code>class_identity</code> (a <code>DataTypeIdentity</code>), and derives <code>class_library</code> from the module path. <code>default</code> is the only required parameter.</p>
+<p><strong>The <a href="../../../reference/api/type/"><code>@type</code></a> decorator.</strong> Single decorator for every datatype, primitive or complex. It validates the <code>default</code> dict, attaches <code>class_identity</code> (a <code>DataTypeIdentity</code>), and derives <code>class_library</code> from the module path. <code>default</code> is the only required parameter.</p>
 <p><strong><code>default</code> dict.</strong> Constructor kwargs for the default instance. For primitives: <code>{'value': &lt;val&gt;}</code> (or just the bare value, which the decorator auto-wraps). For <code>@dataclass</code> complex types: <code>{'attr1': v1, 'attr2': v2}</code> — keys must match the dataclass fields.</p>
-<p><strong><code>wire_type</code>.</strong> The wire type values of this type travel on: a class such as <code>DataWire</code>, <code>ControlWire</code> or <code>CallbackWire</code> (imported from <code>haywire.barn.builtin.wires</code>), or one your library defines (see <a href="../../../adr/0042-wire-types-replace-flowtype/">ADR 0042</a>). Ordinary value-carrying datatypes name <code>DataWire</code>. A derived type inherits its parent's; a container or wrapper that names none (<code>ARRAY[T]</code>, <code>POOLED[T]</code>) takes its element's. <code>@type</code> refuses a type that has none and is not a container, a wrapper or <code>ADD</code>: its pins could never link. Whether a type has a widget is the author's call; a widget writes only to a field that can hold an own value. A wire type that declares <code>holds_absence</code> (<code>CallbackWire</code>) lets its types hold <code>None</code>: declare <code>default=None</code> and the type's fields start absent, primitive and dataclass alike, and a pool of the type drops an absent entry. Absence is "no subscription" for a callback type; every present value, an empty name included, is a real one. Containers and wrappers of such a type keep their own fields. A port derives its wire type from its type; it is never passed per port or saved.</p>
-<p><strong>Inheritance.</strong> A derived type inherits its parent's full identity (<code>color</code>, <code>widget_key</code>, <code>wire_type</code>, …) and overrides only the parameters you pass to its <code>@type</code>. Derived types are <strong>automatically compatible with ancestors</strong> for connections — child→parent works as a passthrough; child→sibling-of-parent walks up to the parent's adapter; parent→child still requires an explicit adapter.</p>
-<p><strong>Serialization.</strong> Override <code>to_dict()</code> / <code>from_dict()</code> when your type has non-serializable attributes (numpy arrays, file handles). For simple <code>@dataclass</code> types, <code>dataclasses.asdict(self)</code> and <code>cls(**data)</code> work automatically — no override needed. A field that can hold absence saves an absent value as JSON <code>null</code> itself, so a type's <code>from_dict</code> never receives <code>None</code>. A custom <code>DataField</code> implements <code>_own_to_dict()</code> / <code>_own_from_dict()</code> for a present value; the base <code>to_dict()</code> / <code>from_dict()</code> handle absence. A container field saves each item the way a field of its element type does (<code>element_to_dict</code>).</p>
-<p><strong>Custom field for type coercion.</strong> If incoming values may need casting (e.g. an int arriving where you want a guaranteed float), define a <code>PrimitiveField</code> subclass that overrides <code>_set_own()</code> — the hook that checks, coerces and stores a field's own value, which the framework also runs for an edge's value — and assign it as <code>MyType.field_class = MyTypeField</code> <em>after</em> both classes exist. The built-in <code>FLOAT</code>/<code>INT</code>/<code>BOOL</code> types use this pattern.</p>
-<p><strong>Widget binding.</strong> Set <code>widget_key=</code> and <code>widget_config=</code> on the type when <strong>every port</strong> of this type should use the same widget. <strong>Discouraged for general use</strong> — the codebase's <code>@type</code> docstring marks <code>widget_key</code>/<code>widget_config</code> as <code>NOT RECOMMENDED</code>. Prefer per-port widget overrides via <code>as_inlet(widget_key=...)</code> unless you have a specific reason (e.g. a fixed <code>MathOperation</code> enum where a <code>MenuWidget</code> is the only sensible UI).</p>
-<p><strong><code>store_strategy</code>.</strong> Enum (<code>StoreStrategy</code>) on <code>DataTypeIdentity</code> controlling when field values persist on save. Default is <code>NONE</code>. Older docs may refer to a <code>store_data: bool</code> parameter — that name is out of date; the current code uses <code>store_strategy: StoreStrategy</code>.</p>
-<p><strong><code>@adapter</code>-paired types.</strong> If two types should interop, write an adapter in <a href="../../adapters/adapter-canon/">components/adapters</a>. The adapter system chains automatically: <code>INT → FLOAT</code> and <code>FLOAT → STRING</code> together yield <code>INT → STRING</code> for free, no explicit chain adapter needed.</p>
+<p><strong><code>wire_type</code>.</strong> The wire type values of this type travel on: a class such as <a href="../../../reference/api/DataWire/"><code>DataWire</code></a>, <a href="../../../reference/api/ControlWire/"><code>ControlWire</code></a> or <a href="../../../reference/api/CallbackWire/"><code>CallbackWire</code></a> (imported from <code>haywire.barn.builtin.wires</code>), or one your library defines (see <a href="../../../adr/0042-wire-types-replace-flowtype/">ADR 0042</a>). Ordinary value-carrying datatypes name <a href="../../../reference/api/DataWire/"><code>DataWire</code></a>. A derived type inherits its parent's; a container or wrapper that names none (<code>ARRAY[T]</code>, <code>POOLED[T]</code>) takes its element's. <a href="../../../reference/api/type/"><code>@type</code></a> refuses a type that has none and is not a container, a wrapper or <a href="../../../reference/api/types/#add"><code>ADD</code></a>: its pins could never link. Whether a type has a widget is the author's call; a widget writes only to a field that can hold an own value. A wire type that declares <code>holds_absence</code> (<a href="../../../reference/api/CallbackWire/"><code>CallbackWire</code></a>) lets its types hold <code>None</code>: declare <code>default=None</code> and the type's fields start absent, primitive and dataclass alike, and a pool of the type drops an absent entry. Absence is "no subscription" for a callback type; every present value, an empty name included, is a real one. Containers and wrappers of such a type keep their own fields. A port derives its wire type from its type; it is never passed per port or saved.</p>
+<p><strong>Inheritance.</strong> A derived type inherits its parent's full identity (<code>color</code>, <code>widget_key</code>, <code>wire_type</code>, …) and overrides only the parameters you pass to its <a href="../../../reference/api/type/"><code>@type</code></a>. Derived types are <strong>automatically compatible with ancestors</strong> for connections — child→parent works as a passthrough; child→sibling-of-parent walks up to the parent's adapter; parent→child still requires an explicit adapter.</p>
+<p><strong>Serialization.</strong> Override <code>to_dict()</code> / <code>from_dict()</code> when your type has non-serializable attributes (numpy arrays, file handles). For simple <code>@dataclass</code> types, <code>dataclasses.asdict(self)</code> and <code>cls(**data)</code> work automatically — no override needed. A field that can hold absence saves an absent value as JSON <code>null</code> itself, so a type's <code>from_dict</code> never receives <code>None</code>. A custom <a href="../../../reference/api/DataField/"><code>DataField</code></a> implements <code>_own_to_dict()</code> / <code>_own_from_dict()</code> for a present value; the base <code>to_dict()</code> / <code>from_dict()</code> handle absence. A container field saves each item the way a field of its element type does (<a href="../../../reference/api/element_to_dict/"><code>element_to_dict</code></a>).</p>
+<p><strong>Custom field for type coercion.</strong> If incoming values may need casting (e.g. an int arriving where you want a guaranteed float), define a <a href="../../../reference/api/PrimitiveField/"><code>PrimitiveField</code></a> subclass that overrides <code>_set_own()</code> — the hook that checks, coerces and stores a field's own value, which the framework also runs for an edge's value — and assign it as <code>MyType.field_class = MyTypeField</code> <em>after</em> both classes exist. The built-in <a href="../../../reference/api/types/#float"><code>FLOAT</code></a>/<a href="../../../reference/api/types/#int"><code>INT</code></a>/<a href="../../../reference/api/types/#bool"><code>BOOL</code></a> types use this pattern.</p>
+<p><strong>Widget binding.</strong> Set <code>widget_key=</code> and <code>widget_config=</code> on the type when <strong>every port</strong> of this type should use the same widget. <strong>Discouraged for general use</strong> — the codebase's <a href="../../../reference/api/type/"><code>@type</code></a> docstring marks <code>widget_key</code>/<code>widget_config</code> as <code>NOT RECOMMENDED</code>. Prefer per-port widget overrides via <code>as_inlet(widget_key=...)</code> unless you have a specific reason (e.g. the fixed options of <code>MATH_OPERATION</code>, where a <a href="../../../reference/api/MenuWidget/"><code>MenuWidget</code></a> is the only sensible UI).</p>
+<p><strong><code>store_strategy</code>.</strong> Enum (<a href="../../../reference/api/StoreStrategy/"><code>StoreStrategy</code></a>) on <code>DataTypeIdentity</code> controlling when field values persist on save. Default is <code>NONE</code>. Older docs may refer to a <code>store_data: bool</code> parameter — that name is out of date; the current code uses <code>store_strategy: StoreStrategy</code>.</p>
+<p><strong><a href="../../../reference/api/adapter/"><code>@adapter</code></a>-paired types.</strong> If two types should interop, write an adapter in <a href="../../adapters/adapter-canon/">components/adapters</a>. The adapter system chains automatically: <code>INT → FLOAT</code> and <code>FLOAT → STRING</code> together yield <code>INT → STRING</code> for free, no explicit chain adapter needed.</p>
 <h3 id="the-four-families">The four families<a class="headerlink" href="#the-four-families" title="Permanent link">&para;</a></h3>
 <p>Every IType belongs to exactly one, and the choice is not cosmetic — other subsystems dispatch on it.</p>
 <table>
@@ -5662,19 +5662,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>PrimitiveType</code></td>
+<td><a href="../../../reference/api/PrimitiveType/"><code>PrimitiveType</code></a></td>
 <td>one unwrapped primitive</td>
-<td><code>PrimitiveField</code></td>
+<td><a href="../../../reference/api/PrimitiveField/"><code>PrimitiveField</code></a></td>
 <td>no</td>
 </tr>
 <tr>
-<td><code>BaseType</code></td>
+<td><a href="../../../reference/api/BaseType/"><code>BaseType</code></a></td>
 <td>a structured instance (the instance IS the data)</td>
 <td><code>BaseField</code></td>
 <td>no</td>
 </tr>
 <tr>
-<td><code>CompoundType</code></td>
+<td><a href="../../../reference/api/CompoundType/"><code>CompoundType</code></a></td>
 <td><strong>N</strong> elements of one IType</td>
 <td><code>CompoundField</code> subclasses</td>
 <td><code>ARRAY[FLOAT]</code></td>
@@ -5683,17 +5683,17 @@
 <td><code>WrapperType</code></td>
 <td><strong>exactly one</strong> value of another IType, <strong>or absence</strong></td>
 <td>the element's field class, made absence-tolerant</td>
-<td><code>OPTIONAL[INT]</code></td>
+<td><a href="../../../reference/api/types/#optional"><code>OPTIONAL[INT]</code></a></td>
 </tr>
 </tbody>
 </table>
 <p>Two rules worth knowing before you add a type:</p>
-<p><strong>A <code>PrimitiveType</code> cannot hold absence.</strong> <code>PrimitiveType.__init__</code> treats <code>None</code> as "not supplied" at every step and raises if one survives the fallbacks, so <code>@type(default={'value': None})</code> on a primitive is a latent <code>TypeError</code> — <code>create_field()</code> never instantiates the type, but <code>create_default()</code> and <code>PrimitiveField.to_dict()</code> do. A type whose domain includes absence belongs in <code>WrapperType</code>, or on a wire type that <code>holds_absence</code>, whose fields store <code>None</code> without instantiating the type (ADR 0046).</p>
-<p><strong><code>CompoundType</code> means "container", and code acts on that.</strong> <code>AdapterFactory</code> builds element-wise adapter chains for compounds, and <code>pin_render</code> gives them collection iconography. A type holding zero-or-one that inherited <code>CompoundType</code> for the parameterisation machinery would get both behaviours silently and wrongly. That is why <code>WrapperType</code> exists as a separate family rather than as a <code>CompoundType</code> subclass — see <a href="../../../adr/0033-absence-is-a-type/">ADR 0033</a>.</p>
-<p><strong>Parameterised identity differs between the two.</strong> A <code>CompoundType[T]</code> <strong>shares</strong> its parent's <code>class_identity</code>, so every <code>ARRAY[*]</code> reports one colour and one widget key and differs only in its element. A <code>WrapperType[T]</code> stamps a <strong>per-parameterisation</strong> identity instead: it keeps the wrapper's <code>registry_key</code> and <code>widget_key</code> (a graph must resolve back to the wrapper, and the wrapper's own widget renders the row) but takes the element's colour and declared widget properties — without which <code>OPTIONAL[VEC3F]</code> would reach <code>VectorWidget</code> with no <code>vec_meta</code> and be unrenderable.</p>
+<p><strong>A <a href="../../../reference/api/PrimitiveType/"><code>PrimitiveType</code></a> cannot hold absence.</strong> <code>PrimitiveType.__init__</code> treats <code>None</code> as "not supplied" at every step and raises if one survives the fallbacks, so <a href="../../../reference/api/type/"><code>@type(default={'value': None})</code></a> on a primitive is a latent <code>TypeError</code> — <code>create_field()</code> never instantiates the type, but <code>create_default()</code> and <code>PrimitiveField.to_dict()</code> do. A type whose domain includes absence belongs in <code>WrapperType</code>, or on a wire type that <code>holds_absence</code>, whose fields store <code>None</code> without instantiating the type (ADR 0046).</p>
+<p><strong><a href="../../../reference/api/CompoundType/"><code>CompoundType</code></a> means "container", and code acts on that.</strong> <code>AdapterFactory</code> builds element-wise adapter chains for compounds, and <code>pin_render</code> gives them collection iconography. A type holding zero-or-one that inherited <a href="../../../reference/api/CompoundType/"><code>CompoundType</code></a> for the parameterisation machinery would get both behaviours silently and wrongly. That is why <code>WrapperType</code> exists as a separate family rather than as a <a href="../../../reference/api/CompoundType/"><code>CompoundType</code></a> subclass — see <a href="../../../adr/0033-absence-is-a-type/">ADR 0033</a>.</p>
+<p><strong>Parameterised identity differs between the two.</strong> A <a href="../../../reference/api/CompoundType/"><code>CompoundType[T]</code></a> <strong>shares</strong> its parent's <code>class_identity</code>, so every <code>ARRAY[*]</code> reports one colour and one widget key and differs only in its element. A <code>WrapperType[T]</code> stamps a <strong>per-parameterisation</strong> identity instead: it keeps the wrapper's <code>registry_key</code> and <code>widget_key</code> (a graph must resolve back to the wrapper, and the wrapper's own widget renders the row) but takes the element's colour and declared widget properties — without which <a href="../../../reference/api/types/#optional"><code>OPTIONAL[VEC3F]</code></a> would reach <a href="../../../reference/api/VectorWidget/"><code>VectorWidget</code></a> with no <code>vec_meta</code> and be unrenderable.</p>
 <h2 id="4-live-examples-from-the-codebase">4. Live examples from the codebase<a class="headerlink" href="#4-live-examples-from-the-codebase" title="Permanent link">&para;</a></h2>
 <p>Source: <code>barn/haybale-example/haybale_example/types/</code></p>
-<p><strong>Derived primitive type</strong> — <code>TEMPERATURE</code> extends <code>FLOAT</code> with a custom widget binding. Inherits all FLOAT adapters automatically; a <code>TEMPERATURE</code> outlet connects to any <code>FLOAT</code> inlet with no extra adapter:</p>
+<p><strong>Derived primitive type</strong> — <code>TEMPERATURE</code> extends <a href="../../../reference/api/types/#float"><code>FLOAT</code></a> with a custom widget binding. Inherits all FLOAT adapters automatically; a <code>TEMPERATURE</code> outlet connects to any <a href="../../../reference/api/types/#float"><code>FLOAT</code></a> inlet with no extra adapter:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nd">@type</span><span class="p">(</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Temperature&quot;</span><span class="p">,</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Temperature data types&quot;</span><span class="p">,</span>
@@ -5719,77 +5719,133 @@
 </span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="sd">    Note: This class inherits the &#39;value: float&#39; field from FLOAT.</span>
 </span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="sd">    No need to redefine it - the decorator auto-extracts cls=float from FLOAT.</span>
 </span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>    <span class="k">pass</span>
 </span></code></pre></div>
 <p>from: <code>TEMPERATURE</code> — registry_key: <code>haybale-example:type:TEMPERATURE</code></p>
-<p><strong>Derived type with widget and enum choices</strong> — <code>MATH_OPERATION</code> extends <code>STRING</code> and pins a <code>MenuWidget</code> with a fixed option list at the type level:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">e</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">cls</span><span class="p">]</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nd">@type</span><span class="p">(</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Math Operation&quot;</span><span class="p">,</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Simple mathematical operations for one or two float values&quot;</span><span class="p">,</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="n">widget_key</span><span class="o">=</span><span class="s2">&quot;haywire-core:widget:MenuWidget&quot;</span><span class="p">,</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="n">widget_config</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;options&quot;</span><span class="p">:</span> <span class="n">MathOPs</span><span class="o">.</span><span class="n">values</span><span class="p">()}},</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="n">default</span><span class="o">=</span><span class="n">MathOPs</span><span class="o">.</span><span class="n">ADD</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">)</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">MATH_OPERATION</span><span class="p">(</span><span class="n">STRING</span><span class="p">):</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom type representing simple mathematical operations.&quot;&quot;&quot;</span>
+<p><strong>Derived type with widget and enum choices</strong> — <code>MATH_OPERATION</code> extends <a href="../../../reference/api/types/#string"><code>STRING</code></a> and pins a <a href="../../../reference/api/MenuWidget/"><code>MenuWidget</code></a> with a fixed option list at the type level:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">MathOPs</span><span class="p">(</span><span class="n">Enum</span><span class="p">):</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">ADD</span> <span class="o">=</span> <span class="s2">&quot;add&quot;</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">SUBTRACT</span> <span class="o">=</span> <span class="s2">&quot;subtract&quot;</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">MULTIPLY</span> <span class="o">=</span> <span class="s2">&quot;multiply&quot;</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">DIVIDE</span> <span class="o">=</span> <span class="s2">&quot;divide&quot;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="nd">@classmethod</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">e</span><span class="o">.</span><span class="n">value</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">cls</span><span class="p">]</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="nd">@classmethod</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>        <span class="k">return</span> <span class="p">[</span><span class="n">e</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">cls</span><span class="p">]</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="nd">@type</span><span class="p">(</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Math Operation&quot;</span><span class="p">,</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Simple mathematical operations for one or two float values&quot;</span><span class="p">,</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="n">widget_key</span><span class="o">=</span><span class="s2">&quot;haywire-core:widget:MenuWidget&quot;</span><span class="p">,</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="n">widget_config</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;options&quot;</span><span class="p">:</span> <span class="n">MathOPs</span><span class="o">.</span><span class="n">values</span><span class="p">()}},</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="n">default</span><span class="o">=</span><span class="n">MathOPs</span><span class="o">.</span><span class="n">ADD</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="p">)</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="k">class</span><span class="w"> </span><span class="nc">MATH_OPERATION</span><span class="p">(</span><span class="n">STRING</span><span class="p">):</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom type representing simple mathematical operations.&quot;&quot;&quot;</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>    <span class="k">pass</span>
 </span></code></pre></div>
 <p>from: <code>MATH_OPERATION</code> — registry_key: <code>haybale-example:type:MATH_OPERATION</code></p>
-<p><strong>Compound type</strong> — <code>STRING_MAP</code> is a <code>CompoundType[T]</code> for string-keyed maps. Demonstrates the compound category: parameterisable (<code>STRING_MAP[FLOAT]</code>), custom <code>field_class</code> assigned post-definition, no <code>value</code> property (compound types are descriptors, not instances):</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># ============================================================================</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nd">@type</span><span class="p">(</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">wire_type</span><span class="o">=</span><span class="n">DataWire</span><span class="p">,</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;String Map&quot;</span><span class="p">,</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Map with key type string&quot;</span><span class="p">,</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">color</span><span class="o">=</span><span class="s2">&quot;#39f55f&quot;</span><span class="p">,</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">icon</span><span class="o">=</span><span class="n">hui</span><span class="o">.</span><span class="n">icon</span><span class="o">.</span><span class="n">list</span><span class="p">,</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">default</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="p">[]},</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">)</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="k">class</span><span class="w"> </span><span class="nc">STRING_MAP</span><span class="p">(</span><span class="n">CompoundType</span><span class="p">[</span><span class="n">T</span><span class="p">]):</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Maps string keyed typed array compound type.</span>
+<p><strong>Compound type</strong> — <code>STRING_MAP</code> is a <a href="../../../reference/api/CompoundType/"><code>CompoundType[T]</code></a> for string-keyed maps. Demonstrates the compound category: parameterisable (<code>STRING_MAP[FLOAT]</code>), custom <code>field_class</code> assigned post-definition, no <code>value</code> property (compound types are descriptors, not instances):</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nd">@type</span><span class="p">(</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">wire_type</span><span class="o">=</span><span class="n">DataWire</span><span class="p">,</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;String Map&quot;</span><span class="p">,</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Map with key type string&quot;</span><span class="p">,</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">color</span><span class="o">=</span><span class="s2">&quot;#39f55f&quot;</span><span class="p">,</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">icon</span><span class="o">=</span><span class="n">hui</span><span class="o">.</span><span class="n">icon</span><span class="o">.</span><span class="n">list</span><span class="p">,</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">default</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="p">[]},</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">)</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">class</span><span class="w"> </span><span class="nc">STRING_MAP</span><span class="p">(</span><span class="n">CompoundType</span><span class="p">[</span><span class="n">T</span><span class="p">]):</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Maps string keyed typed array compound type.</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="sd">    Arrays store lists of elements of a specific type.</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="sd">    All elements must be the same type (or compatible via adapters).</span>
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="sd">    Arrays store lists of elements of a specific type.</span>
-</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="sd">    All elements must be the same type (or compatible via adapters).</span>
-</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>
-</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="sd">    Usage:</span>
-</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="sd">        # STRING_MAP of floats</span>
-</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="sd">        STRING_MAP[FLOAT].as_inlet(id=&#39;numbers&#39;, default=[1.0, 2.0, 3.0])</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="sd">    Usage:</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="sd">        # STRING_MAP of floats</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="sd">        STRING_MAP[FLOAT].as_inlet(id=&#39;numbers&#39;, default=[1.0, 2.0, 3.0])</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="sd">        # STRING_MAP of meshes</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="sd">        STRING_MAP[MeshData].as_outlet(id=&#39;meshes&#39;)</span>
 </span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>
-</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="sd">        # STRING_MAP of meshes</span>
-</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="sd">        STRING_MAP[MeshData].as_outlet(id=&#39;meshes&#39;)</span>
-</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>
-</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="sd">    Storage: STRING_MAP stores Map[str, T] with unwrapped elements</span>
-</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>
-</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="sd">    Hooks: Uses default implementations from IType</span>
-</span><span id="__span-3-28"><a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="sd">    - _validate_port_type: Allows all port types (inlet, outlet, config)</span>
-</span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="sd">    - _configure_port: No special configuration needed</span>
-</span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a><span class="sd">    &quot;&quot;&quot;</span>
-</span><span id="__span-3-31"><a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>
-</span><span id="__span-3-32"><a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="n">field_class</span><span class="p">:</span> <span class="n">builtins</span><span class="o">.</span><span class="n">type</span><span class="p">[</span><span class="n">DataField</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Will be set to MapsStringField after it&#39;s defined</span>
-</span><span id="__span-3-33"><a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>
-</span><span id="__span-3-34"><a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>    <span class="c1"># No hook overrides needed - uses defaults from IType!</span>
-</span><span id="__span-3-35"><a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>    <span class="c1"># Allows inlets, outlets, and configs</span>
-</span><span id="__span-3-36"><a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>    <span class="c1"># No special port configuration</span>
-</span><span id="__span-3-37"><a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a>
-</span><span id="__span-3-38"><a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>    <span class="nd">@property</span>
-</span><span id="__span-3-39"><a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a><span class="sd">    Storage: STRING_MAP stores Map[str, T] with unwrapped elements</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a><span class="sd">    Hooks: Uses default implementations from IType</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="sd">    - _validate_port_type: Allows all port types (inlet, outlet, config)</span>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a><span class="sd">    - _configure_port: No special configuration needed</span>
+</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-3-28"><a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>
+</span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>    <span class="n">field_class</span><span class="p">:</span> <span class="n">builtins</span><span class="o">.</span><span class="n">type</span><span class="p">[</span><span class="n">DataField</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Will be set to MapsStringField after it&#39;s defined</span>
+</span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>
+</span><span id="__span-3-31"><a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>    <span class="c1"># No hook overrides needed - uses defaults from IType!</span>
+</span><span id="__span-3-32"><a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="c1"># Allows inlets, outlets, and configs</span>
+</span><span id="__span-3-33"><a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>    <span class="c1"># No special port configuration</span>
+</span><span id="__span-3-34"><a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>
+</span><span id="__span-3-35"><a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>    <span class="nd">@property</span>
+</span><span id="__span-3-36"><a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="__span-3-37"><a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;STRING_MAP don&#39;t have instances - this is for type checking only&quot;&quot;&quot;</span>
+</span><span id="__span-3-38"><a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;STRING_MAP is a type descriptor, not instantiable&quot;</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>STRING_MAP</code> — registry_key: <code>haybale-example:type:STRING_MAP</code></p>
-<p><strong>Wrapper type</strong> — <code>OPTIONAL</code> is the framework's only <code>WrapperType</code>. The whole type is a decorator plus a docstring: <code>__class_getitem__</code> on the family base derives the absence-tolerant <code>field_class</code>, stamps the merged identity, and refuses to wrap another wrapper:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.core.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">WrapperType</span><span class="p">,</span> <span class="nb">type</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">&quot;T&quot;</span><span class="p">)</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nd">@type</span><span class="p">(</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Optional&quot;</span><span class="p">,</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A value of the wrapped type, or absence&quot;</span><span class="p">,</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">default</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">},</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="n">widget_key</span><span class="o">=</span><span class="n">widget_keys</span><span class="o">.</span><span class="n">OPTIONAL_WIDGET</span><span class="p">,</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="p">)</span>
+<p><strong>Wrapper type</strong> — <a href="../../../reference/api/types/#optional"><code>OPTIONAL</code></a> is the framework's only <code>WrapperType</code>. The whole type is a decorator plus a docstring: <code>__class_getitem__</code> on the family base derives the absence-tolerant <code>field_class</code>, stamps the merged identity, and refuses to wrap another wrapper:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@type</span><span class="p">(</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Optional&quot;</span><span class="p">,</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;A value of the wrapped type, or absence&quot;</span><span class="p">,</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">default</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;value&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">},</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">widget_key</span><span class="o">=</span><span class="n">widget_keys</span><span class="o">.</span><span class="n">OPTIONAL_WIDGET</span><span class="p">,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">)</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">class</span><span class="w"> </span><span class="nc">OPTIONAL</span><span class="p">(</span><span class="n">WrapperType</span><span class="p">[</span><span class="n">T</span><span class="p">]):</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;A value of the wrapped IType, or **absence**.</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="sd">    Absence is a VALUE the user chooses — &quot;do not pass this parameter to the</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="sd">    wrapped library at all&quot; — not an opinion about whether a tier has a view.</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="sd">    The two are orthogonal: a field can be locally set *to* absence, and that</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="sd">    choice survives a save/load. See the glossary&#39;s **absence** entry.</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="sd">    Declared by subscripting the element type, mirroring the signature of the</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="sd">    library being wrapped::</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="sd">        class NmsSettings(NodeSettings):</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="sd">            eta   = setting[OPTIONAL[FLOAT]](None, min=0.0, max=1.0, label=&quot;Eta&quot;)</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="sd">            top_k = setting[OPTIONAL[INT]](None, min=1, max=1000, label=&quot;Top K&quot;)</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>
+</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="sd">    A worker then reads the bare value or ``None``, and passes only what is</span>
+</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="sd">    present::</span>
+</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>
+</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="sd">        kwargs = {k: v for k, v in {&quot;eta&quot;: self.nms.eta, &quot;top_k&quot;: self.nms.top_k}.items()</span>
+</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="sd">                  if v is not None}</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="sd">    The declared ``min``/``max`` stay the parameter&#39;s REAL range: absence lives</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="sd">    outside the value domain, so it never has to be smuggled in as a sentinel</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="sd">    (the ``-1`` convention that widening a range to admit it would require).</span>
+</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a>
+</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="sd">    **Promotion is ordinary.** ``promotable`` defaults to ``ALL`` and</span>
+</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="sd">    eligibility never depends on the field&#39;s current value — promotion is a</span>
+</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="sd">    structural fact. The generated port carries the ELEMENT type, so an</span>
+</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="sd">    ``OPTIONAL[INT]`` field becomes an ``INT`` pin and connects to whatever</span>
+</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="sd">    ``INT`` connects to. That is what removes the need for an</span>
+</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a><span class="sd">    ``OPTIONAL[T] -&gt; T`` adapter: nothing asks for one.</span>
+</span><span id="__span-4-38"><a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a>
+</span><span id="__span-4-39"><a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a><span class="sd">    **Wire type.** `OPTIONAL[T]` travels on `T`&#39;s wire type, so `OPTIONAL[EXEC]` is a control pin and</span>
+</span><span id="__span-4-40"><a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a><span class="sd">    `OPTIONAL[CALLBACK]` a callback pin.</span>
+</span><span id="__span-4-41"><a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a>
+</span><span id="__span-4-42"><a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a><span class="sd">    **What crosses an edge** is decided by the SINK, via</span>
+</span><span id="__span-4-43"><a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a><span class="sd">    ``DataField.accepts_absence()`` — resolved once when the pipe is built:</span>
+</span><span id="__span-4-44"><a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a>
+</span><span id="__span-4-45"><a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a><span class="sd">    - ``OPTIONAL -&gt; OPTIONAL``: absence arrives as ``None``. The sink can</span>
+</span><span id="__span-4-46"><a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a><span class="sd">      represent &quot;nothing&quot;, so discarding that would lose real information.</span>
+</span><span id="__span-4-47"><a id="__codelineno-4-47" name="__codelineno-4-47" href="#__codelineno-4-47"></a><span class="sd">    - ``OPTIONAL -&gt; INT`` (directly or through an adapter): absence is skipped</span>
+</span><span id="__span-4-48"><a id="__codelineno-4-48" name="__codelineno-4-48" href="#__codelineno-4-48"></a><span class="sd">      and the sink keeps its last value. ``INTField`` coerces with</span>
+</span><span id="__span-4-49"><a id="__codelineno-4-49" name="__codelineno-4-49" href="#__codelineno-4-49"></a><span class="sd">      ``int(value)``, so forwarding ``None`` would raise from inside</span>
+</span><span id="__span-4-50"><a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a><span class="sd">      propagation — and &quot;nothing to say this frame&quot; is the honest downstream</span>
+</span><span id="__span-4-51"><a id="__codelineno-4-51" name="__codelineno-4-51" href="#__codelineno-4-51"></a><span class="sd">      reading of *don&#39;t pass this parameter*.</span>
+</span><span id="__span-4-52"><a id="__codelineno-4-52" name="__codelineno-4-52" href="#__codelineno-4-52"></a><span class="sd">    &quot;&quot;&quot;</span>
 </span></code></pre></div>
 <p>from: <code>OPTIONAL</code> — registry_key: <code>haywire-core:type:OPTIONAL</code></p>
 <p>What these examples exercise:</p>
@@ -5802,19 +5858,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>@type</code> on a derived <code>PrimitiveType</code> (FLOAT subclass)</td>
+<td><a href="../../../reference/api/type/"><code>@type</code></a> on a derived <a href="../../../reference/api/PrimitiveType/"><code>PrimitiveType</code></a> (FLOAT subclass)</td>
 <td><code>TEMPERATURE</code></td>
 </tr>
 <tr>
-<td>Inherited widget binding from parent</td>
-<td><code>TEMPERATURE</code> inherits FLOAT's field</td>
+<td>Value field inherited from the parent</td>
+<td><code>TEMPERATURE</code> inherits FLOAT's <code>value</code> field</td>
 </tr>
 <tr>
 <td>Per-type <code>widget_key</code> + <code>widget_config</code></td>
 <td><code>TEMPERATURE</code>, <code>MATH_OPERATION</code></td>
 </tr>
 <tr>
-<td><code>@type</code> on a derived STRING with enum choices</td>
+<td><a href="../../../reference/api/type/"><code>@type</code></a> on a derived STRING with enum choices</td>
 <td><code>MATH_OPERATION</code></td>
 </tr>
 <tr>
@@ -5822,7 +5878,7 @@
 <td><code>MATH_OPERATION</code></td>
 </tr>
 <tr>
-<td><code>CompoundType[T]</code> for parameterisable collection types</td>
+<td><a href="../../../reference/api/CompoundType/"><code>CompoundType[T]</code></a> for parameterisable collection types</td>
 <td><code>STRING_MAP</code></td>
 </tr>
 <tr>
@@ -5831,23 +5887,23 @@
 </tr>
 <tr>
 <td><code>WrapperType[T]</code> for a value-or-absence type</td>
-<td><code>OPTIONAL</code></td>
+<td><a href="../../../reference/api/types/#optional"><code>OPTIONAL</code></a></td>
 </tr>
 <tr>
-<td>A value that holds fields (derive from <code>CARRIER</code>, set <code>element_type_cls</code>, override <code>empty_value</code>, pass <code>hidden=False</code>)</td>
-<td><code>BUNDLE</code></td>
+<td>A value that holds fields (derive from <a href="../../../reference/api/types/#carrier"><code>CARRIER</code></a>, set <code>element_type_cls</code>, override <code>empty_value</code>, pass <code>hidden=False</code>)</td>
+<td><a href="../../../reference/api/types/#bundle"><code>BUNDLE</code></a></td>
 </tr>
 <tr>
 <td>A field class holding its own copy of a mutable default</td>
-<td><code>MAT3</code></td>
+<td><a href="../../../reference/api/types/#mat3"><code>MAT3</code></a></td>
 </tr>
 <tr>
-<td><code>default={'value': None}</code> (legal only outside <code>PrimitiveType</code>)</td>
-<td><code>OPTIONAL</code></td>
+<td><code>default={'value': None}</code> (legal only outside <a href="../../../reference/api/PrimitiveType/"><code>PrimitiveType</code></a>)</td>
+<td><a href="../../../reference/api/types/#optional"><code>OPTIONAL</code></a></td>
 </tr>
 <tr>
 <td><code>wire_type=DataWire</code> explicit</td>
-<td>all four</td>
+<td><code>STRING_MAP</code></td>
 </tr>
 </tbody>
 </table>
@@ -5870,7 +5926,7 @@
 <td><code>dict</code></td>
 <td>yes</td>
 <td>—</td>
-<td>Constructor kwargs. Primitives: <code>{'value': v}</code> or bare <code>v</code>, where <code>v</code> is not <code>None</code> (<code>@type</code> rejects it; use <code>OPTIONAL[T]</code> for values that can be absent). Complex: <code>{attr: v, ...}</code>.</td>
+<td>Constructor kwargs. Primitives: <code>{'value': v}</code> or bare <code>v</code>, where <code>v</code> is not <code>None</code> (<a href="../../../reference/api/type/"><code>@type</code></a> rejects it; use <a href="../../../reference/api/types/#optional"><code>OPTIONAL[T]</code></a> for values that can be absent). Complex: <code>{attr: v, ...}</code>.</td>
 </tr>
 <tr>
 <td><code>label</code></td>
@@ -5919,7 +5975,7 @@
 <td><code>type[WireType]</code></td>
 <td>no</td>
 <td>none (inherited)</td>
-<td><code>DataWire</code>, <code>ControlWire</code>, <code>CallbackWire</code>, or a library-defined wire type.</td>
+<td><a href="../../../reference/api/DataWire/"><code>DataWire</code></a>, <a href="../../../reference/api/ControlWire/"><code>ControlWire</code></a>, <a href="../../../reference/api/CallbackWire/"><code>CallbackWire</code></a>, or a library-defined wire type.</td>
 </tr>
 <tr>
 <td><code>widget_key</code></td>
@@ -5937,7 +5993,7 @@
 </tr>
 <tr>
 <td><code>store_strategy</code></td>
-<td><code>StoreStrategy</code></td>
+<td><a href="../../../reference/api/StoreStrategy/"><code>StoreStrategy</code></a></td>
 <td>no</td>
 <td><code>NONE</code></td>
 <td>When to persist field values on save. (Older docs called this <code>store_data: bool</code> — out of date.)</td>

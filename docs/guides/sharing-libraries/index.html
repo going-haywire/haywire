@@ -6380,7 +6380,7 @@ commit as the change that needs it. <code>share</code> then refuses to release u
 it; this is what it is handling, for when you want to know — or when something
 went wrong and the message mentions a manifest.</p>
 <h3 id="61-what-sharing-actually-requires">6.1 What sharing actually requires<a class="headerlink" href="#61-what-sharing-actually-requires" title="Permanent link">&para;</a></h3>
-<p>A <strong>haybale library</strong> is a Python package containing one <code>BaseLibrary</code> subclass plus the components it contributes (nodes, types, widgets, skins, adapters, themes, panels, editors, states, settings). Sharing one means making it findable and installable by other people without going through a central registry. The mechanism is a small TOML file you host yourself, called a <strong>marketstall</strong>, that lists what you publish and how to install it.</p>
+<p>A <strong>haybale library</strong> is a Python package containing one <a href="../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a> subclass plus the components it contributes (nodes, types, widgets, skins, adapters, themes, panels, editors, states, settings). Sharing one means making it findable and installable by other people without going through a central registry. The mechanism is a small TOML file you host yourself, called a <strong>marketstall</strong>, that lists what you publish and how to install it.</p>
 <p>Three things have to be true for a shared library to land cleanly in someone else's project:</p>
 <ol>
 <li>The library's manifests (<code>linked_libraries</code> in <code>haybale.toml</code> and <code>dependencies</code> in the library's own <code>pyproject.toml</code>) accurately describe what the source actually imports.</li>

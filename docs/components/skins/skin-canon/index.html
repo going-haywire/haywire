@@ -6136,7 +6136,7 @@ the clamp rather than the content. See <code>.insights/feedback_css_containment_
 </span></code></pre></div>
 <p>A skin's own <code>max-height</code> / <code>overflow</code> rules on <code>.widget-container</code> are silently
 outranked by those <code>!important</code> declarations. Per-widget ceilings are declared on the
-widget instead, through <code>@widget(min_width=, min_height=, max_height=)</code>. See
+widget instead, through <a href="../../../reference/api/widget/"><code>@widget(min_width=, min_height=, max_height=)</code></a>. See
 <a href="../../widgets/widget-canon/">widget-canon.md</a>.</p>
 <p><strong>Visibility is not decided here.</strong> A widget that exists is visible unless CSS hides it;
 whether it exists is decided by Node collapse alone (see below) — as of 2026-09, NodeDetail
@@ -6176,19 +6176,19 @@ its "Superseded in part (2026-09-02)" section — the table below already reflec
 <h3 id="ask-the-resolver-for-collapse-write-the-class-unconditionally-for-detail">Ask the resolver for collapse; write the class unconditionally for detail<a class="headerlink" href="#ask-the-resolver-for-collapse-write-the-class-unconditionally-for-detail" title="Permanent link">&para;</a></h3>
 <p>The two axes are no longer symmetric, so they are not asked the same way.</p>
 <p><strong>Node collapse</strong> still gates construction, and you still ask the resolver rather than
-comparing yourself:</p>
+reading the prop yourself:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">main_card</span><span class="p">:</span> <span class="n">ui</span><span class="o">.</span><span class="n">card</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">NodeWrapper</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">on_stage</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">show</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">show_of</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span>          <span class="c1"># NodeSkin helper</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="k">if</span> <span class="n">show</span><span class="o">.</span><span class="n">collapsed</span><span class="p">:</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>        <span class="o">...</span>                                <span class="c1"># fold path: build less</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="k">for</span> <span class="n">port</span> <span class="ow">in</span> <span class="n">show</span><span class="o">.</span><span class="n">ports</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>          <span class="c1"># linked-only when folded</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="o">...</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">node</span> <span class="o">=</span> <span class="n">wrapper</span><span class="o">.</span><span class="n">node</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_collapsed</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">on_stage</span><span class="p">:</span>     <span class="c1"># NodeSkin&#39;s resolver</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>        <span class="n">ports</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">get_folded_ports</span><span class="p">()</span>                 <span class="c1"># linked ports only</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>        <span class="o">...</span>                                             <span class="c1"># fold path: build less</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="k">else</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="n">ports</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">get_visible_ports</span><span class="p">()</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        <span class="o">...</span>
 </span></code></pre></div>
-<p><code>show.collapsed</code> and <code>show.ports(node)</code> are the whole of <code>NodeVisibility</code>'s surface. It
-does NOT carry the detail rank (that lived here briefly and was cut — see ADR 0032's
-"Superseded" section for why): asking it <code>show.label</code>/<code>show.widget</code>/<code>show.diagnostics</code>
-no longer compiles.</p>
+<p><code>is_collapsed</code> answers one question, fold or not; it does not carry the detail rank
+(see ADR 0032's "Superseded" section for why). It degrades to unfolded rather than
+raising, and a skin that must never fold overrides it.</p>
 <p><strong>NodeDetail</strong> never gates construction any more. Every port's label and widget are
 always built, and the skin writes the matching <code>.hw-detail-*</code> class as a plain,
 unconditional string — there is nothing left to branch on:</p>
@@ -6203,7 +6203,7 @@ and <code>port.should_show_widget()</code> are real absence (this port has no wi
 density gate, so they still guard construction.</p>
 <p>The one exception is the PINS/PINS_ALL split on the pin itself: an unlinked pin carries
 <code>hw-detail-pins_all</code> when <code>not pin.is_linked()</code> — that condition comes from the port, not
-from a resolved <code>NodeVisibility</code> axis.</p>
+from a resolved collapse or detail axis.</p>
 <h3 id="collapse-is-a-construction-gate-nodedetail-is-not">Collapse is a construction gate; NodeDetail is not<a class="headerlink" href="#collapse-is-a-construction-gate-nodedetail-is-not" title="Permanent link">&para;</a></h3>
 <p>Do not build what Node collapse excludes — per <a href="../../../adr/0006-node-render-performance/">ADR 0006</a>
 the cost driver for that axis is element <em>count</em>, and hiding with CSS would leave every
@@ -6220,16 +6220,16 @@ exists. The two still do not compose and there is no rank arithmetic between the
 tagging elements <code>zoom-pan-lod1..3</code> as before, alongside whichever <code>hw-detail-*</code> class
 applies.</p>
 <h3 id="ignoring-it-is-safe-and-measurable">Ignoring it is safe, and measurable<a class="headerlink" href="#ignoring-it-is-safe-and-measurable" title="Permanent link">&para;</a></h3>
-<p>Nothing enforces this. A skin that never calls <code>show_of</code> renders everything at every
-rank: slower, never broken — the same posture <code>render_pin</code> takes for <code>LayoutDirection</code>.
+<p>Nothing enforces this. A skin that never calls <code>is_collapsed</code> renders every port unfolded: slower, never broken — the same posture <a href="../../../reference/api/render_pin/"><code>render_pin</code></a> takes for <a href="../../../reference/api/LayoutDirection/"><code>LayoutDirection</code></a>.
 The cost is that graph-level collapse silently does nothing for nodes using that skin, so
 a user pulling the lever on a 300-node graph gets a partial result with no explanation.</p>
-<p>Two skins ignore the axes <strong>on purpose</strong>: the error skin (a failed render must show its
-failure at any density) and the reroute skin (already smaller than a folded card would
-be). <code>tests/ui/skin/test_node_visibility.py</code> holds that exemption list; in-repo skins not
-on it must consult the resolver.</p>
+<p>Some skins ignore collapse <strong>on purpose</strong>: the reroute skin (already smaller than a
+folded card would be), the annotation skin (a note is its text), and the error skin (a
+failed render must show its failure, so it never folds).
+<code>tests/ui/skin/test_node_skin_is_collapsed.py</code> holds that exemption list; in-repo skins
+not on it must consult the resolver.</p>
 <h2 id="respecting-the-nodes-layout-direction">Respecting the node's layout direction<a class="headerlink" href="#respecting-the-nodes-layout-direction" title="Permanent link">&para;</a></h2>
-<p>A node's flow direction is <strong>not</strong> fixed left-to-right. <code>LayoutDirection</code> resolves per
+<p>A node's flow direction is <strong>not</strong> fixed left-to-right. <a href="../../../reference/api/LayoutDirection/"><code>LayoutDirection</code></a> resolves per
 node through the framework &lt; graph &lt; node chain, exactly like <code>skin</code> does, and takes four
 values: <code>l2r</code>, <code>r2l</code>, <code>t2b</code>, <code>b2t</code>. The execution engine imposes no directionality — this
 is purely how a card is drawn.</p>
@@ -6250,7 +6250,7 @@ stale or unrecognised stored value must never take a card down.</p>
 <h3 id="pass-it-to-render_pin-and-let-it-derive-both-halves">Pass it to <code>render_pin</code> — and let it derive both halves<a class="headerlink" href="#pass-it-to-render_pin-and-let-it-derive-both-halves" title="Permanent link">&para;</a></h3>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">render_pin</span><span class="p">(</span><span class="n">port</span><span class="p">,</span> <span class="n">node_id</span><span class="p">,</span> <span class="n">layout</span><span class="o">=</span><span class="n">layout</span><span class="p">,</span> <span class="n">pin_gutter</span><span class="o">=...</span><span class="p">,</span> <span class="n">card_padding</span><span class="o">=...</span><span class="p">,</span> <span class="n">pin_protrusion</span><span class="o">=...</span><span class="p">,</span> <span class="n">on_stage</span><span class="o">=</span><span class="n">on_stage</span><span class="p">)</span>
 </span></code></pre></div>
-<p><code>render_pin</code> derives <strong>both</strong> the pin's CSS side and its <code>data-pin-dir-x/y</code> vector from
+<p><a href="../../../reference/api/render_pin/"><code>render_pin</code></a> derives <strong>both</strong> the pin's CSS side and its <code>data-pin-dir-x/y</code> vector from
 that one argument. Never compute them separately: the vector is what the edge layer reads
 to shape its bezier, so a side/vector mismatch draws pins on the correct edge with edges
 curving the wrong way, and nothing reports it. <code>layout</code> defaults to <code>l2r</code>, so a skin that
@@ -6260,7 +6260,7 @@ because only the caller knows which padding its card actually paints. <code>Node
 <code>CARD_H_PADDING</code> and <code>CARD_V_PADDING</code> for the two axes.</p>
 <blockquote>
 <p><strong>Trap.</strong> In a vertical layout the card must actually <em>paint</em> <code>padding-top</code>/
-<code>padding-bottom</code> matching what you hand to <code>render_pin</code>. Reading the setting without
+<code>padding-bottom</code> matching what you hand to <a href="../../../reference/api/render_pin/"><code>render_pin</code></a>. Reading the setting without
 applying it seats every pin slightly off its edge — identically on every node, which
 reads as a design choice rather than a bug.</p>
 </blockquote>
@@ -6306,15 +6306,15 @@ the node title. Collapsing that with a negative margin is not enough: the strip 
 flex item, so the card's <code>row-gap</code> keeps allocating a slot beside it. <code>render_pin_strip</code>
 positions the strip <strong>absolutely</strong> against the card's padding box, which removes it from
 flex layout entirely while leaving every pin's static position — and therefore
-<code>render_pin</code>'s offset — unchanged. Style the card through <code>NodeSkin.vertical_card_style()</code>
+<a href="../../../reference/api/render_pin/"><code>render_pin</code></a>'s offset — unchanged. Style the card through <code>NodeSkin.vertical_card_style()</code>
 so it is a containing block and paints the block padding the offsets are measured against.</p>
-<p>Icons need no work: the built-in <code>CONTROL</code>/<code>CALLBACK</code> glyphs and every library author's
-per-type <code>icon_in</code>/<code>icon_out</code> are drawn pointing left/right, and <code>render_pin</code> rotates the
+<p>Icons need no work: the built-in <code>CONTROL</code>/<a href="../../../reference/api/types/#callback"><code>CALLBACK</code></a> glyphs and every library author's
+per-type <code>icon_in</code>/<code>icon_out</code> are drawn pointing left/right, and <a href="../../../reference/api/render_pin/"><code>render_pin</code></a> rotates the
 pin element 90° in vertical layouts rather than requiring a second axis of icon constants.
 Rotation is about the centre, so <code>getBoundingClientRect()</code> — which the edge layer reads —
 is unchanged.</p>
 <blockquote>
-<p><strong>The rotation is a custom property, not a <code>transform</code>.</strong> <code>render_pin</code> emits
+<p><strong>The rotation is a custom property, not a <code>transform</code>.</strong> <a href="../../../reference/api/render_pin/"><code>render_pin</code></a> emits
 <code>--hw-pin-rotate: rotate(90deg)</code>, and every rule that scales a pin composes it:
 <code>transform: var(--hw-pin-rotate, ) scale(1.4)</code>. <code>transform</code> is a single property, so a
 rule writing a bare <code>scale()</code> <em>replaces</em> the rotation rather than adding to it — which
@@ -6330,8 +6330,8 @@ own vector. This is also why <code>NodeSkinSettings</code> declares geometry for
 reinterpreted set — that bag is library-global, so there is no single "current direction"
 to reinterpret against.</p>
 <h3 id="a-pin-on-any-side">A pin on any side<a class="headerlink" href="#a-pin-on-any-side" title="Permanent link">&para;</a></h3>
-<p><code>render_pin</code> takes no side argument. To put a pin on a given card edge, pass it the one
-<code>LayoutDirection</code> whose <code>inlet_side</code> (for an inlet) or <code>outlet_side</code> (for an outlet) is that
+<p><a href="../../../reference/api/render_pin/"><code>render_pin</code></a> takes no side argument. To put a pin on a given card edge, pass it the one
+<a href="../../../reference/api/LayoutDirection/"><code>LayoutDirection</code></a> whose <code>inlet_side</code> (for an inlet) or <code>outlet_side</code> (for an outlet) is that
 edge: an outlet on the bottom renders with <code>TOP_TO_BOTTOM</code>, an inlet on the right with
 <code>RIGHT_TO_LEFT</code>. The pin's CSS side and its <code>data-pin-dir-x/y</code> then still come from one
 source. The builtin <code>AnnotationSkin</code> keeps this as a table, <code>_LAYOUT[side]</code>, holding the one
@@ -6352,10 +6352,10 @@ attribute:</p>
 </span></code></pre></div>
 <p>The canvas detects this declaratively (<code>closest('[data-hw-menu-surface-id]')</code>, so the
 <em>innermost</em> annotated ancestor wins if you nest them) and fires a <code>ContextMenuSurfaceEvent</code>
-carrying the id. Whatever <code>Surface</code> your library registered under that id — with panels
+carrying the id. Whatever <a href="../../../reference/api/Surface/"><code>Surface</code></a> your library registered under that id — with panels
 registered against it — opens as the menu. <strong>The surface is entirely your library's to
 declare and own; the framework does not pre-create anything for an id it hasn't seen.</strong> An
-id that resolves to nothing (no registered <code>Surface</code> with that <code>id</code>) opens nothing at all,
+id that resolves to nothing (no registered <a href="../../../reference/api/Surface/"><code>Surface</code></a> with that <code>id</code>) opens nothing at all,
 silently, and logs a warning server-side — there is no error rendered on the canvas, so if
 your menu never appears, check the server log for "no menu opened" before suspecting the
 DOM attribute.</p>
@@ -6363,12 +6363,12 @@ DOM attribute.</p>
 empty space) menus are <strong>structural or framework-declared</strong>, not reachable through this
 attribute:</p>
 <ul>
-<li><strong>Pin menu</strong> — detected structurally from <code>data-pin-id</code>, which <code>render_pin</code> emits on
+<li><strong>Pin menu</strong> — detected structurally from <code>data-pin-id</code>, which <a href="../../../reference/api/render_pin/"><code>render_pin</code></a> emits on
   every pin from every skin. A skin therefore neither opts a pin into having a menu nor can
   suppress the built-in one; that stopped being a skin decision entirely (see ADR-0029,
   "Routing"). Writing <code>data-hw-menu-surface-id</code> on a pin element has no effect — the
   structural pin check runs first and wins.</li>
-<li><strong>Node, edge, canvas menus</strong> — all framework-declared <code>Surface</code>s (<code>NodeInspector</code>'s
+<li><strong>Node, edge, canvas menus</strong> — all framework-declared <a href="../../../reference/api/Surface/"><code>Surface</code></a>s (<code>NodeInspector</code>'s
   sibling menus, <code>EdgeMenu</code>, <code>GraphContext</code>), reached by their own structural/declarative
   paths independent of this attribute.</li>
 </ul>
@@ -6381,7 +6381,7 @@ you want right-clickable with commands only your library knows about.</p>
 missing; it never takes part in a drag. It is not a real port: its id names no entry in
 <code>node.ports</code>, so a menu opened there would both resolve nothing <em>and</em> swallow the click that
 would otherwise fall through to the node's own context menu. If you author a skin that emits
-ghost pins with <code>data-pin-ghost</code> (the convention <code>render_pin</code> itself follows),
+ghost pins with <code>data-pin-ghost</code> (the convention <a href="../../../reference/api/render_pin/"><code>render_pin</code></a> itself follows),
 right-clicking one correctly falls through past the pin check to whatever is next —
 normally the node. Do not expect a ghost pin to carry a menu; it is deliberately excluded,
 not an oversight to work around.</p>
@@ -6393,14 +6393,14 @@ graph unsaved and records the undo step (see
 <a href="../../../adr/0055-every-user-edit-takes-the-edit-route/">ADR 0055</a>).
 <code>tests/ui/skin/test_skins_write_nothing.py</code> checks the in-repo skins.</p>
 <ul>
-<li><strong>A port's widget:</strong> <code>BaseSkin.render_widget(port, node_id, classes="")</code> draws the port's own
-  widget. The fold header is one: the <code>FOLD</code> type declares the <code>FoldWidget</code>, so the stacked
+<li><strong>A port's widget:</strong> <a href="../../../reference/api/BaseSkin/#render_widget"><code>BaseSkin.render_widget(port, node_id, classes="")</code></a> draws the port's own
+  widget. The fold header is one: the <a href="../../../reference/api/types/#fold"><code>FOLD</code></a> type declares the <a href="../../../reference/api/FoldWidget/"><code>FoldWidget</code></a>, so the stacked
   skin draws it inside its indented fold row, and the split skin, which draws a fold as an
   ordinary row, draws the same toggle.</li>
 <li><strong>A setting's widget:</strong> <code>BaseSkin.render_setting_widget(bag, name, node_id, *, widget_key=None,
   classes="")</code> draws the widget of a settings field on the card, through the same routed
   model. <code>widget_key</code> picks a widget other than the field's own: the annotation skin draws
-  <code>AnnotationTextWidget</code> on <code>annotation.text</code>, so the Properties panel keeps the plain text widget.
+  <a href="../../../reference/api/AnnotationTextWidget/"><code>AnnotationTextWidget</code></a> on <code>annotation.text</code>, so the Properties panel keeps the plain text widget.
   The skin keeps the look by wrapping the widget in an element whose CSS the widget inherits.</li>
 <li><strong>Operable or not:</strong> both calls stamp the widget (below), from the route's
   <code>required_mode</code>. A port or field declared <code>operable=False</code> is stamped <code>edit</code>, and the route
@@ -6413,17 +6413,17 @@ route.</p>
 <h2 id="pointer-input-below-level-mode-edit">Pointer input below level mode <code>edit</code><a class="headerlink" href="#pointer-input-below-level-mode-edit" title="Permanent link">&para;</a></h2>
 <p>Below the mode an element requires, <code>AccessGate</code> takes its pointer input away (see
 <a href="../../../adr/0060-the-browser-projects-the-route/">ADR 0060</a>). One stamp, the classes <code>hw-requires</code> and <code>hw-requires-view|operate|edit</code> written by
-<code>stamp_requires</code>, says from which level mode an element takes input. It is a class, not an
+<a href="../../../reference/api/stamp_requires/"><code>stamp_requires</code></a>, says from which level mode an element takes input. It is a class, not an
 attribute, because a Quasar field moves every attribute but <code>class</code> and <code>style</code> off its root:</p>
 <ul>
-<li><strong>A control</strong> a skin draws must be a widget drawn through <code>BaseSkin.render_widget</code> or
-  <code>BaseSkin.render_setting_widget</code>, which stamp it from the route's <code>required_mode</code>: <code>operate</code> for
+<li><strong>A control</strong> a skin draws must be a widget drawn through <a href="../../../reference/api/BaseSkin/#render_widget"><code>BaseSkin.render_widget</code></a> or
+  <a href="../../../reference/api/BaseSkin/#render_setting_widget"><code>BaseSkin.render_setting_widget</code></a>, which stamp it from the route's <code>required_mode</code>: <code>operate</code> for
   an operable widget, <code>edit</code> for an <code>operable=False</code> one. Unmarked card content counts as <code>edit</code>
   (fails closed), so a hand-made control on a card is dead below <code>edit</code> until stamped with
-  <code>stamp_requires(el)</code> (<code>edit</code> by default; pass <code>LevelMode.OPERATE</code> for an operable one).</li>
+  <a href="../../../reference/api/stamp_requires/"><code>stamp_requires(el)</code></a> (<code>edit</code> by default; pass <a href="../../../reference/api/LevelMode/#operate"><code>LevelMode.OPERATE</code></a> for an operable one).</li>
 <li><strong>A read-only affordance</strong> (a tooltip trigger, an info menu, a badge) is stamped <code>view</code> and takes
   input in every level mode. <code>add_pin_tooltip</code> stamps a pin that triggers its own tooltip; the
-  diagnostics and comment badges <code>BaseSkin</code> draws are stamped this way. It must not offer a write.</li>
+  diagnostics and comment badges <a href="../../../reference/api/BaseSkin/"><code>BaseSkin</code></a> draws are stamped this way. It must not offer a write.</li>
 <li><strong>Tooltips on gated content</strong> show only from the mode that operates the content: a trigger
   inside a gated widget is inert below that mode, as the widget is.</li>
 </ul>
@@ -6442,18 +6442,18 @@ previous setup is restored from the node's right-click menu (ADR 0062).</p>
 <h2 id="stage-view-the-stage-skin-and-the-on_stage-keyword">Stage view: the stage skin and the <code>on_stage</code> keyword<a class="headerlink" href="#stage-view-the-stage-skin-and-the-on_stage-keyword" title="Permanent link">&para;</a></h2>
 <p>A node has a patch skin (<code>props.skin</code>) and a stage skin (<code>props.stage_skin</code>), each resolved framework &lt; graph &lt; node (<code>studio_skin</code> / <code>studio_stage_skin</code>, <code>GraphProperties.default_skin</code> / <code>default_stage_skin</code>); nothing crosses between the two chains. <code>UINode._render</code> draws with the stage skin on a stage canvas and the patch skin on a patch canvas, and passes <code>on_stage=self.channel.stage</code> through <code>SkinFactory.render(key, wrapper, *, on_stage=False, ...)</code> (the error-skin fallback forwards it too). See <a href="../../../adr/0054-the-stage-view/">ADR 0054</a> and <a href="../../../adr/0056-the-view-picks-the-skin/">ADR 0056</a>.</p>
 <ul>
-<li><code>BaseSkin.render(self, main_card, wrapper, *, on_stage: bool)</code> (<code>packages/haywire-core/src/haywire/ui/skin/base.py</code>). The keyword is <strong>required</strong>, so a skin outside the repo breaks loudly when it is not updated. A skin that suits both views draws its stage card when it is true; a skin made for the stage alone (tagged <code>stage-only</code>) may ignore it.</li>
-<li><code>render_pin(..., on_stage: bool)</code> (<code>pin_render.py</code>) is required too. With <code>on_stage=True</code> it returns <code>None</code> for a port whose <code>port.on_stage</code> is false (its wire type is not an on-stage wire); a skin must tolerate that <code>None</code>. A drawn pin on an on-stage wire carries <code>data-pin-on-stage</code>; a stage canvas starts an edge drag only from such a pin, and refuses server-side any new edge it would not draw.</li>
+<li><a href="../../../reference/api/BaseSkin/#render"><code>BaseSkin.render(self, main_card, wrapper, *, on_stage: bool)</code></a> (<code>packages/haywire-core/src/haywire/ui/skin/base.py</code>). The keyword is <strong>required</strong>, so a skin outside the repo breaks loudly when it is not updated. A skin that suits both views draws its stage card when it is true; a skin made for the stage alone (tagged <code>stage-only</code>) may ignore it.</li>
+<li><a href="../../../reference/api/render_pin/"><code>render_pin(..., on_stage: bool)</code></a> (<code>pin_render.py</code>) is required too. With <code>on_stage=True</code> it returns <code>None</code> for a port whose <code>port.on_stage</code> is false (its wire type is not an on-stage wire); a skin must tolerate that <code>None</code>. A drawn pin on an on-stage wire carries <code>data-pin-on-stage</code>; a stage canvas starts an edge drag only from such a pin, and refuses server-side any new edge it would not draw.</li>
 <li><strong>The default skins on stage</strong> (Stacked, Split, and every <code>NodeSkin</code>) ignore three node settings:</li>
 <li><strong>Collapse.</strong> The collapse check is <code>self.is_collapsed(wrapper) and not on_stage</code>: a node collapsed in the patch is drawn expanded.</li>
 <li><strong>Layout direction.</strong> <code>self.layout_of(wrapper, on_stage=on_stage)</code> is <code>LEFT_TO_RIGHT</code> on stage. Pin side and direction vector both come from it.</li>
-<li><strong>Detail.</strong> <code>BaseSkin.honours_detail(*, on_stage)</code> (default <code>True</code>) says whether the node's Detail setting thins the skin's cards in a view; <code>NodeSkin</code> returns <code>not on_stage</code>, and <code>UINode</code> then stamps full detail on the stage card.</li>
+<li><strong>Detail.</strong> <a href="../../../reference/api/BaseSkin/#honours_detail"><code>BaseSkin.honours_detail(*, on_stage)</code></a> (default <code>True</code>) says whether the node's Detail setting thins the skin's cards in a view; <code>NodeSkin</code> returns <code>not on_stage</code>, and <code>UINode</code> then stamps full detail on the stage card.</li>
 <li><strong>The row rule.</strong> On stage a default-skin card draws a row only for a port that renders a widget there (<code>NodeSkin._shows_widget</code>): label plus widget, as in the patch. A port without a shown widget draws no label and no row. An on-stage pin without a widget is drawn alone in a bare pin row, so it keeps an anchor. Folds work on stage: the fold header is the fold's widget, so it follows the same row rule, a closed fold hides its children, and the state is the node's one fold state, shared with the patch. The split skin's config band honours fold state and is skipped when none of its configs shows a widget. A custom skin should follow the rule, or its on-stage cards show rows the default skin omits.</li>
 <li><strong>Ghost pins stay.</strong> <code>render_ghost_pin</code> is unchanged, so an edge whose port is missing keeps its anchor on stage.</li>
 <li>Everything else about the card (the class-list contract above, <code>node-card</code>, <code>drag-handle</code>, the frame) holds on stage as in patch view.</li>
 </ul>
 <h3 id="tags-which-lists-offer-a-skin">Tags: which lists offer a skin<a class="headerlink" href="#tags-which-lists-offer-a-skin" title="Permanent link">&para;</a></h3>
-<p><code>@skin(tags=[...])</code> says what a skin is for; untagged, a skin is <code>general</code>. Every skin list is built by <code>skin_choices(include=..., exclude=...)</code> (<code>haywire.core.skin.settings</code>): a listed skin carries every tag in <code>include</code> and none in <code>exclude</code>.</p>
+<p><a href="../../../reference/api/skin/"><code>@skin(tags=[...])</code></a> says what a skin is for; untagged, a skin is <code>general</code>. Every skin list is built by <a href="../../../reference/api/skin_choices/"><code>skin_choices(include=..., exclude=...)</code></a> (<code>haywire.core.skin.settings</code>): a listed skin carries every tag in <code>include</code> and none in <code>exclude</code>.</p>
 <table>
 <thead>
 <tr>
@@ -6511,24 +6511,24 @@ previous setup is restored from the node's right-click menu (ADR 0062).</p>
 </tr>
 </tbody>
 </table>
-<p>A skin made for the stage alone is tagged <code>["general", "stage-only"]</code>. A skin for one node kind is tagged <code>["special", "stage-only", "&lt;kind&gt;"]</code> (drop <code>stage-only</code> if it suits the patch too), and that node class overrides its <code>stage_skin</code> (or <code>skin</code>) field with <code>skin_choices(include=["special", "&lt;kind&gt;"], exclude=["general"])</code> as its options. The lists decide only what is offered: a write naming any skin is accepted.</p>
+<p>A skin made for the stage alone is tagged <code>["general", "stage-only"]</code>. A skin for one node kind is tagged <code>["special", "stage-only", "&lt;kind&gt;"]</code> (drop <code>stage-only</code> if it suits the patch too), and that node class overrides its <code>stage_skin</code> (or <code>skin</code>) field with <a href="../../../reference/api/skin_choices/"><code>skin_choices(include=["special", "&lt;kind&gt;"], exclude=["general"])</code></a> as its options. The lists decide only what is offered: a write naming any skin is accepted.</p>
 <p><strong>A special skin checks its node.</strong> Being offered only for its node kind does not mean a special skin only ever meets a node that can give it what it needs: a stand-in for a broken node keeps the skin its node had (ADR 0058), and a node's own data can be broken. The skin reads what it needs from the wrapper at every draw and, when it is missing, draws a message in the card naming the cause instead of its face, in <code>hw-text-danger</code>. It does not fall back to another skin: the failure is a developer's to fix and must show. Keep the title and pins in the patch, and leave <code>render_markers</code> alone, so the node's errors stay reachable.</p>
-<p><strong>Widget nodes</strong> are the worked example. <code>WidgetNodeSkin</code> (haybale-core) is tagged <code>["special", "stage-only", "widget-node"]</code>, and <code>BaseWidgetNode.props.stage_skin</code> takes its options from <code>widget_node_stage_skin_choices()</code>, which is <code>skin_choices(include=["special", "widget-node"], exclude=["general"])</code>. A third-party skin for widget nodes joins that list by carrying the same three tags; it needs no change to the nodes. The skin draws only the widget of each outlet the node declares (<code>port.is_outlet() and port.origin is PortOrigin.DECLARED</code>), so a setting promoted to a port never shows on the stage face. Its look per node comes from the widget node's <code>style</code> settings bag (label typography, card background and border, label position, maximum label width): the node owns the bag and the skin reads it, and a node without one draws the default face.</p>
+<p><strong>Widget nodes</strong> are the worked example. <code>WidgetNodeSkin</code> (haybale-core) is tagged <code>["special", "stage-only", "widget-node"]</code>, and <code>BaseWidgetNode.props.stage_skin</code> takes its options from <a href="../../../reference/api/widget_node_stage_skin_choices/"><code>widget_node_stage_skin_choices()</code></a>, which is <a href="../../../reference/api/skin_choices/"><code>skin_choices(include=["special", "widget-node"], exclude=["general"])</code></a>. A third-party skin for widget nodes joins that list by carrying the same three tags; it needs no change to the nodes. The skin draws only the widget of each outlet the node declares (<code>port.is_outlet() and port.origin is PortOrigin.DECLARED</code>), so a setting promoted to a port never shows on the stage face. Its look per node comes from the widget node's <code>style</code> settings bag (label typography, card background and border, label position, maximum label width): the node owns the bag and the skin reads it, and a node without one draws the default face.</p>
 <h2 id="the-inset">The Inset<a class="headerlink" href="#the-inset" title="Permanent link">&para;</a></h2>
 <p><code>InsetSkin</code> (haybale-graph-editor, tagged <code>special</code>, <code>graph-node</code>) draws a Graph-node card whose body shows the interior's stage, so a Group or placement works as an operable module. Only the Graph-node skin lists offer it.</p>
 <ul>
 <li><strong>Faces.</strong> In the patch: the title, then the body, with the card's pins on the layout's edges (pin columns for L2R/R2L, pin strips for T2B/B2T) and its root ghost pins. On a stage: the body alone. Collapsed: the shared folded card. It honours no Detail and draws no port labels, widgets or config ports.</li>
 <li><strong>Body.</strong> An <code>InsetView</code> builds one ordinary <code>UINode</code> per staged interior node, with its stage skin, at its raw stage position (<code>props.get_position(STAGE)</code>), so stage (0, 0) is the body's top-left. The containers carry <code>data-hw-inset-node</code>, never <code>data-node-id</code>. The body has a 240 × 160 floor and clips; an empty stage shows a placeholder. A node whose interior does not resolve gets a message instead of the view: "failed to build" for a stand-in, "has no interior" otherwise.</li>
 <li><strong>Writes.</strong> The cards write through <code>EditRoute.for_subgraph(definition)</code>: the host route's level mode, recorded on the host's history.</li>
-<li><strong>Lifetime.</strong> The host card redraws when an on-stage interior node repaints or the interior's stage membership changes (<code>GraphNode</code>), which rebuilds the view; a change to a node off stage leaves it as drawn. The skin hands <code>view.cleanup</code> to <code>BaseSkin.on_card_cleanup</code>, so the old cards are released with the card. A skin that builds anything outliving its draw call does the same.</li>
+<li><strong>Lifetime.</strong> The host card redraws when an on-stage interior node repaints or the interior's stage membership changes (<code>GraphNode</code>), which rebuilds the view; a change to a node off stage leaves it as drawn. The skin hands <code>view.cleanup</code> to <a href="../../../reference/api/BaseSkin/#on_card_cleanup"><code>BaseSkin.on_card_cleanup</code></a>, so the old cards are released with the card. A skin that builds anything outliving its draw call does the same.</li>
 <li><strong>Input.</strong> <code>canvas.vue</code> makes everything inside <code>[data-hw-inset]</code> inert except stamped (<code>.hw-requires</code>) subtrees the mode reaches, and hides its pins, so a press acts on the host card; box select skips the body. The Inset draws no edges.</li>
 </ul>
 <h2 id="where-the-default-skins-live">Where the default skins live<a class="headerlink" href="#where-the-default-skins-live" title="Permanent link">&para;</a></h2>
-<p>Stacked (the default skin), Split, Error, their <code>NodeSkin</code> base and the <code>NodeSkinSettings</code> geometry bag (namespace <code>ui.node.skin</code>) ship in <strong>haybale-graph-editor</strong>, the library that draws node cards: <code>haybale_graph_editor.skins.node_skin.NodeSkin</code>. A skin that subclasses <code>NodeSkin</code> depends on haybale-graph-editor. A skin built on <code>BaseSkin</code> (as <code>WidgetNodeSkin</code> and the builtin reroute and annotation skins are) depends on haywire-core only. See <a href="../../../adr/0057-the-default-skins-live-in-the-graph-editor/">ADR 0057</a>.</p>
+<p>Stacked (the default skin), Split, Error, their <code>NodeSkin</code> base and the <code>NodeSkinSettings</code> geometry bag (namespace <code>ui.node.skin</code>) ship in <strong>haybale-graph-editor</strong>, the library that draws node cards: <code>haybale_graph_editor.skins.node_skin.NodeSkin</code>. A skin that subclasses <code>NodeSkin</code> depends on haybale-graph-editor. A skin built on <a href="../../../reference/api/BaseSkin/"><code>BaseSkin</code></a> (as <code>WidgetNodeSkin</code> and the builtin reroute and annotation skins are) depends on haywire-core only. See <a href="../../../adr/0057-the-default-skins-live-in-the-graph-editor/">ADR 0057</a>.</p>
 <h2 id="todo">TODO<a class="headerlink" href="#todo" title="Permanent link">&para;</a></h2>
 <ul class="task-list">
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Write content</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Document <code>@skin(hidden=True)</code> — registers a skin normally but excludes it from the skin picker (used by the error/fallback skin, which sets <code>_is_error=True, hidden=True</code>). See glossary term <strong>Hidden component</strong>.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Document <a href="../../../reference/api/skin/"><code>@skin(hidden=True)</code></a> — registers a skin normally but excludes it from the skin picker (used by the error/fallback skin, which sets <code>_is_error=True, hidden=True</code>). See glossary term <strong>Hidden component</strong>.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Verify against codebase</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Archive source files</li>
 </ul>

@@ -5682,14 +5682,14 @@
 
 <h1 id="adapter-canonical-example">Adapter — Canonical Example<a class="headerlink" href="#adapter-canonical-example" title="Permanent link">&para;</a></h1>
 <h2 id="1-what-it-solves">1. What it solves<a class="headerlink" href="#1-what-it-solves" title="Permanent link">&para;</a></h2>
-<p>An <strong>adapter</strong> converts a value from one datatype to another so that ports of incompatible types can be connected. When a user drags an edge from a <code>Temperature</code> outlet to a <code>STRING</code> inlet, the framework asks the adapter registry: "is there a chain from <code>Temperature</code> to <code>STRING</code>?" If yes, an adapter chain is attached to the edge and values are converted automatically as they flow through it.</p>
+<p>An <strong>adapter</strong> converts a value from one datatype to another so that ports of incompatible types can be connected. When a user drags an edge from a <code>Temperature</code> outlet to a <a href="../../../reference/api/types/#string"><code>STRING</code></a> inlet, the framework asks the adapter registry: "is there a chain from <code>Temperature</code> to <a href="../../../reference/api/types/#string"><code>STRING</code></a>?" If yes, an adapter chain is attached to the edge and values are converted automatically as they flow through it.</p>
 <p>You author an adapter when:</p>
 <ul>
 <li>You introduce a new datatype that should interoperate with existing types (e.g. <code>Temperature → FLOAT</code> so any FLOAT-consuming node can also accept a <code>Temperature</code>).</li>
 <li>Two existing types need a conversion that's not built in (e.g. <code>Color → STRING</code> for hex export, <code>STRING → Color</code> for hex parsing).</li>
 <li>You want to specialise the conversion priority when multiple paths exist.</li>
 </ul>
-<p>Adapters operate on <strong>unwrapped values</strong> — they receive and return raw Python objects (<code>float</code>, <code>str</code>, an instance of your custom class), never <code>IType</code> wrappers. Subclassing inheritance does most of the work for you: a derived primitive is automatically connectable to its ancestor type without any adapter (e.g. <code>Temperature</code> outlet → <code>FLOAT</code> inlet just works). You only need an adapter when the conversion is <em>not</em> a simple inheritance walk.</p>
+<p>Adapters operate on <strong>unwrapped values</strong> — they receive and return raw Python objects (<code>float</code>, <code>str</code>, an instance of your custom class), never <a href="../../../reference/api/IType/"><code>IType</code></a> wrappers. Subclassing inheritance does most of the work for you: a derived primitive is automatically connectable to its ancestor type without any adapter (e.g. <code>Temperature</code> outlet → <a href="../../../reference/api/types/#float"><code>FLOAT</code></a> inlet just works). You only need an adapter when the conversion is <em>not</em> a simple inheritance walk.</p>
 <h2 id="2-how-it-fits">2. How it fits<a class="headerlink" href="#2-how-it-fits" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Author declares                Library registers              Edge build
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>────────────────               ─────────────────              ──────────
@@ -5710,9 +5710,9 @@
 </span></code></pre></div>
 <p>The registry handles <strong>chain assembly</strong> automatically. If you register <code>Temperature → FLOAT</code> and <code>FLOAT → STRING</code>, the framework can route <code>Temperature → STRING</code> through both — no explicit chain adapter needed.</p>
 <p>The runtime mechanics — when chains are searched, how they are tested at edge-build time, when adapter chain rebuild happens after hot-reload — live in <a href="../../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>. This file documents the <em>authoring</em> surface only.</p>
-<p><strong>Boundaries.</strong> Datatype declaration (<code>@type</code>, <code>PrimitiveType</code>, <code>BaseType</code>, the <code>default</code> dict) lives in <a href="../../datatypes/datatype-canon/">components/datatypes</a>. The edge lifecycle (validation, sample-test, link/unlink/detach) lives in <a href="../../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>.</p>
+<p><strong>Boundaries.</strong> Datatype declaration (<a href="../../../reference/api/type/"><code>@type</code></a>, <a href="../../../reference/api/PrimitiveType/"><code>PrimitiveType</code></a>, <a href="../../../reference/api/BaseType/"><code>BaseType</code></a>, the <code>default</code> dict) lives in <a href="../../datatypes/datatype-canon/">components/datatypes</a>. The edge lifecycle (validation, sample-test, link/unlink/detach) lives in <a href="../../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>.</p>
 <h2 id="3-important-concepts">3. Important concepts<a class="headerlink" href="#3-important-concepts" title="Permanent link">&para;</a></h2>
-<p><strong>The <code>@adapter</code> decorator.</strong> Attaches <code>class_identity</code> (used by <code>BaseRegistry</code> for hot-reload), records <code>converts_from</code> and <code>converts_to</code>, and registers the adapter with <code>AdapterRegistry</code> automatically when its module is loaded.</p>
+<p><strong>The <a href="../../../reference/api/adapter/"><code>@adapter</code></a> decorator.</strong> Attaches <code>class_identity</code> (used by <code>BaseRegistry</code> for hot-reload), records <code>converts_from</code> and <code>converts_to</code>, and registers the adapter with <a href="../../../reference/api/AdapterRegistry/"><code>AdapterRegistry</code></a> automatically when its module is loaded.</p>
 <table>
 <thead>
 <tr>
@@ -5725,12 +5725,12 @@
 <tr>
 <td><code>converts_from</code></td>
 <td>yes</td>
-<td>Source <code>IType</code> class</td>
+<td>Source <a href="../../../reference/api/IType/"><code>IType</code></a> class</td>
 </tr>
 <tr>
 <td><code>converts_to</code></td>
 <td>yes</td>
-<td>Target <code>IType</code> class</td>
+<td>Target <a href="../../../reference/api/IType/"><code>IType</code></a> class</td>
 </tr>
 <tr>
 <td><code>description</code></td>
@@ -5749,7 +5749,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong><code>BaseAdapter</code> is the class to subclass.</strong> It implements the <code>IAdapter</code> interface (<code>packages/haywire-core/src/haywire/core/adapter/base.py</code>). You implement two methods:</p>
+<p><strong><a href="../../../reference/api/BaseAdapter/"><code>BaseAdapter</code></a> is the class to subclass.</strong> It implements the <code>IAdapter</code> interface (<code>packages/haywire-core/src/haywire/core/adapter/base.py</code>). You implement two methods:</p>
 <table>
 <thead>
 <tr>
@@ -5794,7 +5794,7 @@
 <tr>
 <td><code>execute(value)</code></td>
 <td><code>convert(value)</code> then chains</td>
-<td>Run the full adapter chain. You normally don't override this — <code>BaseAdapter</code> handles chaining automatically.</td>
+<td>Run the full adapter chain. You normally don't override this — <a href="../../../reference/api/BaseAdapter/"><code>BaseAdapter</code></a> handles chaining automatically.</td>
 </tr>
 </tbody>
 </table>
@@ -5808,7 +5808,7 @@
 <li>Only after the chain succeeds is the edge <code>link</code>ed.</li>
 </ol>
 <p>This catches type errors at <em>connection</em> time, not at first execution — so users see "this edge cannot be made" in the UI rather than a crashed flow.</p>
-<p><strong>Hot-reload.</strong> <code>AdapterRegistry</code> extends <code>BaseRegistry</code>. When an adapter file changes:</p>
+<p><strong>Hot-reload.</strong> <a href="../../../reference/api/AdapterRegistry/"><code>AdapterRegistry</code></a> extends <code>BaseRegistry</code>. When an adapter file changes:</p>
 <ol>
 <li>The old class is unregistered.</li>
 <li>The new class is registered under the same <code>(converts_from, converts_to)</code> key.</li>
@@ -5824,49 +5824,40 @@
 <p>Source: <code>barn/haybale-testing/haybale_testing/adapters/test_adapters.py</code></p>
 <p>Three single-step adapters that form a chain: <code>TEST_BOOL → TEST_INT → TEST_FLOAT → TEST_STRING</code>. The framework assembles multi-hop chains automatically — no explicit <code>TEST_BOOL → TEST_STRING</code> adapter is needed.</p>
 <p><strong>Bool → Int:</strong></p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">BoolToIntAdapter</span><span class="p">(</span><span class="n">BaseAdapter</span><span class="p">):</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert bool to integer&quot;&quot;&quot;</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="nd">@override</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_test_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        <span class="k">return</span> <span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">([</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">])</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="nd">@adapter</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">&quot;Convert integer to float&quot;</span><span class="p">,</span> <span class="n">converts_from</span><span class="o">=</span><span class="n">TEST_INT</span><span class="p">,</span> <span class="n">converts_to</span><span class="o">=</span><span class="n">TEST_FLOAT</span><span class="p">)</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="k">class</span><span class="w"> </span><span class="nc">IntToFloatAdapter</span><span class="p">(</span><span class="n">BaseAdapter</span><span class="p">):</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nd">@adapter</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">&quot;Convert bool to integer&quot;</span><span class="p">,</span> <span class="n">converts_from</span><span class="o">=</span><span class="n">TEST_BOOL</span><span class="p">,</span> <span class="n">converts_to</span><span class="o">=</span><span class="n">TEST_INT</span><span class="p">)</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">BoolToIntAdapter</span><span class="p">(</span><span class="n">BaseAdapter</span><span class="p">):</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert bool to integer&quot;&quot;&quot;</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="nd">@override</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_test_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        <span class="k">return</span> <span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">([</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">])</span>
 </span></code></pre></div>
 <p>from: <code>BoolToIntAdapter</code> — registry_key: <code>haybale-testing:adapter:BoolToIntAdapter</code></p>
 <p><strong>Int → Float:</strong></p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_test_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randrange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nd">@adapter</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">&quot;Convert integer to float&quot;</span><span class="p">,</span> <span class="n">converts_from</span><span class="o">=</span><span class="n">TEST_INT</span><span class="p">,</span> <span class="n">converts_to</span><span class="o">=</span><span class="n">TEST_FLOAT</span><span class="p">)</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">IntToFloatAdapter</span><span class="p">(</span><span class="n">BaseAdapter</span><span class="p">):</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="nd">@override</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nd">@adapter</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">&quot;Convert float to string&quot;</span><span class="p">,</span> <span class="n">converts_from</span><span class="o">=</span><span class="n">TEST_FLOAT</span><span class="p">,</span> <span class="n">converts_to</span><span class="o">=</span><span class="n">TEST_STRING</span><span class="p">)</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">class</span><span class="w"> </span><span class="nc">FloatToStringAdapter</span><span class="p">(</span><span class="n">BaseAdapter</span><span class="p">):</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert float to string&quot;&quot;&quot;</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="nd">@override</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_test_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randrange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
 </span></code></pre></div>
 <p>from: <code>IntToFloatAdapter</code> — registry_key: <code>haybale-testing:adapter:IntToFloatAdapter</code></p>
 <p><strong>Float → String:</strong></p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_test_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randrange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="c1"># BoolToIntAdapter, IntToFloatAdapter, FloatToStringAdapter — see above.</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="c1"># Together they form a chain: TEST_BOOL → TEST_INT → TEST_FLOAT → TEST_STRING.</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="c1"># The framework assembles multi-hop chains automatically; no explicit chain</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="c1"># adapter is needed for TEST_BOOL → TEST_STRING.</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@adapter</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">&quot;Convert float to string&quot;</span><span class="p">,</span> <span class="n">converts_from</span><span class="o">=</span><span class="n">TEST_FLOAT</span><span class="p">,</span> <span class="n">converts_to</span><span class="o">=</span><span class="n">TEST_STRING</span><span class="p">)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">FloatToStringAdapter</span><span class="p">(</span><span class="n">BaseAdapter</span><span class="p">):</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Convert float to string&quot;&quot;&quot;</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="nd">@override</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">convert</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">get_test_value</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">randrange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
 </span></code></pre></div>
 <p>from: <code>FloatToStringAdapter</code> — registry_key: <code>haybale-testing:adapter:FloatToStringAdapter</code></p>
 <p><strong>Compound type adapter</strong> — <code>STRING_MAP → ARRAY</code> from <code>barn/haybale-example/haybale_example/adapters/compound_adapters.py:MapsStringArrayAdapter</code>. Demonstrates a cross-category conversion with <code>get_test_value()</code> delegating to the chain and <code>get_test_repetitions()</code> set above 1:</p>
@@ -5920,7 +5911,7 @@
 </thead>
 <tbody>
 <tr>
-<td><code>@adapter(converts_from=, converts_to=)</code> decorator</td>
+<td><a href="../../../reference/api/adapter/"><code>@adapter(converts_from=, converts_to=)</code></a> decorator</td>
 <td>every class</td>
 </tr>
 <tr>
@@ -5986,13 +5977,13 @@
 </tr>
 </tbody>
 </table>
-<p>For datatype declaration (the <code>Color</code> and <code>Temperature</code> classes themselves), see <a href="../../datatypes/datatype-canon/">components/datatypes</a>. For the edge build pipeline that consumes these adapters at connection time, see <a href="../../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>.</p>
+<p>For declaring the datatypes these adapters convert between, see <a href="../../datatypes/datatype-canon/">components/datatypes</a>. For the edge build pipeline that consumes these adapters at connection time, see <a href="../../../architecture/execution/edges/edges-arch/">architecture/execution/edges</a>.</p>
 <hr />
 <h2 id="quick-reference">Quick reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
 <h3 id="authoring-checklist">Authoring checklist<a class="headerlink" href="#authoring-checklist" title="Permanent link">&para;</a></h3>
 <ul class="task-list">
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>@adapter(converts_from=Source, converts_to=Target)</code> decorator</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Inherit from <code>BaseAdapter</code></li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <a href="../../../reference/api/adapter/"><code>@adapter(converts_from=Source, converts_to=Target)</code></a> decorator</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Inherit from <a href="../../../reference/api/BaseAdapter/"><code>BaseAdapter</code></a></li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Implement <code>convert(self, value)</code> — operates on <strong>unwrapped</strong> Python values</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Implement <code>get_test_value(self)</code> — return a sample of the source type</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Override <code>get_test_repetitions()</code> if the conversion is non-deterministic</li>
@@ -6033,7 +6024,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Wrapping the return value in an <code>IType</code> (e.g. <code>return FLOAT(value)</code>)</td>
+<td>Wrapping the return value in an <a href="../../../reference/api/IType/"><code>IType</code></a> (e.g. <code>return FLOAT(value)</code>)</td>
 <td><code>convert()</code> returns unwrapped values; the framework wraps them</td>
 </tr>
 <tr>
