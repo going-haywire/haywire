@@ -30,13 +30,27 @@ from .settings import Settings
 
 @dataclass_transform(field_specifiers=(setting, shadow, watch, graph))
 class NodeSettings(Settings):
-    """Base class for node-local settings.
+    """Base class of a node's settings bag: values each node holds, saved with the graph.
 
-    Declare as an inner class on a @node class.  The @node decorator assigns
-    ``_setting_key`` to each ``setting()`` descriptor, and the node instance
-    injects the registry at construction so mirror fields resolve.
+    Declare one as an inner class of a ``@node`` class, or attach a shared one with
+    ``bag()``; the attribute name is the accessor (``self.filter``), and a field is
+    keyed ``'<accessor>.<field>'``. ``@node`` collects bags along the node's MRO, so
+    a bag on a shared base reaches every node derived from it, and a bag shared
+    under several accessor names gets its own keyed fields under each.
 
-    NodeSettings are never registered with SettingsRegistry.
+    The graph saves only the fields set locally. Each field shows in the node's
+    settings panel and can be promoted to a port (``promote_setting``).
+    ``NodeSettings`` bags are never registered with ``SettingsRegistry``.
+
+    Example::
+
+        @node(label="Blur")
+        class BlurNode(BaseNode):
+            class filter(NodeSettings):
+                radius = setting[FLOAT](2.0, min=0.0, max=50.0, label="Radius")
+
+            def worker(self, context, image):
+                self.out("image", blur(image, self.filter.radius))
     """
 
     pass
