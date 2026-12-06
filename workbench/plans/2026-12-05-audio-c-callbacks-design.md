@@ -223,8 +223,9 @@ threads: counted at the Line, macOS lost 35.5 %, not 70.6 %, so Linux's 50.1 % i
 amounts: a little more on Linux under heavy load, a little less under light load. That is not
 the "JACK loses more" the rule meant. macOS still gains on both sides (the input, and the output
 dropouts and #342's latency that Linux does not have), and its harness and machine are at hand.
-The JACK slice has its before now, so it can follow without a further measurement. The platform
-order is the owner's word.
+The JACK slice has its before now, so it can follow without a further measurement.
+
+**Decided (owner, 2026-12-06): O-b**, PortAudio first, JACK second.
 
 Windows: same code as macOS (PortAudio), so it costs a wheel and a test run, not a slice. Its
 wheel is in the C package's matrix from its first release (option W-a in slice 1) or later.
@@ -360,7 +361,7 @@ where the package is missing, against fake device drivers (no sound card in CI).
 | P: form of the C code | a separate cffi ABI-mode shared library · b in haybale-audio · c API mode · d rtmixer · e child process · f free-threaded | **a** |
 | N: home and name | a new repository · b monorepo folder; name | **a**; name yours (not `haybale-*`) |
 | D: dependency | a markers · b extra · c everywhere with sdist | **a** |
-| O: platform order | a Linux first · b PortAudio first · c both | **b**: slice 0 shows Linux losing input as macOS does, not more |
+| O: platform order | a Linux first · b PortAudio first · c both **b, decided** (owner, 2026-12-06), after slice 0 |
 | W: Windows wheel | a in 0.1.0 · b later | **a** (the code is the same as macOS) |
 | F: fallback | a automatic · b + settings switch · c + env var | **b** |
 | C: PipeWire folder | a keep · b only with the fallback · c remove | **b**, after the stress |
