@@ -5970,7 +5970,7 @@ hyphens, punctuation dropped (<code>### 5.1 Dry run</code> → <code>#51-dry-run
 <tr>
 <td><code>scope</code></td>
 <td>required</td>
-<td>one sentence, third person: what the page covers. On a served page it is all the agent sees first, so it says when to read the page.</td>
+<td>one sentence, third person: what the page covers. A served page's scope is all an agent sees of it before reading, as its line in the bridge's index, so it opens with when to read the page, <em>Read when …</em> or <em>Read before …</em>, then a dash and what the page covers: <code>Read when declaring a node's ports — as_inlet / as_outlet / as_config, …</code>. Keep it to one line of the index.</td>
 </tr>
 <tr>
 <td><code>see-also</code></td>
@@ -5980,7 +5980,7 @@ hyphens, punctuation dropped (<code>### 5.1 Dry run</code> → <code>#51-dry-run
 <tr>
 <td><code>serve</code></td>
 <td>optional</td>
-<td><code>product</code>: listed in the index the Farmhand bridge gives every agent session, served as <code>farmhand://docs/&lt;path&gt;</code> from the docs haywire-core ships (snippets expanded, links rewritten). <code>developer</code>: listed for sessions in the org's repositories, served as <code>farmhand://dev/&lt;path&gt;</code> from the folder <code>[tool.haywire.agents] developer-docs</code> names, as written. Mark only the pages an agent should read before a task; every page is in <code>farmhand://docs/_manifest</code>.</td>
+<td><code>product</code>: listed in the index the Farmhand bridge gives every agent session, served as <code>farmhand://docs/&lt;path&gt;</code> from the docs haywire-core ships (snippets expanded, links rewritten). <code>developer</code>: listed for sessions in the org's repositories, served as <code>farmhand://dev/&lt;path&gt;</code> from the folder <code>[tool.haywire.agents] developer-docs</code> names, snippets as written, links rewritten (to <code>farmhand://dev/…</code> for another <code>developer</code> page, <code>farmhand://docs/…</code> for any other). Every canon is <code>product</code>; beyond them, mark only the pages an agent should read before a task; every page is in <code>farmhand://docs/_manifest</code>.</td>
 </tr>
 </tbody>
 </table>
