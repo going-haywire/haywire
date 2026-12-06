@@ -10,7 +10,7 @@ see-also:
 # Share an update
 
 **For:** library authors whose library is already shared once
-([Create and first share](create-and-share.md)).
+([Create and share](../use/create-and-share.md)).
 
 ```mermaid
 sequenceDiagram
