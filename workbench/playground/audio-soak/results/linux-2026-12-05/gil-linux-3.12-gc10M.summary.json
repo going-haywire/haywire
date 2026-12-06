@@ -1,0 +1,132 @@
+{
+  "name": "gil-linux-3.12-gc10M",
+  "args": {
+    "name": "gil-linux-3.12-gc10M",
+    "graph": "loop",
+    "minutes": 1.0,
+    "warmup": 8.0,
+    "in_device": "soak-loop",
+    "in_channels": "4-4",
+    "out_device": "soak-loop",
+    "devices_in": 1,
+    "extra_in_device": null,
+    "block": 256,
+    "line_block": 256,
+    "chunk": 256,
+    "prefill": 8,
+    "buffer_ms": 20.0,
+    "chain": 0,
+    "subscribers": 1,
+    "outs_per_subscriber": false,
+    "slow_us": 0.0,
+    "dsp_taps": 0,
+    "hog_ms": 0.0,
+    "hog_every": 2.0,
+    "gc_every": 3.0,
+    "gc_objects": 10000000,
+    "imports": "",
+    "import_after": 5.0,
+    "busy_threads": 0,
+    "cycles": 0,
+    "on_s": 1.0,
+    "off_s": 0.2,
+    "edit_every": 0.0,
+    "latency": true,
+    "loop_device": "soak-loop",
+    "loop_backend": "jack",
+    "ref_ch": 3,
+    "cap_ch": 0,
+    "speech_every": 6.0,
+    "speech_amp": 0.3,
+    "no_probe": false,
+    "save": null,
+    "max_in_peak": 0.0
+  },
+  "knobs": {
+    "line_block": 256,
+    "chunk": 256,
+    "buffer_s": 0.02
+  },
+  "env": {
+    "python": "3.12.12",
+    "platform": "Linux-7.2.15-1-omarchy-x86_64-with-glibc2.44",
+    "machine": "x86_64",
+    "portaudio": "PortAudio V19.7.0-devel, revision unknown",
+    "commit": "80be3cb29",
+    "switch_interval_s": 0.005,
+    "pipewire": [
+      "Linked with libpipewire 1.6.9"
+    ]
+  },
+  "seconds": 61.9,
+  "stop_s": 1.358,
+  "final": {
+    "in_block": 256,
+    "in_latency_ms": 21.33,
+    "in_lost": 0,
+    "in_overflows": 0,
+    "in_missed": 0,
+    "out_queue_ms": 41.31,
+    "out_depth": 1983,
+    "out_period": 1024,
+    "out_device_frames": 2048,
+    "out_target": 2048,
+    "drift_integral": -301.931,
+    "out_stalls": 2,
+    "out_late": 0,
+    "out_dropped": 0,
+    "out_overrun_frames": 0
+  },
+  "after_warmup": {
+    "in_lost": 0,
+    "in_overflows": 0,
+    "in_missed": 0,
+    "out_stalls": 2,
+    "out_late": 0,
+    "out_dropped": 0
+  },
+  "callback": {
+    "paths": [
+      "jack"
+    ],
+    "calls": 1872,
+    "frames_per_s": 31728.8,
+    "line_frames_per_s": 31728.8,
+    "line_rate": 48000,
+    "lines": 1,
+    "since_first_s": 60.4,
+    "frames_per_call": [
+      1024
+    ],
+    "cb_dur_us": {
+      "n": 1872,
+      "p50": 153.10874616820306,
+      "p99": 4623.810213992604,
+      "max": 308328.56614142656
+    },
+    "cb_gap_ms": {
+      "n": 1871,
+      "p50": 21.13489039836648,
+      "p99": 312.60793671239554,
+      "max": 1731.4711608923972
+    }
+  },
+  "gil_wait_max_ms": 1717.44,
+  "in_peak": null,
+  "loopback": {
+    "latency_ms": {
+      "n": 41,
+      "p50": 105.16666666666667,
+      "p99": 573.4416666666673,
+      "max": 770.5833333333333,
+      "min": 82.02083333333333
+    },
+    "clicks_sent": 62,
+    "clicks_back": 41,
+    "loop_overflows": 0,
+    "loop_underflows": 0,
+    "peak_ref": 0.483641117811203,
+    "peak_cap": 0.48414644598960876,
+    "error": null
+  }
+}

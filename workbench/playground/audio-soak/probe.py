@@ -1,9 +1,11 @@
 """Measuring instruments of the audio soak: the input callback, the GIL, the process, and a loopback.
 
-Nothing here changes haybale-audio's behaviour. ``CallbackProbe`` wraps the PortAudio input stream's
-callback (``sounddevice.InputStream``) to time it; ``GilWatch`` measures how long a plain Python
-thread waits to run; ``Sampler`` writes one JSON line a second with every counter; ``Loopback``
-plays clicks or speech into a loopback device and finds them again where the graph played them.
+Nothing here changes haybale-audio's behaviour. ``CallbackProbe`` wraps the input callback to time
+it: PortAudio's (``sounddevice.InputStream``) on macOS and Windows, JACK's (``_JackInput._process``)
+on Linux, and counts the frames that reach ``InputLine._on_audio`` on either; ``GilWatch`` measures
+how long a plain Python thread waits to run; ``Sampler`` writes one JSON line a second with every
+counter; ``Loopback`` plays clicks or speech into a loopback device and finds them again where the
+graph played them, and ``JackLoopback`` does the same through a JACK client of its own.
 """
 
 # A command-line tool: it reports on stdout.
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -67,12 +70,17 @@ class LogHistogram:
 
 
 class CallbackProbe:
-    """Times every call of the PortAudio input callback, from inside PortAudio's realtime thread.
+    """Times every call of the input callback, from inside the sound system's realtime thread.
 
     Per call: ``dur`` is the Python body's time (haybale-audio's ``InputLine._on_audio`` and
-    sounddevice's wrapper), ``gap`` the time since the previous call started, and ``lag`` PortAudio's
-    own ``currentTime - inputBufferAdcTime`` at entry: how long after the block was recorded the
-    callback got to run, which grows when the thread waits for the GIL.
+    sounddevice's wrapper, or ``_JackInput._process`` with its reblocking), ``gap`` the time since
+    the previous call started, and ``lag`` how long after the block was recorded the callback got to
+    run, which grows when the thread waits for the GIL: PortAudio's own ``currentTime -
+    inputBufferAdcTime`` at entry, or JACK's ``frames_since_cycle_start``.
+
+    Apart from the callback, ``install_line`` counts the frames that reach ``InputLine._on_audio``,
+    the same on both paths: ``line_frames`` per window, against the Line's ``sample_rate``, is the
+    input that reached Python (``in_short_pct``).
     """
 
     def __init__(self) -> None:
@@ -91,8 +99,17 @@ class CallbackProbe:
         self.watch_peak = False
         self.peak = 0.0
         """Largest input sample seen, while ``watch_peak`` (a guard against playing sound aloud)."""
+        self.paths: set[str] = set()
+        """The callbacks timed: ``portaudio``, ``jack``."""
+        self._line_frames = 0
+        self.line_frames_total = 0
+        self.line_first_at: float | None = None
+        self.line_last_at = 0.0
+        self.line_rate = 0
+        self._lines: set[int] = set()
 
     def install(self) -> None:
+        """Wrap sounddevice's input stream: before haybale-audio opens one."""
         import sounddevice as sd
 
         probe = self
@@ -114,16 +131,73 @@ class CallbackProbe:
                     callback(indata, frames, t, status)
                     if probe.watch_peak:
                         probe.peak = max(probe.peak, float(np.abs(indata).max()))
-                    probe._note(key, start, time.perf_counter() - start, lag, frames)
+                    probe._note(key, start, time.perf_counter() - start, lag, frames, "portaudio")
 
                 super().__init__(*args, callback=timed, **kwargs)
 
         sd.InputStream = ProbedInputStream
 
-    def _note(self, key: int, start: float, dur: float, lag: float, frames: int) -> None:
+    def install_haybale(self) -> None:
+        """Wrap JACK's input callback and count the Line's frames: after the libraries loaded."""
+        self.install_jack()
+        self.install_line()
+
+    def install_jack(self) -> None:
+        """Wrap ``_JackInput._process``, which each JACK input client registers when it is made."""
+        from haybale_audio.io import jack_system
+
+        probe = self
+        original = jack_system._JackInput._process
+        rates: dict[int, float] = {}
+
+        def timed(stream: Any, frames: int) -> None:
+            start = time.perf_counter()
+            key = id(stream)
+            try:
+                client = stream._client
+                rate = rates.get(key) or rates.setdefault(key, float(client.samplerate))
+                lag = client.frames_since_cycle_start / rate
+            except Exception:  # a fake client, or a server that reports no times
+                lag = float("nan")
+            try:
+                original(stream, frames)
+            finally:
+                probe._note(key, start, time.perf_counter() - start, lag, frames, "jack")
+
+        jack_system._JackInput._process = timed  # type: ignore[method-assign]
+
+    def install_line(self) -> None:
+        """Count the frames of every block that reaches ``InputLine._on_audio``, on any path."""
+        from haybale_audio.io import lines
+
+        probe = self
+        original = lines.InputLine._on_audio
+
+        def counted(line: Any, data: np.ndarray, overflowed: bool, missed: int) -> None:
+            original(line, data, overflowed, missed)
+            if probe.watch_peak:
+                probe.peak = max(probe.peak, float(np.abs(data).max()))
+            probe._note_line(id(line), int(data.shape[0]), int(line.sample_rate or 0))
+
+        lines.InputLine._on_audio = counted  # type: ignore[method-assign]
+
+    def _note_line(self, key: int, frames: int, rate: int) -> None:
+        now = time.perf_counter()
+        with self._lock:
+            self._lines.add(key)
+            self._line_frames += frames
+            self.line_frames_total += frames
+            if self.line_first_at is None:
+                self.line_first_at = now
+            self.line_last_at = now
+            if rate:
+                self.line_rate = rate
+
+    def _note(self, key: int, start: float, dur: float, lag: float, frames: int, path: str) -> None:
         last = self._last.get(key)
         self._last[key] = start
         with self._lock:
+            self.paths.add(path)
             self.calls += 1
             self.frames.add(frames)
             self.total_frames += frames
@@ -142,11 +216,16 @@ class CallbackProbe:
             self._dur, self._gap, self._lag = [], [], []
             self.all_dur.add(dur)
             self.all_gap.add(gap)
+            line_frames, self._line_frames = self._line_frames, 0
+            lines_seen = len(self._lines)
         lag = [x for x in lag if x == x]
         return {
             "cb_dur_us": {k: (v * 1e6 if k != "n" else v) for k, v in _percentiles(dur).items()},
             "cb_gap_ms": {k: (v * 1e3 if k != "n" else v) for k, v in _percentiles(gap).items()},
             "cb_lag_ms": {k: (v * 1e3 if k != "n" else v) for k, v in _percentiles(lag).items()},
+            "line_frames": line_frames,
+            "line_count": lines_seen,
+            "line_rate": self.line_rate,
         }
 
     def totals(self) -> dict[str, Any]:
@@ -156,9 +235,14 @@ class CallbackProbe:
             self._dur, self._gap = [], []
             dur, gap = self.all_dur.percentiles(), self.all_gap.percentiles()
         span = self.last_at - (self.first_at or self.last_at)
+        line_span = self.line_last_at - (self.line_first_at or self.line_last_at)
         return {
+            "paths": sorted(self.paths),
             "calls": self.calls,
             "frames_per_s": round(self.total_frames / span, 1) if span > 0 else None,
+            "line_frames_per_s": round(self.line_frames_total / line_span, 1) if line_span > 0 else None,
+            "line_rate": self.line_rate,
+            "lines": len(self._lines),
             "since_first_s": round(span, 1),
             "frames_per_call": sorted(self.frames),
             "cb_dur_us": {k: (v * 1e6 if k != "n" else v) for k, v in dur.items()},
@@ -311,6 +395,7 @@ class Loopback:
         threshold: float = 0.05,
     ) -> None:
         self.device, self.ref, self.cap, self.mode = device, ref, cap, mode
+        self.every_s = every_s
         self.every = int(every_s * rate)
         self.rate = rate
         self.speech = speech
@@ -329,6 +414,8 @@ class Loopback:
         self.error: str | None = None
         self.overflows = 0
         self.underflows = 0
+        self._last_ref = self._last_cap = -rate  # the frame each channel was last loud
+        self._quiet_needed = int(0.2 * rate)
 
     def start(self) -> None:
         self._thread.start()
@@ -336,6 +423,24 @@ class Loopback:
     def stop(self) -> None:
         self._stop.set()
         self._thread.join(timeout=5)
+
+    def _listen(self, in_at: int, ref: np.ndarray, cap: np.ndarray) -> None:
+        """Note the loudness of a block read at frame ``in_at``; find the clicks' onsets in it."""
+        ref, cap = np.abs(ref), np.abs(cap)
+        self.peak_ref = max(self.peak_ref, float(ref.max()))
+        self.peak_cap = max(self.peak_cap, float(cap.max()))
+        if self.mode != "clicks":
+            return
+        for i in np.flatnonzero(ref > self.threshold):
+            frame = in_at + int(i)
+            if frame - self._last_ref >= self._quiet_needed:
+                self.ref_onsets.append(frame)
+            self._last_ref = frame
+        for i in np.flatnonzero(cap > self.threshold):
+            frame = in_at + int(i)
+            if frame - self._last_cap >= self._quiet_needed:
+                self._found(frame)
+            self._last_cap = frame
 
     def _run(self) -> None:
         import sounddevice as sd
@@ -372,8 +477,6 @@ class Loopback:
         in_at = 0  # frames read
         next_event = self.rate  # the first event after a second
         speech_pos = -1
-        last_ref = last_cap = -self.rate  # the frame each channel was last loud
-        quiet_needed = int(0.2 * self.rate)
         with stream:
             while not self._stop.is_set():
                 out = np.zeros((self.BLOCK, channels), dtype=np.float32)
@@ -401,21 +504,7 @@ class Loopback:
                 data, overflowed = stream.read(self.BLOCK)
                 if overflowed:
                     self.overflows += 1
-                ref = np.abs(data[:, self.ref])
-                cap = np.abs(data[:, self.cap])
-                self.peak_ref = max(self.peak_ref, float(ref.max()))
-                self.peak_cap = max(self.peak_cap, float(cap.max()))
-                if self.mode == "clicks":
-                    for i in np.flatnonzero(ref > self.threshold):
-                        frame = in_at + int(i)
-                        if frame - last_ref >= quiet_needed:
-                            self.ref_onsets.append(frame)
-                        last_ref = frame
-                    for i in np.flatnonzero(cap > self.threshold):
-                        frame = in_at + int(i)
-                        if frame - last_cap >= quiet_needed:
-                            self._found(frame)
-                        last_cap = frame
+                self._listen(in_at, data[:, self.ref], data[:, self.cap])
                 in_at += self.BLOCK
 
     def _found(self, onset: int) -> None:
@@ -456,6 +545,102 @@ class Loopback:
         }
 
 
+class JackLoopback(Loopback):
+    """The loopback through a JACK client of its own (Linux: PipeWire's JACK layer, or a JACK server).
+
+    ``device`` is a JACK client that passes what it is given through, as a PipeWire virtual source
+    does (``linux_run.sh``): its input ports (the ones Device Out writes) come back on its output
+    ports (the ones Device In reads), port for port. The loopback writes its clicks into the device's
+    input port ``ref`` and reads the device's output ports ``ref`` and ``cap``: as on BlackHole, the
+    device's own delay is in both and cancels out.
+
+    The client's process callback is Python, in this process only: it writes the click and hands
+    copies of the two ports to a thread that finds the onsets. The graph's process is not touched by
+    it. Its client opens through haybale-audio's ``jack_system.connect``, so PipeWire never cancels
+    its thread inside Python (``.insights/project_pipewire_jack_cancel_hang.md``), and its name starts
+    with ``CLIENT_PREFIX``, so it is never listed as a device. Clicks and silence only.
+    """
+
+    CLIENT = "Haywire soak loopback"
+
+    def _run(self) -> None:
+        import queue
+
+        from haybale_audio.io import jack_system
+
+        if self.mode == "speech":
+            self.error = "speech needs the PortAudio loopback"
+            return
+        client = jack_system.connect(self.CLIENT)
+        if client is None:
+            self.error = "loopback did not open: no JACK server answers"
+            return
+        try:
+            self._run_client(client, queue.SimpleQueue())
+        except Exception as exc:  # the thread ends; the summary says why
+            import traceback
+
+            self.error = "".join(traceback.format_exception(exc))[-800:]
+        finally:
+            try:
+                client.deactivate()
+                client.close()
+            except Exception:  # a server that went away: the client dies with the process
+                pass
+
+    def _run_client(self, client: Any, blocks: Any) -> None:
+        from haybale_audio.io import jack_system
+
+        ports = client.get_ports(is_audio=True)
+        reads, _ = jack_system._grouped("input", ports)  # the device's output ports: Device In's
+        writes, _ = jack_system._grouped("output", ports)  # its input ports: Device Out's
+        if self.device not in reads or self.device not in writes:
+            self.error = (
+                f"loopback did not open: JACK lists no device '{self.device}' with both directions; "
+                f"inputs {sorted(reads)}, outputs {sorted(writes)}"
+            )
+            return
+        self.rate = int(client.samplerate)
+        self.every = int(self.every_s * self.rate)
+        self._last_ref = self._last_cap = -self.rate
+        self._quiet_needed = int(0.2 * self.rate)
+        click = burst(self.rate)
+        out = client.outports.register("click")
+        ref_in = client.inports.register("ref")
+        cap_in = client.inports.register("cap")
+        state = {"at": 0, "next": self.rate}
+
+        def process(frames: int) -> None:
+            # JACK's thread: write the click, copy the two inputs, nothing that waits.
+            at = state["at"]
+            buf = out.get_array()
+            buf[:] = 0.0
+            if self.mode == "clicks":
+                while state["next"] < at + frames:
+                    i = state["next"] - at
+                    n = min(len(click), frames - i)
+                    buf[i : i + n] = click[:n]
+                    state["next"] += self.every
+            blocks.put((at, ref_in.get_array().copy(), cap_in.get_array().copy()))
+            state["at"] = at + frames
+
+        def xrun(delay_usecs: float) -> None:
+            self.overflows += 1
+
+        client.set_process_callback(process)
+        client.set_xrun_callback(xrun)
+        client.activate()
+        client.connect(out, writes[self.device][self.ref])
+        client.connect(reads[self.device][self.ref], ref_in)
+        client.connect(reads[self.device][self.cap], cap_in)
+        while not self._stop.is_set():
+            try:
+                at, ref, cap = blocks.get(timeout=0.2)
+            except Exception:  # queue.Empty: no cycle ran in 0.2 s
+                continue
+            self._listen(at, ref, cap)
+
+
 def loopback_main(argv: list[str] | None = None) -> int:
     """Run a ``Loopback`` in a process of its own: one JSON line a second to ``--out``, totals at the end.
 
@@ -471,6 +656,12 @@ def loopback_main(argv: list[str] | None = None) -> int:
 
     p = argparse.ArgumentParser(description="loopback latency / speech player")
     p.add_argument("--device", default="BlackHole 16ch")
+    p.add_argument(
+        "--backend",
+        choices=("auto", "portaudio", "jack"),
+        default="auto",
+        help="auto: JACK on Linux, PortAudio elsewhere",
+    )
     p.add_argument("--ref", type=int, default=15)
     p.add_argument("--cap", type=int, default=0)
     p.add_argument("--mode", choices=("clicks", "speech", "silent"), default="clicks")
@@ -482,7 +673,8 @@ def loopback_main(argv: list[str] | None = None) -> int:
     speech = None
     if a.speech:
         speech, _ = sf.read(a.speech, dtype="float32")
-    loop = Loopback(a.device, a.ref, a.cap, mode=a.mode, every_s=a.every, speech=speech)
+    kind = JackLoopback if backend(a.backend) == "jack" else Loopback
+    loop = kind(a.device, a.ref, a.cap, mode=a.mode, every_s=a.every, speech=speech)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
@@ -500,5 +692,14 @@ def loopback_main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def backend(choice: str) -> str:
+    """The loopback's sound system: ``auto`` is JACK on Linux, where haybale-audio uses JACK too."""
+    if choice != "auto":
+        return choice
+    return "jack" if sys.platform.startswith("linux") else "portaudio"
+
+
 if __name__ == "__main__":
-    raise SystemExit(loopback_main())
+    code = loopback_main()
+    sys.stdout.flush()
+    os._exit(code)  # past the interpreter's teardown, as soak.py: the totals are written already

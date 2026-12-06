@@ -1,0 +1,115 @@
+t=30.103  rss_mb=352.0  cpu_pct=6.0  in_lost=0  in_overflows=0  out_stalls=0  out_late=0  out_queue_ms=40.38  cb_p99=399us max_gap=21.5ms  gil_max=0.5ms  lat=103.77
+WARNING:haywire.core.execution.flow_queue:
+--------------------------------------------------------
+Total Runs            : 1 iterations for flow_BeginPlayEventNode_e74dc824
+Total Executed Nodes  : 2
+Executed Nodes per run: 2 avg
+Executed Nodes range  : 2-2
+Min time per run      : 14.05 ms (iteration 1)
+Max time per run      : 14.05 ms (iteration 1)
+Avg time per run      : 14.05 ms
+Avg time per node     : 7.03 ms
+--------------------------------------------------------
+
+WARNING:haywire.core.execution.flow_queue:
+--------------------------------------------------------
+Total Runs            : 5624 iterations for flow_AudioEventNode_64ccc0fc
+Total Executed Nodes  : 11248
+Executed Nodes per run: 2 avg
+Executed Nodes range  : 2-2
+Min time per run      : 46.48 μs (iteration 12)
+Max time per run      : 16.67 ms (iteration 1)
+Avg time per run      : 66.91 μs
+Avg time per node     : 33.46 μs
+--------------------------------------------------------
+
+{
+ "name": "smoke-linux-3.12",
+ "knobs": {
+  "line_block": 256,
+  "chunk": 256,
+  "buffer_s": 0.02
+ },
+ "env": {
+  "python": "3.12.12",
+  "platform": "Linux-7.2.15-1-omarchy-x86_64-with-glibc2.44",
+  "machine": "x86_64",
+  "portaudio": "PortAudio V19.7.0-devel, revision unknown",
+  "commit": "80be3cb29",
+  "switch_interval_s": 0.005,
+  "pipewire": [
+   "Linked with libpipewire 1.6.9"
+  ]
+ },
+ "seconds": 30.3,
+ "stop_s": 0.153,
+ "final": {
+  "in_block": 256,
+  "in_latency_ms": 21.33,
+  "in_lost": 0,
+  "in_overflows": 0,
+  "in_missed": 0,
+  "out_queue_ms": 41.44,
+  "out_depth": 1989,
+  "out_period": 1024,
+  "out_device_frames": 2048,
+  "out_target": 2048,
+  "drift_integral": -742.88,
+  "out_stalls": 0,
+  "out_late": 0,
+  "out_dropped": 0,
+  "out_overrun_frames": 0
+ },
+ "after_warmup": {
+  "in_lost": 0,
+  "in_overflows": 0,
+  "in_missed": 0,
+  "out_stalls": 0,
+  "out_late": 0,
+  "out_dropped": 0
+ },
+ "callback": {
+  "paths": [
+   "jack"
+  ],
+  "calls": 1406,
+  "frames_per_s": 48034.1,
+  "line_frames_per_s": 48034.0,
+  "line_rate": 48000,
+  "lines": 1,
+  "since_first_s": 30.0,
+  "frames_per_call": [
+   1024
+  ],
+  "cb_dur_us": {
+   "n": 1406,
+   "p50": 136.45831365889245,
+   "p99": 484.1723675840994,
+   "max": 686.3148882985115
+  },
+  "cb_gap_ms": {
+   "n": 1405,
+   "p50": 21.13489039836648,
+   "p99": 21.627185237270204,
+   "max": 21.626826375722885
+  }
+ },
+ "gil_wait_max_ms": 59.35,
+ "in_peak": null,
+ "loopback": {
+  "latency_ms": {
+   "n": 30,
+   "p50": 93.47916666666667,
+   "p99": 105.03854166666666,
+   "max": 105.25,
+   "min": 85.75
+  },
+  "clicks_sent": 31,
+  "clicks_back": 30,
+  "loop_overflows": 0,
+  "loop_underflows": 0,
+  "peak_ref": 0.483641117811203,
+  "peak_cap": 0.48414167761802673,
+  "error": null
+ }
+}

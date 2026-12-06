@@ -2,7 +2,7 @@
 
 Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github.com/going-haywire/haywire/issues/232) (part 3) · For: [#323](https://github.com/going-haywire/haywire/issues/323) · Harness: [workbench/playground/audio-soak/](../playground/audio-soak/README.md)
 
-| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner) |
+| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner); on Linux (JACK on PipeWire), Python 3.12, the GIL sweep and an hour at rest (2026-12-05, [#364](https://github.com/going-haywire/haywire/pull/364)) |
 |---|---|
 | Landed in | [#345](https://github.com/going-haywire/haywire/pull/345) (harness and results, `workbench/playground/audio-soak/`); the bugs it found fixed in [#347](https://github.com/going-haywire/haywire/pull/347) (#344), [#348](https://github.com/going-haywire/haywire/pull/348) (#343), [#350](https://github.com/going-haywire/haywire/pull/350) (#342); [#323](https://github.com/going-haywire/haywire/issues/323) still open; ADR 0102, `docs/haybale/audio/audio-arch.md` |
 
@@ -15,6 +15,7 @@ Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github
 - **The graph is not the limit.** 200 hops, 32 subscribers, 4 Device Outs and 16k-tap FIRs ran clean. A pure-Python node fails exactly at the block period (6 ms on a 5.33 ms block). Churn (120 start/stop cycles, 966 live edits) and speech to text in the same process ran clean.
 - **The studio and wider streams hold too.** In the studio, with the graph shown in 4 browser tabs or with the Audio Devices meters streaming, 601 of 604 clicks came back and every counter read 0 (studio CPU 18–21 %). 64 channels, 4 Device Ins on one device, 3 across two devices, and the microphone in with BlackHole out all ran clean.
 - **Python 3.13 behaves like 3.12** on every sweep: the same block-size edges, the same 6 ms slow-node limit, and the same silent input loss under GIL load (65 % with 8 busy threads, 29 % with 10 M-object collections).
+- **Linux, JACK on PipeWire, loses input the same way** (2026-12-05): 9.1 % at 100 ms holds, 40.6 % with 10 M-object collections, 50.1 % with 8 busy threads, counters at 0; its output does not drop out under holds, and an hour at rest is clean at 100 ms end to end. See *Linux: JACK on PipeWire*.
 - **#323: worth it, for input integrity rather than for latency.** See *Recommendation on #323*.
 
 ## Machine and method
@@ -174,6 +175,36 @@ A first run of the multi-input rows started only the last Device In: the harness
 
 Every 3.13 sweep ran (`results/*-3.13*.md`): blocks, load, GIL on one device and on two. The edges match 3.12 within run-to-run noise. Blocks: Device Buffer 1 ms fails at every block size; at 5 ms every block size had 1–5 `late` a minute (b64: 35.8 ms, 1 stall, 4 late, where 3.12 was clean), and 10 ms is clean from b256 to b64 (b64: 64.1 ms). Load: the slow node fails at 6 ms (`lost` 1132). GIL on two devices, input lost (3.12 → 3.13): 20 ms holds 2.1 → 2.1 %, 100 ms 10.1 → 10.4 %, gc 10 M 28.3 → 29.2 %, 8 busy threads 70.6 → 65.4 %. Device In's `lost` and `overflow` read 0 in every row on both (#344). 3.13's GIL is the same lock; only a free-threaded build would change this, and it was not measured. Churn and speech were not repeated on 3.13.
 
+## Linux: JACK on PipeWire (#323, slice 0)
+
+Run by the owner on 2026-12-05 with `linux_run.sh` (results: [`results/linux-2026-12-05/`](../playground/audio-soak/results/linux-2026-12-05/)). Machine: Intel i7-7700K, 8 cores, 32 GB, Omarchy (Linux 7.2.15), PipeWire 1.6.9 at 48 kHz and a quantum of 1024 (its default, left as it was), Python 3.12.12, haywire at `80be3cb29`. Device In and Device Out run through JACK on PipeWire (`paths: jack`) on a PipeWire virtual source, `soak-loop`, that passes what is played into it back as its input: the same graph and channels as on macOS (Device In on channel 4, Device Out on 1–2, the click on 4 and found again on 1), Device Buffer 20 ms. Input loss is counted at `InputLine._on_audio` here (frames that reached the Line against 48 kHz); on PortAudio this gives the same figures as the macOS tables (checked on the Mac: base 0.1, hog100 9.4, busy8 35.5 %).
+
+**The before column for #323, Linux row: the input is lost under GIL load as on macOS, and Device In's counters stay at 0 (#344 holds on JACK).** The output does not drop out under holds as it does on macOS: JACK's output plays from a ring a callback reads, so `late` stays 0 up to 500 ms holds.
+
+| Load from other threads | input lost, Linux | (macOS, two devices) | `late`/min | stalls | clicks back | callback p99 / max (µs) | GIL wait max |
+|---|---|---|---|---|---|---|---|
+| none | 0.0 % | 0.4 % | 0 | 0 | 60/61 | 531 / 4 420 | 60 ms |
+| hold 5 ms each second | 0.0 % | 0.4 % | 0 | 0 | 60/61 | 507 / 3 752 | 74 ms |
+| hold 20 ms | 0.0 % | 2.1 % | 0 | 0 | 60/61 | 519 / 1 424 | 79 ms |
+| hold 50 ms | 3.4 % | 5.2 % | 0 | 0 | 59/61 | 684 / 72 865 | 89 ms |
+| hold 100 ms | 9.1 % | 10.1 % | 0 | 0 | 55/61 | 861 / 71 307 | 204 ms |
+| hold 200 ms every 2 s | 14.5 % | 11.2 % | 0 | 0 | 52/61 | 861 / 6 532 | 452 ms |
+| hold 500 ms every 3 s | 22.7 % | 19.6 % | 0 | 0 | 46/61 | 624 / 80 818 | 1 034 ms |
+| `gc.collect()` 2 M objects every 2 s | 14.0 % | 10.1 % | 0 | 0 | 53/61 | 5 821 / 60 749 | 352 ms |
+| `gc.collect()` 10 M objects every 3 s | 40.6 % | 28.3 % | 0 | 2 | 41/62 | 4 624 / 308 329 | 1 717 ms |
+| 2 busy Python threads | 6.4 % | 1.1 % | 41 | 23 | 54/61 | 26 002 / 44 569 | 60 ms |
+| 8 busy Python threads | **50.1 %** | 70.6 % | 402 | 1 | 16/61 | 88 105 / 141 394 | 121 ms |
+| imports (torch, scipy.signal, sklearn, pandas, transformers) | 29.0 % | 1.3 % (torch, scipy only) | 0 | 1 | 47/61 | 2 541 / 26 284 | 7 762 ms |
+| hold 50 ms, blocks of 64 | 2.7 % | 4.8 % | 8 | 816 | 39/61 | 767 / 74 311 | 84 ms |
+
+`overflow`, `lost` and `missed` read 0 in every row. The input loss follows the time the GIL is held, as on macOS: below one JACK period (21.3 ms) nothing is lost, above it about the held time. The imports row is not comparable to macOS: it imported five libraries; the longest import took 18 s and held the GIL up to 7.8 s at once. Blocks of 64 with Prefill 4 stall on a 1024-frame period whatever the load: the flow gets 16 blocks at once every 21 ms, more than the prefill covers (a setting, not a GIL effect).
+
+**Hour at rest** (`dur-linux-3.12`, Prefill 8): 60 min, 0 lost / overflow / stalls / late, 3601 of 3601 clicks back, end-to-end latency 100 ms p50 (86–111 ms; 99–101 ms after the first 10 minutes), callback 130 / 507 / 6 512 µs (p50 / p99 / max, for 1024 frames, four blocks), callback gap max 28 ms, GIL wait max 62 ms, CPU 6 %, RSS 347 → 354 MB (2.7 MB/h), drift integral within ±60 after the first 10 minutes. Device Out's queue 14–57 ms.
+
+**What it says for decision O** (the C-callback design, on `docs/audio-c-callbacks-design`): Linux loses input the way macOS does, a little less at short holds and more under large collections; the JACK path does not lose more. By the design's rule this keeps its recommendation, O-b (PortAudio first, JACK second). The rows above are the JACK slice's before.
+
+To repeat it, on the Linux machine in a checkout of this branch: `workbench/playground/audio-soak/linux_run.sh` (about 1 h 40 min; `--quick` for a try with 10 s runs). It adds one PipeWire virtual device for the run and removes it at the end, also on Ctrl-C or an error; nothing in PipeWire's configuration changes and nothing is installed (the script's header, the [harness README](../playground/audio-soak/README.md#linux)). It ends by printing the `git add`, `commit` and `push` lines for `workbench/playground/audio-soak/results/linux-<date>/`.
+
 ## Bugs found
 
 | Issue | What | Severity |
@@ -187,7 +218,7 @@ The drift controller's ringing (the integral saturating at ±1000 after each dis
 ## Not measured, and why
 
 - **Unplug and replug**: skipped on macOS by the owner; it needs a person and a USB device.
-- **Linux and Windows**: the harness runs there with a loopback device (README).
+- **Linux**: only the GIL sweep and an hour at rest (above, *Linux: JACK on PipeWire*); the other axes and the cancel stress were not run. **Windows**: the harness runs there with a loopback device (README).
 - **Churn and speech on 3.13**, and a free-threaded build.
 
 At about 00:16 on 2026-12-04, the studio's first Device In hung (`.haywire/studio.log`: `Runner for group_flow_BeginPlayEventNode… did not exit within 2.0s of a kill; abandoned`). After that every input open on this Mac hung in `Pa_OpenStream`, from any process, the built-in microphone included, while outputs opened. Input was back after the owner's step for it (answer a permission prompt, option 1a); Core Audio was not restarted. The studio, streams and 3.13 runs above ran afterwards. A throwaway launchd job opened the microphone and BlackHole inputs normally afterwards, so the studio running as a launchd job (#341) does not by itself stop inputs.
@@ -205,4 +236,4 @@ At about 00:16 on 2026-12-04, the studio's first Device In hung (`.haywire/studi
   3. #342 (a).
 
   These three remove most of what the soak found that users feel today, and they make #323's gain measurable with this harness.
-- **Not covered here:** Linux (JACK on PipeWire, where #323's other reason, the cancel hang, lives) and Windows. The harness runs there with a loopback device (README); the GIL axis is the one to repeat.
+- **Linux (JACK on PipeWire) shows the same failure:** the GIL sweep loses input as on macOS (9.1 % at 100 ms holds, 50 % with 8 busy threads), counters at 0; at rest an hour is clean (*Linux: JACK on PipeWire*). #323's other Linux reason, the cancel hang, was not measured here. **Not covered:** Windows; the harness runs there with a loopback device (README).
