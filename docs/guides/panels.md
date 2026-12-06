@@ -63,7 +63,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/properties/intros
 `NodeInfoPanel` shows the selected node's label, class name, and node ID:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/properties/introspect/node.py:18:52"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/properties/introspect/node.py:node_info_panel"
 ```
 
 from: `NodeInfoPanel` — registry_key: `haybale-graph-editor:panel:NodeInfoPanel`
@@ -79,7 +79,7 @@ Source: `barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py`
 `CanvasSettingsPanel` renders the entire `CanvasSettings` schema into the panel:
 
 ```python
---8<-- "barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py:33:49"
+--8<-- "barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py:canvas_settings_panel"
 ```
 
 from: `CanvasSettingsPanel` — registry_key: `haybale-studio:panel:CanvasSettingsPanel`
@@ -95,7 +95,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/
 `GraphContextPanel` arranges an icon-shortcut row and a prime area, each its own hosted Surface, into the *same* popup:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:33:51"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:graph_context_panel"
 ```
 
 from: `GraphContextPanel` — registry_key: `haybale-graph-editor:panel:GraphContextPanel`
@@ -111,7 +111,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/select
 `DeleteSelectionMenuPanel` deletes every selected node and edge in one undo step, and renders its own greyed form when nothing is selected:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/selection/selection.py:100:132"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/selection/selection.py:delete_selection_menu_panel"
 ```
 
 from: `DeleteSelectionMenuPanel` — registry_key: `haybale-graph-editor:panel:DeleteSelectionMenuPanel`
@@ -127,7 +127,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/sel
 `LockToolbarPanel` renders a single lock/unlock icon:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/selection.py:93:142"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/selection.py:lock_toolbar_panel"
 ```
 
 from: `LockToolbarPanel` — registry_key: `haybale-graph-editor:panel:LockToolbarPanel`
@@ -141,7 +141,7 @@ The other thing a toolbar icon can host: a *panel*, not a menu. `AppearanceToolb
 Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py`
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py:51:78"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py:appearance_toolbar_panel"
 ```
 
 from: `AppearanceToolbarPanel` — registry_key: `haybale-graph-editor:panel:AppearanceToolbarPanel`
@@ -153,7 +153,7 @@ from: `AppearanceToolbarPanel` — registry_key: `haybale-graph-editor:panel:App
 `GraphMorePanel` (also in `panels/graph/menu/graph/context.py`) is the canvas menu's "…" — a panel that both is a leaf on one Surface (`GraphToolBar`) and hosts another (`GraphMoreActions`) itself. It shows the general shape any extension-point overflow takes: a library that wants to add a canvas-menu command with no obvious home renders into `GraphMoreActions` instead of asking the framework to add a new built-in Surface.
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:95:118"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:graph_more_panel"
 ```
 
 from: `GraphMorePanel` — registry_key: `haybale-graph-editor:panel:GraphMorePanel`
@@ -169,7 +169,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/p
 `PortTypeMenuPanel` names the pin's data type and opens its source when clicked:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/port.py:91:111"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/port.py:port_type_menu_panel"
 ```
 
 from: `PortTypeMenuPanel` — registry_key: `haybale-graph-editor:panel:PortTypeMenuPanel`
@@ -194,7 +194,7 @@ Source: `barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py
 `OpenInHaystackMenuPanel` opens a `.haywire` graph file in the GraphEditor:
 
 ```python
---8<-- "barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py:31:68"
+--8<-- "barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py:open_in_haystack_menu_panel"
 ```
 
 from: `OpenInHaystackMenuPanel` — registry_key: `haybale-haystack:panel:OpenInHaystackMenuPanel`

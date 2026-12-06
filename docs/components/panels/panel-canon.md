@@ -334,7 +334,7 @@ Source: `barn/haybale-testing/haybale_testing/panels/graph/menu/`
 **Simple action panel** — `TestDeleteNodeMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py`. Demonstrates the minimal action-panel skeleton: `@panel` decorator, `actions: TestNodeActions` class-body annotation, `poll()` checking `EditState`, `draw()` rendering with `with layout: hui.menu_row(...)` and dispatching through `self.actions`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py:19:50"
+--8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py:delete_node_menu_panel"
 ```
 
 from: `TestDeleteNodeMenuPanel` — registry_key: `haybale-testing:panel:TestDeleteNodeMenuPanel`
@@ -342,7 +342,7 @@ from: `TestDeleteNodeMenuPanel` — registry_key: `haybale-testing:panel:TestDel
 **SessionState-reading panel** — `TestSessionStateMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py`. Demonstrates `poll()` reading a `SessionState` signal field and `draw()` displaying it with `with layout: hui.label(...)`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py:52:73"
+--8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py:session_state_menu_panel"
 ```
 
 from: `TestSessionStateMenuPanel` — registry_key: `haybale-testing:panel:TestSessionStateMenuPanel`

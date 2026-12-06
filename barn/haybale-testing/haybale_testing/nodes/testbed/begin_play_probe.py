@@ -3,6 +3,7 @@ from __future__ import annotations
 from haywire.api import EXEC, FLOAT, BaseNode, ExecutionContext, NodeType, SystemEvent, SystemEventType, node
 
 
+# --8<-- [start:begin_play_probe_node]
 @node(
     label="Begin Play Probe",
     description="Test version of BeginPlay — triggered once when execution starts",
@@ -25,3 +26,6 @@ class BeginPlayProbeNode(BaseNode):
 
         self.out("timestamp", time.time())
         return "exec"
+
+
+# --8<-- [end:begin_play_probe_node]

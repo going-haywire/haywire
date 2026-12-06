@@ -114,7 +114,7 @@ Three single-step adapters that form a chain: `TEST_BOOL → TEST_INT → TEST_F
 **Bool → Int:**
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/adapters/test_adapters.py:13:25"
+--8<-- "barn/haybale-testing/haybale_testing/adapters/test_adapters.py:bool_to_int_adapter"
 ```
 
 from: `BoolToIntAdapter` — registry_key: `haybale-testing:adapter:BoolToIntAdapter`
@@ -122,7 +122,7 @@ from: `BoolToIntAdapter` — registry_key: `haybale-testing:adapter:BoolToIntAda
 **Int → Float:**
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/adapters/test_adapters.py:27:39"
+--8<-- "barn/haybale-testing/haybale_testing/adapters/test_adapters.py:int_to_float_adapter"
 ```
 
 from: `IntToFloatAdapter` — registry_key: `haybale-testing:adapter:IntToFloatAdapter`
@@ -130,7 +130,7 @@ from: `IntToFloatAdapter` — registry_key: `haybale-testing:adapter:IntToFloatA
 **Float → String:**
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/adapters/test_adapters.py:39:51"
+--8<-- "barn/haybale-testing/haybale_testing/adapters/test_adapters.py:float_to_string_adapter"
 ```
 
 from: `FloatToStringAdapter` — registry_key: `haybale-testing:adapter:FloatToStringAdapter`
@@ -138,7 +138,7 @@ from: `FloatToStringAdapter` — registry_key: `haybale-testing:adapter:FloatToS
 **Compound type adapter** — `STRING_MAP → ARRAY` from `barn/haybale-example/haybale_example/adapters/compound_adapters.py:MapsStringArrayAdapter`. Demonstrates a cross-category conversion with `get_test_value()` delegating to the chain and `get_test_repetitions()` set above 1:
 
 ```python
---8<-- "barn/haybale-example/haybale_example/adapters/compound_adapters.py:10:48"
+--8<-- "barn/haybale-example/haybale_example/adapters/compound_adapters.py:maps_string_array_adapter"
 ```
 
 from: `MapsStringArrayAdapter` — registry_key: `haybale-example:adapter:MapsStringArrayAdapter`

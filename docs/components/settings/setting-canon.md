@@ -725,7 +725,7 @@ The callback fires on any change — local writes, global writes from other plac
 `TestingSettings` demonstrates the full `@settings` / `LibrarySettings` surface: `FLOAT`, `INT`, `STRING`, `BOOL`, `CHOICES`, `COLOR`, `VEC2I`, `VEC3F` field types, `min`/`max`, `widget_config`, `category`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/settings/testing.py:20:77"
+--8<-- "barn/haybale-testing/haybale_testing/settings/testing.py:testing_settings"
 ```
 
 from: `TestingSettings` — registry_key: `haybale-testing:setting:TestingSettings`
@@ -735,7 +735,7 @@ from: `TestingSettings` — registry_key: `haybale-testing:setting:TestingSettin
 `SettingsProbeNode.example` exercises every `setting()` type, `shadow()`, `watch()`, and `validator` in one inner class:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/settings_probe.py:4:154"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/settings_probe.py:settings_node_class"
 ```
 
 from: `SettingsProbeNode` — registry_key: `haybale-testing:node:SettingsProbeNode`

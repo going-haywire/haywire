@@ -10,6 +10,7 @@ from __future__ import annotations
 from haywire.api import BaseNode, ExecutionContext, NodeType, node
 
 
+# --8<-- [start:dynamic_port_probe_node]
 @node(
     label="Dynamic Port Probe",
     search_tags=["testing", "dynamic", "push", "pop", "reconfigure"],
@@ -63,3 +64,6 @@ class DynamicPortProbeNode(BaseNode):
 
     def worker(self, context: ExecutionContext) -> str | None:
         return None
+
+
+# --8<-- [end:dynamic_port_probe_node]

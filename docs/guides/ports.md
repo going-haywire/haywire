@@ -288,7 +288,7 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/edge_link_probe.py`
 `EdgeLinkProbeNode` exercises every port shape in `init()`: primitive inlets and outlets, `ARRAY[T]` outlets, `POOLED[T]` inlets, and `EXEC` for control flow. It is purpose-built as a connection testbed, so its `worker` is intentionally empty:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/edge_link_probe.py:9:118"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/edge_link_probe.py:edge_link_probe_node"
 ```
 
 from: `EdgeLinkProbeNode` — registry_key: `haybale-testing:node:EdgeLinkProbeNode`
@@ -312,7 +312,7 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.
 `CallbackEmitProbeNode` shows how a pooled inlet is consumed in a worker: the value arrives as a `dict`, iterated to dispatch to multiple listeners. It also demonstrates `on_change` on a pooled inlet, `post_init()` for non-serializable state, and `fold()` for a collapsible config section:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py:1:94"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py:callback_emit_probe_node"
 ```
 
 from: `CallbackEmitProbeNode` — registry_key: `haybale-testing:node:CallbackEmitProbeNode`

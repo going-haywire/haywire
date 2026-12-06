@@ -189,13 +189,13 @@ Source: `barn/haybale-testing/haybale_testing/themes/`
 **Workbench-flavoured** — `TestDarkTheme` sets every token category (backgrounds, borders, text, accents, status, node chrome, edges, canvas, topbar, sidebars, panels, statusbar, console). `TestLightTheme` inherits from `BaseTheme` directly and overrides only the values that differ from a light palette — demonstrating partial subclassing:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/themes/workbench.py:10:67"
+--8<-- "barn/haybale-testing/haybale_testing/themes/workbench.py:dark_theme"
 ```
 
 from: `TestDarkTheme` — registry_key: `haybale-testing:theme:TestDarkTheme`
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/themes/workbench.py:69:128"
+--8<-- "barn/haybale-testing/haybale_testing/themes/workbench.py:light_theme"
 ```
 
 from: `TestLightTheme` — registry_key: `haybale-testing:theme:TestLightTheme`
@@ -203,7 +203,7 @@ from: `TestLightTheme` — registry_key: `haybale-testing:theme:TestLightTheme`
 **Node-flavoured** — `TestNodeTheme` sets node-specific tokens. Independent of workbench themes; users mix freely:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/themes/node.py:8:22"
+--8<-- "barn/haybale-testing/haybale_testing/themes/node.py:node_theme"
 ```
 
 from: `TestNodeTheme` — registry_key: `haybale-testing:theme:TestNodeTheme`

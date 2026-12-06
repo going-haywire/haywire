@@ -66,6 +66,7 @@ def open_component_docs(registry_key: str, context: SessionContext) -> None:
     context.session.publish(RevealComponentDocs(registry_key=registry_key))
 
 
+# --8<-- [start:open_component_source]
 def open_component_source(registry_key: str, context: SessionContext) -> None:
     """Bring the CONTEXT-slot source viewer to ``registry_key`` and into view.
 
@@ -75,6 +76,9 @@ def open_component_source(registry_key: str, context: SessionContext) -> None:
     from haywire.api.workbench import RevealComponentSource
 
     context.session.publish(RevealComponentSource(registry_key=registry_key))
+
+
+# --8<-- [end:open_component_source]
 
 
 def open_file_in_studio(filepath: str, line_number: int | None, context: SessionContext) -> None:

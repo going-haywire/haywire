@@ -22,7 +22,7 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.
 `CallbackEmitProbeNode` is a CONTROL node with one EXEC inlet (`execute`) and one EXEC outlet (`exec`). It also demonstrates `POOLED[CALLBACK]` as an inlet, `post_init()` for non-serializable state, and dispatching via `context.emit_callback`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py:18:94"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py:callback_emit_probe_node"
 ```
 
 from: `CallbackEmitProbeNode` — registry_key: `haybale-testing:node:CallbackEmitProbeNode`
@@ -38,7 +38,7 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py`
 `AddFloatProbeNode` is the minimal DATA node: two FLOAT inlets, one FLOAT outlet, worker adds them and returns `None`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py:4:22"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py:add_float_probe_node"
 ```
 
 from: `AddFloatProbeNode` — registry_key: `haybale-testing:node:AddFloatProbeNode`
@@ -56,7 +56,7 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py`
 `BeginPlayProbeNode` fires once when execution starts, emitting the current timestamp:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py:4:26"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py:begin_play_probe_node"
 ```
 
 from: `BeginPlayProbeNode` — registry_key: `haybale-testing:node:BeginPlayProbeNode`
@@ -72,7 +72,7 @@ from: `BeginPlayProbeNode` — registry_key: `haybale-testing:node:BeginPlayProb
 `CallbackEventNode` listens for named callbacks from other flows. It broadcasts its own ID via a `CALLBACK` outlet so emitters can wire to it, and updates its `event_subscription` dynamically when the config changes:
 
 ```python
---8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_event.py:18:111"
+--8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_event.py:callback_event_node"
 ```
 
 from: `CallbackEventNode` — registry_key: `haybale-example:node:CallbackEventNode`
@@ -82,7 +82,7 @@ from: `CallbackEventNode` — registry_key: `haybale-example:node:CallbackEventN
 `CallbackEmitNode` is the CONTROL counterpart: it has an EXEC inlet, reads connected listener IDs via `POOLED[CALLBACK]`, and emits to them via `context.emit_callback`:
 
 ```python
---8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_emit.py:18:114"
+--8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_emit.py:callback_emit_node"
 ```
 
 from: `CallbackEmitNode` — registry_key: `haybale-example:node:CallbackEmitNode`
@@ -107,7 +107,7 @@ Source: `barn/haybale-core/haybale_core/nodes/for_loop.py`
 `ForLoopNode` iterates from `start` to `end` with a configurable `step`. A second EXEC inlet (`break_loop`) provides early exit:
 
 ```python
---8<-- "barn/haybale-core/haybale_core/nodes/for_loop.py:10:147"
+--8<-- "barn/haybale-core/haybale_core/nodes/for_loop.py:for_loop_node"
 ```
 
 from: `ForLoopNode` — registry_key: `haybale-core:node:ForLoopNode`

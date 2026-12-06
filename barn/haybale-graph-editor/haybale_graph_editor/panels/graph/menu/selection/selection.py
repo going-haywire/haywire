@@ -616,6 +616,7 @@ class ClearDetailOverridesMenuPanel(BasePanel):
             hui.menu_row(_RESET_DETAIL_LABEL, icon=hui.icon.reset, enabled=False)
 
 
+# --8<-- [start:delete_selection_menu_panel]
 @panel(
     surface=SelectionMenu,
     label="Delete Selection",
@@ -651,6 +652,9 @@ class DeleteSelectionMenuPanel(BasePanel):
         """The static form, greyed — what the row should say with nothing selected."""
         with layout:
             hui.menu_row("Delete", icon=hui.icon.delete, enabled=False, command=Delete)
+
+
+# --8<-- [end:delete_selection_menu_panel]
 
 
 @panel(

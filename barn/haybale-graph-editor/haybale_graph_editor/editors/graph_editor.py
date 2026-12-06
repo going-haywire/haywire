@@ -738,6 +738,7 @@ class GraphEditor(BaseEditor):
     # keyboard commands (see EditorCommand)
     # ------------------------------------------------------------------
 
+    # --8<-- [start:editor_command_handlers]
     @react_on(Copy)
     def _on_copy(self, context: SessionContext, event: Copy) -> None:
         """Copy the selection on the level on screen."""
@@ -772,6 +773,8 @@ class GraphEditor(BaseEditor):
         """Delete the selection on the level on screen."""
         if self._canvas_manager is not None:
             self._canvas_manager.delete_selection()
+
+    # --8<-- [end:editor_command_handlers]
 
     def accepts_command(self, context: SessionContext, command: EditorCommand) -> bool:
         """Accept a command only in level mode ``EDIT``; the two toggles, Select All and Save always pass.

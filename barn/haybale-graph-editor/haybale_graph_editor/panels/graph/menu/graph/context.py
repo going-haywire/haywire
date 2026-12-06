@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
 
 
+# --8<-- [start:graph_context_panel]
 @panel(
     surface=GraphContext,
     hosts=(GraphToolBar, GraphContextBody),
@@ -49,6 +50,9 @@ class GraphContextPanel(BasePanel):
                 self.render_surface(GraphToolBar, ctx)
             with ui.column().classes("w-full"):
                 self.render_surface(GraphContextBody, ctx)
+
+
+# --8<-- [end:graph_context_panel]
 
 
 @panel(
@@ -161,6 +165,7 @@ class NewNodeToolbarPanel(BasePanel):
             )
 
 
+# --8<-- [start:graph_more_panel]
 @panel(
     surface=GraphToolBar,
     hosts=(GraphMoreActions,),
@@ -186,6 +191,9 @@ class GraphMorePanel(BasePanel):
         with layout:
             with hui.dropdown("more_horiz", tooltip="More actions", closes=True):
                 self.render_surface(GraphMoreActions, ctx)
+
+
+# --8<-- [end:graph_more_panel]
 
 
 @panel(

@@ -89,7 +89,7 @@ Source: `barn/haybale-example/haybale_example/types/`
 **Derived primitive type** — `TEMPERATURE` extends `FLOAT` with a custom widget binding. Inherits all FLOAT adapters automatically; a `TEMPERATURE` outlet connects to any `FLOAT` inlet with no extra adapter:
 
 ```python
---8<-- "barn/haybale-example/haybale_example/types/specs.py:5:32"
+--8<-- "barn/haybale-example/haybale_example/types/specs.py:temperature_type"
 ```
 
 from: `TEMPERATURE` — registry_key: `haybale-example:type:TEMPERATURE`
@@ -97,7 +97,7 @@ from: `TEMPERATURE` — registry_key: `haybale-example:type:TEMPERATURE`
 **Derived type with widget and enum choices** — `MATH_OPERATION` extends `STRING` and pins a `MenuWidget` with a fixed option list at the type level:
 
 ```python
---8<-- "barn/haybale-example/haybale_example/types/math.py:21:33"
+--8<-- "barn/haybale-example/haybale_example/types/math.py:math_operation_type"
 ```
 
 from: `MATH_OPERATION` — registry_key: `haybale-example:type:MATH_OPERATION`
@@ -105,7 +105,7 @@ from: `MATH_OPERATION` — registry_key: `haybale-example:type:MATH_OPERATION`
 **Compound type** — `STRING_MAP` is a `CompoundType[T]` for string-keyed maps. Demonstrates the compound category: parameterisable (`STRING_MAP[FLOAT]`), custom `field_class` assigned post-definition, no `value` property (compound types are descriptors, not instances):
 
 ```python
---8<-- "barn/haybale-example/haybale_example/types/string_map.py:14:52"
+--8<-- "barn/haybale-example/haybale_example/types/string_map.py:string_map_type"
 ```
 
 from: `STRING_MAP` — registry_key: `haybale-example:type:STRING_MAP`
@@ -113,7 +113,7 @@ from: `STRING_MAP` — registry_key: `haybale-example:type:STRING_MAP`
 **Wrapper type** — `OPTIONAL` is the framework's only `WrapperType`. The whole type is a decorator plus a docstring: `__class_getitem__` on the family base derives the absence-tolerant `field_class`, stamps the merged identity, and refuses to wrap another wrapper:
 
 ```python
---8<-- "packages/haywire-core/src/haywire/barn/builtin/types/optional.py:8:18"
+--8<-- "packages/haywire-core/src/haywire/barn/builtin/types/optional.py:optional_type"
 ```
 
 from: `OPTIONAL` — registry_key: `haywire-core:type:OPTIONAL`

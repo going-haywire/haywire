@@ -258,7 +258,7 @@ If you are extending a *different* agent-facing surface — a CLI, for instance 
 **Minimal read-only tool** — no arguments beyond a single required string, `read_only_hint` annotation:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/farmhands/echo_tool.py:5:18"
+--8<-- "barn/haybale-testing/haybale_testing/farmhands/echo_tool.py:echo_tool"
 ```
 
 from: `EchoTool` — registry_key: `haybale-testing:farmhand:echo`
@@ -266,7 +266,7 @@ from: `EchoTool` — registry_key: `haybale-testing:farmhand:echo`
 **The `FarmhandError` contract** — a tool that always fails, to exercise the structured-error path in tests:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/farmhands/fail_tool.py:5:18"
+--8<-- "barn/haybale-testing/haybale_testing/farmhands/fail_tool.py:fail_tool"
 ```
 
 from: `FailTool` — registry_key: `haybale-testing:farmhand:fail`
@@ -274,7 +274,7 @@ from: `FailTool` — registry_key: `haybale-testing:farmhand:fail`
 **Pagination + filtering** — `ctx.registry()`, the `page()`/`truncation_note()` convention, and an `include_*` opt-out pattern for rows excluded by default:
 
 ```python
---8<-- "barn/haybale-studio/haybale_studio/farmhands/catalog.py:31:86"
+--8<-- "barn/haybale-studio/haybale_studio/farmhands/catalog.py:list_libraries_tool"
 ```
 
 from: `StudioListLibrariesTool` — registry_key: `haybale-studio:farmhand:list_libraries`
@@ -282,7 +282,7 @@ from: `StudioListLibrariesTool` — registry_key: `haybale-studio:farmhand:list_
 **Mutually-exclusive arguments, idempotent delete, and `ctx.broadcast`** — validates exactly one of two optional arguments is set before doing anything, and notifies open studio UIs after a mutation:
 
 ```python
---8<-- "barn/haybale-studio/haybale_studio/farmhands/errors.py:57:109"
+--8<-- "barn/haybale-studio/haybale_studio/farmhands/errors.py:dismiss_errors_tool"
 ```
 
 from: `StudioDismissErrorsTool` — registry_key: `haybale-studio:farmhand:dismiss_errors`

@@ -94,6 +94,7 @@ def _warnings(resolved: ResolvedModel) -> list[NodeWarning]:
     return [NodeWarning(message=m, source_version=None, kind=KIND) for m in messages]
 
 
+# --8<-- [start:acquire_and_release]
 def acquire_port(
     node: BaseNode,
     port_id: str,
@@ -112,3 +113,6 @@ def acquire_port(
 def release_node(node: BaseNode) -> None:
     """Drop *node*'s holds. Call from ``on_shutdown`` and, as a backstop, ``on_teardown``."""
     models_state().pool.release(node)
+
+
+# --8<-- [end:acquire_and_release]

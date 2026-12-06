@@ -255,7 +255,7 @@ Source: `barn/haybale-example/haybale_example/widgets/knob_widget.py`
 `KnobWidget` is a `BaseWidget` that binds a `ui.knob` to `FLOAT` or `INT` ports. It shows the common single-value path: `build()` reads `self._config`, constructs the element, and returns it through `self.bind()` with a default-bearing converter.
 
 ```python
---8<-- "barn/haybale-example/haybale_example/widgets/knob_widget.py:8:41"
+--8<-- "barn/haybale-example/haybale_example/widgets/knob_widget.py:knob_widget"
 ```
 
 from: `KnobWidget` — registry_key: `haybale-example:widget:KnobWidget`

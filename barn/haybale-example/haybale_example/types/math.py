@@ -6,6 +6,7 @@ from enum import Enum
 from haywire.api import STRING, type
 
 
+# --8<-- [start:math_operation_type]
 class MathOPs(Enum):
     ADD = "add"
     SUBTRACT = "subtract"
@@ -32,3 +33,6 @@ class MATH_OPERATION(STRING):
     """A custom type representing simple mathematical operations."""
 
     pass
+
+
+# --8<-- [end:math_operation_type]

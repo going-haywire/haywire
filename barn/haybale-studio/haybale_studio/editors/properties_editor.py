@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# --8<-- [start:properties_editor_wiring]
 @editor(
     label="Properties",
     icon=hui.icon.properties,
@@ -155,6 +156,8 @@ class PropertiesEditor(BaseEditor):
         if self._coordinator is not None:
             self._coordinator.cleanup()
             self._coordinator = None
+
+    # --8<-- [end:properties_editor_wiring]
 
     # ------------------------------------------------------------------
     # Layout construction (called once on render)

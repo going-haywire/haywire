@@ -21,6 +21,7 @@ from haywire.api import (
 logger = logging.getLogger(__name__)
 
 
+# --8<-- [start:callback_emit_node]
 @node(
     label="Callback Emit",
     description="Emits a callback to trigger event nodes in other flows",
@@ -115,3 +116,6 @@ class CallbackEmitNode(BaseNode):
                 )
 
         return "exec"
+
+
+# --8<-- [end:callback_emit_node]

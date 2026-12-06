@@ -102,7 +102,7 @@ Handlers run synchronously on every matching publish; keep them cheap. The heavy
 **Keyboard shortcuts — subscribing to an `EditorCommand` claims its keys.** An `EditorCommand` (`Copy`, `Paste`, `Undo`, … or your own subclass) is a `CommandSignal` addressed to one editor binding. Subscribing to one with `@react_on` is all an editor does to get its shortcut: the AppShell builds each editor class's keymap from the commands it subscribes to, and the command class carries the keys (`default_keys`).
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/editors/graph_editor.py:427:437"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/editors/graph_editor.py:editor_command_handlers"
 ```
 
 from: `GraphEditor` — registry_key: `haybale-graph-editor:editor:GraphEditor`
@@ -242,7 +242,7 @@ This pattern only applies to host editors with third-party panel content. Most e
 The salient excerpts:
 
 ```python
---8<-- "barn/haybale-studio/haybale_studio/editors/properties_editor.py:30:303"
+--8<-- "barn/haybale-studio/haybale_studio/editors/properties_editor.py:properties_editor_wiring"
 ```
 
 from: `PropertiesEditor` — registry_key: `haybale-studio:editor:PropertiesEditor`

@@ -7,6 +7,7 @@ from haybale_example.types.math import MathOPs
 from haywire.api import FLOAT, BaseNode, ExecutionContext, NodeType, NumberWidget, node
 
 
+# --8<-- [start:math_operation_node]
 @node(
     label="Math Operation",
     description="Applies the chosen operation (add, subtract, multiply, divide) to two float values.",
@@ -54,3 +55,6 @@ class MathOperationNode(BaseNode):
         return None
 
     # --8<-- [end:math_op_worker]
+
+
+# --8<-- [end:math_operation_node]

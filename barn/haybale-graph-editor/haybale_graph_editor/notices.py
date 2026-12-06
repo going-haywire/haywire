@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
 
 
+# --8<-- [start:graph_notice]
 @dataclass(frozen=True)
 class GraphNotice:
     """One message about an open graph, with an optional action.
@@ -38,6 +39,9 @@ class GraphNotice:
     requires: AccessTier = AccessTier.VIEW
     dismissable: bool = False
     icon: str | None = None
+
+
+# --8<-- [end:graph_notice]
 
 
 @dataclass(frozen=True)

@@ -76,6 +76,7 @@ class PinEditMenuPanel(BasePanel):
                 self.render_surface(PinEditMenu, ctx)
 
 
+# --8<-- [start:port_type_menu_panel]
 @panel(
     surface=PinEditMenu,
     label="Type",
@@ -98,6 +99,9 @@ class PortTypeMenuPanel(BasePanel):
         key, label = key_and_label(_type_identity(ctx), fallback)
         with layout:
             component_row(ctx, label, key, hui.icon.type)
+
+
+# --8<-- [end:port_type_menu_panel]
 
 
 @panel(

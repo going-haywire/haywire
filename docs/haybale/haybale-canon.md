@@ -444,7 +444,7 @@ Source: `barn/haybale-testing/haybale_testing/__init__.py`
 the codebase. Pulled in live, so it cannot drift:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/__init__.py:23:86"
+--8<-- "barn/haybale-testing/haybale_testing/__init__.py:testing_library"
 ```
 
 from: `Library` — registry_key: `haybale-testing:library:Library`

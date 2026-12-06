@@ -46,8 +46,11 @@ class Library(BaseLibrary):
         # Register macros (.hwm documents)
         self.add_folder_to_registry(folder_path=str(base_path / "macros"), registry_cls=MacroRegistry)
 
+        # --8<-- [start:register_catalog_folder]
         # Register the demo model catalog (.json entries)
         self.add_folder_to_registry(folder_path=str(base_path / "catalog"), registry_cls=CatalogRegistry)
+
+        # --8<-- [end:register_catalog_folder]
 
     def validate(self) -> bool:
         """Validate that the test library is properly structured"""

@@ -71,7 +71,7 @@ a node is placed, loaded or hot-reloaded; you never create one yourself.
 ## 3. A complete node
 
 ```python
---8<-- "barn/haybale-example/haybale_example/nodes/math_operation.py:11:55"
+--8<-- "barn/haybale-example/haybale_example/nodes/math_operation.py:math_operation_node"
 ```
 from: `MathOperationNode` — registry_key: `haybale-example:node:MathOperationNode`
 
@@ -351,7 +351,7 @@ added with `self.add(...)` and named by `id` (Section 3), and the ports a node
 has right now are what is saved (Section 5).
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/dynamic_port_probe.py:12:64"
+--8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/dynamic_port_probe.py:dynamic_port_probe_node"
 ```
 from: `DynamicPortProbeNode` — registry_key: `haybale-testing:node:DynamicPortProbeNode`
 
@@ -531,7 +531,7 @@ is kept as written. Any library may ship templates in its `nodes/` folder.
 Builtin ships the Data template:
 
 ```python
---8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py:6:36"
+--8<-- "packages/haywire-core/src/haywire/barn/builtin/nodes/templates/data_node.py:data_node_template"
 ```
 
 ## 9. Finer points — read when you need them
