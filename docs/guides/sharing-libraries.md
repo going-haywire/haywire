@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: guide
-scope: Authoring a haybale library and publishing it for others — from new import to a hosted marketstall consumers can subscribe to
+scope: Read when publishing a library for others — from new import to a hosted marketstall consumers can subscribe to
 see-also:
   - ../haybale/haybale-canon.md
   - ../reference/files/marketstall-toml.md

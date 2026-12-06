@@ -1,7 +1,8 @@
 ---
+serve: product
 status: current
 doc_template: canonical-example
-scope: Authoring widgets — BaseWidget subclasses, the @widget decorator, the build()/bind() surface, the on_model_changed() floor, lifecycle
+scope: Read when a port value needs its own control or display — BaseWidget, @widget, build() / bind(), on_model_changed(), lifecycle
 see-also:
   - ../datatypes/datatype-canon.md
   - ../../guides/ports.md

@@ -1,7 +1,8 @@
 ---
+serve: product
 status: placeholder
 doc_template: canonical-example
-scope: Authoring node skins (visual variants of a node's rendering)
+scope: Read when writing a node skin (a node card's visual variant) — mostly a placeholder; holds the card class list a skin must keep
 see-also:
   - ../widgets/widget-canon.md
 ---

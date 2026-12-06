@@ -1,7 +1,8 @@
 ---
+serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring type-pair adapters with @adapter, BaseAdapter / IAdapter, the convert / get_test_value / execute contract, chain assembly
+scope: Read when two datatypes should connect by conversion — @adapter, BaseAdapter / IAdapter, convert / get_test_value / execute, chain assembly
 see-also:
   - ../datatypes/datatype-canon.md
   - ../../architecture/execution/edges/edges-arch.md

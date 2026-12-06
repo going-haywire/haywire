@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring IType subclasses (PrimitiveType / BaseType) and registering them with the type registry via @type
+scope: Read when a library needs a datatype of its own — IType subclasses (PrimitiveType / BaseType) registered with @type
 see-also:
   - ../../architecture/execution/edges/edges-arch.md
   - ../adapters/adapter-canon.md

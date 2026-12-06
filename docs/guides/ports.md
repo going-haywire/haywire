@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: guide
-scope: Authoring ports — as_inlet / as_outlet / as_config, primitive vs array vs pooled, worker access, port flags
+scope: Read when declaring a node's ports — as_inlet / as_outlet / as_config, primitive vs array vs pooled, worker access, port flags
 see-also:
   - ../components/nodes/node-canon.md
   - ../components/datatypes/datatype-canon.md

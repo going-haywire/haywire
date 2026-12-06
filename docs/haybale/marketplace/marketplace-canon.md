@@ -1,7 +1,8 @@
 ---
+serve: product
 status: draft
 doc_template: canonical-example
-scope: The haybale-marketplace plugin — the optional library installer/browser haybale, its editors, its manager + marketplace states, and the optionality contract that lets the studio run without it
+scope: Read when working on haybale-marketplace, the optional library manager — its editors and states, and the optionality contract that lets the studio run without it
 see-also:
   - haybale-marketplace-arch.md
   - ../haybale-canon.md

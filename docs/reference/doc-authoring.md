@@ -152,9 +152,9 @@ see-also:
 |---|---|---|
 | `status` | required | `placeholder`: not written yet, and the body says so. `draft`: written, not checked against the code. `current`: checked against the code it describes. |
 | `doc_template` | required | one value of §2 |
-| `scope` | required | one sentence, third person: what the page covers. On a served page it is all the agent sees first, so it says when to read the page. |
+| `scope` | required | one sentence, third person: what the page covers. A served page's scope is all an agent sees of it before reading, as its line in the bridge's index, so it opens with when to read the page, *Read when …* or *Read before …*, then a dash and what the page covers: `Read when declaring a node's ports — as_inlet / as_outlet / as_config, …`. Keep it to one line of the index. |
 | `see-also` | optional | relative paths to the few pages a reader goes to next |
-| `serve` | optional | `product`: listed in the index the Farmhand bridge gives every agent session, served as `farmhand://docs/<path>` from the docs haywire-core ships (snippets expanded, links rewritten). `developer`: listed for sessions in the org's repositories, served as `farmhand://dev/<path>` from the folder `[tool.haywire.agents] developer-docs` names, as written. Mark only the pages an agent should read before a task; every page is in `farmhand://docs/_manifest`. |
+| `serve` | optional | `product`: listed in the index the Farmhand bridge gives every agent session, served as `farmhand://docs/<path>` from the docs haywire-core ships (snippets expanded, links rewritten). `developer`: listed for sessions in the org's repositories, served as `farmhand://dev/<path>` from the folder `[tool.haywire.agents] developer-docs` names, snippets as written, links rewritten (to `farmhand://dev/…` for another `developer` page, `farmhand://docs/…` for any other). Every canon is `product`; beyond them, mark only the pages an agent should read before a task; every page is in `farmhand://docs/_manifest`. |
 
 Front matter is YAML: quote a value that holds `: ` (`scope: "Core perspective: …"`).
 MkDocs drops front matter it cannot parse without a word. An ADR in `docs/adr/` has its

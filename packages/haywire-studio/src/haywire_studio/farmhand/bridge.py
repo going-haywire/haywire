@@ -33,7 +33,8 @@ from mcp.server.lowlevel.helper_types import ReadResourceContents
 from mcp.server.session import ServerSession
 from mcp.server.stdio import stdio_server
 
-from haywire.core.docs.tree import doc_manifest, list_docs, read_doc, served_docs
+from haywire.core.docs.links import rewrite_links
+from haywire.core.docs.tree import doc_manifest, front_matter, list_docs, read_doc, served_docs
 from haywire_studio.farmhand.identity import IDENTITY_FILENAME, identity_status, read_identity
 from haywire_studio.security.document import load_document
 from haywire_studio.security.errors import SecurityError
@@ -158,11 +159,32 @@ def developer_docs(project: Path) -> Path | None:
 
 
 def read_developer_doc(root: Path, rel_path: str) -> str:
-    """Read one page of a declared developer docs folder; refuse a path that leaves it."""
+    """Read one page of a declared developer docs folder, its links pointing at this bridge's resources.
+
+    A link to another ``serve: developer`` page becomes its ``farmhand://dev/…`` URI,
+    a link to any other page its ``farmhand://docs/…`` URI.
+
+    Raises:
+        FileNotFoundError: ``rel_path`` is no ``.md`` page inside ``root``.
+    """
     target = (root / rel_path).resolve()
     if not target.is_relative_to(root) or target.suffix != ".md" or not target.is_file():
         raise FileNotFoundError(f"No developer page at {rel_path!r}")
-    return target.read_text(encoding="utf-8")
+    return rewrite_links(
+        target.read_text(encoding="utf-8"),
+        target.relative_to(root),
+        root,
+        lambda path: _channel_uri(root, path),
+    )
+
+
+def _channel_uri(root: Path, path: str) -> str:
+    """Return the URI of the page ``path`` of ``root``: on ``dev`` for a developer page, else on ``docs``."""
+    try:
+        serve = front_matter((root / path).read_text(encoding="utf-8")).get("serve")
+    except OSError:
+        serve = None
+    return f"{_DEV_PREFIX if serve == 'developer' else _DOCS_PREFIX}{path}"
 
 
 def product_index(developer_root: Path | None = None) -> str:

@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring settings — NodeSettings, LibrarySettings, the setting() / shadow() / watch() descriptors, change subscriptions, panel integration
+scope: Read when a node or library needs settings — NodeSettings, LibrarySettings, setting() / shadow() / watch(), change subscriptions, panel integration
 see-also:
   - ../../architecture/settings/settings-arch.md
   - ../nodes/node-canon.md

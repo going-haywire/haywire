@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: reference
-scope: The Questionnaire format (a SurveyJS subset plus the check element), the exchange between agent and user, and the Findings an agent reads back
+scope: Read when asking the user to check something in the studio — the Questionnaire format (a SurveyJS subset plus the check element), the exchange, the Findings read back
 see-also:
   - glossary.md
   - ../adr/0083-questionnaires-use-the-surveyjs-format-with-our-own-renderer.md

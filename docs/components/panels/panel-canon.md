@@ -1,7 +1,8 @@
 ---
+serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring panels — BasePanel subclass, @panel decorator, actions annotation/surface contract, poll/draw lifecycle, PanelLayout API
+scope: Read when adding a panel to a panel-aware editor such as Properties — BasePanel, @panel, actions and surfaces, the poll / draw lifecycle, PanelLayout
 see-also:
   - ../editors/editor-canon.md
   - ../states/state-canon.md

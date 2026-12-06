@@ -2,7 +2,7 @@
 serve: product
 status: draft
 doc_template: canonical-example
-scope: Authoring a haybale — package layout, haybale.toml, the @library class, registries, hot-reload, compatibility warnings, the compliance contract
+scope: Read when creating a library (haybale) or changing its package — layout, haybale.toml, the @library class, registries, hot reload, compatibility warnings, the compliance contract
 see-also:
   - ../reference/files/haybale-toml.md
   - ../reference/files/pyproject-toml.md
