@@ -317,7 +317,7 @@ def test_device_in_refuses_a_device_not_added_here_and_badges_it(
     with pytest.raises(Refusal, match="Add it in Audio devices"):
         node.worker(_context("start"))
     assert backend.stream is None
-    assert node.ports["status"].get_value().startswith("Error: Device 'Desk mic'")
+    assert node.ports["recording.status"].get_value().startswith("Error: Device 'Desk mic'")
 
 
 @pytest.mark.integration
@@ -329,7 +329,7 @@ def test_a_graph_saved_with_a_machine_name_opens_it_and_clears_the_status(
 
     saved = _device_in(graph_with_library_system)
     saved.recording.device = HEADSET  # what graphs saved before devices were added
-    saved.ports["status"].set_value("Listening 2 ch at 48000 Hz, lost 3")
+    saved.ports["recording.status"].set_value("Listening 2 ch at 48000 Hz, lost 3")
     data = graph_with_library_system.to_dict()
 
     graph = BaseGraph(filestem="Reopened", validation_scheduler=SyncScheduler())
@@ -339,7 +339,7 @@ def test_a_graph_saved_with_a_machine_name_opens_it_and_clears_the_status(
     node = wrapper.node
     assert isinstance(node, cls)
     assert str(node.recording.device) == HEADSET, "the graph needs no change"
-    assert node.ports["status"].get_value() == "Idle", "the last session's numbers are not kept"
+    assert node.ports["recording.status"].get_value() == "Idle", "the last session's numbers are not kept"
     node.on_assembly()
     assert [w.message for w in wrapper.state.warnings] == [f"'{HEADSET}' is not added in Audio devices"]
 

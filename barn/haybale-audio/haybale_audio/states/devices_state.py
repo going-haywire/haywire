@@ -634,6 +634,11 @@ class AudioDevicesState(AppState):
         if changed:
             self._signal()  # the editor's list of names to add; health itself did not change
 
+    def users(self) -> list[object]:
+        """Return every user ``note_use`` holds now (the badges of the Device In and Device Out nodes)."""
+        with self._lock:
+            return list(self._used.keys())
+
     def unadded(self) -> dict[str, tuple[Kind, ...]]:
         """The names nodes use that are not added devices, by name, with the directions they are used in."""
         with self._lock:

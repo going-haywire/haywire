@@ -1,11 +1,12 @@
-"""The device badge: a Device In or Device Out node shows why its device does not work.
+"""The device badge: a Device In or Device Out node shows why its device does not work, or its hint.
 
-One ``NodeWarning`` with the health reason of the node's device while it does not work, kept up to
-date while the node exists: when its Device setting changes, when its graph assembles or starts,
-and on every health change (a device unplugged, plugged back in or added). Health is the manager's
+One ``NodeWarning`` with the health reason of the node's device while it does not work, else the
+node's dropout hint (``set_hint``) while it has one, kept up to date while the node exists: when
+its Device setting changes, when its graph assembles or starts, and on every health change (a
+device unplugged, plugged back in or added). Health is the manager's
 (``AudioDevicesState.health``), so the badge and the Audio Devices editor never disagree; the
-node's status keeps its own numbers. A change that leaves the badge but changes the Device menu
-redraws the node, so its card and the panels showing it draw the menu again.
+node's status says how it plays or records. A change that leaves the badge but changes the Device
+menu redraws the node, so its card and the panels showing it draw the menu again.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from typing import Any
 from nicegui import core
 
 from haybale_audio.io.devices import Kind
+from haybale_audio.manager.health import DeviceHealth
 from haybale_audio.states.devices_state import AudioDevicesState
 from haywire.api import NodeWarning
 from haywire.api.workbench import get_library_state_container
@@ -40,6 +42,9 @@ class AudioDeviceBadge:
         kind: The direction the node uses its device in.
         device: Returns the device the node names now, as saved.
         state: Returns the app's ``AudioDevicesState``; the app's own by default.
+        on_health: Called with the device's health when a draw finds it changed, on the drawing thread.
+        counters: Returns the node's counters while it plays or records, else ``None``
+            (``counters()``).
     """
 
     def __init__(
@@ -48,11 +53,18 @@ class AudioDeviceBadge:
         kind: Kind,
         device: Callable[[], str],
         state: Callable[[], AudioDevicesState | None] | None = None,
+        on_health: Callable[[DeviceHealth], None] | None = None,
+        counters: Callable[[], dict[str, Any] | None] | None = None,
     ) -> None:
         self._node = node
         self._kind: Kind = kind
         self._device = device
         self._get_state = state or audio_devices_state
+        self._on_health = on_health
+        self._counters = counters
+        self._hint: str | None = None
+        self.health: DeviceHealth | None = None
+        """The device's health when the badge was last drawn; ``None`` before the first draw."""
         self._unwatch: Callable[[], None] | None = None
         self._menu: dict[str, str] | None = None
         """The Device menu the node's views were last drawn with; ``None`` before the first badge."""
@@ -87,6 +99,33 @@ class AudioDeviceBadge:
         state = self._get_state()
         if state is not None:
             state.note_use(self, None, self._kind)
+
+    @property
+    def node(self) -> Any:
+        """The node the badge is on."""
+        return self._node
+
+    @property
+    def kind(self) -> Kind:
+        return self._kind
+
+    def device(self) -> str:
+        """Return the device the node names now, as saved."""
+        return self._device()
+
+    def counters(self) -> dict[str, Any] | None:
+        """Return the node's counters while it plays or records; ``None`` while it does not."""
+        return self._counters() if self._counters is not None else None
+
+    def set_hint(self, hint: str | None) -> None:
+        """Show ``hint`` on the badge while the device works; ``None`` removes it.
+
+        A device that does not work shows its reason instead, so the node has one badge.
+        """
+        if hint == self._hint:
+            return
+        self._hint = hint
+        self.refresh()
 
     def refresh(self) -> None:
         """Set the node's device badge from its device's health; does nothing without a wrapper.
@@ -134,12 +173,16 @@ class AudioDeviceBadge:
             # Best effort: a node half torn down, or the device list mid-write: try again next change.
             logger.debug("audio device badge refresh failed", exc_info=True)
             return
-        warnings = [] if health.healthy else [NodeWarning(health.reason, None, kind=DEVICE_WARNING)]
+        changed, self.health = health != self.health, health
+        message = self._hint if health.healthy else health.reason
+        warnings = [] if message is None else [NodeWarning(message, None, kind=DEVICE_WARNING)]
         drawn, self._menu = self._menu, menu
         if not wrapper.replace_warnings(DEVICE_WARNING, warnings) and drawn is not None and drawn != menu:
             # The warnings stayed, but what the Device and Channels menus show did not: the node's
             # card and the panels showing it read the devices again when they are rebuilt.
             wrapper.redraw()
+        if changed and self._on_health is not None:
+            self._on_health(health)
 
 
 def audio_devices_state() -> AudioDevicesState | None:

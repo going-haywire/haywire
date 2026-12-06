@@ -5,9 +5,20 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from haybale_audio.emitter import STATUS_INTERVAL, set_status
+from haybale_audio.emitter import STATUS_INTERVAL, post_setting
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput
 from haybale_audio.manager.badge import AudioDeviceBadge
+from haybale_audio.manager.dropouts import (
+    DROPOUTS,
+    GRAPH_LATE,
+    Dropout,
+    DropoutWatch,
+    counter_text,
+    output_dropouts,
+    rate_text,
+    silent_status,
+)
+from haybale_audio.manager.health import DeviceHealth
 from haybale_audio.manager.node_devices import (
     device_buffer,
     device_lines,
@@ -26,6 +37,7 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
     StoreStrategy,
@@ -68,10 +80,39 @@ class DeviceOutSettings(NodeSettings):
         description=(
             "Blocks queued before playback starts and kept queued. More blocks ride out longer "
             "stalls of the flow, with more delay. With the device's buffer (its Device Buffer in "
-            "Audio devices) they must hold one device period and about 20 ms more; the status says "
+            "Audio devices) they must hold one device period and about 20 ms more; the node says "
             "when they don't."
         ),
         promotable=Promotable.CONFIG,
+    )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Output",
+        description=(
+            "What the node does now, with one state word first: Listening or Playing, Dropouts, "
+            "Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card "
+            "by default; promote it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
+    counters = setting[STRING](
+        "",
+        label="Counters",
+        category="Output",
+        description=(
+            "What went wrong in playback since it started, as name=count pairs: stalls=0 late=0 "
+            "dropped_frames=0 dropped_blocks=0. stalls: restarts after the graph delivered late; "
+            "late: the times the device ran dry; dropped_frames: frames dropped because the queue was "
+            "full; dropped_blocks: blocks dropped while the device was not there. Promote it to "
+            "config to show it on the card, or to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        store=StoreStrategy.NEVER,
     )
 
 
@@ -106,22 +147,32 @@ class DeviceOutNode(BaseNode):
     Playback starts once the prefill is queued and restarts after a stall. A producer clock that
     differs slightly from the device clock is absorbed by adjusting the conversion ratio.
 
-    Crackling means the computer was too busy to feed the device in time. The status shows the
-    queue in ms and the device's period, the frames it takes at once, as measured, then two counters:
-    `stalls` are times the flow did not deliver blocks fast enough (raise Prefill), `late` are times
-    the sound device ran dry because the program was busy longer than the Device Buffer (raise it in
-    Audio devices).
+    The status shows what plays: `Playing · 2 ch · 48 kHz · 48 ms`, with the device's channels, its
+    sample rate and the latency, the queue and the Device Buffer together. Crackling means the
+    device was not fed in time. When it happens again within 10 s, the status says `Dropouts`
+    until 10 s pass without one, and the badge names the cause and what to change. A single one
+    is counted (Counters) and logged, not shown. The causes:
+
+    - *the graph delivers audio late*: the flow did not deliver blocks fast enough. Raise Prefill.
+    - *the device ran dry*: the program was busy longer than the Device Buffer. Raise the Device
+      Buffer in Audio devices.
+
+    While its device is silent the status says `Reviving the device`, or `Not working` when the
+    revive failed. Audio devices shows the counts of each device. The Counters setting holds
+    the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`; promote it to
+    config to show it on the card, or to an outlet to read it in the graph.
 
     The Device Buffer is the device's, set where the device is added in Audio devices (300 ms for
     System default and a device not added). The device takes a whole period at once, so the queue
     and the Device Buffer must hold one period and about 20 ms of the flow's jitter, or playback
-    stalls on every period; the status then ends in `raise Prefill`. On Linux the Device Buffer is
-    at least two of PipeWire's periods, which holds it. On macOS the device plays about the Device
-    Buffer, in steps: 300 ms plays about 420 ms, 20 ms about 30 ms, and nothing below about 25 ms
-    (40 ms on the built-in speakers). Audio devices shows the latency the device plays.
+    stalls on every period; the node then says to raise Prefill before it stalls. On Linux the
+    Device Buffer is at least two of PipeWire's periods, which holds it. On macOS the device plays
+    about the Device Buffer, in steps: 300 ms plays about 420 ms, 20 ms about 30 ms, and nothing
+    below about 25 ms (40 ms on the built-in speakers). Audio devices shows the latency the device
+    plays.
 
     A device that goes away, or is not plugged in when the graph starts, does not stop the run:
-    the status says what it waits for, the blocks are dropped and counted, and playback carries on
+    the status says what it waits for, the blocks are dropped, and playback carries on
     once the device is back. On Linux a device plugged in is listed at once, without a refresh.
 
     Inputs:
@@ -143,22 +194,22 @@ class DeviceOutNode(BaseNode):
         self.add(AUDIO_EXEC.as_inlet("write", label="Write"))
         self.add(EXEC.as_inlet("stop", label="Stop"))
         self.add(AUDIO.as_inlet("audio", label="Audio", description="Block to play"))
-        self.add(
-            STRING.as_config(
-                "status",
-                default="Idle",
-                label="Status",
-                widget=LabelWidget.config(),
-                store_strategy=StoreStrategy.NEVER,
-            )
-        )
         self.add(AUDIO_EXEC.as_outlet("next", label="Next"))
         self.add(INT.as_outlet("depth", label="Depth"))
 
     def post_init(self) -> None:
         self.hb_output: DeviceOutput | None = None
         self.hb_status_at = 0.0
-        self.hb_badge = AudioDeviceBadge(self, "output", lambda: str(self.output.device))
+        self.hb_counter_line: str | None = None
+        """The Counters text last written, so an unchanged one is not written again."""
+        self.hb_dropouts = DropoutWatch(what=lambda: f"Device Out '{self.output.device}'")
+        self.hb_badge = AudioDeviceBadge(
+            self,
+            "output",
+            lambda: str(self.output.device),
+            on_health=self.hb_health_changed,
+            counters=self.hb_counters,
+        )
         self.hb_badge.start()
         self.output._subscribe_field("device", self.hb_device_changed)
 
@@ -168,6 +219,19 @@ class DeviceOutNode(BaseNode):
 
     def hb_device_changed(self, value: Any, old: Any) -> None:
         self.hb_badge.refresh()
+
+    def hb_health_changed(self, health: DeviceHealth) -> None:
+        output = getattr(self, "hb_output", None)
+        if output is not None and output.waiting is None:
+            self.hb_say(silent_status(health) or status_text(output, self.hb_dropouts.shown))
+
+    def hb_counters(self) -> dict[str, Any] | None:
+        output = getattr(self, "hb_output", None)
+        return counters(output) if output is not None else None
+
+    def hb_say(self, text: str) -> None:
+        """Show ``text`` as the node's status, from any thread."""
+        post_setting(self, self.output, "status", text)
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_close()
@@ -181,7 +245,7 @@ class DeviceOutNode(BaseNode):
     def worker(self, context: ExecutionContext, audio: AudioBlock | None = None) -> str | None:
         if context.control_pin == "stop":
             self.hb_close()
-            set_status(self, "Stopped")
+            self.hb_say("Stopped")
             return None
         if audio is None:
             raise ValueError("write needs an audio block")
@@ -194,18 +258,28 @@ class DeviceOutNode(BaseNode):
                 lines=device_lines(),
                 resolve=lambda: device_to_open("output", saved),
             )
+            self.hb_counter_line = None  # the counts start again: write them on the first report
         try:
             self.hb_output.write(audio)
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
             self.hb_close()
-            set_status(self, f"Error: {exc.message}")
+            self.hb_say(f"Error: {exc.message}")
             raise
         self.out("depth", self.hb_output.depth)
         now = time.monotonic()
         if now - self.hb_status_at >= STATUS_INTERVAL:
             self.hb_status_at = now
-            set_status(self, status_text(self.hb_output))
+            self.hb_report(self.hb_output)
         return "next"
+
+    def hb_report(self, output: DeviceOutput) -> None:
+        dropout = self.hb_dropouts.look(output_dropouts(output), [GRAPH_LATE] if output.queue_short else [])
+        self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
+        self.hb_say(silent_status(self.hb_badge.health) or status_text(output, dropout))
+        line = counter_line(output)
+        if line != self.hb_counter_line:
+            self.hb_counter_line = line
+            post_setting(self, self.output, "counters", line)
 
     def hb_close(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).
@@ -213,18 +287,60 @@ class DeviceOutNode(BaseNode):
         if output is not None:
             output.close()
             self.hb_output = None
+        watch, badge = getattr(self, "hb_dropouts", None), getattr(self, "hb_badge", None)
+        if watch is not None and badge is not None:
+            watch.reset()
+            badge.set_hint(None)
 
 
-def status_text(out: DeviceOutput) -> str:
-    """Return the status line of a playing ``out``: its queue and period, and what went wrong.
+def status_text(out: DeviceOutput, dropout: Dropout | None = None) -> str:
+    """Return the status of a playing ``out``: ``Playing · 2 ch · 48 kHz · 48 ms``.
 
-    While the device is not there: what it waits for, and the blocks dropped meanwhile.
+    The latency is the queue and the device's buffer together. It starts with ``Dropouts`` instead
+    of ``Playing`` while ``dropout`` is shown, and says what it waits for while the device is not there.
     """
     if out.waiting is not None:
-        return f"Waiting for the device: {out.waiting} Dropped {out.dropped} blocks."
-    period = str(out.period_frames) if out.period_frames else "–"
-    text = (
-        f"Playing {out.channels} ch at {out.sample_rate} Hz, queue {out.queue_ms:.0f} ms, period {period}, "
-        f"stalls {out.underruns}, late {out.late_writes}, dropped {out.overruns}"
+        return f"Waiting for the device: {out.waiting}"
+    state = "Playing" if dropout is None else DROPOUTS
+    return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {latency_ms(out):.0f} ms"
+
+
+def counter_line(out: DeviceOutput) -> str:
+    """Return the Counters text of a playing ``out``: ``stalls=0 late=0 dropped_frames=0 ...``."""
+    return counter_text(
+        {
+            "stalls": out.underruns,
+            "late": out.late_writes,
+            "dropped_frames": out.overruns,
+            "dropped_blocks": out.dropped,
+        }
     )
-    return f"{text} — raise Prefill" if out.queue_short else text
+
+
+def latency_ms(out: DeviceOutput) -> float:
+    """Return the milliseconds a block written to ``out`` waits: its queue and the device's buffer."""
+    line = out.line
+    device_ms = 1000 * line.device_frames / out.sample_rate if line is not None and out.sample_rate else 0.0
+    return out.queue_ms + device_ms
+
+
+def counters(out: DeviceOutput) -> dict[str, Any]:
+    """Return what a playing ``out`` counts, for Farmhand: its dropouts since it started, and its queue.
+
+    ``stalls`` are restarts after the queue ran dry, ``late`` the times the device ran dry,
+    ``dropped_frames`` the frames dropped because the queue was full, ``dropped_blocks`` the blocks
+    dropped while the device was not there.
+    """
+    return {
+        "stalls": out.underruns,
+        "late": out.late_writes,
+        "dropped_frames": out.overruns,
+        "dropped_blocks": out.dropped,
+        "queue_ms": round(out.queue_ms, 1),
+        "period_frames": out.period_frames,
+        "latency_ms": round(latency_ms(out), 1),
+        "queue_short": out.queue_short,
+        "channels": out.channels,
+        "sample_rate": out.sample_rate,
+        "waiting": out.waiting,
+    }

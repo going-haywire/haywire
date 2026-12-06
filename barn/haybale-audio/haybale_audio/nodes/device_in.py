@@ -5,7 +5,12 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from haybale_audio.emitter import STATUS_INTERVAL, BlockPump, deliver_to_subscribers, set_status
+from haybale_audio.emitter import (
+    STATUS_INTERVAL,
+    BlockPump,
+    deliver_to_subscribers,
+    post_setting,
+)
 from haybale_audio.io.device import (
     DEFAULT_DEVICE,
     ChannelChoice,
@@ -13,6 +18,16 @@ from haybale_audio.io.device import (
     channel_text,
 )
 from haybale_audio.manager.badge import AudioDeviceBadge
+from haybale_audio.manager.dropouts import (
+    DROPOUTS,
+    Dropout,
+    DropoutWatch,
+    counter_text,
+    input_dropouts,
+    rate_text,
+    silent_status,
+)
+from haybale_audio.manager.health import DeviceHealth
 from haybale_audio.manager.node_devices import (
     device_lines,
     device_menu,
@@ -31,6 +46,7 @@ from haywire.api import (
     LabelWidget,
     NodeSettings,
     NodeType,
+    PortType,
     Promotable,
     Refusal,
     StoreStrategy,
@@ -118,6 +134,35 @@ class DeviceInSettings(NodeSettings):
         ),
         promotable=Promotable.CONFIG,
     )
+    status = setting[STRING](
+        "Idle",
+        label="Status",
+        category="Input",
+        description=(
+            "What the node does now, with one state word first: Listening or Playing, Dropouts, "
+            "Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card "
+            "by default; promote it to an outlet to read it in the graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        promote_default=PortType.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
+    counters = setting[STRING](
+        "",
+        label="Counters",
+        category="Input",
+        description=(
+            "What the recording lost since it started, as name=count pairs: lost=0 overflow=0 "
+            "missed_ms=0. lost: blocks dropped because the graph ran behind; overflow: the times the "
+            "device lost input while Haywire was busy; missed_ms: the input it skipped by its own "
+            "clock. Promote it to config to show it on the card, or to an outlet to read it in the "
+            "graph."
+        ),
+        widget=LabelWidget.config(),
+        promotable=Promotable.OUTLET | Promotable.CONFIG,
+        store=StoreStrategy.NEVER,
+    )
 
 
 @node(
@@ -159,14 +204,20 @@ class DeviceInNode(BaseNode):
     and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
     `ch 4–8 of 8`.
 
-    The status shows what is recorded: channels, sample rate and block size, and the device's
-    input latency.
+    The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
+    sample rate and the device's input latency. When input is lost again within 10 s, it says
+    `Dropouts` until 10 s pass without loss, and the badge names the cause and what to change. A
+    single loss is counted (Counters) and logged, not shown. The causes:
 
-    Three counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
-    more than half a second. `overflow` counts the times the device itself lost input because the
-    program was busy too long. `missed` is the input the device never delivered, by its own
-    clock: on macOS the device skips the input while the program is busy, and only this counter
-    shows it.
+    - *the graph can't keep up*: the flow ran behind the device for more than half a second.
+      Make the graph lighter.
+    - *Haywire was busy*: the device lost or skipped input while the program was busy. There is
+      no setting for it.
+
+    While its device is silent the status says `Reviving the device`, or `Not working` when the
+    revive failed. Audio devices shows the counts of each device. The Counters setting holds
+    the node's own counts as `lost=0 overflow=0 missed_ms=0`; promote it to config to show it on
+    the card, or to an outlet to read it in the graph.
 
     Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
     absorbs the difference.
@@ -192,15 +243,6 @@ class DeviceInNode(BaseNode):
                 "callbacks", label="Subscribers", description="Connect to an Audio Event node."
             )
         )
-        self.add(
-            STRING.as_config(
-                "status",
-                default="Idle",
-                label="Status",
-                widget=LabelWidget.config(),
-                store_strategy=StoreStrategy.NEVER,
-            )
-        )
         self.add(EXEC.as_outlet("started", label="Started"))
         self.add(EXEC.as_outlet("stopped", label="Stopped"))
 
@@ -208,7 +250,16 @@ class DeviceInNode(BaseNode):
         self.hb_input: DeviceInput | None = None
         self.hb_pump: BlockPump | None = None
         self.hb_status_at = 0.0
-        self.hb_badge = AudioDeviceBadge(self, "input", lambda: str(self.recording.device))
+        self.hb_counter_line: str | None = None
+        """The Counters text last written, so an unchanged one is not written again."""
+        self.hb_dropouts = DropoutWatch(what=lambda: f"Device In '{self.recording.device}'")
+        self.hb_badge = AudioDeviceBadge(
+            self,
+            "input",
+            lambda: str(self.recording.device),
+            on_health=self.hb_health_changed,
+            counters=self.hb_counters,
+        )
         self.hb_badge.start()
         self.recording._subscribe_field("device", self.hb_device_changed)
 
@@ -218,6 +269,20 @@ class DeviceInNode(BaseNode):
 
     def hb_device_changed(self, value: Any, old: Any) -> None:
         self.hb_badge.refresh()
+
+    def hb_health_changed(self, health: DeviceHealth) -> None:
+        # A silent device delivers no blocks, which would report it: say it here.
+        device = getattr(self, "hb_input", None)
+        if device is not None and device.waiting is None:
+            self.hb_say(silent_status(health) or status_text(device, self.hb_dropouts.shown))
+
+    def hb_counters(self) -> dict[str, Any] | None:
+        device = getattr(self, "hb_input", None)
+        return counters(device) if device is not None else None
+
+    def hb_say(self, text: str) -> None:
+        """Show ``text`` as the node's status, from any thread."""
+        post_setting(self, self.recording, "status", text)
 
     def on_shutdown(self, context: ExecutionContext) -> None:
         self.hb_stop()
@@ -233,7 +298,7 @@ class DeviceInNode(BaseNode):
             return self.hb_start(context)
         if context.control_pin == "stop":
             self.hb_stop()
-            set_status(self, "Stopped")
+            self.hb_say("Stopped")
             return "stopped"
         return None
 
@@ -243,12 +308,12 @@ class DeviceInNode(BaseNode):
         self.hb_stop()  # a recording that ended on its own may still hold its device
         self.hb_badge.refresh()
         if not (self.value("callbacks") or {}):
-            set_status(self, "No subscriber")
+            self.hb_say("No subscriber: connect an Audio Event")
             return None
         try:
             channels = parse_channels(str(self.recording.channels))
         except Refusal as exc:
-            set_status(self, f"Error: {exc.message}")
+            self.hb_say(f"Error: {exc.message}")
             raise
         saved = str(self.recording.device)
         device = DeviceInput(
@@ -257,14 +322,15 @@ class DeviceInNode(BaseNode):
             block_size=int(self.recording.block_size),
             lines=device_lines(),
             resolve=lambda: device_to_open("input", saved),
-            on_wait=lambda reason: set_status(self, f"Waiting for the device: {reason}"),
+            on_wait=lambda reason: self.hb_say(f"Waiting for the device: {reason}"),
         )
         self.hb_input = device  # set first: a Line taken, then failing, is still given back
+        self.hb_counter_line = None  # the counts start again: write them on the first report
         try:
             device.open()
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
             self.hb_stop()
-            set_status(self, f"Error: {exc.message}")
+            self.hb_say(f"Error: {exc.message}")
             raise
 
         def deliver(block: AudioBlock, number: int, seconds: float) -> None:
@@ -279,7 +345,7 @@ class DeviceInNode(BaseNode):
         )
         self.hb_pump.start()
         if device.waiting is None:
-            set_status(self, f"Listening {_recorded(device)} at {device.sample_rate} Hz")
+            self.hb_say(status_text(device))
         return "started"
 
     def hb_report(self, device: DeviceInput) -> None:
@@ -287,14 +353,20 @@ class DeviceInNode(BaseNode):
         if now - self.hb_status_at < STATUS_INTERVAL:
             return
         self.hb_status_at = now
-        set_status(self, status_text(device))
+        dropout = self.hb_dropouts.look(input_dropouts(device))
+        self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
+        self.hb_say(silent_status(self.hb_badge.health) or status_text(device, dropout))
+        line = counter_line(device)
+        if line != self.hb_counter_line:
+            self.hb_counter_line = line
+            post_setting(self, self.recording, "counters", line)
 
     def hb_on_end(self, device: DeviceInput, error: Exception | None) -> None:
         # The pump's thread, when the recording of ``device`` ends on its own: free the device now.
         if error is None:
             return
         device.close()
-        set_status(self, f"Error: {error}")
+        self.hb_say(f"Error: {error}")
         # A device that went silent or away is a Refusal: shown in the error list all the same.
         report_failure(
             error, operation="Record from a sound device", refusals_fail=True, node_id=self.node_id
@@ -310,14 +382,48 @@ class DeviceInNode(BaseNode):
         if pump is not None:
             pump.stop()
             self.hb_pump = None
+        watch, badge = getattr(self, "hb_dropouts", None), getattr(self, "hb_badge", None)
+        if watch is not None and badge is not None:
+            watch.reset()
+            badge.set_hint(None)
 
 
-def status_text(device: DeviceInput) -> str:
-    """Return the status line of a running ``device``: what it really delivers, and what it lost."""
-    return (
-        f"Listening {_recorded(device)} at {device.sample_rate} Hz, blocks {device.block_size}, "
-        f"latency {device.latency * 1000:.1f} ms, lost {device.lost}, overflow {device.overflows}, "
-        f"missed {device.missed_seconds * 1000:.0f} ms"
+def status_text(device: DeviceInput, dropout: Dropout | None = None) -> str:
+    """Return the status of a recording ``device``: ``Listening · 2 ch · 48 kHz · 5 ms``.
+
+    It starts with ``Dropouts`` instead of ``Listening`` while ``dropout`` is shown.
+    """
+    state = "Listening" if dropout is None else DROPOUTS
+    latency_ms = device.latency * 1000
+    return f"{state} · {_recorded(device)} · {rate_text(device.sample_rate)} · {latency_ms:.0f} ms"
+
+
+def counters(device: DeviceInput) -> dict[str, Any]:
+    """Return what a recording ``device`` counts, for Farmhand: its losses since it started, and its format.
+
+    ``lost`` are blocks dropped because the flow ran behind, ``overflow`` the times the device lost
+    input while the program was busy, ``missed_ms`` the input it skipped by its own clock.
+    """
+    return {
+        "lost": device.lost,
+        "overflow": device.overflows,
+        "missed_ms": round(device.missed_seconds * 1000),
+        "latency_ms": round(device.latency * 1000, 1),
+        "channels": device.channels,
+        "sample_rate": device.sample_rate,
+        "block_size": device.block_size,
+        "waiting": device.waiting,
+    }
+
+
+def counter_line(device: DeviceInput) -> str:
+    """Return the Counters text of a recording ``device``: ``lost=0 overflow=0 missed_ms=0``."""
+    return counter_text(
+        {
+            "lost": device.lost,
+            "overflow": device.overflows,
+            "missed_ms": round(device.missed_seconds * 1000),
+        }
     )
 
 

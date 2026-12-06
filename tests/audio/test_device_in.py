@@ -19,6 +19,7 @@ from haybale_audio.io.device import (
 )
 from haybale_audio.io.lines import LINE_BLOCK
 from haybale_audio.io.streams import InputCallback
+from haybale_audio.manager.dropouts import BUSY, DropoutWatch, input_dropouts
 from tests.conftest import make_node
 from tests.wait import wait_until
 
@@ -283,7 +284,7 @@ def test_node_without_subscriber_does_not_open_the_device(graph_with_library_sys
     node = _node(graph_with_library_system, monkeypatch, backend)
     assert node.worker(_context("start")) is None
     assert backend.stream is None
-    assert node.ports["status"].get_value() == "No subscriber"
+    assert node.ports["recording.status"].get_value() == "No subscriber: connect an Audio Event"
 
 
 @pytest.mark.integration
@@ -301,7 +302,7 @@ def test_node_delivers_device_blocks_to_its_subscribers_and_stops(graph_with_lib
     assert wait_until(lambda: ctx.emit_callback.call_count >= 3)
     assert node.worker(_context("stop")) == "stopped"
     assert stream.state == "closed"
-    assert node.ports["status"].get_value() == "Stopped"
+    assert node.ports["recording.status"].get_value() == "Stopped"
 
     payloads = [c.kwargs["payload"] for c in ctx.emit_callback.call_args_list]
     assert ctx.emit_callback.call_args_list[0].kwargs["event_name"] == ["listener"]
@@ -351,17 +352,35 @@ def test_node_closes_the_device_on_shutdown(graph_with_library_system, monkeypat
     assert node.hb_pump is None
 
 
-def test_status_shows_the_real_block_size_latency_and_losses():
+def test_status_shows_what_is_recorded_and_its_latency():
     status_text = importlib.import_module("haybale_audio.nodes.device_in").status_text
     device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
     stream.feed()
-    assert status_text(device) == (
-        "Listening 2 ch at 48000 Hz, blocks 256, latency 5.3 ms, lost 0, overflow 0, missed 0 ms"
-    )
+    assert status_text(device) == "Listening · 2 ch · 48 kHz · 5 ms"
+    assert status_text(device, BUSY) == "Dropouts · 2 ch · 48 kHz · 5 ms"
+    device.close()
+
+
+def test_counters_say_what_the_recording_lost():
+    counter_line = importlib.import_module("haybale_audio.nodes.device_in").counter_line
+    device, stream = _opened(FakeInputBackend(rate=48000))
+    stream.feed()
+    assert counter_line(device) == "lost=0 overflow=0 missed_ms=0"
     stream.feed(overflowed=True)
-    assert "overflow 1" in status_text(device)
     stream.feed(missed=960)
-    assert status_text(device).endswith("overflow 1, missed 20 ms")
+    assert counter_line(device) == "lost=0 overflow=1 missed_ms=20"
+    device.close()
+
+
+def test_input_lost_or_skipped_while_busy_is_one_cause():
+    device, stream = _opened(FakeInputBackend())
+    watch = DropoutWatch()
+    stream.feed()
+    assert watch.look(input_dropouts(device)) is None
+    stream.feed(overflowed=True)
+    assert watch.look(input_dropouts(device)) is None, "a single one"
+    stream.feed(missed=960)
+    assert watch.look(input_dropouts(device)) is BUSY, "input the device skipped, the same cause"
     device.close()
 
 
@@ -418,7 +437,9 @@ def test_a_recording_whose_device_went_away_waits_and_carries_on(graph_with_libr
     assert stream is not None
     backend.unplug()
     assert wait_until(lambda: stream.state == "closed"), "closed at once, not at the next stop"
-    assert wait_until(lambda: node.ports["status"].get_value().startswith("Waiting for the device: "))
+    assert wait_until(
+        lambda: node.ports["recording.status"].get_value().startswith("Waiting for the device: ")
+    )
     assert node.hb_pump is not None
     assert node.hb_pump.running, "the run goes on"
     backend.present = True
@@ -665,7 +686,7 @@ def test_node_shows_why_the_device_did_not_open(graph_with_library_system, monke
     _subscribed(node)
     with pytest.raises(Refusal):
         node.worker(_context("start"))
-    status = node.ports["status"].get_value()
+    status = node.ports["recording.status"].get_value()
     assert status == "Error: Cannot open the default input device: it is unavailable."
     assert node.hb_input is None
 
@@ -690,6 +711,6 @@ def test_device_out_shows_why_the_device_did_not_open(graph_with_library_system,
     block = importlib.import_module("haybale_audio.value").AudioBlock.silence(2, 256, 48000)
     with pytest.raises(Refusal):
         node.worker(_context("write"), audio=block)
-    assert node.ports["status"].get_value().startswith("Error: Cannot open the default output device")
+    assert node.ports["output.status"].get_value().startswith("Error: Cannot open the default output device")
     assert isinstance(node, mod.DeviceOutNode)
     assert node.hb_output is None

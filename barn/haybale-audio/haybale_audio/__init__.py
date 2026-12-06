@@ -9,6 +9,7 @@ Component folders (registered in ``register_components``):
   - ``states``: the audio device manager, this machine's device list and each device's health.
   - ``types``, ``nodes``: the AUDIO and AUDIO_CALLBACK types and the audio nodes.
   - ``editors``: the Audio Devices editor.
+  - ``farmhands``: ``haybale-audio_status``, the audio nodes' counters and the devices' health.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from haywire.api import BaseLibrary, NodeRegistry, SettingsRegistry, TypeRegistry, library
-from haywire.api.workbench import EditorRegistry, StateRegistry
+from haywire.api.workbench import EditorRegistry, FarmhandRegistry, StateRegistry
 
 
 @library(
@@ -34,6 +35,7 @@ class Library(BaseLibrary):
         self.add_folder_to_registry(folder_path=str(base_path / "types"), registry_cls=TypeRegistry)
         self.add_folder_to_registry(folder_path=str(base_path / "nodes"), registry_cls=NodeRegistry)
         self.add_folder_to_registry(folder_path=str(base_path / "editors"), registry_cls=EditorRegistry)
+        self.add_folder_to_registry(folder_path=str(base_path / "farmhands"), registry_cls=FarmhandRegistry)
 
     def validate(self) -> bool:
         return True

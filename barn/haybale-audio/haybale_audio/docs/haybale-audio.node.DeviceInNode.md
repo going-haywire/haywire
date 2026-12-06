@@ -33,14 +33,20 @@ Channels picks what to record: a number records that many from the first (`2` is
 and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
 `ch 4–8 of 8`.
 
-The status shows what is recorded: channels, sample rate and block size, and the device's
-input latency.
+The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
+sample rate and the device's input latency. When input is lost again within 10 s, it says
+`Dropouts` until 10 s pass without loss, and the badge names the cause and what to change. A
+single loss is counted (Counters) and logged, not shown. The causes:
 
-Three counters show lost audio. `lost` counts blocks dropped because the flow ran behind for
-more than half a second. `overflow` counts the times the device itself lost input because the
-program was busy too long. `missed` is the input the device never delivered, by its own
-clock: on macOS the device skips the input while the program is busy, and only this counter
-shows it.
+- *the graph can't keep up*: the flow ran behind the device for more than half a second.
+  Make the graph lighter.
+- *Haywire was busy*: the device lost or skipped input while the program was busy. There is
+  no setting for it.
+
+While its device is silent the status says `Reviving the device`, or `Not working` when the
+revive failed. Audio devices shows the counts of each device. The Counters setting holds
+the node's own counts as `lost=0 overflow=0 missed_ms=0`; promote it to config to show it on
+the card, or to an outlet to read it in the graph.
 
 Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
 absorbs the difference.
@@ -60,7 +66,7 @@ Outputs:
 
 ## Config
 
-- **Status** · `STRING` — Text data
+- **Status** · `STRING` — What the node does now, with one state word first: Listening or Playing, Dropouts, Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card by default; promote it to an outlet to read it in the graph.
 
 ## Outlets
 
@@ -73,8 +79,10 @@ Outputs:
 - **Channels** (recording) · default `'All device channels'` — Channels to record. A number records that many from the first: 2 is channels 1 and 2. Type a range or a list for others, counted from 1: 4-8, or 1,3. A count above the device's records all of them; channels it doesn't have are an error.
 - **Sample Rate** (recording) · default `'Device default'` — Samples per second. The device's own rate needs no conversion; another is converted from it. On Linux every device runs at PipeWire's rate.
 - **Block Size** (recording) · default `256` — Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms.
+- **Status** (recording) · default `'Idle'` — What the node does now, with one state word first: Listening or Playing, Dropouts, Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card by default; promote it to an outlet to read it in the graph.
+- **Counters** (recording) · default `''` — What the recording lost since it started, as name=count pairs: lost=0 overflow=0 missed_ms=0. lost: blocks dropped because the graph ran behind; overflow: the times the device lost input while Haywire was busy; missed_ms: the input it skipped by its own clock. Promote it to config to show it on the card, or to an outlet to read it in the graph.
 
 ## Reference
 
-- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `status` (`haywire-core:type:STRING`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`)
-- Settings: `recording.device`, `recording.channels`, `recording.sample_rate`, `recording.block_size`
+- Ports: `start` (`haywire-core:type:EXEC`), `stop` (`haywire-core:type:EXEC`), `callbacks` (`haybale-core:type:POOLED`), `started` (`haywire-core:type:EXEC`), `stopped` (`haywire-core:type:EXEC`), `recording.status` (`haywire-core:type:STRING`)
+- Settings: `recording.device`, `recording.channels`, `recording.sample_rate`, `recording.block_size`, `recording.status`, `recording.counters`
