@@ -308,7 +308,7 @@ Declare one when you change something a saved graph cannot pick up by itself:
 
 - **Ports a node adds outside `init()`** (from a callback or a setting): a placed
   node keeps the ports it was saved with
-  ([node canon, Section 7](../components/nodes/node-canon.md#when-you-change-this-code-later)).
+  ([node canon](../components/nodes/node-canon.md#what-a-saved-graph-picks-up-when-you-change-a-node)).
 - **A renamed port id.** The value and the edges of the old id do not move to the
   new one.
 - **A changed meaning** with the same ports: other units, another default
@@ -319,7 +319,7 @@ Declare one when you change something a saved graph cannot pick up by itself:
 
 A change to the ports `init()` declares needs none: saved nodes follow it when
 the graph opens. The full checklist is in the
-[node canon, Section 5](../components/nodes/node-canon.md#what-a-saved-graph-picks-up-when-you-change-a-node).
+[node canon](../components/nodes/node-canon.md#what-a-saved-graph-picks-up-when-you-change-a-node).
 
 Override `compatibility_warnings()` to return an **append-only** history:
 

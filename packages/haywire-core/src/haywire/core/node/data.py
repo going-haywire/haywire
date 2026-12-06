@@ -221,12 +221,20 @@ class NodeData:
 
     @property
     def cache(self) -> NodeCache:
-        """The node's transient cache. See ``NodeCache``."""
+        """The node's transient cache: buffers and whatever can be computed again.
+
+        Never saved, copied or kept across a rebuild. See ``NodeCache``.
+        """
         return self._cache
 
     @property
     def store(self) -> NodeStore:
-        """The node's persistent store. See ``NodeStore``."""
+        """The node's persistent store: what it must remember that no port or setting holds.
+
+        Saved with the node and copied with it, a counter or a picked item, say.
+        A copy gets a copy of each value, so keep the values plain data (numbers,
+        strings, lists, dicts). See ``NodeStore``.
+        """
         return self._store
 
     # =========================================================================

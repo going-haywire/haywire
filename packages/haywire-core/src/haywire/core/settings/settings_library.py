@@ -35,6 +35,13 @@ class LibrarySettings(Settings):
             quality = setting[INT](80, label='Quality')
 
         self.settings = GeneralSettings()   # no explicit injection
+
+    Construct it once its library has loaded: in a state, an editor, a panel or a
+    node. One built at import time (at module or class level) reads defaults,
+    persists nothing and is never upgraded. Instances share their values through
+    the registry, so constructing several is fine; each subscribes on its own.
+    Reading another library's settings needs that library as a dependency, so it
+    loads first.
     """
 
     # Injected by the @settings decorator; declared here so hot-reload and type

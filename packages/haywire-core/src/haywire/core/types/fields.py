@@ -368,15 +368,17 @@ def element_from_dict(element_type: type[IType], data: dict | None) -> Any:
 
 @dataclass
 class PrimitiveField(DataField[T]):
-    """Stores unwrapped primitive value for maximum performance.
+    """The field of a ``PrimitiveType``: it stores the bare value, ``42.0`` and not ``FLOAT(42.0)``.
 
-    Storage: T (unwrapped primitive - 42.0 not FLOAT(42.0))
-    Worker Access: T (unwrapped primitive)
-    Transfer: T (unwrapped primitive)
+    A type that coerces what is written subclasses it, overrides ``_set_own`` and
+    assigns the subclass as its ``field_class`` once both classes exist. Every write
+    passes through ``_set_own``, the value an edge delivers too (see ``DataField``)::
 
-    Key insight: We store the primitive directly, not wrapped in PrimitiveType.
-    Type information comes from type_cls, not from wrapping every value.
+        class FLOATField(PrimitiveField):
+            def _set_own(self, value):
+                self._value = float(value)
 
+        FLOAT.field_class = FLOATField
     """
 
     _value: T | None = field(init=False, repr=False)

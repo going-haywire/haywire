@@ -22,57 +22,36 @@ T = TypeVar("T")
 
 
 def adapter(**kwargs: Any) -> Callable[[type[T]], type[T]]:
-    """Decorator to register a class as a type adapter.
+    """Register a ``BaseAdapter`` subclass as the conversion from one datatype to another.
 
-    Always invoked with parentheses — `@adapter(...)`. The bare `@adapter`
-    form (no parens) is not supported; `converts_from` and `converts_to`
-    are required.
-
-    Accepts any AdapterIdentity field as a keyword argument.
+    Always called with parentheses. The adapter registers when the library's
+    ``adapters/`` module loads, and edges between the two types use it from then on,
+    also as one step of a longer chain (see ``BaseAdapter``).
 
     Args:
-        label (str, optional): Human-readable display name.
-            Defaults to class name if not provided.
-        description (str, optional): Human-readable description.
-            Defaults to empty string.
-        converts_from (type[IType], required): Source IType class.
-        converts_to (type[IType], required): Target IType class.
-        priority (int, optional): Priority (higher = preferred).
-            Defaults to 0.
-        deprecation_warning (str, optional): Deprecation warning message.
-            Defaults to empty string.
-        registry_id (str, optional): Unique identifier for the adapter.
-            Defaults to class name if not provided.
+        converts_from: The datatype the adapter receives, an ``IType`` class. Required.
+        converts_to: The datatype the adapter returns, an ``IType`` class. Required.
+        label: The name shown in the studio; the class name if omitted.
+        description: One sentence shown with the adapter.
+        priority: Which adapter wins when two convert the same pair of types: the
+            higher one. Defaults to 0.
+        deprecation_warning: A message shown wherever the adapter is used, for one
+            that is on its way out.
+        registry_id: The adapter's id in its library's registry key; the class
+            name if omitted.
 
-    Any other keyword arguments will be passed through to AdapterIdentity.
-    See the AdapterIdentity dataclass for complete list of fields.
+    Raises:
+        TypeError: If the decorated class is not a ``BaseAdapter`` subclass.
 
-    Usage:
-        # Common customization
-        @adapter(
-            description="Temperature to float conversion",
-            converts_from=TEMPERATURE,
-            converts_to=FLOAT,
-        )
-        class MyAdapter(BaseAdapter): ...
+    Example::
 
-        # Full customization with IType classes
-        @adapter(
-            description="Convert Temperature (Celsius) to FLOAT",
-            converts_from=TEMPERATURE,
-            converts_to=FLOAT,
-            priority=5
-        )
-        class TempToFloatAdapter(BaseAdapter): ...
+        @adapter(description="Convert bool to integer", converts_from=TEST_BOOL, converts_to=TEST_INT)
+        class BoolToIntAdapter(BaseAdapter):
+            def convert(self, value: bool) -> int:
+                return int(value)
 
-        # Multi-hop chain example
-        @adapter(
-            converts_from=TEMPERATURE,
-            converts_to=Kelvin,
-            priority=10,
-            description="Celsius to Kelvin"
-        )
-        class TempToKelvinAdapter(BaseAdapter): ...
+            def get_test_value(self) -> bool:
+                return random.choice([True, False])
     """
 
     def decorator(inner_cls: type[T]) -> type[T]:
@@ -163,24 +142,28 @@ class IAdapter(ABC):
 
     @abstractmethod
     def get_test_value(self) -> Any:
-        """Method returns a sample value of the type this adapter is converting from.
+        """Return a sample value of the type this adapter converts from, unwrapped.
 
-        The value is for testing this adapter.
-
-        Returns: sample value of the expected input type
+        When an edge that uses the adapter is built, the studio runs its whole chain on
+        this value; an exception anywhere in the chain refuses the edge. Return a value
+        the conversion accepts; a random one over the valid range tests more of it.
         """
         return True
 
     def get_test_repetitions(self) -> int:
-        """Method returns the number of repetitions the test needs to run"""
+        """Return how many times an edge's chain runs on the test value when the edge is built.
+
+        The edge's adapter test also measures the chain's time per run from these runs.
+        ``0`` skips the test.
+        """
         return 10
 
     @abstractmethod
     def test(self, value: Any) -> Any:
-        """Tests this adapter with sample data
+        """Run the chain on a sample value and return the result; raise if it fails.
 
         Args:
-            value: Sample input value of the type this adapter expects
+            value: A value from ``get_test_value()``.
         """
         return True
 
@@ -218,26 +201,35 @@ class ReturnAdapter(IAdapter):
 
 
 class BaseAdapter(IAdapter):
-    """Base class for type adapters.
+    """Base class of an adapter: one conversion from a value of one datatype to another.
 
-    Key design:
-    - Type-level operations use IType classes (for registration, matching)
-    - Value-level operations use unwrapped primitives/instances (for conversion)
-    - Chaining via _chain attribute for recursive execution
+    Implement ``convert`` and ``get_test_value``, and register the class with
+    ``@adapter(converts_from=..., converts_to=...)``. Both methods work on unwrapped
+    values: a ``float`` for ``FLOAT``, the instance itself for a ``BaseType``.
 
-    This creates clean separation between type system and runtime values.
+    An adapter is one step. When the user connects two ports of different types, the
+    studio builds the edge's chain:
 
-    Example:
-        # Register with type classes
-        registry.register_adapter(
-            source=TEMPERATURE,  # IType class
-            target=FLOAT,        # IType class
-            adapter=TemperatureToFloatAdapter
-        )
+    - a type connects to itself and to its ancestors without an adapter;
+    - otherwise the studio takes the shortest path of at most three registered
+      adapters, trying the source type first and then each of its ancestors, so an
+      adapter from a parent type serves the types derived from it;
+    - from an ancestor to a derived type there is no path unless an adapter
+      registers one.
 
-        # Convert with unwrapped values
-        adapter = TemperatureToFloatAdapter()
-        result = adapter.convert(25.0)  # float -> float (not FLOAT -> FLOAT)
+    Before the edge links, the studio runs the chain ``get_test_repetitions()`` times
+    on ``get_test_value()``; an exception refuses the edge. When an adapter's module
+    reloads, every edge that uses it builds and tests its chain again.
+
+    Example::
+
+        @adapter(description="Convert integer to float", converts_from=TEST_INT, converts_to=TEST_FLOAT)
+        class IntToFloatAdapter(BaseAdapter):
+            def convert(self, value: int) -> float:
+                return float(value)
+
+            def get_test_value(self) -> int:
+                return int(random.randrange(0, 100))
     """
 
     def __init__(self, child: IAdapter | None = None):
@@ -246,22 +238,18 @@ class BaseAdapter(IAdapter):
 
     @abstractmethod
     def convert(self, value: Any) -> Any:
-        """Value-level conversion: Convert UNWRAPPED value.
+        """Return ``value`` converted to the target type.
 
-        DO NOT USE THIS METHOD FOR CONVERSION. USE execute() INSTEAD.
-
-        This is where actual data transformation happens.
-        Operates on unwrapped primitives or instances, not IType wrappers.
+        Implement this step alone; callers run ``execute``, which passes the result on
+        to the rest of the chain. Never called with ``None``: an absent value is not
+        converted.
 
         Args:
-            value: Unwrapped value from source field
-                   - For primitives: 25.0 (not FLOAT(25.0))
-                   - For complex: MeshData(...) instance
+            value: The source value, unwrapped: ``25.0``, not ``FLOAT(25.0)``; the
+                instance itself for a ``BaseType``.
 
         Returns:
-            Unwrapped value for target field
-            - For primitives: 77.0 (not FLOAT(77.0))
-            - For complex: PointCloud(...) instance
+            The converted value, unwrapped: the field of the target type wraps it.
         """
         pass
 

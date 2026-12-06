@@ -1,10 +1,4 @@
-"""Type Decorators - Decorators for defining Haywire data types.
-
-This module provides decorators for creating Haywire data types:
-- @primitive_type: For primitive type wrappers (FLOAT, INT, etc.) and their variants (TEMPERATURE)
-- @compound_type: For custom data structures with serialization (MeshData, TEST_DATA)
-- @type_: Legacy decorator (deprecated, use @primitive_type or @compound_type instead)
-"""
+"""The ``@type`` decorator, which registers a datatype."""
 
 from __future__ import annotations
 
@@ -23,75 +17,65 @@ T = TypeVar("T")
 
 
 def type(**kwargs) -> Callable[[builtins.type[T]], builtins.type[T]]:
-    """Decorator for all Haywire data types (both primitive and complex).
+    """Register an ``IType`` subclass as a datatype of its library.
 
-    Use this for:
-    - Base primitive types that wrap Python built-ins (FLOAT wraps float, INT wraps int)
-    - Derived type variants that inherit from primitives (TEMPERATURE extends FLOAT)
-    - Complex types with multiple fields (MeshData, Color, etc.)
-
-    Examples:
-        from haywire.barn.builtin.wires import DataWire
-
-        # Primitive type:
-        @type(
-            wire_type=DataWire,
-            color='#50b0ff',
-            default={'value': 0.0}
-        )
-        @dataclass
-        class FLOAT(PrimitiveType[float]):
-            pass
-
-        # Derived variant - can override parent defaults:
-        @type(
-            default={'value': 20.0},  # Override default
-            ui={'properties': {'unit': '°C'}}
-        )
-        class TEMPERATURE(FLOAT):
-            pass
-
-        # Complex type:
-        @type(
-            wire_type=DataWire,
-            label='3D Mesh',
-            color='#4CAF50',
-            default={'vertices': [], 'faces': [], 'name': 'Default Mesh'}
-        )
-        @dataclass
-        class MeshData(BaseType):
-            vertices: List[Tuple[float, float, float]] = field(default_factory=list)
-            faces: List[Tuple[int, int, int]] = field(default_factory=list)
-            name: str = "Unnamed Mesh"
+    Decorate a subclass of ``PrimitiveType`` (one Python value), ``BaseType`` (a
+    dataclass whose instance is the value) or ``CompoundType`` (N elements of one
+    type), or a subclass of a registered datatype. A derived type starts from its
+    parent's parameters and replaces the ones it passes; it connects to its parent
+    and the parent's ancestors without an adapter. Always called with keyword
+    arguments.
 
     Args:
-        cls (type, optional): The Python type being wrapped (auto-set to the decorated class).
-        label (str, optional): Human-readable display name.
-        description (str, optional): Type description.
-        color (str, optional): UI pin color (hex).
-        icon (str, optional): UI pin icon.
-        icon_in (str, optional): Icon for inlet pins.
-        icon_in_multi (str, optional): Icon for multi-link inlet pins.
-        icon_out (str, optional): Icon for outlet pins.
-        icon_out_multi (str, optional): Icon for multi-link outlet pins.
-        widget_key (str, optional): Widget for editing values. NOT RECOMENDED TO USE
-        widget_config (dict, optional): Additional widget configuration properties. NOT RECOMENDED TO USE
-        wire_type (type[WireType]): The wire type values travel on; inherited by derived
-            types. Required unless the type is a container, a wrapper or ADD.
-        default (dict, required): Dict of constructor kwargs for default instance. On a wire
-            type that ``holds_absence``, ``None`` means the type's fields start absent.
-        help_url (str, optional): Documentation URL.
-        deprecation_warning (str, optional): Deprecation warning message.
-        store_strategy: (StoreStrategy, optional): When to serialize field values (default: NEVER).
-        registry_id (str, optional): Unique identifier within library. Defaults to class name.
+        default: The constructor kwargs of the type's default value; required unless
+            inherited. A ``PrimitiveType`` takes ``{'value': v}`` or the bare ``v``,
+            never ``None``: a value that may be absent is ``OPTIONAL[T]``. A
+            ``BaseType`` takes its dataclass fields. Every field of the type is built
+            from this one dict, so a list or dict in it is shared by all of them.
+            On a wire type that ``holds_absence``, ``None`` makes the type's fields
+            start absent.
+        wire_type: The wire type the values travel on, such as ``DataWire``;
+            inherited by derived types. Required unless the type is a container, a
+            wrapper or ``ADD``.
+        label: The name shown in the studio; the class name if omitted, or the
+            parent's label for a derived type.
+        description: One sentence shown with the type; the class docstring if
+            omitted, or the parent's description for a derived type.
+        color: The pin colour, as hex. Defaults to ``#757575``.
+        icon: The pin icon of every direction that names none of its own.
+        icon_in: The inlet pin icon; ``icon`` if omitted.
+        icon_in_multi: The icon of an inlet with several edges; ``icon_in`` if omitted.
+        icon_out: The outlet pin icon; ``icon`` if omitted.
+        icon_out_multi: The icon of an outlet with several edges; ``icon_out`` if omitted.
+        widget_key: The widget of every port of this type that names none. Prefer
+            naming the widget on the port: ``as_inlet(id, widget=...)``.
+        widget_config: The configuration of that widget.
+        store_strategy: When a port of this type saves its value. It replaces the
+            defaults of ``as_inlet``, ``as_outlet`` and ``as_config``, and a port can
+            still pass its own; ``StoreStrategy.NONE``, the default, keeps theirs.
+        help_url: A link to the type's documentation.
+        hidden: Keep the type out of the studio's pickers; it still registers and works.
+        deprecation_warning: A message shown wherever the type is used, for a type
+            on its way out.
+        registry_id: The type's id in its library's registry key; the class name if
+            omitted, for a derived type too.
 
     Returns:
-        Decorated class with class_identity attribute
+        The decorator, which stamps the class's identity and returns the class.
 
     Raises:
-        TypeError: If 'default' is missing or not a dict
-        TypeError: If class doesn't inherit from IType
-        TypeError: If the type has no wire type and is not a container, a wrapper or ADD
+        TypeError: If the class is not an ``IType`` subclass; if ``default`` is
+            missing, not JSON-serializable, or not a dict where the type is not a
+            primitive; if a primitive's default value is ``None``; or if the type has
+            no wire type and is not a container, a wrapper or ``ADD``.
+
+    Example::
+
+        @type(wire_type=DataWire, label="Point", default={"x": 0.0, "y": 0.0})
+        @dataclass
+        class POINT(BaseType):
+            x: float = 0.0
+            y: float = 0.0
     """
 
     def decorator(inner_cls: builtins.type[T]) -> builtins.type[T]:
