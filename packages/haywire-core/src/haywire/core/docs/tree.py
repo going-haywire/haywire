@@ -12,8 +12,8 @@ Farmhand serves these files as version-matched authoring resources, one MCP
 resource per file (``farmhand://docs/<relative-path>``) plus a generated
 ``_manifest`` index. See ``haywire_studio.farmhand.host``.
 
-The API reference (``reference/api/``) and the ADR index (``adr/index.md``) are
-generated into the monorepo ``docs/`` by ``scripts/generate_reference.py`` and
+The API and CLI references (``reference/api/``, ``reference/cli/``) and the ADR index
+(``adr/index.md``) are generated into the monorepo ``docs/`` by ``scripts/generate_reference.py`` and
 never committed: the wheel bake runs it first, and a dev checkout serves them
 from the raw tree once it has run.
 """

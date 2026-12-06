@@ -37,8 +37,13 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     actions = parser.add_subparsers(dest="user_command", required=True)
 
     add = actions.add_parser("add", help="Add a user or agent principal")
-    add.add_argument("name")
-    add.add_argument("--tier", choices=_TIERS, default=AccessTier.VIEW.value)
+    add.add_argument("name", help="Name of the new principal: a user's login, or an agent's name")
+    add.add_argument(
+        "--tier",
+        choices=_TIERS,
+        default=AccessTier.VIEW.value,
+        help="Access tier the principal gets; each tier includes the ones before it",
+    )
     add.add_argument(
         "--agent", action="store_true", help="Create a token principal instead of a password one"
     )
@@ -46,23 +51,23 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     add.set_defaults(handler=_add)
 
     remove = actions.add_parser("remove", help="Remove a principal")
-    remove.add_argument("name")
+    remove.add_argument("name", help="Name of the principal to remove")
     remove.set_defaults(handler=_remove)
 
     listing = actions.add_parser("list", help="List principals")
     listing.set_defaults(handler=_list)
 
     passwd = actions.add_parser("passwd", help="Set a user's password")
-    passwd.add_argument("name")
+    passwd.add_argument("name", help="Name of the user; the password is prompted for, twice")
     passwd.set_defaults(handler=_passwd)
 
     token = actions.add_parser("token", help="Print an agent principal's token, for an agent elsewhere")
-    token.add_argument("name")
+    token.add_argument("name", help="Name of the agent principal")
     token.set_defaults(handler=_token)
 
     tier = actions.add_parser("tier", help="Change a principal's access tier")
-    tier.add_argument("name")
-    tier.add_argument("tier", choices=_TIERS)
+    tier.add_argument("name", help="Name of the principal")
+    tier.add_argument("tier", choices=_TIERS, help="The access tier it gets")
     tier.set_defaults(handler=_tier)
 
 

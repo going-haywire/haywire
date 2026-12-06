@@ -32,7 +32,7 @@ jobs:
       - name: Install workspace
         run: uv sync --dev
 
-      - name: Generate the API reference and the ADR index
+      - name: Generate the API and CLI references and the ADR index
         run: uv run python scripts/generate_reference.py
 
       - name: Build docs

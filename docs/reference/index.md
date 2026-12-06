@@ -8,4 +8,5 @@
 - [Coding standards](coding-standards.md)
 - [Writing a doc page](doc-authoring.md)
 - [API reference](api/index.md) (generated)
+- [CLI reference](cli/index.md) (generated)
 - [Architecture decisions](../adr/index.md) (generated)

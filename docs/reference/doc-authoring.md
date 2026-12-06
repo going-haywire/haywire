@@ -185,17 +185,19 @@ from this front matter (§6). A number is never reused. Five are missing:
 ## 6. The build
 
 ```sh
-uv run python scripts/generate_reference.py   # the API reference and the ADR index, gitignored
+uv run python scripts/generate_reference.py   # the API and CLI references and the ADR index, gitignored
 uv run mkdocs build --strict
 ```
 
 The script writes `reference/api/` from the docstrings of `haywire.api` and
-`haywire.api.workbench`, and the [ADR index](../adr/index.md) from each ADR's front matter
-(`status`, `supersedes`) and heading; the build links to them, so it runs first. CI runs
-both on every pull request, and the script once more with `--check`, which fails when a
-public name, or a public method or property of a public class, has no docstring. The build fails on a dead link, a missing anchor, a link to a file outside
-`docs/`, and a missing snippet file or tag. Run both after you change a link, an embed or a
-public docstring.
+`haywire.api.workbench`, the [CLI reference](cli/index.md) (`reference/cli/`) from the
+parser of the `haywire` command, and the [ADR index](../adr/index.md) from each ADR's front
+matter (`status`, `supersedes`) and heading; the build links to them, so it runs first. CI
+runs both on every pull request, and the script once more with `--check`, which fails when a
+public name, or a public method or property of a public class, has no docstring, and when a
+command or an argument of the command line has no help text. The build fails on a dead link,
+a missing anchor, a link to a file outside `docs/`, and a missing snippet file or tag. Run
+both after you change a link, an embed, a public docstring or a command.
 
 ## 7. Where a page lives, and style
 

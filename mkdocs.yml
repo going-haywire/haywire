@@ -208,6 +208,7 @@ nav:
   - Reference:
       - Index: reference/index.md
       - API reference: reference/api/index.md
+      - CLI reference: reference/cli/index.md
       - Architecture decisions: adr/index.md
       - Glossary: reference/glossary.md
       - Component naming: reference/component-naming.md
