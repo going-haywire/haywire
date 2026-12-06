@@ -11,7 +11,7 @@ Visual programming for you and your agent. Build graphs together in the browser,
 ## Three ways in
 
 - **Use**: working in the studio. Start with
-  [Subscribe and install](collaboration/subscribe-and-install.md).
+  [Install and run](use/install-and-run.md).
 - **Build**: writing your own nodes and libraries. Start with
   [Nodes](components/nodes/node-canon.md).
 - **Develop**: working on Haywire itself. Start with

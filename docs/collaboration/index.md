@@ -40,16 +40,16 @@ flowchart TD
 
 | Stage | What happens | Pages |
 |---|---|---|
-| 1 · Start a project | `haywire init` creates a project with one library, agent instructions and a dormant publishing workflow | [Create and first share](create-and-share.md) |
-| 2 · Share from your repository | A public `haybale-` name, a repository on any host, then Share; others install from your repository's tag | [Create and first share](create-and-share.md), [Share an update](share-an-update.md), [Rename, then share](rename-then-share.md) |
-| 3 · Publish to PyPI | One-time owner steps on PyPI, then every share uploads through the generated workflow | [Create and first share](create-and-share.md) |
+| 1 · Start a project | `haywire init` creates a project with one library, agent instructions and a dormant publishing workflow | [Create and share](../use/create-and-share.md) |
+| 2 · Share from your repository | A public `haybale-` name, a repository on any host, then Share; others install from your repository's tag | [Create and share](../use/create-and-share.md), [Share an update](share-an-update.md), [Rename, then share](rename-then-share.md) |
+| 3 · Publish to PyPI | One-time owner steps on PyPI, then every share uploads through the generated workflow | [Create and share](../use/create-and-share.md) |
 | 4 · Protect your own master | Optional guidance: releases go through a release pull request | [Share an update](share-an-update.md) |
 | 5 · An organisation library | The repository joins going-haywire: shared CI, rulesets, the agents' dev plugin, development against core's `master` | [A new org library](new-org-library.md) |
 | 6 · A workstation | Core and the libraries you work on side by side; the umbrella for several at once | [A developer's workstation](workstation.md) |
 | 7 · Pull request cycles | Every change through a pull request, CI, your "merge"; releases on your "publish" | [A task with its live check](task-with-live-check.md), [A change across core and a library](core-and-library-change.md), [A core release](core-release.md), [A library release](library-release.md) |
 | 8 · Several tasks at once | A lead session and one session per task, each in its own worktree | [Lead and tasks](lead-and-tasks.md) |
 
-Users install libraries without any of this: [Subscribe and install](subscribe-and-install.md).
+Users install libraries without any of this: [Subscribe and install](../use/subscribe-and-install.md).
 Outside contributors propose changes from a fork: [A first contribution](first-contribution.md),
 and the maintainer's side of it, [A fork's pull request](fork-pull-request.md).
 
@@ -57,8 +57,8 @@ and the maintainer's side of it, [A fork's pull request](fork-pull-request.md).
 
 | Reader | Pages |
 |---|---|
-| Users | [Subscribe and install](subscribe-and-install.md) |
-| Library authors | [Create and first share](create-and-share.md), [Share an update](share-an-update.md), [Rename, then share](rename-then-share.md) |
+| Users | [Subscribe and install](../use/subscribe-and-install.md) |
+| Library authors | [Create and share](../use/create-and-share.md), [Share an update](share-an-update.md), [Rename, then share](rename-then-share.md) |
 | Contributors | [A first contribution](first-contribution.md) |
 | Maintainers | [A task with its live check](task-with-live-check.md), [A fork's pull request](fork-pull-request.md), [A change across core and a library](core-and-library-change.md), [A core release](core-release.md), [A library release](library-release.md), [Lead and tasks](lead-and-tasks.md), [A new org library](new-org-library.md), [A developer's workstation](workstation.md) |
 
