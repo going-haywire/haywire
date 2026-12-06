@@ -22,6 +22,7 @@ from typing import Any, Literal
 import numpy as np
 
 from haybale_audio.io.devices import DeviceEntry, Kind, SoundServer, find, sound_server
+from haybale_audio.io.rt_streams import RtInput, rt_library
 from haybale_audio.io.streams import DeviceWatch, InputCallback, InputStream, OutputStream
 from haywire.api import Refusal
 
@@ -124,8 +125,8 @@ class PortAudioSystem:
     def output_backend(self) -> PortAudioOutputBackend:
         return PortAudioOutputBackend()
 
-    def input_backend(self) -> PortAudioInputBackend:
-        return PortAudioInputBackend()
+    def input_backend(self, *, python_callbacks: bool = False) -> PortAudioInputBackend:
+        return PortAudioInputBackend(python_callbacks=python_callbacks)
 
 
 def catalogue(
@@ -296,7 +297,14 @@ class _PortAudioOutput:
 
 
 class PortAudioInputBackend:
-    """Input through PortAudio; ``sounddevice`` loads on first use."""
+    """Input through PortAudio; ``sounddevice`` loads on first use.
+
+    Its streams' callbacks are haywire-audiocore's C callbacks (``rt_streams``) where that library
+    loads, and Python's elsewhere, or when ``python_callbacks`` asks for them.
+    """
+
+    def __init__(self, *, python_callbacks: bool = False) -> None:
+        self._python_callbacks = python_callbacks
 
     def device_info(self, device: str | int | None) -> tuple[int, int]:
         import sounddevice as sd  # optional: needs the PortAudio library
@@ -317,6 +325,24 @@ class PortAudioInputBackend:
     ) -> InputStream:
         import sounddevice as sd  # optional: needs the PortAudio library
 
+        rt = None if self._python_callbacks else rt_library()
+        if rt is not None:
+            index = _index(device, "input")
+            with _PORTAUDIO:
+                try:
+                    return RtInput(
+                        rt,
+                        sd,
+                        index,
+                        sample_rate,
+                        channels,
+                        block_size,
+                        callback,
+                        extra_settings=_extra_settings(sd, index, "input"),
+                    )
+                except sd.PortAudioError as exc:
+                    # Without its traceback, as below: the failed stream would block a refresh.
+                    raise _open_refusal("input", device, exc) from exc.with_traceback(None)
         gaps = AdcGaps(sample_rate)
 
         def on_audio(indata: np.ndarray, frames: int, time: Any, status: Any) -> None:
@@ -380,10 +406,12 @@ class AdcGaps:
 
 
 class _PortAudioInput:
-    """An ``sounddevice`` input stream."""
+    """An ``sounddevice`` input stream, with Python's callback."""
 
     #: PortAudio reports a device that stops by its silence.
     failure: str | None = None
+    #: The callback is Python's (``InputStream.delivered``).
+    delivered: int | None = None
 
     def __init__(self, stream: Any, gaps: AdcGaps) -> None:
         self._stream = stream
@@ -421,8 +449,8 @@ def _a_stream_is_open(sd: Any) -> bool:
     # A stream that failed to open is left in a cycle with its callback, never closed: collect it
     # first. Only a refresh click pays for the collection.
     gc.collect()
-    kinds = (sd.InputStream, sd.OutputStream, sd.RawInputStream, sd.RawOutputStream)
-    return any(isinstance(obj, kinds) and not obj.closed for obj in gc.get_objects())
+    # The base class: an input with the C callback (``rt_streams``) is one of its own.
+    return any(isinstance(obj, sd._StreamBase) and not obj.closed for obj in gc.get_objects())
 
 
 def _entries(sd: Any, kind: Kind) -> list[DeviceEntry]:

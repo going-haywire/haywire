@@ -15,6 +15,10 @@ dependencies = [
     "soundfile>=0.12",
     "sounddevice>=0.5",
     "JACK-Client>=0.5; sys_platform == 'linux'",
+    # The realtime callbacks in C, on the platforms it has wheels for; elsewhere the Python callbacks run.
+    "haywire-audiocore>=0.0.1; sys_platform == 'darwin' or (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'win32' and platform_machine == 'AMD64')",
+    # Loads haywire-audiocore's library (ABI mode); 1.17 is the first with wheels for Python 3.13.
+    "cffi>=1.17",
 ]
 keywords = ["audio"]
 

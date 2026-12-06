@@ -30,6 +30,7 @@ from haybale_audio.io.lines import (
     Lines,
     OutputLine,
 )
+from haybale_audio.io.rt_streams import RING_SECONDS
 from haybale_audio.io.sound_system import sound_system
 from haybale_audio.io.streams import InputBackend, OutputBackend
 from haybale_audio.value import AudioBlock
@@ -328,8 +329,9 @@ class DeviceOutput:
 #: The input channels to record: ``None`` all of them, a count the first ones, a sequence those
 #: (counted from 0).
 ChannelChoice = int | Sequence[int] | None
-#: Seconds of audio each user's input queue holds while the flow runs behind.
-QUEUE_SECONDS = 0.5
+#: Seconds of audio each user's input queue holds while the flow runs behind: as much as the C
+#: callback's ring, which the reader hands on at once after the program held the interpreter.
+QUEUE_SECONDS = RING_SECONDS
 #: Fewest blocks an input queue holds, however long they are.
 MIN_QUEUE_BLOCKS = 8
 #: Seconds ``DeviceInput.read`` waits before it looks again whether the input was closed.
@@ -422,6 +424,11 @@ class DeviceInput:
     def block_frames(self) -> int:
         """Frames of the last block the device delivered."""
         return self._line.block_frames if self._line is not None else 0
+
+    @property
+    def c_callback(self) -> bool | None:
+        """Whether the device's callback is C's rather than Python's; ``None`` while not recording."""
+        return self._line.c_callback if self._line is not None else None
 
     @property
     def overflows(self) -> int:
