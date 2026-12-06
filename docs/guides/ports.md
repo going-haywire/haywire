@@ -329,7 +329,7 @@ What this example covers for worker access:
 | `post_init()` for non-serializable state | `self.callback_index = 0` |
 | Worker named parameter binding | `custom_name`, `sequential_mode`, `edge_callbacks`, etc. |
 | `context.emit_callback(event_name=..., payload=...)` | dispatches to one listener by name (custom name, sequential mode) |
-| `context.emit_callback(event_name=[...], payload=..., backlog=self.backlog)` | one emit to every listener, so pooled ones share it; the [`BacklogSettings`](../reference/api/BacklogSettings.md) bag holds what waits ([callbacks §2.5](../architecture/execution/callbacks/callbacks-arch.md#25-delivery-every-or-pooled)) |
+| `context.emit_callback(event_name=[...], payload=..., backlog=self.backlog)` | one emit to every listener, so pooled ones share it; the [`BacklogSettings`](../reference/api/BacklogSettings.md) bag holds what waits ([callbacks](../architecture/execution/callbacks/callbacks-arch.md#delivery-every-or-pooled)) |
 
 For declarative settings instead of config ports, see [components/settings](../components/settings/setting-canon.md). For the lifecycle hooks that surround `worker()` (`init`, `post_init`, `on_validate`, etc.), see [components/nodes](../components/nodes/node-canon.md). For the dynamic `rejig()` pattern that adds and removes ports based on a config value, see [components/nodes §7](../components/nodes/node-canon.md#7-changing-ports-at-runtime).
 

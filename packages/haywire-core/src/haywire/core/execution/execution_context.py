@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 class ExecutionContext:
     """Context passed to worker functions during execution.
 
+    A run is app-wide, shared by every session, so the context carries no
+    session: a worker reaches library state through ``app_data`` only.
+
     Contains all data needed by worker functions:
     - Global context (from external system)
     - Local context (graph variables)
@@ -67,6 +70,12 @@ class ExecutionContext:
 
         Pass all of an emitter's subscriber names in one call: listeners whose
         Delivery is Pooled then share the callback (ADR 0097).
+
+        Returns without waiting for any listener to run. It may wait up to 5 s
+        for room in a listener's full ``BLOCK`` queue or a full ``Wait``
+        backlog, except on the runner thread of the group it would wait for,
+        where the callback is dropped at once; so emit from a thread of your
+        own, never from the UI event loop.
 
         Args:
             event_name: Name of callback event, or the names of all the emitter's subscribers

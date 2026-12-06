@@ -35,8 +35,9 @@ class LibraryState(SignalSource):
         Default: no-op. Override on subclasses that need to wire up
         callbacks, rehydrate persisted state, or otherwise initialise.
 
-        Do NOT call NiceGUI from here — no ``ui.notify()``, no element
-        creation, no ``ui.timer()``.
+        Never call NiceGUI from here: no ``ui.notify()``, no element
+        creation, no ``ui.timer()``. After a reload of the class it runs on
+        a fresh instance; the old instance's data is gone.
         """
 
     def on_disable(self) -> None:
@@ -63,6 +64,12 @@ class AppState(LibraryState):
     shared across every browser session and the execution VM. The
     framework calls `on_enable()` after instantiation and `on_disable()`
     before teardown; both default to no-op on the base class.
+
+    The instance is reachable through ``app_data`` as soon as its library
+    registers it, but ``on_enable()`` runs only once every library being
+    enabled with it has registered its components, so it may read any
+    installed library's types, nodes and settings. A reload of the class
+    disables this instance and enables a new one: nothing carries over.
     """
 
     # Set by LibraryStateContainer.bind_dispatcher (and re-stamped by

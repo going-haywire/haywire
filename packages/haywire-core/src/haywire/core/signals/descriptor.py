@@ -167,6 +167,11 @@ def signal_field[T](initial: T) -> T:
         class EditState(SessionState):
             active_node: Optional[NodeWrapper] = signal_field(None)
 
+    A write publishes the field's signal unless the value is the very object
+    already held: on the session's bus for a ``SessionState`` or
+    ``SessionContext`` field, to every session for an ``AppState`` field.
+    A reload of the class makes new signals, so subscribers must subscribe again.
+
     The annotation `Optional[NodeWrapper]` describes instance-level
     access — bare attribute reads/writes. The framework synthesizes a
     `Signal` subclass per field; class-level access (`EditState.active_node`)

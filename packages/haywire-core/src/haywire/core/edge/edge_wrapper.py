@@ -606,7 +606,16 @@ class EdgeWrapper:
     # =========================================================================
 
     def build(self):
-        """Build edge wrapper (including rebuild adapter chain)."""
+        """Build the edge from its current ports, clearing the errors of the previous build.
+
+        In order, stopping at the first failure: formal validation (both ends
+        resolve to ports of two different nodes, each port can take its end,
+        wire keys match, and a lazy-locked outlet does not feed a drain inlet),
+        then the propagation and style bag are fitted, then a value-carrying
+        edge builds its adapter chain and runs a test value through it. An
+        edge whose wire type carries no values is built drawn-only. A failed
+        build leaves the edge in the graph, not functional, with its error set.
+        """
         logger.debug(f"Start edge rebuilding: {self._edge_id} ... ")
 
         self._state.error_formal = None

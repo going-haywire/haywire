@@ -61,7 +61,10 @@ class AdapterFactory:
     ) -> tuple[IAdapter | None, str | None]:
         """Create adapter chain, handling scalar and compound types.
 
-        Three cases:
+        The same type, or a subtype into its base type, passes through with no
+        adapter; any other pair takes the shortest registered chain, searched
+        from the source type and its bases. A scalar and a compound type never
+        connect. Three cases:
 
         Case 1 - Scalar → Scalar:
             FLOAT → STRING

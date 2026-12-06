@@ -235,6 +235,8 @@ class HaystackState(AppState):
     def _restart_after_reassembly(entry: GraphEntry) -> None:
         """Stop the entry's run, start it again under autorestart, and tell every session's haystack UI.
 
+        A restart happens only when the graph compiles again; otherwise the entry stays stopped.
+
         Goes through ``entry.haystack`` as ``GraphEntry._stop_after_bail`` does, so the
         haystack's dirty mark and every row follow the run's new state.
         """

@@ -1064,6 +1064,9 @@ class BaseGraph:
     def to_dict(self, include_data: bool = True) -> dict[str, Any]:
         """Return the graph as a JSON-serializable dict, stamped with the current format version.
 
+        Subgraph definitions go in a ``subgraphs`` table, except a macro
+        placement's interior: it is rebuilt from its template on load.
+
         Args:
             include_data: When ``False``, node field values are left out and
                 only the structure is serialized.
@@ -1146,10 +1149,12 @@ class BaseGraph:
         """Replace this graph's contents with ``data``, upgraded to the current file format first.
 
         Clears the graph, restores the ``props`` and ``meta`` bags, then the
-        variables, nodes and edges; a node or edge that fails to load is logged
-        and skipped. ``created_at`` and ``modified_at`` come from ``data``,
-        ``filestem`` does not. Compatibility warnings for the loaded nodes are
-        applied at the end.
+        variables, the Subgraph definitions, nodes and edges; a Subgraph, node
+        or edge that fails to load is logged and skipped. Definitions come
+        before nodes so a Graph-node finds its Subgraph when it is built.
+        ``created_at`` and ``modified_at`` come from ``data``, ``filestem``
+        does not. Compatibility warnings for the loaded nodes are applied at
+        the end.
 
         Returns:
             ``True`` on success, ``False`` if the load raised.

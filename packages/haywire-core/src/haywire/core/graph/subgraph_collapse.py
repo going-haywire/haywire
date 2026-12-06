@@ -148,6 +148,10 @@ def derive_interface(graph: BaseGraph, node_ids: Sequence[str]) -> InterfacePlan
     - **Outlets** group by their *inner source*. One inner outlet feeding four
       nodes outside mints **one** outlet.
 
+    Each interface port takes the stored type of the interior port that names
+    it, not its declared type: an interior ``POOLED[CALLBACK]`` inlet mints a
+    ``CALLBACK`` port, a promoted ``OPTIONAL[INT]`` setting an ``INT`` one.
+
     Labels come from the inner port, which is what makes a pin meaningful to
     someone who did not build the Subgraph, and survives rewiring outside. On a
     collision the inner node's label is prepended (``value`` → ``Scale value``).

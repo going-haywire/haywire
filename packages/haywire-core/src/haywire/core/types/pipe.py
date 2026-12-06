@@ -68,6 +68,8 @@ class Pipe:
         Reads the source port's own value (always-latest semantics),
         transforms it, and stores it in the inlet via set_value.
         The edge_id signals edge-driven update (defers on_change).
+        When the source holds ``None``, absence reaches only a sink that
+        accepts it; any other sink keeps its last value.
         """
         value = self._outlet_port.get_own_value()
         if value is not None:
