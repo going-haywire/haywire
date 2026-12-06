@@ -70,6 +70,7 @@ class GraphAppState(AppState):
             except Exception:
                 logger.exception("graphs listener failed")
 
+    # --8<-- [start:post_and_retract_notice]
     def post_notice(self, binding_id: str, notice: GraphNotice) -> None:
         """Attach ``notice`` to the graph under ``binding_id``, replacing the one with the same key.
 
@@ -96,6 +97,8 @@ class GraphAppState(AppState):
             if not bucket:
                 del self._notices[binding_id]
         self._emit_notices_changed()
+
+    # --8<-- [end:post_and_retract_notice]
 
     def notices(self, binding_id: str) -> list[GraphNotice]:
         """Return the notices on a graph in the order they were first posted."""

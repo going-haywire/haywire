@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 APPEARANCE_CATEGORY = "appearance"
 
 
+# --8<-- [start:appearance_toolbar_panel]
 @panel(
     surface=SelectionToolbar,
     hosts=(NodeAppearance,),
@@ -70,6 +71,9 @@ class AppearanceToolbarPanel(BasePanel):
         if subject.status == "greyed":
             with layout:
                 disabled_icon(hui.icon.theme, f"Appearance — {subject.reason}")
+
+
+# --8<-- [end:appearance_toolbar_panel]
 
 
 @panel(

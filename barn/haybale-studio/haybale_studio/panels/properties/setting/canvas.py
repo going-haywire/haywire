@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
 
 
+# --8<-- [start:canvas_settings_panel]
 @panel(
     surface=CanvasSettingsSurface,
     label="Grid",
@@ -46,6 +47,9 @@ class CanvasSettingsPanel(BasePanel):
     ) -> None:
         registry = ctx.app.library_service.get_settings_registry()
         render_schema(ctx, CanvasSettings, registry)
+
+
+# --8<-- [end:canvas_settings_panel]
 
 
 @panel(

@@ -3,6 +3,7 @@ from __future__ import annotations
 from haywire.api import FLOAT, BaseNode, ExecutionContext, NodeType, node
 
 
+# --8<-- [start:add_float_probe_node]
 @node(
     label="Add Float Probe",
     description="Test arithmetic node — adds two float values",
@@ -21,3 +22,6 @@ class AddFloatProbeNode(BaseNode):
     def worker(self, context: ExecutionContext, value_a: float, value_b: float) -> str | None:
         self.out("result", value_a + value_b)
         return None
+
+
+# --8<-- [end:add_float_probe_node]

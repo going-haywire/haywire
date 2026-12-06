@@ -12,7 +12,7 @@ on_reload = "refresh"
 homepage_url = "https://github.com/going-haywire/haywire"
 issues_url = "https://github.com/going-haywire/haywire/issues"
 documentation_url = "https://going-haywire.github.io/haywire/docs/"
-notes = "notes.md"
+notes = "NOTES.md"
 
 [[authors]]
 name = "maybites"

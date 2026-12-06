@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-05: doctrine (1a–8a) and round 3 (1a–10a, below); P1 landed; P2, P5 and P9 running; P3, P4, P6, P7 and P8 wait on them (*Work packages*) |
-| Landed in | P1: [#353](https://github.com/going-haywire/haywire/pull/353) (issue [#352](https://github.com/going-haywire/haywire/issues/352)), ADR 0098, `docs/reference/doc-authoring.md` |
+| Status | decided 2026-12-05: doctrine (1a–8a) and round 3 (1a–10a, below); P1, P2, P5 and P9 landed; P3, P7 and P8 running; P4 and P6 wait on them (*Work packages*); P7's `claude-plugin` part dropped (round 3, 8) |
+| Landed in | P1: [#353](https://github.com/going-haywire/haywire/pull/353) (issue [#352](https://github.com/going-haywire/haywire/issues/352)), ADR 0098, `docs/reference/doc-authoring.md`; P2: [#359](https://github.com/going-haywire/haywire/pull/359), `scripts/generate_reference.py`, the API reference and ADR index; P5: [#357](https://github.com/going-haywire/haywire/pull/357), the nav in `mkdocs.yml`, `docs/index.md`; P9: [#358](https://github.com/going-haywire/haywire/pull/358), ADR statuses, `.insights/` pointers, the plan Status convention in `contributing.md`, the glossary |
 | Lead | docs ◆ lead (core main folder) |
 | Date | 2026-12-05 |
 
@@ -88,14 +88,14 @@ kind; one kind per page.
 | # | Package | Findings | Depends on | State |
 |---|---|---|---|---|
 | P1 | **Doctrine lands.** ADR "Docs say what the code can't"; `doc-authoring.md` rewritten (kinds, refactor test, template→kind map, tag-only embeds, checked refs, concept-page shape, full front-matter schema incl. `serve: developer`); strict docs build on every PR with links and anchors as warnings; fix today's 7 link problems | F2 | — | landed ([#353](https://github.com/going-haywire/haywire/pull/353)) |
-| P2 | **API reference.** Generator over `haywire.api.__all__` (188) and `haywire.api.workbench.__all__` (80): pages for the site, `farmhand://api/…` for agents, stability (stable / provisional) per ADR 0085; checked refs resolve to it; the 4 public names without a docstring get one | gap | P1 | running ([#354](https://github.com/going-haywire/haywire/issues/354)) |
-| P3 | **Examples and refs checked.** All embeds tag-form, 17 drifted fixed; code names in prose become checked refs or go (by the refactor test) | F1, F3 | P2 | waits |
-| P4 | **Concept pages.** `architecture/*` (25 pages, 11 placeholders) and the canons cut to concept/contract + example; detail moves into docstrings first where they lack it; one task per area | F3 | P2, P3 | waits |
-| P5 | **Nav and landing.** Use / Build / Develop / Reference with kinds inside; misplaced pages moved; real `index.md`; welcome stubs dropped; duplicates (sharing, T3, second machine, setup) to one home | F4, F7 | P1 | running ([#355](https://github.com/going-haywire/haywire/issues/355)) |
+| P2 | **API reference.** Generator over `haywire.api.__all__` (188) and `haywire.api.workbench.__all__` (80): pages for the site, `farmhand://api/…` for agents, stability (stable / provisional) per ADR 0085; checked refs resolve to it; the 4 public names without a docstring get one | gap | P1 | landed ([#359](https://github.com/going-haywire/haywire/pull/359)) |
+| P3 | **Examples and refs checked.** All embeds tag-form, 17 drifted fixed; public names in prose become checked refs; names that no longer exist fixed or removed. *The refactor-test pass over internal code names moved to P4, and no checker for backticked code names is built (owner, 2026-12-06).* | F1, F3 | P2 | running ([#369](https://github.com/going-haywire/haywire/issues/369), [#374](https://github.com/going-haywire/haywire/pull/374)) |
+| P4 | **Concept pages.** `architecture/*` (25 pages, 11 placeholders) and the canons cut to concept/contract + example; detail moves into docstrings first where they lack it; one task per area. *Also the refactor-test pass over internal code names in the canons and guides, moved from P3 (owner, 2026-12-06): about 2,230 backticked names outside the public API, 85 of them `_`-prefixed.* | F3 | P2, P3 | waits |
+| P5 | **Nav and landing.** Use / Build / Develop / Reference with kinds inside; misplaced pages moved; real `index.md`; welcome stubs dropped; duplicates (sharing, T3, second machine, setup) to one home | F4, F7 | P1 | landed ([#357](https://github.com/going-haywire/haywire/pull/357)) |
 | P6 | **Use for humans.** Install and run, first-graph tutorial, the two flows, studio tour, "let your agent do it"; screenshots from a live studio | F4 | P5 | waits |
-| P7 | **Agent channel.** Every canon `serve: product` with a "read when" scope; dev resources' links rewritten; plugin skill URIs fixed (`claude-plugin` repo); errors name their page (later) | F5 | P2 | waits |
-| P8 | **Catalogues generated.** CLI reference; generated-library-docs staleness gate; later: library catalogue on the site (cross-repo) | F2, F4 | P1 | waits |
-| P9 | **Knowledge homes.** ADR index (moved to P2 by round-3 decision 5), ADR status/supersede fixes; `.insights/` that restate published rules → pointers; plan Status convention; glossary cleanup | F6, F7, F8 | P1 | running ([#356](https://github.com/going-haywire/haywire/issues/356)) |
+| P7 | **Agent channel.** Every canon `serve: product` with a "read when" scope; dev resources' links rewritten; ~~plugin skill URIs fixed (`claude-plugin` repo)~~ dropped (round 3, 8); errors name their page (later) | F5 | P2 | running ([#370](https://github.com/going-haywire/haywire/issues/370)) |
+| P8 | **Catalogues generated.** CLI reference; generated-library-docs staleness gate; later: library catalogue on the site (cross-repo) | F2, F4 | P1 | running ([#371](https://github.com/going-haywire/haywire/issues/371)) |
+| P9 | **Knowledge homes.** ADR index (moved to P2 by round-3 decision 5), ADR status/supersede fixes; `.insights/` that restate published rules → pointers; plan Status convention; glossary cleanup | F6, F7, F8 | P1 | landed ([#358](https://github.com/going-haywire/haywire/pull/358)) |
 
 Order: P1 → P2 ∥ P5 ∥ P9 → P3, P7, P8 → P4 (per area) ∥ P6.
 
@@ -110,7 +110,7 @@ The owner said "go" to every recommendation on 2026-12-05.
 5. **The ADR index** comes from the same script (P2).
 6. **Insights become pointers:** an `.insights/` file that restates a published rule links it and keeps only the trap the rule leaves out, or goes once the published page carries the whole trap (P9).
 7. **The plan Status convention:** draft / decided / landed / dropped, with *Landed in* links, in `contributing.md` (P9).
-8. **The `claude-plugin` skill URIs** are fixed by a task in that repository (P7).
+8. **The `claude-plugin` skill URIs** are fixed by a task in that repository (P7). *Dropped 2026-12-06: the repository is archived, and the Farmhand bridge replaced its skills (ADRs 0092, 0093).*
 9. **The stranded audio plans' knowledge** (device plans landed with no ADR or docs) is handed to agents ◆ lead, not done here.
 10. **A generated-library-docs CI gate** (P8), if the check runs in under about two minutes.
 
@@ -119,7 +119,7 @@ The owner said "go" to every recommendation on 2026-12-05.
 - `mkdocs build --strict` runs on every PR and fails on a dead link, bad anchor or missing snippet tag.
 - No line-range embeds remain; no page links outside `docs/`.
 - Every ADR is in an index; status matches body.
-- Every canon is in the bridge index with a "read when" scope; plugin skill URIs resolve.
+- Every canon is in the bridge index with a "read when" scope. (Plugin skill URIs: dropped with round 3, 8.)
 - Plans carry a Status row; landed plans name where their outcome lives.
 
 ## Candidate glossary terms / ADRs

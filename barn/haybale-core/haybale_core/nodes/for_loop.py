@@ -8,6 +8,7 @@ from __future__ import annotations
 from haywire.api import EXEC, INT, BaseNode, ExecutionContext, NodeType, NumberWidget, node
 
 
+# --8<-- [start:for_loop_node]
 @node(
     label="For Loop",
     description="Iterate with start, end, and step control",
@@ -144,3 +145,6 @@ class ForLoopNode(BaseNode):
         # Continue loop - output current index
         self.out("index", current_index)
         return "loop_body"
+
+
+# --8<-- [end:for_loop_node]

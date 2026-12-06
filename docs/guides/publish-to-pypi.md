@@ -187,7 +187,7 @@ uv pip install haybale-my-lib==0.0.2
 uv build && python -m zipfile -l dist/*.whl
 ```
 
-A library whose `__init__.py` carries the `@library(...)` decorator but whose wheel omits a subpackage will install and then fail to register at runtime.
+A library whose `__init__.py` carries the [`@library(...)`](../reference/api/library.md) decorator but whose wheel omits a subpackage will install and then fail to register at runtime.
 
 **`[tool.haywire.marketstall]` is read from the project root.** Not from the library's own `pyproject.toml` when those differ. In a single-package repo they're the same file; in a monorepo with `barn/*`, the key belongs in the root.
 

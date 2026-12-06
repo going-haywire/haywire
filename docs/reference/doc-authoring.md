@@ -89,10 +89,13 @@ and embed it by tag:
 ```
 
 The build inlines it, and fails when the file or the tag is gone (`check_paths: true`).
-The line-range form (`path:start:end`) is **deprecated**: when lines move it shows the
-wrong code and nothing fails. Add none; the existing ones are converted to tags (P3 of
-`workbench/plans/2026-12-05-docs-quality.md`). To show the syntax itself, as this page
-does, write `;--8<--`: the build drops the `;` and embeds nothing.
+The line-range form (`path:start:end`) is not used: when lines move it shows the wrong
+code and nothing fails. `tests/scripts/test_docs_embeds.py` fails on one. To show the
+syntax itself, as this page does, write `;--8<--`: the build drops the `;` and embeds
+nothing.
+
+One exception: a file that cannot carry comment markers (a JSON catalog entry), or one
+that is copied whole (a node template), is embedded whole, `--8<-- "path"`.
 
 A library component's embed also prints its registry key,
 `<library>:<component type>:<class name or registry_id>` (see the
@@ -120,8 +123,8 @@ backticks as its text:
   `types.md`; the [API index](api/index.md) lists every page.
 - The strict build checks the page and the anchor, so a renamed or removed name fails it.
 - A name outside the two modules is internal and has no page: name as few as you can, in
-  backticks. P3 of `workbench/plans/2026-12-05-docs-quality.md` turns the existing ones into
-  references or removes them.
+  backticks. P4 of `workbench/plans/2026-12-05-docs-quality.md` removes the existing ones
+  that fail the refactor test (§1) as it rewrites each page.
 
 The pages are generated from the docstrings and never committed (§6): what a name does
 is its docstring's to say, the page's to link.
@@ -185,17 +188,19 @@ from this front matter (§6). A number is never reused. Five are missing:
 ## 6. The build
 
 ```sh
-uv run python scripts/generate_reference.py   # the API reference and the ADR index, gitignored
+uv run python scripts/generate_reference.py   # the API and CLI references and the ADR index, gitignored
 uv run mkdocs build --strict
 ```
 
 The script writes `reference/api/` from the docstrings of `haywire.api` and
-`haywire.api.workbench`, and the [ADR index](../adr/index.md) from each ADR's front matter
-(`status`, `supersedes`) and heading; the build links to them, so it runs first. CI runs
-both on every pull request, and the script once more with `--check`, which fails when a
-public name, or a public method or property of a public class, has no docstring. The build fails on a dead link, a missing anchor, a link to a file outside
-`docs/`, and a missing snippet file or tag. Run both after you change a link, an embed or a
-public docstring.
+`haywire.api.workbench`, the [CLI reference](cli/index.md) (`reference/cli/`) from the
+parser of the `haywire` command, and the [ADR index](../adr/index.md) from each ADR's front
+matter (`status`, `supersedes`) and heading; the build links to them, so it runs first. CI
+runs both on every pull request, and the script once more with `--check`, which fails when a
+public name, or a public method or property of a public class, has no docstring, and when a
+command or an argument of the command line has no help text. The build fails on a dead link,
+a missing anchor, a link to a file outside `docs/`, and a missing snippet file or tag. Run
+both after you change a link, an embed, a public docstring or a command.
 
 ## 7. Where a page lives, and style
 

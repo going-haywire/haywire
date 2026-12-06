@@ -7,6 +7,7 @@ from haybale_example.types.string_map import STRING_MAP
 from haywire.api import BaseAdapter, adapter
 
 
+# --8<-- [start:maps_string_array_adapter]
 @adapter(
     label="MapsString to Array",
     description="Transform MapsString elements (STRING_MAP[str, X] → ARRAY[Y])",
@@ -45,3 +46,6 @@ class MapsStringArrayAdapter(BaseAdapter):
     @override
     def get_test_repetitions(self):
         return 2
+
+
+# --8<-- [end:maps_string_array_adapter]

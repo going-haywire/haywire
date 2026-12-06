@@ -5,6 +5,7 @@ from __future__ import annotations
 from haywire.api import BaseTheme, theme
 
 
+# --8<-- [start:node_theme]
 @theme(theme_type="node", label="Test Node", hidden=True)
 class TestNodeTheme(BaseTheme):
     """Minimal node theme for tests.
@@ -20,3 +21,6 @@ class TestNodeTheme(BaseTheme):
     node_header_bg = "#abcdef"
     node_header_text_color = "#ffffff"
     node_text_color = "#eeeeee"
+
+
+# --8<-- [end:node_theme]

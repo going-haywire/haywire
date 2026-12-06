@@ -9,11 +9,11 @@ see-also:
 
 # Panel types — worked examples
 
-The panel authoring API — the `@panel` decorator, `BasePanel`, `poll()`, `draw()`, Surfaces, `provides` — is documented in [components/panels/panel-canon](../components/panels/panel-canon.md). This guide shows what's distinctive about each **panel type**: where it lives in the folder hierarchy, what suffix it carries, and a minimal live example.
+The panel authoring API — the [`@panel`](../reference/api/panel.md) decorator, [`BasePanel`](../reference/api/BasePanel.md), `poll()`, `draw()`, Surfaces, `provides` — is documented in [components/panels/panel-canon](../components/panels/panel-canon.md). This guide shows what's distinctive about each **panel type**: where it lives in the folder hierarchy, what suffix it carries, and a minimal live example.
 
 ## Folder structure and naming logic
 
-Panels sit under `panels/` in each library. The folder structure is **advisory only** — it helps humans navigate the codebase, but does not affect where panels appear. What's load-bearing is the `@panel` decorator's `surface=` (and `hosts=`, for a panel that nests further Surfaces of its own), plus the `poll()` method to gate visibility.
+Panels sit under `panels/` in each library. The folder structure is **advisory only** — it helps humans navigate the codebase, but does not affect where panels appear. What's load-bearing is the [`@panel`](../reference/api/panel.md) decorator's `surface=` (and `hosts=`, for a panel that nests further Surfaces of its own), plus the `poll()` method to gate visibility.
 
 Panels follow a three-level naming convention for organization:
 
@@ -29,7 +29,7 @@ Suffix rules:
 - `*MenuPanel` — action panel shown in a context menu (canvas, node, edge, selection, port, file).
 - `*ToolbarPanel` — action panel shown in the floating toolbar.
 
-The suffix helps you recognize panel type at a glance, but the **actual placement** depends on the `surface=` you register with `@panel`.
+The suffix helps you recognize panel type at a glance, but the **actual placement** depends on the `surface=` you register with [`@panel`](../reference/api/panel.md).
 
 
 ```
@@ -52,7 +52,7 @@ panels/
     menu/           ← organize file browser right-click panels (FileMenu) here
 ```
 
-**Important:** The folder labels above indicate the *Surface* and *context*. The folder location itself does not determine appearance — the `@panel` decorator's `surface=` parameter and `poll()` method are what actually wire the panel to the right place.
+**Important:** The folder labels above indicate the *Surface* and *context*. The folder location itself does not determine appearance — the [`@panel`](../reference/api/panel.md) decorator's `surface=` parameter and `poll()` method are what actually wire the panel to the right place.
 
 ## Properties / introspect panel
 
@@ -63,7 +63,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/properties/intros
 `NodeInfoPanel` shows the selected node's label, class name, and node ID:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/properties/introspect/node.py:18:52"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/properties/introspect/node.py:node_info_panel"
 ```
 
 from: `NodeInfoPanel` — registry_key: `haybale-graph-editor:panel:NodeInfoPanel`
@@ -72,19 +72,19 @@ from: `NodeInfoPanel` — registry_key: `haybale-graph-editor:panel:NodeInfoPane
 
 ## Properties / settings panel
 
-Settings panels register against inspector Surfaces for settings scopes (`CanvasSettingsSurface`, `AppSettingsSurface`, `BarnsSurface` (library-wide settings), `ExecutionInspectorSurface`, `DebugSurface`) and render a schema using `render_schema()` in the PropertiesEditor.
+Settings panels register against inspector Surfaces for settings scopes ([`CanvasSettingsSurface`](../reference/api/CanvasSettingsSurface.md), [`AppSettingsSurface`](../reference/api/AppSettingsSurface.md), [`BarnsSurface`](../reference/api/BarnsSurface.md) (library-wide settings), [`ExecutionInspectorSurface`](../reference/api/ExecutionInspectorSurface.md), [`DebugSurface`](../reference/api/DebugSurface.md)) and render a schema using [`render_schema()`](../reference/api/render_schema.md) in the PropertiesEditor.
 
 Source: `barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py`
 
 `CanvasSettingsPanel` renders the entire `CanvasSettings` schema into the panel:
 
 ```python
---8<-- "barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py:33:49"
+--8<-- "barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py:canvas_settings_panel"
 ```
 
 from: `CanvasSettingsPanel` — registry_key: `haybale-studio:panel:CanvasSettingsPanel`
 
-**Type-specific:** no `actions:` annotation, no `poll()` override — settings panels are always visible for their Surface. `render_schema(SettingsClass, registry)` renders every field in the schema as a labelled input widget.
+**Type-specific:** no `actions:` annotation, no `poll()` override — settings panels are always visible for their Surface. [`render_schema(SettingsClass, registry)`](../reference/api/render_schema.md) renders every field in the schema as a labelled input widget.
 
 ## Graph menu / canvas panel
 
@@ -95,7 +95,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/
 `GraphContextPanel` arranges an icon-shortcut row and a prime area, each its own hosted Surface, into the *same* popup:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:33:51"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:graph_context_panel"
 ```
 
 from: `GraphContextPanel` — registry_key: `haybale-graph-editor:panel:GraphContextPanel`
@@ -111,7 +111,7 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/select
 `DeleteSelectionMenuPanel` deletes every selected node and edge in one undo step, and renders its own greyed form when nothing is selected:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/selection/selection.py:100:132"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/selection/selection.py:delete_selection_menu_panel"
 ```
 
 from: `DeleteSelectionMenuPanel` — registry_key: `haybale-graph-editor:panel:DeleteSelectionMenuPanel`
@@ -127,21 +127,21 @@ Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/sel
 `LockToolbarPanel` renders a single lock/unlock icon:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/selection.py:93:142"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/selection.py:lock_toolbar_panel"
 ```
 
 from: `LockToolbarPanel` — registry_key: `haybale-graph-editor:panel:LockToolbarPanel`
 
 **Type-specific:** `draw()` renders exactly one `hui.icon_action(...)`. The toolbar host owns the `ui.row` container; each panel just drops a single icon button into it. The panel has no label — only the icon and a tooltip, built by hand (rather than `icon_action`'s `tooltip=`) so the click handler has a handle to retext it — `.tooltip()` stacks a second one rather than replacing the first. The handler re-reads state on every click rather than closing over the draw-time value, since the toolbar does not necessarily re-render between clicks.
 
-## Graph toolbar / dropdown panel (content below the toolbar)
+## Graph toolbar / dropdown panel (content in a dropdown)
 
-The other thing a toolbar icon can host: a *panel*, not a menu. `AppearanceToolbarPanel` hosts `NodeAppearance` in a `hui.dropdown`, which opens **below** the toolbar rather than beside it (`align=` and `direction=` place it — the same panel can hang below, stand above, or centre on its icon), on click rather than hover, and without `auto-close` — a menu's auto-close dismisses on any click inside, so the first click into a field would shut the panel. The rule of thumb is in [design-guide §8.8c](../reference/design-guide.md): commands go in a `hui.flyout`, content goes in a `hui.dropdown`.
+The other thing a toolbar icon can host: a *panel*, not a menu. `AppearanceToolbarPanel` hosts `NodeAppearance` in a `hui.dropdown`, which here opens **above** the toolbar, centred on its icon, rather than beside it (`align=` and `direction=` place it — the same panel can hang below, stand above, or centre on its icon), on click rather than hover, and without `auto-close` — a menu's auto-close dismisses on any click inside, so the first click into a field would shut the panel. The rule of thumb is in [design-guide §8.8c](../reference/design-guide.md): commands go in a `hui.flyout`, content goes in a `hui.dropdown`.
 
 Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py`
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py:51:78"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py:appearance_toolbar_panel"
 ```
 
 from: `AppearanceToolbarPanel` — registry_key: `haybale-graph-editor:panel:AppearanceToolbarPanel`
@@ -153,12 +153,12 @@ from: `AppearanceToolbarPanel` — registry_key: `haybale-graph-editor:panel:App
 `GraphMorePanel` (also in `panels/graph/menu/graph/context.py`) is the canvas menu's "…" — a panel that both is a leaf on one Surface (`GraphToolBar`) and hosts another (`GraphMoreActions`) itself. It shows the general shape any extension-point overflow takes: a library that wants to add a canvas-menu command with no obvious home renders into `GraphMoreActions` instead of asking the framework to add a new built-in Surface.
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:95:118"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py:graph_more_panel"
 ```
 
 from: `GraphMorePanel` — registry_key: `haybale-graph-editor:panel:GraphMorePanel`
 
-**Type-specific:** `hui.flyout("more_horiz", tooltip="More actions")` opens a submenu body; `self.render_surface(GraphMoreActions, ctx)` renders whatever is registered there inside it, still piping `self.actions` two hops down from the original host. An empty `GraphMoreActions` — no library has extended it yet — greys the "…" icon retroactively rather than opening an empty flyout; see [panel-canon §3, "What a nested panel may not assume"](../components/panels/panel-canon.md) and `.insights/feedback_nicegui_nested_menu_flyouts.md`.
+**Type-specific:** `hui.dropdown("more_horiz", tooltip="More actions", closes=True)` opens the body on click, and its commands close it (`closes=True`, design-guide §8.8c); `self.render_surface(GraphMoreActions, ctx)` renders whatever is registered there inside it, still piping `self.actions` two hops down from the original host. An empty `GraphMoreActions` — no library has extended it yet — greys the "…" icon retroactively rather than opening an empty dropdown; see [panel-canon §3, "What a nested panel may not assume"](../components/panels/panel-canon.md) and `.insights/feedback_nicegui_nested_menu_flyouts.md`.
 
 ## Graph menu / pin panel
 
@@ -166,15 +166,15 @@ Pin (port) context-menu panels register against `PinMenu` and surface when the u
 
 Source: `barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/port.py`
 
-`PortTypeMenuPanel` names the pin's data type and opens its source when clicked:
+`PortTypeMenuPanel`, a row of the pin menu's "Edit" submenu (`PinEditMenu`), names the pin's data type and opens its source when clicked:
 
 ```python
---8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/port.py:91:111"
+--8<-- "barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/port.py:port_type_menu_panel"
 ```
 
 from: `PortTypeMenuPanel` — registry_key: `haybale-graph-editor:panel:PortTypeMenuPanel`
 
-**Type-specific:** `provides = PortActions` on `PinMenu` is a small Protocol (one verb: `demote_setting`) — the sibling panel `DetachSettingMenuPanel` is the only one that calls it, enabled only on a promoted inlet. It sits behind an "Edit" submenu row (`PinEditMenuPanel`, hosting `PinEditMenu`) alongside `PortWidgetMenuPanel`, mirroring the "Edit" row the selection menu carries over its own subjects (node, skin, theme). These identity panels call no action: they resolve a registry key and publish `RevealComponentSource`, the same ungated navigation the create-node menu performs on right-click. They are deliberately **not** gated on `ctx.developer_mode` — that gate covers the studio's own internals (which panel class drew a row), whereas a pin's type and widget are the user's own graph vocabulary. Each polls false when its key does not resolve, so a row is never dead: a port with no widget, or a dynamically generated type carrying no `class_identity`, simply draws nothing.
+**Type-specific:** `provides = PortActions` on `PinMenu` is a small Protocol (one verb: [`demote_setting`](../reference/api/demote_setting.md)) — the sibling panel `DetachSettingMenuPanel` is the only one that calls it, enabled only on a promoted inlet. It sits behind an "Edit" submenu row (`PinEditMenuPanel`, hosting `PinEditMenu`) alongside `PortWidgetMenuPanel`, mirroring the "Edit" row the selection menu carries over its own subjects (node, skin, theme). These identity panels call no action: they resolve a registry key and publish [`RevealComponentSource`](../reference/api/RevealComponentSource.md), the same ungated navigation the create-node menu performs on right-click. They are deliberately **not** gated on `ctx.developer_mode` — that gate covers the studio's own internals (which panel class drew a row), whereas a pin's type and widget are the user's own graph vocabulary. Each polls false when its key does not resolve, so a row is never dead: a port with no widget, or a dynamically generated type carrying no `class_identity`, simply draws nothing.
 
 **Two traps this menu had to solve**, both silent, both worth knowing before adding a submenu anywhere (see the emptiness contract, `.insights/project_surface_popup_emptiness_contract.md`):
 
@@ -183,7 +183,7 @@ from: `PortTypeMenuPanel` — registry_key: `haybale-graph-editor:panel:PortType
 
 ## Skin menu panel (a library's own Surface)
 
-A skin can add its own context menu on any element it renders, by writing `data-hw-menu-surface-id="<your-surface-id>"` on that element and registering a `Surface` — with panels against it — under that id. This is **not** how the pin, node, edge, or canvas menus work; those are structural or framework-declared and cannot be redirected this way. See [skin-canon's context-menu section](../components/skins/skin-canon.md) for the attribute contract.
+A skin can add its own context menu on any element it renders, by writing `data-hw-menu-surface-id="<your-surface-id>"` on that element and registering a [`Surface`](../reference/api/Surface.md) — with panels against it — under that id. This is **not** how the pin, node, edge, or canvas menus work; those are structural or framework-declared and cannot be redirected this way. See [skin-canon's context-menu section](../components/skins/skin-canon.md) for the attribute contract.
 
 ## File browser menu panel
 
@@ -191,12 +191,12 @@ File browser menu panels register against `FileMenu` (from haybale-studio) and s
 
 Source: `barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py`
 
-`OpenInHaystackMenuPanel` opens a `.haywire` graph file in the GraphEditor:
+`OpenInHaystackMenuPanel` loads a `.haywire` graph file into the Haystack, without opening an editor tab:
 
 ```python
---8<-- "barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py:31:68"
+--8<-- "barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py:open_in_haystack_menu_panel"
 ```
 
 from: `OpenInHaystackMenuPanel` — registry_key: `haybale-haystack:panel:OpenInHaystackMenuPanel`
 
-**Type-specific:** `poll()` checks the file extension via `ctx.data[FileBrowserState].right_clicked_file`. `self.actions.reveal(EditorClass, binding_id, label)` tells the studio to open or focus the named editor bound to that file. The panel lives in haybale-haystack (not haybale-studio) because it depends on `HaystackState`, which is owned by that library.
+**Type-specific:** `poll()` checks the file extension via `ctx.data[FileBrowserState].right_clicked_file`. The row's handler loads the file through `HaystackState`, read from `ctx.app_data`; it opens no editor. The panel lives in haybale-haystack (not haybale-studio) because it depends on `HaystackState`, which is owned by that library.

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
 
 
+# --8<-- [start:delete_node_menu_panel]
 @panel(
     surface=TestNodeMenu,
     label="Delete Node",
@@ -43,6 +44,9 @@ class TestDeleteNodeMenuPanel(BasePanel):
                 icon=hui.icon.delete,
                 on_click=lambda: self.actions.test_delete_node(node_id),
             )
+
+
+# --8<-- [end:delete_node_menu_panel]
 
 
 @panel(

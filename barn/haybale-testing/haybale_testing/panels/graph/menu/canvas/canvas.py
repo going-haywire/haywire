@@ -49,6 +49,7 @@ class TestCreateNodeMenuPanel(BasePanel):
             builder.create_node_menu(recent_nodes=[], show_search=True)
 
 
+# --8<-- [start:session_state_menu_panel]
 @panel(
     surface=TestCanvasMenu,
     label="Test SessionState Panel",
@@ -71,3 +72,6 @@ class TestSessionStateMenuPanel(BasePanel):
         counter = ctx.data[TestSessionState].counter
         with layout:
             hui.label(f"counter: {counter}")
+
+
+# --8<-- [end:session_state_menu_panel]

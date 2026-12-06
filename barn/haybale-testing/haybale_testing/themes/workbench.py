@@ -9,6 +9,7 @@ from __future__ import annotations
 from haywire.api import BaseTheme, theme
 
 
+# --8<-- [start:dark_theme]
 @theme(theme_type="workbench", label="Test Dark", hidden=True)
 class TestDarkTheme(BaseTheme):
     """Minimal dark-style theme for tests."""
@@ -70,6 +71,10 @@ class TestDarkTheme(BaseTheme):
     console_text = "#00ff00"
 
 
+# --8<-- [end:dark_theme]
+
+
+# --8<-- [start:light_theme]
 @theme(theme_type="workbench", label="Test Light")
 class TestLightTheme(BaseTheme):
     """Minimal light-style theme for tests."""
@@ -129,3 +134,6 @@ class TestLightTheme(BaseTheme):
     statusbar_text = "rgba(255,255,255,0.87)"
     console_bg = "#f8f8f8"
     console_text = "rgba(0,0,0,0.87)"
+
+
+# --8<-- [end:light_theme]

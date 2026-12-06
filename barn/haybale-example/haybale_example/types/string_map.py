@@ -14,6 +14,7 @@ T = TypeVar("T")
 # ============================================================================
 
 
+# --8<-- [start:string_map_type]
 @type(
     wire_type=DataWire,
     label="String Map",
@@ -52,6 +53,9 @@ class STRING_MAP(CompoundType[T]):
     def value(self):
         """STRING_MAP don't have instances - this is for type checking only"""
         raise NotImplementedError("STRING_MAP is a type descriptor, not instantiable")
+
+
+# --8<-- [end:string_map_type]
 
 
 # ============================================================================

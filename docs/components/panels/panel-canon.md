@@ -15,9 +15,9 @@ see-also:
 
 ## 1. What it solves
 
-A **panel** is a context-sensitive sub-section that appears inside a **panel-aware editor** — most commonly the Properties editor on the right sidebar. Unlike editors, panels do not manage their own slot. They are discovered at runtime from `PanelRegistry`, polled for visibility, and rendered inside a host editor's layout.
+A **panel** is a context-sensitive sub-section that appears inside a **panel-aware editor** — most commonly the Properties editor on the right sidebar. Unlike editors, panels do not manage their own slot. They are discovered at runtime from [`PanelRegistry`](../../reference/api/PanelRegistry.md), polled for visibility, and rendered inside a host editor's layout.
 
-You author a panel when you want to contribute UI to a panel-aware editor (Properties is the primary one) without writing a new editor. Define a class, decorate with `@panel(surface=..., label=...)`, implement `poll(ctx) → bool` to declare when it should be visible, and `draw(ctx, layout)` to render its content. The host editor handles the rest — layout positioning, ordering, collapsibility, hot-reload.
+You author a panel when you want to contribute UI to a panel-aware editor (Properties is the primary one) without writing a new editor. Define a class, decorate with [`@panel(surface=..., label=...)`](../../reference/api/panel.md), implement `poll(ctx) → bool` to declare when it should be visible, and `draw(ctx, layout)` to render its content. The host editor handles the rest — layout positioning, ordering, collapsibility, hot-reload.
 
 This separation means:
 
@@ -37,7 +37,7 @@ This separation means:
 | **Instance state** | None; panels are stateless across redraws | Owns local state (unsaved changes, form drafts, interaction mode) |
 | **Visibility** | Polled dynamically via `poll(ctx)` on each redraw | Always shown when active (slot-managed) |
 | **Slot** | Hosted inside another editor; no slot of its own | Occupies one of the five workspace slots (ACTION/CONTEXT/EDIT/INFO/ASIDE) |
-| **Signals** | Subscribed by host editor via `redraw_on=` | Subscribed directly via `@redraw_on()` or `@react_on()` |
+| **Signals** | Subscribed by host editor via `redraw_on=` | Subscribed directly via [`@redraw_on()`](../../reference/api/redraw_on.md) or [`@react_on()`](../../reference/api/react_on.md) |
 | **Use case** | Properties panel, debug info, metadata display | Code editor, library browser, graph editor, file explorer |
 
 **Decision tree:**
@@ -59,8 +59,8 @@ This separation means:
 - **NodeSettingsPanel** — read-only display of a node's settings. When you select a different node, it re-renders. **Panel.** ✅
 - **CodeEditor** — holds file content, tracks dirty state (unsaved changes), persists scroll position. **Editor.** ✅
 - **NodePropertiesPanel** — displays key/value metadata about the selected node. Stateless. **Panel.** ✅
-- **LibraryComponentEditor** — allows editing a library component with unsaved changes. **Editor.** ✅
-- **Delete Node context-menu action** — button that calls `delete_node()` on its host. Read-only display. **Action panel.** ✅
+- **ComponentSourceEditor** — edits a library component's source, with unsaved changes and a pinned target. **Editor.** ✅
+- **Delete Node context-menu action** — a row that calls a verb on its host through `self.actions` (§4). Read-only display. **Action panel.** ✅
 
 **Why the boundary exists:**
 
@@ -93,10 +93,10 @@ class MyPanel(BasePanel):                 registers                  (e.g. Prope
                                                                          per surface.provides
 ```
 
-Two registration paths feed `PanelRegistry`:
+Two registration paths feed [`PanelRegistry`](../../reference/api/PanelRegistry.md):
 
 - **Library-side scan** — panels in your library's `panels/` folder, registered in `register_components(...)` via `add_folder_to_registry(folder_path=..., registry_cls=PanelRegistry)`.
-- **`@panel` decorator** — runs at import time, attaches `class_identity` (a `PanelIdentity` carrying `surface`, `hosts`, `label`, `order`, etc.).
+- **[`@panel`](../../reference/api/panel.md) decorator** — runs at import time, attaches `class_identity` (a `PanelIdentity` carrying `surface`, `hosts`, `label`, `order`, etc.).
 
 **Boundaries.** Editors that *host* panels — see [components/editors](../editors/editor-canon.md). The studio shell that owns the Properties editor — see [architecture/studio](../../architecture/studio/studio-arch.md). Library/session state read inside panels — see [components/states](../states/state-canon.md).
 
@@ -114,29 +114,29 @@ Two consequences worth knowing when authoring a host: `_open_menu()` refuses to 
 
 ## 3. Important concepts
 
-**The `@panel` decorator.** Required on every panel class. Two parameters are mandatory: `surface=` (a `Surface` subclass that determines visibility) and `label=` (display label).
+**The [`@panel`](../../reference/api/panel.md) decorator.** Required on every panel class. Two parameters are mandatory: `surface=` (a [`Surface`](../../reference/api/Surface.md) subclass that determines visibility) and `label=` (display label).
 
 | Parameter | Required | Default | Purpose |
 |---|---|---|---|
-| `surface` | yes | — | `Surface` subclass discriminator (e.g. `NodeInspector`). The panel only appears while this Surface's `poll(ctx)` returns `True`, matched by `surface.id` — never by class object, since a class can go stale across hot-reload ([ADR-0009](../../adr/0009-surface-id-stable-key.md)). |
-| `hosts` | no | `()` | Tuple of `Surface` subclasses this panel may itself render, via `self.render_surface(S, ctx)` inside `draw()`. The empty default makes the panel a *leaf*. See "Hosting a surface" below. |
+| `surface` | yes | — | [`Surface`](../../reference/api/Surface.md) subclass discriminator (e.g. `NodeInspector`). The panel only appears while this Surface's `poll(ctx)` returns `True`, matched by `surface.id` — never by class object, since a class can go stale across hot-reload ([ADR-0009](../../adr/0009-surface-id-stable-key.md)). |
+| `hosts` | no | `()` | Tuple of [`Surface`](../../reference/api/Surface.md) subclasses this panel may itself render, via `self.render_surface(S, ctx)` inside `draw()`. The empty default makes the panel a *leaf*. See "Hosting a surface" below. |
 | `label` | yes | — | Display label in the expansion header. |
 | `icon` | no | `None` | Material icon for the expansion header. |
 | `order` | no | `100` | Sort order within a surface (lower = higher position). |
 | `default_open` | no | `True` | Whether the expansion starts open. |
 | `description` | no | `''` | Tooltip / accessibility text. |
 | `registry_id` | no | class name | Unique short ID within the library. |
-| `redraw_on` | no | `()` | Tuple of `Signal` subclasses the panel wants its host editor to redraw on. The host redraws once for all the signals that arrive in one turn of the event loop. A panel that shows the selected node lists haybale-graph-editor's `ActiveNodeRedrawn`, so it follows the node's `redraw()`. |
-| `requires` | no | `AccessTier.EDIT` | Access requirement: the minimum `AccessTier` (`VIEW` < `OPERATE` < `EDIT` < `ADMIN`) a principal's access right must reach to see this panel — see [ADR 0027](../../adr/0027-studio-authentication.md). A panel that does not declare is hidden below `edit`; declare `view` for a panel a principal below `edit` must reach, such as an account-menu entry. |
+| [`redraw_on`](../../reference/api/redraw_on.md) | no | `()` | Tuple of [`Signal`](../../reference/api/Signal.md) subclasses the panel wants its host editor to redraw on. The host redraws once for all the signals that arrive in one turn of the event loop. A panel that shows the selected node lists haybale-graph-editor's `ActiveNodeRedrawn`, so it follows the node's `redraw()`. |
+| `requires` | no | [`AccessTier.EDIT`](../../reference/api/AccessTier.md#edit) | Access requirement: the minimum [`AccessTier`](../../reference/api/AccessTier.md) (`VIEW` < `OPERATE` < `EDIT` < `ADMIN`) a principal's access right must reach to see this panel — see [ADR 0027](../../adr/0027-studio-authentication.md). A panel that does not declare is hidden below `edit`; declare `view` for a panel a principal below `edit` must reach, such as an account-menu entry. |
 
 **Two orthogonal facets.** A panel has two independent facets that compose freely:
 
 1. **Surface** (`surface=SurfaceClass` decorator argument) — routing topic; determines where the panel appears, and, for a Properties-editor Surface that declares `presentation`, under which toolbar tab.
 2. **Host contract** (`actions: SomeProtocol` class-body annotation) — optional; type-checker visibility only, on what the *Surface* — via its `provides` — already promises will be injected as `self.actions`. The framework has never read this annotation; it exists purely so `self.actions.method(...)` type-checks. A Surface with no `provides` needs no `actions:` annotation at all, and `self.actions` stays `None`.
 
-There used to be a third facet — a "verb surface" read from the class-body annotation itself, independent of the routing Surface. It no longer exists: `provides` moved onto the `Surface`, so a panel's host contract is now entirely a property of *where it is registered*, not something the panel separately declares. See "Hosting a surface" below for how the host that fills `self.actions` is decided.
+There used to be a third facet — a "verb surface" read from the class-body annotation itself, independent of the routing Surface. It no longer exists: `provides` moved onto the [`Surface`](../../reference/api/Surface.md), so a panel's host contract is now entirely a property of *where it is registered*, not something the panel separately declares. See "Hosting a surface" below for how the host that fills `self.actions` is decided.
 
-**Host contract — `provides`.** Whether a panel receives a host in `self.actions`, and what type, is decided by the *Surface's* `provides` — a `runtime_checkable` `Protocol`, or `None` if the Surface asks nothing of its host. Panels on that Surface may declare a matching `actions:` annotation purely for the type-checker; the framework never reads it, and the query used to look panels up is the same one either way — `PanelRegistry.get_panels(surface)`, filtered by `surface.id`. There is no display/action fork any more: which panels a surface yields depends on the surface id alone, never on whether an `actions:` annotation is present.
+**Host contract — `provides`.** Whether a panel receives a host in `self.actions`, and what type, is decided by the *Surface's* `provides` — a `runtime_checkable` `Protocol`, or `None` if the Surface asks nothing of its host. Panels on that Surface may declare a matching `actions:` annotation purely for the type-checker; the framework never reads it, and the query used to look panels up is the same one either way — [`PanelRegistry.get_panels(surface)`](../../reference/api/PanelRegistry.md#get_panels), filtered by `surface.id`. There is no display/action fork any more: which panels a surface yields depends on the surface id alone, never on whether an `actions:` annotation is present.
 
 A library that needs its panels to call back into a host defines its own Protocol and names it on the Surface:
 
@@ -154,10 +154,10 @@ class SelectionMenu(Surface):
 
 | Surface class | `id` | Kind | `poll(ctx)` |
 |---|---|---|---|
-| `AppSettingsSurface` | `app` | inspector | always true |
-| `BarnsSurface` | `barns` | inspector | always true |
-| `ExecutionInspectorSurface` | `execution` | inspector | always true |
-| `CanvasSettingsSurface` | `canvas` | inspector | always true |
+| [`AppSettingsSurface`](../../reference/api/AppSettingsSurface.md) | `app` | inspector | always true |
+| [`BarnsSurface`](../../reference/api/BarnsSurface.md) | `barns` | inspector | always true |
+| [`ExecutionInspectorSurface`](../../reference/api/ExecutionInspectorSurface.md) | `execution` | inspector | always true |
+| [`CanvasSettingsSurface`](../../reference/api/CanvasSettingsSurface.md) | `canvas` | inspector | always true |
 | `GraphInspector` | `graph` | inspector | active graph not None |
 | `NodeInspector` | `node` | inspector | active node not None |
 | `SettingsInspector` | `settings` | inspector | active node not None |
@@ -170,7 +170,7 @@ class SelectionMenu(Surface):
 | `GraphContext` | `graph-context` | menu | active graph not None |
 | `GraphToolBar` / `GraphContextBody` / `GraphMoreActions` | `graph-toolbar` / `graph-body` / `graph-more` | menu | hosted by `GraphContextPanel` / `GraphMorePanel` — see [guides/panels](../../guides/panels.md) |
 | `FileMenu` | `file` | menu | right-clicked file has a matching extension |
-| `AccountMenuSurface` | `account` | menu | always true |
+| [`AccountMenuSurface`](../../reference/api/AccountMenuSurface.md) | `account` | menu | always true |
 
 Surface matching is by `id`, not by class identity — class objects can drift after hot-reload, but ids remain stable ([ADR-0009](../../adr/0009-surface-id-stable-key.md)).
 
@@ -227,7 +227,7 @@ return ctx.data[MyLibState].is_active               # AppState/SessionState driv
 return False                                              # never visible (debugging)
 ```
 
-Library-owned reactive state lives on a `SessionState` subclass (`ctx.data[Cls]`) or `AppState` subclass (`ctx.app_data[Cls]`). For the canvas, that state is `EditState`. See [components/states](../states/state-canon.md).
+Library-owned reactive state lives on a [`SessionState`](../../reference/api/SessionState.md) subclass (`ctx.data[Cls]`) or [`AppState`](../../reference/api/AppState.md) subclass (`ctx.app_data[Cls]`). For the canvas, that state is `EditState`. See [components/states](../states/state-canon.md).
 
 ### Hosting a surface
 
@@ -262,9 +262,9 @@ A panel rendered via `render_surface` — at any depth — may not assume:
 - **Its depth.** The same panel class can be a root panel today and end up nested three levels down tomorrow if some other library adds a `hosts=` edge above it. Nothing about a panel's own code can tell it how deep it sits.
 - **Its siblings.** A nested panel does not know what else rendered into the same popup, menu level, or flyout — including panels from other libraries it has never heard of. `layout.state_bag` keys are namespaced for exactly this reason (see below).
 - **Whether it sits in a flyout.** `hui.submenu_row` / `hui.flyout` bodies and a top-level popup scope both ultimately call the same `render_panel`; a panel's own `draw()` has no way to tell which box it landed in, and must not try to.
-- **Whether its host honours `redraw_on`.** `redraw_on` is unioned and subscribed by *persistent* hosts (the PropertiesEditor) on mount. A transient host — a context menu, a flyout — is built fresh every time it opens and torn down on close; it never subscribes to anything, so a panel expecting a `redraw_on` signal to refresh its transient host's content will simply never see that refresh happen. If a panel needs to react to a signal while mounted in a transient host, it has to read current state on each `draw()`, not rely on the signal to trigger one.
+- **Whether its host honours [`redraw_on`](../../reference/api/redraw_on.md).** [`redraw_on`](../../reference/api/redraw_on.md) is unioned and subscribed by *persistent* hosts (the PropertiesEditor) on mount. A transient host — a context menu, a flyout — is built fresh every time it opens and torn down on close; it never subscribes to anything, so a panel expecting a [`redraw_on`](../../reference/api/redraw_on.md) signal to refresh its transient host's content will simply never see that refresh happen. If a panel needs to react to a signal while mounted in a transient host, it has to read current state on each `draw()`, not rely on the signal to trigger one.
 
-**`PanelLayout` API — what `draw` gets.** `PanelLayout` is **not** a façade over `hui`. It is the panel's container, bound as a context manager. Render by activating it with `with layout:` and calling `hui.*` functions directly — `hui` ([reference/design-guide](../../reference/design-guide.md) §8) is the single rendering vocabulary:
+**[`PanelLayout`](../../reference/api/PanelLayout.md) API — what `draw` gets.** [`PanelLayout`](../../reference/api/PanelLayout.md) is **not** a façade over [`hui`](../../reference/api/hui.md). It is the panel's container, bound as a context manager. Render by activating it with `with layout:` and calling `hui.*` functions directly — [`hui`](../../reference/api/hui.md) ([reference/design-guide](../../reference/design-guide.md) §8) is the single rendering vocabulary:
 
 ```python
 def draw(self, ctx, layout):
@@ -281,7 +281,7 @@ It exposes exactly two members:
 | `with layout:` / `layout.container` | Activates / returns the panel's container element. |
 | `layout.state_bag` | Host-owned dict for panel UI state persistence (or `None` for ephemeral panels). Pass to `hui.expansion_section(..., state=layout.state_bag, panel_key=...)` or use directly for any UI state tracking (collapsed sections, scroll position, form selections, etc.). |
 
-**`layout.state_bag` — the one stateful injection.** Panels are stateless, but the Properties editor holds a dict (`_state_bag`) that tracks panel UI state (which sections are collapsed, for one). The scroll position needs no entry: the editor rebuilds its panels inside the layout it already drew, so the content keeps its scroll. This dict is passed to every panel on every redraw via `PanelLayout`. Your panel reads from and writes to this shared dict *via* UI components like `hui.expansion_section()`:
+**`layout.state_bag` — the one stateful injection.** Panels are stateless, but the Properties editor holds a dict (`_state_bag`) that tracks panel UI state (which sections are collapsed, for one). The scroll position needs no entry: the editor rebuilds its panels inside the layout it already drew, so the content keeps its scroll. This dict is passed to every panel on every redraw via [`PanelLayout`](../../reference/api/PanelLayout.md). Your panel reads from and writes to this shared dict *via* UI components like `hui.expansion_section()`:
 
 ```python
 def draw(self, ctx, layout):
@@ -297,7 +297,7 @@ def draw(self, ctx, layout):
             hui.label("Content here")
 ```
 
-On the next redraw (when `SelectionMoved` fires), the editor clears the panel DOM, recreates the panel instance, calls `draw()` again, and passes the *same* `state_bag` dict. The section remembers whether it was collapsed. This is the **only state that survives across panel redraws** — and it's owned by the host editor, not the panel. The panel never stores state directly; it just consults the dict it's given.
+On the next redraw (when [`SelectionMoved`](../../reference/api/SelectionMoved.md) fires), the editor clears the panel DOM, recreates the panel instance, calls `draw()` again, and passes the *same* `state_bag` dict. The section remembers whether it was collapsed. This is the **only state that survives across panel redraws** — and it's owned by the host editor, not the panel. The panel never stores state directly; it just consults the dict it's given.
 
 **Use namespaced keys to avoid collisions.** When storing UI state in the bag, prefix keys with the feature they belong to:
 
@@ -326,24 +326,24 @@ from haywire.api.workbench import AppSettingsSurface, ExecutionInspectorSurface
 # from my_lib.surfaces import MySurface, MyActions
 ```
 
-**Hot-reload.** `PanelRegistry` extends `BaseRegistry`. New panel classes are picked up at the host editor's next render boundary. Existing panel instances are re-instantiated on the next `poll → draw` cycle. Surface ids are the stable lookup key, so reloads don't break surface tabs.
+**Hot-reload.** [`PanelRegistry`](../../reference/api/PanelRegistry.md) extends `BaseRegistry`. New panel classes are picked up at the host editor's next render boundary. Existing panel instances are re-instantiated on the next `poll → draw` cycle. Surface ids are the stable lookup key, so reloads don't break surface tabs.
 
 ## 4. Live examples from the codebase
 
 Source: `barn/haybale-testing/haybale_testing/panels/graph/menu/`
 
-**Simple action panel** — `TestDeleteNodeMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py`. Demonstrates the minimal action-panel skeleton: `@panel` decorator, `actions: TestNodeActions` class-body annotation, `poll()` checking `EditState`, `draw()` rendering with `with layout: hui.menu_row(...)` and dispatching through `self.actions`:
+**Simple action panel** — `TestDeleteNodeMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py`. Demonstrates the minimal action-panel skeleton: [`@panel`](../../reference/api/panel.md) decorator, `actions: TestNodeActions` class-body annotation, `poll()` checking `EditState`, `draw()` rendering with `with layout: hui.menu_row(...)` and dispatching through `self.actions`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py:19:50"
+--8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/node/node.py:delete_node_menu_panel"
 ```
 
 from: `TestDeleteNodeMenuPanel` — registry_key: `haybale-testing:panel:TestDeleteNodeMenuPanel`
 
-**SessionState-reading panel** — `TestSessionStateMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py`. Demonstrates `poll()` reading a `SessionState` signal field and `draw()` displaying it with `with layout: hui.label(...)`:
+**SessionState-reading panel** — `TestSessionStateMenuPanel` from `barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py`. Demonstrates `poll()` reading a [`SessionState`](../../reference/api/SessionState.md) signal field and `draw()` displaying it with `with layout: hui.label(...)`:
 
 ```python
---8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py:52:73"
+--8<-- "barn/haybale-testing/haybale_testing/panels/graph/menu/canvas/canvas.py:session_state_menu_panel"
 ```
 
 from: `TestSessionStateMenuPanel` — registry_key: `haybale-testing:panel:TestSessionStateMenuPanel`
@@ -352,18 +352,17 @@ What these examples exercise:
 
 | Concept | Where |
 |---|---|
-| `@panel(surface=..., label=..., order=...)` | both panels |
-| `actions: SomeProtocol` class-body annotation (only where the Surface's `provides` is set) | `TestDeleteNodePanel` |
+| [`@panel(surface=..., label=..., order=...)`](../../reference/api/panel.md) | both panels |
+| `actions: SomeProtocol` class-body annotation (only where the Surface's `provides` is set) | both panels |
 | `poll(cls, ctx)` as `@classmethod` | both panels |
 | `ctx.data[Cls].signal_field` (bare attribute) in `poll` | both panels |
 | `draw(self, ctx, layout)` 2-arg signature | both panels |
-| `with layout: hui.menu_row(label, icon, on_click)` | `TestDeleteNodePanel` |
+| `with layout: hui.menu_row(label, icon, on_click)` | `TestDeleteNodeMenuPanel` |
 | Dispatching through the host contract via `self.actions` | `self.actions.test_delete_node(node_id)` |
-| `with layout: hui.label(text)` | `TestSessionStatePanel` |
-| Reading `SessionState` via `ctx.data[Cls]` | `TestSessionStatePanel` |
-| `TYPE_CHECKING` guard for `SessionContext` import | both panels |
+| `with layout: hui.label(text)` | `TestSessionStateMenuPanel` |
+| Reading [`SessionState`](../../reference/api/SessionState.md) via `ctx.data[Cls]` | `TestSessionStateMenuPanel` |
 
-For the host Properties editor (a panel-aware editor in `haybale-studio`), see [components/editors](../editors/editor-canon.md). For the AppState that backs the metrics, see [components/states](../states/state-canon.md). For the `hui.*` design-system primitives a panel renders with, see [reference/design-guide](../../reference/design-guide.md) §8.
+For the host Properties editor (a panel-aware editor in `haybale-studio`), see [components/editors](../editors/editor-canon.md). For the [`SessionState`](../../reference/api/SessionState.md) a panel reads, see [components/states](../states/state-canon.md). For the `hui.*` design-system primitives a panel renders with, see [reference/design-guide](../../reference/design-guide.md) §8.
 
 ---
 
@@ -371,15 +370,15 @@ For the host Properties editor (a panel-aware editor in `haybale-studio`), see [
 
 ### Authoring checklist
 
-- [ ] `@panel(surface=SurfaceClass, label='...')` — both required
-- [ ] Inherit from `BasePanel`
+- [ ] [`@panel(surface=SurfaceClass, label='...')`](../../reference/api/panel.md) — both required
+- [ ] Inherit from [`BasePanel`](../../reference/api/BasePanel.md)
 - [ ] Where the Surface declares `provides`: add `actions: MyActionsProtocol` as a class-body annotation (type-checker visibility only, no decorator argument)
 - [ ] For a panel that renders further Surfaces of its own: declare them in `hosts=(...)` and call `self.render_surface(surface, ctx)` inside `draw()` — never render a Surface not listed in `hosts=`
 - [ ] Implement `poll(cls, ctx) -> bool` — fast visibility check (`@classmethod`)
 - [ ] Implement `draw(self, ctx, layout)` — render content; access host as `self.actions.method(...)`
 - [ ] For a panel in a fixed-shape command menu (context menu, toolbar overflow): implement `draw_disabled(self, ctx, layout)` too, without touching the state `poll()` gated on
 - [ ] Set `order=` deliberately (100+ for library panels)
-- [ ] Render via `with layout:` then call `hui.*` directly (`hui.info_row`, `hui.empty_state`, …); on a *menu* surface every command is `hui.menu_row` / `hui.submenu_row`, never `hui.button` (see design-guide §8.8b); drop to raw `ui.*` only for patterns `hui` doesn't cover
+- [ ] Render via `with layout:` then call `hui.*` directly (`hui.info_row`, `hui.empty_state`, …); on a *menu* surface every command is `hui.menu_row` / `hui.submenu_row`, never `hui.button` (see design-guide §8.8b); drop to raw `ui.*` only for patterns [`hui`](../../reference/api/hui.md) doesn't cover
 - [ ] Custom helpers: `hb_*` prefix
 - [ ] Place in `panels/` folder; register via `add_folder_to_registry(folder_path=..., registry_cls=PanelRegistry)` in `register_components`
 
@@ -411,5 +410,5 @@ See §3, "Built-in Surfaces" above for the full table (id, inspector/menu kind, 
 | Caching panel state in `__init__` | Panels are re-instantiated on hot-reload; use AppState/SessionState for cross-render state |
 | Calling `ui.*` outside `draw()` (e.g. in `__init__`) | NiceGUI elements need a slot context; only `draw` provides one via `layout` |
 | Hosting a Surface not declared in `hosts=` | `render_surface` refuses and renders an inline `error_label` — the check is against `hosts=`, not against what actually gets called |
-| Expecting `redraw_on` to fire under a transient host (a context menu, a flyout) | Transient hosts never subscribe to signals — they are built fresh on open and torn down on close. Only a persistent host (the PropertiesEditor) unions and subscribes to `redraw_on` |
+| Expecting [`redraw_on`](../../reference/api/redraw_on.md) to fire under a transient host (a context menu, a flyout) | Transient hosts never subscribe to signals — they are built fresh on open and torn down on close. Only a persistent host (the PropertiesEditor) unions and subscribes to [`redraw_on`](../../reference/api/redraw_on.md) |
 | Expecting a greyed panel's `draw()` to run | A greyed row was rendered by `draw_disabled()`, not `draw()` — `poll()` returned `False`, so `draw()` never ran at all for that mount |
