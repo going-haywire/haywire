@@ -75,7 +75,7 @@ The most common reason to run this: `haywire init` scaffolds new project
 libraries under the `hay-` prefix, which is reserved for local-only work —
 you rename off it (to `haybale-your-lib`, conventionally) before publishing
 with [`haywire share`](./sharing-libraries.md). See
-[haybale-canon §5](../haybale/haybale-canon.md#5-naming-and-versioning) for
+[haybale canon, *Names*](../haybale/haybale-canon.md#names) for
 the naming convention and why `hay-` exists.
 
 ## 2. What gets renamed
@@ -282,7 +282,7 @@ per library.
   `haywire rename --map`.
 - **Library naming conventions**, and why `hay-` exists as a separate
   namespace:
-  [haybale-canon §5](../haybale/haybale-canon.md#5-naming-and-versioning).
+  [haybale canon, *Names*](../haybale/haybale-canon.md#names).
 - **What happens after a rename, if you're publishing**:
   [sharing-libraries](./sharing-libraries.md).
 - **The full `haybale.toml` field reference**, including which fields a

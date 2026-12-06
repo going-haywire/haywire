@@ -64,7 +64,8 @@ def test_disabling_empties_the_cache(cache: ExampleCacheState) -> None:
 
 
 def test_the_signal_field_is_a_signal_an_editor_can_redraw_on() -> None:
-    assert issubclass(ExampleCacheState.size, Signal)
+    signal_type: Any = ExampleCacheState.size  # read on the class, a signal field is its signal type
+    assert issubclass(signal_type, Signal)
 
 
 def test_a_session_reads_its_own_session_state_through_its_context(library_system) -> None:

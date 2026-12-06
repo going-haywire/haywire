@@ -72,6 +72,7 @@
 - `haybale-testing:farmhand:release` — Release — Open a gate a Block call waits on.
 
 ## state
+- `haybale-testing:state:ExampleCacheState` — Example Cache — An app-wide cache, emptied when the library is disabled.
 - `haybale-testing:state:TestSessionState` — Test Session State — 
 
 ## panel
