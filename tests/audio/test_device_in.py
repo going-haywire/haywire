@@ -36,6 +36,7 @@ class FakeInputStream:
         self.callback = callback
         self.latency = 0.0053
         self.failure: str | None = None
+        self.delivered: int | None = None  # the callback is Python's
 
     def start(self) -> None:
         self.state = "started"
@@ -131,8 +132,8 @@ def test_the_callback_keeps_its_own_copy_of_the_block():
 
 def test_a_full_queue_loses_the_block_and_counts_it():
     device, stream = _opened(FakeInputBackend())
-    held = device._queue.maxsize  # half a second of the Line's blocks
-    assert held == 94
+    held = device._queue.maxsize  # the C callback's ring: two seconds of the Line's blocks
+    assert held == 375
     for _ in range(held + 3):
         stream.feed()
     assert device.lost == 3
@@ -365,10 +366,29 @@ def test_counters_say_what_the_recording_lost():
     counter_line = importlib.import_module("haybale_audio.nodes.device_in").counter_line
     device, stream = _opened(FakeInputBackend(rate=48000))
     stream.feed()
-    assert counter_line(device) == "lost=0 overflow=0 missed_ms=0"
+    assert counter_line(device) == "lost=0 overflow=0 missed_ms=0 callback=Python"
     stream.feed(overflowed=True)
     stream.feed(missed=960)
-    assert counter_line(device) == "lost=0 overflow=1 missed_ms=20"
+    assert counter_line(device) == "lost=0 overflow=1 missed_ms=20 callback=Python"
+    device.close()
+
+
+def test_counters_name_the_c_callback():
+    counter_line = importlib.import_module("haybale_audio.nodes.device_in").counter_line
+    backend = FakeInputBackend()
+    device = DeviceInput(None, backend=backend)
+    assert device.c_callback is None, "not recording"
+    real_open = backend.open
+
+    def open_c(*args: Any) -> FakeInputStream:
+        stream = real_open(*args)
+        stream.delivered = 0  # a C callback counts what the device delivered
+        return stream
+
+    backend.open = open_c  # type: ignore[method-assign, assignment]  # a C callback's stream
+    device.open()
+    assert device.c_callback is True
+    assert counter_line(device) == "lost=0 overflow=0 missed_ms=0 callback=C"
     device.close()
 
 
@@ -463,6 +483,7 @@ class _FakeStream:
 
 def _fake_sounddevice() -> Any:
     sd = MagicMock()
+    sd._StreamBase = _FakeStream
     sd.InputStream = type("InputStream", (_FakeStream,), {})
     sd.OutputStream = type("OutputStream", (_FakeStream,), {})
     sd.RawInputStream = type("RawInputStream", (_FakeStream,), {})
@@ -506,7 +527,7 @@ def _recording_portaudio(monkeypatch) -> tuple[Any, list[tuple[bool, int]]]:
     monkeypatch.setattr("haybale_audio.io.portaudio_system._index", lambda device, kind: 0)
     monkeypatch.setattr("haybale_audio.io.portaudio_system._extra_settings", lambda sd, index, kind: None)
     blocks: list[tuple[bool, int]] = []
-    stream = PortAudioInputBackend().open(
+    stream = PortAudioInputBackend(python_callbacks=True).open(
         None, 48000, 1, 256, lambda data, overflowed, missed: blocks.append((overflowed, missed))
     )
     return stream, blocks
@@ -593,7 +614,9 @@ def test_a_failed_open_does_not_block_the_refresh(monkeypatch):
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
     kept = []
     with pytest.raises(Refusal) as into:
-        PortAudioInputBackend().open(None, 48000, 2, 256, lambda data, overflowed, missed: None)
+        PortAudioInputBackend(python_callbacks=True).open(
+            None, 48000, 2, 256, lambda data, overflowed, missed: None
+        )
     kept.append(into.value)
     with pytest.raises(Refusal) as out:
         PortAudioOutputBackend().open(None, 48000, 2)
@@ -659,7 +682,9 @@ def test_a_device_that_does_not_open_is_refused_in_plain_words(monkeypatch, erro
         PortAudioOutputBackend().open("Speakers", 48000, 2)
     assert expected in out.value.message
     with pytest.raises(Refusal, match="Cannot open the default input device") as into:
-        PortAudioInputBackend().open(None, 48000, 2, 256, lambda data, overflowed, missed: None)
+        PortAudioInputBackend(python_callbacks=True).open(
+            None, 48000, 2, 256, lambda data, overflowed, missed: None
+        )
     assert expected in into.value.message
 
 

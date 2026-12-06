@@ -2,7 +2,8 @@
 
 Nothing here changes haybale-audio's behaviour. ``CallbackProbe`` wraps the input callback to time
 it: PortAudio's (``sounddevice.InputStream``) on macOS and Windows, JACK's (``_JackInput._process``)
-on Linux, and counts the frames that reach ``InputLine._on_audio`` on either; ``GilWatch`` measures
+on Linux; it reads the C callback's own counters where haywire-audiocore's runs (``rt_streams``,
+#323), and counts the frames that reach ``InputLine._on_audio`` on any of them; ``GilWatch`` measures
 how long a plain Python thread waits to run; ``Sampler`` writes one JSON line a second with every
 counter; ``Loopback`` plays clicks or speech into a loopback device and finds them again where the
 graph played them, and ``JackLoopback`` does the same through a JACK client of its own.
@@ -18,6 +19,7 @@ import os
 import sys
 import threading
 import time
+import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -107,6 +109,10 @@ class CallbackProbe:
         self.line_last_at = 0.0
         self.line_rate = 0
         self._lines: set[int] = set()
+        self._rt_streams: weakref.WeakSet[Any] = weakref.WeakSet()
+        self._rt_last: dict[int, Any] = {}
+        self.rt_totals: dict[str, float] = {}
+        """The C callbacks' counts over the run: sums, and the maxima's maximum."""
 
     def install(self) -> None:
         """Wrap sounddevice's input stream: before haybale-audio opens one."""
@@ -138,9 +144,66 @@ class CallbackProbe:
         sd.InputStream = ProbedInputStream
 
     def install_haybale(self) -> None:
-        """Wrap JACK's input callback and count the Line's frames: after the libraries loaded."""
+        """Wrap JACK's callback, find the C ones and count the Line's frames: after the libraries loaded."""
         self.install_jack()
+        self.install_rt()
         self.install_line()
+
+    def install_rt(self) -> None:
+        """Keep every ``RtInput`` made, whose counters ``take`` reads: a C callback cannot be wrapped."""
+        from haybale_audio.io import rt_streams
+
+        probe = self
+        original = rt_streams.RtInput.__init__
+
+        def init(stream: Any, *args: Any, **kwargs: Any) -> None:
+            original(stream, *args, **kwargs)
+            probe._rt_streams.add(stream)
+
+        rt_streams.RtInput.__init__ = init  # type: ignore[method-assign]
+
+    def _take_rt(self) -> dict[str, Any] | None:
+        """The C callbacks' counts in the window since the last look, over every open stream."""
+        window = {
+            "frames": 0,
+            "ring_dropped": 0,
+            "adc_missed": 0,
+            "overflows": 0,
+            "callbacks": 0,
+            "cb_max_us": 0.0,
+            "cb_gap_max_ms": 0.0,
+            "ring_hw_ms": 0.0,
+        }
+        seen = False
+        for stream in list(self._rt_streams):
+            if stream._ptr is None:  # closed
+                continue
+            seen = True
+            counts = stream.counts()
+            last = self._rt_last.get(id(stream))
+            self._rt_last[id(stream)] = counts
+            per_ms = stream.sample_rate / 1000
+            for key, field_name in (
+                ("frames", "frames_delivered"),
+                ("ring_dropped", "ring_dropped_frames"),
+                ("adc_missed", "adc_missed_frames"),
+                ("overflows", "overflows"),
+                ("callbacks", "callbacks"),
+            ):
+                window[key] += getattr(counts, field_name) - (getattr(last, field_name) if last else 0)
+            window["cb_max_us"] = max(window["cb_max_us"], counts.cb_max_ns / 1000)
+            window["cb_gap_max_ms"] = max(window["cb_gap_max_ms"], counts.cb_gap_max_ns / 1e6)
+            window["ring_hw_ms"] = max(window["ring_hw_ms"], counts.ring_high_water / per_ms)
+        if not seen:
+            return None
+        with self._lock:
+            self.paths.add("c")
+            for key, value in window.items():
+                if key.endswith(("max_us", "max_ms", "hw_ms")):
+                    self.rt_totals[key] = max(self.rt_totals.get(key, 0.0), value)
+                else:
+                    self.rt_totals[key] = self.rt_totals.get(key, 0) + value
+        return window
 
     def install_jack(self) -> None:
         """Wrap ``_JackInput._process``, which each JACK input client registers when it is made."""
@@ -219,7 +282,9 @@ class CallbackProbe:
             line_frames, self._line_frames = self._line_frames, 0
             lines_seen = len(self._lines)
         lag = [x for x in lag if x == x]
+        rt = self._take_rt()
         return {
+            **({"rt": rt} if rt is not None else {}),
             "cb_dur_us": {k: (v * 1e6 if k != "n" else v) for k, v in _percentiles(dur).items()},
             "cb_gap_ms": {k: (v * 1e3 if k != "n" else v) for k, v in _percentiles(gap).items()},
             "cb_lag_ms": {k: (v * 1e3 if k != "n" else v) for k, v in _percentiles(lag).items()},
@@ -237,6 +302,7 @@ class CallbackProbe:
         span = self.last_at - (self.first_at or self.last_at)
         line_span = self.line_last_at - (self.line_first_at or self.line_last_at)
         return {
+            "rt": dict(self.rt_totals),
             "paths": sorted(self.paths),
             "calls": self.calls,
             "frames_per_s": round(self.total_frames / span, 1) if span > 0 else None,

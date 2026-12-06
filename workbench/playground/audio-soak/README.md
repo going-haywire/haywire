@@ -61,14 +61,16 @@ anything audible.
 
 | Measure | Where it comes from |
 |---|---|
-| `in_lost` | Device In's `lost`: blocks dropped because its queue (0.5 s) was full |
+| `path` | the input callback: `C` (haywire-audiocore's, #323) or `Python`; `soak.py --python-callbacks` forces Python's on one install |
+| `in_lost` | Device In's `lost`: blocks dropped because its queue (2 s since #323; 0.5 s before) was full |
 | `in_short_pct` | input that never reached Python: the frames that reached `InputLine._on_audio` after 10 s, per Line, against the Line's sample rate, the same on PortAudio and JACK (`lost` and `overflow` miss it, #344). Runs before 2026-12-05 counted callbacks times their frames, which is the same on PortAudio; `sweep.py --retable` falls back to it for them |
 | `in_overflows` | Device In's `overflow`: PortAudio's `input_overflow`, the device lost input |
 | `out_stalls` | Device Out's `stalls`: its queue ran dry (the flow late) |
 | `out_late` | Device Out's `late`: the device ran dry while audio played (the program late) |
 | `out_queue_ms`, `out_depth`, `drift_integral` | Device Out's PullBuffer: the drift FIFO and its PI controller |
-| `cb_dur_us` | the input callback's Python time, p50/p99/max: PortAudio's (sounddevice's wrapper and `InputLine._on_audio`), or JACK's on Linux (`_JackInput._process`: the period's copy, the reblocking and `InputLine._on_audio` per block); `callback.paths` in the summary says which |
-| `cb_gap_ms` | time between callback starts; a GIL wait shows as a long gap |
+| `cb_dur_us` | the input callback's Python time, p50/p99/max: PortAudio's (sounddevice's wrapper and `InputLine._on_audio`), or JACK's on Linux (`_JackInput._process`: the period's copy, the reblocking and `InputLine._on_audio` per block); `callback.paths` in the summary says which. On the C path only the C callback's own maximum (`cb_max_ns`), read once a second (`rt` in each line) |
+| `cb_gap_ms` | time between callback starts; a GIL wait shows as a long gap. On the C path, the C callback's `cb_gap_max_ns` |
+| `ring_hw_ms`, `ring_dropped` | the C path only: the input ring's highest fill, and the frames it dropped full (counted in `missed_ms` too) |
 | `cb_lag_ms` | PortAudio's `currentTime - inputBufferAdcTime` at the callback's entry; on JACK, `frames_since_cycle_start` |
 | `gil_wait_ms` | a thread that sleeps 1 ms, again and again: what it oversleeps |
 | `latency_ms` | the loopback: from the device's input through Device In, the graph and Device Out to the device's output, sample-exact |

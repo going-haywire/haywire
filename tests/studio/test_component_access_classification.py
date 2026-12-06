@@ -87,6 +87,7 @@ EDIT_PANELS = {
     "ActivitySettingsPanel",
     "ModelsSettingsPanel",
     "ImageSettingsPanel",
+    "AudioSettingsPanel",
     "HaystackSettingsPanel",
     "MarketplaceSettingsPanel",
     "AddToStageMenuPanel",

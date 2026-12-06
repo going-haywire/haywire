@@ -45,8 +45,10 @@ single loss is counted (Counters) and logged, not shown. The causes:
 
 While its device is silent the status says `Reviving the device`, or `Not working` when the
 revive failed. Audio devices shows the counts of each device. The Counters setting holds
-the node's own counts as `lost=0 overflow=0 missed_ms=0`; promote it to config to show it on
-the card, or to an outlet to read it in the graph.
+the node's own counts as `lost=0 overflow=0 missed_ms=0 callback=C`, the last saying which
+callbacks record: C ones, which keep recording while Haywire is busy, or Python ones, where
+the C library is missing or the Audio setting *Python callbacks* asks for them. Promote it
+to config to show it on the card, or to an outlet to read it in the graph.
 
 Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
 absorbs the difference.
@@ -80,7 +82,7 @@ Outputs:
 - **Sample Rate** (recording) · default `'Device default'` — Samples per second. The device's own rate needs no conversion; another is converted from it. On Linux every device runs at PipeWire's rate.
 - **Block Size** (recording) · default `256` — Samples per block, whatever the device delivers at once. 256 at 48 kHz is a block every 5.3 ms.
 - **Status** (recording) · default `'Idle'` — What the node does now, with one state word first: Listening or Playing, Dropouts, Waiting for the device, Reviving the device, Not working, Stopped, Error. On the card by default; promote it to an outlet to read it in the graph.
-- **Counters** (recording) · default `''` — What the recording lost since it started, as name=count pairs: lost=0 overflow=0 missed_ms=0. lost: blocks dropped because the graph ran behind; overflow: the times the device lost input while Haywire was busy; missed_ms: the input it skipped by its own clock. Promote it to config to show it on the card, or to an outlet to read it in the graph.
+- **Counters** (recording) · default `''` — What the recording lost since it started, as name=count pairs: lost=0 overflow=0 missed_ms=0 callback=C. lost: blocks dropped because the graph ran behind; overflow: the times the device lost input while Haywire was busy; missed_ms: the input it skipped by its own clock, or that Haywire held up longer than the C callback's 2 s; callback: C or Python, which callbacks record (Audio settings, Python callbacks). Promote it to config to show it on the card, or to an outlet to read it in the graph.
 
 ## Reference
 
