@@ -144,6 +144,7 @@ nav:
               - Rename, then share: collaboration/rename-then-share.md
       - Concepts:
           - Metadata flow: haybale/metadata-flow.md
+          - Live audio (haybale-audio): haybale/audio/audio-arch.md
 
   - Develop:
       - How-to:
