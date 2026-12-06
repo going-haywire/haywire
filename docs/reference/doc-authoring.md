@@ -46,12 +46,13 @@ Each `doc_template` is one kind:
 
 | `doc_template` | Kind | Shape | Copy from |
 |---|---|---|---|
-| — | tutorial | no template yet: the first tutorial brings one | — |
+| `tutorial` | tutorial | a newcomer's first success: what you will make → before you start → numbered steps, each saying what you see → what you learned → next | `use/first-graph.md` |
 | `guide` | how-to | cross-cutting how-to, not tied to one extension point | `guides/panels.md` |
 | `workflow` | how-to | who it is for → a sequence diagram (a lane per actor, the user's decisions ①②③) → a step table linking each step to the one home of its rule or command; restates no rule | `collaboration/task-with-live-check.md` |
 | `canonical-example` | how-to | extension-point authoring guide: what it solves → how it fits → worked example → pitfalls | `components/nodes/node-canon.md` |
 | `system-reference` | concept | framework-internals deep dive: overview → lifecycle → key types → extension points | `architecture/design/design-arch.md` |
 | `impl-spec` | concept | implementation-level spec (data flow, file formats, internal contracts) | `haybale/metadata-flow.md` |
+| `tour` | concept | a part of the product as a person sees it: what it is for → its parts, where each is and what it is for → what holds across them → next | `use/studio-tour.md` |
 | `reference` | reference | lookup table / field-by-field spec | `reference/files/marketstall-toml.md` |
 | `glossary` | reference | the one term-definitions page | `reference/glossary.md` |
 | `design-guide` | reference | the one design-tokens page | `reference/design-guide.md` |
@@ -206,7 +207,8 @@ both after you change a link, an embed, a public docstring or a command.
 
 - `components/<area>/<area>-canon.md`: extension points. `architecture/<area>/<area>-arch.md`:
   framework parts. `haybale/`: libraries, packaging, marketplaces. `guides/`: tasks across
-  components. `collaboration/`: how people work together. `reference/`: shared truth.
+  components. `use/`: working in the studio, from installing it to sharing a library.
+  `collaboration/`: how people work together. `reference/`: shared truth.
   `archive/`: kept, not maintained. A folder is a topic, not a reader: a new page also goes
   into `nav:` in `mkdocs.yml`, under its reader's tab and its kind.
 - Second person, present tense; what a page solves before how it works.

@@ -102,13 +102,20 @@ extra_javascript:
 nav:
   - Home: index.md
 
+  # Use leads with How-to, so the tab opens on Install and run, a newcomer's first page.
   - Use:
       - How-to:
-          - Subscribe and install: collaboration/subscribe-and-install.md
+          - Install and run: use/install-and-run.md
+          - Subscribe and install: use/subscribe-and-install.md
+          - Create and share: use/create-and-share.md
           - Subscribing to marketplaces: guides/subscribing-to-marketplaces.md
           - Flow meters: guides/flow-meters.md
           - Security: guides/security.md
           - Setting up with an agent: agents/start.md
+      - Tutorials:
+          - Your first graph: use/first-graph.md
+      - Concepts:
+          - A tour of the studio: use/studio-tour.md
 
   - Build:
       - How-to:
@@ -136,7 +143,6 @@ nav:
               - Authoring a haybale: haybale/haybale-canon.md
               - Library marketplace: haybale/marketplace/marketplace-canon.md
               - Sharing libraries: guides/sharing-libraries.md
-              - Create and first share: collaboration/create-and-share.md
               - Share an update: collaboration/share-an-update.md
               - Publishing to PyPI: guides/publish-to-pypi.md
               - Renaming a library: guides/rename-library.md

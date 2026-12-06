@@ -1,7 +1,7 @@
 ---
 status: draft
 doc_template: guide
-scope: Subscribing to other authors' libraries — Add Source, Refresh, installing, and what to do when a feed misbehaves
+scope: Subscribing to other authors' libraries in detail — Add source, Refresh libraries, installing, what to do when a feed misbehaves, and how it works
 see-also:
   - ../haybale/marketplace/haybale-marketplace-arch.md
   - ../reference/files/marketplace-toml.md
@@ -11,8 +11,9 @@ see-also:
 
 # Subscribing to marketplaces — User guide
 
-Following another author's libraries takes three clicks: **Add Source**,
-**Refresh**, **Install**. This guide starts there. Later sections cover what to
+Following another author's libraries takes three buttons: **Add source…**,
+**Refresh libraries**, **Install…**. The short version is
+[Subscribe and install](../use/subscribe-and-install.md); this guide has the detail. Later sections cover what to
 do when something misbehaves (§3) and how the machinery works (§4) —
 worth reading once, not before your first install.
 
@@ -24,8 +25,9 @@ There is no central registry. Each author hosts their own feed — a TOML file a
 a URL — and you choose which to follow. Nothing pushes, nothing auto-installs:
 you add a source, you refresh, you install.
 
-Everything happens in the **Library Browser**, the studio's left-hand panel. Its
-toolbar has exactly three buttons: Refresh, Add Source, Edit File.
+Everything happens in the **Marketplace** editor, in the studio's ACTION slot on
+the left. Its header has three buttons: **Refresh libraries**, **Add source…** and
+**Edit marketplace file…**.
 
 ### 1.0 What you already subscribe to
 
@@ -77,13 +79,15 @@ must not move can pin to one:
 
 ### 1.1 Add a source
 
-Click **Add Source** and paste the URL the author gave you — typically a GitHub
-link to their `marketstall.toml`.
+Click **Add source…** and paste the URL the author gave you — typically a GitHub
+link to their `marketstall.toml` — then **Probe**.
 
 The dialog takes one field. You do not pick a type: the runtime fetches the
-body, works out whether it is one author's feed or an aggregator's catalog, and
-subscribes accordingly. A refresh fires automatically, and a green toast reports
-what it found.
+body and works out whether it is one author's feed or an aggregator's catalog.
+It then shows what the source offers (**Continue**) and whether any of its
+names is already provided by another source (**Subscribe**). Subscribing writes
+the source to your marketplace file; its libraries arrive with the next refresh,
+which the last step offers as **Refresh now**.
 
 Four kinds of input are accepted:
 
@@ -138,8 +142,8 @@ fetching. If you only have the repo link, open its README and look for a
 
 ### 1.2 Find the library
 
-Switch the Library Browser to **AVAILABLE** (the blue cloud-download icon) to
-see everything you can install but have not. Each row carries a provenance
+The **AVAILABLE** section lists everything you can install but have not; the
+blue cloud-download toggle in the **Show:** row shows or hides it. Each row carries a provenance
 label — "from github.com/alice" for a feed you subscribed to directly, "via
 going-haywire.github.io" for one that arrived through an aggregator — so you can
 always tell where a library came from.
@@ -148,40 +152,44 @@ Your project's own local libraries appear here too, marked `local`.
 
 ### 1.3 Install it
 
-Click the row, then **Install** in the editor that opens on the right.
+Click the download arrow on the row (**Install…**). Clicking the row itself
+opens the library in **Library Detail**, which has an **Install** button too.
 
-Because you are installing third-party code, a confirmation modal opens every
-time, with a **Review source** link to read the code first. Choose **Install**
-to proceed, **Cancel** to back out, or **Block source** to hide this library
-from that feed permanently.
+Because you are installing third-party code, the install dialog takes three
+steps every time: **Library** shows the version and its **Source**, to read the
+code first (**Check**); **Resolve** shows what the install would change in your
+project, and installs nothing (**Install**); **Installed** confirms it (**Done**).
+On the first step, **Don't offer this again** hides this library from that feed
+permanently instead of installing it.
 
 The library installs, the Library System picks it up, and the row moves from
 AVAILABLE to ENABLED. No restart.
 
 ### 1.4 Keeping up to date
 
-Click **Refresh** whenever you want to see what has changed. It is the only
+Click **Refresh libraries** whenever you want to see what has changed. Its
+dialog lists the sources it will read, fetches them, and shows what would
+change before you **Apply** it. It is the only
 operation that touches the network, and it never runs on a timer — you decide
 when.
 
-When an author publishes a newer version of something you have installed, the
-row shows a quiet **▲ v0.5.0 available** and the editor's actions menu gains
-**Update to v0.5.0**. Nothing auto-updates; the signal is informational. Update
-does not re-open the safety modal — you already trusted this source when you
-installed it.
+When an author publishes a newer version of something you have installed, its
+row shows an update arrow (**Update…**) and Library Detail a *v0.5.0 available*
+tag. Nothing auto-updates. The arrow opens the same dialog as an install.
 
-A library that does not run on your OS shows a disabled Install button and a
-"Not available on this OS" tooltip, rather than being hidden.
+A library that cannot be installed here — it needs another library first, or
+does not run on your OS — shows no download arrow; its **Install** button in
+Library Detail carries a lock and says why when clicked.
 
 ## 2. When two authors use the same name
 
 Two authors can pick the same library name — there's no central namespace stopping them. The system surfaces collisions at the moment you're about to follow a new feed that would introduce one.
 
-When Add Source detects a conflict (a package in the new source whose name matches one your existing sources already provide), a conflict-resolution dialog opens with one row per colliding name. Each row shows the name and which sources offer it; you pick which to keep.
+When Add source detects a conflict (a package in the new source whose name matches one your existing sources already provide), a conflict-resolution dialog opens with one row per colliding name. Each row shows the name and which sources offer it; you pick which to keep.
 
 The choice is recorded as a preference: the winning source's `preference` array gains the name, and from then on refresh resolves it that way without asking again. Preferring a source is exclusive, so the name is cleared from every other subscription — one choice settles the collision however many sources offer it.
 
-If you change your mind later, you don't have to edit anything: every refresh lists the collision on its resolve step with a "Use this one" next to each other source, and a single click moves the preference. (Editing `~/.haywire/marketplace.toml` via Edit File still works if you prefer.)
+If you change your mind later, you don't have to edit anything: every refresh lists the collision on its resolve step with a "Use this one" next to each other source, and a single click moves the preference. (Editing your marketplace file via **Edit marketplace file…** still works if you prefer.)
 
 Why you are asked here rather than at refresh: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
 
@@ -193,7 +201,7 @@ If a refresh can't fetch a subscribed URL — network error, server down, 404 �
 
 You'll see a **yellow banner** above the library list: `"N source(s) unavailable"` with an info button. Click the info button for the specific URLs that failed.
 
-The catalog continues to work with whatever did fetch successfully. You can keep installing, browsing, and refreshing; the next refresh will retry the failed URLs. If a URL has gone permanently offline (the author moved their hosting, say), you can remove the subscription via Edit File.
+The catalog continues to work with whatever did fetch successfully. You can keep installing, browsing, and refreshing; the next refresh will retry the failed URLs. If a URL has gone permanently offline (the author moved their hosting, say), you can remove the subscription via **Edit marketplace file…**.
 
 Why a partial failure does not abort the refresh: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
 
@@ -201,7 +209,7 @@ Why a partial failure does not abort the refresh: [haybale-marketplace-arch §8]
 
 A **stale** entry is a package that was in your project cache from a previous refresh but didn't re-resolve in the current one. Maybe the author dropped it, maybe the feed went offline, maybe the package was renamed. The cache entry persists with `stale = true` and a `last_seen` timestamp, so you can see what was there and decide what to do.
 
-In the Library Browser, stale entries render with a **red dot + (stale) suffix** in the row's sublabel, plus a tooltip showing when the entry was last seen fresh. Two cases:
+In the Marketplace editor, stale entries render with a **red dot + (stale) suffix** in the row's sublabel, plus a tooltip showing when the entry was last seen fresh. Two cases:
 
 | State                   | Action available                                                                              |
 | ----------------------- | --------------------------------------------------------------------------------------------- |
@@ -215,8 +223,8 @@ The asymmetry exists because removing the cache entry while the library is still
 **You added a subscription but nothing shows in AVAILABLE.**
 Check three things:
 
-1. Did the auto-refresh actually run? A green toast should have appeared. If not, click Refresh manually.
-2. Open Edit File and confirm the URL was actually written. It should appear under `[[markets]]` or `[[stalls]]`.
+1. Did you refresh? Adding a source only subscribes; its libraries arrive with the next refresh (**Refresh now** on the dialog's last step, or **Refresh libraries**).
+2. Open **Edit marketplace file…** and confirm the URL was actually written. It should appear under `[[markets]]` or `[[stalls]]`.
 3. Check for a yellow "sources unavailable" banner. If your URL is in the failed list, the feed isn't reachable.
 
 **A library you expected to see isn't in the catalog.**
@@ -239,7 +247,7 @@ Stale is a soft signal — the library is still installed and works. The flag is
 **You uninstalled a stale library and want to re-evaluate.**
 Click Refresh. Stale-uninstalled entries that aren't re-resolved by the refresh stay in the cache (so you can decide to remove them); they're not auto-pruned. Use the trash icon to remove the entry once you're done with it.
 
-### 3.4 Edit File: when you need the TOML
+### 3.4 Edit marketplace file: when you need the TOML
 
 Sometimes the UI doesn't cover what you need to do. Examples:
 
@@ -248,9 +256,9 @@ Sometimes the UI doesn't cover what you need to do. Examples:
 - Adding or removing a name from a `blocked` array to undo an install-safety-modal Block choice.
 - Inspecting what subscriptions you actually have.
 
-The **Edit File** button in the Library Browser toolbar opens `~/.haywire/marketplace.toml` in the embedded code editor. Save your changes there, then click Refresh to apply them.
+The **Edit marketplace file…** button in the Marketplace header opens `~/.haywire/db/haybale_marketplace/marketplace.toml` in the embedded code editor. Save your changes there, then click **Refresh libraries** to apply them.
 
-If the file becomes malformed (a typo in TOML syntax), the Library Browser shows a **red banner** at the top of the list: `"Global marketplace is malformed..."` with a hint to click Edit File again to repair. The catalog stops rendering until the file is parseable. The Library Browser refuses to mask this kind of error — a half-resolved catalog is worse than no catalog.
+If the file becomes malformed (a typo in TOML syntax), the Marketplace editor shows a **red banner** at the top of the list: `"Global marketplace is malformed..."` with a hint to open the file again to repair it. The catalog stops rendering until the file is parseable. The editor refuses to mask this kind of error — a half-resolved catalog is worse than no catalog.
 
 ## 4. Under the hood
 
@@ -261,17 +269,16 @@ doing on your behalf — useful when a result surprises you.
 
 A **subscription** is the consumer's opt-in to follow what another author publishes. There's no central registry — there's a network of independent feeds, each one a TOML file hosted by its author, and each consumer chooses which to follow. Subscribing is explicit at every step: you add a source, you refresh, you install. Nothing pushes; nothing auto-installs.
 
-The Library Browser in haywire-studio is the surface that drives this. It lists what you currently have installed and what's available to install, with filter toggles to scope the view. The three buttons in its toolbar — Refresh, Add Source, Edit File — are the entire consumer-facing surface.
+The Marketplace editor is the surface that drives this. It lists what you currently have installed and what's available to install, with filter toggles to scope the view. The three buttons in its header — **Refresh libraries**, **Add source…**, **Edit marketplace file…** — are the entire consumer-facing surface.
 
 ### 4.2 What happens when you click Add
 
-1. The URL (or pasted body) is classified by host provider and parsed.
-2. A new `[[markets]]` or `[[stalls]]` entry is written to your global marketplace.
-3. An auto-refresh fires.
-4. If the new source's haybales collide with anything you already have, a conflict-resolution prompt opens (see [§2](#2-when-two-authors-use-the-same-name)).
-5. After refresh: a green toast reports the result (e.g. `"Refreshed 3 package(s) · 1 update(s) available"`).
+1. **Probe**: the URL (or pasted body) is classified by host provider, fetched and parsed, and the dialog shows what it offers.
+2. **Conflicts**: if the new source's haybales collide with anything you already have, you pick which source to keep (see [§2](#2-when-two-authors-use-the-same-name)).
+3. **Subscribe**: a new `[[markets]]` or `[[stalls]]` entry is written to your global marketplace.
+4. **Refresh now** runs a refresh, and the dialog reports how many libraries are available; **Done** skips it until your next **Refresh libraries**.
 
-The auto-refresh is a convenience — you don't have to remember to click Refresh after adding a source. If you ever subscribe by hand-editing the file (via Edit File), you'll need to click Refresh yourself.
+Subscribing by hand-editing the file (via **Edit marketplace file…**) works too; click **Refresh libraries** afterwards.
 
 ### 4.3 How an input is classified
 
@@ -297,7 +304,7 @@ of what they serve decides, not where they point.
 
 ### 4.4 What refresh does
 
-The **Refresh** button is the only operation that talks to the network. It does not run on a timer. You decide when to refresh.
+The **Refresh libraries** button is the only operation that talks to the network. It does not run on a timer. You decide when to refresh.
 
 What refresh does, in concept:
 
@@ -311,7 +318,7 @@ What refresh does, in concept:
 8. Counts installed libraries whose cache `version` exceeds the installed version (updates available, see [§1.4](#14-keeping-up-to-date)).
 9. Writes the result to your project marketplace's `[[caches]]` section.
 
-After a successful refresh, a green toast summarizes: `"Refreshed N package(s) · M source(s) unavailable · K newly stale · L update(s) available"`. The middle phrases appear only when relevant.
+The refresh dialog shows each step: the sources it will contact, the fetch result per URL, the changes it would make (with every name several sources offer), and after **Apply** how many libraries are available.
 
 ### 4.5 What install does
 
@@ -325,12 +332,13 @@ Browsing the catalog and installing are deliberately separate steps. Behind the 
 Installing a **local** library (one of your project's heaps) runs
 `uv pip install -e <path>` instead, so it stays editable and hot-reloads.
 
-The safety modal's three buttons write different things. **Block source** adds
-the library's name to the `blocked` array on the subscription that resolved it —
+**Don't offer this again**, on the install dialog's first step, adds the
+library's name to the `blocked` array on the subscription that resolved it —
 the one whose URL matches the cache entry's `via` — so it disappears from
 AVAILABLE immediately. The only way back is editing `marketplace.toml` by hand
-([§3.4](#34-edit-file-when-you-need-the-toml)). **Cancel** writes nothing. The
-modal fires on every install, with no first-time-only suppression.
+([§3.4](#34-edit-marketplace-file-when-you-need-the-toml)). Closing the dialog
+writes nothing. The dialog opens on every install, with no first-time-only
+suppression.
 
 If the library declares haybale dependencies that you don't have installed, the Overview Editor's gating lets you know — but it doesn't auto-install them. You install each library individually. This is by design: the dependency information is informational, not a directive (see [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#what-the-library-manager-is-not)).
 
