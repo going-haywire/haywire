@@ -16,8 +16,14 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: A markdown inline link, ``[text](target)``: the target without angle brackets or a title.
-LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
+#: A piece of link text: a code span, whose brackets need not balance (``setting[T](x)``),
+#: or one other character.
+_TEXT_PIECE = r"`[^`]*`|[^\[\]`]"
+
+#: A markdown inline link, ``[text](target)``: the text may hold code spans and plain brackets
+#: one level deep (``[`OPTIONAL[INT]`](…)``, ``[see [1]](…)``); the target is captured without
+#: angle brackets or a title.
+LINK_RE = re.compile(rf"\[((?:{_TEXT_PIECE}|\[(?:{_TEXT_PIECE})*\])*)\]\(([^)\s]+)\)")
 
 #: Targets that already lead somewhere outside the page's folder, or inside the page.
 _AS_WRITTEN = ("http://", "https://", "farmhand://", "mailto:", "#")

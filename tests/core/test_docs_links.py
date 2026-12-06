@@ -22,6 +22,20 @@ def test_a_page_link_becomes_the_channel_s_uri_with_its_anchor(tmp_path):
     )
 
 
+def test_a_link_whose_text_holds_brackets_is_rewritten(tmp_path):
+    text = (
+        "[`setting[INT]`](../../reference/api/setting.md), "
+        "[`OPTIONAL[OPTIONAL[T]]`](../../reference/api/types.md#optional), "
+        "[`setting[T](default, ...)`](../../reference/api/setting.md) and [see [1]](../../guides/ports.md)"
+    )
+    assert rewrite_links(text, PAGE, tmp_path, _docs) == (
+        "[`setting[INT]`](farmhand://docs/reference/api/setting.md), "
+        "[`OPTIONAL[OPTIONAL[T]]`](farmhand://docs/reference/api/types.md#optional), "
+        "[`setting[T](default, ...)`](farmhand://docs/reference/api/setting.md) and "
+        "[see [1]](farmhand://docs/guides/ports.md)"
+    )
+
+
 def test_urls_uris_and_anchors_stay_as_written(tmp_path):
     text = "[a](https://example.org/x.md) [b](farmhand://dev/w.md) [c](#top) [d](mailto:x@example.org)"
     assert rewrite_links(text, PAGE, tmp_path, _docs) == text

@@ -249,13 +249,14 @@ def test_a_developer_page_links_developer_pages_on_dev_and_other_pages_on_docs(t
     (root / "collaboration" / "brief.md").write_text(
         "---\nserve: developer\n---\n# Brief\n"
         "[workflow](workflow.md#live-check) [notes](notes.md) [ports](../guides/ports.md) "
-        "[site](https://example.org/a.md)\n",
+        "[`setting[INT]`](../reference/api/setting.md) [site](https://example.org/a.md)\n",
         encoding="utf-8",
     )
     text = read_developer_doc(root, "collaboration/brief.md")
     assert "[workflow](farmhand://dev/collaboration/workflow.md#live-check)" in text
     assert "[notes](farmhand://docs/collaboration/notes.md)" in text
     assert "[ports](farmhand://docs/guides/ports.md)" in text
+    assert "[`setting[INT]`](farmhand://docs/reference/api/setting.md)" in text
     assert "[site](https://example.org/a.md)" in text
 
 
