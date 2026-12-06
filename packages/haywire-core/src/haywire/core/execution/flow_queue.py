@@ -37,10 +37,15 @@ def format_us(value_us: float) -> str:
 
 
 class QueueMode(Enum):
-    """How to handle triggers when the flow's queue is full"""
+    """How to handle triggers when the flow's queue is full.
 
-    BLOCK = "block"  # Wait for room in the queue
-    DROP = "drop"  # Replace the oldest pending trigger with the new one
+    ``BLOCK`` waits up to 5 s for room, then drops the new trigger; on the
+    runner thread of the flow's execution group it drops it at once. ``DROP`` replaces the oldest
+    pending trigger with the new one.
+    """
+
+    BLOCK = "block"
+    DROP = "drop"
 
 
 class FlowQueue:

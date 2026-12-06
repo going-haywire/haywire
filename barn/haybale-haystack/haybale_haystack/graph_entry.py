@@ -122,10 +122,11 @@ class GraphEntry(GraphContainer):
         return self.interpreter is not None and self.interpreter.is_executing
 
     def compile(self) -> CompileResult:
-        """Build the Interpreter and assemble the graph WITHOUT starting it.
+        """Build the Interpreter and assemble the graph, without starting it.
 
-        Assembly runs no node code (``Interpreter.load_graph``), so a compile
-        on its own leaves nothing running. An interpreter from an earlier
+        Assembly runs no node code but ``on_assembly()``
+        (``Interpreter.load_graph``), so a compile on its own leaves nothing
+        running. An interpreter from an earlier
         compile that was never started is shut down and replaced.
 
         Returns a failed result for an entry whose :attr:`kind` is not
@@ -133,6 +134,13 @@ class GraphEntry(GraphContainer):
         assembly would find nothing to run and the verdict would not say why.
         Also refuses while a previous run of this graph is still stuck in a
         node (its runner was abandoned by a stop).
+
+        Returns:
+            ``ok`` when the graph assembled (or is already running), otherwise
+            the reason assembly or this entry gave, with no interpreter kept.
+
+        Raises:
+            HaywireException: If a node's ``on_assembly()`` reports it not ready.
         """
         if not self.kind.is_executable():
             return CompileResult(
@@ -178,7 +186,11 @@ class GraphEntry(GraphContainer):
         return CompileResult(ok=True, error=None)
 
     def start(self) -> None:
-        """Start execution on an already-compiled interpreter (dispatch BEGIN_PLAY)."""
+        """Start the compiled run: each execution group retains its nodes, then BEGIN_PLAY is dispatched.
+
+        A node's first retain calls its ``on_startup()``. Does nothing when
+        the entry is not compiled.
+        """
         if self.interpreter is None:
             return
         self.interpreter.start_execution()

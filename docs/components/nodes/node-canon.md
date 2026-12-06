@@ -8,7 +8,7 @@ see-also:
   - ../datatypes/datatype-canon.md
   - ../settings/setting-canon.md
   - ../../guides/node-roles.md
-  - ../../architecture/execution/virtual-machine/virtual-machine-arch.md
+  - ../../architecture/execution/execution-arch.md
   - ../../reference/glossary.md
   - ../../reference/component-naming.md
 ---
@@ -647,7 +647,7 @@ accepts, and the edges the user connects to it. Then
 
 Worked examples of every node role: [guides/node-roles](../../guides/node-roles.md).
 How the VM runs your worker:
-[architecture/execution/virtual-machine](../../architecture/execution/virtual-machine/virtual-machine-arch.md).
+[architecture/execution](../../architecture/execution/execution-arch.md).
 
 ---
 

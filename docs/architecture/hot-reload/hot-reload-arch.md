@@ -93,7 +93,7 @@ Each registry attaches its own consumers:
 | `WidgetRegistry` | New widget instances pick up the new class; existing widgets don't swap mid-render (NiceGUI element teardown is risky) |
 | `ThemeRegistry` | Active workbench theme is re-applied via `apply_workbench_theme()` (CSS variables re-injected) |
 | `SettingsRegistry` | Schema descriptors re-bind; `cls._registry` is re-wired on the new class |
-| `StateRegistry` | Container disable/re-enable cycle — `on_disable` on old instance, swap class, `on_enable` on new instance ([session-and-state §3.4](../session-and-state/session-and-state-arch.md#34-hot-reload-semantics)) |
+| `StateRegistry` | Container disable/re-enable cycle — `on_disable` on old instance, swap class, `on_enable` on new instance ([session and state](../session-and-state/session-and-state-arch.md#invariants)) |
 | `PanelRegistry` / `EditorRegistry` | New classes picked up at next render boundary; existing instances continue until natural slot/binding change |
 
 **Wire-type modules.** A wire type is a class that is never instantiated and is not a registered component, so its module reloads as an unmanaged module, and the type modules that import it reload after it. The cascade follows module imports, so a library imports a wire type by its module path (`from mylib.wires import MyWire`); `from mylib import MyWire` does not reach it. See [ADR 0042](../../adr/0042-wire-types-replace-flowtype.md).
@@ -133,13 +133,13 @@ When a node hot-reloads, its attached edges need to re-resolve port references a
 5. `_test()` runs the chain against a sample value; on failure, edge transitions to non-functional and gets unlinked.
 6. On success, `link()` registers at the new ports — including any displaced/re-enableable edges in the ports' `LinkSet.all`.
 
-See [edges §3.7](../execution/edges/edges-arch.md#37-hot-reload-coordination-node-rebuild) for full mechanics.
+See [edges](../execution/edges/edges-arch.md#invariants).
 
 ### 3.4 Flow reassembly
 
-Once edges have rebuilt and the dirty queue settles, `FlowAssemblyManager` reassembles the affected Flows. Only Flows whose reachable set includes a reloaded node/edge reassemble; unrelated Flows are untouched.
+A reload of a node in a running graph parks the graph's execution groups at their frame barrier and stops the run; under the graph's `autorestart` it starts again, assembled from scratch. There is no partial reassembly.
 
-See [assembly §3.4](../execution/assembly/assembly-arch.md#34-hot-reload-coordination).
+See [execution](../execution/execution-arch.md#invariants).
 
 ### 3.5 LibraryState reload — disable + enable
 

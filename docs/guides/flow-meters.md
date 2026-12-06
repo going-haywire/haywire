@@ -3,7 +3,7 @@ status: draft
 doc_template: guide
 scope: Flow meters — what the bars on a running graph's haystack row show, how they are measured and graded, and how to turn them off
 see-also:
-  - ../architecture/execution/flow/flow-arch.md
+  - ../architecture/execution/execution-arch.md
   - ../adr/0064-flows-that-share-a-node-share-a-runner.md
   - ../adr/0010-event-source-queue-mode.md
   - ../reference/glossary.md
