@@ -4,7 +4,7 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
 
 | | |
 |---|---|
-| Status | draft: seven of eight choices decided 2026-12-06 (1 c · 2 a · 3 a · 5 a · 6 a · 7 a, the session id may show · 8 b); 4 open, asked again (*Decisions*); no pipeline, no image in `docs/`, no CI change |
+| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b (*Decisions*); no pipeline, no image in `docs/`, no CI change yet |
 
 ## Summary
 
@@ -23,17 +23,17 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
   opens in no browser session, not even one already open. The harness renders fragments, not
   the studio a reader sees.
 - **Images (decided): generated before every build and gitignored**, like the API
-  reference. Recommended for the open decision 4: the docs job on every PR regenerates each
-  scene twice and fails when the two differ (outside the session id), a step fails or the
-  studio logs an error. The images are uploaded as an artifact for
-  review. Only CI's Linux runner makes the images that ship.
+  reference. The docs job on every PR takes each picture once and fails when a step fails or
+  the studio logs an error; the images go up as an artifact for review. A broken picture is
+  found by looking at it, and if that happens often the approach changes then. Only CI's
+  Linux runner makes the images that ship.
 - **Pages name a scene by the file it produces** (`![…](../images/scenes/first-graph.png)`):
   plain Markdown, which Zensical builds as MkDocs does, with no plugin or hook. A page that
   names a scene no script makes fails the strict build; a scene no page uses fails the
   generator's `--check`.
 - **The studio needs small additions in core** so a scene can be scripted without coordinates:
   readiness stamps like the harness's and `data-testid`s on what scenes click. The session id
-  may show in a picture (decided); how the twice-capture check copes with it is decision 4.
+  may show in a picture.
 - **No new dependency.** Playwright is a dev dependency, `mcp` a dependency of
   `haywire-studio`; the docs CI job would install Chromium the way the browser job does.
 
@@ -126,9 +126,10 @@ What the spike showed besides the numbers:
 Not measured:
 
 - **Linux, and CI's time.** The Docker daemon was not running, so no capture was made on
-  Linux. Expect bytes to differ between macOS and Linux: font rasterisation differs, and
+  Linux. Expect pictures to differ between macOS and Linux: font rasterisation differs, and
   `--hw-font-mono` is never defined, so monospace text (the editor's file name) falls back to
-  each system's own `monospace` font. Slice 1 measures both on CI.
+  each system's own `monospace` font. Hence only CI makes the images that ship (decision 5).
+  Slice 2 measures CI's time.
 - **Recordings** (Playwright's WebM video): not tried.
 
 Reproduce (outputs go to a folder of your choice, never into `docs/`):
@@ -189,24 +190,21 @@ That keeps scene and page in step from both sides:
   [tests/README.md](../../tests/README.md#text-in-tests)): wording changes must not break a
   picture. Names the scene supplies itself (a graph called `hello`) are fine.
 
-The alternatives: a front-matter list of scenes per page (`scenes: [first-graph]`), which
-duplicates the link the page needs anyway; or the steps written into the page in a fenced
-block that the generator parses, which puts code in prose, against ADR 0098's *code is the one
-truth for what and how*.
+Not chosen: a front-matter list of scenes (duplicates the link) or steps in a fenced block in the page (code in prose, against ADR 0098).
 
 ## Determinism
 
-What makes two captures identical, each control from the spike:
+What keeps a picture from being taken mid-change, each control from the spike. Each scene is
+captured once (decision 4), so these controls are the whole guard:
 
 | Source of difference | Control |
 |---|---|
 | Shared global state: theme, settings, authentication | a scratch project and a scratch `HOME` per run; the theme pinned in the scratch settings |
 | Browser and rendering | Playwright's Chromium, fixed by the locked `playwright` version; headless; viewport 1280×800; device scale (decision 6); `reduced_motion`, locale and timezone fixed |
 | Fonts | NiceGUI serves Roboto and the icon fonts locally (no request left the machine). Monospace falls back to the system's font: only one OS makes the images that ship (decision 5) |
-| Data | scenes build their own data; no clock on screen. The status bar's session id is new on every page load and may show (decision 7); only whole-window captures include it |
+| Data | scenes build their own data; no clock on screen; the status bar's session id may show (decision 7) |
 | Timing | wait for marks the studio sets (decision 7), never sleep; `animations="disabled"`, `caret="hide"`; transient overlays switched off by setting (the minimap) |
 | Pointer | parked where it hovers nothing before the capture |
-| Check | every scene captured twice per run; a difference fails the run (≈ 1 s per scene, measured); how it skips the session id is decision 4 |
 
 ## Where images live, and what CI does (decisions 3, 4, 5)
 
@@ -215,22 +213,18 @@ exactly where `generate_reference.py` runs today (the `docs` job in `ci.yml`, `d
 before the deploy, and the publish workflows before the bake). Nothing enters git history, and
 a picture is never older than the code.
 
-**Committed** instead: the PR diff shows changed pictures, and a docs build needs no browser.
-But only bytes made on CI's OS can be compared, so a contributor on macOS could not regenerate
-them locally (finding: monospace and rasterisation differ by OS), and each UI change re-commits
-every picture it touches, at 100 to 150 KiB each. A bot that commits them back from CI removes
-the local problem but pushes to contributors' branches.
+Not chosen: committed images (only CI's OS can regenerate them, every UI change re-commits them) or a CI bot that commits them (pushes to contributors' branches).
 
-**On a PR** (with images generated): the `docs` job starts a scratch studio, generates every
-scene twice, fails on a difference, a failed step or a studio error, then builds the site.
-The images go up as a workflow artifact, so a reviewer can look at them without building.
-Cost from the spike: about 7 s for the studio, 2 × 1 to 1.5 s per scene (twenty scenes ≈ 1
-minute), plus installing Chromium as the `browser` job does; CI's own times come from slice 1.
+**On a PR**: the `docs` job starts a scratch studio, takes every scene once, fails on a failed
+step or a studio error, then builds the site. The images go up as a workflow artifact, so a
+reviewer can look at them without building. There is no identity check (decision 4): a wrong
+picture is found by looking at it, and if that happens often the approach is revisited. Cost
+from the spike: about 7 s for the studio, 1 to 1.5 s per scene (twenty scenes ≈ 30 s), plus
+installing Chromium as the `browser` job does; CI's own times come from slice 2.
 
 **Size.** At device scale 2, a full window is 2560×1600 and 101 to 152 KiB as PNG, an 800×600
-element 100 KiB. Twenty pictures add about 3 MB to the site. PNG stays: in every run identical
-pixels gave identical bytes, so comparing hashes is enough, and a smaller format would need an
-encoder whose output is as stable.
+element 100 KiB. Twenty pictures add about 3 MB to the site. PNG: lossless, so text and lines
+stay sharp; a smaller format can come later if size matters.
 
 **Farmhand.** `bake_docs.py` bakes only `*.md`
 ([bake_docs.py:139](../../scripts/bake_docs.py#L139)), so agents get no images; it would rewrite
@@ -241,9 +235,9 @@ what the picture shows.
 
 - **Numbered callouts** (for a studio tour: 1 the Haystack, 2 the canvas, 3 Properties) can be
   drawn by the scene itself as an overlay in the page before the capture: still generated,
-  still byte-stable, the explanation in the page's text. Worth it for the tour; a later slice.
-- **Recordings**: Playwright records WebM, but a video's bytes depend on frame timing, so the
-  twice-capture check cannot hold, and a few seconds weigh more than all the stills together.
+  the explanation in the page's text. Worth it for the tour; a later slice.
+- **Recordings**: Playwright records WebM, but a video's frames depend on timing, and a few
+  seconds weigh more than all the stills together.
   Not measured. Worth considering only for a gesture a still cannot show (dragging a wire), and
   only once stills are in place.
 
@@ -264,76 +258,53 @@ In core, each small and each testable in the browser tier:
   harness. Tests of the real shell can then wait the same way.
 - **Test ids** on what scenes click: the rail icons, haystack entries, editor tabs, panel
   headers.
-- **The session id may show** (decided 2026-12-06). It is a new `uuid4` on every page load
+- **The session id stays** in the status bar (decided 2026-12-06). It is a new `uuid4` on
+  every page load
   ([app.py:372](../../packages/haywire-studio/src/haywire_studio/app.py#L372),
-  [peer.py:35](../../packages/haywire-core/src/haywire/core/signals/peer.py#L35)), so two
-  captures from fresh pages always differ in the status bar (run D). If decision 4 compares
-  fresh pages, the status bar's session hint carries `data-hw-volatile` and the comparison
-  skips that box; the picture keeps the id.
+  [peer.py:35](../../packages/haywire-core/src/haywire/core/signals/peer.py#L35)), so it
+  differs from build to build; with one capture per scene (decision 4) nothing compares it.
 
-The alternative is to keep every workaround in the scene runner (coordinates, structural
-selectors, injected CSS). The spike did that; it breaks on the first layout change, silently
-when a coordinate lands on another icon.
+Not chosen: workarounds in the scene runner (coordinates, structural selectors), as in the spike; they break silently on the first layout change.
 
-## Slices (after the decisions)
+## Slices
 
 1. **Studio support** (decision 7) with browser-tier tests.
 2. **The generator and three scenes** for P6's first pages: `scripts/generate_scenes.py`,
    `scripts/scenes.py`, `--check`, the gitignore entry, the docs job (Chromium, scratch studio,
-   twice-capture, artifact). Measures Linux determinism and CI time, and records them here.
+   one capture per scene, artifact). Measures CI's time and records it here.
 3. **Deploy and bake:** `docs.yml` and the publish workflows run the generator; the bake
    rewrites image links to the site.
-4. **Callouts** (if decision 8 b).
+4. **Callouts** (decision 8 b).
 
 P6's pages link the scenes as slice 2 lands them. The last slice marks P10 done in the parent
 plan's *Work packages* table.
 
 ## Decisions
 
-Decided by the owner 2026-12-06: **1 c · 2 a · 3 a · 5 a · 6 a · 7 a** ("session id in a
-screenshot is ok") **· 8 b**. Decision 4 was asked back ("what is the concern here?") and is
-open; its options below are revised for 7 a.
+Decided by the owner on 2026-12-06. Each entry: the choice, the owner's words where given, and
+the options not chosen.
 
-1. **Driver.** a) the browser harness, a route per scene; b) the real studio and Playwright,
-   scenes from committed graph files; c) the real studio, Farmhand for the model and Playwright
-   for the view and the capture. **Recommend c:** it shows the studio a reader sees, and a
-   rename fails the run instead of drawing a wrong picture (*Driver*).
-2. **How a page names its scene.** a) scenes are functions in `scripts/scenes.py`, a page links
-   the file a scene produces, `--check` catches unused and unknown scenes; b) a page also lists
-   its scenes in front matter; c) a page carries the steps in a fenced block the generator
-   parses. **Recommend a:** plain Markdown, one place for the steps, and both directions are
-   checked (*Scenes and pages*).
-3. **Where images live.** a) generated before every build, gitignored, like the API reference;
-   b) committed, regenerated by hand, CI compares; c) committed by a CI bot. **Recommend a:**
-   never stale, nothing in history, and no contributor has to match CI's OS (*Where images
-   live*).
-4. **What CI does on a PR** (open). The concern: a capture taken before the page has settled
-   (a fade half done, the canvas not yet fitted, a tooltip) is a wrong picture that raises no
-   error, and with 3 a no one diffs the images, so it ships unseen. Without the waits, six
-   captures of one scene gave four different pictures (B); a cold first render placed the
-   graph differently from the next ones (C). Such races show up on a slow runner more than
-   locally. With 7 a the session id differs on every page load, so a plain comparison of two
-   fresh pages fails every whole-window scene (D); element captures do not include the status
-   bar. In every option the job fails on a failed step or a studio error and uploads the
-   images as an artifact. a) every scene twice, each from a fresh page; the comparison skips
-   the box of the session hint, which core marks `data-hw-volatile`; b) twice in one page,
-   with no reload between: same id, no mark, catches a page still changing (B) but not a
-   first render that differs from the next (C); c) once, with no identity check; d) PRs build
-   without images and only the deploy generates them. **Recommend a:** it keeps the check
-   that caught both B and C, at about 1 s per scene, for one attribute in core.
-5. **Which machine makes the images that ship.** a) CI's Linux runner only; local runs are
-   previews whose bytes may differ; b) a pinned container (Playwright's image) locally and in
-   CI, so local bytes match; c) any machine. **Recommend a:** with 3 a nothing compares local
-   bytes, so b would add Docker for contributors for no gain.
-6. **Pixel density and framing.** a) device scale 2, element captures where a page shows one
-   part, the whole window only for the tour; b) device scale 1. **Recommend a:** sharp on the
-   high-density screens most readers use, at 100 to 150 KiB a picture.
-7. **Studio support.** a) the studio gains readiness marks and test ids on what scenes click;
-   the session id may show (decided) (*Studio support*); b) the scene runner works around
-   the studio as the spike did. **Recommend a:** the spike's coordinate click breaks on the
-   first layout change, and the real shell's tests gain the same waits.
-8. **Beyond stills.** a) stills only; b) stills now, numbered callouts drawn by the scene in a
-   later slice; c) also short recordings. **Recommend b:** callouts stay generated and
-   byte-stable; recordings cannot pass the twice-capture check.
-
-Decided: 1 c · 2 a · 3 a · 5 a · 6 a · 7 a · 8 b. Open: 4, recommended a.
+1. **Driver: c.** The real studio, Farmhand for the model, Playwright for the view and the
+   capture (*Driver*). Not chosen: a) the browser harness, a route per scene; b) the studio
+   and Playwright with scenes from committed graph files only.
+2. **How a page names its scene: a.** Scenes are functions in `scripts/scenes.py`; a page links
+   the file a scene produces; `--check` catches unused and unknown scenes (*Scenes and pages*).
+   Not chosen: b) scenes also listed in front matter; c) steps in a fenced block the generator
+   parses.
+3. **Where images live: a.** Generated before every build and gitignored, like the API
+   reference (*Where images live*). Not chosen: b) committed and regenerated by hand; c)
+   committed by a CI bot.
+4. **What CI does on a PR: c.** One capture per scene, no identity check; the job fails on a
+   failed step or a studio error and uploads the images as an artifact. Owner: "why not just
+   take one picture and be done with it? if the screenshots turn out to be broken, we look for
+   a different approach." Not chosen: a) two captures from fresh pages, compared outside the
+   session id; b) two captures in one page; d) PRs without images, only the deploy makes them.
+5. **Which machine makes the images that ship: a.** CI's Linux runner only; local runs are
+   previews. Not chosen: b) a pinned container locally and in CI; c) any machine.
+6. **Pixel density and framing: a.** Device scale 2; element captures where a page shows one
+   part, the whole window only for the tour. Not chosen: b) device scale 1.
+7. **Studio support: a.** Readiness marks and test ids on what scenes click (*Studio support*).
+   Owner: "session id in a screenshot is ok". Not chosen: b) the scene runner works around the
+   studio as the spike did.
+8. **Beyond stills: b.** Stills now, numbered callouts drawn by the scene in a later slice
+   (*Beyond stills*). Not chosen: a) stills only; c) also short recordings.
