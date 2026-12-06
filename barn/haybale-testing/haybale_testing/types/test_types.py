@@ -1,4 +1,4 @@
-"""Temperature type - derived from FLOAT for testing type hierarchy support."""
+"""The testing library's datatypes: primitives, a derived type, a structured type, callbacks."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from haywire.api import INT, STRING, BaseType, CallbackWire, DataWire, Primitive
 # ============================================================================
 
 
+# --8<-- [start:test_int_type]
 @type(
     hidden=True,
     wire_type=DataWire,
@@ -24,7 +25,7 @@ class TEST_INT(PrimitiveType[int]):
     """Integer data type"""
 
     def to_dict(self) -> dict:
-        return {"value": int(self._value)}
+        return {"value": int(self.value)}
 
     @classmethod
     def from_dict(cls, data: dict) -> int:
@@ -41,6 +42,7 @@ class TEST_INTField(PrimitiveField):
 
 # Set field_class attributes after classes are defined
 TEST_INT.field_class = TEST_INTField
+# --8<-- [end:test_int_type]
 
 # ============================================================================
 
@@ -57,7 +59,7 @@ class TEST_FLOAT(PrimitiveType[float]):
     """Float data type"""
 
     def to_dict(self) -> dict:
-        return {"value": float(self._value)}
+        return {"value": float(self.value)}
 
     @classmethod
     def from_dict(cls, data: dict) -> float:
@@ -92,7 +94,7 @@ class TEST_STRING(PrimitiveType[str]):
     """String data type"""
 
     def to_dict(self) -> dict:
-        return {"value": str(self._value)}
+        return {"value": str(self.value)}
 
     @classmethod
     def from_dict(cls, data: dict) -> str:
@@ -116,13 +118,14 @@ class TEST_BOOL(PrimitiveType[bool]):
     """Boolean data type"""
 
     def to_dict(self) -> dict:
-        return {"value": bool(self._value)}
+        return {"value": bool(self.value)}
 
     @classmethod
     def from_dict(cls, data: dict) -> bool:
         return bool(data.get("value", False))
 
 
+# --8<-- [start:test_temperature_type]
 @type(
     hidden=True,
     label="Temperature",
@@ -137,8 +140,36 @@ class TEST_TEMPERATURE(TEST_FLOAT):
     pass
 
 
+# --8<-- [end:test_temperature_type]
+
+
 # Reuse TEST_FLOATField to guarantee float storage
 TEST_TEMPERATURE.field_class = TEST_FLOATField
+
+
+# ============================================================================
+# Structured Types
+# ============================================================================
+
+
+# --8<-- [start:test_point_type]
+@type(
+    hidden=True,
+    wire_type=DataWire,
+    label="Point",
+    description="A position in 2D",
+    color="#00bcd4",
+    default={"x": 0.0, "y": 0.0},
+)
+@dataclass
+class TEST_POINT(BaseType):
+    """A position in 2D; the instance is the value a worker reads."""
+
+    x: float = 0.0
+    y: float = 0.0
+
+
+# --8<-- [end:test_point_type]
 
 
 # ============================================================================

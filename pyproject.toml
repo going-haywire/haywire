@@ -132,6 +132,8 @@ module = [
     "samplerate",
     "sounddevice",
     "jack",
+    "cffi",
+    "haywire_audiocore",
 ]
 ignore_missing_imports = true
 

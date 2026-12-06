@@ -105,8 +105,8 @@ class JackSystem:
     def output_backend(self) -> JackOutputBackend:
         return JackOutputBackend()
 
-    def input_backend(self) -> JackInputBackend:
-        return JackInputBackend()
+    def input_backend(self, *, python_callbacks: bool = False) -> JackInputBackend:
+        return JackInputBackend()  # Python callbacks only, until JACK's are in C (#323 slice 4)
 
 
 class JackWatch:
@@ -332,6 +332,9 @@ class _JackInput(_JackStream):
         self._latency = client.blocksize / client.samplerate
         client.set_process_callback(self._process)
         client.set_xrun_callback(self._on_xrun)
+
+    #: The callback is Python's (``InputStream.delivered``).
+    delivered: int | None = None
 
     @property
     def latency(self) -> float:

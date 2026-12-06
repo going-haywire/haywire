@@ -37,6 +37,19 @@ class AudioSettings(LibrarySettings):
         category="Devices",
     )
 
+    python_callbacks = setting[BOOL](
+        False,
+        label="Python callbacks",
+        description=(
+            "Record through Python callbacks instead of the C callbacks of haywire-audiocore. The "
+            "C callbacks keep recording while Haywire is busy, for up to 2 s; Python's lose that "
+            "input. On for a comparison, or when the C callbacks misbehave; Device In's Counters say "
+            "which ones a recording uses (callback=C or callback=Python). Applies when a device "
+            "opens. The C callbacks run on macOS, Windows and Linux without JACK."
+        ),
+        category="Devices",
+    )
+
     meters = setting[BOOL](
         True,
         label="Meters",

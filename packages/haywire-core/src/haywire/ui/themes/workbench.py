@@ -1,11 +1,5 @@
 # haywire/ui/themes/workbench.py
-"""BaseTheme — CSS variable definitions for the app shell, the canvas, and node cards.
-
-Fields are plain Color string class attributes (NOT field() descriptors).
-BaseTheme.__init_subclass__ auto-wraps them into minimal objects so that
-_fields is populated uniformly and to_css_vars() works without extra
-boilerplate.
-"""
+"""``BaseTheme``: the values of the studio's CSS tokens, for the shell, the canvas and node cards."""
 
 from __future__ import annotations
 
@@ -26,32 +20,30 @@ class _FieldProxy:
 
 
 class BaseTheme:
-    """Base class for every theme — workbench and node alike.
+    """Base class of a theme: a set of values for the studio's ``--hw-*`` CSS tokens.
 
-    One class, one token vocabulary (``_CSS_TOKEN_MAP``, in full). What
-    distinguishes a "workbench theme" from a "node theme" is
-    ``class_identity.theme_type`` (set by the ``@theme(theme_type=...)``
-    decorator, see decorator.py), which decides WHERE the theme's
-    declarations get injected (``:root`` vs ``.graph-canvas`` vs
-    ``.ui-node-slot``) — not the class you subclass.
+    Each token is a class attribute holding a string, named after the token
+    without its prefix: ``node_bg`` sets ``--hw-node-bg``, ``bg_page`` sets
+    ``--hw-bg-page``. The design guide lists the tokens. A length carries its unit
+    in the value (``"3px"``): the value is pasted into CSS as text.
 
-    Subclass and override only the tokens you want to change:
+    Only the attributes in the class's own body count: until #384 is fixed, a
+    subclass of another theme does not inherit its values. A name that is not a token
+    is ignored, without an error.
 
-        @theme(theme_type='workbench', label='Haywire Dark')
-        class HaywireDarkTheme(BaseTheme):
-            bg_page    = '#12121e'
-            bg_surface = '#1e1e2e'
-            ...
+    ``@theme(theme_type=...)`` decides where the values apply. A workbench theme
+    applies to the whole studio and sets every token: one it leaves out keeps the
+    previous theme's value after a switch, and has none at startup. A node theme
+    applies to node cards and sets only what it changes; the rest comes from the
+    workbench theme, or from the node theme chosen for the graph or the studio.
 
-        @theme(theme_type='node', label='Default Node Theme')
-        class DefaultNodeTheme(BaseTheme):
-            node_bg = '#1e1e2e'
-            ...
+    Example::
 
-    Field values are plain class-attribute strings (not ``field()``
-    descriptors); ``__init_subclass__`` below wraps them into ``_fields``
-    uniformly. A field not in ``_CSS_TOKEN_MAP`` is silently dropped by
-    ``to_css_vars()``.
+        @theme(theme_type="node", label="Ocean Nodes")
+        class OceanNodeTheme(BaseTheme):
+            node_bg = "#0d2137"
+            node_border_color = "#1f4e79"
+            node_border_width = "2px"
     """
 
     class_identity: ClassVar[ThemeClassIdentity]
@@ -203,10 +195,11 @@ class BaseTheme:
                 cls._fields[name] = proxy
 
     def to_css_vars(self) -> dict[str, str]:
-        """Build {css_variable: value} dict for all known CSS tokens.
+        """Return ``{css_variable: value}`` for every token this class's own body sets.
 
-        Walks _CSS_TOKEN_MAP and reads the corresponding _fields entry.
-        Fields not in the map are silently ignored.
+        Example::
+
+            OceanNodeTheme().to_css_vars()["--hw-node-bg"]  # "#0d2137"
         """
         result = {}
         for field_name, css_var in self._CSS_TOKEN_MAP.items():

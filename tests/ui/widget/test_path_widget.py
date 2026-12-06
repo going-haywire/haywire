@@ -113,7 +113,7 @@ async def test_choosing_a_volume_keeps_relative(user: User, tmp_path: Path, volu
 
 
 def test_the_widget_does_not_size_its_node_from_its_content() -> None:
-    # A long path must not floor the node at the path's full width (see widget-canon "Declared size").
+    # A long path must not floor the node at the path's full width (see min_width on @widget).
     assert PathWidget.class_identity.min_width is not None
     assert PathWidget.class_identity.min_height is None
 

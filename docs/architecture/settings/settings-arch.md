@@ -27,7 +27,7 @@ It does so by:
 
 What the system is **not** for:
 
-- A general-purpose key-value store. Use `self.store` (per-node, persistent, hidden) or `self.cache` (per-node, transient, hidden). See [components/settings §3](../../components/settings/setting-canon.md#3-important-concepts).
+- A general-purpose key-value store. Use `self.store` (per-node, persistent, hidden) or `self.cache` (per-node, transient, hidden). See [components/settings](../../components/settings/setting-canon.md).
 - Live mutable state shared between editors and panels. Use `@state` and `LibraryStateContainer`. See [components/states](../../components/states/state-canon.md).
 - A reactive UI primitive. Settings emit change callbacks; the rendering pipeline lives elsewhere.
 - Per-node-class metadata (icon, colour, label) — that's `@node` decorator parameters, not a setting.

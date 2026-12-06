@@ -166,7 +166,7 @@ class AudioDevicesState(AppState):
         self._revive_stop = threading.Event()
         self.lines = Lines(
             lambda: self.system().output_backend(),
-            lambda: self.system().input_backend(),
+            lambda: self.system().input_backend(python_callbacks=_python_callbacks_from_settings()),
             grace_s=lambda: self.grace_s(),
             on_changed=self._line_changed,
         )
@@ -855,6 +855,19 @@ def _grace_from_settings() -> float:
         # Best effort: a setting that cannot be read leaves the default grace period.
         logger.debug("grace_period_s unreadable; using %s", DEFAULT_GRACE_S, exc_info=True)
         return DEFAULT_GRACE_S
+
+
+def _python_callbacks_from_settings() -> bool:
+    from haybale_audio.settings.audio_settings import (
+        AudioSettings,
+    )  # reload: the settings class is looked up fresh
+
+    try:
+        return bool(AudioSettings().python_callbacks)
+    except Exception:
+        # Best effort: a setting that cannot be read leaves the C callbacks where they load.
+        logger.debug("python_callbacks unreadable; C callbacks where they load", exc_info=True)
+        return False
 
 
 def _watch_from_settings() -> float:

@@ -16,41 +16,48 @@ T = TypeVar("T")
 
 
 def widget(**kwargs: Any) -> Callable[[type[T]], type[T]]:
-    """Decorator to register a class as a UI widget.
+    """Register a ``BaseWidget`` subclass as a widget of its library.
 
-    Always invoked with parentheses — `@widget(...)`. The bare `@widget`
-    form (no parens) is not supported.
+    Always called with parentheses. A port or setting names the widget it shows
+    (``as_inlet(id, widget=MyWidget.config(...))``); nothing matches widgets to
+    datatypes (ADR 0017).
 
-    Accepts any WidgetIdentity field as a keyword argument. Common arguments include:
+    A widget's content sets the smallest size of the node that shows it, since
+    the card sizes from its content. Declaring a size box stops that, for content
+    that can be wider than a node should be: an image, a long line of text.
 
     Args:
-        registry_id (str, optional): Unique identifier for the widget within its library.
-            Defaults to class name if not provided.
-        label (str, optional): Human-readable display name for the widget.
-            Defaults to class name if not provided.
-        description (str, optional): Human-readable description of the widget.
-            Defaults to empty string.
-        deprecation_warning (str, optional): Deprecation warning message for the widget.
-            Defaults to empty string.
+        label: The name shown in the studio; the class name if omitted.
+        description: One sentence shown with the widget.
+        registry_id: The widget's id in its library's registry key; the class name
+            if omitted.
+        deprecation_warning: A message shown wherever the widget is listed, for a
+            widget on its way out.
+        hidden: Keep the widget out of the studio's pickers; it still registers
+            and works.
+        min_width: The width in px the widget claims when nothing constrains it.
+            Alone, its height still comes from its content, so content with an
+            aspect ratio keeps growing as the node widens.
+        min_height: The height in px it claims; only together with ``min_width``,
+            and then neither axis comes from the content. Alone it is ignored,
+            with a warning.
+        max_height: The height in px past which the widget's content is clipped,
+            replacing the default of 200px; for content with no bound, such as a
+            growing list. A px value, never a percentage.
 
-    Any other keyword arguments will be passed through to the WidgetIdentity constructor.
-    See the WidgetIdentity dataclass for the complete list of available fields.
+    The three sizes are defaults: ``config()`` at the call site replaces them,
+    and ``None`` there removes one.
 
-    Usage:
-        # Common customization
-        @widget(description="Custom widget for text input")
-        class MyWidget(BaseWidget): ...
+    Raises:
+        TypeError: If the class is not a ``BaseWidget`` subclass, or an argument
+            is not one of the above.
 
-        # Full customization
-        @widget(
-            description="Advanced text input widget with validation",
-            _is_error=False,
-        )
-        class TextWidget(BaseWidget): ...
+    Example::
 
-        # Error widget
-        @widget(description="Error display widget", _is_error=True)
-        class ErrorWidget(BaseWidget): ...
+        @widget(description="Status line", min_width=120)
+        class StatusWidget(BaseWidget):
+            def build(self):
+                return self.bind(ui.label(), prop="text", one_way=True)
     """
 
     def decorator(inner_cls: type[T]) -> type[T]:

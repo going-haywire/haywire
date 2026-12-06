@@ -100,26 +100,20 @@ class IWidget(ABC):
 
     @classmethod
     def config(cls, **kwargs) -> dict[str, Any]:
-        """Generate widget configuration dictionary for use in port creation.
-
-        This method simplifies widget configuration by combining the widget key
-        and configuration into a single dictionary.
+        """Return the widget choice for a port or setting: ``{"key": <registry_key>, "config": kwargs}``.
 
         Args:
-            **kwargs: Widget configuration options (e.g., properties, etc.)
+            **kwargs: The configuration handed to the widget. ``properties`` holds
+                the widget's own options; ``min_width``, ``min_height`` and
+                ``max_height`` replace the sizes ``@widget`` declares, and ``None``
+                removes one.
 
-        Returns:
-            Dictionary with 'key' and 'config' for port creation
+        Raises:
+            AttributeError: If the class has no ``@widget``.
 
-        Example:
-            MenuWidget.config(
-                properties={'options': ['A', 'B', 'C']}
-            )
-            # Returns:
-            # {
-            #     'key': 'core:widget:MenuWidget',
-            #     'config': {'properties': {'options': ['A', 'B', 'C']}}
-            # }
+        Example::
+
+            FLOAT.as_inlet("angle", widget=KnobWidget.config(properties={"min": 0, "max": 360}))
         """
         if not hasattr(cls, "class_identity"):
             raise AttributeError(

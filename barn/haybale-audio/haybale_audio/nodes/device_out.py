@@ -107,8 +107,8 @@ class DeviceOutSettings(NodeSettings):
             "What went wrong in playback since it started, as name=count pairs: stalls=0 late=0 "
             "dropped_frames=0 dropped_blocks=0. stalls: restarts after the graph delivered late; "
             "late: the times the device ran dry; dropped_frames: frames dropped because the queue was "
-            "full; dropped_blocks: blocks dropped while the device was not there. Promote it to "
-            "config to show it on the card, or to an outlet to read it in the graph."
+            "full or a burst ran it far ahead; dropped_blocks: blocks dropped while the device was not "
+            "there. Promote it to config to show it on the card, or to an outlet to read it in the graph."
         ),
         widget=LabelWidget.config(),
         promotable=Promotable.OUTLET | Promotable.CONFIG,
@@ -328,8 +328,8 @@ def counters(out: DeviceOutput) -> dict[str, Any]:
     """Return what a playing ``out`` counts, for Farmhand: its dropouts since it started, and its queue.
 
     ``stalls`` are restarts after the queue ran dry, ``late`` the times the device ran dry,
-    ``dropped_frames`` the frames dropped because the queue was full, ``dropped_blocks`` the blocks
-    dropped while the device was not there.
+    ``dropped_frames`` the frames dropped because the queue was full or a burst ran it far ahead,
+    ``dropped_blocks`` the blocks dropped while the device was not there.
     """
     return {
         "stalls": out.underruns,

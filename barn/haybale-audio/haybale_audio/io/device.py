@@ -30,6 +30,7 @@ from haybale_audio.io.lines import (
     Lines,
     OutputLine,
 )
+from haybale_audio.io.rt_streams import RING_SECONDS
 from haybale_audio.io.sound_system import sound_system
 from haybale_audio.io.streams import InputBackend, OutputBackend
 from haybale_audio.value import AudioBlock
@@ -41,6 +42,9 @@ logger = logging.getLogger(__name__)
 JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
+#: Fewest seconds an output queue may run above its prefill before the oldest audio is dropped:
+#: the drift controller takes back less, slowly; more is a burst it would play late for minutes.
+MIN_AHEAD_SECONDS = 0.05
 #: Fewest seconds between two tries, however often the devices change: a device that opens and
 #: fails again at once is not opened in a loop.
 MIN_RETRY_SECONDS = 0.25
@@ -142,7 +146,11 @@ class DeviceOutput:
     device, a stereo one on the first two of eight). Playback starts once ``prefill_blocks`` blocks
     are queued and restarts after an underrun. Blocks are resampled to the device rate, with a
     drift controller holding the queue at the prefill depth, so the producer's and the device's
-    clocks may differ slightly. Every user of the Line has its own queue; the Line plays their sum.
+    clocks may differ slightly. A burst that puts the queue more than the prefill (at least
+    ``MIN_AHEAD_SECONDS``) above it, as when the input catches up after the program held the
+    interpreter, drops the oldest audio down to the prefill, counted in ``overruns``: playback
+    skips once, rather than playing late from then on. Every user of the Line has its own queue;
+    the Line plays their sum.
 
     While the device is not there (not plugged in, or its Line closed when it went away), the
     blocks are dropped and counted in ``dropped``, ``waiting`` says why, and the next ``write`` after
@@ -205,8 +213,9 @@ class DeviceOutput:
 
     @property
     def overruns(self) -> int:
-        """Frames dropped because the queue was full."""
-        return self._buffer.overruns if self._buffer is not None else 0
+        """Frames dropped because the queue was full or ran too far ahead of the prefill."""
+        buffer = self._buffer
+        return buffer.overruns + buffer.trimmed if buffer is not None else 0
 
     @property
     def underruns(self) -> int:
@@ -312,7 +321,8 @@ class DeviceOutput:
         self.channels = max(1, min(max(block.channels, 2), line.channels))
         frames = max(1, round(block.frames * rate / block.sample_rate))
         self._late_base = line.late_writes
-        self._buffer = PullBuffer(rate, self.channels, frames, self._prefill_blocks)
+        ahead = max(frames * self._prefill_blocks, round(MIN_AHEAD_SECONDS * rate))
+        self._buffer = PullBuffer(rate, self.channels, frames, self._prefill_blocks, max_ahead=ahead)
         self._line = line
         self.waiting = None
         return True
@@ -328,8 +338,9 @@ class DeviceOutput:
 #: The input channels to record: ``None`` all of them, a count the first ones, a sequence those
 #: (counted from 0).
 ChannelChoice = int | Sequence[int] | None
-#: Seconds of audio each user's input queue holds while the flow runs behind.
-QUEUE_SECONDS = 0.5
+#: Seconds of audio each user's input queue holds while the flow runs behind: as much as the C
+#: callback's ring, which the reader hands on at once after the program held the interpreter.
+QUEUE_SECONDS = RING_SECONDS
 #: Fewest blocks an input queue holds, however long they are.
 MIN_QUEUE_BLOCKS = 8
 #: Seconds ``DeviceInput.read`` waits before it looks again whether the input was closed.
@@ -422,6 +433,11 @@ class DeviceInput:
     def block_frames(self) -> int:
         """Frames of the last block the device delivered."""
         return self._line.block_frames if self._line is not None else 0
+
+    @property
+    def c_callback(self) -> bool | None:
+        """Whether the device's callback is C's rather than Python's; ``None`` while not recording."""
+        return self._line.c_callback if self._line is not None else None
 
     @property
     def overflows(self) -> int:

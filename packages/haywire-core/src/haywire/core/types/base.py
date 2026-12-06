@@ -16,34 +16,31 @@ T = TypeVar("T")
 
 
 class PrimitiveType[T](IType, ABC):
-    """Base class for primitive type wrappers.
+    """Base class of a datatype that is one Python value: ``FLOAT`` wraps a ``float``.
 
-    Primitive types wrap Python built-in types (int, float, str, bool, bytes).
-    The actual storage in PrimitiveField is unwrapped for performance.
+    Subclass it with the Python type as its parameter and register it with
+    ``@type``; ``element_type_cls`` becomes that Python type. A port's field
+    stores the bare value, which is what a worker reads and an edge carries. An
+    instance of the type only builds a default and saves and loads one value.
 
-    The wrapper serves as:
-    - Type descriptor (metadata via **@type** decorator)
-    - Interface contract (adapters work with types)
-    - Default value creation
+    Override ``to_dict`` and ``from_dict`` to save and load the value: until #385 is
+    fixed, the inherited ``from_dict`` returns the ``@type`` default and ignores what
+    was saved. A type derived from one that overrides them inherits theirs. To coerce
+    what is written to a port (an ``int`` reaching a float port), give the type a
+    ``PrimitiveField`` subclass as its ``field_class``.
 
-    Storage strategy: PrimitiveField stores unwrapped primitive (42.0 not FLOAT(42.0))
+    A primitive cannot hold ``None``; a value that may be absent is ``OPTIONAL[T]``.
 
-    AUTOMATIC element_type_cls:
+    Example::
 
-    element_type_cls is extracted from Generic[T] parameter automatically:
+        @type(wire_type=DataWire, default={"value": 0.0})
         class FLOAT(PrimitiveType[float]):
-            pass
-        # → FLOAT.element_type_cls = float
+            def to_dict(self) -> dict:
+                return {"value": float(self.value)}
 
-    Examples:
-    .. code-block:: python
-        @type(default={'value': 12.0})
-        class FLOAT(PrimitiveType[float]):
-            pass
-
-        # PrimitiveField will be used automatically
-        FLOAT.field_class  # Returns PrimitiveField
-        FLOAT.element_type_cls  # Returns float
+            @classmethod
+            def from_dict(cls, data: dict) -> float:
+                return float(data.get("value", 0.0))
     """
 
     # Field class set after PrimitiveField is defined
@@ -70,22 +67,17 @@ class PrimitiveType[T](IType, ABC):
                             break
 
     def __init__(self, value: T | None = None, **kwargs):
-        """Initialize primitive with a value.
+        """Wrap ``value``.
 
-        A primitive instance structurally CANNOT hold absence: ``None`` is read
-        as "not supplied" at every step, and a ``None`` that survives all the
-        fallbacks raises. So ``@type(default={'value': None})`` on a
-        PrimitiveType is a latent ``TypeError`` — anything that instantiates the
-        type (``create_default``, ``PrimitiveField.to_dict``) explodes, even
-        though ``create_field`` itself never does. A type whose domain includes
-        absence belongs in the ``WrapperType`` family, whose ``__init__``
-        accepts ``None`` deliberately.
+        ``None`` means "not supplied": the ``value`` keyword is used, then the
+        ``@type`` default.
 
         Args:
-            value: The primitive value to wrap. May be None during construction;
-                falls back to kwargs["value"] (from create_default dict unpacking)
-                or to class_identity.default["value"]. Raises if no value resolved.
-            **kwargs: For compatibility with create_default dict unpacking
+            value: The value to wrap.
+            **kwargs: ``value`` passed by keyword, as ``create_default`` does.
+
+        Raises:
+            TypeError: If every source gives ``None``: a primitive cannot hold it.
         """
         # Handle keyword arg style from create_default
         if value is None and "value" in kwargs:
@@ -105,16 +97,12 @@ class PrimitiveType[T](IType, ABC):
 
     @property
     def value(self) -> T:
-        """Returns the wrapped primitive value.
-
-        Note: this property is intentionally not subclass-overridable in spirit
-        — subclasses should provide their own typed wrapper around _value.
-        """
+        """The wrapped value."""
         return self._value
 
     @value.setter
     def value(self, val: T):
-        """Sets the wrapped primitive value."""
+        """Replace the wrapped value."""
         self._value = val
 
     # ========================================================================
@@ -122,31 +110,24 @@ class PrimitiveType[T](IType, ABC):
     # ========================================================================
 
     def to_dict(self) -> dict:
-        """Serialize this primitive to a dictionary.
+        """Return the saved form of this value: ``{"value": <the value>}``.
 
-        Default implementation wraps the unwrapped value as {'value': self._value}.
-        Override in subclasses for custom serialization logic.
-
-        Returns:
-            dict: Serialized representation
+        Override it when the value is not JSON as it is.
         """
         return {"value": self._value}
 
     @classmethod
     def from_dict(cls, data: dict) -> T:
-        """Deserialize primitive value from dictionary.
+        """Return the bare value loaded from ``to_dict`` output.
 
-        Default stub implementation - returns default from @type decorator.
-        Override in subclasses for custom deserialization logic.
+        Until #385 is fixed, this default returns the ``@type`` default and ignores
+        ``data``; a type whose values are saved overrides it.
 
         Args:
-            data: Dictionary containing serialized value
-
-        Returns:
-            T: Unwrapped primitive value (42.0, not FLOAT(42.0))
+            data: What ``to_dict`` returned.
 
         Raises:
-            ValueError: If no default value is configured on class_identity.
+            ValueError: If the type declares no default.
         """
         # Default: return decorator default value
         default_dict = getattr(cls.class_identity, "default", None)
@@ -164,34 +145,24 @@ class PrimitiveType[T](IType, ABC):
 
 
 class BaseType(IType, ABC):
-    """Base class for custom complex data types.
+    """Base class of a structured datatype: a dataclass whose instance is the value.
 
-    Complex types are user-defined dataclasses or classes that represent
-    structured data (e.g., MeshData, Vector3, Transform).
+    Declare the class a ``@dataclass`` and register it with ``@type``, whose
+    ``default`` holds the dataclass fields; ``element_type_cls`` becomes the class
+    itself. A port's field stores the instance, which is what a worker reads and an
+    edge carries.
 
-    Storage strategy: BaseField stores the instance directly (instance IS the value)
+    The inherited ``to_dict`` and ``from_dict`` save and load the dataclass fields
+    as they are, which works while every field is JSON: numbers, strings, lists,
+    dicts. Override both for any other field, such as a numpy array.
 
-    Key insight: For BaseType, value property returns self because
-    the instance itself is the data container.
+    Example::
 
-    AUTOMATIC element_type_cls:
-
-    element_type_cls is set to the class itself automatically:
-        class MeshData(BaseType):
-            pass
-        # → MeshData.element_type_cls = MeshData
-
-    Examples:
-    .. code-block:: python
-        @type(default={'vertices': [], 'faces': []})
+        @type(wire_type=DataWire, label="Point", default={"x": 0.0, "y": 0.0})
         @dataclass
-        class MeshData(BaseType):
-            vertices: list
-            faces: list
-
-        # BaseField will be used automatically
-        MeshData.field_class  # Returns BaseField
-        MeshData.element_type_cls  # Returns MeshData
+        class POINT(BaseType):
+            x: float = 0.0
+            y: float = 0.0
     """
 
     # Field class set after BaseField is defined
@@ -214,11 +185,7 @@ class BaseType(IType, ABC):
 
     @property
     def value(self):
-        """Returns self - the instance IS the value.
-
-        Unlike PrimitiveType which wraps a primitive,
-        BaseType instances are themselves the data.
-        """
+        """The instance itself: a structured type's instance is its value."""
         return self
 
     # ========================================================================
@@ -241,23 +208,15 @@ class BaseType(IType, ABC):
         return {}
 
     def to_dict(self) -> dict:
-        """Serialize BaseType instance to dictionary.
+        """Return the saved form of this instance: its dataclass fields as a dict.
 
-        Default implementation:
-        - If dataclass: uses dataclasses.asdict()
-        - Otherwise: returns decorator default
+        A class that is not a dataclass returns the ``@type`` default. Override it
+        for a field that is not JSON.
 
-        Override in subclasses for custom serialization logic.
+        Example::
 
-        Returns:
-            dict: Serialized representation
-
-        Example override:
             def to_dict(self) -> dict:
-                return {
-                    'vertices': self.vertices.tolist(),
-                    'faces': self.faces.tolist()
-                }
+                return {"vertices": self.vertices.tolist(), "faces": self.faces.tolist()}
         """
         import dataclasses
 
@@ -271,27 +230,19 @@ class BaseType(IType, ABC):
 
     @classmethod
     def from_dict(cls, data: dict) -> Self:
-        """Deserialize BaseType instance from dictionary.
+        """Return an instance loaded from ``to_dict`` output.
 
-        Default implementation:
-        - If dataclass: unpacks data as constructor kwargs
-        - Otherwise: uses decorator default as kwargs
-
-        Override in subclasses for custom deserialization logic.
+        A dataclass passes ``data`` to its constructor; any other class is built from
+        the ``@type`` default. Override it together with ``to_dict``.
 
         Args:
-            data: Dictionary containing serialized data
+            data: What ``to_dict`` returned.
 
-        Returns:
-            Self: New instance of this type
+        Example::
 
-        Example override:
             @classmethod
             def from_dict(cls, data: dict) -> Self:
-                return cls(
-                    vertices=np.array(data['vertices']),
-                    faces=np.array(data['faces'])
-                )
+                return cls(vertices=np.array(data["vertices"]), faces=np.array(data["faces"]))
         """
         import dataclasses
 

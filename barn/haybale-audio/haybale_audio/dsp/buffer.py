@@ -32,10 +32,22 @@ class PullBuffer:
     dry the last frame played ramps to silence over the same time, so a source that starts or stops
     mid-waveform does not click.
 
+    With ``max_ahead`` given, a burst that puts the queue more than ``max_ahead`` frames above the
+    target while it plays (a producer that was held, then caught up at once) drops the oldest frames
+    down to the target and counts them in ``trimmed``: the consumer skips, rather than playing late
+    from then on.
+
     ``write`` and ``read`` may run on different threads.
     """
 
-    def __init__(self, sample_rate: int, channels: int, block_frames: int, prefill_blocks: int = 4) -> None:
+    def __init__(
+        self,
+        sample_rate: int,
+        channels: int,
+        block_frames: int,
+        prefill_blocks: int = 4,
+        max_ahead: int | None = None,
+    ) -> None:
         if prefill_blocks <= 0 or block_frames <= 0:
             raise ValueError(
                 f"prefill_blocks and block_frames must be positive, got {prefill_blocks} and {block_frames}"
@@ -44,6 +56,9 @@ class PullBuffer:
         self.channels = channels
         self.target = block_frames * prefill_blocks
         self.restarts = 0  # times the queue ran dry
+        self.trimmed = 0
+        """Frames dropped because the queue ran more than ``max_ahead`` above the target."""
+        self._max_ahead = max_ahead
         # Room for the device's own buffer to fill while the prefill is queued.
         self._fifo = FrameFifo(channels, max(self.target * 4, sample_rate))
         self._resampler = StreamResampler(sample_rate)
@@ -62,7 +77,7 @@ class PullBuffer:
 
     @property
     def overruns(self) -> int:
-        """Frames dropped because the queue was full."""
+        """Frames dropped because the queue was full (``trimmed`` counts a burst's)."""
         return self._fifo.overruns
 
     @property
@@ -79,6 +94,11 @@ class PullBuffer:
         converted = self._resampler.process(block, trim)
         if converted is not None:
             self._fifo.push(fit(converted.data, self.channels))
+        if self._playing and self._max_ahead is not None:
+            excess = self._fifo.depth - self.target
+            if excess > self._max_ahead:
+                self._fifo.keep_newest(self.target)
+                self.trimmed += excess
 
     def read(self, frames: int) -> np.ndarray | None:
         """Return (channels, ``frames``) float32, or ``None`` while the prefill is not queued.

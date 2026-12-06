@@ -479,7 +479,24 @@ class persistent_setting[T: IType](setting):
 
 
 def shadow[T: IType](src: setting[T], **kwargs: Any) -> setting[T]:
-    """Writable mirror of *src* setting. Inherits src metadata; local writes are allowed."""
+    """Return a field that mirrors *src*, a field of a framework or library settings bag.
+
+    The field takes the source's label, description, type, widget, range and
+    ``store`` choice, each unless given here. While unset it tracks the source's
+    value; a local write wins and is saved with the graph, and a reset returns it
+    to tracking. The panel marks a locally set field and offers its reset.
+
+    Args:
+        src: The source field, as ``LibrarySettings.field`` or its full key string.
+            It must belong to another class; a sibling raises ``ValueError``. For a
+            graph's field use ``graph()``.
+        **kwargs: Any other ``setting()`` argument, replacing what the source gives.
+
+    Example::
+
+        class view(NodeSettings):
+            snap = shadow(CanvasSettings.snap_to_grid)
+    """
     return setting(mirrors=src, **kwargs)
 
 

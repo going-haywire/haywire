@@ -948,7 +948,14 @@ class NodeWrapper:
         return changed
 
     def redraw(self) -> None:
-        """Request a redraw of the node in the UI."""
+        """Rebuild every view of the node: its card, and its settings and ports panels where it is selected.
+
+        Safe from any thread. Call it when state the node's widgets read as they are
+        built changes: a device list, a model index. Writing an appearance field of
+        ``props`` (``NodeProperties.REDRAW_FIELDS``) redraws on its own. Never call it
+        every frame: each call restarts the graph's 50 ms validation delay, so calls
+        closer than that hold back every batch of the graph.
+        """
         # No node lock: held while waiting for the graph's validation lock, it deadlocks a batch.
         graph = self._graph
         if graph:

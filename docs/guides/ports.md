@@ -70,7 +70,7 @@ FLOAT (IType cls)   →   FLOAT.as_inlet(    →   DataPort instance
 | `single_link` | `bool` | `True` narrows a port to one edge where its link ceiling allows many (ADR 0044) |
 | `store_strategy` | [`StoreStrategy`](../reference/api/StoreStrategy.md) | When values persist on graph save (older docs called this `store_data: bool` — out of date) |
 
-The `on_change` callback is what you wire to a `hb_*` reconfigure method when a config port should rebuild dynamic ports. See [components/nodes](../components/nodes/node-canon.md) §3 for the rejig pattern.
+The `on_change` callback is what you wire to a `hb_*` reconfigure method when a config port should rebuild dynamic ports. See [components/nodes](../components/nodes/node-canon.md#changing-ports-at-runtime) for the rejig pattern.
 
 **Widget visibility (`show_widget`).** A [`ShowWidgetStrategy`](../reference/api/ShowWidgetStrategy.md) controlling whether a port's inline widget is rendered on the node card, relative to whether the pin is linked:
 
@@ -133,7 +133,7 @@ inlet.data.get_values_list()   # [v1, v2, v3]
 inlet.data.get_source_ids()    # ['node_a', 'node_b', 'node_c']
 ```
 
-**Folds.** `with self.fold(label, ...)` organises ports into a collapsible UI container without touching the worker contract — the author supplies only a name; the framework mints the container port itself. Explained further below and in [components/nodes](../components/nodes/node-canon.md) §3.
+**Folds.** `with self.fold(label, ...)` organises ports into a collapsible UI container without touching the worker contract — the author supplies only a name; the framework mints the container port itself. Explained further below and in [`BaseNode.fold`](../reference/api/BaseNode.md#fold).
 
 ### Folds
 
@@ -212,7 +212,7 @@ self.add(FLOAT.as_inlet(f"gain_{index}", origin=PortOrigin.RESOLVED, owner=f"in_
 freely: a companion may sit in any fold, and a fold made with
 `origin=PortOrigin.RESOLVED` is removed once its last companion goes. See
 **Companion port** in the [glossary](../reference/glossary.md) and
-[node canon, §7](../components/nodes/node-canon.md#ports-that-come-with-a-grown-port).
+[node canon](../components/nodes/node-canon.md#ports-that-come-with-a-grown-port).
 
 ### Ordering
 
@@ -331,7 +331,7 @@ What this example covers for worker access:
 | `context.emit_callback(event_name=..., payload=...)` | dispatches to one listener by name (custom name, sequential mode) |
 | `context.emit_callback(event_name=[...], payload=..., backlog=self.backlog)` | one emit to every listener, so pooled ones share it; the [`BacklogSettings`](../reference/api/BacklogSettings.md) bag holds what waits ([callbacks](../architecture/execution/callbacks/callbacks-arch.md#delivery-every-or-pooled)) |
 
-For declarative settings instead of config ports, see [components/settings](../components/settings/setting-canon.md). For the lifecycle hooks that surround `worker()` (`init`, `post_init`, `on_validate`, etc.), see [components/nodes](../components/nodes/node-canon.md). For the dynamic `rejig()` pattern that adds and removes ports based on a config value, see [components/nodes §7](../components/nodes/node-canon.md#7-changing-ports-at-runtime).
+For declarative settings instead of config ports, see [components/settings](../components/settings/setting-canon.md). For the lifecycle hooks that surround `worker()` (`init`, `post_init`, `on_validate`, etc.), see [components/nodes](../components/nodes/node-canon.md). For the dynamic `rejig()` pattern that adds and removes ports based on a config value, see [components/nodes](../components/nodes/node-canon.md#changing-ports-at-runtime).
 
 ---
 
