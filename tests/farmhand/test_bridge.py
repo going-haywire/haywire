@@ -161,6 +161,52 @@ def test_without_a_studio_the_bridge_serves_its_own_tools_and_the_docs(tmp_path)
     assert json.loads(manifest.contents[0].text)
 
 
+def test_without_a_studio_the_first_list_does_not_delay(tmp_path):
+    bridge = Bridge(tmp_path, poll_s=0.05, first_attempt_wait_s=5.0)
+
+    async def scenario(session, _notes):
+        started = time.perf_counter()
+        tools = {t.name for t in (await session.list_tools()).tools}
+        return tools, time.perf_counter() - started
+
+    tools, elapsed = _bridge_session(bridge, scenario)
+    assert tools == {STATUS_TOOL, CONNECT_TOOL}
+    assert elapsed < 1.0
+
+
+@pytest.mark.timeout(120)
+def test_first_tools_list_holds_a_studio_already_running(tmp_path, farmhand_server):
+    _sidecar(tmp_path, port=farmhand_server.port)
+    bridge = Bridge(tmp_path, poll_s=0.05)
+
+    async def scenario(session, _notes):
+        return {t.name for t in (await session.list_tools()).tools}
+
+    tools = _bridge_session(bridge, scenario)
+    assert {STATUS_TOOL, CONNECT_TOOL} <= tools
+    assert "haybale-studio_status" in tools
+
+
+@pytest.mark.timeout(30)
+def test_a_hanging_first_connect_ends_the_wait_at_the_cap(tmp_path):
+    _sidecar(tmp_path, port=1)
+    bridge = Bridge(tmp_path, poll_s=60.0, first_attempt_wait_s=0.3)
+
+    async def hang(_target):
+        await anyio.sleep(60)
+
+    bridge._connect = hang  # type: ignore[method-assign]
+
+    async def scenario(session, _notes):
+        started = time.perf_counter()
+        tools = {t.name for t in (await session.list_tools()).tools}
+        return tools, time.perf_counter() - started
+
+    tools, elapsed = _bridge_session(bridge, scenario)
+    assert tools == {STATUS_TOOL, CONNECT_TOOL}
+    assert 0.25 <= elapsed < 2.0
+
+
 def test_the_bridge_reports_a_studio_that_wants_a_missing_principal(tmp_path):
     _sidecar(tmp_path, port=8135, auth_required=True)
     bridge = Bridge(tmp_path, document=tmp_path / "security.json", poll_s=0.05)
