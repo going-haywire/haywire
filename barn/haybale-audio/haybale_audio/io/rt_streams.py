@@ -138,6 +138,7 @@ class RtInput:
     ) -> None:
         self._rt = rt
         self._callback = callback
+        self.sample_rate = sample_rate
         self._channels = channels
         self._block = block_frames
         self._read_s = read_seconds(sample_rate, block_frames)

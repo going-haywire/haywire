@@ -43,12 +43,19 @@ sequenceDiagram
     participant OutL as Output Line
     participant Dev2 as Device (output)
     Dev->>InL: callback: copy once, queue per user
-    InL->>DIn: user queue (about 0.5 s)
+    InL->>DIn: user queue (2 s, the C callback's ring)
     DIn->>G: channels, rate, reblock; deliver
     G->>DOut: blocks
     DOut->>OutL: pull buffer (drift, prefill)
     OutL->>Dev2: feeder thread writes the sum of every user
 ```
+
+Where haywire-audiocore's library loads (macOS, Windows, Linux without JACK; the Audio setting
+*Python callbacks* off), the input callback is C's: it copies each period into a 2 s ring and
+counts, and a reader thread of the stream hands the Line its blocks every half block. The Line's
+side of the diagram is the same on both paths; only the thread that calls it differs. A GIL held
+for less than the ring loses no input; a longer hold loses what found the ring full, counted as
+`missed` (`haybale_audio/io/rt_streams.py`, #323).
 
 Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
 device pulls at its own. Device Out's pull buffer resamples by a few hundred parts per million to
@@ -58,6 +65,10 @@ hold its depth; nothing else corrects drift.
 
 - **A callback only copies and queues.** It never calls into the graph, takes no graph lock and
   builds no graph values ([ADR 0102](../../adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived.md)).
+  A C callback takes no GIL either: it only copies into its ring and counts.
+- **Every path is chosen when a Line opens and can be forced back.** The C callback runs where its
+  library loads; the Python callbacks stay for every other platform and for the Audio setting
+  *Python callbacks*, and Device In's Counters name the path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter on the node's status:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
 - **One Line per device and direction**, opened on the whole device at its own rate; each user
@@ -91,7 +102,8 @@ machine.
 ## Pending
 
 - Health states as the user meets them: #349.
-- Callbacks in C, so a held GIL loses no input: #323.
+- Callbacks in C, so a held GIL loses no input: #323. PortAudio input is in C (slice 2);
+  PortAudio output, JACK and the PipeWire configuration follow.
 
 ## History
 

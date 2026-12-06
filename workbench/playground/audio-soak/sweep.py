@@ -205,6 +205,7 @@ PLANS: dict[str, list[tuple[str, list[str]]]] = {
 
 COLUMNS = [
     "step",
+    "path",
     "lost",
     "overflow",
     "stalls",
@@ -220,6 +221,8 @@ COLUMNS = [
     "cb_p99_us",
     "cb_max_us",
     "gap_max_ms",
+    "ring_hw_ms",
+    "ring_dropped",
     "gil_max_ms",
     "cpu_pct",
     "rss_mb",
@@ -271,8 +274,13 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         seconds = counted[-1]["t"] - counted[0]["t"]
         rate = summary.get("args", {}).get("rate", 48000)
         missed_pct = round(100 * (counted[-1]["in_missed"] - counted[0]["in_missed"]) / (seconds * rate), 1)
+    paths = cb.get("paths") or []
+    rt = cb.get("rt") or {}
+    c_path = "c" in paths
     return {
         "step": step,
+        # The input callback's path: C (haywire-audiocore, #323), or Python's on PortAudio or JACK.
+        "path": "C" if c_path else ("Python" if paths else ""),
         "lost": aw.get("in_lost"),
         "overflow": aw.get("in_overflows"),
         "stalls": aw.get("out_stalls"),
@@ -288,10 +296,17 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         else "",
         "missed_ms": round(1000 * final["in_missed"] / rate_of(summary)) if "in_missed" in final else "",
         "clicks": f"{back}/{sent}" if sent is not None else "",
-        "cb_p50_us": round(cb.get("cb_dur_us", {}).get("p50", 0)),
-        "cb_p99_us": round(cb.get("cb_dur_us", {}).get("p99", 0)),
-        "cb_max_us": round(cb.get("cb_dur_us", {}).get("max", 0)),
-        "gap_max_ms": round(cb.get("cb_gap_ms", {}).get("max", 0), 1),
+        # The C callback keeps only its maxima: no percentiles on that path.
+        "cb_p50_us": "" if c_path else round(cb.get("cb_dur_us", {}).get("p50", 0)),
+        "cb_p99_us": "" if c_path else round(cb.get("cb_dur_us", {}).get("p99", 0)),
+        "cb_max_us": round(rt.get("cb_max_us", 0), 1)
+        if c_path
+        else round(cb.get("cb_dur_us", {}).get("max", 0)),
+        "gap_max_ms": round(
+            rt.get("cb_gap_max_ms", 0) if c_path else cb.get("cb_gap_ms", {}).get("max", 0), 1
+        ),
+        "ring_hw_ms": round(rt["ring_hw_ms"], 1) if c_path and "ring_hw_ms" in rt else "",
+        "ring_dropped": rt.get("ring_dropped", "") if c_path else "",
         "gil_max_ms": summary.get("gil_wait_max_ms"),
         "cpu_pct": round(cpu, 1) if cpu is not None else "",
         "rss_mb": samples[-1]["rss_mb"] if samples else "",

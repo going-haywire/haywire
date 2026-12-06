@@ -80,9 +80,18 @@ def patch_knobs(args: argparse.Namespace) -> dict[str, Any]:
 
     lines.LINE_BLOCK = args.line_block
     lines.CHUNK_FRAMES = args.chunk
+    if args.python_callbacks:  # the Audio setting Python callbacks, for this process (#323 F-b)
+        from haybale_audio.io import portaudio_system
+
+        portaudio_system.rt_library = lambda: None
     buffer_s = args.buffer_ms / 1000 if args.buffer_ms is not None else None
     device_out.device_buffer = lambda saved: buffer_s  # instead of ~/.haywire/audio-devices.toml
-    return {"line_block": lines.LINE_BLOCK, "chunk": lines.CHUNK_FRAMES, "buffer_s": buffer_s}
+    return {
+        "line_block": lines.LINE_BLOCK,
+        "chunk": lines.CHUNK_FRAMES,
+        "buffer_s": buffer_s,
+        "python_callbacks": args.python_callbacks,
+    }
 
 
 def _key(module: str, cls: str) -> str:
@@ -572,6 +581,11 @@ def parse(argv: list[str] | None = None) -> argparse.Namespace:
     )
     g.add_argument("--chunk", type=int, default=256, help="frames per output write (CHUNK_FRAMES)")
     g.add_argument("--prefill", type=int, default=8, help="Device Out's Prefill, in blocks")
+    g.add_argument(
+        "--python-callbacks",
+        action="store_true",
+        help="record through Python callbacks where haywire-audiocore's C ones would run (#323)",
+    )
     g.add_argument(
         "--buffer-ms", type=float, default=300.0, help="Device Out's Device Buffer (300: not added)"
     )
