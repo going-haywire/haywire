@@ -80,6 +80,40 @@ def gaps(x: np.ndarray, amp: float) -> dict[str, Any]:
     }
 
 
+def boot_() -> Any:
+    from haywire.core.di.config import create_library_system_service, set_global_injector, set_library_system
+    from haywire.core.di.context import set_workspace_root
+
+    set_workspace_root(ROOT)
+    service = create_library_system_service(
+        workspace_root=str(ROOT), enable_file_watching=False, watch_settings=False
+    )
+    set_library_system(service)
+    set_global_injector(service.injector)
+    return service
+
+
+def _node_(graph: Any, module: str, cls: str, x: int, y: int = 0) -> Any:
+    import importlib
+
+    key = getattr(importlib.import_module(module), cls).class_identity.registry_key
+    wrapper = graph.create_node_wrapper(key, position=(x, y))
+    assert wrapper is not None, f"cannot make {cls}"
+    return wrapper
+
+
+def _edge_(graph: Any, src: Any, outlet: str, dst: Any, inlet: str) -> None:
+    edge = graph.create_edge_wrapper(src.node_id, outlet, dst.node_id, inlet)
+    assert edge is not None, f"cannot wire {outlet} -> {inlet}"
+
+
+def new_graph_(name: str) -> Any:
+    from haywire.core.graph.base import BaseGraph
+    from haywire.core.graph.scheduler import SyncScheduler
+
+    return BaseGraph(filestem=name, validation_scheduler=SyncScheduler())
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--name", required=True)
@@ -107,7 +141,10 @@ def main() -> int:
 
     import logging
 
-    from soak import _edge, _node, boot, new_graph  # the harness's helpers, as each commit has them
+    try:
+        from soak import _edge, _node, boot, new_graph  # the harness's helpers, as each commit has them
+    except ImportError:  # before the soak harness (#345): the same helpers, here
+        _edge, _node, boot, new_graph = _edge_, _node_, boot_, new_graph_
 
     logging.getLogger("haybale_audio").setLevel(logging.INFO)
     t0 = time.monotonic()
@@ -116,7 +153,9 @@ def main() -> int:
     from haybale_audio.nodes import device_out
 
     buffer_s = args.buffer_ms / 1000
-    device_out.device_buffer = lambda saved: buffer_s
+    per_device = hasattr(device_out, "device_buffer")  # since the device manager (#302/#304)
+    if per_device:
+        device_out.device_buffer = lambda saved: buffer_s
     if args.python_callbacks:
         from haybale_audio.io import portaudio_system
 
@@ -130,6 +169,8 @@ def main() -> int:
     event = _node(graph, f"{A}.audio_event", "AudioEventNode", 200)
     out = _node(graph, f"{A}.device_out", "DeviceOutNode", 400)
     out.node.output.device = args.device
+    if not per_device:  # before: a setting of the node itself
+        out.node.output.buffer_ms = int(args.buffer_ms)
     _edge(graph, begin, "exec", player, "start")
     _edge(graph, event, "listen_callback", player, "callbacks")
     _edge(graph, event, "block_ready", out, "write")

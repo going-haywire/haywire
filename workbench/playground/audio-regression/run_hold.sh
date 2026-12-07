@@ -6,7 +6,7 @@ W=${HAYWIRE_WORKTREE:?set HAYWIRE_WORKTREE to the worktree whose checkout is swi
 S=$(cd "$(dirname "$0")" && pwd)
 cd "$W"
 git checkout -q --detach "$sha" || exit 1
-workbench/playground/audio-soak/make_env.sh 3.12 >/dev/null 2>&1 || { echo make_env failed; exit 1; }
+"$S/make_env.sh" 3.12 >/dev/null 2>&1 || { echo make_env failed; exit 1; }
 PY=.haywire/soak-env-3.12/bin/python
 SECS=${SECS:-60}
 run() { name=$1; shift; echo "== $name"; timeout -k 10 180 $PY "$S/tone_soak.py" --name "$name" --seconds $SECS --out-dir "$S/results" "$@" 2>"$S/results/$name.err" | tail -1; }
