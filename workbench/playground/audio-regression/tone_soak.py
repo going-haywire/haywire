@@ -125,6 +125,7 @@ def main() -> int:
     p.add_argument("--python-callbacks", action="store_true")
     p.add_argument("--capture", default=None, help="loopback input device to record (e.g. 'BlackHole 16ch')")
     p.add_argument("--out-dir", default=None)
+    p.add_argument("--no-trim", action="store_true", help="diagnostic: Device Out's burst trim off (#375)")
     p.add_argument("--hold-ms", type=float, default=0.0, help="hold the GIL this long (pure Python) ...")
     p.add_argument("--hold-every", type=float, default=0.5, help="... every this many seconds")
     p.add_argument("--record-main", nargs=4, default=None, help=argparse.SUPPRESS)
@@ -162,6 +163,10 @@ def main() -> int:
         if hasattr(portaudio_system, "rt_library"):
             portaudio_system.rt_library = lambda: None
 
+    if args.no_trim:
+        from haybale_audio.io import device as io_device
+
+        io_device.MIN_AHEAD_SECONDS = 1e6  # the trim never fires
     graph = new_graph("tone")
     begin = _node(graph, "haybale_core.nodes.events.begin_play_event", "BeginPlayEventNode", -200)
     player = _node(graph, f"{A}.file_player", "FilePlayerNode", 0)
@@ -240,6 +245,12 @@ def main() -> int:
                 row[k] = getattr(o, k)
             except Exception:
                 pass
+        try:  # the buffer PortAudio reports for the stream (before Lines: the output's own stream)
+            line = getattr(o, "line", None)
+            frames = line.device_frames if line is not None else o._stream.buffer_frames
+            row["device_ms"] = round(frames / (o.sample_rate or 48000) * 1000, 1)
+        except Exception:
+            pass
         try:
             row["latency_ms"] = round(o.line.latency * 1000, 1)
         except Exception:
