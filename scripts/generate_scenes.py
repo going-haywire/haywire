@@ -30,6 +30,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from anyio.from_thread import start_blocking_portal
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 # scripts/ is on sys.path when run as a script, not the repository root.
@@ -137,6 +138,7 @@ def generate(scenes: list[Scene], out: Path, *, whole: bool) -> int:
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="haywire-scenes-") as tmp:
         home, project, url = _start_studio(Path(tmp))
+        failure = None
         try:
             with start_blocking_portal() as portal, sync_playwright() as pw, ExitStack() as stack:
                 browser = pw.chromium.launch()
@@ -144,15 +146,20 @@ def generate(scenes: list[Scene], out: Path, *, whole: bool) -> int:
                 studio = Studio(url, project, portal, browser, stack)
                 for scene in scenes:
                     scene_began = time.monotonic()
-                    path = _capture(studio, scene, out)
+                    try:
+                        path = _capture(studio, scene, out)
+                    except (SceneError, PlaywrightError) as exc:
+                        # Caught here, inside the portal, so the MCP client's task group does not wrap it.
+                        failure = f"scene {scene.name!r}: {exc}"
+                        break
                     size = path.stat().st_size / 1024
                     print(f"  {scene.name}: {time.monotonic() - scene_began:.1f} s, {size:.0f} KiB")
-        except SceneError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            print(f"studio log: {(project / '.haywire' / 'studio.log').read_text(encoding='utf-8')[-3000:]}")
-            return 1
         finally:
             _haywire(home, project, "stop")
+        if failure is not None:
+            log = (project / ".haywire" / "studio.log").read_text(encoding="utf-8", errors="replace")
+            print(f"error: {failure}\nlast lines of the studio log:\n{log[-3000:]}", file=sys.stderr)
+            return 1
     print(f"{len(scenes)} scenes in {time.monotonic() - began:.1f} s → {out}")
     return 0
 

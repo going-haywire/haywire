@@ -211,9 +211,9 @@ def hello_graph(studio: Studio) -> str:
 def record_node_sizes(studio: Studio, binding_id: str) -> None:
     """Show a saved graph once and save it again, so a later picture shows it saved.
 
-    The first time a browser draws a node, the studio stores the node's measured size in the
-    graph, which marks the graph unsaved. Once the sizes are saved, drawing it again changes
-    nothing.
+    Until #418 is fixed, the first time a browser draws a node the studio stores the node's
+    measured size in the graph, which marks the graph unsaved. Once the sizes are saved,
+    drawing it again changes nothing.
 
     Raises:
         SceneError: the sizes did not arrive.
@@ -246,8 +246,10 @@ def first_graph_run(studio: Studio) -> Shot:
     page = studio.open_page()
     show_graph(page, binding)
     click(page, LOG_TAB)
+    page.get_by_test_id(LOG_TAB).and_(page.locator('[aria-selected="true"]')).wait_for()
     studio.call("haybale-haystack_start_graph", binding_id=binding)
-    page.locator('[data-hw-slot="info"]').get_by_text(HELLO_TEXT).first.wait_for()
+    log = page.locator('[data-hw-slot="info"]').get_by_text(HELLO_TEXT)
+    log.filter(visible=True).first.wait_for()
     return Shot(
         page,
         '[data-hw-slot="info"]',
