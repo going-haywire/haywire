@@ -52,11 +52,11 @@ def rt() -> RtLibrary:
 class FakePortAudioStream:
     """sounddevice's base stream: keeps the C callback and its user data, opens nothing."""
 
-    def __init__(self, **kwargs: Any) -> None:
+    def __init__(self, device_latency: float = 0.0053, **kwargs: Any) -> None:
         self.kwargs = kwargs
         self.closed = False
         self.started = False
-        self.latency = 0.0053
+        self.latency = device_latency
 
     def start(self) -> None:
         self.started = True
@@ -71,12 +71,13 @@ class FakePortAudioStream:
 class FakeSounddevice:
     """The parts of ``sounddevice`` an ``RtInput`` uses."""
 
-    def __init__(self, rt: RtLibrary) -> None:
+    def __init__(self, rt: RtLibrary, device_latency: float = 0.0053) -> None:
         self._ffi = rt.ffi  # the user data is cast with it; any cffi instance casts a pointer
+        self._device_latency = device_latency  # what PortAudio reports as the stream's latency
         self.opened: list[FakePortAudioStream] = []
 
     def _StreamBase(self, **kwargs: Any) -> FakePortAudioStream:  # sounddevice's name
-        stream = FakePortAudioStream(**kwargs)
+        stream = FakePortAudioStream(device_latency=self._device_latency, **kwargs)
         self.opened.append(stream)
         return stream
 
@@ -370,7 +371,7 @@ def test_the_backend_opens_the_c_output_unless_asked_for_python(rt, monkeypatch)
 def test_the_ring_holds_the_device_buffer(rt):
     stream, _, device = _open_output(rt, latency=0.02)
     assert stream.write_available == 960, "20 ms at 48 kHz"
-    assert stream.buffer_frames == 960 + round(device.latency * RATE), "and the device's own buffer"
+    assert stream.buffer_frames == 960, "the ring alone: the feeder measures the device against it"
     stream.close()
     short, _, device = _open_output(rt, latency=0.001)
     assert short.write_available == 2 * OUTPUT_BLOCK, "at least two periods"
@@ -438,8 +439,8 @@ def test_device_underflows_and_the_callbacks_cost_are_counted(rt):
 
 
 class _OutputBackend:
-    def __init__(self, rt: RtLibrary) -> None:
-        self.sd = FakeSounddevice(rt)
+    def __init__(self, rt: RtLibrary, device_latency: float = 0.0053) -> None:
+        self.sd = FakeSounddevice(rt, device_latency)
         self._rt = rt
 
     def device_info(self, device: Any) -> tuple[int, int]:
@@ -473,6 +474,32 @@ def test_an_output_line_on_the_c_callback_says_so_and_plays_its_users(rt):
         assert wait_until(lambda: line._stream is not None and line._stream.write_available < 256)
         assert wait_until(lambda: np.all(speaker.period() == 0.25)), "the Line fed the ring the device plays"
         assert line.late_writes == 0
+    finally:
+        line.remove_user(tone)
+        line.close()
+
+
+class _LateTone(_Tone):
+    """A user whose audio is always a little late, as a File Player paced in Python is."""
+
+    def late(self, frames: int) -> bool:
+        return True
+
+
+def test_an_empty_ring_is_fed_though_the_device_reports_a_long_latency(rt):
+    """The built-in speakers report ~20 ms of their own: the Line must not count it as audio held.
+
+    Counted, the Line waited for late audio while the ring was empty, and the device ran dry
+    (the live check of #323 slice 3: 70 late a minute on the speakers, none on BlackHole).
+    """
+    backend = _OutputBackend(rt, device_latency=0.02)
+    line = OutputLine(("output", None), backend, lambda: 0.0, latency=0.02)
+    line.open()
+    tone = _LateTone()
+    line.add_user(tone)
+    try:
+        speaker = Speaker(rt, backend.sd.opened[0], 2)
+        assert wait_until(lambda: np.all(speaker.period() == 0.25)), "the Line fed the empty ring"
     finally:
         line.remove_user(tone)
         line.close()

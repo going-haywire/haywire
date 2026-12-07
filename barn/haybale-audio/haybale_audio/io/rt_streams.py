@@ -405,8 +405,13 @@ class RtOutput(_RtStream):
 
     @property
     def buffer_frames(self) -> int:
-        """The ring's fill and the device's own buffer (PortAudio's latency), in frames."""
-        return self._fill + round(float(self._stream.latency) * self._sample_rate)
+        """The ring's size: what ``write_available`` reads when the ring is empty.
+
+        The device's own buffer (PortAudio's latency) is not counted: the feeder reads
+        ``buffer_frames - write_available`` as what the device still holds, and the device's
+        buffer holds nothing once the ring is empty.
+        """
+        return self._fill
 
     @property
     def write_available(self) -> int:
