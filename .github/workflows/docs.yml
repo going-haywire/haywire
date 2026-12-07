@@ -41,6 +41,14 @@ jobs:
       - name: Generate the API and CLI references and the ADR index
         run: uv run python scripts/generate_reference.py
 
+      # The pages link the studio pictures, which are gitignored: without them the strict
+      # build fails on a missing file (#379).
+      - name: Install Chromium
+        run: uv run playwright install --with-deps chromium
+
+      - name: Take the studio pictures
+        run: uv run python scripts/generate_scenes.py
+
       - name: Build docs
         run: uv run mkdocs build --strict   # outputs to ./site (site_dir in mkdocs.yml)
 

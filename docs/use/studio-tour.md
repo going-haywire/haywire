@@ -23,6 +23,8 @@ pages for you.
 The window has five **slots**. Each slot shows one **editor** at a time, and its bar of icons
 or tabs switches between them. Pointing at an icon shows the editor's name.
 
+![The whole studio window with a graph open: the Haystack listing the graph "hello" on the left, the graph in the graph editor in the middle, the Errors and Log tabs below it, and Properties on the right, with an icon bar on each outer edge](../images/scenes/studio-tour.png)
+
 | Slot | Where | Editors | What they are for |
 |---|---|---|---|
 | ACTION | left, with the icon bar on the far left | **Files**, **Haystack**, **Marketplace**, **Volumes** | **Files** browses the project folder. **Haystack** lists the open graphs; it makes, loads, saves, starts and stops them. **Marketplace** lists your libraries and the ones you can install ([Subscribe and install](subscribe-and-install.md)). **Volumes** shows where on this computer each named folder that graphs read and write lies. |

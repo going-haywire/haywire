@@ -203,6 +203,28 @@ command or an argument of the command line has no help text. The build fails on 
 a missing anchor, a link to a file outside `docs/`, and a missing snippet file or tag. Run
 both after you change a link, an embed, a public docstring or a command.
 
+### Pictures of the studio
+
+A picture of the studio is never taken by hand: it is a **scene**, a function in
+`scripts/scenes.py` that drives a scratch studio to a state (Farmhand builds the graph,
+Playwright sets the view by `data-testid`) and names what to capture. A page shows it by
+linking the file it makes, with alt text that says what the picture shows, since agents get
+the alt text only:
+
+```markdown
+![What the picture shows, in words](../images/scenes/<scene>.png)
+```
+
+```sh
+uv run python scripts/generate_scenes.py --check   # every scene linked from a page, every linked picture made
+uv run python scripts/generate_scenes.py           # docs/images/scenes/, gitignored; needs Playwright's Chromium
+```
+
+The pictures are gitignored like the references, so a page that links one builds only after
+the generator ran. The pictures that ship are CI's (Linux); a local run is a preview. CI's
+`docs` job uploads them as the `docs-scenes` artifact. The design:
+[UI documented by script](https://github.com/going-haywire/haywire/blob/master/workbench/plans/2026-12-06-ui-by-script.md).
+
 ## 7. Where a page lives, and style
 
 - `components/<area>/<area>-canon.md`: extension points. `architecture/<area>/<area>-arch.md`:

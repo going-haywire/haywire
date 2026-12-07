@@ -4,7 +4,7 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
 
 | | |
 |---|---|
-| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); no pipeline, no image in `docs/`, no CI change yet |
+| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*) and, decided 2026-12-07 (1a), `docs.yml` running the generator before its strict build; slice 3's bake and publish workflows and slice 4 open |
 
 ## Summary
 
@@ -125,8 +125,8 @@ What the spike showed besides the numbers:
 
 Not measured:
 
-- **Linux, and CI's time.** The Docker daemon was not running, so no capture was made on
-  Linux. Expect pictures to differ between macOS and Linux: font rasterisation differs, and
+- **Linux, and CI's time** (measured since by slice 2, *Where images live*). The Docker
+  daemon was not running, so no capture was made on Linux. Expect pictures to differ between macOS and Linux: font rasterisation differs, and
   `--hw-font-mono` is never defined, so monospace text (the editor's file name) falls back to
   each system's own `monospace` font. Hence only CI makes the images that ship (decision 5).
   Slice 2 measures CI's time.
@@ -220,7 +220,27 @@ step or a studio error, then builds the site. The images go up as a workflow art
 reviewer can look at them without building. There is no identity check (decision 4): a wrong
 picture is found by looking at it, and if that happens often the approach is revisited. Cost
 from the spike: about 7 s for the studio, 1 to 1.5 s per scene (twenty scenes ≈ 30 s), plus
-installing Chromium as the `browser` job does; CI's own times come from slice 2.
+installing Chromium as the `browser` job does.
+
+**CI's time, measured by slice 2** ([#417](https://github.com/going-haywire/haywire/pull/417), `ubuntu-24.04`, [run 47840646002](https://github.com/going-haywire/haywire/actions/runs/47840646002)):
+
+| Step | Time |
+|---|---|
+| `generate_scenes.py --check` | 1 s |
+| Install Chromium (`playwright install --with-deps chromium`) | 19 s (52 s in a run whose apt cache was cold) |
+| Take the pictures: studio up 3.9 s; `first-graph` 2.4 s, `first-graph-run` 1.9 s, `studio-tour` 1.8 s | 14 s |
+| Upload the artifact (225 KiB) | 2 s |
+| The whole `docs` job, before ([master run 47825107985](https://github.com/going-haywire/haywire/actions/runs/47825107985)) → after | 31 s → 64 s |
+
+The Linux pictures weigh 44, 39 and 157 KiB. Two things slice 2 met on the way:
+
+- **A slot's first tab differs between machines.** The order editors register in decides
+  which tab a slot selects first: on macOS the INFO slot opens on Errors, on CI's Linux on
+  Log. Clicking the tab that is already selected folds the slot away, so a scene clicks a tab
+  only when it is not selected (`select_tab` in `scripts/scenes.py`).
+- **A first drawing marks a saved graph unsaved** ([#418](https://github.com/going-haywire/haywire/issues/418)):
+  the studio stores each node's measured size. Until that is fixed, a scene shows the graph
+  once and saves it again before its picture (`record_node_sizes`).
 
 **Size.** At device scale 2, a full window is 2560×1600 and 101 to 152 KiB as PNG, an 800×600
 element 100 KiB. Twenty pictures add about 3 MB to the site. PNG: lossless, so text and lines
@@ -285,9 +305,12 @@ Not chosen: workarounds in the scene runner (coordinates, structural selectors),
    [#398](https://github.com/going-haywire/haywire/pull/398).
 2. **The generator and three scenes** for P6's first pages: `scripts/generate_scenes.py`,
    `scripts/scenes.py`, `--check`, the gitignore entry, the docs job (Chromium, scratch studio,
-   one capture per scene, artifact). Measures CI's time and records it here.
-3. **Deploy and bake:** `docs.yml` and the publish workflows run the generator; the bake
-   rewrites image links to the site.
+   one capture per scene, artifact). Measures CI's time and records it here. Landed by
+   [#417](https://github.com/going-haywire/haywire/pull/417), with `docs.yml` running the
+   generator too (owner, 2026-12-07: 1a), since the pages' links fail the deploy's strict
+   build without the pictures.
+3. **Deploy and bake:** the publish workflows run the generator; the bake rewrites image
+   links to the site. (`docs.yml` already runs it since slice 2.)
 4. **Callouts** (decision 8 b).
 
 P6's pages link the scenes as slice 2 lands them. The last slice marks P10 done in the parent
