@@ -1,0 +1,205 @@
+# Audio regression check on macOS (#323, before slice 3 goes on)
+
+Status: done (headless: A–E and a bisect between E and A); the listening round was dropped
+(*Decided* at the end).
+
+**Verdict.** Two changes made Device Out on macOS worse, both measured headless:
+
+1. **#375 (`cecd27d18`, C), the burst trim.** It drops Device Out's backlog after every hold of
+   the interpreter, even when the device still holds plenty. Raising the Device Buffer, the remedy
+   the status gives, no longer helps. At a 450 ms Device Buffer with 80 ms holds, A and B play
+   clean, while C and D skip 60–80 times a minute. With the trim off in the test process, C and D
+   are clean again.
+2. **#342 (`24f7e098b`, in v0.6.10), the Device Buffer's meaning.** On macOS the same value now
+   gives about a quarter of the buffer it gave before: 100 ms played as 441 ms on v0.6.5 and as
+   110 ms since. At equal real buffers, v0.6.10 is as clean as v0.6.5. The change is deliberate,
+   but every saved value now rides out a quarter of the holds it used to.
+
+On top of both, the #409 rounds played on System default at a 20 ms Device Buffer
+(`~/.haywire/audio-devices.toml`, set 2026-12-06 20:13). That is about 39 ms on the speakers,
+where every commit since v0.6.10 drops out under load.
+
+## Question
+
+The owner heard Device Out on the MacBook Pro speakers get worse across PR #409's live-check rounds
+(round 1: the C path ran dry; round 2 after `fe53827b1`: "even worse"). Is there a regression in
+the code since v0.6.10, and where?
+
+| | Commit | What it changed in Device Out |
+|---|---|---|
+| A | `0ba4f4b0d` v0.6.10 | the baseline |
+| B | `fa7947253` #360 | health states, counters (#349) |
+| C | `cecd27d18` #375 | C input callback; **burst trim** of Device Out's queue; Audio settings panel |
+| D | `fe53827b1` #409 head | C output callback (`callback=C`); `python_callbacks` forces Python |
+| E | `bb3accd99` v0.6.5 | the engine before Lines (#317), the device manager (#302/#304), revive (#332), #342, pooled callback delivery (#283) |
+
+## How it was measured
+
+The #360 tone test was run headless on each commit (the test is described in the
+[#360 comment](https://github.com/going-haywire/haywire/pull/360#issuecomment-7455033394)). It uses the #409
+live-check graph, built in code so that every commit gets it in its own format: Begin Play →
+File Player (440 Hz, looped, 48 kHz stereo) → Audio Event → Device Out.
+
+- **Run.** The soak environment (`make_env.sh 3.12`, rebuilt after each checkout) runs the
+  graph with the Interpreter, as `soak.py` does. Each run lasts 60 s after a 3 s warm-up, and
+  Device Out's counters are read once a second.
+- **Device Buffer.** It is set per run, the way `soak.py` sets it (`device_out.device_buffer`).
+  On E and up to the device manager it is Device Out's own setting `buffer_ms`, set on the node.
+  E has no soak harness, so the script carries its own copies of the harness's helpers. From the
+  bisect on, each run also records the buffer PortAudio reports for the stream (`device_ms`).
+- **Python path.** `--python-callbacks` sets `portaudio_system.rt_library` to `None`, as the
+  Audio setting does.
+- **Speakers.** The MacBook Pro Speakers play a quiet tone (-50 dBFS). No tone can be
+  captured from them, so the counters are the measure.
+- **BlackHole 16ch.** The tone is recorded back in a second process (two streams on one
+  device in one process interfere), and gaps are counted where the sine's recurrence
+  `x[n] − 2cos(ω)x[n−1] + x[n−2]` jumps.
+  - The gap detector catches a 2 ms zero gap and a 500-sample skip in a synthetic signal.
+  - On BlackHole, gaps track `late` one for one when nothing is trimmed: A at 20 ms counted
+    9 `late` and 9 gaps.
+- **Load.** The studio's UI holds the interpreter now and then; a headless run does not. To
+  imitate that, a thread holds the GIL with a single C call (`math.factorial`, calibrated)
+  for 30 ms or 80 ms, twice a second. A 1 ms ticker confirmed that the hold blocks other
+  threads for its whole length.
+
+Cells: `late` / dropped_frames in the 60 s; for BlackHole, also the gaps in the captured tone.
+`late` is the device running dry (an audible click, as #360's tone test showed). dropped_frames
+is `overruns`: the queue was full (A, B) or a burst was trimmed (C, D). "C, Python" is C with its
+Python callbacks setting on, which only affects the input; C's output is always Python.
+
+### No load
+
+| Device, Device Buffer | A | B | C | C, Python | D, C path | D, Python |
+|---|---|---|---|---|---|---|
+| Speakers, 300 ms | 0 / 0 | 0 / 0 | 0 / 2457 | 0 / 2535 | 0 / 0 | 0 / 2574 |
+| Speakers, 100 ms | 0 / – | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Speakers, 40 ms | 11 / 0 | 8 / 0 | 5 / 2474 | 4 / 0 | 2 / 0 | 10 / 0 |
+| Speakers, 20 ms | 7 / 0 | 10 / 0 | 2 / 0 | 3 / 0 | 2 / 0 | 11 / 0 |
+| BlackHole, 300 ms | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps | 0 / 2439 · 1 gap | 0 / 2447 · 1 gap | 0 / 0 · 0 gaps | 0 / 2482 · 1 gap |
+| BlackHole, 100 ms | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps | 0 / 2502 · 1 gap | 0 / 0 · 0 gaps | 0 / 2557 · 1 gap | 0 / 0 · 0 gaps |
+| BlackHole, 40 ms | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps | 1 / 0 · 2 gaps | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps |
+| BlackHole, 20 ms | 9 / 0 · 9 gaps | 3 / 0 · 5 gaps | 2 / 0 · 2 gaps | 4 / 0 · 5 gaps | 7 / 2437 · 12 gaps | 13 / 2559 · 16 gaps |
+
+### 30 ms GIL holds, twice a second
+
+| Device, Device Buffer | A | B | C | C, Python | D, C path | D, Python |
+|---|---|---|---|---|---|---|
+| Speakers, 100 ms | 0 / 0 | 0 / 0 | 0 / 2500 | 0 / 0 | 0 / 2630 | 0 / 2647 |
+| Speakers, 20 ms | 120 / 96617 | 124 / 97128 | 118 / 144212 | 112 / 139411 | 114 / 198573 | 122 / 147078 |
+| BlackHole, 100 ms | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps | 0 / 2637 · 1 gap | 1 / 7539 · 4 gaps | 0 / 2653 · 1 gap | 0 / 2480 · 1 gap |
+| BlackHole, 20 ms | 118 / 149884 · 397 gaps | 114 / 128628 · 380 gaps | 128 / 177895 · 293 gaps | 117 / 179606 · 281 gaps | 122 / 203166 · 302 gaps | 128 / 178213 · 292 gaps |
+
+### 80 ms GIL holds, twice a second
+
+| Device, Device Buffer | A | B | C | C, Python | D, C path | D, Python |
+|---|---|---|---|---|---|---|
+| Speakers, 100 ms | 103 / 104547 | 102 / 14238 | 108 / 198966 | 109 / 182346 | 82 / 119587 | 113 / 240732 |
+| Speakers, 40 ms | 102 / 388950 | | | | 99 / 319909, 99 / 327421 | |
+| BlackHole, 100 ms | 0 / 0 · 0 gaps (an outlier) | 87 / 50340 · 247 gaps | 88 / 147173 · 246 gaps | 82 / 89440 · 203 gaps | 89 / 121744 · 240 gaps | 81 / 104580 · 197 gaps |
+| BlackHole, 40 ms | 99 / 336208 · 351 gaps | | | | 100 / 332483 · 294 gaps, 99 / 330060 · 301 gaps | |
+
+### What the queue does under load (speakers, final status)
+
+| | A | B | C | D, C path | D, Python |
+|---|---|---|---|---|---|
+| 30 ms holds, 20 ms buffer | queue 995 ms | 1039 ms | 84 ms | 107 ms | 76 ms |
+| 80 ms holds, 100 ms buffer | queue 994 ms | 1100 ms | 111 ms | 137 ms | 111 ms |
+
+## E (v0.6.5) and the bisect
+
+E, measured the same way:
+
+| Device, Device Buffer | no load | 30 ms holds | 80 ms holds |
+|---|---|---|---|
+| Speakers, 300 ms | 0 / 0 | | |
+| Speakers, 100 ms | 0 / 0 | 0 / 0 | 0 / 0 |
+| Speakers, 40 ms | 0 / 0 | | 102 / 0 |
+| Speakers, 20 ms | 1 / 0 | 6 / 0 | |
+| BlackHole, 300 / 100 / 40 / 20 ms | 0 / 0 · 0 gaps each | 0 / 0 · 0 gaps (100, 20) | 0 / 0 · 0 gaps (100, 40) |
+
+E is far cleaner than A at the same setting. Bisect, from E to A (`git log v0.6.5..v0.6.10 --
+barn/haybale-audio`), on the configurations that set them apart. Each cell is `late` / dropped_frames,
+with the buffer PortAudio reports in brackets:
+
+| Point | Speakers 20 ms, 30 ms holds | BlackHole 20 ms, 30 ms holds | Speakers 100 ms, 80 ms holds | BlackHole 100 ms, 80 ms holds |
+|---|---|---|---|---|
+| E `bb3accd99` | 9 / 0 (63 ms) | 0 / 0 (105 ms) | 0 / 0 (441 ms) | 0 / 0 (427 ms) |
+| before Lines `5a1383c79` | 38 / 0 (63 ms) | 0 / 0 (105 ms) | 0 / 0 (441 ms) | 0 / 0 (427 ms) |
+| Lines #317 `8661cec89` | 52 / 0 (63 ms) | 0 / 0 (105 ms) | 0 / 0 (441 ms) | 0 / 0 (427 ms) |
+| before #342 `14be9913f` | 51 / 10221 (63 ms) | 0 / 0 (105 ms) | 0 / 0 (441 ms) | 0 / 0 (427 ms) |
+| A `0ba4f4b0d` (#342) | 114 / 83577 (39 ms) | 117 / 92272 · 361 gaps (27 ms) | 103 / 12259 (110 ms) | 87 / 38173 · 223 gaps (110 ms) |
+
+The step is #342 (`24f7e098b`, "on macOS Device Out plays about its Device Buffer"). It asks
+PortAudio for a share of the Device Buffer (`asked_latency`), so the real buffer shrinks to what
+the setting says: 100 ms reports 441 ms before #342 and 110 ms after. On the speakers at 20 ms,
+`late` under 30 ms holds also rises from 9 (E) to about 50 before #342 at an unchanged buffer,
+somewhere among #283, #302/#304 and Lines. Each of those is one run, so that step is not certain.
+
+### At equal real buffers
+
+A and D at the settings that give E's real buffers (speakers):
+
+| | 30 ms holds, ~60 ms real | 30 ms holds, ~100 ms real | 80 ms holds, ~420 ms real | 80 ms holds, ~444 ms real |
+|---|---|---|---|---|
+| E | 9 / 0 (63 ms, set 20) | | 0 / 0 (441 ms, set 100) | |
+| A | 62 / 0 (set 60) | 0 / 0 (set 100) | 0 / 0 (416 ms, set 300) | 0 / 0 (set 450) |
+| D, C path | 0 / 4913 | 0 / 2401 | 9 / 152635 (300 ms) | 7 / 162556 (450 ms) |
+| D, Python | 38 / 15196 | 0 / 2444 | 108 / 198443 | 134 / 193147 |
+
+At about 440 ms, A is as clean as E. D is not: on both paths it drops 150–200 k frames a minute.
+
+### The trim (#375)
+
+Speakers and BlackHole at a 450 ms Device Buffer with 80 ms holds:
+
+| | A | B | C | D, C path | D, Python |
+|---|---|---|---|---|---|
+| Speakers | 0 / 0 | 0 / 0 | 87 / 122134 | 7 / 90297 | 100 / 115163 |
+| BlackHole | 0 / 0 · 0 gaps | 0 / 0 · 0 gaps | 14 / 74827 · 62 gaps | 15 / 66982 · 83 gaps | 9 / 92081 · 65 gaps |
+| Same, trim off (`--no-trim`: `MIN_AHEAD_SECONDS` = 1e6 in the test process) | | | 0 / 0, 0 / 0 · 0 gaps | 0 / 0, 0 / 0 · 0 gaps | 0 / 0, 0 / 0 · 0 gaps |
+
+The regression starts at C, and the trim alone causes it. The trim drops the queue down to the
+Prefill whenever it runs more than max(Prefill, 50 ms) above it
+([device.py at C](https://github.com/going-haywire/haywire/blob/cecd27d18/barn/haybale-audio/haybale_audio/io/device.py#L324-L325),
+`PullBuffer.write`).
+- **What happens after a hold:** the feeding thread, held by the GIL, stops taking from the queue,
+  while the File Player's backlog arrives at once. The queue jumps over the limit and is cut,
+  although the device's 450 ms buffer would have played straight through. The skip is audible,
+  and with the queue emptied the device also runs dry, which counts as `late`.
+- **What it was for:** on A and B the same backlog rides on the queue and playback falls behind
+  by up to about 1 s at small buffers (the queue table above), which is what the trim was meant
+  to stop.
+
+## Findings
+
+1. **#375's burst trim is a regression (C, `cecd27d18`).** At a large Device Buffer it turns
+   every hold into a skip, which v0.6.10 rode out. Raising the Device Buffer, the remedy the
+   status gives, no longer works. The table above proves it: trim off, clean. It affects C and D
+   on both output paths, so it is not slice 3's C output.
+2. **#342 changed the scale of the Device Buffer on macOS.**
+   - **The scale:** v0.6.5's 100 ms played about 440 ms, and v0.6.10's 100 ms plays about 110 ms.
+   - **Equal buffers:** at equal real buffers, v0.6.10 rides out holds as v0.6.5 does: 80 ms
+     holds at about 440 ms give 0 / 0 on both.
+   - **What it means:** the change is deliberate, so the code is not worse. But a saved setting
+     now gives a quarter of the headroom it gave, and the owner's ear compares settings, not
+     real buffers.
+3. **At small real buffers, A–D drop out alike.** That is the A–D tables at 20–100 ms: no change
+   in `late` from A to D, and D's C path counts the fewest with no load.
+4. **A smaller step before #342** (E → before Lines, speakers, 63 ms real, 30 ms holds) took
+   `late` from 9 to about 50. That is one run per point, and A at 60 ms gives 62. It is real
+   enough to note but small next to findings 1 and 2.
+5. **The #409 rounds** played at a 20 ms Device Buffer, about 39 ms real on the speakers. That
+   is the worst case for findings 2 and 3, and round 1 also hit a D bug (fixed in `fe53827b1`).
+6. **D, C path: one stuck output, not reproduced.** In the first batch with 80 ms holds, the
+   device was "lost" and reopened, the reopen failed with `PortAudioError -9986`, and the next
+   run hung. None of 6 repeats did it again.
+
+**Limits.** These runs are headless. The holds only stand in for the studio's load, and the
+speakers give counters, not a recording; on BlackHole the counters and the captured gaps agree.
+
+## Decided (the owner, 2026-12-07)
+
+The regression gets no fix of its own. Device Out moves to one buffer on the C ring, which
+removes the burst trim together with the queue in front of the ring:
+[2026-12-07-audio-one-buffer-design.md](2026-12-07-audio-one-buffer-design.md), *Decided*. The
+listening round is dropped, since that design ends in its own live check, and #409 closes.

@@ -1,0 +1,198 @@
+# Audio output: one buffer on the C ring (#323, the owner's option a)
+
+Status: agreed by the owner (2026-12-07, *Decided* below). The evidence comes from a spike on macOS
+(`workbench/playground/audio-one-buffer/`); Linux and Windows are not measured yet.
+
+## What the owner asked for
+
+A clean playback engine with as little latency as the machine's load allows, robust when devices
+are plugged and unplugged, with feedback precise enough to act on. It should run reliably on
+macOS, Linux and Windows, and a patch made on one machine should play on another that has the
+devices. The code should be simple and robust.
+
+This design covers the first and third points for output: the latency, the cleanness and the
+feedback. Plug and unplug and the other two OSes come after it (*Not in this design*).
+
+## Haywire's restriction, and the bound it sets
+
+Haywire's audio is produced in Python, by the graph's flows, in the process that also runs the
+studio. The graph cannot move to a process of its own while the browser shows it (the owner,
+2026-12-07). Whatever holds the interpreter in that process (UI work, a collection, an import, a
+slow node) delays the producer. During a delay the device can only play audio that is already
+queued for it. So **no design can play clean with less audio queued than the longest hold**, and
+that queued audio is the latency.
+
+The bound is therefore `latency ≥ longest hold + about one device period and one block`. The
+question for any design is how close to that bound it plays clean, and whether it can tell.
+
+## Evidence
+
+The spike (`spike.py`, `sweep.py`, `follow.sh`, `floor_qos.sh`) used one producer for every design
+and the same loads:
+
+- **Producer:** a Python thread writes 256-frame blocks of a 440 Hz tone, paced by the clock, as
+  the File Player does.
+- **Loads:**
+  - *holds:* another thread holds the interpreter for exactly 10–150 ms, twice a second;
+  - *busy threads:* 4 threads run pure Python all the time.
+- **What counts:** a run is clean when its tone, captured from the BlackHole loopback in a second
+  process, has no gap. The latency is measured end to end from the same capture: a click on the
+  second channel, from its write to its capture.
+
+Three designs share one principle and differ in who plays the device:
+
+- **C ring:** the producer writes straight into haywire-audiocore's ring, and the C callback plays
+  it. This is the one buffer this design proposes.
+- **Blocking:** PortAudio's blocking stream, as v0.6.5 and the Python path use. PortAudio's own
+  callback plays PortAudio's own ring.
+- **Python callback:** a sounddevice callback plays a Python queue. The device's thread needs the
+  interpreter.
+
+### Lowest real latency that played clean (macOS, BlackHole)
+
+| Load | C ring, 3.12 | Blocking, 3.12 | Python callback, 3.12 | C ring, 3.14t (no GIL) |
+|---|---|---|---|---|
+| none | 40–50 ms | 43 ms | 40 ms | 30–50 ms |
+| holds of 10 ms | 30 ms | 92 ms | **fails**: 36 gaps in 15 s, backlog creeps | 30 ms |
+| holds of 30 ms | 41 ms | 97 ms | **fails** | 30 ms |
+| holds of 80 ms | 99 ms | 191 ms | **fails** | 30 ms |
+| holds of 150 ms | 158 ms | 397–432 ms (204–231 ms not clean) | **fails** | 30 ms |
+| 4 busy Python threads | not clean up to 400 ms (one C call per block: 5–14 gaps in 30 s) | 420 ms | **fails** | **14 ms** |
+
+The 3.14t column for blocking and the Python callback is in the sweep's results. Without a GIL
+they play clean as well: blocking at 46–96 ms (holds up to 30 ms) and the Python callback at
+29–99 ms.
+
+What the table shows:
+
+1. **With the GIL, the C ring plays at the bound:** each hold plus 10–20 ms. The blocking stream
+   plays clean too, but only at 2–3× that latency.
+   - **Why:** its ring is sized by PortAudio's rules for each host API, in coarse steps of 43, 90,
+     205, 397 and 432 ms on this Mac.
+   - **What that costs:** the setting does not choose it (#342 had to guess `CORE_AUDIO_SHARE` =
+     0.25), and its fill can't be read.
+2. **The Python callback fails under every hold, and it does not notice.**
+   - **The failure:** its counter stays at 0 while the capture has 36–56 gaps.
+   - **Why the backlog grows:** each missed period is a period the device never takes, so the queue
+     creeps toward a second of delay. This is how A and B fell 1 s behind.
+3. **Today's #409 pipeline is far from the bound.** In the regression check, D's C path with 80 ms
+   holds at a 100 ms buffer ran dry 82 times a minute and dropped 120 k frames. The one-buffer C
+   ring plays clean at 99 ms under the same load.
+   - **The difference:** the queue and the Python thread in front of the ring, and the trim.
+   - **Caveat:** the spike's producer is a bare thread, not the graph. That leaves out the
+     interpreter's own work per block (about 0.25 ms in the tone graph).
+4. **Without a GIL, holds in other threads stop mattering.** On 3.14t the C ring plays clean at
+   30 ms under holds of every length, and at 14 ms under 4 busy threads.
+5. **With the GIL, CPU-bound Python threads starve the producer, and no design fixes that.** With
+   4 busy threads on 3.12, the producer runs up to 2 s late. Each call into C releases the GIL, and
+   getting it back costs up to a switch interval per busy thread.
+   - **One call per block helps:** cutting the producer's calls into C from four per block to one
+     takes it from about 200 gaps to 5–14 in 30 s, but not to clean.
+   - **Only two things help fully:** fewer busy threads, or no GIL.
+6. **The floor with no load is the OS scheduler, not the GIL.** On both Pythons the producer thread
+   sometimes wakes late, now and then by 20–50 ms.
+   - **Below 30 ms:** 15–20 ms played clean in only 1–2 of 3 runs of 40 s.
+   - **At 30 ms:** clean in 6 of 6 runs in the last batch, but in 1–2 of 2 in earlier ones.
+   - **From 40–50 ms:** clean every time.
+   - **QoS:** asking macOS for interactive scheduling for the producer thread (QoS *user
+     interactive*) changed nothing measurable.
+7. **A large ring raises the latency by itself, to the longest hold, at the cost of one dropout.**
+   - **Why:** after a hold longer than what is queued, the producer writes the whole hold's audio
+     at once, and a ring with room keeps it.
+   - **Measured** with the Device Buffer at 10 ms and a 500 ms ring: holds of 30 / 80 / 150 ms
+     cost 0–2 gaps, then played clean at 40 / 89 / 172 ms.
+
+### Free-threaded Python (3.14t) today
+
+Haywire does not run without the GIL yet. Two dependencies stand in the way; with stand-ins for
+them, a full boot (core, the studio's libraries, audio, NiceGUI) keeps the GIL off:
+
+- `orjson`, which NiceGUI needs, has no free-threaded build at all.
+- `samplerate`, haybale-audio's resampler, has not declared that it can run without the GIL, so
+  importing it turns the GIL back on.
+
+Not checked: the libraries outside the audio path (OpenCV in haybale-image, torch in
+haybale-models).
+
+## The design
+
+The C path becomes the only realtime path on every OS where haywire-audiocore has a wheel.
+
+1. **One buffer per output.**
+   - **Writing:** Device Out converts each block to the device's rate and channels and writes it
+     straight into the C ring, with one call into C per block. The C callback is the ring's only
+     reader.
+   - **What goes:** `PullBuffer`'s queue, the burst trim (`MIN_AHEAD_SECONDS`), the
+     `OutputLine._feed` thread and its "wait while the device still has some" rule, and
+     `asked_latency` with `CORE_AUDIO_SHARE` and `CORE_AUDIO_LEAST_S`. The device's period comes
+     from the C counters (`period_frames`).
+2. **Latency that follows the load.** The Device Buffer becomes the least latency (the target),
+   and the ring is made large, up to a ceiling (500 ms, say).
+   - **Rising:** after a hold longer than what is queued, the ring keeps the backlog, so the
+     latency rises by itself to the hold. That costs one dropout, not one per hold (finding 7).
+   - **Falling:** a slow rate controller on the ring's fill, the drift controller pointed at the
+     ring rather than at a Python queue, brings the latency back down to the target. It steers by
+     at most about 0.1 %, which nobody hears (1 ms a second).
+   - **The same controller:** it also absorbs the drift between the producer's clock and the
+     device's.
+3. **Feedback in numbers, with the cause.** From what the engine measures:
+   - **The latency now:** the ring's fill plus the device's own latency.
+   - **The longest delay of the producer:** the time between writes.
+   - **Whether the interpreter was held:** a 1 ms ticker thread, as the soak's `GilWatch` does,
+     tells a hold of the whole process apart from a slow graph.
+
+   Device Out's status then says, for example: "latency 88 ms (least 30): raised at 12:03:10 after
+   the program was busy for 80 ms; back to 30 ms within a minute if it doesn't happen again".
+   When a hold exceeds the ceiling, it names the ceiling and what held the program. The dropout
+   badge (#349) keeps its states and gets these numbers.
+4. **The input as it is.** The C ring of slice 2 records into a 2 s ring, which already holds
+   every hold but an import of torch.
+5. **The fallback where haywire-audiocore has no wheel:** PortAudio's blocking streams. They are
+   GIL-free inside, just coarse (finding 1). The Python callbacks and the `python_callbacks`
+   setting go, since they fail under every hold and hide it (finding 2).
+6. **Fewer GIL hand-offs on the realtime path:** one call into C per block, and counters read by
+   the status's timer, not per block (finding 5).
+
+## Decided (the owner, 2026-12-07)
+
+1. **Several Device Outs on one device: a ring per Device Out, summed in the C callback.**
+   Several Device Outs on one device, in one graph or in several, still play their sum, as today.
+   - **Today:** `OutputLine.render` sums the users in Python, on the feeding thread this design
+     removes.
+   - **In C:** `rt_pa_output_callback` (haywire-audiocore, `csrc/rt_stream.c`) reads one ring now.
+     A mixing output reads each Device Out's ring and adds it in, which is a new ABI version (2).
+   - **Each Device Out keeps its own:** ring, least latency and counters. A ring that runs dry adds
+     silence while the others play on, and the dropout is counted on its own Device Out. A latency
+     raised by a hold raises only that Device Out's.
+   - **Unchanged:** the sum can clip, as today. The JACK output's callback sums in the same way.
+   - **What C needs:** a Device Out joining or leaving while the device plays takes a slot in a
+     fixed table. A slot is freed only after the callback has stopped reading it.
+   - **Not measured yet.** The first step's tests and the regression harness check it: two Device
+     Outs with two tones on one device, both in the capture.
+2. **Free-threaded Python: tracked** in #427. It lists the blockers (`orjson` through NiceGUI, and
+   `samplerate`), and the soak harness gets a check on 3.14t. The design does not wait for it.
+3. **A graph headless in a dedicated process:** its own design later, #428.
+4. **This design and its spike** go to PR #415 as the record, merged without the listening round:
+   the plan of work ends in its own live check. The implementation starts as a new task from
+   master.
+5. **#409 closes.** The new task takes `RtOutput`, its ring sizing and its tests from #409's
+   branch.
+6. **System default's Device Buffer stays at 20 ms** until the new engine lands.
+
+## Not in this design
+
+- **Plug and unplug.** On macOS and Windows, PortAudio sees a new device only after a restart that
+  closes every stream. A spike of a device layer built on miniaudio, inside haywire-audiocore, is
+  the owner's option b.
+- **Linux and Windows.** The spike and the tone test have to run there, with a loopback device
+  (a PipeWire null sink, VB-Cable), before this design is called cross-platform.
+- **The input's 2 s ring and a torch import.** That is a separate question.
+
+## Plan of work
+
+1. haywire-audiocore: the mixing output (ABI 2, *Decided* 1), with its C tests.
+2. Replace the output's path with the one buffer (points 1, 5 and 6), behind the C library, with
+   its tests. Measure it with the regression harness (`workbench/playground/audio-regression/`)
+   against v0.6.5 at equal real buffers. The bar is the spike's C ring row.
+3. Latency that follows the load (point 2), and its feedback (point 3).
+4. Live check: the tone test in the studio on the MacBook speakers, with the owner.
