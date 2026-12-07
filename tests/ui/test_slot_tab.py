@@ -68,6 +68,17 @@ class _FakeRegistry:
 _REGISTRY = _FakeRegistry()
 
 
+class _FakeProps(dict):
+    """NiceGUI's ``Element.props``: the element's props as a dict, also callable as ``.props("…")``."""
+
+    def __init__(self, element: Any) -> None:
+        super().__init__()
+        self._element = element
+
+    def __call__(self, *_a: Any, **_k: Any) -> Any:
+        return self._element
+
+
 class _FakeContainer:
     # Tests stamp ad-hoc marker attributes on instances to record how the
     # element was constructed; __setattr__/__getattr__ are typed loosely so
@@ -83,7 +94,7 @@ class _FakeContainer:
         self.visible = True
         self.value = None
         self.children = []
-        self._props = {}
+        self._props = _FakeProps(self)
         self.handlers: dict = {}
 
     def clear(self):
@@ -107,8 +118,9 @@ class _FakeContainer:
     def style(self, *_a, **_k):
         return self
 
-    def props(self, *_a, **_k):
-        return self
+    @property
+    def props(self) -> _FakeProps:
+        return self._props
 
     def tooltip(self, *_a, **_k):
         return self
@@ -457,6 +469,25 @@ def test_the_slot_wrapper_carries_its_name(monkeypatch):
 
     wrapper = created[0][1]
     assert wrapper._props.get("text") == 'data-hw-slot="info"'
+
+
+def test_each_tab_carries_its_binding_id_as_test_id(monkeypatch):
+    """A scripted client finds a tab by ``data-testid="slot-tab:<binding id>"`` (#379).
+
+    The id goes in as a prop value, never through the parsed ``.props("…")`` string, so a path
+    with a space or a quote stays whole.
+    """
+    created = _install_ui_fakes(monkeypatch)
+    slot = _slot(
+        session=SimpleNamespace(context=_ALLOW_ALL_CONTEXT), name=SlotName.EDIT, registry=_FakeRegistry()
+    )
+    _render(slot, _FakeContainer())
+    slot.reveal(Reveal(editor=_editor_cls("a"), binding_id='/tmp/my "a".graph', label="a"))
+
+    tab = next(
+        c for (kind, c) in created if kind == "tab" and c._kwargs.get("name") == 'a::/tmp/my "a".graph'
+    )
+    assert tab.props["data-testid"] == 'slot-tab:a::/tmp/my "a".graph'
 
 
 def _click_tab(created, binding_id):

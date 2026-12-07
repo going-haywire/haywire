@@ -4,7 +4,7 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
 
 | | |
 |---|---|
-| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b (*Decisions*); no pipeline, no image in `docs/`, no CI change yet |
+| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); no pipeline, no image in `docs/`, no CI change yet |
 
 ## Summary
 
@@ -251,13 +251,26 @@ theme, which reads well on either site scheme.
 
 ## Studio support it needs (decision 7)
 
-In core, each small and each testable in the browser tier:
+In core, each small and each testable in the browser tier. Landed by
+[#398](https://github.com/going-haywire/haywire/pull/398) (slice 1):
 
-- **Readiness marks:** the shell stamps `data-hw-synced` last, as harness pages do, and the
-  canvas stamps `data-hw-fit-done` once its fit has run, as `_centre_when_ready` does in the
-  harness. Tests of the real shell can then wait the same way.
-- **Test ids** on what scenes click: the rail icons, haystack entries, editor tabs, panel
-  headers.
+- **Readiness marks:** the shell stamps `data-hw-synced` last, as harness pages do
+  (`AppShell._stamp_synced`), and every canvas stamps `data-hw-fit-done` once its fit has run
+  (`ZoomPanContainer`, which the harness's canvases share), so `goto_ready` and
+  `wait_for_canvas_settled` wait on the real shell as on a harness page. A graph that loads in
+  chunks fits once more after its last chunk, after the mark.
+- **Test ids** on what scenes click (decision 9): `data-testid="<kind>:<key>"`, the key being
+  the id the code already routes by.
+  - `slot-tab:<binding id>` on a slot's rail icon or tab, e.g.
+    `slot-tab:haybale-haystack:editor:HaystackEditor`, or
+    `slot-tab:haybale-graph-editor:editor:GraphEditor::<graph path>` for a graph's tab; rail
+    icons and tabs share the kind because one code path draws them, and `[data-hw-slot=…]`
+    tells the slots apart.
+  - `haystack-entry:<binding id>` on a Haystack row: the graph file's absolute path, or its
+    graph id while unsaved.
+  - `panel:<panel registry key>` on a Properties panel; its header is the panel's first
+    `[aria-expanded]` (decision 10), Quasar's accessibility marker, which also says whether
+    the panel is open.
 - **The session id stays** in the status bar (decided 2026-12-06). It is a new `uuid4` on
   every page load
   ([app.py:372](../../packages/haywire-studio/src/haywire_studio/app.py#L372),
@@ -268,7 +281,8 @@ Not chosen: workarounds in the scene runner (coordinates, structural selectors),
 
 ## Slices
 
-1. **Studio support** (decision 7) with browser-tier tests.
+1. **Studio support** (decisions 7, 9, 10) with browser-tier tests. Landed by
+   [#398](https://github.com/going-haywire/haywire/pull/398).
 2. **The generator and three scenes** for P6's first pages: `scripts/generate_scenes.py`,
    `scripts/scenes.py`, `--check`, the gitignore entry, the docs job (Chromium, scratch studio,
    one capture per scene, artifact). Measures CI's time and records it here.
@@ -308,3 +322,12 @@ the options not chosen.
    studio as the spike did.
 8. **Beyond stills: b.** Stills now, numbered callouts drawn by the scene in a later slice
    (*Beyond stills*). Not chosen: a) stills only; c) also short recordings.
+9. **Test-id scheme: a.** `data-testid="<kind>:<key>"`, the key being the id the code already
+   routes by (*Studio support*): every id unique, no new names, none depends on wording.
+   Not chosen: b) haystack entries keyed by their visible name, which two files of one name
+   share; c) the kind in `data-testid` and the key in a second attribute, which
+   `get_by_test_id` alone cannot pick out; d) short hyphenated names from class names, which
+   clash across libraries and need an extra rule for graph tabs.
+10. **How a scene clicks a panel header: a.** The panel's first `[aria-expanded]`, no new code
+    (*Studio support*). Not chosen: b) an `hw-expansion-header` class through `header-class`;
+    c) a click by offset from the panel's top edge.

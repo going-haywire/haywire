@@ -78,6 +78,7 @@ class TabSlot(Slot):
             ):
                 for wrapper in bindings:
                     tab_el = ui.tab(name=wrapper.editor_binding_id, label="").props("no-caps")
+                    self._stamp_bar_item(tab_el, wrapper)
                     if self._foldable:
                         tab_el.on(
                             "click",

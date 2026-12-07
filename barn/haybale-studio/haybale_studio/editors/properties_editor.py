@@ -340,7 +340,10 @@ class PropertiesEditor(BaseEditor):
                     default_open=identity.default_open,
                     state=self._state_bag,
                     panel_key=panel_key,
-                ):
+                ) as section:
+                    # Test id for scripted clients (browser tests, documentation scenes). Quasar
+                    # gives the header no attributes; it is the section's first [aria-expanded].
+                    section.props["data-testid"] = f"panel:{identity.registry_key}"
                     panel_container = ui.column().classes("w-full gap-1")
                     layout = PanelLayout(panel_container, state_bag=self._state_bag)
                     render_panel(panel_cls, context, layout, registry=panel_registry)
