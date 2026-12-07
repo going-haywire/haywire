@@ -2130,6 +2130,7 @@ def register_routes(library_service) -> None:
             # The harness sets the workspace root after the library boot (app.py), so the boot's
             # HaystackState.on_enable raised and left the state unresolved; run it now the root
             # is set. Repeating it is harmless: it resolves the same services again.
+            # .insights/project_harness_states_not_enabled.md
             haystack.on_enable()
             entry = haystack.create_new()
             ui.label(entry.binding_id).style("display: none;").props('data-testid="shell-graph-id"')
