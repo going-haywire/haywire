@@ -71,10 +71,10 @@ its registration.
   every draw, so an element kept from one draw is gone in the next. What must outlast a
   redraw (the open panels above) is set in `__init__`.
 - **Redraw with `@redraw_on`, act with `@react_on`.** A `@redraw_on` handler may be empty;
-  the editor redraws once per signal, however many of its handlers matched. A `@react_on`
-  handler redraws nothing unless it calls `self.wrapper.redraw()`; a signal that needs
-  both gets two handlers. Handlers run on every matching signal, also for a tab in the
-  background, so keep them cheap.
+  the editor redraws after each one that matches, so two handlers on one signal draw it
+  twice: give a signal one `@redraw_on` handler. A handler that raises redraws nothing. A
+  `@react_on` handler redraws nothing unless it calls `self.wrapper.redraw()`. Handlers
+  run on every matching signal, also for a tab in the background, so keep them cheap.
 - **An editor whose tabs open per payload answers reveals with `@reveal_on`.** With none
   of its tabs open it has no instance, so no `@react_on` handler exists to answer. The
   hook decides first and writes second, writes only to `context` (the class is shared by

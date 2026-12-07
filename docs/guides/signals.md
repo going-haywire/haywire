@@ -317,7 +317,7 @@ class FileViewerEditor(BaseEditor):
         ...
 ```
 
-[`@redraw_on`](../reference/api/redraw_on.md) triggers `wrapper.redraw()` after the handler returns — exactly once per dispatch pass even if several [`@redraw_on`](../reference/api/redraw_on.md) handlers on this editor match the same signal. [`@react_on`](../reference/api/react_on.md) is for pure side-effects without redraw.
+[`@redraw_on`](../reference/api/redraw_on.md) triggers `wrapper.redraw()` after the handler returns, once per handler: several [`@redraw_on`](../reference/api/redraw_on.md) handlers on this editor matching the same signal redraw it once each. [`@react_on`](../reference/api/react_on.md) is for pure side-effects without redraw.
 
 ### Inside the handler
 
