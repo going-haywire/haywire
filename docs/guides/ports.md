@@ -79,8 +79,8 @@ def worker(self, context: ExecutionContext, value: float, name: str = "default")
 
 [`BaseNode.value`](../reference/api/BaseNode.md#value) and
 [`BaseNode.out`](../reference/api/BaseNode.md#out) take and give values unwrapped, in
-every shape: a pooled inlet reads as a dict with one entry per feeding edge, an array as
-a list. [`DataPort.is_linked`](../reference/api/DataPort.md#is_linked) says whether an
+every shape: a pooled inlet reads as a dict keyed by the id of each feeding edge (haybale-core's
+pooled type still says node ids, until [#423](https://github.com/going-haywire/haywire/issues/423) is fixed), an array as a list. [`DataPort.is_linked`](../reference/api/DataPort.md#is_linked) says whether an
 edge holds the port, and [`DataPort.data`](../reference/api/DataPort.md#data) is the field
 behind it.
 

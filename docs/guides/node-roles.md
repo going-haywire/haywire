@@ -84,6 +84,9 @@ another by name. A listener needs an emitter, so the two come as a pair.
 
 from: `CallbackEventNode` — registry_key: `haybale-example:node:CallbackEventNode`
 
+The example subscribes through a private method of its delivery bag, until [#424](https://github.com/going-haywire/haywire/issues/424) is fixed;
+copy its shape, not that call.
+
 **Emitter.** Source: `barn/haybale-example/haybale_example/nodes/emits/callback_emit.py`
 
 ```python
