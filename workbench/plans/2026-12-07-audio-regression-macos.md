@@ -1,6 +1,7 @@
 # Audio regression check on macOS (#323, before slice 3 goes on)
 
-Status: headless measurements done (A–E and a bisect between E and A); listening round pending.
+Status: done (headless: A–E and a bisect between E and A); the listening round was dropped
+(*Decided* at the end).
 
 **Verdict.** Two changes made Device Out on macOS worse, both measured headless:
 
@@ -196,10 +197,9 @@ Prefill whenever it runs more than max(Prefill, 50 ms) above it
 **Limits.** These runs are headless. The holds only stand in for the studio's load, and the
 speakers give counters, not a recording; on BlackHole the counters and the captured gaps agree.
 
-## Listening round (pending)
+## Decided (the owner, 2026-12-07)
 
-Proposed in the PR, decision 1.
-
-## Needs a decision
-
-See the PR body.
+The regression gets no fix of its own. Device Out moves to one buffer on the C ring, which
+removes the burst trim together with the queue in front of the ring:
+[2026-12-07-audio-one-buffer-design.md](2026-12-07-audio-one-buffer-design.md), *Decided*. The
+listening round is dropped, since that design ends in its own live check, and #409 closes.

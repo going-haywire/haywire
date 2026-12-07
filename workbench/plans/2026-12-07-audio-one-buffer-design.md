@@ -169,11 +169,15 @@ The C path becomes the only realtime path on every OS where haywire-audiocore ha
      fixed table. A slot is freed only after the callback has stopped reading it.
    - **Not measured yet.** The first step's tests and the regression harness check it: two Device
      Outs with two tones on one device, both in the capture.
-2. **Free-threaded Python: tracked.** An issue lists the blockers (`orjson` through NiceGUI, and
+2. **Free-threaded Python: tracked** in #427. It lists the blockers (`orjson` through NiceGUI, and
    `samplerate`), and the soak harness gets a check on 3.14t. The design does not wait for it.
-3. **A graph headless in a dedicated process:** its own design later.
-4. **This design and its spike** go to PR #415 as the record. The implementation starts as a new
-   task from master.
+3. **A graph headless in a dedicated process:** its own design later, #428.
+4. **This design and its spike** go to PR #415 as the record, merged without the listening round:
+   the plan of work ends in its own live check. The implementation starts as a new task from
+   master.
+5. **#409 closes.** The new task takes `RtOutput`, its ring sizing and its tests from #409's
+   branch.
+6. **System default's Device Buffer stays at 20 ms** until the new engine lands.
 
 ## Not in this design
 
