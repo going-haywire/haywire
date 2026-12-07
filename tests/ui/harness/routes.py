@@ -2099,14 +2099,17 @@ def register_routes(library_service) -> None:
     # studio's main page builds it. The layout is the editors' defaults: the
     # workspace is a scratch folder, so no saved layout is read. The route stamps
     # nothing itself: the shell's own ``data-hw-synced`` is what ``goto_ready``
-    # waits for. Backs test_shell_readiness.py.
+    # waits for. ``graph=1`` adds a new untitled graph to the haystack first, as
+    # the Haystack's "+" does, and names its binding id in a hidden
+    # ``shell-graph-id``. Backs test_shell_readiness.py and test_shell_test_ids.py.
     # -------------------------------------------------------------------------
 
     @ui.page("/shell")
-    async def shell_page():
+    async def shell_page(graph: bool = False):
         import tempfile
         from pathlib import Path
 
+        from haybale_haystack.states.haystack_state import HaystackState
         from haywire.core.session.session_manager import SessionManager
         from haywire.core.session.workspace.manager import WorkspaceManager
         from haywire.core.signals import SignalDispatcher
@@ -2122,6 +2125,14 @@ def register_routes(library_service) -> None:
         )
         session.context.active_workbench_theme_key = "haybale-studio:theme:HaywireDarkTheme"
         session.context.active_node_theme_key = "haybale-studio:theme:DefaultNodeTheme"
+        if graph:
+            haystack = session.context.app_data[HaystackState]
+            # The harness sets the workspace root after the library boot (app.py), so the boot's
+            # HaystackState.on_enable raised and left the state unresolved; run it now the root
+            # is set. Repeating it is harmless: it resolves the same services again.
+            haystack.on_enable()
+            entry = haystack.create_new()
+            ui.label(entry.binding_id).style("display: none;").props('data-testid="shell-graph-id"')
         AppShell(session, editor_registry=library_service.injector.get(EditorRegistry)).render()
 
     @ui.page("/graph-lock")
