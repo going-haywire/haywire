@@ -4,7 +4,7 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
 
 | | |
 |---|---|
-| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*); slices 3 and 4 open |
+| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*) and, decided 2026-12-07 (1a), `docs.yml` running the generator before its strict build; slice 3's bake and publish workflows and slice 4 open |
 
 ## Summary
 
@@ -306,9 +306,11 @@ Not chosen: workarounds in the scene runner (coordinates, structural selectors),
 2. **The generator and three scenes** for P6's first pages: `scripts/generate_scenes.py`,
    `scripts/scenes.py`, `--check`, the gitignore entry, the docs job (Chromium, scratch studio,
    one capture per scene, artifact). Measures CI's time and records it here. Landed by
-   [#417](https://github.com/going-haywire/haywire/pull/417).
-3. **Deploy and bake:** `docs.yml` and the publish workflows run the generator; the bake
-   rewrites image links to the site.
+   [#417](https://github.com/going-haywire/haywire/pull/417), with `docs.yml` running the
+   generator too (owner, 2026-12-07: 1a), since the pages' links fail the deploy's strict
+   build without the pictures.
+3. **Deploy and bake:** the publish workflows run the generator; the bake rewrites image
+   links to the site. (`docs.yml` already runs it since slice 2.)
 4. **Callouts** (decision 8 b).
 
 P6's pages link the scenes as slice 2 lands them. The last slice marks P10 done in the parent
