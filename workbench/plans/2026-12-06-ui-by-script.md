@@ -4,7 +4,7 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
 
 | | |
 |---|---|
-| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*) and, decided 2026-12-07 (1a), `docs.yml` running the generator before its strict build; slice 3's bake and publish workflows and slice 4 open |
+| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*) and, decided 2026-12-07 (1a), `docs.yml` running the generator before its strict build; slice 3 landed by [#421](https://github.com/going-haywire/haywire/pull/421): the bake links pictures to the site, and the publish workflows do not run the generator, since the bake needs only the links (owner to confirm on the PR); slice 4 open |
 
 ## Summary
 
@@ -209,8 +209,9 @@ captured once (decision 4), so these controls are the whole guard:
 ## Where images live, and what CI does (decisions 3, 4, 5)
 
 **Generated, gitignored** (`docs/images/scenes/`): the generator runs before every docs build,
-exactly where `generate_reference.py` runs today (the `docs` job in `ci.yml`, `docs.yml`
-before the deploy, and the publish workflows before the bake). Nothing enters git history, and
+where `generate_reference.py` runs before a build of the site (the `docs` job in `ci.yml`
+and `docs.yml` before the deploy). The publish workflows do not run it: the bake rewrites a
+picture's link to the site without reading the file (slice 3). Nothing enters git history, and
 a picture is never older than the code.
 
 Not chosen: committed images (only CI's OS can regenerate them, every UI change re-commits them) or a CI bot that commits them (pushes to contributors' branches).
@@ -246,10 +247,10 @@ The Linux pictures weigh 44, 39 and 157 KiB. Two things slice 2 met on the way:
 element 100 KiB. Twenty pictures add about 3 MB to the site. PNG: lossless, so text and lines
 stay sharp; a smaller format can come later if size matters.
 
-**Farmhand.** `bake_docs.py` bakes only `*.md`
-([bake_docs.py:139](../../scripts/bake_docs.py#L139)), so agents get no images; it would rewrite
-an image link to the published site's URL and keep its alt text, which therefore has to say
-what the picture shows.
+**Farmhand.** `bake_docs.py` bakes only `*.md`, so agents get no images; it rewrites a link
+to a picture under `docs/` to the published site's URL (`site_url` in `mkdocs.yml`) and keeps
+its alt text, which therefore has to say what the picture shows. Landed by slice 3
+([#421](https://github.com/going-haywire/haywire/pull/421)).
 
 ## Beyond stills (decision 8)
 
@@ -309,8 +310,10 @@ Not chosen: workarounds in the scene runner (coordinates, structural selectors),
    [#417](https://github.com/going-haywire/haywire/pull/417), with `docs.yml` running the
    generator too (owner, 2026-12-07: 1a), since the pages' links fail the deploy's strict
    build without the pictures.
-3. **Deploy and bake:** the publish workflows run the generator; the bake rewrites image
-   links to the site. (`docs.yml` already runs it since slice 2.)
+3. **Deploy and bake:** the bake rewrites image links to the site. Landed by
+   [#421](https://github.com/going-haywire/haywire/pull/421). The publish workflows do not
+   run the generator, as planned: the bake needs the links, not the files (`docs.yml` runs it
+   since slice 2).
 4. **Callouts** (decision 8 b).
 
 P6's pages link the scenes as slice 2 lands them. The last slice marks P10 done in the parent

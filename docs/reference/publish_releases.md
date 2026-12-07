@@ -175,7 +175,9 @@ Farmhand serves the full `docs/` tree to an attached agent as MCP resources. Raw
 `docs/` is unservable — `--8<--` snippet directives, relative cross-links, and
 source-file links that don't resolve over MCP — so `scripts/bake_docs.py` bakes
 every `docs/*.md` to pure markdown (snippets expanded; `.md` links →
-`farmhand://docs/...`; source links → versioned GitHub `blob`/`tree` URLs) into a
+`farmhand://docs/...`; source links → versioned GitHub `blob`/`tree` URLs; pictures
+under `docs/` → their URL on the published site, alt text kept, since the wheel ships no
+images and the studio's pictures are generated, so the bake needs no picture file) into a
 gitignored `packages/haywire-core/src/haywire/_baked_docs/` mirror. The
 haywire-core wheel force-includes that mirror as `haywire/docs/`; the sdist
 includes it too, so the from-sdist wheel build finds it.
