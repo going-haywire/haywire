@@ -1498,7 +1498,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1533,7 +1533,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1568,7 +1568,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1603,7 +1603,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2346,7 +2346,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2381,7 +2381,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6293,7 +6293,7 @@
 </span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>
 </span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>    <span class="n">editor</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseEditor</span><span class="p">]</span>
 </span></code></pre></div>
-<p>Naming the class means importing it, which a publisher cannot always do: <code>haywire-core</code> may never import a barn library. So <a href="../../reference/api/Reveal/"><code>Reveal</code></a> is one member of a family rooted at <a href="../../reference/api/RevealSignal/"><code>RevealSignal</code></a>, which carries <code>binding_id</code> and <code>label</code> and <em>nothing</em> about which editor. Subclasses that name no editor (<a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, <a href="../../reference/api/RevealComponentDocs/"><code>RevealComponentDocs</code></a>, <a href="../../reference/api/RevealSource/"><code>RevealSource</code></a>, <a href="../../reference/api/RevealAddVolume/"><code>RevealAddVolume</code></a>) are claimed by whichever editor class declares <a href="../../reference/api/reveal_on/"><code>@reveal_on</code></a> for them — the publisher describes <em>what</em> to show, the editor decides that it is the one to show it. See <a href="../../components/editors/editor-canon/#3-important-concepts">components/editors</a> for the decorator and its hook contract.</p>
+<p>Naming the class means importing it, which a publisher cannot always do: <code>haywire-core</code> may never import a barn library. So <a href="../../reference/api/Reveal/"><code>Reveal</code></a> is one member of a family rooted at <a href="../../reference/api/RevealSignal/"><code>RevealSignal</code></a>, which carries <code>binding_id</code> and <code>label</code> and <em>nothing</em> about which editor. Subclasses that name no editor (<a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, <a href="../../reference/api/RevealComponentDocs/"><code>RevealComponentDocs</code></a>, <a href="../../reference/api/RevealSource/"><code>RevealSource</code></a>, <a href="../../reference/api/RevealAddVolume/"><code>RevealAddVolume</code></a>) are claimed by whichever editor class declares <a href="../../reference/api/reveal_on/"><code>@reveal_on</code></a> for them — the publisher describes <em>what</em> to show, the editor decides that it is the one to show it. See <a href="../../components/editors/editor-canon/#the-contract">components/editors</a> for the decorator and its hook contract.</p>
 <p><a href="../../reference/api/Signal/"><code>Signal</code></a> and <a href="../../reference/api/CommandSignal/"><code>CommandSignal</code></a> both carry the <code>cross_session: ClassVar[bool] = False</code> flag from <a href="../../reference/api/Signal/"><code>Signal</code></a>. Override on a subclass to opt into cross-session broadcast:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">class</span><span class="w"> </span><span class="nc">LibraryCatalogChanged</span><span class="p">(</span><span class="n">Signal</span><span class="p">):</span>
@@ -6555,7 +6555,7 @@
 </span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_refresh</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ctx</span><span class="p">,</span> <span class="n">signal</span><span class="p">):</span>
 </span><span id="__span-15-20"><a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a>        <span class="o">...</span>
 </span></code></pre></div>
-<p><a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> triggers <code>wrapper.redraw()</code> after the handler returns — exactly once per dispatch pass even if several <a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> handlers on this editor match the same signal. <a href="../../reference/api/react_on/"><code>@react_on</code></a> is for pure side-effects without redraw.</p>
+<p><a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> triggers <code>wrapper.redraw()</code> after the handler returns, once per handler: several <a href="../../reference/api/redraw_on/"><code>@redraw_on</code></a> handlers on this editor matching the same signal redraw it once each. <a href="../../reference/api/react_on/"><code>@react_on</code></a> is for pure side-effects without redraw.</p>
 <h3 id="inside-the-handler">Inside the handler<a class="headerlink" href="#inside-the-handler" title="Permanent link">&para;</a></h3>
 <p><strong>For <a href="../../reference/api/signal_field/"><code>signal_field</code></a> signals</strong>, the payload is empty. Read the field back:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nd">@redraw_on</span><span class="p">(</span><span class="n">SessionContext</span><span class="o">.</span><span class="n">active_file</span><span class="p">)</span>
