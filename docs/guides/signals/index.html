@@ -6521,17 +6521,10 @@
 <p>It publishes <a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, a <a href="../../reference/api/RevealSignal/"><code>RevealSignal</code></a> subclass that names what to show and no editor. The editor that declares <a href="../../reference/api/reveal_on/"><code>@reveal_on(RevealComponentSource)</code></a> sets the context field it follows, then the framework reveals its slot, so a collapsed slot pops open: both steps, in that order, declared once on the editor. <code>haybale_studio.editors.error_navigation</code> collects these helpers; call one rather than publishing at each call site.</p>
 <p>A publisher that can import the editor class may take both steps itself: set the context field the editor follows, then publish <a href="../../reference/api/Reveal/"><code>Reveal</code></a>.</p>
 <h3 id="hot-reload-dependency-rule">Hot-reload dependency rule<a class="headerlink" href="#hot-reload-dependency-rule" title="Permanent link">&para;</a></h3>
-<p>When your library defines a <a href="../../reference/api/Signal/"><code>Signal</code></a> subclass that <strong>another</strong> library subscribes to, declare your library in the subscriber's <code>LibraryIdentity.dependencies</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># In the subscriber library&#39;s identity:</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">LIBRARY</span> <span class="o">=</span> <span class="n">LibraryIdentity</span><span class="p">(</span>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>    <span class="nb">id</span><span class="o">=</span><span class="s2">&quot;haybale_studio&quot;</span><span class="p">,</span>
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Studio&quot;</span><span class="p">,</span>
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    <span class="c1"># linked_libraries = [&quot;haybale_haystack&quot;] in haybale.toml —</span>
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>    <span class="c1"># we subscribe to its signals, so hot-reload must track it</span>
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    <span class="c1"># ...</span>
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="p">)</span>
+<p>When your library subscribes to a <a href="../../reference/api/Signal/"><code>Signal</code></a> subclass that another library defines, list that library's module in your <code>haybale.toml</code>:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">linked_libraries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;haybale_studio&quot;</span><span class="p">]</span>
 </span></code></pre></div>
-<p>Without this, hot-reload of the signal-declaring library can leave the subscriber holding a stale class reference, causing <code>isinstance</code> checks to spuriously return <code>False</code>. Synthetic signals from <a href="../../reference/api/signal_field/"><code>signal_field</code></a> follow the same rule: if you <a href="../../reference/api/redraw_on/"><code>@redraw_on(OtherLibState.some_field)</code></a>, declare <code>OtherLibState</code>'s library in your dependencies.</p>
+<p>Without it, after that library reloads, your handlers stay subscribed to its old signal classes and stop firing (the bus dispatches by exact class). A <a href="../../reference/api/signal_field/"><code>signal_field</code></a> signal follows the same rule: for <a href="../../reference/api/redraw_on/"><code>@redraw_on(OtherLibState.some_field)</code></a>, list <code>OtherLibState</code>'s library. Every kind of import: <a href="../../haybale/haybale-canon/#hot-reload">haybale canon, <em>Hot reload</em></a>.</p>
 <h2 id="subscribing-uniform-across-both-paths">Subscribing — uniform across both paths<a class="headerlink" href="#subscribing-uniform-across-both-paths" title="Permanent link">&para;</a></h2>
 <p>The decorators don't care which authoring path produced the signal:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.api.workbench</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionContext</span><span class="p">,</span> <span class="n">react_on</span><span class="p">,</span> <span class="n">redraw_on</span>
@@ -6662,7 +6655,7 @@
 <p><strong>Hand-authored signals must be frozen dataclasses with <code>kw_only=True</code>.</strong> This matches the framework's signal vocabulary; non-frozen or positional dataclasses won't interoperate cleanly with re-entrant write detection or the synthesis path.</p>
 </li>
 <li>
-<p><strong>Subscribers across libraries require the dependency declaration.</strong> See "Hot-reload dependency rule" above.</p>
+<p><strong>Subscribers across libraries list it in <code>linked_libraries</code>.</strong> See "Hot-reload dependency rule" above.</p>
 </li>
 </ul>
 

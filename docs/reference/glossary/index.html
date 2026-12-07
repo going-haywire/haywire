@@ -9207,7 +9207,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Signal-defining library</strong></td>
-<td>The library that declares a <code>Signal</code> subclass (or hosts a <code>signal_field</code>). Subscribers in other libraries must list it in their own <code>LibraryIdentity.dependencies</code> so hot-reload reloads them as a pair — otherwise <code>isinstance</code> checks after a reload spuriously return <code>False</code></td>
+<td>The library that declares a <code>Signal</code> subclass (or hosts a <code>signal_field</code>). Subscribers in other libraries must list its module in their own <code>linked_libraries</code> (<code>haybale.toml</code>) to be inside its reload — otherwise, after it reloads, their handlers stay subscribed to its old signal classes and stop firing (the bus dispatches by exact class)</td>
 <td>—</td>
 </tr>
 <tr>
@@ -9330,7 +9330,7 @@ Macro is registered and placed.</p>
 <li><strong>Hand-authored signals</strong> (<code>Signal</code> / <code>CommandSignal</code> subclasses) and synthetic ones from <strong>signal_field</strong> travel the same bus and use the same <code>@redraw_on</code> / <code>@react_on</code> subscription.</li>
 <li>An editor class claims the keys of every <strong>EditorCommand</strong> it subscribes to; together those claims are its <strong>Keymap</strong>. A key press becomes an <strong>EditorCommand</strong> addressed to the <strong>Target editor</strong>, and only that editor's wrapper delivers it.</li>
 <li>A <strong>Signal</strong> subclass with <code>cross_session: ClassVar[bool] = True</code> routes through <strong>SignalDispatcher</strong><code>.broadcast</code> and is received by every registered <strong>SignalPeer</strong> — every active <strong>Session</strong>, plus any non-browser peer.</li>
-<li>A library that subscribes to another library's <strong>Signal</strong> must list the <strong>signal-defining library</strong> in its own <code>LibraryIdentity.dependencies</code>.</li>
+<li>A library that subscribes to another library's <strong>Signal</strong> must list the <strong>signal-defining library</strong> in its own <code>linked_libraries</code> (<code>haybale.toml</code>).</li>
 <li>The <strong>Global marketplace</strong> holds only what the user opts into (<code>[[markets]]</code> and <code>[[stalls]]</code> subscriptions, optional inline <code>[[haybales]]</code>); the <strong>Project marketplace</strong> holds hand-written <code>[[heaps]]</code> plus the refresh <code>[[caches]]</code>. <code>haywire init</code> writes neither.</li>
 <li><strong>Refresh</strong> reads the <strong>Global marketplace</strong>, fetches every <strong>Subscription</strong> (one-level-deep), and writes the resolved candidates to the <strong>Project marketplace</strong>'s <code>[[caches]]</code>. <strong>Conflict resolution</strong> applies <code>blocked</code>, then heaps shadow, then preference-aware dedup (first-come-first-served where no preference exists).</li>
 <li>The Library Browser's <strong>REQUIRED</strong> filter and the Library Overview Editor's Disable/Uninstall gating both use <code>LibraryManager.get_installed_dependents()</code> — the <code>linked_libraries</code> graph. The two surfaces always agree.</li>
@@ -9369,7 +9369,7 @@ Macro is registered and placed.</p>
 <strong>Dev:</strong> "I also need to emit a coarse event when calibration finishes — carrying device ID, quality score, duration. That's not a single field changing."
 <strong>Domain expert:</strong> "That's a <strong>hand-authored signal</strong>. Declare <code>class CalibrationCompleted(Signal):</code> as a frozen dataclass with those payload fields, then <code>ctx.session.publish(CalibrationCompleted(...))</code> from the calibration worker. Subscribers wire it the same way: <code>@redraw_on(CalibrationCompleted)</code>."
 <strong>Dev:</strong> "If my library defines that <strong>Signal</strong> and another library subscribes, anything special?"
-<strong>Domain expert:</strong> "Yes — the subscriber must list your library in its <code>LibraryIdentity.dependencies</code>. Otherwise hot-reload of your library can leave the subscriber holding a stale class reference, and <code>isinstance</code> checks return <code>False</code>."</p>
+<strong>Domain expert:</strong> "Yes — the subscriber must list your library's module in its <code>linked_libraries</code>, in <code>haybale.toml</code>. Otherwise, after your library reloads, its handlers stay subscribed to your old signal classes and stop firing: the bus dispatches by exact class."</p>
 </blockquote>
 <h3 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h3>
 <blockquote>

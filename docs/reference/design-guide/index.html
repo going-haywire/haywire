@@ -10056,10 +10056,10 @@ automatically without requiring users to reset their workspace.</p>
 <hr />
 <h2 id="10-naming-conventions">10. Naming Conventions<a class="headerlink" href="#10-naming-conventions" title="Permanent link">&para;</a></h2>
 <h3 id="101-terminology">10.1 Terminology<a class="headerlink" href="#101-terminology" title="Permanent link">&para;</a></h3>
-<p>Every workspace slot (<strong>left</strong>, <strong>right</strong>, <strong>main</strong>, <strong>bottom</strong>) is composed of
-a <strong>bar</strong> (its control strip) and an <strong>area</strong> (its content panel). The shell
-also has two chrome bars (TopBar / StatusBar) and one editor-internal bar
-(SurfaceToolbar). Use these names consistently in code and comments:</p>
+<p>Every workspace slot (<strong>ACTION</strong>, <strong>CONTEXT</strong>, <strong>EDIT</strong>, <strong>INFO</strong>, <strong>ASIDE</strong>) is
+composed of a <strong>bar</strong> (its control strip) and an <strong>area</strong> (its content panel).
+The shell also has two chrome bars (TopBar / StatusBar) and one editor-internal
+bar (SurfaceToolbar). Use these names consistently in code and comments:</p>
 <table>
 <thead>
 <tr>
@@ -10105,6 +10105,12 @@ also has two chrome bars (TopBar / StatusBar) and one editor-internal bar
 <td>INFO slot (bottom)</td>
 <td>tabs</td>
 <td>INFO slot tab switcher + retract chevron</td>
+</tr>
+<tr>
+<td>AsideTabBar</td>
+<td>ASIDE slot (between EDIT and CONTEXT)</td>
+<td>tabs</td>
+<td>ASIDE slot tab switcher; no rail: closed, the whole column leaves the layout and the TopBar's Aside toggle opens it again</td>
 </tr>
 <tr>
 <td>SurfaceToolbar</td>
