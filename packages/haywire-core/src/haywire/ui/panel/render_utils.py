@@ -84,6 +84,15 @@ def render_settings(
     - Subscribes to *obj* so external changes (another tab / worker / mirror
       propagation) update the rendered widgets in place. The subscription is
       removed when the rendered column leaves the DOM.
+    - A field promoted to an inlet shows a read-only "promoted" label in place
+      of its widget, since the graph owns its value; its hint reads "promoted
+      to inlet", or "driven by inlet" while an edge is linked. A field
+      promoted to an outlet or to config keeps its widget.
+    - Each row carries ``data-field="<field>"`` and ``data-ui-state``; a
+      promoted row also ``data-promoted="true"``, ``data-promoted-direction``
+      (``inlet``, ``outlet`` or ``config``) and ``data-hint``. A write the
+      validator refused shows a label with ``data-error="true"``. Browser
+      tests select by these attributes.
 
     Args:
         categories: Narrows the render to these ``category=`` groups, for a

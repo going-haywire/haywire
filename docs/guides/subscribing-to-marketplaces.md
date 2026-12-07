@@ -191,7 +191,7 @@ The choice is recorded as a preference: the winning source's `preference` array 
 
 If you change your mind later, you don't have to edit anything: every refresh lists the collision on its resolve step with a "Use this one" next to each other source, and a single click moves the preference. (Editing your marketplace file via **Edit marketplace file…** still works if you prefer.)
 
-Why you are asked here rather than at refresh: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
+Why you are asked here rather than at refresh: [haybale-marketplace-arch, invariants](../haybale/marketplace/haybale-marketplace-arch.md#invariants).
 
 ## 3. When something looks wrong
 
@@ -203,7 +203,7 @@ You'll see a **yellow banner** above the library list: `"N source(s) unavailable
 
 The catalog continues to work with whatever did fetch successfully. You can keep installing, browsing, and refreshing; the next refresh will retry the failed URLs. If a URL has gone permanently offline (the author moved their hosting, say), you can remove the subscription via **Edit marketplace file…**.
 
-Why a partial failure does not abort the refresh: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
+Why a partial failure does not abort the refresh: [haybale-marketplace-arch, invariants](../haybale/marketplace/haybale-marketplace-arch.md#invariants).
 
 ### 3.2 An entry is marked stale
 
@@ -340,7 +340,7 @@ AVAILABLE immediately. The only way back is editing `marketplace.toml` by hand
 writes nothing. The dialog opens on every install, with no first-time-only
 suppression.
 
-If the library declares haybale dependencies that you don't have installed, the Overview Editor's gating lets you know — but it doesn't auto-install them. You install each library individually. This is by design: the dependency information is informational, not a directive (see [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#what-the-library-manager-is-not)).
+If the library declares haybale dependencies that you don't have installed, the Overview Editor's gating lets you know — but it doesn't auto-install them. You install each library individually. This is by design: the dependency information is informational, not a directive (see [haybale-marketplace-arch](../haybale/marketplace/haybale-marketplace-arch.md#what-the-library-manager-is-not)).
 
 ### 4.6 Where the state lives
 
@@ -370,11 +370,11 @@ the studio derives them from `pyproject.toml`.
 
 You generally interact with the global file (subscriptions are a user concern). The project file is managed for you — Refresh maintains `[[caches]]`.
 
-Field by field: [marketplace.toml](../reference/files/marketplace-toml.md). Why the split exists: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
+Field by field: [marketplace.toml](../reference/files/marketplace-toml.md). Why the split exists: [haybale-marketplace-arch, invariants](../haybale/marketplace/haybale-marketplace-arch.md#invariants).
 
 ## 5. Reading on
 
 - The **publisher side** of this flow: [sharing-libraries](./sharing-libraries.md).
-- Why the model is shaped this way: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
+- Why the model is shaped this way: [haybale-marketplace-arch, invariants](../haybale/marketplace/haybale-marketplace-arch.md#invariants).
 - The **library manager architecture** these tools plug into: [haybale-marketplace-arch](../haybale/marketplace/haybale-marketplace-arch.md).
 - The **canonical vocabulary** (Marketplace, Marketstall, Subscription, Refresh, Stale, etc.): [glossary](../reference/glossary.md).

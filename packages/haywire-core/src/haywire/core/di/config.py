@@ -90,7 +90,10 @@ class HaywireModule(Module):
         Args:
             workspace_root:     Root path of the workspace (auto-detected if None).
             library_paths:      Additional library paths to scan.
-            enable_file_watching: Whether to enable file watching for hot reload.
+            enable_file_watching: Watch every editable and folder library for hot
+                                  reload, with a 0.5 s debounce. Off, a library is still
+                                  watched when its ``@library(file_watcher=True)`` asks, a regular
+                                  install too until #403 is fixed.
             settings_path:      Path to the global settings JSON file
                                 (default: ~/.haywire/settings.json, hand-edited by user).
             watch_settings:     Whether to watch settings files for hot reload.
@@ -888,7 +891,10 @@ def create_haywire_injector(
     Args:
         workspace_root:       Root path of the workspace (auto-detected if None).
         library_paths:        Additional library paths to scan.
-        enable_file_watching: Whether to enable file watching for hot reload.
+        enable_file_watching: Watch every editable and folder library for hot
+                              reload, with a 0.5 s debounce. Off, a library is still
+                              watched when its ``@library(file_watcher=True)`` asks, a regular
+                              install too until #403 is fixed.
         settings_path:        Path to the global settings JSON file
                               (default: ~/.haywire/settings.json).
         watch_settings:       Whether to watch settings files for hot reload.
@@ -936,7 +942,10 @@ def create_library_system_service(
     Args:
         workspace_root:       Root path of the workspace (auto-detected if None).
         library_paths:        Additional library paths to scan.
-        enable_file_watching: Whether to enable file watching for library class hot reload.
+        enable_file_watching: Watch every editable and folder library for hot
+                              reload, with a 0.5 s debounce. Off, a library is still
+                              watched when its ``@library(file_watcher=True)`` asks, a regular
+                              install too until #403 is fixed.
         settings_path:        Path to the global settings JSON file
                               (default: ~/.haywire/settings.json).
         watch_settings:       Whether to watch settings files for hot reload.
