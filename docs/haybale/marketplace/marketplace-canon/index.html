@@ -4276,7 +4276,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4311,7 +4311,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4346,7 +4346,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4416,7 +4416,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4451,7 +4451,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4556,7 +4556,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5957,7 +5957,7 @@
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>       persistence via HostStore   host.toml
 </span></code></pre></div>
 <p>The plugin owns <strong>no registry state and no runtime parsing</strong>. It calls <code>MarketplaceState</code> for catalog data (which wraps <code>haywire.core.marketstall</code>) and <code>LibraryManager</code> for install verbs (which shells out to <code>uv</code> and asks the Library System to rescan). Enable/disable persistence belongs to the core <code>LibraryRegistry</code>, not the plugin.</p>
-<p><strong>Boundaries.</strong> <em>How</em> the editors, refresh pipeline, two-tier marketplace files, conflict resolution, and <code>InstallType</code>-gated actions work — see <a href="../haybale-marketplace-arch/">haybale-marketplace-arch</a>. <em>Why</em> the marketplace/marketstall trust model is shaped the way it is — see <a href="../haybale-marketplace-arch/#8-why-the-model-is-shaped-this-way">haybale-marketplace-arch §8</a>. What a haybale author writes, and how one is packaged and published — see <a href="../../haybale-canon/">haybale-canon</a>.</p>
+<p><strong>Boundaries.</strong> <em>How</em> the editors, refresh pipeline, two-tier marketplace files, conflict resolution, and <code>InstallType</code>-gated actions work — see <a href="../haybale-marketplace-arch/">haybale-marketplace-arch</a>. <em>Why</em> the marketplace/marketstall trust model is shaped the way it is — see <a href="../haybale-marketplace-arch/#invariants">haybale-marketplace-arch, invariants</a>. What a haybale author writes, and how one is packaged and published — see <a href="../../haybale-canon/">haybale-canon</a>.</p>
 <h2 id="3-what-the-plugin-ships">3. What the plugin ships<a class="headerlink" href="#3-what-the-plugin-ships" title="Permanent link">&para;</a></h2>
 <p><code>barn/haybale-marketplace/haybale_marketplace/</code> registers three component categories from its <code>Library.register_components()</code>: states (via <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a>), farmhands (via <a href="../../../reference/api/FarmhandRegistry/"><code>FarmhandRegistry</code></a>), and editors (via <a href="../../../reference/api/EditorRegistry/"><code>EditorRegistry</code></a>). <strong>State is scanned first</strong> — both the farmhand tools and the editor modules transitively import the state classes, and scanning them first keeps a single class object live (the same ordering rule <code>haybale-studio</code> follows).</p>
 <h3 id="editors">Editors<a class="headerlink" href="#editors" title="Permanent link">&para;</a></h3>
@@ -5973,7 +5973,7 @@
 <tr>
 <td><code>LibraryBrowserEditor</code></td>
 <td><code>ACTION</code></td>
-<td>Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. Row buttons run the verbs each group allows (<a href="../haybale-marketplace-arch/#43-the-library-browsers-filter-rules">arch §4.3</a>).</td>
+<td>Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. Row buttons run the verbs each group allows (<a href="../haybale-marketplace-arch/#the-catalog">arch: the catalog</a>).</td>
 </tr>
 <tr>
 <td><code>LibraryOverviewEditor</code></td>

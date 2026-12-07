@@ -4398,7 +4398,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4433,7 +4433,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4468,7 +4468,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4538,7 +4538,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4573,7 +4573,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4678,7 +4678,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6424,7 +6424,7 @@ branch. There is no escape hatch, except for a release through a pull request
 every published entry reflects a state that will still exist and keep
 receiving fixes after the run. For the full rationale, and why tag-pinning
 did not relax the rule, see
-<a href="../../architecture/sharing/share-pipeline-arch/#5-the-default-branch-publishing-rule">share-pipeline-arch §5</a>.</p>
+<a href="../../architecture/sharing/share-pipeline-arch/#invariants">share-pipeline-arch, invariants</a>.</p>
 <p>If <code>haywire share</code> reports that you're on the wrong branch, e.g.:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Currently on `feature-x`, but the repository&#39;s default branch is `main`.
 </span></code></pre></div>
@@ -6646,7 +6646,7 @@ Run <code>haywire deps check</code> as a PR gate to catch manifest drift before 
 and <code>haywire docs --all --json &lt;path&gt;</code> on merge to keep generated docs current,
 committing whatever it produces. What each one exits with, and why neither is a
 staleness gate, is in
-<a href="../../architecture/sharing/share-pipeline-arch/#6-the-current-ci-story">share-pipeline-arch §6</a>.</p>
+<a href="../../architecture/sharing/share-pipeline-arch/#beside-the-pipeline">share-pipeline-arch, beside the pipeline</a>.</p>
 <h3 id="71-release-reminders">7.1 Release reminders<a class="headerlink" href="#71-release-reminders" title="Permanent link">&para;</a></h3>
 <p>Sometimes a change you make has a consequence for the next release that no
 dependency floor records (§4.4): the change has no code yet, or your project develops
@@ -6758,7 +6758,7 @@ Your project links packages by a path that exists only on your machine — typic
 <h2 id="9-reading-on">9. Reading on<a class="headerlink" href="#9-reading-on" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The <strong>consumer side</strong> of this flow: <a href="../subscribing-to-marketplaces/">subscribing-to-marketplaces</a>.</li>
-<li>Why the model is shaped this way: <a href="../../haybale/marketplace/haybale-marketplace-arch/#8-why-the-model-is-shaped-this-way">haybale-marketplace-arch §8</a>.</li>
+<li>Why the model is shaped this way: <a href="../../haybale/marketplace/haybale-marketplace-arch/#invariants">haybale-marketplace-arch, invariants</a>.</li>
 <li>The <strong>library manager architecture</strong> these tools plug into: <a href="../../haybale/marketplace/haybale-marketplace-arch/">haybale-marketplace-arch</a>.</li>
 <li>The <strong>operational release flow</strong> for the monorepo (<code>/release</code>, CI, PyPI Trusted Publisher): <a href="../../reference/publish_releases/">publish_releases</a>.</li>
 <li>The <strong>per-author canon</strong> for the package itself (folder layout, pyproject shape, build/test/publish): <a href="../../haybale/haybale-canon/">haybale-canon</a>.</li>

@@ -4063,7 +4063,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4088,7 +4088,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4111,10 +4111,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-overview" class="md-nav__link">
+  <a href="#parts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Overview
+        Parts
       
     </span>
   </a>
@@ -4122,301 +4122,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-components" class="md-nav__link">
+  <a href="#loading" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Components
+        Loading
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="2. Components">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#21-librarydiscovery-haywirecorelibrarydiscoverypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.1 LibraryDiscovery (haywire/core/library/discovery.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#22-libraryregistry-haywirecorelibraryregistrypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.2 LibraryRegistry (haywire/core/library/registry.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#23-installtype-enum-haywirecorelibraryinstall_typepy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.3 InstallType enum (haywire/core/library/install_type.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#24-libraryidentity-haywirecorelibraryidentitypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.4 LibraryIdentity (haywire/core/library/identity.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#24a-registry-keys-haywirecorelibraryutilspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.4a Registry keys (haywire/core/library/utils.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#25-filewatcher-haywirecorelibraryfile_watcherpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.5 FileWatcher (haywire/core/library/file_watcher.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#26-baselibrary-and-library-haywirecorelibrarybasepy-decoratorpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.6 BaseLibrary and @library (haywire/core/library/base.py, decorator.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#27-registry-families-haywirecoreregistry" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.7 Registry families (haywire/core/registry/)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-data-flow" class="md-nav__link">
+  <a href="#install-types" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Data flow
+        Install types
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="3. Data flow">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#31-discovery-sequence-at-startup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.1 Discovery sequence at startup
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#32-priority-order-when-multiple-sources-provide-the-same-library-id" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.2 Priority order when multiple sources provide the same library ID
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#32a-the-builtin-library-priority-1s-sole-occupant" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.2a The builtin library (Priority 1's sole occupant)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#33-hot-reload-trigger" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.3 Hot-reload trigger
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-performance-errors-and-boundaries" class="md-nav__link">
+  <a href="#invariants" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Performance, errors, and boundaries
+        Invariants
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="4. Performance, errors, and boundaries">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#41-entry-point-scanning" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.1 Entry-point scanning
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#42-module-resolution-cost" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.2 Module-resolution cost
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#43-hot-reload-memory" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.3 Hot-reload memory
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#44-error-handling" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.4 Error handling
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#45-boundary-what-the-library-system-is-not" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.5 Boundary — what the Library System is not
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#46-authoring-contract-for-libraries" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.6 Authoring contract for libraries
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-programmatic-embedding" class="md-nav__link">
+  <a href="#links" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Programmatic embedding
+        Links
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="5. Programmatic embedding">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#create_library_system_service-most-callers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        create_library_system_service(...) — most callers
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#create_haywire_injector-when-you-need-the-injector-itself" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        create_haywire_injector(...) — when you need the injector itself
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#parameter-reference-both-functions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Parameter reference (both functions)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -4453,7 +4198,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4488,7 +4233,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4558,7 +4303,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4593,7 +4338,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4698,7 +4443,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5897,10 +5642,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-overview" class="md-nav__link">
+  <a href="#parts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Overview
+        Parts
       
     </span>
   </a>
@@ -5908,301 +5653,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-components" class="md-nav__link">
+  <a href="#loading" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Components
+        Loading
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="2. Components">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#21-librarydiscovery-haywirecorelibrarydiscoverypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.1 LibraryDiscovery (haywire/core/library/discovery.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#22-libraryregistry-haywirecorelibraryregistrypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.2 LibraryRegistry (haywire/core/library/registry.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#23-installtype-enum-haywirecorelibraryinstall_typepy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.3 InstallType enum (haywire/core/library/install_type.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#24-libraryidentity-haywirecorelibraryidentitypy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.4 LibraryIdentity (haywire/core/library/identity.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#24a-registry-keys-haywirecorelibraryutilspy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.4a Registry keys (haywire/core/library/utils.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#25-filewatcher-haywirecorelibraryfile_watcherpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.5 FileWatcher (haywire/core/library/file_watcher.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#26-baselibrary-and-library-haywirecorelibrarybasepy-decoratorpy" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.6 BaseLibrary and @library (haywire/core/library/base.py, decorator.py)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#27-registry-families-haywirecoreregistry" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2.7 Registry families (haywire/core/registry/)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-data-flow" class="md-nav__link">
+  <a href="#install-types" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Data flow
+        Install types
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="3. Data flow">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#31-discovery-sequence-at-startup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.1 Discovery sequence at startup
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#32-priority-order-when-multiple-sources-provide-the-same-library-id" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.2 Priority order when multiple sources provide the same library ID
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#32a-the-builtin-library-priority-1s-sole-occupant" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.2a The builtin library (Priority 1's sole occupant)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#33-hot-reload-trigger" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3.3 Hot-reload trigger
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-performance-errors-and-boundaries" class="md-nav__link">
+  <a href="#invariants" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Performance, errors, and boundaries
+        Invariants
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="4. Performance, errors, and boundaries">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#41-entry-point-scanning" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.1 Entry-point scanning
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#42-module-resolution-cost" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.2 Module-resolution cost
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#43-hot-reload-memory" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.3 Hot-reload memory
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#44-error-handling" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.4 Error handling
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#45-boundary-what-the-library-system-is-not" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.5 Boundary — what the Library System is not
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#46-authoring-contract-for-libraries" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4.6 Authoring contract for libraries
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-programmatic-embedding" class="md-nav__link">
+  <a href="#links" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Programmatic embedding
+        Links
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="5. Programmatic embedding">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#create_library_system_service-most-callers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        create_library_system_service(...) — most callers
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#create_haywire_injector-when-you-need-the-injector-itself" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        create_haywire_injector(...) — when you need the injector itself
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#parameter-reference-both-functions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Parameter reference (both functions)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -6224,346 +5714,132 @@
 
 
 <h1 id="library-system-architecture">Library System — Architecture<a class="headerlink" href="#library-system-architecture" title="Permanent link">&para;</a></h1>
-<h2 id="1-overview">1. Overview<a class="headerlink" href="#1-overview" title="Permanent link">&para;</a></h2>
-<p>The Library System is the framework infrastructure that finds Haywire libraries on disk, loads their <code>Library</code> classes, and routes their components into the right registries (nodes, types, adapters, widgets, skins, themes). It runs at app startup and stays running for hot-reload.</p>
-<p>It is <strong>not</strong> the studio's library-manager UI — see <a href="../../../haybale/marketplace/haybale-marketplace-arch/">haybale/marketplace — architecture</a> for that. It is <strong>not</strong> how a developer authors a library — see <a href="../../../haybale/haybale-canon/">haybale-canon</a> for that. It is the layer between the package manager (uv/pip) and the registries.</p>
-<p>Two layers, one wrapper:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>┌─────────────────────────────────────────────────────────────┐
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>│  Layer 1 — Package layer  (uv / pip)                        │
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│  Installs Python distributions into the virtual environment │
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│  and writes entry points to site-packages metadata.         │
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>└──────────────────────────┬──────────────────────────────────┘
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>                           │ importlib.metadata.entry_points()
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>┌──────────────────────────▼──────────────────────────────────┐
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│  Layer 2 — Registry layer  (haywire-core)                   │
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│  LibraryRegistry scans entry points, loads Library classes, │
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│  and populates NodeRegistry / TypeRegistry / WidgetRegistry │
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│  / AdapterRegistry / SkinRegistry / ThemeRegistry.          │
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>└─────────────────────────────────────────────────────────────┘
-</span></code></pre></div>
-<p>The studio adds a third UI layer (<a href="../../../haybale/marketplace/haybale-marketplace-arch/">haybale/marketplace — architecture</a>) that wraps both — but the Library System works without it.</p>
-<h2 id="2-components">2. Components<a class="headerlink" href="#2-components" title="Permanent link">&para;</a></h2>
-<h3 id="21-librarydiscovery-haywirecorelibrarydiscoverypy">2.1 <code>LibraryDiscovery</code> (<code>haywire/core/library/discovery.py</code>)<a class="headerlink" href="#21-librarydiscovery-haywirecorelibrarydiscoverypy" title="Permanent link">&para;</a></h3>
-<p>Reads the <code>haywire.libraries</code> entry-point group. At startup, calls:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">importlib</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">entry_points</span><span class="p">(</span><span class="n">group</span><span class="o">=</span><span class="s1">&#39;haywire.libraries&#39;</span><span class="p">)</span>
-</span></code></pre></div>
-<p>For each entry point, returns a <code>DiscoveredLibrary</code> record with the library ID, the dotted import path, and the install type (see §2.3).</p>
-<h3 id="22-libraryregistry-haywirecorelibraryregistrypy">2.2 <code>LibraryRegistry</code> (<code>haywire/core/library/registry.py</code>)<a class="headerlink" href="#22-libraryregistry-haywirecorelibraryregistrypy" title="Permanent link">&para;</a></h3>
-<p>Owns the registry-of-registries. For each discovered library:</p>
+<p>The <strong>library system</strong> is the layer between the Python environment and the component
+registries. It finds the Haywire libraries installed or placed on this machine, loads each
+one's <code>Library</code> class, and lets the library fill the registries (nodes, types, adapters,
+widgets, skins, themes, settings, states, panels, editors, macros, Farmhand tools) when it
+is enabled. It runs at startup and stays up for <a href="../../hot-reload/hot-reload-arch/">hot reload</a>.
+It installs nothing: packages come from uv or pip, and the optional
+<a href="../../../haybale/marketplace/haybale-marketplace-arch/">marketplace</a> asks it to scan again
+after an install. How to write a library is the <a href="../../../haybale/haybale-canon/">haybale canon</a>.</p>
+<h2 id="parts">Parts<a class="headerlink" href="#parts" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a> and <a href="../../../reference/api/library/"><code>@library</code></a></td>
+<td>One per library: the <code>Library</code> class in the package's <code>__init__.py</code>. <a href="../../../reference/api/BaseLibrary/#register_components"><code>register_components()</code></a> claims the library's folders for registries; enable and disable add and remove what they hold.</td>
+</tr>
+<tr>
+<td><code>haybale.toml</code></td>
+<td>The library's identity and metadata, beside <code>__init__.py</code>, read from disk when the class is decorated (<a href="../../../adr/0025-haybale-toml-is-canon/">ADR 0025</a>).</td>
+</tr>
+<tr>
+<td>Library registry</td>
+<td>Finds libraries in priority order, instantiates them, enables every one the user has not disabled, and keeps the disabled set in the host store (<code>&lt;workspace&gt;/.haywire/host.toml</code>). Scans again on request, loading what is new and dropping what has gone.</td>
+</tr>
+<tr>
+<td>Builtin library</td>
+<td><code>haywire.barn.builtin</code>, named <code>haywire-core</code>: the primitive types, their adapters and widgets, and the reroute node. It ships inside the <code>haywire-core</code> package and is found by a folder scan, not an entry point.</td>
+</tr>
+<tr>
+<td>Component registries</td>
+<td>One per kind of component (<a href="../../../reference/api/NodeRegistry/"><code>NodeRegistry</code></a>, <a href="../../../reference/api/TypeRegistry/"><code>TypeRegistry</code></a>, <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a>, …), behind one contract. A class registry imports Python modules; a document registry (<a href="../../../reference/api/MacroRegistry/"><code>MacroRegistry</code></a>) parses files of one suffix. Both report the same lifecycle events.</td>
+</tr>
+<tr>
+<td>File watcher</td>
+<td>Watches a library's folders and routes each saved file to the registries that claimed its folder, in debounced batches (<a href="../../hot-reload/hot-reload-arch/">hot reload</a>).</td>
+</tr>
+<tr>
+<td>Library system service</td>
+<td>The DI-built whole. <code>create_library_system_service()</code> in <code>haywire.core.di.config</code> builds and loads it outside the studio, for a script or a test; its docstring lists the switches.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="loading">Loading<a class="headerlink" href="#loading" title="Permanent link">&para;</a></h2>
+<p>A scan looks in three places, in this order, and the first library found under a name wins:</p>
 <ol>
-<li>Imports the <code>Library</code> class.</li>
-<li>Reads its <code>@library(...)</code> decorator metadata and constructs a <code>LibraryIdentity</code>.</li>
-<li>Calls <code>Library.register_components()</code>, which uses <code>add_folder_to_registry()</code> calls to populate the global registries.</li>
-<li>If <code>file_watcher=True</code> on the decorator, starts a <code>FileWatcher</code> rooted at the library's source directory.</li>
+<li>the builtin library;</li>
+<li>pip installs, regular or editable, through the <code>haywire.libraries</code> entry-point group;</li>
+<li>the folders passed as <code>library_paths</code>, each subfolder a library.</li>
 </ol>
-<p>Class registries it routes into (each is a <code>BaseRegistry</code> subclass):</p>
+<p>Every library found is instantiated, the disabled set is read back, and every other library
+is enabled. Enabling one scans the folders it claimed, registry by registry in a fixed order
+(themes, settings, states, types, adapters, widgets, nodes, macros, catalogs, skins, panels,
+editors, Farmhand tools), so what a later kind needs is registered first. An AppState's
+<a href="../../../reference/api/LibraryState/#on_enable"><code>on_enable</code></a> waits until every library has enabled
+(<a href="../../session-and-state/session-and-state-arch/#invariants">session and state</a>).</p>
+<h2 id="install-types">Install types<a class="headerlink" href="#install-types" title="Permanent link">&para;</a></h2>
+<p>How a library is installed decides what the studio offers for it:</p>
+<table>
+<thead>
+<tr>
+<th>Install type</th>
+<th>Where the library is</th>
+<th>Source edited in the studio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Regular</td>
+<td>in <code>site-packages</code></td>
+<td>no</td>
+</tr>
+<tr>
+<td>Editable</td>
+<td>anywhere else, through a pip <code>-e</code> install</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Folder</td>
+<td>the builtin library, or a <code>library_paths</code> folder</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>A fourth value, <em>not installed</em>, marks a catalog row the user could install. The studio
+turns file watching on, which watches every editable and folder library. With it off, or
+for a regular install until <a href="https://github.com/going-haywire/haywire/issues/403">#403</a> is fixed, a library is watched only when its
+<code>@library(file_watcher=True)</code> asks.</p>
+<h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>NodeRegistry</code> — <code>@node</code> classes</li>
-<li><code>TypeRegistry</code> — <code>@type</code> classes</li>
-<li><code>AdapterRegistry</code> — <code>@adapter</code> classes</li>
-<li><code>WidgetRegistry</code> — <code>@widget</code> classes</li>
-<li><code>SkinRegistry</code> — skin classes</li>
-<li><code>ThemeRegistry</code> — <code>@theme(theme_type=...)</code> classes</li>
+<li>A library's <code>name</code> in <code>haybale.toml</code>, its pip distribution name, is its one identifier.
+  The <code>@library</code> decorator takes no metadata of its own.</li>
+<li>Every component's registry key is <code>&lt;library&gt;:&lt;kind&gt;:&lt;id&gt;</code> (glossary: <em>Registry key</em>),
+  and its library part is the library whose package holds the component's module: moving a
+  file into another library moves its key, with no code changed. A class in no library gets
+  the builtin library inside the <code>haywire</code> package, and <code>__system__</code> anywhere else. A
+  component decorated before its <code>Library</code> class is refused with an <code>ImportError</code>.</li>
+<li>The builtin library is always loaded before any other, so a library uses its types
+  without declaring it. A folder library, the builtin one included, cannot be disabled
+  until <a href="https://github.com/going-haywire/haywire/issues/404">#404</a> is fixed.</li>
+<li>A library that fails to load (an import error, a broken <code>haybale.toml</code>) is logged and
+  skipped; the others load and the studio starts.</li>
+<li>Every library loads eagerly at startup, with all its imports.</li>
+<li>A library's enabled state is per workspace, kept by the library registry, never by the
+  marketplace (<a href="../../../adr/0001-haybale-marketplace-carveout/">ADR 0001</a>).</li>
+<li>The studio's file watching never watches a regular install, since <code>site-packages</code>
+  changes whenever another package installs.</li>
 </ul>
-<p><code>LibraryRegistry.add_class_registry(cls, instance)</code> is how the DI layer registers each one at startup.</p>
-<h3 id="23-installtype-enum-haywirecorelibraryinstall_typepy">2.3 <code>InstallType</code> enum (<code>haywire/core/library/install_type.py</code>)<a class="headerlink" href="#23-installtype-enum-haywirecorelibraryinstall_typepy" title="Permanent link">&para;</a></h3>
-<p>Three values, all set by <code>LibraryDiscovery</code> based on filesystem inspection:</p>
-<table>
-<thead>
-<tr>
-<th><code>InstallType</code></th>
-<th>Value</th>
-<th>Detection rule</th>
-<th>Hot-reload</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>REGULAR</code></td>
-<td><code>"regular"</code></td>
-<td>Source path is inside <code>site-packages</code></td>
-<td>No</td>
-</tr>
-<tr>
-<td><code>EDITABLE</code></td>
-<td><code>"editable"</code></td>
-<td>Source path is in the source tree (resolved via <code>.pth</code>)</td>
-<td>Yes</td>
-</tr>
-<tr>
-<td><code>FOLDER</code></td>
-<td><code>"folder"</code></td>
-<td>Added via <code>library_paths</code> config (no entry point)</td>
-<td>Yes</td>
-</tr>
-</tbody>
-</table>
-<p>The install type is propagated to <code>LibraryIdentity</code> and exposed by the <a href="../../../haybale/marketplace/haybale-marketplace-arch/">haybale/marketplace — architecture</a> UI to control which actions are available (Save source, Uninstall).</p>
-<h3 id="24-libraryidentity-haywirecorelibraryidentitypy">2.4 <code>LibraryIdentity</code> (<code>haywire/core/library/identity.py</code>)<a class="headerlink" href="#24-libraryidentity-haywirecorelibraryidentitypy" title="Permanent link">&para;</a></h3>
-<p>Frozen dataclass attached as <code>class_library</code> on every component class. Carries the library's <code>name</code> (its sole identifier — the pip distribution name), version, label, install type, and source path. The identity is what every other registry uses to attribute a class to its owning library.</p>
-<h3 id="24a-registry-keys-haywirecorelibraryutilspy">2.4a Registry keys (<code>haywire/core/library/utils.py</code>)<a class="headerlink" href="#24a-registry-keys-haywirecorelibraryutilspy" title="Permanent link">&para;</a></h3>
-<p>Every registry-tracked component — <code>@node</code>, <code>@type</code>, <code>@adapter</code>, <code>@widget</code>, <code>@settings</code>, skins, themes, panels, editors, state classes — gets a <strong>registry key</strong> of the same universal shape, built by one shared helper:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">reg_key</span><span class="p">(</span><span class="n">library_registry_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">module</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">node_registry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">library_registry_name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">module</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">node_registry_id</span><span class="si">}</span><span class="s2">&quot;</span>
-</span></code></pre></div>
-<p>producing keys like <code>haywire-core:node:RerouteNode</code>, <code>haywire-core:skin:RerouteSkin</code>, <code>haybale-core:widget:NumberWidget</code>. The middle segment is one of the constants in the same module (<code>NODE</code>, <code>WIDGET</code>, <code>TYPE</code>, <code>ADAPTER</code>, <code>SKIN</code>, <code>SETTING</code>, <code>STATE</code>, <code>THEME</code>, <code>PANEL</code>, <code>EDITOR</code>) — use these instead of a bare string to avoid a silent key mismatch. <code>split_reg_key()</code> / <code>get_registry_id_from_key()</code> invert the format.</p>
-<p><strong>The <code>library_registry_name</code> segment is never author-supplied.</strong> Each decorator (<code>@node</code>, <code>@skin</code>, …) calls <code>derive_library_identity(cls)</code> at decoration time, which walks up <code>cls.__module__</code> looking for the nearest ancestor module that defines a <code>Library</code> class with <code>class_identity</code> set, and uses that library's <code>name</code> — its sole identifier, the pip distribution name declared in <code>haybale.toml</code>. A class in the <code>haywire</code> package that isn't parented under any <code>Library</code> belongs to the builtin library (<code>haywire-core</code>); any other unparented class falls back to the synthetic <code>__system__</code> identity rather than raising.</p>
-<p>The practical consequence: <strong>a component's registry key is determined entirely by which library's source tree the file lives in</strong> — not by anything written in the file itself. Moving a node or skin's <code>.py</code> file from one library's folder to another's changes its registry key automatically, with no code change required at the call site.</p>
-<h3 id="25-filewatcher-haywirecorelibraryfile_watcherpy">2.5 <code>FileWatcher</code> (<code>haywire/core/library/file_watcher.py</code>)<a class="headerlink" href="#25-filewatcher-haywirecorelibraryfile_watcherpy" title="Permanent link">&para;</a></h3>
-<p>A <code>watchdog</code>-based file-system observer started per library when <code>file_watcher=True</code>. On any <code>.py</code> change inside the library's source directory, it triggers the <a href="../../hot-reload/hot-reload-arch/">hot-reload</a> pipeline: re-import the module, re-register components, rebuild affected node and edge wrappers, revalidate the graph.</p>
-<p>Two switches gate file watching at different scopes:</p>
-<ul>
-<li><code>@library(file_watcher=True)</code> — per-library decorator field. Off by default. Tells <code>LibraryRegistry</code> to attach a watcher when this library is loaded.</li>
-<li><code>enable_file_watching: bool</code> — system-level switch passed to <code>create_library_system_service(...)</code> / <code>create_haywire_injector(...)</code> (see §5). Defaults to <code>True</code>. When <code>False</code>, no library gets a watcher regardless of the per-library decorator.</li>
-</ul>
-<p>The debounce delay (how long the watcher waits after the library's last file change before reloading everything changed since, as one batch) is hardcoded to <strong>0.5 s</strong> in <code>provide_library_registry</code> and is not currently a tunable parameter of the public API. If you need a different debounce, call <code>LibraryRegistry.enable_file_watching(debounce_delay=X, force=True)</code> directly after constructing the injector.</p>
-<h3 id="26-baselibrary-and-library-haywirecorelibrarybasepy-decoratorpy">2.6 <code>BaseLibrary</code> and <code>@library</code> (<code>haywire/core/library/base.py</code>, <code>decorator.py</code>)<a class="headerlink" href="#26-baselibrary-and-library-haywirecorelibrarybasepy-decoratorpy" title="Permanent link">&para;</a></h3>
-<p>Authoring surface — see <a href="../../../haybale/haybale-canon/">haybale-canon</a>. The architecture-relevant facts:</p>
-<ul>
-<li><code>register_components()</code> is the mandatory hook called by <code>LibraryRegistry</code>.</li>
-<li><code>validate()</code> is called after registration; returning <code>False</code> aborts the load.</li>
-<li>The <code>@library</code> decorator's <code>file_watcher</code> parameter wires up §2.5.</li>
-<li>The decorator takes no identity parameter — <code>name</code>, read from <code>haybale.toml</code>, is the library's stable identifier across the registries.</li>
-</ul>
-<h3 id="27-registry-families-haywirecoreregistry">2.7 Registry families (<code>haywire/core/registry/</code>)<a class="headerlink" href="#27-registry-families-haywirecoreregistry" title="Permanent link">&para;</a></h3>
-<p>A library registers its folders against <strong>registries</strong>, and there are two kinds behind one contract.</p>
-<p><code>ComponentRegistry</code> is that contract: folder bookkeeping (<code>add_folder</code>/<code>remove_folder</code>), the lifecycle queue, both subscriber lists, and <code>get</code>/<code>has</code>/<code>list_names</code>/<code>list_visible_names</code>. Everything that consumes a registry — the file watcher, <code>NodeFactory</code>, <code>BaseLibrary</code>, the docs generator — talks to this, so it never learns what is behind it.</p>
-<table>
-<thead>
-<tr>
-<th>Subclass</th>
-<th>Components are</th>
-<th>Reload is</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>BaseRegistry</code></td>
-<td>Python classes, found by scanning modules</td>
-<td><code>importlib.reload</code> + re-registration, with <code>sys.modules</code> rollback</td>
-</tr>
-<tr>
-<td><code>DocumentRegistry</code></td>
-<td>Files of one suffix under the folder</td>
-<td>re-parse; the content hash makes a byte-identical save a no-op</td>
-</tr>
-</tbody>
-</table>
-<p><code>DocumentRegistry</code> maps file events onto the lifecycle a class registry already emits — CREATED → <code>CLASS_ADDED</code>, MODIFIED → <code>CLASS_RELOADED</code>, DELETED → <code>CLASS_REMOVED</code>, and a parse or validation failure → <code>CLASS_RELOAD_FAILED</code> with the previous element left registered. Its elements are instances rather than classes, and they satisfy the same <code>RegisteredClass</code> protocol (<code>class_identity</code>, <code>class_library</code>), so a kind-generic consumer cannot tell them apart.</p>
-<p><code>MacroRegistry</code> (<code>.hwm</code> macro documents) is the first document registry; see <a href="../../../adr/0037-macros-are-node-kind-components/">ADR 0037</a>. Macros scan at priority 75, after <code>NodeRegistry</code> at 70, because a macro's containment check reads node classes.</p>
-<h2 id="3-data-flow">3. Data flow<a class="headerlink" href="#3-data-flow" title="Permanent link">&para;</a></h2>
-<h3 id="31-discovery-sequence-at-startup">3.1 Discovery sequence at startup<a class="headerlink" href="#31-discovery-sequence-at-startup" title="Permanent link">&para;</a></h3>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>HaywireApp.__init__()
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>  │
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  ├── LibraryDiscovery.scan()
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  │     importlib.metadata.entry_points(group=&#39;haywire.libraries&#39;)
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  │     → [DiscoveredLibrary(name, import_path, install_type), ...]
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  │
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  ├── for each DiscoveredLibrary:
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>  │     LibraryRegistry.load(discovered)
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>  │       │
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>  │       ├── importlib.import_module(import_path)
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>  │       ├── Library = getattr(module, &#39;Library&#39;)
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>  │       ├── LibraryIdentity(...) ← from @library decorator + install_type
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>  │       ├── library_instance = Library()
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>  │       ├── library_instance.register_components()
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>  │       │     └── self.add_folder_to_registry(folder=&#39;nodes&#39;, registry_cls=NodeRegistry)
-</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>  │       │     └── self.add_folder_to_registry(folder=&#39;types&#39;, registry_cls=TypeRegistry)
-</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>  │       │     └── ...
-</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>  │       ├── if not library_instance.validate(): abort
-</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>  │       └── if @library(file_watcher=True):
-</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>  │             FileWatcher(library_instance.source_path).start()
-</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>  │
-</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>  └── all class registries now populated; app proceeds
-</span></code></pre></div>
-<p>State classes registered via <code>StateRegistry</code> have a two-phase lifecycle that intersects this loop: instantiation happens per library as it enables, but <code>AppState.on_enable</code> is held back until the whole <code>enable_all_libraries()</code> loop returns and a catch-up pass runs. See <a href="../../session-and-state/session-and-state-arch/#invariants">session and state</a> for what this promises a state.</p>
-<h3 id="32-priority-order-when-multiple-sources-provide-the-same-library-id">3.2 Priority order when multiple sources provide the same library ID<a class="headerlink" href="#32-priority-order-when-multiple-sources-provide-the-same-library-id" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Priority</th>
-<th>Source</th>
-<th>Origin</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td>Core libraries</td>
-<td>Bundled with <code>haywire-core</code> (internal)</td>
-</tr>
-<tr>
-<td>2</td>
-<td>Regular pip installs</td>
-<td><code>site-packages</code></td>
-</tr>
-<tr>
-<td>3</td>
-<td>Editable pip installs</td>
-<td><code>pip install -e</code> (resolved via <code>.pth</code>)</td>
-</tr>
-<tr>
-<td>4</td>
-<td>Folder paths</td>
-<td>Added through <code>library_paths</code> config (no entry point)</td>
-</tr>
-</tbody>
-</table>
-<p>First match wins. Detection is by the resolved filesystem location of the import.</p>
-<h3 id="32a-the-builtin-library-priority-1s-sole-occupant">3.2a The <code>builtin</code> library (Priority 1's sole occupant)<a class="headerlink" href="#32a-the-builtin-library-priority-1s-sole-occupant" title="Permanent link">&para;</a></h3>
-<p><code>haywire.barn.builtin</code> (<code>name="haywire-core"</code>) is the only library that currently loads via the Priority 1 "core libraries" path. It differs from every other library in this doc in one structural way: it ships <strong>inside the <code>haywire-core</code> distribution</strong> (<code>packages/haywire-core/src/haywire/barn/builtin/</code>), not as a separate haybale package with its own <code>pyproject.toml</code> and entry point. <code>core_libraries_path</code> (wired in DI to <code>Path(haywire.barn.__file__).parent</code>) is scanned directly — no <code>importlib.metadata.entry_points()</code> involved for this one.</p>
-<p><strong>Priority 1 has no <code>InstallType</code> of its own: <code>builtin</code> is tagged <code>InstallType.FOLDER</code></strong>, the same value a <code>library_paths</code> library gets at Priority 4, with <code>entry_point_name=None</code>. The priority tiers are a <em>discovery order</em>, not a parallel taxonomy — mechanically both are directory scans, and what separates them is only which directory is scanned. <code>_discover_folder_libraries()</code> skips <code>core_libraries_path</code> by <code>os.path.samefile</code> so the same folder is never discovered twice.</p>
-<p>Because it always loads first, <code>builtin</code> is where framework-owned primitives that every other library may depend on must live: base scalar/vector/color types, their adapters and widgets, and the reroute node/skin (<code>nodes/</code>, <code>skins/</code> folders registered the same way any plugin registers them, via <code>add_folder_to_registry()</code> in <code>register_components()</code>). A plugin library never needs to declare a dependency on <code>builtin</code> — it is guaranteed to be loaded and its registries populated before any Priority 2+ library's <code>register_components()</code> runs.</p>
-<p><code>builtin</code> already depends on <code>haywire.ui</code>/<code>nicegui</code> (its <code>widgets/</code> and <code>skins/</code> folders import them directly) — so "loads before everything else" does not imply "UI-free." A component that needs to stay importable on a headless execution path (e.g. <code>RerouteNode</code>) achieves that by never importing its own skin class — it binds the skin by registry-key string instead (<code>self.props.skin = "builtin:skin:RerouteSkin"</code>) and lets the renderer resolve it lazily. That string-binding discipline, not the folder it lives in, is what keeps a component headless-safe.</p>
-<p>See also the glossary's <a href="../../../reference/glossary/#library-five-distinct-meanings">note under "Library" — five distinct meanings</a> disambiguating <code>builtin</code> from a haybale package.</p>
-<h3 id="33-hot-reload-trigger">3.3 Hot-reload trigger<a class="headerlink" href="#33-hot-reload-trigger" title="Permanent link">&para;</a></h3>
-<p>For libraries with <code>file_watcher=True</code>:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>FileWatcher detects a change to any file under a claimed folder
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  │
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  ├── each registry that claimed the folder decides whether the file is its own
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  │     → BaseRegistry takes .py; MacroRegistry takes .hwm (§2.7)
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  │
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>  ├── importlib.reload(module)                              [class registries]
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>  │
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>  ├── BaseRegistry._on_change fires for each registry that holds classes from this module
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>  │     → NodeRegistry, TypeRegistry, AdapterRegistry, WidgetRegistry, …
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>  │     → For each registered class whose source is in the changed file:
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>  │         drop old class, register new class under same registry_key
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>  │
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>  ├── Affected NodeWrappers rebuild from current code — values, props and
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>  │     store are discarded, unless the node absorbs the reload itself
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>  │
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>  ├── Affected EdgeWrappers rebuild adapter chains
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>  │
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>  └── Graph revalidates; UI re-renders
-</span></code></pre></div>
-<p>See <a href="../../hot-reload/hot-reload-arch/">architecture/hot-reload</a> for the full pipeline.</p>
-<h2 id="4-performance-errors-and-boundaries">4. Performance, errors, and boundaries<a class="headerlink" href="#4-performance-errors-and-boundaries" title="Permanent link">&para;</a></h2>
-<h3 id="41-entry-point-scanning">4.1 Entry-point scanning<a class="headerlink" href="#41-entry-point-scanning" title="Permanent link">&para;</a></h3>
-<p><code>importlib.metadata.entry_points()</code> is fast (milliseconds) but scales linearly with the number of installed Python packages — not just Haywire libraries. There is no caching layer in the framework; if startup time becomes an issue with very large environments, this is the place to look first.</p>
-<h3 id="42-module-resolution-cost">4.2 Module-resolution cost<a class="headerlink" href="#42-module-resolution-cost" title="Permanent link">&para;</a></h3>
-<p>Each library import triggers Python's full import chain (its dependencies, its dependencies' dependencies). For libraries with heavy native dependencies (numpy, opencv), this dominates startup. The framework has no lazy-loading for libraries today — every discovered library is loaded eagerly so its types and nodes appear in the registries.</p>
-<h3 id="43-hot-reload-memory">4.3 Hot-reload memory<a class="headerlink" href="#43-hot-reload-memory" title="Permanent link">&para;</a></h3>
-<p>Hot-reload does not unload the <em>old</em> module — Python's import system keeps stale references in <code>sys.modules</code> and in any closures that captured them. The framework's discipline is to rebuild every wrapper that references a reloaded class (see §3.3) so user code sees only the new class. Memory grows on each reload; restart is the only cleanup.</p>
-<h3 id="44-error-handling">4.4 Error handling<a class="headerlink" href="#44-error-handling" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Error class</th>
-<th>Where raised</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>LibraryDiscoveryError</code></td>
-<td><code>library/registry.py</code></td>
-<td>Wraps any error during entry-point scanning</td>
-</tr>
-<tr>
-<td><code>LibraryLoadError</code></td>
-<td><code>library/registry.py</code></td>
-<td>Wraps any error during a single library's load (import error, decorator failure, <code>register_components()</code> raises)</td>
-</tr>
-</tbody>
-</table>
-<p>A failed library does not abort the app — it is logged and skipped, its components do not appear in the registries.</p>
-<h3 id="45-boundary-what-the-library-system-is-not">4.5 Boundary — what the Library System is not<a class="headerlink" href="#45-boundary-what-the-library-system-is-not" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Not a package manager.</strong> It does not install, uninstall, or update Python packages. That is uv/pip (Layer 1) and the <a href="../../../haybale/marketplace/haybale-marketplace-arch/">library-manager UI</a> (Layer 3) wrapping uv.</li>
-<li><strong>Not a marketplace.</strong> The <code>marketplace.toml</code> format and feed-fetching live with the library-manager UI, not here.</li>
-<li><strong>Not the place where component authoring is documented.</strong> That belongs in <a href="../../../haybale/haybale-canon/">haybale-canon</a>.</li>
-</ul>
-<h3 id="46-authoring-contract-for-libraries">4.6 Authoring contract for libraries<a class="headerlink" href="#46-authoring-contract-for-libraries" title="Permanent link">&para;</a></h3>
-<p>A haybale library is a Python package with:</p>
-<ol>
-<li>A <code>pyproject.toml</code> declaring the entry point:
-   <div class="language-toml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">[project.entry-points.</span><span class="s2">&quot;haywire.libraries&quot;</span><span class="k">]</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">mylib</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;haybale_mylib:Library&quot;</span>
-</span></code></pre></div></li>
-<li>An <code>__init__.py</code> containing a <code>@library(...)</code> decorated <code>Library</code> class that subclasses <code>BaseLibrary</code>.</li>
-<li>Implements <code>register_components()</code> (mandatory) and <code>validate()</code> (returns <code>bool</code>).</li>
-</ol>
-<p>See <a href="../../../haybale/haybale-canon/">haybale-canon</a> for the full authoring and packaging story.</p>
-<p>The one exception is the framework-internal <a href="#32a-the-builtin-library-priority-1s-sole-occupant"><code>builtin</code> library</a> — it skips step 1 entirely (no <code>pyproject.toml</code>, no entry point) because it ships inside <code>haywire-core</code> and is discovered by filesystem scan, not <code>importlib.metadata</code>.</p>
-<h2 id="5-programmatic-embedding">5. Programmatic embedding<a class="headerlink" href="#5-programmatic-embedding" title="Permanent link">&para;</a></h2>
-<p>Two factory functions in <code>packages/haywire-core/src/haywire/core/di/config.py</code> let you embed the library system outside the studio app — for headless scripts, integration tests, or alternative front-ends.</p>
-<h3 id="create_library_system_service-most-callers"><code>create_library_system_service(...)</code> — most callers<a class="headerlink" href="#create_library_system_service-most-callers" title="Permanent link">&para;</a></h3>
-<p>Convenience factory that creates the DI injector, constructs a <code>LibrarySystemService</code>, and runs <code>service.initialize()</code> in one call. Use this when you want a fully-loaded library system ready to read from.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.core.di.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_library_system_service</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">service</span> <span class="o">=</span> <span class="n">create_library_system_service</span><span class="p">(</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">workspace_root</span><span class="o">=</span><span class="s1">&#39;/path/to/project&#39;</span><span class="p">,</span>  <span class="c1"># or None to auto-detect</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="n">library_paths</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;/path/to/extra/libs&#39;</span><span class="p">],</span>  <span class="c1"># additional folder-loaded libraries</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="n">enable_file_watching</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>              <span class="c1"># hot-reload (default True)</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>    <span class="n">settings_path</span><span class="o">=</span><span class="s1">&#39;~/.haywire/settings.toml&#39;</span><span class="p">,</span>  <span class="c1"># global settings (default)</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>    <span class="n">watch_settings</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>                    <span class="c1"># reload settings on file change (default True)</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="p">)</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>
-</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="c1"># At this point all entry-point libraries are discovered and registered.</span>
-</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="n">node_registry</span> <span class="o">=</span> <span class="n">service</span><span class="o">.</span><span class="n">get_node_registry</span><span class="p">()</span>
-</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="n">panel_registry</span> <span class="o">=</span> <span class="n">service</span><span class="o">.</span><span class="n">get_panel_registry</span><span class="p">()</span>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="c1"># ... etc.</span>
-</span></code></pre></div>
-<h3 id="create_haywire_injector-when-you-need-the-injector-itself"><code>create_haywire_injector(...)</code> — when you need the injector itself<a class="headerlink" href="#create_haywire_injector-when-you-need-the-injector-itself" title="Permanent link">&para;</a></h3>
-<p>Returns the raw DI <code>Injector</code> without initializing the library system. Use this when you want to wire your own services on top, or when you need to defer <code>service.initialize()</code> until later in your bootstrap. Same parameter list as <code>create_library_system_service</code> (minus the auto-initialization).</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.core.di.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_haywire_injector</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">haywire.core.di.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">LibrarySystemService</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">injector</span> <span class="o">=</span> <span class="n">create_haywire_injector</span><span class="p">(</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">workspace_root</span><span class="o">=</span><span class="s1">&#39;/path/to/project&#39;</span><span class="p">,</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="n">enable_file_watching</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>  <span class="c1"># disable hot-reload in CI</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">)</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="c1"># Wire your own services here, then initialize the library system:</span>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="n">service</span> <span class="o">=</span> <span class="n">injector</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LibrarySystemService</span><span class="p">)</span>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="n">service</span><span class="o">.</span><span class="n">initialize</span><span class="p">()</span>
-</span></code></pre></div>
-<h3 id="parameter-reference-both-functions">Parameter reference (both functions)<a class="headerlink" href="#parameter-reference-both-functions" title="Permanent link">&para;</a></h3>
-<table>
-<thead>
-<tr>
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Notes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>workspace_root</code></td>
-<td><code>Optional[str]</code></td>
-<td><code>None</code> (auto-detect)</td>
-<td>Project root used for <code>barn/</code> discovery and workspace settings.</td>
-</tr>
-<tr>
-<td><code>library_paths</code></td>
-<td><code>Optional[List[str]]</code></td>
-<td><code>None</code></td>
-<td>Extra folders scanned for <code>FOLDER</code>-install libraries (no pyproject required).</td>
-</tr>
-<tr>
-<td><code>enable_file_watching</code></td>
-<td><code>bool</code></td>
-<td><code>True</code></td>
-<td>System-level hot-reload switch. Set <code>False</code> in CI / tests to keep the suite deterministic.</td>
-</tr>
-<tr>
-<td><code>settings_path</code></td>
-<td><code>Optional[str]</code></td>
-<td><code>~/.haywire/settings.toml</code></td>
-<td>Path to the global settings file.</td>
-</tr>
-<tr>
-<td><code>watch_settings</code></td>
-<td><code>bool</code></td>
-<td><code>True</code></td>
-<td>Whether to reload settings TOML on file change.</td>
-</tr>
-</tbody>
-</table>
-<p><strong>For tests:</strong> pass <code>enable_file_watching=False</code> and <code>watch_settings=False</code> to keep the watchdog observer from leaking threads across test runs. Tests that need to exercise hot-reload should construct the watcher explicitly via <code>LibraryRegistry.enable_file_watching(...)</code> after the test setup is complete.</p>
-<p><strong>Embedding outside <code>haywire-studio</code>:</strong> the service has no UI dependency — it's pure registry plumbing. You can use it in a Jupyter notebook, a Discord bot, or a CLI runner that loads libraries and reads <code>node_registry.list_nodes()</code> without touching NiceGUI.</p>
+<h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
+<p>Decisions: <a href="../../../adr/0001-haybale-marketplace-carveout/">0001</a>,
+<a href="../../../adr/0025-haybale-toml-is-canon/">0025</a>,
+<a href="../../../adr/0037-macros-are-node-kind-components/">0037</a>,
+<a href="../../../adr/0081-libraries-from-other-repositories-run-from-an-umbrella-environment/">0081</a>,
+<a href="../../../adr/0084-a-library-imports-the-framework-through-the-author-api/">0084</a>.
+API: <a href="../../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a>,
+<a href="../../../reference/api/library/"><code>library</code></a>,
+<a href="../../../reference/api/library_storage_dir/"><code>library_storage_dir</code></a>,
+<a href="../../../reference/api/CompatibilityWarning/"><code>CompatibilityWarning</code></a>,
+<a href="../../../reference/api/NodeRegistry/"><code>NodeRegistry</code></a>,
+<a href="../../../reference/api/MacroRegistry/"><code>MacroRegistry</code></a>,
+<a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a>,
+<a href="../../../reference/api/get_workspace_root/"><code>get_workspace_root</code></a>.</p>
 
 
 

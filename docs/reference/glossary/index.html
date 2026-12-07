@@ -4043,7 +4043,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4078,7 +4078,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4113,7 +4113,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4183,7 +4183,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4218,7 +4218,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -4323,7 +4323,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6506,7 +6506,7 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Builtin library</strong> (<code>haywire.barn.builtin</code>, <code>name="haywire-core"</code>) is a <strong>Library</strong> (meaning 1) — but not a <strong>Haybale package</strong> (meaning 3): it ships inside the <code>haywire-core</code> distribution itself rather than as a separate pip package, and is discovered via <code>core_libraries_path</code> at Priority 1 (before any entry-point plugin), per <a href="../../architecture/library-system/library-system-arch/#32-priority-order-when-multiple-sources-provide-the-same-library-id">architecture/library-system §3.2</a>. It holds framework-owned primitives — base types, adapters, widgets, the reroute node/skin — that must resolve before any plugin library loads, and the authoring starting points every project needs: the <strong>Node templates</strong> the New Node wizard clones (today the Data template).</p>
+<p><strong>Builtin library</strong> (<code>haywire.barn.builtin</code>, <code>name="haywire-core"</code>) is a <strong>Library</strong> (meaning 1) — but not a <strong>Haybale package</strong> (meaning 3): it ships inside the <code>haywire-core</code> distribution itself rather than as a separate pip package, and is discovered via <code>core_libraries_path</code> at Priority 1 (before any entry-point plugin), per <a href="../../architecture/library-system/library-system-arch/#loading">architecture/library-system, loading</a>. It holds framework-owned primitives — base types, adapters, widgets, the reroute node/skin — that must resolve before any plugin library loads, and the authoring starting points every project needs: the <strong>Node templates</strong> the New Node wizard clones (today the Data template).</p>
 <hr />
 <h2 id="workbench-three-distinct-meanings">"Workbench" — three distinct meanings<a class="headerlink" href="#workbench-three-distinct-meanings" title="Permanent link">&para;</a></h2>
 <p>The <strong>workbench</strong> is the studio's shell: the slots, editors and panels around the graphs (what a <code>@theme(theme_type='workbench')</code> styles). Three names derive from it and from the repository; say which one you mean.</p>
