@@ -18,8 +18,9 @@ def goto_ready(page: Page, url: str) -> None:
     an edit typed before that flush lands gets stomped back to the server
     value (which re-emits the old value, silently reverting the edit
     server-side). Every harness page queues a ``data-hw-synced`` body stamp
-    as its LAST message (see ``routes._stamp_synced``), so once it appears,
-    all pending sync messages have been applied and input is safe.
+    as its LAST message (see ``routes._stamp_synced``), as the studio's shell
+    does (``AppShell._stamp_synced``), so once it appears, all pending sync
+    messages have been applied and input is safe.
     """
     page.goto(url)
     page.wait_for_function("() => document.body.dataset.hwSynced === '1'")
@@ -34,9 +35,9 @@ def wait_for_canvas_settled(page: Page, timeout: int = 10_000) -> None:
     settles is read mid-flight.
 
     The centring is a round trip through the server, so it can land any time
-    after ``goto_ready``. A harness canvas marks it (``routes._centre_when_ready``):
-    while a ``data-hw-fit-pending`` container lacks ``data-hw-fit-done``, this
-    keeps waiting. Then it watches ``.zoom-pan-content``'s transform, held equal
+    after ``goto_ready``. Every canvas marks it (``ZoomPanContainer``): while a
+    ``data-hw-fit-pending`` container lacks ``data-hw-fit-done``, this keeps
+    waiting. Then it watches ``.zoom-pan-content``'s transform, held equal
     across two animation frames. Returns immediately on a page with no canvas.
     """
     page.wait_for_function(

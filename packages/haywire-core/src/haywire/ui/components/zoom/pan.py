@@ -45,6 +45,14 @@ class ZoomPanContainer(ui.element, component="pan.vue"):
     Anything that wants the viewport live is client-side and should read the
     ``zoom-pan-state`` CustomEvent instead, as the minimap and the debug
     overlay do.
+
+    Readiness marks, for scripted clients (browser tests, documentation scenes): the
+    container's root carries ``data-hw-fit-pending`` from the start and gains
+    ``data-hw-fit-done`` once the client's first viewport report has been answered, two
+    frames after the ``_on_ready`` callback's moves (``fitToContent`` fits two frames
+    after it is called). A canvas with no ``_on_ready`` is marked after that first report
+    alone. ``tests/ui/harness/nav.py``'s ``wait_for_canvas_settled`` waits for the mark.
+    A chunked graph load fits once more when its last chunk is mounted, after the mark.
     """
 
     def __init__(
@@ -64,6 +72,9 @@ class ZoomPanContainer(ui.element, component="pan.vue"):
 
         # Called once when the Vue component first mounts (first transform-changed event).
         self._on_ready: Callable | None = None
+
+        # Whether the first viewport report has been answered and data-hw-fit-done queued.
+        self._fit_marked = False
 
         # Minimap instance — created in _setup_container after DOM is ready
         self.minimap: MinimapCanvas | None = None
@@ -126,6 +137,8 @@ class ZoomPanContainer(ui.element, component="pan.vue"):
         self.style("position: relative; overflow: hidden; width: 100%; height: 100%;")
         # Set the unique ID
         self.props(f'id="{self.container_id}"')
+        # Readiness mark: data-hw-fit-done joins it once the first fit has run (see the class docstring).
+        self.props("data-hw-fit-pending")
 
         # Create the content container that will be transformed
         with self:
@@ -164,6 +177,10 @@ class ZoomPanContainer(ui.element, component="pan.vue"):
                 self._on_ready = None
                 cb()
                 _log.info("[ZoomPan] _on_ready cb returned")
+            if not self._fit_marked:
+                self._fit_marked = True
+                # Queued after the callback's moves, so it runs after them on the client.
+                self.run_method("markFitDone")
         except Exception as ex:
             _log.warning(f"ZoomPanContainer._handle_transform_changed: {ex}")
 

@@ -1098,6 +1098,21 @@ window.addEventListener("wheel", function (e) {
         self._mount_keymap_listener()
         self._mount_access_gate()
         self._mount_tier_watch()
+        # Last, so it follows every message the build above queued.
+        self._stamp_synced()
+
+    @staticmethod
+    def _stamp_synced() -> None:
+        """Queue the ``data-hw-synced`` stamp on ``<body>``, the page's readiness mark for scripted clients.
+
+        Value writes during the build queue ``updateValue`` messages that reach the browser
+        only once the websocket connects; input typed before they land is overwritten. The
+        server delivers its messages in order, so a stamp queued after the whole build lands
+        after all of them: from then on input is safe and the page shows what the build
+        drew. Tests and documentation scenes wait for it, as they do on harness pages
+        (``tests/ui/harness/nav.py``, ``goto_ready``).
+        """
+        ui.run_javascript("document.body.dataset.hwSynced = '1'")
 
     def _save_workspace_layout(self) -> None:
         """Save the workspace layout, or tell a principal below edit that saving needs edit access."""

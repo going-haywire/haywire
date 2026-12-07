@@ -139,6 +139,7 @@ class IconSlot(Slot):
                     # render_tab_into; the slot owns only the tab shell, the
                     # active indicator, and the dirty marker.
                     tab = ui.tab(name=wrapper.editor_binding_id, label="")
+                    self._stamp_bar_item(tab, wrapper)
                     # Per-tab click drives switch / collapse / expand. Fires on
                     # every click — including a re-click of the already-active
                     # icon (the fold gesture), which a tabs ``on_change`` would

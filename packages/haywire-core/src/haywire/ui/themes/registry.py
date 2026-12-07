@@ -24,6 +24,11 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
     Built-in themes are registered via register_workbench() / register_node_theme().
     Library themes are discovered automatically when a library calls
     theme_registry.add_folder(path, identity).
+
+    A hot-reloaded theme class replaces the old one under its key and takes
+    effect the next time a theme is applied: when the user picks one, or a
+    page loads. Nothing applies the active theme again on reload until #404
+    is fixed.
     """
 
     # =========================================================================

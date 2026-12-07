@@ -45,8 +45,9 @@ not eliminate the failures, frame capture found the real mechanism.
 2. New harness pages MUST call `_stamp_synced()` last, or `goto_ready` hangs
    on them (a loud failure — by design).
 3. This is a real (if tiny-window) product race too: a user who types within
-   the connect-flush window loses the edit. If it ever bites in the studio,
-   the same ordered-marker technique applies.
+   the connect-flush window loses the edit. The studio's shell queues the
+   same stamp last (`AppShell._stamp_synced`), so tests and documentation
+   scenes driving the real studio wait the same way.
 
 ## 2. Autofocus into a dynamically-shown container silently no-ops
 

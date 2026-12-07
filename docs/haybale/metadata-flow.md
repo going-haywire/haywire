@@ -155,7 +155,7 @@ project's `[[caches]]`.
 
 Opening a library's detail view does no network call: it reads the local cache.
 The full pipeline is in
-[haybale-marketplace-arch](marketplace/haybale-marketplace-arch.md).
+[haybale-marketplace-arch](marketplace/haybale-marketplace-arch.md#the-catalog).
 
 ### 2.6 Install
 
@@ -232,4 +232,4 @@ guessed one: a wrong URL is worse than none.
 
 No installed package is lost by deleting any marketplace file: installation is
 pip state, not marketplace state. The recovery ladder is in
-[haybale-marketplace-arch](marketplace/haybale-marketplace-arch.md).
+[haybale-marketplace-arch](marketplace/haybale-marketplace-arch.md#recovery).

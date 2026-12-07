@@ -309,7 +309,10 @@ class HaystackEditor(BaseEditor):
             .classes(row_classes)
             .style(row_style)
             .on("click", lambda e, eid=eid: self._on_select(eid, context))
-        ):
+        ) as row:
+            # Test id for scripted clients (browser tests, documentation scenes): keyed by
+            # the binding id, as the entry's editor tab is.
+            row.props["data-testid"] = f"haystack-entry:{eid}"
             # Play / stop execution toggle. A macro document has no EVENT node
             # to run, so it carries its kind's icon instead of a control whose
             # only answer would be a refusal.

@@ -43,7 +43,7 @@ the runtime:                      the plugin (this doc):          the host studi
 
 The plugin owns **no registry state and no runtime parsing**. It calls `MarketplaceState` for catalog data (which wraps `haywire.core.marketstall`) and `LibraryManager` for install verbs (which shells out to `uv` and asks the Library System to rescan). Enable/disable persistence belongs to the core `LibraryRegistry`, not the plugin.
 
-**Boundaries.** *How* the editors, refresh pipeline, two-tier marketplace files, conflict resolution, and `InstallType`-gated actions work — see [haybale-marketplace-arch](haybale-marketplace-arch.md). *Why* the marketplace/marketstall trust model is shaped the way it is — see [haybale-marketplace-arch §8](haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way). What a haybale author writes, and how one is packaged and published — see [haybale-canon](../haybale-canon.md).
+**Boundaries.** *How* the editors, refresh pipeline, two-tier marketplace files, conflict resolution, and `InstallType`-gated actions work — see [haybale-marketplace-arch](haybale-marketplace-arch.md). *Why* the marketplace/marketstall trust model is shaped the way it is — see [haybale-marketplace-arch, invariants](haybale-marketplace-arch.md#invariants). What a haybale author writes, and how one is packaged and published — see [haybale-canon](../haybale-canon.md).
 
 ## 3. What the plugin ships
 
@@ -53,7 +53,7 @@ The plugin owns **no registry state and no runtime parsing**. It calls `Marketpl
 
 | Editor | Default slot | Role |
 |---|---|---|
-| `LibraryBrowserEditor` | `ACTION` | Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. Row buttons run the verbs each group allows ([arch §4.3](haybale-marketplace-arch.md#43-the-library-browsers-filter-rules)). |
+| `LibraryBrowserEditor` | `ACTION` | Lists installed + available libraries, grouped REQUIRED / ENABLED / DISABLED / AVAILABLE. Header icons: Refresh, Add Source…, Edit File…. Row buttons run the verbs each group allows ([arch: the catalog](haybale-marketplace-arch.md#the-catalog)). |
 | `LibraryOverviewEditor` | `EDIT` | One library's identity, component breakdown, and Edit / Enable / Disable / Uninstall / Install actions. |
 
 The multi-step flows each live in their own subpackage beside the editors

@@ -6,6 +6,10 @@ so anything dirty by the time a later step fails is provably THIS run's own
 writes, and a blanket revert cannot destroy pre-existing uncommitted work.
 Whole-repo scope, matching the clean-tree check's own scope (not narrowed to
 barn/ or marketstall.toml).
+
+Working tree only: once the release commit exists (a failed tag or push), a
+revert would change nothing and report a clean slate that is false. The
+commit and tag stay, and ``SharePipeline.resume_release`` finishes them.
 """
 
 from __future__ import annotations

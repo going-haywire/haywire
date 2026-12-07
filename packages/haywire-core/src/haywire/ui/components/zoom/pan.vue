@@ -740,6 +740,15 @@ export default {
       requestAnimationFrame(() => requestAnimationFrame(() => this._doFitToContent()));
     },
 
+    // Readiness mark for scripted clients: the server calls this right after its answer to
+    // the first viewport report. Two frames, as fitToContent fits two frames after it is
+    // called; frame callbacks run in the order queued, so the mark lands after the fit.
+    markFitDone() {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        this.$el.dataset.hwFitDone = '1';
+      }));
+    },
+
     fitToRect(minX, minY, maxX, maxY) {
       const rect = this._getContainerRect();
       // A hidden canvas (an unselected tab or level) measures 0×0; fitting on that would misplace it.
