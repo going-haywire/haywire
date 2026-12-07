@@ -344,7 +344,7 @@ class FarmhandHost(SignalPeer):
                 # json.dumps() — a non-serializable value (a mesh, a frame)
                 # would raise there. `default=str` degrades it to a repr
                 # instead, which is the documented contract tools are written
-                # against (canon §168).
+                # against (``Farmhand.run``'s docstring).
                 text = json.dumps(result, default=str)
                 tracker.finish(token, ok=True, result=result)
                 # structuredContent must be JSON-safe too; round-trip through

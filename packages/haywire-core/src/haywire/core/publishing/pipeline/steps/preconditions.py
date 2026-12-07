@@ -36,7 +36,7 @@ _NO_REMOTE_HINT = "git remote add origin <your-repo-url>\ngit push -u origin <br
 
 #: `haywire init` scaffolds project-local libraries under this prefix by
 #: default (see `_lib_basename` in haywire_studio/init.py) — a reserved
-#: namespace for local-only work, per haybale-canon.md §5. Renaming off it
+#: namespace for local-only work, per haybale-canon.md, *Names*. Renaming off it
 #: is a whole-project rewrite (registry keys, saved graphs) that cannot run
 #: alongside a live studio, so `haywire rename` is a separate, studio-stopped
 #: CLI rather than an in-wizard fix — see RENAME_GUIDE_URL below.

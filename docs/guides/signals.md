@@ -182,7 +182,7 @@ An imperative names its target. [`Reveal`](../reference/api/Reveal.md) takes the
 --8<-- "packages/haywire-core/src/haywire/core/signals/vocabulary.py:reveal"
 ```
 
-Naming the class means importing it, which a publisher cannot always do: `haywire-core` may never import a barn library. So [`Reveal`](../reference/api/Reveal.md) is one member of a family rooted at [`RevealSignal`](../reference/api/RevealSignal.md), which carries `binding_id` and `label` and *nothing* about which editor. Subclasses that name no editor ([`RevealComponentSource`](../reference/api/RevealComponentSource.md), [`RevealComponentDocs`](../reference/api/RevealComponentDocs.md), [`RevealSource`](../reference/api/RevealSource.md), [`RevealAddVolume`](../reference/api/RevealAddVolume.md)) are claimed by whichever editor class declares [`@reveal_on`](../reference/api/reveal_on.md) for them — the publisher describes *what* to show, the editor decides that it is the one to show it. See [components/editors](../components/editors/editor-canon.md#3-important-concepts) for the decorator and its hook contract.
+Naming the class means importing it, which a publisher cannot always do: `haywire-core` may never import a barn library. So [`Reveal`](../reference/api/Reveal.md) is one member of a family rooted at [`RevealSignal`](../reference/api/RevealSignal.md), which carries `binding_id` and `label` and *nothing* about which editor. Subclasses that name no editor ([`RevealComponentSource`](../reference/api/RevealComponentSource.md), [`RevealComponentDocs`](../reference/api/RevealComponentDocs.md), [`RevealSource`](../reference/api/RevealSource.md), [`RevealAddVolume`](../reference/api/RevealAddVolume.md)) are claimed by whichever editor class declares [`@reveal_on`](../reference/api/reveal_on.md) for them — the publisher describes *what* to show, the editor decides that it is the one to show it. See [components/editors](../components/editors/editor-canon.md#the-contract) for the decorator and its hook contract.
 
 [`Signal`](../reference/api/Signal.md) and [`CommandSignal`](../reference/api/CommandSignal.md) both carry the `cross_session: ClassVar[bool] = False` flag from [`Signal`](../reference/api/Signal.md). Override on a subclass to opt into cross-session broadcast:
 
@@ -317,7 +317,7 @@ class FileViewerEditor(BaseEditor):
         ...
 ```
 
-[`@redraw_on`](../reference/api/redraw_on.md) triggers `wrapper.redraw()` after the handler returns — exactly once per dispatch pass even if several [`@redraw_on`](../reference/api/redraw_on.md) handlers on this editor match the same signal. [`@react_on`](../reference/api/react_on.md) is for pure side-effects without redraw.
+[`@redraw_on`](../reference/api/redraw_on.md) triggers `wrapper.redraw()` after the handler returns, once per handler: several [`@redraw_on`](../reference/api/redraw_on.md) handlers on this editor matching the same signal redraw it once each. [`@react_on`](../reference/api/react_on.md) is for pure side-effects without redraw.
 
 ### Inside the handler
 

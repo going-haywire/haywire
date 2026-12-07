@@ -301,7 +301,7 @@ Treat a published block as immutable: an author who changes their mind bumps a
 version and removes the block rather than rewriting what consumers already
 fetched.
 
-Distinct from [Compatibility Warnings](../../haybale/haybale-canon.md#7-compatibility-warnings),
+Distinct from [Compatibility Warnings](../../haybale/haybale-canon.md#compatibility-warnings),
 which are per-component, append-only, and checked against saved graphs.
 
 ### `origin_provider`
@@ -317,7 +317,7 @@ order:
 
 |                                     | Lives in                                                                                  |
 | ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `file_watcher` kwarg                | `@library(...)` — see [haybale-canon](../../haybale/haybale-canon.md#4-the-library-class) |
+| `file_watcher` kwarg                | `@library(...)` — see [haybale-canon](../../haybale/haybale-canon.md#the-contract) |
 | Pip requirements (`dependencies`)   | [`pyproject.toml`](pyproject-toml.md)                                                     |
 | The entry point and build config    | [`pyproject.toml`](pyproject-toml.md)                                                     |
 | `install_spec`, `require`, `source` | [`marketstall.toml`](marketstall-toml.md) — generated at publish                          |

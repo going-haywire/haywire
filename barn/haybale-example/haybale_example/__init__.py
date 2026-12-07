@@ -20,6 +20,7 @@ from haywire.api import (
 )
 
 
+# --8<-- [start:example_library]
 @library(
     file_watcher=False,
 )
@@ -55,6 +56,9 @@ class Library(BaseLibrary):
     def validate(self) -> bool:
         """Validate that the test library is properly structured"""
         return True
+
+
+# --8<-- [end:example_library]
 
 
 # Export for entry point discovery

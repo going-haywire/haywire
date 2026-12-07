@@ -43,7 +43,20 @@ class SessionContext(SignalSource):
     app: IAppState
     session: Session  # set by Session.__init__ immediately after construction
     app_data: AppDataNamespace
+    """The app-wide `AppState` instances, by class: `ctx.app_data[Cls]`.
+
+    Raises `KeyError` when `Cls` is not a registered `AppState` of an enabled
+    library; `ctx.app_data.get(Cls)` returns `None` instead. Each lookup is live:
+    after a reload of the class it returns the new instance, so look it up where
+    you use it rather than keeping it.
+    """
     data: SessionDataNamespace
+    """This session's `SessionState` instances, by class: `ctx.data[Cls]`.
+
+    Raises `KeyError` like `app_data`; `ctx.data.get(Cls)` returns `None`
+    instead. `ExecutionContext` has no `data`: a graph runs for the whole app,
+    not for one session.
+    """
     principal: str | None  # set by the studio page handler; None when auth is off
     # Whether this session's page request came from this machine (ADR 0027,
     # *Sessions from this machine*). Set by the studio page handler; False for

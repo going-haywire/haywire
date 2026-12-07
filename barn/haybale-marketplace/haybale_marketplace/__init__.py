@@ -20,11 +20,10 @@ class Library(BaseLibrary):
     def register_components(self):
         base_path = Path(__file__).parent
 
-        # states/ MUST be scanned before editors/. Editor modules transitively
-        # import classes from states/ (e.g. LibraryManagerState, MarketplaceState);
-        # if a state module isn't in sys.modules yet, the editor's scan would
-        # force_reload-replace the class object and leave already-imported
-        # references stale. Same reasoning as haybale-studio's __init__.py.
+        # The order of the scans does not matter: a folder scan imports a module
+        # already imported by another folder's module as it is, so editors and
+        # farmhands hold the same state classes the registry does
+        # (tests/core/test_libraries/test_registries.py).
         self.add_folder_to_registry(
             folder_path=str(base_path / "states"),
             registry_cls=StateRegistry,
@@ -35,7 +34,6 @@ class Library(BaseLibrary):
             registry_cls=SettingsRegistry,
         )
 
-        # Register MCP tools (canonical order: after state — tools reference marketplace states)
         self.add_folder_to_registry(
             folder_path=str(base_path / "farmhands"),
             registry_cls=FarmhandRegistry,

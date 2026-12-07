@@ -45,12 +45,31 @@ _SURFACE_BY_ID: dict[str, type[Surface]] = {}
 
 
 class Surface(ABC):
-    """A place Panels appear. Never instantiated; queried by id."""
+    """A place Panels appear. Never instantiated; queried by id.
+
+    A panel names its surface with `@panel(surface=...)`. Hosts and the panel
+    registry match a surface by `id`, never by class object, because a class
+    object goes stale when its library reloads (ADR-0009). Two surfaces that
+    declare the same `id` raise `ValueError` at class-definition time.
+    """
 
     id: ClassVar[str]
+    """The surface's stable key, unique across every library."""
+
     order: ClassVar[int] = 100
+    """Sort key among the surfaces of one host, such as the tabs of the properties editor."""
+
     presentation: ClassVar[Presentation | None] = None
+    """The tab label and icon, for a surface whose host draws a tab for it (the properties
+    editor does); `None` for a menu or a toolbar."""
+
     provides: ClassVar[type | None] = None
+    """The verbs the host of this surface hands its panels as `self.actions`: a
+    `typing.Protocol` decorated with `@runtime_checkable`, or `None` when the surface
+    asks nothing of its host. Anything else raises `TypeError` at class-definition time.
+    A panel on the surface may annotate `actions: ThatProtocol` for the type-checker;
+    the framework never reads the annotation."""
+
     #: Draw a separator between panels in different order bands (``order // 100``).
     #: For menus, whose rows group into sections by ``order``.
     banded: ClassVar[bool] = False

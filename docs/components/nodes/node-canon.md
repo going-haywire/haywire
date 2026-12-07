@@ -170,7 +170,7 @@ badge and keeps its previous setup for **Restore**
 | `init()`: a port the node reshapes itself | always |
 
 **Declare it: nothing detects these.** Add a compatibility warning in the version that
-carries the change ([haybale canon](../../haybale/haybale-canon.md#7-compatibility-warnings));
+carries the change ([haybale canon](../../haybale/haybale-canon.md#compatibility-warnings));
 the badge then tells users what to do, usually **Reset** and then **Restore**.
 
 | You change | What a saved node does without a warning |

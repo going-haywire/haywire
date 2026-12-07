@@ -75,6 +75,7 @@ Test library for test support
 - **Release** — Open a gate a Block call waits on.
 
 ## States
+- **Example Cache** — An app-wide cache, emptied when the library is disabled.
 - **Test Session State** — 
 
 ## Panels

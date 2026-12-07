@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from nicegui.element import Element
 
 
+# --8<-- [start:component_docs_editor]
 @editor(
     label="Component Detail",
     icon=hui.icon.library_component,
@@ -78,6 +79,8 @@ class ComponentDocsEditor(BaseEditor):
     def draw(self, context: SessionContext, container: Element) -> None:
         self._container = container
         self._rebuild(context)
+
+    # --8<-- [end:component_docs_editor]
 
     _COMP_ICONS = {
         "nodes": hui.icon.node,

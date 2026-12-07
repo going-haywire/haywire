@@ -114,11 +114,15 @@ def redraw_on(*signal_types: Any) -> Callable[[Callable[..., None]], Callable[..
     ``self.wrapper.redraw()``. Each handler that runs redraws once, so several
     ``@redraw_on`` handlers on this editor matching the same signal redraw it
     once each. A handler that raises gets no redraw; its error is kept on the
-    wrapper (``EditorWrapper.state.error_runtime``) and is not recorded in the
-    error ledger.
+    wrapper (``EditorWrapper.state.error_runtime``), where nothing shows it, and
+    is not recorded in the error ledger, until #406 is fixed.
 
     Both kinds fire regardless of active state — backgrounded editors stay
     current via the same dispatch path.
+
+    The handler is a method taking ``(self, ctx, signal)``; the method name is
+    free. Its body may be empty: the redraw is the point. A handler for an
+    ``EditorCommand`` subclass binds the command's keys to this editor class.
 
     Args:
         *signal_types: Signal subclasses OR synthetic signal_field
@@ -153,6 +157,11 @@ def react_on(*signal_types: Any) -> Callable[[Callable[..., None]], Callable[...
     the handler body.
 
     Both kinds fire regardless of active state.
+
+    The handler is a method taking ``(self, ctx, signal)``; the method name is
+    free. A handler for an ``EditorCommand`` subclass binds the command's keys
+    to this editor class, and receives only the commands addressed to its own
+    tab.
 
     Args:
         *signal_types: Signal subclasses OR synthetic signal_field
