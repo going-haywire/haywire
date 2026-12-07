@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: Migrating saved graphs after component classes are renamed, with `haywire rename --map` and a key map
+scope: Read when a release renames component classes — migrating saved graphs with `haywire rename --map` and a key map, what gets rewritten, confirming with `haywire verify`
 see-also:
   - ./rename-library.md
   - ../reference/glossary.md
@@ -18,13 +18,13 @@ the old key stops loading.
 
 **The 0.6 renames migrate on load.** Haywire 0.6 renamed components across
 `haywire-core` and the bundled libraries. Their key maps ship inside
-`haywire-core` (`haywire/core/renames/0.6/`), and graph file format v6 applies
+`haywire-core`, and graph file format v6 applies
 them to every file saved before 0.6 as it loads: open the graph and it has the
 new keys, and it keeps them on its next save. You don't need to run anything
 for those renames.
 
-For any other rename, such as your own library's, `haywire rename --map <file>`
-migrates the graphs once. Use it too to rewrite files on disk without opening
+For any other rename, such as your own library's,
+[`haywire rename --map <file>`](../reference/cli/rename.md) migrates the graphs once. Use it too to rewrite files on disk without opening
 them in the studio. You write a **key map**
 that lists each old key and its new key. The command finds every graph in the
 project and rewrites the keys the map lists.
