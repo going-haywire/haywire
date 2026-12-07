@@ -195,54 +195,47 @@ class IType(ABC):
 
         Args:
             id: Port identifier, unique within the node.
-            **kwargs: Override identity or port attributes. All values below
-                are inherited from the type's class_identity and can be
-                overridden per-port.
+            **kwargs: Override identity or port attributes, as below. Each one
+                not given is inherited from the type's identity.
 
-            Identity:
-                label (str): Display name (auto-generated from id if omitted)
-                description (str): Human-readable description
-
-            Type configuration:
-                default (dict | primitive): Default value. Primitives auto-wrap
-                    to {'value': ...} for PrimitiveType subclasses
-                store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
-                    (default: HAS_WIDGET if not set on type identity)
-                color (str): Pin color as hex string (e.g. '#FF0000')
-                icon (str): Pin icon (sets all icon variants)
-                icon_in (str): Icon for inlet pin
-                icon_in_multi (str): Icon for multi-link inlet pin
-                icon_out (str): Icon for outlet pin
-                icon_out_multi (str): Icon for multi-link outlet pin
-                widget_key (str): Widget key for value editing (preferably use widget instead)
-                widget_config (dict): Widget configuration parameters (preferably use widget instead)
-                help_url (str): Documentation link
-
-            Port behavior:
-                widget (dict): Transient widget config dict with 'key' and
-                    optional 'config' fields. Decomposed into widget_key and
-                    widget_config during port creation. Use
-                    WidgetClass.config(**kwargs) to generate correct format
-                single_link (bool): Narrow the inlet to one edge where its
-                    link ceiling allows many (default: False)
-                show_widget (ShowWidgetStrategy): When the inline widget is
-                    rendered relative to link state — NEVER, NOT_LINKED,
-                    WHEN_LINKED, ALWAYS (default: NOT_LINKED for inlets)
-                operable (bool): False makes every write to the widget need
-                    level mode ``edit``, even from the node card (default: True)
-                hidden (bool): Start with the port's row hidden on the node card;
-                    the user shows it again from the Ports panel, and a saved
-                    graph keeps the user's choice (default: False)
-                use_mode (str): 'optional' or 'required' (default: 'optional').
-                    Reported to tools; the framework does not enforce it
-                owner (str): Id of the grown port this port is a companion of. It
-                    is removed with its owner and the user cannot remove it alone
-                    (default: None)
-
-            Callbacks:
-                on_change (str): Node method name to call when value changes
-                on_connect (str): Node method name to call when connected
-                on_disconnect (str): Node method name to call when disconnected
+        Keyword Args:
+            label (str): Display name (auto-generated from id if omitted)
+            description (str): Human-readable description
+            default (dict | primitive): Default value. Primitives auto-wrap
+                to {'value': ...} for PrimitiveType subclasses
+            store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
+                (default: HAS_WIDGET if not set on type identity)
+            color (str): Pin color as hex string (e.g. '#FF0000')
+            icon (str): Pin icon (sets all icon variants)
+            icon_in (str): Icon for inlet pin
+            icon_in_multi (str): Icon for multi-link inlet pin
+            icon_out (str): Icon for outlet pin
+            icon_out_multi (str): Icon for multi-link outlet pin
+            widget_key (str): Widget key for value editing (preferably use widget instead)
+            widget_config (dict): Widget configuration parameters (preferably use widget instead)
+            help_url (str): Documentation link
+            widget (dict): Transient widget config dict with 'key' and
+                optional 'config' fields. Decomposed into widget_key and
+                widget_config during port creation. Use
+                WidgetClass.config(**kwargs) to generate correct format
+            single_link (bool): Narrow the inlet to one edge where its
+                link ceiling allows many (default: False)
+            show_widget (ShowWidgetStrategy): When the inline widget is
+                rendered relative to link state — NEVER, NOT_LINKED,
+                WHEN_LINKED, ALWAYS (default: NOT_LINKED for inlets)
+            operable (bool): False makes every write to the widget need
+                level mode ``edit``, even from the node card (default: True)
+            hidden (bool): Start with the port's row hidden on the node card;
+                the user shows it again from the Ports panel, and a saved
+                graph keeps the user's choice (default: False)
+            use_mode (str): 'optional' or 'required' (default: 'optional').
+                Reported to tools; the framework does not enforce it
+            owner (str): Id of the grown port this port is a companion of. It
+                is removed with its owner and the user cannot remove it alone
+                (default: None)
+            on_change (str): Node method name to call when value changes
+            on_connect (str): Node method name to call when connected
+            on_disconnect (str): Node method name to call when disconnected
 
         Example::
 
@@ -270,55 +263,47 @@ class IType(ABC):
 
         Args:
             id: Port identifier, unique within the node.
+            **kwargs: Override identity or port attributes, as below. Each one
+                not given is inherited from the type's identity.
 
-            **kwargs: Override identity or port attributes. All values below
-                are inherited from the type's class_identity and can be
-                overridden per-port.
-
-            Identity:
-                label (str): Display name (auto-generated from id if omitted)
-                description (str): Human-readable description
-                deprecation_warning (str): Deprecation warning message
-
-            Type configuration:
-                default (dict | primitive): Default value. Primitives auto-wrap
-                    to {'value': ...} for PrimitiveType subclasses
-                store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
-                    (default: ALWAYS if not set on type identity)
-                color (str): Pin color as hex string (e.g. '#FF0000')
-                icon (str): Pin icon (sets all icon variants)
-                icon_in (str): Icon for inlet pin
-                icon_in_multi (str): Icon for multi-link inlet pin
-                icon_out (str): Icon for outlet pin
-                icon_out_multi (str): Icon for multi-link outlet pin
-                widget_key (str): Widget key for value editing (preferably use widget instead)
-                widget_config (dict): Widget configuration parameters (preferably use widget instead)
-                help_url (str): Documentation link
-
-            Port behavior:
-                widget (dict): Transient widget config dict with 'key' and
-                    optional 'config' fields. Decomposed into widget_key and
-                    widget_config during port creation. Use
-                    WidgetClass.config(**kwargs) to generate correct format
-                single_link (bool): Narrow the outlet to one edge where its
-                    link ceiling allows many (default: False)
-                show_widget (ShowWidgetStrategy): When the inline widget is
-                    rendered relative to link state — NEVER, NOT_LINKED,
-                    WHEN_LINKED, ALWAYS (default: NEVER for outlets)
-                operable (bool): False makes every write to the widget need
-                    level mode ``edit``, even from the node card (default: True)
-                hidden (bool): Start with the port's row hidden on the node card;
-                    the user shows it again from the Ports panel, and a saved
-                    graph keeps the user's choice (default: False)
-                needs_loopback (bool): Set to True if the control flow from
-                    this outlet needs to loop back to the node (default: False)
-                is_linked_lazy (bool): Lock every edge leaving this outlet to
-                    lazy propagation; see ``EdgeWrapper.locked_propagation``
-                    (default: False)
-
-            Callbacks:
-                on_connect (str): Node method name to call when connected
-                on_disconnect (str): Node method name to call when disconnected
+        Keyword Args:
+            label (str): Display name (auto-generated from id if omitted)
+            description (str): Human-readable description
+            deprecation_warning (str): Deprecation warning message
+            default (dict | primitive): Default value. Primitives auto-wrap
+                to {'value': ...} for PrimitiveType subclasses
+            store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
+                (default: ALWAYS if not set on type identity)
+            color (str): Pin color as hex string (e.g. '#FF0000')
+            icon (str): Pin icon (sets all icon variants)
+            icon_in (str): Icon for inlet pin
+            icon_in_multi (str): Icon for multi-link inlet pin
+            icon_out (str): Icon for outlet pin
+            icon_out_multi (str): Icon for multi-link outlet pin
+            widget_key (str): Widget key for value editing (preferably use widget instead)
+            widget_config (dict): Widget configuration parameters (preferably use widget instead)
+            help_url (str): Documentation link
+            widget (dict): Transient widget config dict with 'key' and
+                optional 'config' fields. Decomposed into widget_key and
+                widget_config during port creation. Use
+                WidgetClass.config(**kwargs) to generate correct format
+            single_link (bool): Narrow the outlet to one edge where its
+                link ceiling allows many (default: False)
+            show_widget (ShowWidgetStrategy): When the inline widget is
+                rendered relative to link state — NEVER, NOT_LINKED,
+                WHEN_LINKED, ALWAYS (default: NEVER for outlets)
+            operable (bool): False makes every write to the widget need
+                level mode ``edit``, even from the node card (default: True)
+            hidden (bool): Start with the port's row hidden on the node card;
+                the user shows it again from the Ports panel, and a saved
+                graph keeps the user's choice (default: False)
+            needs_loopback (bool): Set to True if the control flow from
+                this outlet needs to loop back to the node (default: False)
+            is_linked_lazy (bool): Lock every edge leaving this outlet to
+                lazy propagation; see ``EdgeWrapper.locked_propagation``
+                (default: False)
+            on_connect (str): Node method name to call when connected
+            on_disconnect (str): Node method name to call when disconnected
 
         Raises:
             ValueError: If ``on_change`` is given. Only the node writes an outlet, so
@@ -362,57 +347,50 @@ class IType(ABC):
 
         Args:
             id: Port identifier, unique within the node.
-            **kwargs: Override identity or port attributes. All values below
-                are inherited from the type's class_identity and can be
-                overridden per-port.
+            **kwargs: Override identity or port attributes, as below. Each one
+                not given is inherited from the type's identity.
 
-            Identity:
-                label (str): Display name (auto-generated from id if omitted)
-                description (str): Human-readable description
-
-            Type configuration:
-                default (dict | primitive): Default value. Primitives auto-wrap
-                    to {'value': ...} for PrimitiveType subclasses
-                store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
-                    (default: HAS_WIDGET | NODE_SET if not set on type identity)
-                color (str): Pin color as hex string (e.g. '#FF0000')
-                icon (str): Pin icon (sets all icon variants)
-                icon_in (str): Icon for the pin as an inlet end
-                icon_in_multi (str): Icon for the pin as a multi-link inlet end
-                icon_out (str): Icon for the pin as an outlet end
-                icon_out_multi (str): Icon for the pin as a multi-link outlet end
-                widget_key (str): Widget key for value editing (preferably use widget instead)
-                widget_config (dict): Widget configuration parameters (preferably use widget instead)
-                help_url (str): Documentation link
-
-            Port behavior:
-                widget (dict): Transient widget config dict with 'key' and
-                    optional 'config' fields. Decomposed into widget_key and
-                    widget_config during port creation. Use
-                    WidgetClass.config(**kwargs) to generate correct format
-                single_link (bool): Narrow each end to one edge where its
-                    link ceiling allows many (default: False)
-                show_widget (ShowWidgetStrategy): When the inline widget is
-                    rendered relative to link state — NEVER, NOT_LINKED,
-                    WHEN_LINKED, ALWAYS (default: NOT_LINKED for swinglets)
-                operable (bool): False makes every write to the widget need
-                    level mode ``edit``, even from the node card (default: True)
-                hidden (bool): Start with the port's row hidden on the node card;
-                    the user shows it again from the Ports panel, and a saved
-                    graph keeps the user's choice (default: False)
-                is_linked_lazy (bool): Lock every edge leaving this swinglet to
-                    lazy propagation; see ``EdgeWrapper.locked_propagation``
-                    (default: False)
-                use_mode (str): 'optional' or 'required' (default: 'optional').
-                    Reported to tools; the framework does not enforce it
-                owner (str): Id of the grown port this port is a companion of. It
-                    is removed with its owner and the user cannot remove it alone
-                    (default: None)
-
-            Callbacks:
-                on_change (str): Node method name to call when a value arrives
-                on_connect (str): Node method name to call when connected
-                on_disconnect (str): Node method name to call when disconnected
+        Keyword Args:
+            label (str): Display name (auto-generated from id if omitted)
+            description (str): Human-readable description
+            default (dict | primitive): Default value. Primitives auto-wrap
+                to {'value': ...} for PrimitiveType subclasses
+            store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
+                (default: HAS_WIDGET | NODE_SET if not set on type identity)
+            color (str): Pin color as hex string (e.g. '#FF0000')
+            icon (str): Pin icon (sets all icon variants)
+            icon_in (str): Icon for the pin as an inlet end
+            icon_in_multi (str): Icon for the pin as a multi-link inlet end
+            icon_out (str): Icon for the pin as an outlet end
+            icon_out_multi (str): Icon for the pin as a multi-link outlet end
+            widget_key (str): Widget key for value editing (preferably use widget instead)
+            widget_config (dict): Widget configuration parameters (preferably use widget instead)
+            help_url (str): Documentation link
+            widget (dict): Transient widget config dict with 'key' and
+                optional 'config' fields. Decomposed into widget_key and
+                widget_config during port creation. Use
+                WidgetClass.config(**kwargs) to generate correct format
+            single_link (bool): Narrow each end to one edge where its
+                link ceiling allows many (default: False)
+            show_widget (ShowWidgetStrategy): When the inline widget is
+                rendered relative to link state — NEVER, NOT_LINKED,
+                WHEN_LINKED, ALWAYS (default: NOT_LINKED for swinglets)
+            operable (bool): False makes every write to the widget need
+                level mode ``edit``, even from the node card (default: True)
+            hidden (bool): Start with the port's row hidden on the node card;
+                the user shows it again from the Ports panel, and a saved
+                graph keeps the user's choice (default: False)
+            is_linked_lazy (bool): Lock every edge leaving this swinglet to
+                lazy propagation; see ``EdgeWrapper.locked_propagation``
+                (default: False)
+            use_mode (str): 'optional' or 'required' (default: 'optional').
+                Reported to tools; the framework does not enforce it
+            owner (str): Id of the grown port this port is a companion of. It
+                is removed with its owner and the user cannot remove it alone
+                (default: None)
+            on_change (str): Node method name to call when a value arrives
+            on_connect (str): Node method name to call when connected
+            on_disconnect (str): Node method name to call when disconnected
 
         Example::
 
@@ -437,46 +415,38 @@ class IType(ABC):
 
         Args:
             id: Config identifier, unique among the node's ports.
+            **kwargs: Override identity or port attributes, as below. Each one
+                not given is inherited from the type's identity.
 
-            **kwargs: Override identity or port attributes. All values below
-                are inherited from the type's class_identity and can be
-                overridden per-port.
-
-            Identity:
-                label (str): Display name (auto-generated from id if omitted)
-                description (str): Human-readable description
-
-            Type configuration:
-                default (dict | primitive): Default value. Primitives auto-wrap
-                    to {'value': ...} for PrimitiveType subclasses
-                store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
-                    (default: ALWAYS if not set on type identity)
-                color (str): Pin color as hex string (e.g. '#FF0000')
-                widget_key (str): Widget key for value editing (preferably use widget instead)
-                widget_config (dict): Widget configuration parameters (preferably use widget instead)
-                help_url (str): Documentation link
-
-            Port behavior:
-                widget (dict): Transient widget config dict with 'key' and
-                    optional 'config' fields. Decomposed into widget_key and
-                    widget_config during port creation. Use
-                    WidgetClass.config(**kwargs) to generate correct format
-                show_widget (ShowWidgetStrategy): When the inline widget is
-                    rendered. Config ports are never linked, so NOT_LINKED/ALWAYS
-                    both show and WHEN_LINKED hides (default: ALWAYS for config)
-                operable (bool): False makes every write to the widget need
-                    level mode ``edit``, even from the node card (default: True)
-                hidden (bool): Start with the port's row hidden on the node card;
-                    the user shows it again from the Ports panel, and a saved
-                    graph keeps the user's choice (default: False)
-                use_mode (str): 'optional' or 'required' (default: 'optional').
-                    Reported to tools; the framework does not enforce it
-                owner (str): Id of the grown port this port is a companion of. It
-                    is removed with its owner and the user cannot remove it alone
-                    (default: None)
-
-            Callbacks:
-                on_change (str): Node method name to call when value changes
+        Keyword Args:
+            label (str): Display name (auto-generated from id if omitted)
+            description (str): Human-readable description
+            default (dict | primitive): Default value. Primitives auto-wrap
+                to {'value': ...} for PrimitiveType subclasses
+            store_strategy (StoreStrategy): NEVER, HAS_WIDGET, NODE_SET or ALWAYS
+                (default: ALWAYS if not set on type identity)
+            color (str): Pin color as hex string (e.g. '#FF0000')
+            widget_key (str): Widget key for value editing (preferably use widget instead)
+            widget_config (dict): Widget configuration parameters (preferably use widget instead)
+            help_url (str): Documentation link
+            widget (dict): Transient widget config dict with 'key' and
+                optional 'config' fields. Decomposed into widget_key and
+                widget_config during port creation. Use
+                WidgetClass.config(**kwargs) to generate correct format
+            show_widget (ShowWidgetStrategy): When the inline widget is
+                rendered. Config ports are never linked, so NOT_LINKED/ALWAYS
+                both show and WHEN_LINKED hides (default: ALWAYS for config)
+            operable (bool): False makes every write to the widget need
+                level mode ``edit``, even from the node card (default: True)
+            hidden (bool): Start with the port's row hidden on the node card;
+                the user shows it again from the Ports panel, and a saved
+                graph keeps the user's choice (default: False)
+            use_mode (str): 'optional' or 'required' (default: 'optional').
+                Reported to tools; the framework does not enforce it
+            owner (str): Id of the grown port this port is a companion of. It
+                is removed with its owner and the user cannot remove it alone
+                (default: None)
+            on_change (str): Node method name to call when value changes
 
         Example::
 

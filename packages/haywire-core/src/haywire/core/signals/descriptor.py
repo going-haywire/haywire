@@ -172,6 +172,19 @@ def signal_field[T](initial: T) -> T:
     ``SessionContext`` field, to every session for an ``AppState`` field.
     A reload of the class makes new signals, so subscribers must subscribe again.
 
+    Only assignment publishes: changing the held object in place
+    (`state.items.add(x)`) publishes nothing, so assign a new object
+    (`state.items = state.items | {x}`). Comparing by identity, not `==`,
+    makes a fresh but equal object publish, and works for values whose
+    `==` raises. A mutable `initial` is deep-copied for each instance.
+
+    Raises `TypeError` at class definition when the host class does not
+    derive from ``SessionContext``, ``SessionState`` or ``AppState``, or
+    when it redeclares a signal field of a base class (subscribers to
+    the base's field would miss its writes). A write before the framework
+    has wired the instance, in `__init__`, raises `AttributeError`: write in
+    `on_enable()` or later.
+
     The annotation `Optional[NodeWrapper]` describes instance-level
     access — bare attribute reads/writes. The framework synthesizes a
     `Signal` subclass per field; class-level access (`EditState.active_node`)
