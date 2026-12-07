@@ -60,8 +60,8 @@ How a library is installed decides what the studio offers for it:
 
 A fourth value, *not installed*, marks a catalog row the user could install. The studio
 turns file watching on, which watches every editable and folder library. With it off, or
-for a regular install, a library is watched only when its `@library(file_watcher=True)`
-asks.
+for a regular install until [#403](https://github.com/going-haywire/haywire/issues/403) is fixed, a library is watched only when its
+`@library(file_watcher=True)` asks.
 
 ## Invariants
 
@@ -73,7 +73,8 @@ asks.
   the builtin library inside the `haywire` package, and `__system__` anywhere else. A
   component decorated before its `Library` class is refused with an `ImportError`.
 - The builtin library is always loaded before any other, so a library uses its types
-  without declaring it. A folder library, the builtin one included, cannot be disabled.
+  without declaring it. A folder library, the builtin one included, cannot be disabled
+  until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed.
 - A library that fails to load (an import error, a broken `haybale.toml`) is logged and
   skipped; the others load and the studio starts.
 - Every library loads eagerly at startup, with all its imports.

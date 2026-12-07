@@ -27,7 +27,8 @@ class ThemeRegistry(BaseRegistry[BaseTheme]):
 
     A hot-reloaded theme class replaces the old one under its key and takes
     effect the next time a theme is applied: when the user picks one, or a
-    page loads. Nothing applies the active theme again on reload.
+    page loads. Nothing applies the active theme again on reload until #404
+    is fixed.
     """
 
     # =========================================================================

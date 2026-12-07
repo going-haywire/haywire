@@ -205,7 +205,8 @@ class LibraryRegistry:
 
         Returns False, changing nothing, for an unknown library and for an
         ``InstallType.FOLDER`` one: the framework-owned `builtin` library, and
-        also any library loaded from a ``library_paths`` folder.
+        also, until #404 is fixed, any library loaded from a ``library_paths``
+        folder.
         Project-local libraries are not covered here; that guard needs
         workspace context and lives in the marketplace UI.
         """

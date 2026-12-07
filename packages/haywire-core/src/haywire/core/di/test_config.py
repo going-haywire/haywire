@@ -153,8 +153,8 @@ def create_test_settings_registry(
 
     Args:
         predefined_settings: Optional dict of {full_key: value} to pre-set.
-        register_builtins: Ignored. Every registry takes every FrameworkSettings
-            schema imported so far, and any imported later.
+        register_builtins: Ignored until #404 is fixed. Every registry takes every
+            FrameworkSettings schema imported so far, and any imported later.
 
     Returns:
         Isolated SettingsRegistry.

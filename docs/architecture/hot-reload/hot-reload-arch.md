@@ -42,7 +42,7 @@ own kind. Which libraries are watched is in
 | State | The old instance is disabled and a new one enabled; what it held is lost ([session and state](../session-and-state/session-and-state-arch.md#invariants)). |
 | Settings | The schema is registered again under the same keys, and the values in both settings files are read back for them. |
 | Panel, editor | The next draw builds it from the new class, and its panel or slot redraws. |
-| Theme | Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload. |
+| Theme | Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed. |
 
 A structural change in a running graph stops the run; the graph starts again, assembled
 from scratch, under its `autorestart` policy ([execution](../execution/execution-arch.md#invariants)).
