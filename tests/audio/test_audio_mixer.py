@@ -45,35 +45,15 @@ def test_buffer_starts_playing_at_its_prefill_depth():
 
 
 @pytest.mark.unit
-def test_a_burst_beyond_max_ahead_drops_the_oldest_down_to_the_target():
-    buf = PullBuffer(48000, 1, 256, prefill_blocks=2, max_ahead=512)
-    for _ in range(3):
-        buf.write(_block(0.25))
-    assert buf.read(256) is not None
-    for _ in range(2):
-        buf.write(_block(0.25))
-    assert buf.trimmed == 0, "within max_ahead: the drift controller takes it back"
-    before = buf.depth
-    for _ in range(4):
-        buf.write(_block(0.75))  # the producer catches up after a hold
-    assert buf.trimmed > 0
-    assert buf.depth == 512, "back at the target"
-    # The drift controller shortens the blocks a little while the queue runs above the target.
-    assert buf.trimmed + buf.depth == pytest.approx(before + 4 * 256, abs=8), "played or counted"
-    out = buf.read(256)
-    assert out is not None
-    assert np.allclose(out, 0.75), "the newest audio plays"
-
-
-@pytest.mark.unit
-def test_without_max_ahead_a_burst_is_kept():
+def test_a_burst_while_playing_is_kept():
+    """A producer that catches up after a hold: the burst plays late, nothing is dropped (#429)."""
     buf = PullBuffer(48000, 1, 256, prefill_blocks=2)
     for _ in range(3):
         buf.write(_block(0.25))
     buf.read(256)
     for _ in range(20):
         buf.write(_block(0.25))
-    assert buf.trimmed == 0
+    assert buf.overruns == 0
     assert buf.depth > 4000
 
 
