@@ -5273,6 +5273,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="6. The build">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pictures-of-the-studio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pictures of the studio
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5760,6 +5777,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="6. The build">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pictures-of-the-studio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pictures of the studio
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -6121,6 +6155,21 @@ public name, or a public method or property of a public class, has no docstring,
 command or an argument of the command line has no help text. The build fails on a dead link,
 a missing anchor, a link to a file outside <code>docs/</code>, and a missing snippet file or tag. Run
 both after you change a link, an embed, a public docstring or a command.</p>
+<h3 id="pictures-of-the-studio">Pictures of the studio<a class="headerlink" href="#pictures-of-the-studio" title="Permanent link">&para;</a></h3>
+<p>A picture of the studio is never taken by hand: it is a <strong>scene</strong>, a function in
+<code>scripts/scenes.py</code> that drives a scratch studio to a state (Farmhand builds the graph,
+Playwright sets the view by <code>data-testid</code>) and names what to capture. A page shows it by
+linking the file it makes, with alt text that says what the picture shows, since agents get
+the alt text only:</p>
+<div class="language-markdown highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>![<span class="nt">What the picture shows, in words</span>](<span class="na">../images/scenes/&lt;scene&gt;.png</span>)
+</span></code></pre></div>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_scenes.py<span class="w"> </span>--check<span class="w">   </span><span class="c1"># every scene linked from a page, every linked picture made</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_scenes.py<span class="w">           </span><span class="c1"># docs/images/scenes/, gitignored; needs Playwright&#39;s Chromium</span>
+</span></code></pre></div>
+<p>The pictures are gitignored like the references, so a page that links one builds only after
+the generator ran. The pictures that ship are CI's (Linux); a local run is a preview. CI's
+<code>docs</code> job uploads them as the <code>docs-scenes</code> artifact. The design:
+<a href="https://github.com/going-haywire/haywire/blob/master/workbench/plans/2026-12-06-ui-by-script.md">UI documented by script</a>.</p>
 <h2 id="7-where-a-page-lives-and-style">7. Where a page lives, and style<a class="headerlink" href="#7-where-a-page-lives-and-style" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>components/&lt;area&gt;/&lt;area&gt;-canon.md</code>: extension points. <code>architecture/&lt;area&gt;/&lt;area&gt;-arch.md</code>:
