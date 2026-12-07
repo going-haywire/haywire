@@ -20,11 +20,11 @@ Cross-session routing is a class-level property: set
 ``Session.publish(...)`` delegates to
 ``SignalDispatcher.broadcast(...)`` instead of dispatching locally.
 
-Library authors who declare their own signal classes that other libraries
-subscribe to MUST list the signal-declaring library in their own
-``LibraryIdentity.dependencies`` so hot-reload reloads them as a pair.
-Without this, an ``isinstance`` check after a library reload can spuriously
-return ``False`` when the subscriber holds a stale class reference.
+A library that subscribes to signal classes another library declares MUST
+list that library's module in ``linked_libraries`` in its ``haybale.toml``.
+Without it, after that library reloads, the subscriber's handlers stay
+subscribed to the old signal classes and stop firing: the bus dispatches by
+exact class.
 """
 
 from __future__ import annotations

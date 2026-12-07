@@ -1710,10 +1710,10 @@ automatically without requiring users to reset their workspace.
 
 ### 10.1 Terminology
 
-Every workspace slot (**left**, **right**, **main**, **bottom**) is composed of
-a **bar** (its control strip) and an **area** (its content panel). The shell
-also has two chrome bars (TopBar / StatusBar) and one editor-internal bar
-(SurfaceToolbar). Use these names consistently in code and comments:
+Every workspace slot (**ACTION**, **CONTEXT**, **EDIT**, **INFO**, **ASIDE**) is
+composed of a **bar** (its control strip) and an **area** (its content panel).
+The shell also has two chrome bars (TopBar / StatusBar) and one editor-internal
+bar (SurfaceToolbar). Use these names consistently in code and comments:
 
 | Name           | Slot                      | Bar kind | Content                                      |
 | -------------- | ------------------------- | -------- | --------------------------------------------- |
@@ -1723,6 +1723,7 @@ also has two chrome bars (TopBar / StatusBar) and one editor-internal bar
 | ContextBar     | CONTEXT slot (right edge) | icons    | CONTEXT slot editor switcher icons           |
 | MainTabBar     | EDIT slot (centre)        | tabs     | EDIT slot tab switcher (horizontal tabs)     |
 | BottomTabBar   | INFO slot (bottom)        | tabs     | INFO slot tab switcher + retract chevron     |
+| AsideTabBar    | ASIDE slot (between EDIT and CONTEXT) | tabs | ASIDE slot tab switcher; no rail: closed, the whole column leaves the layout and the TopBar's Aside toggle opens it again |
 | SurfaceToolbar | (inside PropertiesEditor) | icons    | Surface switcher icons (36px buttons)        |
 
 **Rule:** The ACTION slot (left edge) hosts activity-minded editors (library

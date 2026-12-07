@@ -34,7 +34,7 @@ class Library(BaseLibrary):
             registry_cls=StateRegistry,
         )
 
-        # Register MCP tools (canonical order: after state — tools reference GraphAppState)
+        # Register MCP tools
         self.add_folder_to_registry(
             folder_path=str(base_path / "farmhands"),
             registry_cls=FarmhandRegistry,
