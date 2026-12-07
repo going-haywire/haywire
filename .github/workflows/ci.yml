@@ -49,6 +49,8 @@ jobs:
   # and the ADR index are generated first; a public name or member without a docstring, or a
   # command or argument without a help text, fails. The committed library docs that
   # `haywire docs` generates (barn/*: README, OVERVIEW, QUICKREF, docs/) must come out the same.
+  # The studio pictures (docs/images/scenes/) are taken from a scratch studio before the build;
+  # a failed scene step or a studio error fails, and the pictures go up for review (#379).
   docs:
     name: docs
     runs-on: ubuntu-24.04
@@ -71,8 +73,21 @@ jobs:
             echo "::error::Library docs are stale: run 'uv run haywire docs --all' and commit what changed."
             exit 1
           fi
+      - name: Every scene is linked from a page, every linked picture has a scene
+        run: uv run python scripts/generate_scenes.py --check
       - name: Generate the API and CLI references and the ADR index
         run: uv run python scripts/generate_reference.py
+      - name: Install Chromium
+        run: uv run playwright install --with-deps chromium
+      - name: Take the studio pictures
+        run: uv run python scripts/generate_scenes.py
+      - name: Upload the studio pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-scenes
+          path: docs/images/scenes/
+          if-no-files-found: ignore
       - name: mkdocs build --strict
         run: uv run mkdocs build --strict
 

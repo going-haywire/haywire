@@ -70,6 +70,9 @@ its text on Enter.
    (*Start execution*). It turns into a stop button while the graph runs.
 3. The Log shows `[stdout] Hello from my first graph`: Begin Play Event fired once, the
    control wire told Print to run, and Print read its message from the data wire.
+
+   ![The Log tab while the graph runs: its last line reads "[stdout] Hello from my first graph", after the studio's own start-up lines](../images/scenes/first-graph-run.png)
+
 4. Click the stop button (*Stop execution*). The Log adds a summary of the run.
 
 ## 6. Save it
@@ -77,6 +80,8 @@ its text on Enter.
 1. Click the save icon on the graph's row. *Save Graph As* opens.
 2. Change **Path within workspace** from `graphs/untitled.haywire` to `graphs/hello.haywire`
    and click **Save**. The tab and the row now say *hello*.
+
+![The graph editor showing the saved graph "hello": Begin Play Event's Execute pin wired to Print's Execution Signal by a blue control wire, and the Text node, holding "Hello from my first graph", wired to Print's String pin by a yellow data wire](../images/scenes/first-graph.png)
 
 To open it again another day: **+** in the Haystack, **Load Graph…**, pick
 `graphs/hello.haywire`, **Load**, then click its row.
