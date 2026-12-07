@@ -337,6 +337,8 @@ def collect(handles: dict[str, Any]) -> dict[str, Any]:
             row["out_depth"] = output.depth
             row["out_period"] = output.period_frames
             row["out_device_frames"] = output.line.device_frames if output.line else None
+            # The output's path: C (haywire-audiocore's ring, #323 slice 3) or Python (blocking).
+            row["out_path"] = {True: "C", False: "Python", None: None}[output.c_callback]
             buffer = output._buffer
             if buffer is not None:
                 row["out_target"] = buffer.target

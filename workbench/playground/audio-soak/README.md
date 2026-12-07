@@ -62,6 +62,7 @@ anything audible.
 | Measure | Where it comes from |
 |---|---|
 | `path` | the input callback: `C` (haywire-audiocore's, #323) or `Python`; `soak.py --python-callbacks` forces Python's on one install |
+| `out_path` | the output: `C` (haywire-audiocore's ring, #323 slice 3) or `Python` (PortAudio's blocking stream); `--python-callbacks` forces it too. Empty in runs before slice 3, all Python |
 | `in_lost` | Device In's `lost`: blocks dropped because its queue (2 s since #323; 0.5 s before) was full |
 | `in_short_pct` | input that never reached Python: the frames that reached `InputLine._on_audio` after 10 s, per Line, against the Line's sample rate, the same on PortAudio and JACK (`lost` and `overflow` miss it, #344). Runs before 2026-12-05 counted callbacks times their frames, which is the same on PortAudio; `sweep.py --retable` falls back to it for them |
 | `in_overflows` | Device In's `overflow`: PortAudio's `input_overflow`, the device lost input |

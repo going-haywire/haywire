@@ -57,6 +57,12 @@ side of the diagram is the same on both paths; only the thread that calls it dif
 for less than the ring loses no input; a longer hold loses what found the ring full, counted as
 `missed` (`haybale_audio/io/rt_streams.py`, #323).
 
+The output is C's on the same platforms: the Line's feeder thread writes into a ring the size of
+the Device Buffer, and the C callback plays from it, zeros for what it lacks. While the GIL is
+held the device plays what the ring holds; the feeder fills it again once it runs. Where the
+library is missing, or *Python callbacks* is on, the feeder writes into PortAudio's blocking
+stream as before.
+
 Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
 device pulls at its own. Device Out's pull buffer resamples by a few hundred parts per million to
 hold its depth; nothing else corrects drift. A burst that runs the buffer more than its prefill
@@ -71,7 +77,8 @@ every frame, rather than playing up to a second late from then on.
   A C callback takes no GIL either: it only copies into its ring and counts.
 - **Every path is chosen when a Line opens and can be forced back.** The C callback runs where its
   library loads; the Python callbacks stay for every other platform and for the Audio setting
-  *Python callbacks* (Barns tab, Audio panel), and Device In's Counters name the path (`callback=C`).
+  *Python callbacks* (Barns tab, Audio panel), and Device In's and Device Out's Counters name the
+  path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter on the node's status:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
 - **Live output never runs late for long**: a burst beyond Device Out's prefill is dropped and
@@ -98,17 +105,18 @@ every frame, rather than playing up to a second late from then on.
 | Devices coming and going | reported by JACK | refresh only (restarting PortAudio can abort the process) | read again each *Device watch* while no Line is open | as macOS |
 | Revive | suspend and resume in place (PipeWire's Pulse layer) | Line closed, users reopen | Line closed, devices read again if no other Line is open, users reopen | as macOS |
 | Rate | the server's; Device In converts | the device's | the device's | the device's; WASAPI converts |
-| Device Buffer | honoured | honoured | a quarter is asked of PortAudio, whose own ring makes up the rest (#342) | honoured |
+| Device Buffer | honoured | honoured; the C output's ring | the C output's ring; on the Python path a quarter is asked of PortAudio, whose own ring makes up the rest (#342) | as Linux without JACK |
 
 On macOS an output opening on the device an input uses can stop the input; the input Line opens
-its stream again in place (#343). The Windows filter is built but not yet checked on a Windows
-machine.
+its stream again in place (#343). On the C path the soak saw no stop, only 27–48 ms of input
+missed, counted, as the output opens (#323 slice 3). The Windows filter is built but not yet
+checked on a Windows machine.
 
 ## Pending
 
 - Health states as the user meets them: #349.
-- Callbacks in C, so a held GIL loses no input: #323. PortAudio input is in C (slice 2);
-  PortAudio output, JACK and the PipeWire configuration follow.
+- Callbacks in C, so a held GIL loses no input: #323. PortAudio input and output are in C
+  (slices 2 and 3); JACK and the PipeWire configuration follow.
 
 ## History
 

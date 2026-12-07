@@ -2,7 +2,7 @@
 
 Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github.com/going-haywire/haywire/issues/232) (part 3) · For: [#323](https://github.com/going-haywire/haywire/issues/323) · Harness: [workbench/playground/audio-soak/](../playground/audio-soak/README.md)
 
-| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner); on Linux (JACK on PipeWire), Python 3.12, the GIL sweep and an hour at rest (2026-12-05, [#364](https://github.com/going-haywire/haywire/pull/364)); the macOS GIL sweep on the C input callback and on the forced Python one (2026-12-06, #323 slice 2) |
+| Status | landed; measured on macOS (Core Audio through PortAudio), Python 3.12 and 3.13, every axis but unplug and replug (skipped on macOS by the owner); on Linux (JACK on PipeWire), Python 3.12, the GIL sweep and an hour at rest (2026-12-05, [#364](https://github.com/going-haywire/haywire/pull/364)); the macOS GIL sweep on the C input callback and on the forced Python one (2026-12-06, #323 slice 2); the GIL sweep, latency and one-device runs on the C output callback (2026-12-06, #323 slice 3) |
 |---|---|
 | Landed in | [#345](https://github.com/going-haywire/haywire/pull/345) (harness and results, `workbench/playground/audio-soak/`); the bugs it found fixed in [#347](https://github.com/going-haywire/haywire/pull/347) (#344), [#348](https://github.com/going-haywire/haywire/pull/348) (#343), [#350](https://github.com/going-haywire/haywire/pull/350) (#342); [#323](https://github.com/going-haywire/haywire/issues/323) still open; ADR 0102, `docs/haybale/audio/audio-arch.md` |
 
@@ -17,6 +17,7 @@ Date: 2026-12-03/04 · Branch: `test/audio-soak` · Issue: [#232](https://github
 - **Python 3.13 behaves like 3.12** on every sweep: the same block-size edges, the same 6 ms slow-node limit, and the same silent input loss under GIL load (65 % with 8 busy threads, 29 % with 10 M-object collections).
 - **Linux, JACK on PipeWire, loses input the same way** (2026-12-05): 9.1 % at 100 ms holds, 40.6 % with 10 M-object collections, 50.1 % with 8 busy threads, counters at 0; its output does not drop out under holds, and an hour at rest is clean at 100 ms end to end. See *Linux: JACK on PipeWire*.
 - **The C input callback (#323 slice 2) loses no input below its 2 s ring** (2026-12-06): 0.0 % at every hold, collection and busy-thread load where Python's lost up to 36 %, the torch import's 3.1 s beyond the ring counted to the frame. Device Out then held the late input (its queue at ~1 s after the first long hold); it now drops a burst beyond its prefill, counted, and stays at ≤ 91 ms. See *macOS: the C input callback*.
+- **The C output callback (#323 slice 3)** (2026-12-06): output `late` under holds is the same as Python's (a hold longer than the Device Buffer empties any ring), stalls go to 0, and latency drops, most where the Device Buffer is large (300 ms: 120 against 399 ms) and at best clean (29.8 against 37.9 ms). One device both ways misses 27–48 ms of input once, when the output opens, counted, where it missed ~3 s. See *macOS: the C output callback*.
 - **#323: worth it, for input integrity rather than for latency.** See *Recommendation on #323*.
 
 ## Machine and method
@@ -281,6 +282,81 @@ The queue stays at or below 91 ms in every run, where it sat at ~1 s; input loss
 (— : the probe's window did not hold the count.) The two runs with stalls are those where the
 output itself starves (8 busy threads; a 5 ms prefill at block 64): the 1 s backlog hid them before,
 now they show. They are the output Line's, slice 3's.
+
+## macOS: the C output callback (#323, slice 3)
+
+Run on 2026-12-06 on the same Mac, Python 3.12.0, haybale-audio on `feat/audio-rt-output` (commit
+`c4e74ef7b`) with haywire-audiocore 0.0.1. Both directions now run on the C callbacks; **Python**
+is `soak.py --python-callbacks` (the Audio setting *Python callbacks*), which now forces input and
+output. The sweep tables gained an `out_path` column. Tables:
+[`results/gil-3.12-out-c.md`](../playground/audio-soak/results/gil-3.12-out-c.md),
+[`results/gil-3.12-out-py.md`](../playground/audio-soak/results/gil-3.12-out-py.md),
+[`results/latency-3.12-out-c.md`](../playground/audio-soak/results/latency-3.12-out-c.md),
+[`results/latency-3.12-out-py.md`](../playground/audio-soak/results/latency-3.12-out-py.md).
+
+On the C path the Device Buffer is the output's ring (at least two periods of 256 frames, 10.7 ms),
+and the device adds one period of its own: 20 ms holds 25.3 ms (`out_ms`), 5 and 10 ms hold the
+floor of 16 ms.
+
+### Output under GIL load (BlackHole 16ch in, BlackHole 2ch out, Device Buffer 20 ms)
+
+| Load from other threads | `late`/min C · Python | stalls C · Python | input lost C · Python | C callback max |
+|---|---|---|---|---|
+| none | 4 · 10 | 0 · 0 | 0.0 · 0.1 % | 19 µs |
+| hold 5 ms each second | 12 · 3 | 0 · 0 | 0.0 · 0.0 % | 16 µs |
+| hold 20 ms | 52 · 39 | 0 · 8 | 0.0 · 1.1 % | 18 µs |
+| hold 50 ms | 55 · 50 | 0 · 11 | 0.0 · 4.4 % | 28 µs |
+| hold 100 ms | 49 · 47 | 0 · 11 | 0.0 · 10.3 % | 25 µs |
+| hold 200 ms every 2 s | 25 · 32 | 0 · 7 | 0.0 · 10.5 % | 16 µs |
+| hold 500 ms every 3 s | 20 · 25 | 0 · 3 | 0.0 · 19.9 % | 16 µs |
+| `gc.collect()` 2 M objects every 2 s | 51 · 41 | 0 · 9 | 0.0 · 8.7 % | 11 µs |
+| `gc.collect()` 10 M objects every 3 s | 43 · 32 | 0 · 8 | 0.0 · 28.4 % | 16 µs |
+| 2 busy Python threads | 5 · 6 | 0 · 26 | 0.0 · 2.6 % | 16 µs |
+| 8 busy Python threads | 1 420 · 1 245 | 7 · 179 | 0.0 · 48.7 % | 9 µs |
+| imports (torch and others) | 104 · 31 | 0 · 10 | 7.2 % (3 525 ms, counted) · 2.8 % | 8 µs |
+| hold 50 ms, blocks of 64 | 56 · 41 | 5 · 36 | 0.0 · 3.9 % | 12 µs |
+
+(Input lost is the sweep's `in_missed_pct`; C callback max is the C input's.)
+
+- **`late` is the same on both paths.** A hold longer than the Device Buffer empties any ring, C or
+  PortAudio's; the C output keeps playing what its ring holds, then plays silence, counted once a
+  dry spell as `late` (#349's rule unchanged). Only a larger Device Buffer rides out a longer hold.
+- **Stalls go to 0** on the C path (Python: 3–36 a minute under holds, 179 with 8 busy threads):
+  the feeder fills the ring whenever it has room, so Device Out's queue is not what runs out.
+- **Input stays whole** on the C path (0.0 % in every row but imports, whose 5 s torch hold
+  overflowed the 2 s ring and is counted in `missed`); with both directions forced to Python it
+  loses as before (up to 48.7 %).
+- Device Out's trim of a burst beyond its prefill (#375) holds its queue at 20–80 ms on the C path.
+
+### Latency (one device, BlackHole 16ch both ways; clicks through the graph)
+
+| Device Buffer | latency p50 C · Python | device holds (`out_ms`) C · Python | input missed at start C · Python | `late` C · Python |
+|---|---|---|---|---|
+| 300 ms | **120** · 399 ms | 305 · 416 ms | 27 · 648 ms | 0 · 0 |
+| 100 ms | **99** · 129 ms | 105 · 110 ms | 32 · 494 ms | 0 · 0 |
+| 50 ms | **85** · 90 ms | 55 · 55 ms | 27 · 471 ms | 0 · 0 |
+| 20 ms | **52** · 55 ms | 25 · 27 ms | 48 · 50 ms | 0 · 3 |
+| 10 ms | **49** · 55 ms | 16 · 27 ms | 37 · 44 ms | 5 · 2 |
+| 5 ms | **47** · 56 ms | 16 · 27 ms | 37 · 38 ms | 2 · 2 |
+
+- **On the C path the Device Buffer is a ceiling, not a delay.** The ring fills only as far as the
+  flow's backlog, so latency follows Prefill and the input, and the Device Buffer caps what a burst
+  can add: 300 ms plays at 120 ms, where the Python path (PortAudio's blocking ring) plays at 399 ms.
+- **Below 20 ms the C path goes on getting shorter;** the Python path stops at about 27 ms of
+  device (288-frame periods), as #342 found.
+- **Best clean** (blocks of 64, Prefill 4, Device Buffer 5 ms): **29.8 ms** p50 (max 52.1 ms) on C,
+  37.9 ms on Python, against 35.5 ms before (2026-12-04) and 26.7 ms for a raw PortAudio
+  passthrough; 60 of 61 clicks back, 0 stalls, `late` 8 · 7. The ring's floor of two 256-frame
+  periods (16 ms of device, against 27 ms on Python) is what is left between the two.
+
+### One device both ways (#343, decision X)
+
+Eight starts of one device both ways on the C path (the six latency runs, best clean and a smoke
+run): the input missed 27–48 ms once, when the output opened, counted in Device In's `missed`
+(`adc_missed`); it never had to be opened again and never stopped for good. On the forced Python
+path it misses 38–50 ms at 20 ms and below and 471–648 ms above (#343's in-place reopen, ~0.5 s).
+Before #343 (2026-12-04): about 3 s at every start, and 5 starts of about 45 lost the input for
+good. Measured on BlackHole only; a USB interface was not tried.
 
 ## Bugs found
 

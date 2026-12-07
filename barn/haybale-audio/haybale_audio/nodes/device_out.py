@@ -171,10 +171,13 @@ class DeviceOutNode(BaseNode):
     System default and a device not added). The device takes a whole period at once, so the queue
     and the Device Buffer must hold one period and about 20 ms of the flow's jitter, or playback
     stalls on every period; the node then says to raise Prefill before it stalls. On Linux the
-    Device Buffer is at least two of PipeWire's periods, which holds it. On macOS the device plays
-    about the Device Buffer, in steps: 300 ms plays about 420 ms, 20 ms about 30 ms, and nothing
-    below about 25 ms (40 ms on the built-in speakers). Audio devices shows the latency the device
-    plays.
+    Device Buffer is at least two of PipeWire's periods, which holds it. With the C callbacks the
+    Device Buffer is a ring the device plays from: it holds at most the Device Buffer (at least
+    two periods of 256 frames) and one period more, and it delays only as much as is queued, so a
+    large Device Buffer rides out longer pauses without playing later. With Python callbacks on
+    macOS the device plays about the Device Buffer, in steps: 300 ms plays about 420 ms, 20 ms
+    about 30 ms, and nothing below about 25 ms (40 ms on the built-in speakers). Audio devices
+    shows the latency the device plays.
 
     A device that goes away, or is not plugged in when the graph starts, does not stop the run:
     the status says what it waits for, the blocks are dropped, and playback carries on

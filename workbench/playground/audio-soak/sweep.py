@@ -206,6 +206,7 @@ PLANS: dict[str, list[tuple[str, list[str]]]] = {
 COLUMNS = [
     "step",
     "path",
+    "out_path",
     "lost",
     "overflow",
     "stalls",
@@ -281,6 +282,8 @@ def row_of(step: str, summary: dict[str, Any], jsonl: Path) -> dict[str, Any]:
         "step": step,
         # The input callback's path: C (haywire-audiocore, #323), or Python's on PortAudio or JACK.
         "path": "C" if c_path else ("Python" if paths else ""),
+        # The output's path (#323 slice 3); runs before it played through Python's blocking stream.
+        "out_path": final.get("out_path") or "",
         "lost": aw.get("in_lost"),
         "overflow": aw.get("in_overflows"),
         "stalls": aw.get("out_stalls"),
