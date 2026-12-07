@@ -275,20 +275,13 @@ A publisher that can import the editor class may take both steps itself: set the
 
 ### Hot-reload dependency rule
 
-When your library defines a [`Signal`](../reference/api/Signal.md) subclass that **another** library subscribes to, declare your library in the subscriber's `LibraryIdentity.dependencies`:
+When your library subscribes to a [`Signal`](../reference/api/Signal.md) subclass that another library defines, list that library's module in your `haybale.toml`:
 
-```python
-# In the subscriber library's identity:
-LIBRARY = LibraryIdentity(
-    id="haybale_studio",
-    label="Studio",
-    # linked_libraries = ["haybale_haystack"] in haybale.toml —
-    # we subscribe to its signals, so hot-reload must track it
-    # ...
-)
+```toml
+linked_libraries = ["haybale_studio"]
 ```
 
-Without this, hot-reload of the signal-declaring library can leave the subscriber holding a stale class reference, causing `isinstance` checks to spuriously return `False`. Synthetic signals from [`signal_field`](../reference/api/signal_field.md) follow the same rule: if you [`@redraw_on(OtherLibState.some_field)`](../reference/api/redraw_on.md), declare `OtherLibState`'s library in your dependencies.
+Without it, after that library reloads, your handlers stay subscribed to its old signal classes and stop firing (the bus dispatches by exact class). A [`signal_field`](../reference/api/signal_field.md) signal follows the same rule: for [`@redraw_on(OtherLibState.some_field)`](../reference/api/redraw_on.md), list `OtherLibState`'s library. Every kind of import: [haybale canon, *Hot reload*](../haybale/haybale-canon.md#hot-reload).
 
 ## Subscribing — uniform across both paths
 
@@ -451,4 +444,4 @@ class MyEditor(BaseEditor):
 
 - **Hand-authored signals must be frozen dataclasses with `kw_only=True`.** This matches the framework's signal vocabulary; non-frozen or positional dataclasses won't interoperate cleanly with re-entrant write detection or the synthesis path.
 
-- **Subscribers across libraries require the dependency declaration.** See "Hot-reload dependency rule" above.
+- **Subscribers across libraries list it in `linked_libraries`.** See "Hot-reload dependency rule" above.

@@ -41,21 +41,16 @@ class Library(BaseLibrary):
         """Register all components with the global registries."""
         base_path = Path(__file__).parent
 
-        # states/ MUST be scanned first. Panel and editor modules in later
-        # scans transitively import classes from states/ (e.g. EditState).
-        # Once a state module is in sys.modules, the states/ scan's
-        # force_reload would replace the class object — leaving any
-        # already-imported references stale. The container would then key
-        # on the new class while writers held the old one, causing
-        # KeyError on ctx.data[StateClass] lookups. Registering states/
-        # first means every later import resolves to the same class
-        # the container holds.
+        # The order of the scans does not matter: a folder scan imports a module
+        # already imported by another folder's module as it is, so editors and
+        # farmhands hold the same state classes the registry does
+        # (tests/core/test_libraries/test_registries.py).
         self.add_folder_to_registry(
             folder_path=str(base_path / "states"),
             registry_cls=StateRegistry,
         )
 
-        # Register MCP tools — the haybale-studio_* baseline (canonical order: after state)
+        # Register MCP tools — the haybale-studio_* baseline
         self.add_folder_to_registry(
             folder_path=str(base_path / "farmhands"),
             registry_cls=FarmhandRegistry,
