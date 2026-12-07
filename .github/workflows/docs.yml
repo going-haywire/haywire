@@ -10,6 +10,12 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# One deploy at a time: two quick master merges would otherwise push gh-pages together and
+# the second push is rejected. A newer run cancels an older one, so the newest commit wins.
+concurrency:
+  group: deploy-docs
+  cancel-in-progress: true
+
 permissions:
   contents: write   # required to push the gh-pages branch
 
