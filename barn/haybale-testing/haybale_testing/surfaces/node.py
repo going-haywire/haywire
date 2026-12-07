@@ -10,13 +10,15 @@ from haywire.api.workbench import SessionContext, Surface
 # --8<-- [start:node_menu_surface]
 @runtime_checkable
 class TestNodeActions(Protocol):
-    __test__: bool = False
-
     def test_delete_node(self, node_id: str) -> None: ...
     def test_copy_node(self, node_id: str) -> None: ...
     def test_redraw_node(self, node_id: str) -> None: ...
     def test_revalidate_node(self, node_id: str) -> None: ...
     def test_reset_node(self, node_id: str) -> None: ...
+
+
+# Set after the class: in its body, `__test__` would be a member every host must have.
+TestNodeActions.__test__ = False  # type: ignore[attr-defined]
 
 
 class TestNodeMenu(Surface):
