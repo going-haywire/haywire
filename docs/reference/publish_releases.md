@@ -171,21 +171,9 @@ gh pr merge --squash                                   # the merge publishes
 
 ### Baked docs
 
-Farmhand serves the full `docs/` tree to an attached agent as MCP resources. Raw
-`docs/` is unservable — `--8<--` snippet directives, relative cross-links, and
-source-file links that don't resolve over MCP — so `scripts/bake_docs.py` bakes
-every `docs/*.md` to pure markdown (snippets expanded; `.md` links →
-`farmhand://docs/...`; source links → versioned GitHub `blob`/`tree` URLs) into a
-gitignored `packages/haywire-core/src/haywire/_baked_docs/` mirror. The
-haywire-core wheel force-includes that mirror as `haywire/docs/`; the sdist
-includes it too, so the from-sdist wheel build finds it.
-
-The bake is **not** committed (the output is generated), so it must run as part of
-each release — which is why it lives in the local phase above, keyed to the new
-tag. A `pytest` gate (`tests/farmhand/test_doc_keys_resolve.py`) asserts every
-hand-authored `lib:kind:id` registry key in the docs resolves, failing CI on
-drift. In a dev checkout, running the bake once makes a from-source studio serve
-the baked docs too; otherwise it falls back to the raw `docs/` tree.
+The release bakes `docs/` into the haywire-core wheel, so an installed studio serves the
+docs to agents: what the bake rewrites, where its output goes and which docs folder Farmhand
+reads are in [How the docs are built and published](docs-pipeline.md#the-bake).
 
 ### CI phase (on a push to `master`, or a pushed tag)
 
