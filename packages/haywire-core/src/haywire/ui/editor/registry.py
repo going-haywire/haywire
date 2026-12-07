@@ -1,4 +1,4 @@
-# packages/haywire-core/src/haywire/ui/editor_framework/registry.py
+# packages/haywire-core/src/haywire/ui/editor/registry.py
 """EditorRegistry for managing editor type registrations.
 
 Extends BaseRegistry for hot-reload support, folder scanning, lifecycle
@@ -30,9 +30,9 @@ class EditorRegistry(BaseRegistry[BaseEditor]):
     events, dependency tracking, and snapshot rollback. Provided as a DI
     singleton by HaywireModule.
 
-    Libraries register editors via add_folder() in register_components().
-    Built-in framework editors are bootstrapped via register_builtin_editors()
-    called from the DI provider, analogous to register_builtin_settings().
+    Libraries register editors with ``add_folder_to_registry(...,
+    registry_cls=EditorRegistry)`` in ``register_components()``. Core ships
+    no editor: the studio's own come from libraries the same way.
     """
 
     def __init__(self, *args, **kwargs) -> None:

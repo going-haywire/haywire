@@ -1717,7 +1717,7 @@ also has two chrome bars (TopBar / StatusBar) and one editor-internal bar
 
 | Name           | Slot                      | Bar kind | Content                                      |
 | -------------- | ------------------------- | -------- | --------------------------------------------- |
-| TopBar         | —                         | chrome   | App name, workspace switcher, global actions  |
+| TopBar         | —                         | chrome   | App name, global actions (save layout, check for updates), Aside toggle, presence chips, account menu |
 | StatusBar      | —                         | chrome   | Session info, status messages                |
 | ActivityBar    | ACTION slot (left edge)   | icons    | ACTION slot editor switcher icons            |
 | ContextBar     | CONTEXT slot (right edge) | icons    | CONTEXT slot editor switcher icons           |

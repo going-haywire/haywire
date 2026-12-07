@@ -1,8 +1,9 @@
 # packages/haywire-core/src/haywire/ui/app/shell.py
 """AppShell renders the workspace layout for a single browser session.
 
-It is a layout container that hosts four :class:`Slot` subclass instances
-(ACTION/CONTEXT as :class:`IconSlot`, EDIT/INFO as :class:`TabSlot`). The shell
+It is a layout container that hosts five :class:`Slot` subclass instances
+(ACTION/CONTEXT as :class:`IconSlot`, EDIT/INFO as :class:`TabSlot`, ASIDE as
+:class:`AsideSlot`). The shell
 orchestrates editor reveal/open operations across them, handles workspace
 layout DOM construction (TopBar, StatusBar, resizable dividers), and delegates
 context-change events to each slot for their independent poll/draw cycles.
@@ -717,7 +718,7 @@ class AppShell:
         self._editor_registry = editor_registry
 
         # Poll/draw orchestrator state — every slot (ACTION, CONTEXT, EDIT,
-        # INFO) is a managed :class:`Slot` that owns its area and wrappers.
+        # INFO, ASIDE) is a managed :class:`Slot` that owns its area and wrappers.
         self._managed_slots: dict[SlotName, Slot] = {}
 
         # DOM references -------------------------------------------------------
@@ -1187,7 +1188,7 @@ window.addEventListener("wheel", function (e) {
                 hui.hint(label).classes("px-2")
 
     def _render_account_icon(self) -> None:
-        """The ``account_circle`` button in the ACTION bar footer."""
+        """The ``account_circle`` button at the right end of the TopBar."""
         from haywire.ui.app.account_menu import AccountMenuProvider
 
         provider = AccountMenuProvider(
@@ -1277,10 +1278,9 @@ window.addEventListener("wheel", function (e) {
             cls = AsideSlot
         else:
             cls = TabSlot
-        # The ACTION slot is always built (its bar carries the account
-        # footer icon even with zero editor bindings) but its area starts
-        # collapsed unless the snapshot or registry actually has something
-        # to show, so an idle ACTION slot doesn't reserve empty space.
+        # The ACTION slot is always built, but its area starts collapsed
+        # unless the snapshot or registry actually has something to show,
+        # so an idle ACTION slot doesn't reserve empty space.
         initial_visible = True
         if slot_name is SlotName.ACTION:
             initial_visible = bool(
@@ -1509,9 +1509,8 @@ window.addEventListener("wheel", function (e) {
 
         Resolves the target slot from the editor's ``class_identity.default_slot``
         and delegates to :meth:`Slot.reveal`, which does find-or-add-then-activate
-        uniformly across IconSlot and TabSlot. Does NOT broadcast
-        WORKSPACE_CHANGED (the reveal is in response to another event already
-        propagating).
+        uniformly across IconSlot and TabSlot. Publishes nothing itself: the
+        reveal answers a signal already propagating.
 
         ``editor_cls`` is supplied by the ``@reveal_on`` dispatcher for a bare
         :class:`RevealSignal`, which names no editor; a :class:`Reveal` carries

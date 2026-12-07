@@ -47,7 +47,7 @@ class Slot(ABC):
         Args:
             session: The owning session.
             name: Slot identifier — a :class:`SlotName`
-                (ACTION, CONTEXT, EDIT, INFO).
+                (ACTION, CONTEXT, EDIT, INFO, ASIDE).
             registry: Editor type registry; passed through to wrappers
                 constructed via add_binding / populate_from_snapshot.
             on_visibility_change: Optional callback fired when the slot's

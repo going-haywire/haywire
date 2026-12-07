@@ -8,9 +8,9 @@ from haywire.core.errors import report_failure
 
 from .signal import Signal
 
-# Handler signature: ``(signal) -> None``. The ``ctx`` parameter described in
-# the design doc is bound at subscribe-time on the ``Session`` layer (so the
-# bus itself stays signal-only and reusable). See ``Session.subscribe``.
+# Handler signature: ``(signal) -> None``. An editor's ``(ctx, signal)``
+# handler gets ``ctx`` from the closure ``EditorWrapper`` subscribes for it,
+# so the bus itself stays signal-only and reusable.
 SignalHandler = Callable[[Signal], None]
 
 # Used by ``subscribe`` so a ``Callable[[SelectionMoved], None]`` is accepted

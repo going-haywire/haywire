@@ -21,9 +21,11 @@ class Session(SignalPeer):
     """Represents a single browser session (one connected browser tab).
 
     Each session owns:
-        - A SessionContext (selection, mode, active state)
-        - A WorkspaceManager (layout, which editors where)
-        - Editor instances (cached by the orchestrator)
+        - A SessionContext (focus, principal, access, state proxies)
+        - Editor instances (cached by the slots of its AppShell)
+
+    and reaches the project's WorkspaceManager (the saved layout), which every
+    session shares.
 
     The Session is the bridge between the shared server-side data model
     and the per-client NiceGUI UI tree.
@@ -77,7 +79,8 @@ class Session(SignalPeer):
 
         Leaves the fan-out and drops every subscription (both from
         ``SignalPeer``). AppShell teardown is driven upstream by
-        ``studio.app.on_client_deleted`` — Session is not involved in chrome cleanup.
+        ``HaywireApp.on_client_deleted`` in haywire-studio — Session is not
+        involved in chrome cleanup.
         """
         super().cleanup()
         logger.info(f"Session cleaned up: {self.session_id}")
