@@ -20,8 +20,9 @@ from haywire.core.access.tier import AccessTier
 class Signal:
     """Base class for everything dispatched through SignalBus.
 
-    Subscribers filter with `isinstance(signal, SignalType)` — there is
-    no framework-side identity machinery beyond `type(signal)` matching.
+    A bus delivers a signal to the handlers subscribed to its exact class:
+    a handler subscribed to a base class does not receive its subclasses.
+    There is no identity machinery beyond `type(signal)`.
 
     `cross_session: ClassVar[bool] = False` opts a signal into
     SignalDispatcher.broadcast routing when True.

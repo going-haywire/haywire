@@ -685,26 +685,12 @@ def _mount_graph_canvas(
 
 
 def _centre_when_ready(zoom: ZoomPanContainer) -> None:
-    """Centre *zoom* on its content once it is ready, and mark when that fit has landed.
+    """Centre *zoom* on its content once it is ready.
 
-    The container carries ``data-hw-fit-pending`` from the start; ``data-hw-fit-done``
-    joins it once the fit has run (see ``nav.wait_for_canvas_settled``). ``fitToContent``
-    fits two frames after it is called, so the stamp queued behind it waits two frames.
+    The container marks when that fit has landed itself (``data-hw-fit-done``, see
+    ``ZoomPanContainer`` and ``nav.wait_for_canvas_settled``).
     """
-    zoom.props("data-hw-fit-pending")
-
-    def centre() -> None:
-        zoom.center_on_content()
-        zoom.client.run_javascript(
-            f"""{{
-                const el = getElement({zoom.id})?.$el;  // the component sets its root's DOM id itself
-                requestAnimationFrame(() => requestAnimationFrame(() => {{
-                    if (el) el.dataset.hwFitDone = '1';
-                }}));
-            }}"""
-        )
-
-    zoom._on_ready = centre
+    zoom._on_ready = zoom.center_on_content
 
 
 def _build_enter_graph(library_service):
@@ -1523,7 +1509,6 @@ def register_routes(library_service) -> None:
         # itself (via _zoomPanControls.setPan) to move the sink node in and
         # out of the culled band on demand.
         manager.zoom_container._on_ready = None
-        manager.zoom_container.props(remove="data-hw-fit-pending")
         _stamp_synced()
 
     # -------------------------------------------------------------------------
@@ -2106,6 +2091,50 @@ def register_routes(library_service) -> None:
 
         ui.button("slot-repayload", on_click=_repayload).props('data-testid="slot-repayload"')
         _stamp_synced()
+
+    # -------------------------------------------------------------------------
+    # GET /shell
+    #
+    # The studio's page: a real AppShell over a real session, built as the
+    # studio's main page builds it. The layout is the editors' defaults: the
+    # workspace is a scratch folder, so no saved layout is read. The route stamps
+    # nothing itself: the shell's own ``data-hw-synced`` is what ``goto_ready``
+    # waits for. ``graph=1`` adds a new untitled graph to the haystack first, as
+    # the Haystack's "+" does, and names its binding id in a hidden
+    # ``shell-graph-id``. Backs test_shell_readiness.py and test_shell_test_ids.py.
+    # -------------------------------------------------------------------------
+
+    @ui.page("/shell")
+    async def shell_page(graph: bool = False):
+        import tempfile
+        from pathlib import Path
+
+        from haybale_haystack.states.haystack_state import HaystackState
+        from haywire.core.session.session_manager import SessionManager
+        from haywire.core.session.workspace.manager import WorkspaceManager
+        from haywire.core.signals import SignalDispatcher
+        from haywire.ui.app.shell import AppShell
+        from haywire.ui.editor.registry import EditorRegistry
+
+        app_state = _HarnessProjectState(library_service)
+        session = SessionManager(
+            dispatcher=SignalDispatcher(), container=app_state.library_state_container
+        ).create_session(
+            app_state=app_state,
+            workspace_manager=WorkspaceManager(project_path=Path(tempfile.mkdtemp(prefix="haywire-shell-"))),
+        )
+        session.context.active_workbench_theme_key = "haybale-studio:theme:HaywireDarkTheme"
+        session.context.active_node_theme_key = "haybale-studio:theme:DefaultNodeTheme"
+        if graph:
+            haystack = session.context.app_data[HaystackState]
+            # The harness sets the workspace root after the library boot (app.py), so the boot's
+            # HaystackState.on_enable raised and left the state unresolved; run it now the root
+            # is set. Repeating it is harmless: it resolves the same services again.
+            # .insights/project_harness_states_not_enabled.md
+            haystack.on_enable()
+            entry = haystack.create_new()
+            ui.label(entry.binding_id).style("display: none;").props('data-testid="shell-graph-id"')
+        AppShell(session, editor_registry=library_service.injector.get(EditorRegistry)).render()
 
     @ui.page("/graph-lock")
     async def graph_lock_page(stale: bool = False):

@@ -47,7 +47,7 @@ class Slot(ABC):
         Args:
             session: The owning session.
             name: Slot identifier — a :class:`SlotName`
-                (ACTION, CONTEXT, EDIT, INFO).
+                (ACTION, CONTEXT, EDIT, INFO, ASIDE).
             registry: Editor type registry; passed through to wrappers
                 constructed via add_binding / populate_from_snapshot.
             on_visibility_change: Optional callback fired when the slot's
@@ -378,6 +378,16 @@ class Slot(ABC):
     @abstractmethod
     def _render_bar_contents(self) -> None:
         pass
+
+    @staticmethod
+    def _stamp_bar_item(tab: ui.tab, wrapper: EditorWrapper) -> None:
+        """Give *tab*, the bar item of *wrapper*, its test id ``slot-tab:<binding id>``.
+
+        The key is the binding id the slot routes by, the value ``data-hw-binding`` carries on
+        the editor's panel, so a scripted client (a browser test, a documentation scene) finds
+        a rail icon or a tab whichever slot shows it, without relying on its wording or place.
+        """
+        tab.props["data-testid"] = f"slot-tab:{wrapper.editor_binding_id}"
 
     def _refresh_bar(self) -> None:
         """Clear + re-render the bar so tab highlight and chevron stay in sync."""

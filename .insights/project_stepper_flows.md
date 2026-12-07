@@ -6,11 +6,10 @@ type: project
 
 # Multi-step flows use the shared stepper, and only the last step may write
 
-The rules: [stepper-arch.md](../docs/architecture/design/stepper-arch.md), *Why steps*
+The rules: [stepper-arch.md](../docs/architecture/design/stepper-arch.md), *Invariants*
 (plan before apply: split the operation into read-only phases and one terminal mutating
-phase in the pipeline first, then build the panels) and *Rules that are load-bearing*
-(return the coroutine from a click handler, never schedule it:
-[feedback_nicegui_async.md](feedback_nicegui_async.md)).
+phase in the pipeline first, then build the panels; return the coroutine from a click
+handler, never schedule it: [feedback_nicegui_async.md](feedback_nicegui_async.md)).
 
 Traps the page does not carry:
 

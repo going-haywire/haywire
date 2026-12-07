@@ -138,7 +138,6 @@ nav:
               - Panels: guides/panels.md
               - Model catalogs: guides/model-catalogs.md
               - Graph notices: guides/graph-notices.md
-              - Multi-step flows: architecture/design/stepper-arch.md
           - Libraries and sharing:
               - Authoring a haybale: haybale/haybale-canon.md
               - Library marketplace: haybale/marketplace/marketplace-canon.md
@@ -181,7 +180,6 @@ nav:
                   - A second machine: collaboration/second-machine.md
       - Concepts:
           - Overview: architecture/overview/overview-arch.md
-          - Design: architecture/design/design-arch.md
           - Graph: architecture/graph/graph-arch.md
           - Execution:
               - Overview: architecture/execution/execution-arch.md
@@ -201,9 +199,9 @@ nav:
           - Studio:
               - Overview: architecture/studio/studio-arch.md
               - App shell: architecture/studio/app-shell/app-shell-arch.md
-              - Workspace: architecture/studio/workspace/workspace-arch.md
               - Canvas: architecture/studio/canvas/canvas-arch.md
               - Rendering: architecture/studio/rendering/rendering-arch.md
+              - Multi-step flows: architecture/design/stepper-arch.md
       - Reference:
           - Agent tooling, what lives where: collaboration/agent-tooling.md
           - The brief: collaboration/brief.md

@@ -220,9 +220,8 @@ class BaseLibrary(ABC):
     def validate(self) -> bool:
         """Validate that this library is properly structured.
 
-        Every library implements it, and most return ``True``. The library
-        system does not call it today, so returning ``False`` does not stop the
-        library from loading.
+        Every library implements it, but the framework does not call it until
+        #404 is fixed: returning ``False`` does not stop the library from loading.
         """
         pass
 

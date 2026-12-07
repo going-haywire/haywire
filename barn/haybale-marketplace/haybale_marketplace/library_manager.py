@@ -185,6 +185,17 @@ class LibraryManager:
     Bridges between uv package management (subprocess) and the
     haywire library registry (in-process).
 
+    An install is one ``uv pip install`` of a catalog row's ``install_spec``
+    into the studio's own environment, a separate resolve each time, with
+    :data:`FRAMEWORK_PACKAGES` pinned to their installed versions so a library
+    that needs another framework fails at the resolver. Regular installs the
+    resolver will replace are removed from the registry first; afterwards the
+    registry rescans and enables, and the install is written back to the
+    project's ``pyproject.toml`` (best effort). An uninstall removes the one
+    distribution named, never what it pulled in, then rescans. Enabled state
+    is the registry's (``registry.enable_library`` / ``disable_library``),
+    not this class's.
+
     Args:
         torch_backend: Returns the ``--torch-backend`` value every install and
             dry run passes to uv (``auto``, ``cpu``, ``cu126``, …; blank means

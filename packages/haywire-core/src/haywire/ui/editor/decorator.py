@@ -1,12 +1,9 @@
-# packages/haywire-core/src/haywire/ui/editor_framework/decorator.py
+# packages/haywire-core/src/haywire/ui/editor/decorator.py
 """@editor decorator for marking classes as Haywire editor types.
 
 Sets class_identity on the class. Does NOT register the class —
-registration happens when the library calls add_folder() in
-register_components(), following the same pattern as @renderer and @widget.
-
-For built-in framework editors, registration is bootstrapped directly
-in the DI provider via register_builtin_editors().
+registration happens when the library calls add_folder_to_registry() in
+register_components(), following the same pattern as @skin and @widget.
 """
 
 from __future__ import annotations
@@ -27,11 +24,8 @@ def editor(**kwargs: Any):
     bare `@editor` form (no parens) is not supported.
 
     Sets class_identity on the class. Does NOT register the class —
-    registration happens when the library's register_components() adds the
-    editors' folder with add_folder_to_registry(), as for every component kind.
-
-    For built-in framework editors, registration is bootstrapped directly
-    in the DI provider via register_builtin_editors().
+    registration happens when the library calls add_folder_to_registry() in
+    register_components(), following the same pattern as @skin and @widget.
 
     Accepted keys (splatted into ``EditorIdentity``; an unknown key raises
     ``TypeError`` at class-definition time):

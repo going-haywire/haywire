@@ -257,7 +257,7 @@ branch. There is no escape hatch, except for a release through a pull request
 every published entry reflects a state that will still exist and keep
 receiving fixes after the run. For the full rationale, and why tag-pinning
 did not relax the rule, see
-[share-pipeline-arch §5](../architecture/sharing/share-pipeline-arch.md#5-the-default-branch-publishing-rule).
+[share-pipeline-arch, invariants](../architecture/sharing/share-pipeline-arch.md#invariants).
 
 If `haywire share` reports that you're on the wrong branch, e.g.:
 
@@ -465,7 +465,7 @@ Run `haywire deps check` as a PR gate to catch manifest drift before merging,
 and `haywire docs --all --json <path>` on merge to keep generated docs current,
 committing whatever it produces. What each one exits with, and why neither is a
 staleness gate, is in
-[share-pipeline-arch §6](../architecture/sharing/share-pipeline-arch.md#6-the-current-ci-story).
+[share-pipeline-arch, beside the pipeline](../architecture/sharing/share-pipeline-arch.md#beside-the-pipeline).
 
 ### 7.1 Release reminders
 
@@ -589,7 +589,7 @@ Your project links packages by a path that exists only on your machine — typic
 ## 9. Reading on
 
 - The **consumer side** of this flow: [subscribing-to-marketplaces](./subscribing-to-marketplaces.md).
-- Why the model is shaped this way: [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way).
+- Why the model is shaped this way: [haybale-marketplace-arch, invariants](../haybale/marketplace/haybale-marketplace-arch.md#invariants).
 - The **library manager architecture** these tools plug into: [haybale-marketplace-arch](../haybale/marketplace/haybale-marketplace-arch.md).
 - The **operational release flow** for the monorepo (`/release`, CI, PyPI Trusted Publisher): [publish_releases](../reference/publish_releases.md).
 - The **per-author canon** for the package itself (folder layout, pyproject shape, build/test/publish): [haybale-canon](../haybale/haybale-canon.md).

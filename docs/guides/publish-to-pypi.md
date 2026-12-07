@@ -201,4 +201,4 @@ A library whose `__init__.py` carries the [`@library(...)`](../reference/api/lib
 - [subscribing-to-marketplaces](./subscribing-to-marketplaces.md) — the consumer's side of the feed you just published
 - [marketstall.toml](../reference/files/marketstall-toml.md) — the row schema and `distribute`
 - [haybale-canon](../haybale/haybale-canon.md) — required package layout
-- [haybale-marketplace-arch §8](../haybale/marketplace/haybale-marketplace-arch.md#8-why-the-model-is-shaped-this-way) — why the flow is shaped this way
+- [haybale-marketplace-arch, invariants](../haybale/marketplace/haybale-marketplace-arch.md#invariants) — why the flow is shaped this way

@@ -50,7 +50,7 @@ Each `doc_template` is one kind:
 | `guide` | how-to | cross-cutting how-to, not tied to one extension point | `guides/panels.md` |
 | `workflow` | how-to | who it is for → a sequence diagram (a lane per actor, the user's decisions ①②③) → a step table linking each step to the one home of its rule or command; restates no rule | `collaboration/task-with-live-check.md` |
 | `canonical-example` | how-to | extension-point authoring guide: what it solves → how it fits → worked example → pitfalls | `components/nodes/node-canon.md` |
-| `system-reference` | concept | framework-internals deep dive: overview → lifecycle → key types → extension points | `architecture/design/design-arch.md` |
+| `system-reference` | concept | framework-internals deep dive: overview → lifecycle → key types → extension points | `architecture/session-and-state/session-and-state-arch.md` |
 | `impl-spec` | concept | implementation-level spec (data flow, file formats, internal contracts) | `haybale/metadata-flow.md` |
 | `tour` | concept | a part of the product as a person sees it: what it is for → its parts, where each is and what it is for → what holds across them → next | `use/studio-tour.md` |
 | `reference` | reference | lookup table / field-by-field spec | `reference/files/marketstall-toml.md` |

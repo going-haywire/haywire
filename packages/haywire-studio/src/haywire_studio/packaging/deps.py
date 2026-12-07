@@ -2,8 +2,10 @@
 
 Deliberately independent of SharePipeline: no git, no preconditions, no
 versioning, no marketstall. Loops every barn/* library, runs the same
-detect_share_drift() the interactive wizard and --yes both gate on, and
-reports. Never writes — fixing drift stays on the wizard's drift step.
+detect_share_drift() the pipeline's drift step uses, and reports. Exits 1
+when a library has an undeclared import; unused declarations, lagging floors
+and unresolved imports are printed and never fail it. Never writes — fixing
+drift stays with ``haywire share``.
 """
 
 from __future__ import annotations

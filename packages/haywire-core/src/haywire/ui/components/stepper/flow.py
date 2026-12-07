@@ -37,6 +37,10 @@ class StepFlow:
 
     The final entry in :attr:`STEPS` is the terminal step; the progress bar
     renders one segment per non-terminal step.
+
+    A flow that needs only a few methods of a state takes a Protocol of them
+    rather than the concrete class, which keeps DI and the workspace root out
+    of its tests.
     """
 
     #: Ordered step names. The last one is terminal (no segment drawn for it).

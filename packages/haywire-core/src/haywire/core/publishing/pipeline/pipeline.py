@@ -47,6 +47,25 @@ from haywire.core.publishing.pipeline.versions import plan_versions
 class SharePipeline:
     """Drives one project's publish, one step at a time.
 
+    The steps run in this order, each a read-only check or plan call before
+    the apply call that writes: preconditions, dependency drift, dependency
+    decisions (:meth:`apply_all`), the lockstep version bump, docs, the
+    marketstall rebuild, then the push verified with a dry run, the commit
+    and tag, and the push. A caller collects every decision before the first
+    write, so a run abandoned before :meth:`apply_all` leaves the tree as it
+    found it.
+
+    A failure has one of three outcomes, and a caller reports the true one:
+    a failed precondition wrote nothing; a failed write before the commit is
+    undone by :meth:`rollback`, which is safe because the preconditions
+    required a clean tree; once the commit exists (a failed tag or push) it
+    stays, and :meth:`resume_release` finishes the release.
+
+    Preconditions refuse a detached ``HEAD`` and any branch but the remote's
+    default branch, with no bypass. With :attr:`pr_mode` the release commit
+    goes to a ``release/v<version>`` branch instead, which any branch at the
+    default branch's tip may start.
+
     Args:
         repo_root: The project root — the uv workspace root holding ``barn/``,
             ``marketstall.toml``, and the git repo.
@@ -89,7 +108,7 @@ class SharePipeline:
     # ── Step 1: preconditions ────────────────────────────────────────────────
 
     def check_preconditions(self) -> PreconditionsReport:
-        """Verify everything needed to publish, collecting ALL failures."""
+        """Verify everything needed to publish, stopping at the first failure."""
         return steps_preconditions.check(self)
 
     def require_preconditions(self) -> PreconditionsReport:

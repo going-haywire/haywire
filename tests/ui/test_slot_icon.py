@@ -68,6 +68,17 @@ class _FakeRegistry:
 _REGISTRY = _FakeRegistry()
 
 
+class _FakeProps(dict):
+    """NiceGUI's ``Element.props``: the element's props as a dict, also callable as ``.props("…")``."""
+
+    def __init__(self, element: Any) -> None:
+        super().__init__()
+        self._element = element
+
+    def __call__(self, *_a: Any, **_k: Any) -> Any:
+        return self._element
+
+
 class _FakeContainer:
     # Tests stamp ad-hoc marker attributes on instances to record how the
     # element was constructed; __setattr__/__getattr__ are typed loosely so
@@ -83,7 +94,7 @@ class _FakeContainer:
         self.visible = True
         self.value = None
         self.children = []
-        self._props = {}
+        self._props = _FakeProps(self)
         self.handlers: dict = {}
 
     def clear(self):
@@ -101,8 +112,9 @@ class _FakeContainer:
     def style(self, *_a, **_k):
         return self
 
-    def props(self, *_a, **_k):
-        return self
+    @property
+    def props(self) -> _FakeProps:
+        return self._props
 
     def tooltip(self, *_a, **_k):
         return self
@@ -167,7 +179,7 @@ def _install_ui_fakes(monkeypatch):
         c = _FakeContainer()
         c.name = _k.get("name") or (_a[0] if _a else None)
         c.icon = _k.get("icon")
-        c._props = {"name": c.name}
+        c._props["name"] = c.name
         created.append(("tab", c))
         return c
 
@@ -435,3 +447,19 @@ def test_the_slot_wrapper_carries_its_name(monkeypatch):
 
     wrapper = created[0][1]
     assert wrapper._props.get("text") == 'data-hw-slot="context"'
+
+
+def test_each_icon_carries_its_binding_id_as_test_id(monkeypatch):
+    """A scripted client finds a rail icon by ``data-testid="slot-tab:<binding id>"`` (#379)."""
+    created = _install_ui_fakes(monkeypatch)
+    slot = _slot(
+        session=SimpleNamespace(context=_ALLOW_ALL_CONTEXT),
+        name=SlotName.ACTION,
+        registry=_FakeRegistry(),
+        bar_place="left",
+    )
+    _add(slot, editor_key="a", editor_cls=_editor_cls("a"))
+    _render(slot, _FakeContainer())
+
+    tab = next(c for (kind, c) in created if kind == "tab" and c.name == "a")
+    assert tab.props["data-testid"] == "slot-tab:a"

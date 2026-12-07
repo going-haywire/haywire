@@ -74,7 +74,7 @@ library's own, and Dependabot moves their pins.
 | The CI callers and their pins | — | [going-haywire/.github: calling a reusable workflow](https://github.com/going-haywire/.github#calling-a-reusable-workflow) |
 | ③ The owner steps for PyPI, the first release | maintainer, agent | [Publishing to PyPI §2–§6](../guides/publish-to-pypi.md#2-before-you-start-claim-the-name) |
 | The umbrella | agent | [going-haywire/umbrella](https://github.com/going-haywire/umbrella#readme) |
-| The curated catalogue | agent | [Curated marketplace §9](../haybale/marketplace/curated-marketplace.md#9-submission-review-removal) |
+| The curated catalogue | agent | [Curated marketplace: getting listed](https://github.com/going-haywire/marketplace/blob/main/docs/getting-listed.md) |
 | Core's release view sees it | — | `release_sweep.py` lists every `haybale-*` repository by itself |
 | A developer's clone of it | each developer | [setting someone up](../agents/start.md), *Develop Haywire* |
 | ④ T3 Code, if it is your orchestrator | each developer | [T3 Code: once per repository](orchestrators/t3.md#once-per-repository) |

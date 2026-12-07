@@ -203,7 +203,7 @@ Everything the marketplace writes, and what is lost by deleting each.
 
 No installed package is ever lost by deleting any of these: installation is pip
 state, not marketplace state. The recovery ladder is in
-[haybale-marketplace-arch](../../haybale/marketplace/haybale-marketplace-arch.md).
+[haybale-marketplace-arch](../../haybale/marketplace/haybale-marketplace-arch.md#recovery).
 
 ## Adding a source
 
@@ -218,4 +218,4 @@ shape, and writes the matching section:
 | A pasted block | `stalls/<dist>.toml` + a `file://` `[[stalls]]` entry |
 
 A successful Add Source auto-refreshes once. Everything after that is
-[the refresh pipeline](../../haybale/marketplace/haybale-marketplace-arch.md).
+[the refresh pipeline](../../haybale/marketplace/haybale-marketplace-arch.md#the-catalog).

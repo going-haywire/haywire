@@ -41,6 +41,15 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
     Generic over ``T``, the element type each concrete registry stores
     (e.g. ``NodeRegistry(BaseRegistry[BaseNode])``). Subclasses bind ``T``
     rather than narrowing the ``_register_class`` parameter.
+
+    On a hot reload it takes only ``.py`` files. A changed module is reloaded
+    after the unmanaged helper modules it imports and before the managed
+    modules that import it; each managed module is evicted from
+    ``sys.modules`` and imported again, and its classes are registered under
+    their old registry keys. A helper that fails to reload stops the managed
+    reloads; a managed module that fails is restored with its previous classes.
+    Either way the components of the saved module get ``CLASS_RELOAD_FAILED``
+    and stay registered with their old class.
     """
 
     def __init__(self):
