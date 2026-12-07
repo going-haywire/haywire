@@ -84,6 +84,8 @@ class Studio:
         self._portal = portal
         self._browser = browser
         self._stack = stack
+        #: The page opened last, for a picture of where a failed scene stopped.
+        self.last_page: Page | None = None
         streams = stack.enter_context(portal.wrap_async_context_manager(streamablehttp_client(f"{url}/mcp")))
         read, write, _ = streams
         self._session = stack.enter_context(portal.wrap_async_context_manager(ClientSession(read, write)))
@@ -137,6 +139,7 @@ class Studio:
         )
         self._stack.callback(context.close)
         page = context.new_page()
+        self.last_page = page
         goto_ready(page, self.url)
         return page
 

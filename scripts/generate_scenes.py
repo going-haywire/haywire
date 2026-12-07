@@ -151,6 +151,9 @@ def generate(scenes: list[Scene], out: Path, *, whole: bool) -> int:
                     except (SceneError, PlaywrightError) as exc:
                         # Caught here, inside the portal, so the MCP client's task group does not wrap it.
                         failure = f"scene {scene.name!r}: {exc}"
+                        if studio.last_page is not None and not studio.last_page.is_closed():
+                            studio.last_page.screenshot(path=str(out / f"{scene.name}.failed.png"))
+                            failure += f"\nthe page where it stopped: {scene.name}.failed.png"
                         break
                     size = path.stat().st_size / 1024
                     print(f"  {scene.name}: {time.monotonic() - scene_began:.1f} s, {size:.0f} KiB")
