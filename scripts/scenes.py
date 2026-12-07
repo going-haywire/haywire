@@ -149,13 +149,26 @@ def click(page: Page, test_id: str) -> None:
     page.get_by_test_id(test_id).click()
 
 
+def select_tab(page: Page, test_id: str) -> None:
+    """Show the editor of a slot's tab and wait until it is selected.
+
+    Clicking the tab that is already selected folds its slot away, so the tab is clicked only
+    when another one is selected. Which tab a slot selects first follows the order its editors
+    were registered in, which differs between machines.
+    """
+    tab = page.get_by_test_id(test_id)
+    if tab.get_attribute("aria-selected") != "true":
+        tab.click()
+    tab.and_(page.locator('[aria-selected="true"]')).wait_for()
+
+
 def show_graph(page: Page, binding_id: str) -> None:
     """Open a graph that is in the Haystack in this page's edit slot and wait for its canvas to fit.
 
     A graph Farmhand opened shows in no browser session until a person opens it from the
     Haystack, so the scene does what the person does.
     """
-    click(page, HAYSTACK_TAB)
+    select_tab(page, HAYSTACK_TAB)
     click(page, f"haystack-entry:{binding_id}")
     tab = page.get_by_test_id(f"slot-tab:{GRAPH_EDITOR}::{binding_id}")
     tab.and_(page.locator('[aria-selected="true"]')).wait_for()
@@ -248,8 +261,7 @@ def first_graph_run(studio: Studio) -> Shot:
     binding = hello_graph(studio)
     page = studio.open_page()
     show_graph(page, binding)
-    click(page, LOG_TAB)
-    page.get_by_test_id(LOG_TAB).and_(page.locator('[aria-selected="true"]')).wait_for()
+    select_tab(page, LOG_TAB)
     studio.call("haybale-haystack_start_graph", binding_id=binding)
     log = page.locator('[data-hw-slot="info"]').get_by_text(HELLO_TEXT)
     log.filter(visible=True).first.wait_for()
