@@ -1,6 +1,6 @@
 # Audio output: one buffer on the C ring (#323, the owner's option a)
 
-Status: draft for the owner. The evidence comes from a spike on macOS
+Status: agreed by the owner (2026-12-07, *Decided* below). The evidence comes from a spike on macOS
 (`workbench/playground/audio-one-buffer/`); Linux and Windows are not measured yet.
 
 ## What the owner asked for
@@ -153,36 +153,27 @@ The C path becomes the only realtime path on every OS where haywire-audiocore ha
 6. **Fewer GIL hand-offs on the realtime path:** one call into C per block, and counters read by
    the status's timer, not per block (finding 5).
 
-## Open questions
+## Decided (the owner, 2026-12-07)
 
-1. **Several Device Outs on one device.** Today `OutputLine.render` sums the users in Python, on
-   the feeding thread that this design removes.
-   - a. A ring per Device Out, summed in the C callback: haywire-audiocore gets a mixing output
-     (ABI 2).
-   - b. A PortAudio stream per Device Out, so the OS mixes them (Core Audio, WASAPI shared and
-     PipeWire do). The output side then leaves Lines; the input keeps them (#343).
-   - c. Keep one Python mixer thread for the case of several users only.
-
-   Recommended a: one stream per device stays, the sum costs nothing, and no Python sits between
-   the producers and the device.
-2. **Free-threaded Python.** It removes the holds of other threads, which is the largest factor
-   left.
-   - a. Track it: an issue that lists the blockers (`orjson` through NiceGUI, `samplerate`) and a
-     check in the soak harness on 3.14t, so the switch is ready when NiceGUI's dependencies are.
-   - b. Work on it now: replace `samplerate` (with python-soxr or our own resampler) and press
-     NiceGUI on `orjson`.
-   - c. Leave it.
-
-   Recommended a: the C ring is the right base with or without the GIL (findings 1 and 4), so this
-   design does not wait for it.
-3. **A graph that runs headless in a dedicated process** (the owner's idea: a haystack row of its
-   own, whose editor shows only the design). It removes the studio's holds from that graph, which
-   is the same gain as finding 4 for that graph alone. It needs nothing from this design and
-   changes nothing in it.
-   - a. Its own design later.
-   - b. Leave it.
-
-   Recommended a.
+1. **Several Device Outs on one device: a ring per Device Out, summed in the C callback.**
+   Several Device Outs on one device, in one graph or in several, still play their sum, as today.
+   - **Today:** `OutputLine.render` sums the users in Python, on the feeding thread this design
+     removes.
+   - **In C:** `rt_pa_output_callback` (haywire-audiocore, `csrc/rt_stream.c`) reads one ring now.
+     A mixing output reads each Device Out's ring and adds it in, which is a new ABI version (2).
+   - **Each Device Out keeps its own:** ring, least latency and counters. A ring that runs dry adds
+     silence while the others play on, and the dropout is counted on its own Device Out. A latency
+     raised by a hold raises only that Device Out's.
+   - **Unchanged:** the sum can clip, as today. The JACK output's callback sums in the same way.
+   - **What C needs:** a Device Out joining or leaving while the device plays takes a slot in a
+     fixed table. A slot is freed only after the callback has stopped reading it.
+   - **Not measured yet.** The first step's tests and the regression harness check it: two Device
+     Outs with two tones on one device, both in the capture.
+2. **Free-threaded Python: tracked.** An issue lists the blockers (`orjson` through NiceGUI, and
+   `samplerate`), and the soak harness gets a check on 3.14t. The design does not wait for it.
+3. **A graph headless in a dedicated process:** its own design later.
+4. **This design and its spike** go to PR #415 as the record. The implementation starts as a new
+   task from master.
 
 ## Not in this design
 
@@ -193,10 +184,11 @@ The C path becomes the only realtime path on every OS where haywire-audiocore ha
   (a PipeWire null sink, VB-Cable), before this design is called cross-platform.
 - **The input's 2 s ring and a torch import.** That is a separate question.
 
-## Plan of work, if the owner agrees
+## Plan of work
 
-1. Replace the output's path with the one buffer (points 1, 5 and 6), behind the C library, with
+1. haywire-audiocore: the mixing output (ABI 2, *Decided* 1), with its C tests.
+2. Replace the output's path with the one buffer (points 1, 5 and 6), behind the C library, with
    its tests. Measure it with the regression harness (`workbench/playground/audio-regression/`)
    against v0.6.5 at equal real buffers. The bar is the spike's C ring row.
-2. Latency that follows the load (point 2), and its feedback (point 3).
-3. Live check: the tone test in the studio on the MacBook speakers, with the owner.
+3. Latency that follows the load (point 2), and its feedback (point 3).
+4. Live check: the tone test in the studio on the MacBook speakers, with the owner.
