@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import AsyncGenerator
 from typing import Any, cast
 from unittest.mock import MagicMock
@@ -32,8 +33,6 @@ class _App:
 
 class _NodeMenuHost:
     """What a host of the node menu hands its panels: the verbs `TestNodeMenu.provides` names."""
-
-    __test__ = False  # TestNodeActions declares it, so a host satisfying the protocol has it too
 
     def __init__(self) -> None:
         self.deleted: list[str] = []
@@ -80,6 +79,21 @@ def test_the_panel_sits_on_the_node_menu_whose_host_provides_the_node_verbs() ->
     assert DeleteNodePanel.class_identity.surface is TestNodeMenu
     assert isinstance(_NodeMenuHost(), TestNodeActions)
     assert DeleteNodePanel.class_identity.registry_key == "haybale-testing:panel:TestDeleteNodeMenuPanel"
+
+
+def test_the_node_verbs_protocol_asks_a_host_for_the_verbs_alone(request: pytest.FixtureRequest) -> None:
+    assert not hasattr(_NodeMenuHost, "__test__")
+    assert isinstance(_NodeMenuHost(), TestNodeActions)
+    assert "__test__" not in TestNodeActions.__protocol_attrs__  # type: ignore[attr-defined]  # typing's runtime set, not in typeshed
+
+    # pytest still skips the protocol, though its name starts with "Test" and a test module imports it.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        collected = pytest.Class.from_parent(
+            request.node.parent, name="TestNodeActions", obj=TestNodeActions
+        ).collect()
+    assert collected == []
+    assert not [w for w in caught if issubclass(w.category, pytest.PytestCollectionWarning)]
 
 
 @pytest.mark.anyio
