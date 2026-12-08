@@ -1,0 +1,18 @@
+# Lint for tests/: the root configuration, plus CS-V2 (a test goes through a seam,
+# never a signature or the source text). The per-file ignores repeat the root's for
+# tests/, since a nested file's table replaces the root's.
+extend = "../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"inspect.signature".msg = "CS-V2: call it and check what it does, not its signature."
+"inspect.getsource".msg = "CS-V2: check what the code does, not its source text."
+"inspect.getsourcelines".msg = "CS-V2: check what the code does, not its source text."
+
+[lint.per-file-ignores]
+"**" = ["D205", "S110", "S112", "TID252"]
+"**/__init__.py" = ["I001"]
+"ui/widget/test_skin_render_profile.py" = ["T20"]
+"ui/widget/test_sync_path_perf.py" = ["T20"]
+"ui/widget/test_widget_cost_attribution.py" = ["T20"]
+"ui/widget/test_expects_arguments_cache.py" = ["T20"]
+"test_ssl_cli.py" = ["T20"]

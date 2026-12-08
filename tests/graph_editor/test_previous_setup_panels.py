@@ -65,8 +65,20 @@ def test_both_panels_are_registered_on_the_menu_and_the_inspector():
     assert NodePreviousSetupPanel.class_identity.surface is NodeInspector
 
 
-def test_the_commands_are_stamped_edit():
-    import inspect
+@pytest.mark.parametrize("in_menu", [False, True])
+def test_restore_and_discard_take_input_only_in_edit(in_menu):
+    """In a panel only stamped elements are gated, and both commands change the graph."""
+    from nicegui import Client, ui
 
-    src = inspect.getsource(previous_setup.draw_previous_setup)
-    assert "stamp_requires(command, LevelMode.EDIT)" in src
+    from haywire.core.access import LevelMode
+    from haywire.ui.access_stamp import stamped_mode
+    from haywire.ui.panel.layout import PanelLayout
+
+    node = SimpleNamespace(node_id="n1", previous_setup={"x": 1})
+    ctx = SimpleNamespace(data={EditState: SimpleNamespace(active_node=node, active_route=None)})
+    with Client(cast(Any, lambda: None), request=None):
+        container = ui.element("div")
+        previous_setup.draw_previous_setup(cast(Any, ctx), PanelLayout(container), in_menu=in_menu)
+
+    modes = [mode for e in container.descendants() if (mode := stamped_mode(e)) is not None]
+    assert modes == [LevelMode.EDIT, LevelMode.EDIT]

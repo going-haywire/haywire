@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
-
 import pytest
 from nicegui import ui
 
@@ -58,12 +56,3 @@ def test_the_header_has_no_click_handler_of_its_own(card) -> None:
         assert row is not None
         assert not any(lis.type == "click" for lis in row._event_listeners.values())
         assert any(lis.type == "click" for lis in header._event_listeners.values())
-
-
-def test_the_widget_uses_the_central_icon_tokens() -> None:
-    """Icons come from hui.icon.*, never raw Material strings."""
-    from haywire.barn.builtin.widgets.fold_widget import FoldWidget
-
-    source = inspect.getsource(FoldWidget)
-    for token in ("fold_open", "fold_closed", "hui.icon.checked", "hui.icon.unchecked"):
-        assert token in source

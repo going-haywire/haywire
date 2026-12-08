@@ -457,7 +457,8 @@ def test_render_utils_does_not_import_any_barn_library():
 
     from haywire.ui.panel import render_utils
 
-    source = inspect.getsource(render_utils)
+    # Scans the module for barn-library names: a layering invariant.
+    source = inspect.getsource(render_utils)  # noqa: TID251
     offenders = [
         line
         for line in source.splitlines()

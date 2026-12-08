@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
-
 import pytest
 
 
@@ -11,29 +9,6 @@ import pytest
 def anyio_backend() -> str:
     """`anyio`'s backend parametrization. The repo runs asyncio only."""
     return "asyncio"
-
-
-def test_handler_is_async_so_it_can_await_the_result():
-    """A fire-and-forget handler cannot know whether the copy worked."""
-    from haywire.ui.elements import elements
-
-    source = inspect.getsource(elements._copy_button)
-    assert "async def" in source
-
-
-def test_handler_notifies_on_both_outcomes():
-    from haywire.ui.elements import elements
-
-    source = inspect.getsource(elements.perform_copy)
-    assert source.count("ui.notify") >= 2
-
-
-def test_failure_message_names_the_cause():
-    """A user on a LAN studio should learn WHY, not just that it failed."""
-    from haywire.ui.elements import elements
-
-    source = inspect.getsource(elements._copy_button)
-    assert "HTTPS" in source or "secure" in source.lower()
 
 
 @pytest.mark.anyio
