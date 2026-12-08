@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: guide
 scope: Setting up herdr as the orchestrator for haywire's lead and tasks
 see-also:

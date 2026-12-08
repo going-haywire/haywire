@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W11, one lead session per machine starts tasks in worktrees, receives their reports, and merges and publishes on the maintainer's word
 see-also:

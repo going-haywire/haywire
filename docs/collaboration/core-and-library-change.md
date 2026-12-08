@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W8, a library needs a core change that is not released yet; both merge at once and the library's dependency floor holds its release until core's
 see-also:

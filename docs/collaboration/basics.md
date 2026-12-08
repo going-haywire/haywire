@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: guide
 scope: The software-development terms the Collaboration pages use (repository, commit, branch, pull request, CI, release, ruleset, pin, plugin, worktree), in plain words for readers who are not developers
 see-also:

@@ -18,6 +18,8 @@ validation:
 # Zensical migration is the planned upgrade path; structure stays compatible.
 theme:
   name: material
+  # The outdated-version banner and the dev note on pages marked `version: dev`.
+  custom_dir: overrides
   features:
     - navigation.instant
     - navigation.tracking
@@ -85,6 +87,14 @@ markdown_extensions:
 
 plugins:
   - search
+
+# One site version per release line, deployed by mike to gh-pages under /docs/: `latest`
+# (the newest release, the default), `0.6`, … and `dev` (master). How they are deployed:
+# docs/reference/docs-pipeline.md.
+extra:
+  version:
+    provider: mike
+    default: latest
 
 # Mermaid pinned: Material loads the newest mermaid@11 otherwise. mermaid-theme.js adds
 # the colours Material's diagram CSS misses for this version.

@@ -1,6 +1,7 @@
 ---
 serve: developer
 status: current
+version: dev
 doc_template: guide
 scope: Read before a first contribution or when a pull request needs the rules — roles, the introduction, issues, tools, making the change, the pull request, review, agents, a fork's pull request for the maintainer
 see-also:

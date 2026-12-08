@@ -1,6 +1,7 @@
 ---
 serve: developer
 status: current
+version: dev
 doc_template: reference
 scope: Read before starting a task as its lead — the brief's sections, to copy and fill in as the task's first message
 see-also:

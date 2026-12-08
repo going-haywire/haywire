@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W9, the maintainer releases core when they decide; one "publish" opens and merges the release PR, and CI tags and publishes
 see-also:

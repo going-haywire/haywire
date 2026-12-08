@@ -10,7 +10,7 @@ on:
 
 # A release is the merge of a release PR (ADR 0088). A push to master whose lockstep
 # version differs from the latest v* tag runs gate -> build -> tag -> publish ->
-# marketstall -> release notes; any other push to master ends green at the plan job.
+# marketstall -> release notes and docs; any other push to master ends green at the plan job.
 # A v* tag pushed by hand (recovery) publishes without the tag job. scripts/release_plan.py
 # decides which. Tags and pushes made with GITHUB_TOKEN start no further run, so the
 # tag job's tag does not start a second publish.
@@ -312,15 +312,95 @@ jobs:
           uv run python scripts/generate_marketstall.py \
               --out-dir gh-pages-content
 
+      # Copies the feed over the gh-pages root and keeps every other file (the docs under
+      # docs/). docs.yml pushes gh-pages too, in a concurrency group this workflow stays out
+      # of (#396): a push rejected because gh-pages moved fetches it again, copies again and
+      # pushes, up to three times (#400).
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+            rm -rf ../gh-pages && git worktree prune
+            git worktree add --detach ../gh-pages origin/gh-pages
+            cp -R gh-pages-content/. ../gh-pages/
+            git -C ../gh-pages add -A
+            if git -C ../gh-pages diff --cached --quiet; then
+              echo "::notice::The feed is unchanged."
+              exit 0
+            fi
+            git -C ../gh-pages commit -q -m "Deploy marketplace for v${VERSION}"
+            if git -C ../gh-pages push origin HEAD:refs/heads/gh-pages; then exit 0; fi
+            echo "::warning::gh-pages moved during the deploy (try ${attempt} of 3)"
+            sleep $((attempt * 10))
+          done
+          echo "::error::gh-pages rejected the push three times"
+          exit 1
+
+  # The release's docs: the version of its release line (0.6 for v0.6.11, titled with the
+  # patch) and `latest`, a copy of it, which /docs/ forwards to. After deploy-marketstall, so
+  # the two release writers never push gh-pages together; docs.yml's `dev` deploy may, and
+  # the retry covers it (#400). docs/reference/docs-pipeline.md, *Versions*.
+  deploy-docs:
+    name: Deploy the release's docs
+    runs-on: ubuntu-24.04   # as docs.yml: Playwright has no Chromium for 26.04 yet
+    needs: [plan, deploy-marketstall]
+    permissions:
+      contents: write   # required to push the gh-pages branch
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./gh-pages-content
-          publish_branch: gh-pages
-          force_orphan: false
-          keep_files: true
-          commit_message: "Deploy marketplace for v${{ needs.plan.outputs.version }}"
+          enable-cache: true
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install workspace
+        run: uv sync --dev
+
+      - name: Generate the API and CLI references and the ADR index
+        run: uv run python scripts/generate_reference.py --version "v${VERSION}"
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+
+      - name: Install Chromium
+        run: uv run playwright install --with-deps chromium
+
+      - name: Take the studio pictures
+        run: uv run python scripts/generate_scenes.py
+
+      # mike builds the site without --strict: this build is the strict gate.
+      - name: Build docs
+        run: uv run mkdocs build --strict
+
+      - name: Deploy to gh-pages/docs/<line> and docs/latest
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          LINE="${VERSION%.*}"   # 0.6.11 -> 0.6
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            # mike commits onto the local gh-pages; drop it so mike starts from the fetched one.
+            git update-ref -d refs/heads/gh-pages || true
+            git fetch --depth=1 origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+            uv run mike deploy --deploy-prefix docs --update-aliases --alias-type copy \
+              --title "${VERSION}" --message "Deploy docs ${LINE} for v${VERSION}" \
+              "${LINE}" latest
+            uv run mike set-default --deploy-prefix docs latest
+            if git push origin gh-pages; then exit 0; fi
+            echo "::warning::gh-pages moved during the deploy (try ${attempt} of 3)"
+            sleep $((attempt * 10))
+          done
+          echo "::error::gh-pages rejected the push three times"
+          exit 1
 
   release-notes:
     name: GitHub Release

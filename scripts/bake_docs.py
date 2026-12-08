@@ -14,10 +14,11 @@ fixes all four at build time:
    agent passes straight to ``read_resource``.
 3. **Source-file link targets** — rewritten to versioned GitHub blob/tree URLs
    ``https://github.com/going-haywire/haywire/blob/v{version}/<repo-path>``.
-4. **Pictures under ``docs/``** — rewritten to the published site's URL
-   (``site_url`` in ``mkdocs.yml``), the alt text kept: the pictures of the studio
-   are generated and gitignored, so GitHub has none of them, and the wheel ships no
-   images. The rewrite needs only the link, not the file.
+4. **Pictures under ``docs/``** — rewritten to their URL in the release line's version
+   of the published site (``site_url`` in ``mkdocs.yml`` plus ``0.6/`` for v0.6.11), the
+   alt text kept: the pictures of the studio are generated and gitignored, so GitHub has
+   none of them, and the wheel ships no images. The rewrite needs only the link, not the
+   file.
 
 The result is written to a gitignored mirror under the haywire-core package dir
 (``src/haywire/_baked_docs/``) that the wheel force-includes as ``haywire/docs``.
@@ -28,8 +29,8 @@ the API reference and the ADR index into ``docs/``:
 
     uv run python scripts/bake_docs.py [--version vX.Y.Z] [--out DIR]
 
-``--version`` feeds the GitHub-URL rewrite; it defaults to the current
-haywire-core version read from its pyproject.
+``--version`` feeds the GitHub-URL rewrite and the site version of the picture links;
+it defaults to the current haywire-core version read from its pyproject.
 """
 
 from __future__ import annotations
@@ -77,6 +78,11 @@ def site_url() -> str:
     if match is None:
         raise RuntimeError(f"No site_url in {MKDOCS_YML}")
     return match.group(1).rstrip("/") + "/"
+
+
+def release_line(version_tag: str) -> str:
+    """The site version a release's docs are deployed to: its major and minor (``v0.6.11`` → ``0.6``)."""
+    return ".".join(version_tag.removeprefix("v").split(".")[:2])
 
 
 def _normalise_version(version: str) -> str:
@@ -153,7 +159,8 @@ def bake_file(
 def bake(out_dir: Path, version: str) -> int:
     version_tag = _normalise_version(version)
     preprocessor = build_snippet_preprocessor()
-    site = site_url()
+    # The wheel links the pictures of its own release line (docs/reference/docs-pipeline.md).
+    site = f"{site_url()}{release_line(version_tag)}/"
 
     # Idempotent: clear and rewrite the whole mirror.
     if out_dir.exists():

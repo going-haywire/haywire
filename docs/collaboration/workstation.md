@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W13, a developer sets up a workstation for core and the organisation libraries they work on, with the umbrella when several run in one studio
 see-also:

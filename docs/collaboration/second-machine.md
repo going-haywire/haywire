@@ -1,6 +1,7 @@
 ---
 serve: developer
 status: current
+version: dev
 doc_template: guide
 scope: Read when setting up another machine to work on the org's repositories — tools, the main checkout, the other libraries, the orchestrator
 see-also:

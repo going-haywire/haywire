@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: guide
 scope: Read when working on the Haywire repositories — the clones of core and the libraries and their setup, a project wired to the local clone, running, testing, linting, and building docs
 see-also:
@@ -139,7 +140,20 @@ uv run haywire docs barn/haybale-mylib   # one library's generated docs (README/
 uv run haywire docs --all                # every in-repo library, one load
 ```
 
-The published site is built from `docs/` with Material for MkDocs and redeployed on every push to `master`. Its API reference (`docs/reference/api/`), CLI reference (`docs/reference/cli/`) and ADR index (`docs/adr/index.md`) are generated from the docstrings of `haywire.api` and `haywire.api.workbench`, from the parser of the `haywire` command and from the ADRs' front matter; they are never committed, so run the script before `mkdocs serve` or `mkdocs build`, and again after you change a docstring or a command. A checkout that has run it also serves them to agents over `farmhand://docs/reference/api/…` and `farmhand://docs/reference/cli/…`. See [Writing a doc page](../reference/doc-authoring.md) for conventions. Releases are lockstep across all packages; see [Publish releases](../reference/publish_releases.md).
+`mkdocs serve` shows one version, without the version picker. To preview the versions as the
+site has them (picker, outdated banner, the note on pages marked `version: dev`), deploy
+with mike into a local branch of your own and serve it; leave out `--push`, and never name
+`gh-pages`, which is the live site's:
+
+```sh
+uv run mike deploy --deploy-prefix docs --branch docs-preview --alias-type copy --title 0.6.11 0.6 latest
+uv run mike deploy --deploy-prefix docs --branch docs-preview dev
+uv run mike set-default --deploy-prefix docs --branch docs-preview latest
+uv run mike serve --branch docs-preview  # http://localhost:8000/docs/
+git branch -D docs-preview               # when done
+```
+
+The published site is built from `docs/` with Material for MkDocs: on every push to `master` as the version `dev`, on every release as the version of its release line and `latest` ([the versions](../reference/docs-pipeline.md#versions)). Its API reference (`docs/reference/api/`), CLI reference (`docs/reference/cli/`) and ADR index (`docs/adr/index.md`) are generated from the docstrings of `haywire.api` and `haywire.api.workbench`, from the parser of the `haywire` command and from the ADRs' front matter; they are never committed, so run the script before `mkdocs serve` or `mkdocs build`, and again after you change a docstring or a command. A checkout that has run it also serves them to agents over `farmhand://docs/reference/api/…` and `farmhand://docs/reference/cli/…`. See [Writing a doc page](../reference/doc-authoring.md) for conventions. Releases are lockstep across all packages; see [Publish releases](../reference/publish_releases.md).
 
 ## Editor tip
 

@@ -59,6 +59,9 @@ dev = [
     "haybale-audio",
     "haybale-models",
     "mkdocs-material>=9.7.6",
+    # Deploys one docs version per release line to gh-pages. Pinned: the Zensical move swaps
+    # it for Zensical's fork of mike (workbench/plans/2026-12-08-versioned-docs.md).
+    "mike==2.2.0",
     "deptry>=0.25.1",
     "griffe>=2.4.1",
 ]

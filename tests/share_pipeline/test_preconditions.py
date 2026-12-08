@@ -1080,9 +1080,10 @@ def test_rename_guide_url_matches_the_published_site() -> None:
     assert match, "mkdocs.yml has no site_url"
     site_url = match.group(1).rstrip("/")
 
-    assert RENAME_GUIDE_URL.startswith(f"{site_url}/"), (
+    # The newest release's version of the site: unversioned addresses are gone (#438).
+    assert RENAME_GUIDE_URL.startswith(f"{site_url}/latest/"), (
         f"RENAME_GUIDE_URL ({RENAME_GUIDE_URL}) is not under the published "
-        f"site ({site_url}/) — one of the two moved."
+        f"site's newest release ({site_url}/latest/) — one of the two moved."
     )
 
     guide = repo_root / "docs" / "guides" / "rename-library.md"

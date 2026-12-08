@@ -1,0 +1,50 @@
+{#-
+  Theme overrides for the versioned site (workbench/plans/2026-12-08-versioned-docs.md, 4a).
+  Every version is built from the same templates; what differs is decided in the browser,
+  from the version folder the page is served from.
+-#}
+{% extends "base.html" %}
+
+{#- Material shows this banner on every version but the default one (`latest`). -#}
+{% block outdated %}
+  You are not reading the newest release.
+  <a href="{{ '../' ~ base_url }}"><strong>Read the docs of the newest release.</strong></a>
+{% endblock %}
+
+{#-
+  A page marked `version: dev` in its front matter describes how we work on Haywire, which
+  follows master. In a released version it points to the same page under `dev`; under `dev`
+  the note stays hidden (the script below).
+-#}
+{% block content %}
+  {% if page.meta and page.meta.version == "dev" %}
+    <div class="admonition info" data-haywire-dev-note hidden>
+      <p class="admonition-title">How we work today</p>
+      <p>
+        This page describes how we work on Haywire, which follows <code>master</code>, not a
+        release. <a href="{{ base_url }}/../dev/{{ page.url }}">Read it under <code>dev</code></a>.
+      </p>
+    </div>
+  {% endif %}
+  {{ super() }}
+{% endblock %}
+
+{% block extrahead %}
+  {{ super() }}
+  {#- Material's admonition sets `display`, which would override `hidden`. -#}
+  <style>[data-haywire-dev-note][hidden] { display: none; }</style>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script>
+    // Runs on every page view, instant navigation included: show the dev note unless the
+    // site is served from the version folder `dev`.
+    document$.subscribe(function () {
+      var version = __md_scope.pathname.replace(/\/$/, "").split("/").pop()
+      document.querySelectorAll("[data-haywire-dev-note]").forEach(function (note) {
+        note.hidden = version === "dev"
+      })
+    })
+  </script>
+{% endblock %}

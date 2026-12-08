@@ -1,6 +1,7 @@
 ---
 serve: developer
 status: current
+version: dev
 doc_template: workflow
 scope: Read when a library repository joins the going-haywire organisation, new or moved — its files, its GitHub settings, PyPI, the umbrella and the curated catalogue
 see-also:

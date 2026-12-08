@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: guide
 scope: Cutting a release of the haywire monorepo's lockstep packages and deploying the marketplace — prerequisites, configuration, the local and CI phases, and recovery
 see-also:
@@ -194,7 +195,8 @@ workflow queue (`concurrency: publish-release`), so a push waits for the run bef
 its `plan` sees the tag that run made.
 
 The jobs run in this order: `plan` → `gate` → `build` → `tag` → `publish` →
-`deploy-marketstall` → `release-notes`. A failed gate or build therefore leaves no tag.
+`deploy-marketstall` → `release-notes` and `deploy-docs`. A failed gate or build therefore
+leaves no tag.
 
 #### Job gate
 
@@ -269,6 +271,19 @@ and the workflow deploys the entire directory to GitHub Pages at:
 https://going-haywire.github.io/haywire/marketplace.toml
 ```
 
+The deploy copies the directory over the `gh-pages` root and keeps every other file (the
+docs under `docs/`). A push `gh-pages` rejects because it moved (a docs deploy from
+`docs.yml` in between) is retried: fetch, copy, push, up to three times.
+
+#### Job deploy-docs
+
+Runs after `deploy-marketstall`, so the two release writers of `gh-pages` never push
+together. It generates the references (`--version v<version>`) and the studio pictures,
+builds the site strictly, then deploys it with mike as the version of the release line
+(`0.6` for v0.6.11, titled `0.6.11` in the picker) and as `latest`, a copy, and points
+`/docs/` at `latest`. A rejected push is retried like the marketstall's. What the versions
+are: [How the docs are built and published](docs-pipeline.md#versions).
+
 #### Job release-notes
 
 Runs only if the marketstall deployed. Creates the GitHub Release for the tag with
@@ -342,10 +357,10 @@ refusing the creation (it must allow creating `v*` tags and forbid deleting or m
 or `contents: write` missing. Fix the ruleset or the permission, then re-run the failed
 jobs. The ruleset is the maintainer's to change.
 
-### Marketplace deploy or release-notes failure
+### Marketplace deploy, docs deploy or release-notes failure
 
 `publish` succeeded but the marketplace deploy (GitHub Pages misconfiguration, transient
-deploy issue) or the release notes failed. Fix the cause and re-run the failed jobs:
+deploy issue), the docs deploy or the release notes failed. Fix the cause and re-run the failed jobs:
 
 ```sh
 gh run rerun <run-id> --failed

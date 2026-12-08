@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: The map of how people work together on haywire, ordered along one project's journey from a first project to an organisation library worked on in parallel tasks, with the readers of each page
 see-also:
