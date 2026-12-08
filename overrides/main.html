@@ -29,6 +29,12 @@
   {{ super() }}
 {% endblock %}
 
+{% block extrahead %}
+  {{ super() }}
+  {#- Material's admonition sets `display`, which would override `hidden`. -#}
+  <style>[data-haywire-dev-note][hidden] { display: none; }</style>
+{% endblock %}
+
 {% block scripts %}
   {{ super() }}
   <script>
