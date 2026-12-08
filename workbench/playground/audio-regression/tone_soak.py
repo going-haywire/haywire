@@ -256,6 +256,13 @@ def main() -> int:
             row["latency_ms"] = round(o.line.latency * 1000, 1)
         except Exception:
             pass
+        try:  # the one buffer (#323): frames written and played, and the drift controller's trim
+            row["written"] = o._written
+            row["delivered"] = o.line._stream.delivered
+            row["target"] = o.target_frames
+            row["integral"] = round(o._drift._integral, 1)
+        except Exception:
+            pass
         try:  # the one buffer (#323): the ring's target before the device's own period buffer
             row["device_ms"] = round(o.line.device_latency * 1000, 1)
             row["latency_ms"] = round(o.queue_ms + o.line.device_latency * 1000, 1)

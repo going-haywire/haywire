@@ -23,6 +23,7 @@ from haybale_audio.dsp.buffer import FADE_SECONDS, fade_in_gains
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.reblock import Reblocker
 from haybale_audio.dsp.resample import DriftController, StreamResampler
+from haybale_audio.io import lines as io_lines
 from haybale_audio.io.devices import Kind, find, label
 from haybale_audio.io.lines import (
     LINE_BLOCK,
@@ -49,6 +50,11 @@ RETRY_SECONDS = 2.0
 RING_HEADROOM_BLOCKS = 4
 #: Looks of the Line's watch that find a playing ring empty, with nothing written, before it stalls.
 STALL_LOOKS = 2
+#: Seconds a look of the Line's watch may come later than its interval and still steer the drift
+#: controller. A later look ran just after the program held the interpreter, when the device had
+#: played on and the flow had not written its catch-up yet: its fill reads low, and steering on it
+#: would raise the fill until the ring overflows.
+LATE_LOOK_SECONDS = 0.02
 #: Fewest seconds between two tries, however often the devices change: a device that opens and
 #: fails again at once is not opened in a loop.
 MIN_RETRY_SECONDS = 0.25
@@ -152,7 +158,7 @@ class DeviceOutput:
     Prefill and the Device Buffer, or the Prefill alone where the stream holds the Device Buffer
     itself (``OutputLine.holds_buffer``). Each start fades in. A drift controller steers the rate
     conversion to hold the ring at the target, so the producer's and the device's clocks may differ
-    slightly.
+    slightly; a look that came late, after a hold, does not steer it (``LATE_LOOK_SECONDS``).
 
     The ring has room for its target and a burst besides (``RING_HEADROOM_BLOCKS``): after the
     program held the interpreter, the flow writes what it owes at once and the ring keeps it, so
@@ -207,6 +213,9 @@ class DeviceOutput:
         """Frames written since the ring last started, while it does not play yet."""
         self._fill = 0
         """Frames the ring held at the last look (or, before it plays, ``_queued``)."""
+        self._steer_fill = 0
+        """Frames the ring held at the last look that came on time: what the drift controller holds."""
+        self._looked_at = 0.0
         self._written = 0
         self._looked_written = 0
         self._idle_looks = 0
@@ -289,7 +298,7 @@ class DeviceOutput:
             resampler, drift = self._resampler, self._drift
             if line is None or ring is None or resampler is None or drift is None:
                 return
-            trim = drift.update(self._fill) if self._playing else 0.0
+            trim = drift.update(self._steer_fill) if self._playing else 0.0
             converted = resampler.process(block, trim)
             if converted is None:
                 return
@@ -312,6 +321,8 @@ class DeviceOutput:
                 if self._queued >= self.target_frames:
                     line.play(ring)
                     self._playing = True
+                    self._steer_fill = self._queued
+                    self._looked_at = time.monotonic()
                     drift.reset()
 
     def look(self) -> int:
@@ -329,6 +340,10 @@ class DeviceOutput:
             if not self._playing:
                 return 0
             self._fill = counts.fill
+            now = time.monotonic()
+            if now - self._looked_at <= io_lines.WATCH_SECONDS + LATE_LOOK_SECONDS:
+                self._steer_fill = counts.fill
+            self._looked_at = now
             idle = counts.fill == 0 and self._written == self._looked_written
             self._looked_written = self._written
             self._idle_looks = self._idle_looks + 1 if idle else 0

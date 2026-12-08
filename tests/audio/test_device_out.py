@@ -286,6 +286,21 @@ def _playing(backend: FakeBackend, **kwargs: Any) -> tuple[DeviceOutput, FakeStr
     return out, _stream(backend)
 
 
+def test_a_look_that_came_late_after_a_hold_does_not_steer_the_drift(no_watch, monkeypatch):
+    """After a hold the device played on and the flow has not caught up: the fill reads low."""
+    out, stream = _playing(FakeBackend(), prefill_blocks=4)
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.0)
+    held = out.depth
+    out._looked_at = time.monotonic() + 1.0  # the look comes on time
+    _look(out)
+    assert out._steer_fill == held
+    stream.period(1024)  # the hold: the device played on, the flow wrote nothing
+    out._looked_at = time.monotonic() - 1.0  # the look comes a second late
+    _look(out)
+    assert out.depth == held - 1024, "shown as it is"
+    assert out._steer_fill == held, "but not steered on"
+
+
 def test_a_ring_that_ran_dry_while_it_played_is_late(no_watch):
     out, stream = _playing(FakeBackend(), prefill_blocks=1)
     stream.period(64)  # the first period after it joined the sum may be short: no dropout
