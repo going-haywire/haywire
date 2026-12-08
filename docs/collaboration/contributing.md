@@ -109,7 +109,7 @@ Optional:
      request's section. `unknown` marks an older plan whose state the evidence does not
      settle, until the owner says.
    - **Tests never pin wording.** A test checks what a message carries, not how it is
-     phrased: [Text in tests](https://github.com/going-haywire/haywire/blob/master/tests/README.md#text-in-tests).
+     phrased: [CS-V6](../reference/coding-standards.md#cs-v6-a-test-never-pins-wording).
    - **Never change a version number** (`pyproject.toml`, `haybale.toml`, `>=` pins).
      Releases are lockstep across all packages and only the maintainer cuts them.
    - **Files that steer agents or CI** (`CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `t3.json`, `.claude/`,

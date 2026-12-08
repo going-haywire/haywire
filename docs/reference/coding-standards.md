@@ -509,6 +509,175 @@ if args.dry_run:
 
 ---
 
+## V · Tests
+
+A test earns its place by what it protects. Four properties decide that
+([Khorikov](#sources-for-tests), ch. 4):
+
+- **Protection against regressions**: it fails when a behaviour someone relies on breaks.
+- **Resistance to refactoring**: it stays green when the code changes and the behaviour
+  does not.
+- **Fast feedback**: it runs in the cheapest tier that can see the behaviour.
+- **Maintainability**: a reader sees what it checks and why.
+
+The rules below apply them to Haywire. The general reasoning is in the
+[sources](#sources-for-tests). A bad pattern goes by its name in the
+[Open Catalog of Test Smells](https://test-smell-catalog.readthedocs.io/) ("Fragile Test",
+"Eager Test"), so a review comment or a deletion can cite it. Running tests, tiers,
+fixtures and waiting are in
+[tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
+
+### CS-V1 · A test is kept or deleted for what it protects, not for how its assertion looks
+
+To delete a test, name the property it fails or the smell it has ("Fragile Test: pins the
+label", "duplicate of `test_x`: same path"). An assertion on object identity, a surface
+id or a count can be the only guard of a real behaviour. Read the docstring (CS-V7), and
+check with coverage whether another test still runs the code.
+
+**Why**: the purge in #435 (PR #436, closed) judged each test by the shape of its
+assertion. Of a random 27 it deleted, 9 guarded behaviour no other test covers. Line
+coverage fell from 82.8 % to 76.6 %, and branch coverage from 74.3 % to 65.2 %.
+**Enforced by**: review. **Scope**: repo.
+
+### CS-V2 · A test goes through a seam
+
+A seam is a boundary someone depends on. Test at the cheapest seam that can see the
+behaviour:
+
+| Seam | Who depends on it | The test |
+|---|---|---|
+| Graph model and execution | users' graphs | build a graph in code, run it, check outputs and state |
+| Saved files | old graphs and haystacks | load a frozen copy under `tests/`; save and reload |
+| Library contract (registries, DI, hot reload, the component canons) | library authors | register a small library and use the component through the framework |
+| UI without a browser | users | NiceGUI's `user` fixture: act, then check what is shown |
+| Farmhand tools, CLI | agents, scripts | input to result: error code, exit code, `STATE:` and `NEXT:` lines |
+| Browser | users | Playwright, only for what the `user` fixture can't see (CS-V8) |
+
+Never through a private member, the source text or a signature.
+
+✗
+
+```python
+assert "depth" in inspect.signature(StackedNodeSkin._render_group).parameters
+```
+
+✓ render a nested group and check that its rows are indented.
+
+**Why**: a test that restates the code breaks on every refactor and passes every bug: the
+change-detector test ([Google Testing Blog](#sources-for-tests)).
+**Enforced by**: review; ruff `TID251` on `inspect.signature` and `inspect.getsource` in
+`tests/` (planned, with the purge pass that removes the existing uses). **Scope**: repo.
+
+### CS-V3 · A double stands only at the edge of the process
+
+Fake what the test can't control: audio devices, the network, the clock, subprocesses,
+model downloads. Everything inside the process is real: a graph, a library system
+(`graph_with_library_system`), the injector (`test_injector`), a registry. Check the state
+or the output the code leaves behind, not the calls it made to other Haywire code.
+
+✗ (`tests/core/test_graph/test_clipboard_payload.py`)
+
+```python
+wrapper = MagicMock()
+...
+build_clipboard_payload(g, ["n1"], [], "s")
+wrapper.serialize.assert_called_once_with(include_data=True)
+```
+
+✓ copy a real node with a value set, paste it, and check that the pasted node has the
+value.
+
+**Why**: a mock of Haywire's own code passes while the real code is broken, and it breaks
+when the code is refactored ([Software Engineering at Google](#sources-for-tests), ch. 13).
+`master` carries 553 call assertions in 101 test files. A mock graph behaves unlike a real
+one: [project_execution_group_lock_order.md](https://github.com/going-haywire/haywire/blob/master/.insights/project_execution_group_lock_order.md).
+**Enforced by**: review. **Scope**: repo.
+
+### CS-V4 · One behaviour per test, and each parametrized case takes its own path
+
+The name states the behaviour as a sentence (`test_a_submitted_questionnaire_offers_discard_only`),
+not the method it calls. A parametrized case belongs only if it takes a different path
+through the code. `import a; import b` and `import a, b` parse differently, so both stay;
+a second number in the same range adds nothing.
+
+**Why**: a test of several behaviours hides which one failed (Eager Test). A case that
+repeats another adds run time and no protection.
+**Enforced by**: review. **Scope**: repo.
+
+### CS-V5 · A test doesn't test Python, pydantic or NiceGUI
+
+✗ `pytest.raises(FrozenInstanceError)` on a frozen dataclass; a default argument restated.
+✓ a default tested where a user sees its effect.
+
+**Why**: such a test fails only when the library itself breaks, which that library's own
+tests catch. `master` has six files that check `FrozenInstanceError`.
+**Enforced by**: review. **Scope**: repo.
+
+### CS-V6 · A test never pins wording
+
+Error and validation messages, hints, tooltips, labels, placeholders, empty-state text,
+dialog sentences, and prose for the command line or agents are rewritten whenever a
+reader misunderstands them, and that must not break the suite. A test may check:
+
+- that a message exists (non-empty, a notification shown, the exception type);
+- the facts it carries: a file path, a node or port name, an id, a count, a value;
+- names with a function: a command the user types, a tool or parameter an agent calls,
+  an error code, a protocol marker (`STATE:`, `STOP:`), a URI;
+- text the test itself supplies (a fixture's description passed through).
+
+For `pytest.raises(ValueError)`, which ruff (PT011) requires a `match=` for, match one of
+those facts, never a phrase. To tell two refusals apart, check the state each leaves
+behind, or the fact each names.
+
+**Why**: a wording fix broke tests that checked no behaviour; #165 pruned them.
+**Enforced by**: review. **Scope**: repo.
+
+### CS-V7 · A test says why when its assertion doesn't
+
+A test whose assertion checks a mechanism (object identity, a surface id, a call count)
+states in its docstring the behaviour it guards. A regression test names its bug: the
+issue (`#123`) or the `.insights/` file.
+
+✓
+
+```python
+def test_a_selection_keeps_the_same_select(...):
+    """Rebuilding the select on a pick would close its dropdown after every value."""
+```
+
+**Why**: of the 9 tests the purge in #435 deleted wrongly, 4 carried their reason and were
+judged by their assertion anyway (CS-V1). The other 5 said nothing, and only coverage
+showed what they protected.
+**Enforced by**: review. **Scope**: repo.
+
+### CS-V8 · A test runs in the cheapest tier that can see the behaviour
+
+In order: a plain call, the NiceGUI `user` fixture, the browser. A browser test is for
+layout, geometry, drag, focus, scrolling and JavaScript; a test that only clicks and
+reads text belongs to the `user` fixture.
+
+**Why**: on `master` at `-n 4`, 459 browser tests take 264 s and 10,964 others take 272 s,
+so a browser test costs about 23 times as much.
+**Enforced by**: review. **Scope**: repo.
+
+### Sources for tests
+
+- Vladimir Khorikov, *Unit Testing: Principles, Practices, and Patterns*,
+  [ch. 4, the four pillars](https://livebook.manning.com/book/unit-testing/chapter-4).
+- Kent Beck, [Test Desiderata](https://medium.com/@kentbeck_7670/test-desiderata-94150638a4b3):
+  the properties of a good test, and why one is given up only for a more valuable one.
+- *Software Engineering at Google*,
+  [ch. 12, Unit Testing](https://abseil.io/resources/swe-book/html/ch12.html), and
+  [ch. 13, Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html).
+- Google Testing Blog:
+  [Test Behaviors, Not Methods](https://testing.googleblog.com/2014/04/testing-on-toilet-test-behaviors-not.html);
+  [Prefer Testing Public APIs](https://testing.googleblog.com/2015/01/testing-on-toilet-prefer-testing-public.html);
+  [Change-Detector Tests Considered Harmful](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html).
+- [The Open Catalog of Test Smells](https://test-smell-catalog.readthedocs.io/), after
+  Gerard Meszaros, *xUnit Test Patterns*.
+
+---
+
 ## See also
 
 - [Component naming](component-naming.md): names of nodes, types and other components.
