@@ -6,6 +6,10 @@ issues, pull requests, review, the rules every change keeps) is
 [docs/guides/development.md](docs/guides/development.md); tests in
 [tests/README.md](tests/README.md). Follow them; this file does not repeat them.
 
+Before writing, changing or deleting a test, or briefing an agent to, read
+[Coding standards, *V · Tests*](docs/reference/coding-standards.md#v-tests): the rules a
+test is kept by.
+
 ## Architecture
 
 Haywire is a Blueprint-inspired visual programming system with a **dual-flow model**: control pins define execution order, data pins pass values.
