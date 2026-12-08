@@ -42,6 +42,12 @@ class SessionContext(SignalSource):
     session_id: str
     app: IAppState
     session: Session  # set by Session.__init__ immediately after construction
+    """The session this context belongs to; publish through it: `ctx.session.publish(signal)`.
+
+    A signal whose class sets `cross_session` reaches every session, this one
+    included; any other reaches this session's handlers only, in the order they
+    subscribed, each one's error kept from the others.
+    """
     app_data: AppDataNamespace
     """The app-wide `AppState` instances, by class: `ctx.app_data[Cls]`.
 

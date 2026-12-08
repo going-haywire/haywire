@@ -203,6 +203,9 @@ command or an argument of the command line has no help text. The build fails on 
 a missing anchor, a link to a file outside `docs/`, and a missing snippet file or tag. Run
 both after you change a link, an embed, a public docstring or a command.
 
+Which workflow runs these, how the site is deployed and how the docs reach the wheel and
+Farmhand: [How the docs are built and published](docs-pipeline.md).
+
 ### Pictures of the studio
 
 A picture of the studio is never taken by hand: it is a **scene**, a function in

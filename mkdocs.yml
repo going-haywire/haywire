@@ -218,6 +218,7 @@ nav:
       - Coding standards: reference/coding-standards.md
       - Questionnaire: reference/questionnaire.md
       - Writing a doc page: reference/doc-authoring.md
+      - How the docs are built and published: reference/docs-pipeline.md
       - File formats:
           - haybale.toml: reference/files/haybale-toml.md
           - pyproject.toml: reference/files/pyproject-toml.md

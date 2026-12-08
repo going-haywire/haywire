@@ -87,7 +87,7 @@ uv run haywire share --bump patch --pr   # release through a pull request (§7.2
 ```
 
 One mode, non-interactive. Every answer comes from a flag or takes its inert
-default. Requires `--bump` (`patch|minor|major` or an explicit `X.Y.Z`).
+default (every flag: [`haywire share`](../reference/cli/share.md)). Requires `--bump` (`patch|minor|major` or an explicit `X.Y.Z`).
 
 It does not refuse over dependency drift. An **undeclared import** is declared
 for you — that one breaks a consumer's install and declaring it is
@@ -169,8 +169,7 @@ the GitHub repository, registering a PyPI pending publisher, and creating the Gi
 `pypi` environment. On exit 30, `share` prints the relevant ones as a numbered
 checklist filled in from your remote and library names (also `stop.checklist` in
 `--json`). `haywire init` marks the repository step `[owner]`, and the generated
-`CLAUDE.md` tells an agent to paste the checklist to the owner and wait. The list lives
-in `haywire.core.publishing.human_steps`.
+`CLAUDE.md` tells an agent to paste the checklist to the owner and wait.
 
 ## 3. What gets published
 
@@ -371,7 +370,7 @@ The two manifests answer different questions:
 | Manifest                                  | Audience                           | Answers                                                                   |
 | ----------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------- |
 | `pyproject.toml` `[project] dependencies` | pip / PyPI / `uv pip install`      | "What Python distributions does this library need installed?"             |
-| `haybale.toml` `linked_libraries`         | haywire's runtime (LibraryManager) | "Which *other haywire libraries* must be enabled for this one to enable?" |
+| `haybale.toml` `linked_libraries`         | haywire's library system           | "Which *other haywire libraries* must be enabled for this one to enable?" |
 
 Note the spelling difference: `dependencies` takes pip **distribution** names (`haybale-core`), `linked_libraries` takes Python **module** names (`haybale_core`).
 
@@ -383,7 +382,7 @@ The library's source imports are a third, implicit layer. The three have to agre
 
 As you add imports to your library's source, you'll add lines like `from haywire.ui.elements import elements as hui` or `from haybale_haystack.states import HaystackState`. Each new import is a new dependency — and the two manifests need to follow.
 
-You don't have to track this by hand. `haywire share`'s **Detect** step does it for you, and `uv run haywire deps check` runs the same detection non-interactively (useful in CI).
+You don't have to track this by hand. `haywire share`'s **Detect** step does it for you, and [`uv run haywire deps check`](../reference/cli/deps.md) runs the same detection non-interactively (useful in CI).
 
 What happens:
 

@@ -24,8 +24,14 @@ class Signal:
     a handler subscribed to a base class does not receive its subclasses.
     There is no identity machinery beyond `type(signal)`.
 
-    `cross_session: ClassVar[bool] = False` opts a signal into
-    SignalDispatcher.broadcast routing when True.
+    A subclass is a frozen dataclass with `kw_only=True`, as this class is.
+    It carries only what a subscriber cannot read from state: a delta, a
+    reason, a transient input; a fact about state carries nothing, and the
+    subscriber reads the state.
+
+    `cross_session: ClassVar[bool] = False` decides where a published signal
+    goes: `False`, to the publishing session only; `True`, to every session,
+    the publisher's included. Set it `True` for a fact about app-wide state.
     """
 
     cross_session: ClassVar[bool] = False
@@ -54,7 +60,14 @@ class EditorCommand(CommandSignal):
     Attributes:
         command_id: Stable identifier, unique across commands.
         label: Display name for menus and shortcut lists.
-        default_keys: Canonical combos (see ``normalize_combo``) bound by default.
+        default_keys: Combos bound by default, modifiers then key joined by
+            ``+`` (``"Mod+Shift+Z"``; ``Mod`` is Cmd on macOS, Ctrl elsewhere);
+            the first is the one menus show. Problems are logged to the error
+            ledger, never raised: a combo that does not parse and a
+            browser-reserved one (``Mod+W``) bind nothing; when two commands of
+            one editor claim a combo, the command from the editor's own
+            package wins, then the lowest ``command_id``; a ``command_id``
+            declared by two classes binds neither.
         requires: Access requirement: the minimum tier the session's principal
             must hold for the command to be delivered. Defaults to ``EDIT``.
         native_event: Browser event (e.g. ``"paste"``) that must supply the

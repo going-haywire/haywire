@@ -49,6 +49,11 @@ def preference_for(node: BaseNode, port_id: str) -> Preference:
 
     The node's ``model_preference(port_id)`` if it defines one, else the port's ``prefer``
     property, else ``[{}]``.
+
+    A node defines ``model_preference(self, port_id)`` when the preference depends on its
+    settings (device, precision). It returns the same shape as ``prefer``, wins over it,
+    and must be a pure function of the node's settings: the needs-list calls it outside a
+    run, and a hook that raises counts as ``[{}]`` there.
     """
     hook = getattr(node, "model_preference", None)
     if callable(hook):

@@ -525,6 +525,11 @@ class DropdownIcon(FlyoutIcon):
     shape) rather than fields drawn straight into the body, or an
     otherwise-fine dropdown greys itself.
 
+    The dropdown is a ``QMenu`` that portals to ``<body>``, outside the popup
+    or panel it was opened from, so fields drawn in it miss the shell's
+    ``.hw-panel``-scoped styles: wrap a body of fields in a column with the
+    ``hw-panel`` class.
+
     Usage::
 
         with hui.dropdown(hui.icon.theme, tooltip="Appearance"):
