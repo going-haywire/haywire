@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed; decided 2026-12-08 (10a: no fork test, 5c); decisions 1–4, 6, 7 open |
+| Status | proposed; decided 2026-12-08 (10a: no fork test, 5c; 11a: `latest` stays a copy); decisions 1–4, 6, 7 open |
 | Landed in | — |
 
 Owner decision 1a (2026-12-07, in the `feat/ui-scenes-bake` thread): a design doc and a test
@@ -186,6 +186,13 @@ Recommended **a**: two small template overrides; nothing differs per build.
   name a version and go stale.
 - **c) `copy`**: the URL stays `latest/…`; the branch holds one more site copy (rewritten each
   release, not accumulated). Works on any host.
+
+Confirmed with 11a (2026-12-08), against b: with a forward the address bar shows `0.6/…`, so
+every link a reader copies names a release and shows old pages once the next ships; with the
+copy a shared link stays `latest/…`. The cost is small: git stores the copied files once
+(identical blobs), only the published site doubles. Search engines see `0.6/…` either way (each
+page's canonical link, evidence 4); mike's `canonical_version: latest` would change that and
+is left for the implementation.
 
 ### 6. The bake's picture links
 
