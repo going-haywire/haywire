@@ -121,7 +121,8 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     assert line.closed, "no grace period: the last user closes it"
 
 
-def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on():
+def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "START_SECONDS", 0.0)
     backend = FakeBackend()
     lines = own_lines(output_backend=backend)
     first = DeviceOutput(lines=lines)

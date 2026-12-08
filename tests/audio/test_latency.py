@@ -21,8 +21,9 @@ RATE, BLOCK = 48000, 256
 
 @pytest.fixture
 def no_watch(monkeypatch):
-    """The Lines' watch looks only when a test calls ``look``, and every look comes on time."""
+    """The Lines' watch looks only when a test calls ``look``, every look on time; no start-up skip."""
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 3600.0)
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "START_SECONDS", 0.0)
 
 
 # -- the rate controller ----------------------------------------------------------------------
@@ -39,38 +40,30 @@ def _glide(controller: LatencyController, fill: float, seconds: float, offset: f
 
 
 def test_a_raised_latency_glides_down_by_a_tenth_of_a_percent():
-    target, margin = 1440, 480  # 30 ms, and 10 ms
-    controller = LatencyController(target, RATE, margin)
+    target = 1440  # 30 ms
+    controller = LatencyController(target, RATE)
     fills = _glide(controller, target + 4800, 10.0)  # 100 ms above the least
     assert controller.update(target + 4800, BLOCK / RATE) == pytest.approx(1e-3), "never more than 0.1 %"
     assert fills[0] - fills[-1] == pytest.approx(480, rel=0.05), "1 ms a second: 10 ms in 10 s"
 
 
 def test_the_glide_lands_on_the_target_without_undershooting():
-    target, margin = 1440, 480
-    controller = LatencyController(target, RATE, margin)
+    target = 1440
+    controller = LatencyController(target, RATE)
     fills = _glide(controller, target + 2400, 90.0)  # 50 ms above: back within a minute
     landed = fills[round(60 * RATE / BLOCK) :]
-    assert max(landed) <= target + margin, "back within a minute"
+    assert max(landed) <= target + 480, "within 10 ms of the target within a minute"
     assert min(fills) > target - 48, "no more than 1 ms below the least latency"
 
 
-@pytest.mark.parametrize("offset", [200e-6, -200e-6], ids=["fast producer", "slow producer"])
+@pytest.mark.parametrize("offset", [500e-6, -500e-6], ids=["fast producer", "slow producer"])
 def test_the_controller_absorbs_clock_drift_at_the_target(offset):
-    target, margin = 1440, 480
-    controller = LatencyController(target, RATE, margin)
-    fills = _glide(controller, target, 180.0, offset)
+    target = 1440
+    controller = LatencyController(target, RATE)
+    fills = _glide(controller, target, 300.0, offset)
+    assert max(abs(fill - target) for fill in fills) < 240, "within 5 ms"
     tail = fills[-round(30 * RATE / BLOCK) :]
-    assert max(tail) < target + margin
-    assert min(tail) > target - margin
-
-
-def test_seconds_back_is_the_excess_at_a_tenth_of_a_percent():
-    controller = LatencyController(1440, RATE, 480)
-    assert controller.seconds_back(1440 + 2400) == pytest.approx(50.0)
-    assert controller.seconds_back(1000) == 0.0
-    assert controller.raised(1440 + 481)
-    assert not controller.raised(1440 + 480)
+    assert max(abs(fill - target) for fill in tail) < 96, "within 2 ms after five minutes"
 
 
 # -- the hold ticker --------------------------------------------------------------------------
@@ -122,6 +115,7 @@ def _hold(out: DeviceOutput, seconds: float) -> None:
     owed = round(seconds * RATE / BLOCK)
     for _ in range(owed):
         stream.period(BLOCK)
+    time.sleep(seconds)  # the producer's delay, as the writer measures it
     for _ in range(owed):
         out.write(_block(0.5))
 
@@ -142,7 +136,7 @@ def _play(out: DeviceOutput, seconds: float) -> None:
             _look(out)
 
 
-def test_a_hold_longer_than_the_ring_raises_the_latency_with_one_dropout(no_watch):
+def test_a_hold_longer_than_the_ring_raises_the_latency_with_one_dropout(no_watch, monkeypatch):
     out, _ = _playing(FakeBackend(), latency=0.03)
     _play(out, 1.0)
     least = out.target_frames
@@ -152,30 +146,41 @@ def test_a_hold_longer_than_the_ring_raises_the_latency_with_one_dropout(no_watc
     assert out.late == 1, "one dropout"
     _play(out, 0.5)
     assert out.raised, "the ring kept the catch-up"
-    assert out.depth > least + 0.06 * RATE
+    assert out.depth > 0.1 * RATE, "the hold, and the floor in front of it"
     assert out.rise is not None
-    _hold(out, 0.09)
-    _play(out, 0.5)
-    assert out.late == 1, "a second hold no longer plays clean"
+    for _ in range(3):
+        _hold(out, 0.1)
+        _play(out, 0.5)
+    assert out.late == 1, "holds as long play clean"
+    assert out.raised, "held up while the holds come again"
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "HOLD_MEMORY_SECONDS", 0.0)
     raised = out.depth
     _play(out, 10.0)
-    assert out.depth < raised - 0.005 * RATE, "the latency glides back down"
-    assert out.dropped_frames > 0, "the silence of the one dropout"
+    assert out.depth < raised - 0.005 * RATE, "once they stop, the latency glides back down"
+    assert out.depth > least, "towards its least"
+    out.close()
+
+
+def test_seconds_back_waits_for_the_holds_to_stop_and_then_glides(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    _hold(out, 0.1)
+    _play(out, 0.5)
+    excess = (out.depth - out.target_frames) / RATE
+    assert out.seconds_back == pytest.approx(30.0 + excess / 1e-3, abs=2.0)
     out.close()
 
 
 def test_the_rise_names_the_hold_of_the_program_or_the_graphs_delay(no_watch):
     out, _ = _playing(FakeBackend(), latency=0.03)
     _play(out, 0.5)
-    out.write(_block(0.5))
-    time.sleep(0.06)  # the producer's delay
     _hold(out, 0.1)
-    out._lines.hold_watch.note(time.monotonic(), 0.06)
+    out._lines.hold_watch.note(time.monotonic() - 0.01, 0.06)  # the ticker noted the hold late
     _look(out)
     assert out.rise is not None
-    assert out.rise.gap >= 0.05
+    assert out.rise.gap >= 0.1
     assert out.rise.held == pytest.approx(0.06)
-    assert out.longest_gap >= 0.05
+    assert out.longest_gap >= 0.1
     out.close()
 
 
@@ -186,6 +191,27 @@ def test_a_catch_up_beyond_the_ceiling_is_named(no_watch):
     _look(out)
     assert out.rise is not None
     assert out.rise.over_ceiling
+    out.close()
+
+
+def test_the_flows_catch_up_of_its_own_start_is_skipped(monkeypatch):
+    """The device took long to open: the flow writes what it owes at once, after playback started."""
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 3600.0)
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    for _ in range(round(0.15 * RATE / BLOCK)):
+        out.write(_block(0.5))
+    assert out.skipped_frames > 0.1 * RATE, "not kept as latency"
+    assert out.dropped_frames == 0, "nothing audible was lost: no dropout"
+    out.close()
+
+
+def test_a_dropouts_catch_up_is_kept_after_the_start(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 3600.0)
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    time.sleep(0.1)  # a hold: the device plays on, the flow writes nothing
+    for _ in range(round(0.1 * RATE / BLOCK)):
+        out.write(_block(0.5))
+    assert out.skipped_frames < 0.01 * RATE, "the hold's catch-up is kept"
     out.close()
 
 

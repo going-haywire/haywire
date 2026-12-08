@@ -121,6 +121,7 @@ def main() -> int:
     p.add_argument("--buffer-ms", type=float, default=100.0)
     p.add_argument("--seconds", type=float, default=60.0)
     p.add_argument("--warmup", type=float, default=3.0)
+    p.add_argument("--sample-every", type=float, default=1.0)
     p.add_argument("--amp", type=float, default=0.003)
     p.add_argument("--python-callbacks", action="store_true")
     p.add_argument("--capture", default=None, help="loopback input device to record (e.g. 'BlackHole 16ch')")
@@ -263,6 +264,15 @@ def main() -> int:
             row["integral"] = round(o._drift._integral, 1)
         except Exception:
             pass
+        try:  # latency that follows the load (#323 step 3): the controller, the rise and its cause
+            row["integral"] = round(o._controller._integral, 4)
+            row["raised"] = o.raised
+            row["longest_gap_ms"] = round(o.longest_gap * 1000, 1)
+            row["skipped_frames"] = o.skipped_frames
+            if o.rise is not None:
+                row["rise"] = {"gap_ms": round(o.rise.gap * 1000), "held_ms": round(o.rise.held * 1000)}
+        except Exception:
+            pass
         try:  # the one buffer (#323): the ring's target before the device's own period buffer
             row["device_ms"] = round(o.line.device_latency * 1000, 1)
             row["latency_ms"] = round(o.queue_ms + o.line.device_latency * 1000, 1)
@@ -279,7 +289,7 @@ def main() -> int:
         time.sleep(args.warmup)
         base = sample()
         while time.monotonic() - started < args.warmup + args.seconds:
-            time.sleep(1.0)
+            time.sleep(args.sample_every)
             rows.append(sample())
     finally:
         stop_hold.set()

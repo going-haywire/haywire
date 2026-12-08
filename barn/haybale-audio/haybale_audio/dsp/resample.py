@@ -90,22 +90,16 @@ class LatencyController:
     Args:
         target: Frames the ring holds at its least latency.
         rate: The ring's frames a second.
-        margin: Frames above ``target`` the fill may stand with the device's periods before the
-            latency counts as raised (``raised``).
         max_trim: The largest steer, as a fraction of the rate.
         settle_s: The controller's time constant, in seconds.
     """
 
-    def __init__(
-        self, target: int, rate: int, margin: int, max_trim: float = 1e-3, settle_s: float = 20.0
-    ) -> None:
-        if rate <= 0 or margin < 0 or settle_s <= 0:
-            raise ValueError(
-                f"rate and settle_s must be positive, margin not negative: {rate}, {settle_s}, {margin}"
-            )
+    def __init__(self, target: int, rate: int, max_trim: float = 1e-3, settle_s: float = 20.0) -> None:
+        if rate <= 0 or settle_s <= 0:
+            raise ValueError(f"rate and settle_s must be positive, got {rate} and {settle_s}")
         self.target = target
+        """Frames the fill is held at; its owner may move it while it plays."""
         self.rate = rate
-        self.margin = margin
         self.max_trim = max_trim
         self.kp = 2.0 / settle_s
         self.ki = self.kp**2 / 20
@@ -118,14 +112,6 @@ class LatencyController:
         if abs(trim) < self.max_trim:
             self._integral += error * seconds
         return max(-self.max_trim, min(self.max_trim, trim))
-
-    def raised(self, fill: int) -> bool:
-        """Whether ``fill`` is a latency the load raised: more than ``margin`` above the target."""
-        return fill > self.target + self.margin
-
-    def seconds_back(self, fill: int) -> float:
-        """Seconds the glide takes ``fill`` back down to the target, about."""
-        return max(0, fill - self.target) / self.rate / self.max_trim
 
     def reset(self) -> None:
         self._integral = 0.0

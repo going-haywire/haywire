@@ -121,8 +121,12 @@ class Speaker:
 
 @pytest.fixture
 def no_watch(monkeypatch):
-    """The Lines' watch looks only when a test calls ``look``: its counts are the test's to read."""
+    """The Lines' watch looks only when a test calls ``look``: its counts are the test's to read.
+
+    The device plays when the test says, not by the clock: nothing is skipped after the start.
+    """
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 3600.0)
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "START_SECONDS", 0.0)
 
 
 def _output(backend: FakeBackend, **kwargs: Any) -> DeviceOutput:
