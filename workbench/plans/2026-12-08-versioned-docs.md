@@ -2,11 +2,13 @@
 
 | | |
 |---|---|
-| Status | proposed; decisions 1–7 open; fork test deploy waits on the owner (which account, name, visibility) |
+| Status | proposed; decided 2026-12-08 (10a: no fork test, 5c); decisions 1–4, 6, 7 open |
 | Landed in | — |
 
 Owner decision 1a (2026-12-07, in the `feat/ui-scenes-bake` thread): a design doc and a test
-deploy on a fork come before any change. This branch changes neither `mkdocs.yml` nor a
+deploy on a fork come before any change. Owner decision 10a (2026-12-08): no fork test. The
+feed and the picker are settled locally (*Evidence*); the one point only GitHub Pages could
+show, whether it serves a git symlink, no longer matters once `latest` is a copy (5c). This branch changes neither `mkdocs.yml` nor a
 workflow; the implementation follows the decisions below. The publish workflows stay as they
 are for the wheel (#421, 1a); a separate docs job in `publish.yml` appears here only as an
 option.
@@ -55,7 +57,7 @@ gh-pages/
     versions.json                  ← the picker's list
     dev/                           ← master, every merge
     0.6/                           ← release line 0.6, rewritten by each 0.6.x release
-    latest                         → 0.6                          (decision 5: how stored)
+    latest/                        ← a copy of 0.6/                (decision 5c)
     use/, guides/, …               ← today's unversioned pages (decision 3)
 ```
 
@@ -88,6 +90,13 @@ then runs `mike deploy --deploy-prefix docs --push --update-aliases 0.6 latest`,
 4. **Canonical URLs carry the version** in both builds:
    `<link rel="canonical" href="…/docs/0.6/use/first-graph/">`, and the same in each version's
    `sitemap.xml`. `site_url` stays `…/docs/`.
+5. **The version picker works** (2026-12-08). The branch of the `copy` run, checked out and
+   served with `python3 -m http.server` under `/haywire/`, driven by Chromium through
+   [`picker.py`](../playground/versioned-docs/picker.py): `/haywire/docs/` forwards to
+   `latest/`; on `0.6/use/first-graph/` the picker shows `0.6` and lists `dev` and `0.6`;
+   choosing `dev` opens `dev/use/first-graph/` (same page); `latest/use/first-graph/` shows
+   `0.6`. The picker is Material's script reading `versions.json`, so any static host
+   behaves alike; Pages adds nothing to check.
 
 ### Today's live branch (read only, 2026-12-07)
 
@@ -97,21 +106,13 @@ Pages builds `going-haywire/haywire` from `gh-pages` `/` with `build_type: legac
 never deletes. The versioned deploy would not delete them either (evidence 1); see
 *Implementation*.
 
-### Fork test deploy (pending)
+### No fork test (decision 10a)
 
-What only GitHub Pages can show, on a fork with Pages on `gh-pages` `/` (legacy build, as the
-original):
-
-| Question | How | Result |
-|---|---|---|
-| The feed at the root survives a real `mike deploy --deploy-prefix docs --push` | fetch `https://<owner>.github.io/<repo>/marketplace.toml` before and after | pending |
-| Which alias type Pages serves | deploy `0.6` with three aliases, one per type (`latest` symlink, `latest-redirect`, `latest-copy`); fetch `…/docs/<alias>/use/first-graph/` | pending |
-| The version picker works | open `…/docs/0.6/` in a browser: the picker lists `dev` and `0.6`, switching keeps the page | pending |
-| `/docs/` forwards to `latest/` | fetch `…/docs/` | pending |
-
-The site deployed is this repository's real one (references and studio pictures generated as
-`docs.yml` does), with `extra.version.provider: mike` added in a scratch checkout, pushed from
-this machine with `mike deploy --push --remote <fork>`. No workflow runs on the fork.
+The brief planned a test deploy on a fork for three points. The feed (evidence 1) depends only
+on what mike commits, which the local branch shows; the picker (evidence 5) is static files any
+server shows alike. Only "does Pages serve a git symlink" needs Pages itself, and with `latest`
+stored as a copy (5c) nothing depends on it. The first real deploy is the implementation's
+first release, watched on the live site.
 
 ## Decisions
 
@@ -177,16 +178,14 @@ The working-together pages (`collaboration/`, `serve: developer`, and
 
 Recommended **a**: two small template overrides; nothing differs per build.
 
-### 5. Alias storage
+### 5. Alias storage — decided: c (2026-12-08, with 10a)
 
 - a) `symlink` (mike's default): smallest; works only if Pages serves git symlinks under the
-  legacy build.
+  legacy build, which only a deploy to Pages could show.
 - b) `redirect`: works on any host, but `latest/…` forwards to `0.6/…`, so links people copy
   name a version and go stale.
-- c) `copy`: the URL stays `latest/…`; the branch grows by one site copy (rewritten each
-  release, not accumulated).
-
-Recommended: **a if the fork test shows Pages serves it, otherwise c**. The fork test decides.
+- **c) `copy`**: the URL stays `latest/…`; the branch holds one more site copy (rewritten each
+  release, not accumulated). Works on any host.
 
 ### 6. The bake's picture links
 
@@ -208,7 +207,7 @@ Recommended **a**: the bake already takes the version; that closes the stale-pic
 
 Recommended **a**.
 
-Recommended: 1 a · 2 a · 3 a · 4 a · 5 after the fork test (a, else c) · 6 a · 7 a
+Recommended: 1 a · 2 a · 3 a · 4 a · 6 a · 7 a (5 decided: c)
 
 ## Implementation (one PR, after the decisions)
 
@@ -219,7 +218,7 @@ Recommended: 1 a · 2 a · 3 a · 4 a · 5 after the fork test (a, else c) · 6 
   peaceiris step), with the retry; commits as `github-actions[bot]`.
 - `publish.yml`: job `deploy-docs` (`needs: deploy-marketstall`, `ubuntu-24.04`): generate the
   references (`--version`), the pictures, `mike deploy --deploy-prefix docs --push
-  --update-aliases --title <patch> <minor> latest`, `set-default latest`, the forwarding pages
+  --update-aliases --alias-type copy --title <patch> <minor> latest`, `set-default latest`, the forwarding pages
   (3a), the retry. `deploy-marketstall` gets the retry too. The wheel jobs stay as they are.
 - `scripts/bake_docs.py`: the release line in picture URLs (6a), with tests.
 - The first versioned release also removes the leftover folders under `docs/` on `gh-pages`
