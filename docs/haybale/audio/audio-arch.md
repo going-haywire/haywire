@@ -59,10 +59,12 @@ for less than the ring loses no input; a longer hold loses what found the ring f
 
 Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
 device pulls at its own. Device Out's pull buffer resamples by a few hundred parts per million to
-hold its depth; nothing else corrects drift. A burst that runs the buffer more than its prefill
-(at least 50 ms) ahead, as when the input catches up after a hold, drops the oldest audio down to
-the prefill and counts it in `dropped_frames`: the live output skips once, while Device In keeps
-every frame, rather than playing up to a second late from then on.
+hold its depth; nothing else corrects drift. A burst, as when the input catches up after a hold,
+stays in the buffer: the live output plays it late, up to about a second after long holds, until
+the drift controller takes it back. Only a full buffer drops the oldest audio, counted in
+`dropped_frames`. Dropping the burst instead (#375) skipped audibly after every hold, even with a
+large Device Buffer (#429); the one-buffer design ends both
+([2026-12-07-audio-one-buffer-design.md](https://github.com/going-haywire/haywire/blob/master/workbench/plans/2026-12-07-audio-one-buffer-design.md)).
 
 ## Invariants
 
@@ -74,8 +76,6 @@ every frame, rather than playing up to a second late from then on.
   *Python callbacks* (Barns tab, Audio panel), and Device In's Counters name the path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter on the node's status:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
-- **Live output never runs late for long**: a burst beyond Device Out's prefill is dropped and
-  counted, not queued; a recording keeps it, only the playback skips.
 - **One Line per device and direction**, opened on the whole device at its own rate; each user
   converts for itself, on its own thread.
 - **The grace period pauses, never closes**: a paused Line runs no callback, so no stream needs

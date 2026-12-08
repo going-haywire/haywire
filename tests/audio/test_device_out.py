@@ -154,19 +154,28 @@ def test_output_resamples_to_the_device_rate():
     assert out.depth + out.overruns == pytest.approx(expected, rel=0.02)
 
 
-def test_output_drops_a_burst_of_late_input_counted_as_overruns():
-    """The input caught up after a hold (the C callback's ring): playback skips, it does not run late."""
-    from haybale_audio.io.device import MIN_AHEAD_SECONDS
-
+def test_output_keeps_a_burst_of_late_input():
+    """The input caught up after a hold: the burst stays queued, it is not trimmed (#429)."""
     out = _output(FakeBackend(), prefill_blocks=2)
     for _ in range(3):
         out.write(_block(0.5))
     out.render(256)
-    assert out.overruns == 0
     for _ in range(round(0.5 * 48000 / 256)):  # half a second at once
         out.write(_block(0.5))
-    assert out.overruns > 0.5 * 48000 - 2 * MIN_AHEAD_SECONDS * 48000
-    assert out.queue_ms < 1000 * MIN_AHEAD_SECONDS, "back at the prefill, not half a second late"
+    assert out.overruns == 0, "a burst the queue holds is not dropped"
+    assert out.queue_ms > 400, "the burst plays late, without a skip"
+
+
+def test_output_counts_what_a_full_queue_drops_as_overruns():
+    """dropped_frames still moves: a burst longer than the queue holds drops its oldest frames."""
+    out = _output(FakeBackend(), prefill_blocks=2)
+    for _ in range(3):
+        out.write(_block(0.5))
+    out.render(256)
+    for _ in range(round(2 * 48000 / 256)):  # two seconds at once, beyond the queue's second
+        out.write(_block(0.5))
+    assert out.overruns > 0.5 * 48000
+    assert out.queue_ms <= 1000, "the queue holds at most a second"
 
 
 def test_output_limits_channels_to_the_device():
