@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1714,7 +1714,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1749,7 +1749,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1784,7 +1784,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1819,7 +1819,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1863,7 +1863,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1888,7 +1888,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2104,7 +2104,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2394,7 +2394,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2429,7 +2429,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5894,7 +5894,7 @@
 <tr>
 <td>entry</td>
 <td><code>requires</code></td>
-<td>An object of requirements for the entry; kept on the entry as <code>entry.requires</code> (not part of <code>fields()</code>), not interpreted by haybale-models</td>
+<td>An object of requirements for the entry; kept as <a href="../../reference/api/CatalogEntry/#requires"><code>CatalogEntry.requires</code></a>, not among its <a href="../../reference/api/CatalogEntry/#fields"><code>fields</code></a>, and not interpreted by haybale-models</td>
 </tr>
 <tr>
 <td>resource</td>
@@ -5914,7 +5914,7 @@
 <tr>
 <td>resource</td>
 <td><code>include</code></td>
-<td>Optional, with a whole-repo address: file patterns (<code>allow_patterns</code>, fnmatch) selecting part of the repo; empty means the whole repo</td>
+<td>Optional, with a whole-repo address: file patterns (fnmatch) selecting part of the repo; empty means the whole repo</td>
 </tr>
 <tr>
 <td>resource</td>
@@ -6016,46 +6016,43 @@
 <p><strong><code>recommended</code></strong> is a filter in the Choose a model picker. Its <code>Recommended</code> chip appears when the entries fitting the port hold both flagged and unflagged ones, and starts off. It sorts nothing, and the Models editor ignores it.</p>
 <p><strong><code>commercial</code></strong> is your statement, as the author, that the model may be used commercially. Haywire does not read <code>license</code> to decide: it is free text. Left out, the Models editor and hover tips read <code>&lt;licence&gt; · non-commercial</code>, whatever the licence says, so setting the record straight is on you. Weigh the weights' licence and the architecture's.</p>
 <h2 id="3-using-a-model_ref-port">3. Using a MODEL_REF port<a class="headerlink" href="#3-using-a-model_ref-port" title="Permanent link">&para;</a></h2>
-<p>Add the port in <code>init()</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">MODEL_REF</span><span class="o">.</span><span class="n">as_inlet</span><span class="p">(</span><span class="s2">&quot;model&quot;</span><span class="p">,</span> <span class="n">widget_config</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;filter&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;scale&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">4</span><span class="p">]}}})</span>
-</span></code></pre></div>
-<p>Two options go in <code>properties</code>:</p>
+<p>Add a <code>MODEL_REF</code> inlet in <a href="../../reference/api/BaseNode/#init"><code>init()</code></a> and give its widget options in <code>widget_config={"properties": {...}}</code>. Two of them choose the model:</p>
 <ul>
 <li><strong><code>filter</code></strong> maps a catalog field to its allowed values (<code>{"architecture": ["esrgan"], "scale": [4]}</code>). It narrows the picker across all libraries. It never refuses a pasted reference.</li>
 <li><strong><code>prefer</code></strong> is an ordered list of tag sets (<code>[{"precision": "fp16"}, {}]</code>). The first set that matches a resource wins; <code>{}</code> matches anything.</li>
 </ul>
-<p>For a preference that depends on settings (device, precision), define <code>model_preference(self, port_id)</code> on the node. It must be a pure function of settings and returns the same list shape. It wins over the port's <code>prefer</code>; haybale-models never imports torch.</p>
+<p>A preference that depends on the node's settings (device, precision) is a method of the node instead; its contract is the docstring of <code>preference_for</code> in <code>haybale_models/consumer.py</code>. haybale-models never imports torch.</p>
 <p>The worker uses the best match <strong>on this machine</strong>. If a higher preference exists but is not downloaded, the node gets a warning and the needs-list offers it.</p>
 <h3 id="31-loading-and-releasing">3.1 Loading and releasing<a class="headerlink" href="#31-loading-and-releasing" title="Permanent link">&para;</a></h3>
-<p><strong>Workers never download.</strong> The resolver and every worker are offline; a missing model raises <code>ModelMissing</code>, and the user fetches it in the Models editor.</p>
+<p><strong>Workers never download.</strong> The resolver and every worker are offline; a missing model raises an error that names it, and the user fetches it in the Models editor.</p>
 <p><strong>Pass the resolved path, never a name.</strong> A node hands the path the resolver returned (for a file in a cache volume too) to its framework's loader. It never passes the framework a model name: the framework would look in its own cache, fetch behind haybale-models' back, and bypass the offline guarantee above.</p>
 <p>A node acquires its model lazily, in the worker, and releases it when the run ends. The pool is keyed by the resolved file plus a variant key you choose (device and dtype, say):</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">acquire_port</span><span class="p">(</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">node</span><span class="p">:</span> <span class="n">BaseNode</span><span class="p">,</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">port_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="o">*</span><span class="p">,</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">variant_key</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">load</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ResolvedModel</span><span class="p">],</span> <span class="n">T</span><span class="p">],</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">release</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">T</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T</span><span class="p">:</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve *port_id* and hold its loaded model for *node*; nodes share one load per key.&quot;&quot;&quot;</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_port</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">port_id</span><span class="p">)</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>    <span class="k">return</span> <span class="n">models_state</span><span class="p">()</span><span class="o">.</span><span class="n">pool</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>        <span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">variant_key</span><span class="p">),</span> <span class="n">node</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">load</span><span class="p">(</span><span class="n">resolved</span><span class="p">),</span> <span class="n">release</span><span class="o">=</span><span class="n">release</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="p">)</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">release_node</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">BaseNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Drop *node*&#39;s holds. Call from ``on_shutdown`` and, as a backstop, ``on_teardown``.&quot;&quot;&quot;</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>    <span class="n">models_state</span><span class="p">()</span><span class="o">.</span><span class="n">pool</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">acquire_port</span><span class="p">(</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">node</span><span class="p">:</span> <span class="n">BaseNode</span><span class="p">,</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">port_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="o">*</span><span class="p">,</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">variant_key</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">load</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ResolvedModel</span><span class="p">],</span> <span class="n">T</span><span class="p">],</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">release</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">T</span><span class="p">],</span> <span class="kc">None</span><span class="p">],</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T</span><span class="p">:</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve *port_id* and hold its loaded model for *node*; nodes share one load per key.&quot;&quot;&quot;</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">resolved</span> <span class="o">=</span> <span class="n">resolve_port</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">port_id</span><span class="p">)</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="k">return</span> <span class="n">models_state</span><span class="p">()</span><span class="o">.</span><span class="n">pool</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>        <span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">variant_key</span><span class="p">),</span> <span class="n">node</span><span class="p">,</span> <span class="n">load</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">load</span><span class="p">(</span><span class="n">resolved</span><span class="p">),</span> <span class="n">release</span><span class="o">=</span><span class="n">release</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="p">)</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">release_node</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">BaseNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Drop *node*&#39;s holds. Call from ``on_shutdown`` and, as a backstop, ``on_teardown``.&quot;&quot;&quot;</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">models_state</span><span class="p">()</span><span class="o">.</span><span class="n">pool</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
 </span></code></pre></div>
-<p>Call <code>release_node(self)</code> from <code>on_shutdown</code>, and again from <code>on_teardown</code> as a backstop. The pool frees a model at once when its last holder releases it. There is no eviction: a model stays loaded while any running node holds it.</p>
-<p>A node that needs what a catalog entry says about a model, not just its file, sets <code>catalog_only: true</code> in <code>properties</code>: the picker then offers catalog entries only.</p>
+<p>Release from <a href="../../reference/api/BaseNode/#on_shutdown"><code>on_shutdown</code></a>, and again from <a href="../../reference/api/BaseNode/#on_teardown"><code>on_teardown</code></a> as a backstop. The pool frees a model at once when its last holder releases it. There is no eviction: a model stays loaded while any running node holds it.</p>
+<p>A node that needs what a catalog entry says about a model, not just its file, sets <code>catalog_only: true</code> in <code>properties</code>: the picker then offers catalog entries only. The widget's other options are in its docstring (<code>haybale_models/widgets/model_ref_widget.py</code>).</p>
 <h2 id="4-where-files-live">4. Where files live<a class="headerlink" href="#4-where-files-live" title="Permanent link">&para;</a></h2>
 <p>The models volume (<code>haybale-models:volume:models</code>) holds catalog downloads as <code>&lt;library-id&gt;/&lt;entry-stem&gt;/&lt;file&gt;</code> (bundles: <code>…/&lt;variant&gt;/&lt;file&gt;</code>) and pasted urls as <code>downloads/&lt;host&gt;/&lt;file&gt;</code>. Files you drop into it are indexed on the next scan. The Hugging Face cache is a second volume, listed read-only. A framework's cache folder becomes a <strong>cache volume</strong> the first time a file is fetched into it (<a href="#53-cache-sources">§5.3</a>). Each location is the user's to move in the Volumes editor (<a href="../../adr/0065-named-volumes-instead-of-absolute-paths/">ADR 0065</a>).</p>
 <p>Download and remove need ADMIN access; browsing is VIEW; pinning a digest goes through the edit route.</p>
 <h2 id="5-model-sources">5. Model sources<a class="headerlink" href="#5-model-sources" title="Permanent link">&para;</a></h2>
-<p>A <strong>model source</strong> is what haybale-models uses to find and fetch the files behind one kind of address. An address starts with a prefix (<code>hf://org/repo/file</code>, <code>https://host/file</code>); the source that owns the prefix knows where such files live and how to get them. <code>label</code> is the source's human-readable name.</p>
+<p>A <strong>model source</strong> is what haybale-models uses to find and fetch the files behind one kind of address. An address starts with a prefix (<code>hf://org/repo/file</code>, <code>https://host/file</code>); the source that owns the prefix knows where such files live and how to get them, and has a label the user sees.</p>
 <p>Built in:</p>
 <table>
 <thead>
@@ -6079,7 +6076,7 @@
 </tbody>
 </table>
 <p>Cache sources (below) serve folders that other tools use too.</p>
-<p>A source offers <code>find</code> (offline lookup of a file already present; it never hashes a whole cache) and <code>fetch</code> (get the file with progress, and cancel where the source declares <code>cancels_running</code>), <code>remove</code> (delete one of its files). A failed fetch raises <code>SourceFailed</code>, and the next address of the resource is tried.</p>
+<p>A source looks a file up offline (never hashing a whole cache), fetches it with progress, cancels a running fetch only where it can, and removes its files; its contract is <code>ModelSource</code> in <code>haybale_models/sources/base.py</code>. When one address fails, the next address of the resource is tried.</p>
 <h3 id="51-lookup">5.1 Lookup<a class="headerlink" href="#51-lookup" title="Permanent link">&para;</a></h3>
 <p>A source is found by the address prefix alone (case-insensitive); an address is tried in the order the resource lists it. A library that keeps its models somewhere else manages those files itself.</p>
 <h3 id="52-source-unavailable">5.2 Source unavailable<a class="headerlink" href="#52-source-unavailable" title="Permanent link">&para;</a></h3>
@@ -6126,7 +6123,7 @@
 <p>The Ultralytics config dir is <code>~/Library/Application Support/Ultralytics</code> on macOS, <code>~/AppData/Roaming/Ultralytics</code> on Windows, <code>~/.config/Ultralytics</code> elsewhere. Its fallback is a Haywire choice: Ultralytics' own default depends on the working directory.</p>
 <ul>
 <li><strong>Cache volumes appear on first need.</strong> A volume <code>haybale-models:volume:&lt;prefix&gt;</code> (such as <code>haybale-models:volume:torchhub</code>) is created only when a fetch fills it, or when its suggested folder already exists. A framework never used on this machine adds nothing to the Volumes editor. The user may relocate a cache volume there; status, lookup and Remove follow.</li>
-<li><strong>Torch Hub names carry a digest.</strong> A file name ends in <code>-&lt;sha256 prefix&gt;.&lt;ext&gt;</code>; a pinned reference never accepts a name whose prefix contradicts the pin. The other three sources identify a file by name only; <code>find</code> never hashes a cache.</li>
+<li><strong>Torch Hub names carry a digest.</strong> A file name ends in <code>-&lt;sha256 prefix&gt;.&lt;ext&gt;</code>; a pinned reference never accepts a name whose prefix contradicts the pin. The other three sources identify a file by name only; a lookup never hashes a cache.</li>
 <li><strong>Status.</strong> A file in a cache volume reads <code>&lt;label&gt; cache</code>, for example <code>Torch Hub cache</code>. The Resolve Model node outputs its path.</li>
 <li><strong>The picker never accepts cache addresses.</strong> A pasted <code>torchhub://...</code> is refused; only <code>https://</code>, <code>http://</code> and <code>hf://</code> are download addresses. Cache addresses come from catalog entries.</li>
 <li><strong>An unserved <code>cache</code> reads "source unavailable".</strong> If no cache source serves the address's prefix, the row reads <code>source unavailable: &lt;prefix&gt;:// not provided</code> and offers no Download.</li>

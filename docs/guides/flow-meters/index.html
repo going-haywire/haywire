@@ -738,7 +738,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -763,7 +763,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -873,7 +873,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1827,7 +1827,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1862,7 +1862,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1897,7 +1897,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1932,7 +1932,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1967,7 +1967,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2002,7 +2002,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2292,7 +2292,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2327,7 +2327,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5641,11 +5641,11 @@
 
 <h1 id="flow-meters">Flow meters<a class="headerlink" href="#flow-meters" title="Permanent link">&para;</a></h1>
 <h2 id="1-what-the-user-sees">1. What the user sees<a class="headerlink" href="#1-what-the-user-sees" title="Permanent link">&para;</a></h2>
-<p>A running graph's row in the <strong>HaystackEditor</strong> shows a <strong>flow meter</strong> where the overflow menu is for a stopped graph: one thin bar for the worst <strong>Flow</strong>. The bar fills with the Flow's load and is green, amber or red.</p>
+<p>A running graph's row in the <strong>Haystack</strong> editor shows a <strong>flow meter</strong> where the overflow menu is for a stopped graph: one thin bar for the worst <strong>Flow</strong>. The bar fills with the Flow's load and is green, amber or red.</p>
 <p>Clicking the bar opens a strip of one bar per Flow on the same line, left of the bar. The strip is ordered worst first, nearest the end of the row, with a gap between <strong>execution groups</strong> (Flows in a group share one runner thread and can stall each other). The name keeps all its text: bars that do not fit are cut off, least severe first, and widening the action slot shows them. Hover a bar for the Flow's name, load, frames per second, queue and drops. A stopped graph shows nothing.</p>
 <p>The <strong>Show flow meters</strong> setting turns the meters off. It is in the library settings of the properties editor (the <strong>Barns</strong> surface), in the <strong>Haystack</strong> panel under <strong>Flow meters</strong>, and applies the next time a graph is started or stopped.</p>
 <h2 id="2-what-is-measured">2. What is measured<a class="headerlink" href="#2-what-is-measured" title="Permanent link">&para;</a></h2>
-<p>All figures come from the counters each <strong>FlowQueue</strong> keeps, read twice and compared:</p>
+<p>All figures come from the counters each Flow's queue keeps, read twice and compared:</p>
 <table>
 <thead>
 <tr>
@@ -5677,18 +5677,14 @@
 </tbody>
 </table>
 <h2 id="3-how-a-flow-is-graded">3. How a Flow is graded<a class="headerlink" href="#3-how-a-flow-is-graded" title="Permanent link">&para;</a></h2>
-<p>A Flow is amber from 70% and red from 90% of the larger of its own load and its runner load. A BLOCK-mode Flow is also graded by queue fill (amber from 50%, red from 80%) and is red for 5 seconds after any drop. A DROP-mode Flow drops by design, so a single drop means nothing: it turns amber only when more than 10% of its Triggers are dropped, and its queue fill is not graded, because a one-slot queue is full whenever a Trigger waits. The limits are the defaults of <code>Thresholds</code> in <code>haywire.core.execution.flow_metrics</code>.</p>
+<p>A Flow is amber from 70% and red from 90% of the larger of its own load and its runner load. A BLOCK-mode Flow is also graded by queue fill (amber from 50%, red from 80%) and is red for 5 seconds after any drop. A DROP-mode Flow drops by design, so a single drop means nothing: it turns amber only when more than 10% of its Triggers are dropped, and its queue fill is not graded, because a one-slot queue is full whenever a Trigger waits. These are the meter's default limits.</p>
 <h2 id="4-cost">4. Cost<a class="headerlink" href="#4-cost" title="Permanent link">&para;</a></h2>
 <p>Sampling runs on the server, 2 Hz per editor, while at least one graph is running. One snapshot of a Flow costs about a microsecond. A bar is sent to the browser only when its colour or fill step changes, the open strip is redrawn only when something in it changes, and a tooltip is filled when it opens. A steady, healthy graph sends nothing.</p>
 <h2 id="5-reading-the-counters-from-code">5. Reading the counters from code<a class="headerlink" href="#5-reading-the-counters-from-code" title="Permanent link">&para;</a></h2>
-<p><code>Interpreter.flow_metrics()</code> returns a <code>FlowSnapshot</code> per assembled Flow. A <code>FlowMeterSampler</code> turns successive snapshots into a <code>MeterReading</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">sampler</span> <span class="o">=</span> <span class="n">FlowMeterSampler</span><span class="p">()</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">sampler</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">interpreter</span><span class="o">.</span><span class="n">flow_metrics</span><span class="p">())</span>          <span class="c1"># primes the sampler</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">reading</span> <span class="o">=</span> <span class="n">sampler</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">interpreter</span><span class="o">.</span><span class="n">flow_metrics</span><span class="p">())</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">reading</span><span class="o">.</span><span class="n">groups</span><span class="p">:</span>                        <span class="c1"># worst group first</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="k">for</span> <span class="n">flow</span> <span class="ow">in</span> <span class="n">group</span><span class="o">.</span><span class="n">flows</span><span class="p">:</span>                        <span class="c1"># worst flow first</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">flow</span><span class="o">.</span><span class="n">entry_node_id</span><span class="p">,</span> <span class="n">flow</span><span class="o">.</span><span class="n">severity</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">flow</span><span class="o">.</span><span class="n">load</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">flow</span><span class="o">.</span><span class="n">dropped_total</span><span class="p">)</span>
-</span></code></pre></div>
+<p>The counters, the sampler that turns two reads into the figures above, and the grading
+are internal to the execution core, not part of <a href="../../reference/api/"><code>haywire.api</code></a>:
+their contract is the docstrings in <code>haywire/core/execution/flow_metrics.py</code>, and the
+Haystack's meter (<code>barn/haybale-haystack/</code>) is the one reader.</p>
 
 
 

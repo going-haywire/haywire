@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1714,7 +1714,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1749,7 +1749,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1784,7 +1784,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1819,7 +1819,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1854,7 +1854,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1889,7 +1889,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2179,7 +2179,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2223,7 +2223,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2248,7 +2248,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5702,12 +5702,12 @@ node, type or widget class, its key changes too, so every graph that still holds
 the old key stops loading.</p>
 <p><strong>The 0.6 renames migrate on load.</strong> Haywire 0.6 renamed components across
 <code>haywire-core</code> and the bundled libraries. Their key maps ship inside
-<code>haywire-core</code> (<code>haywire/core/renames/0.6/</code>), and graph file format v6 applies
+<code>haywire-core</code>, and graph file format v6 applies
 them to every file saved before 0.6 as it loads: open the graph and it has the
 new keys, and it keeps them on its next save. You don't need to run anything
 for those renames.</p>
-<p>For any other rename, such as your own library's, <code>haywire rename --map &lt;file&gt;</code>
-migrates the graphs once. Use it too to rewrite files on disk without opening
+<p>For any other rename, such as your own library's,
+<a href="../../reference/cli/rename/"><code>haywire rename --map &lt;file&gt;</code></a> migrates the graphs once. Use it too to rewrite files on disk without opening
 them in the studio. You write a <strong>key map</strong>
 that lists each old key and its new key. The command finds every graph in the
 project and rewrites the keys the map lists.</p>

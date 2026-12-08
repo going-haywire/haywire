@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1714,7 +1714,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1749,7 +1749,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1784,7 +1784,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1819,7 +1819,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1854,7 +1854,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1889,7 +1889,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2521,7 +2521,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2556,7 +2556,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6168,7 +6168,7 @@ publishing status — the barn libraries, their lockstep version — and a
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--bump<span class="w"> </span>patch<span class="w"> </span>--pr<span class="w">   </span><span class="c1"># release through a pull request (§7.2)</span>
 </span></code></pre></div>
 <p>One mode, non-interactive. Every answer comes from a flag or takes its inert
-default. Requires <code>--bump</code> (<code>patch|minor|major</code> or an explicit <code>X.Y.Z</code>).</p>
+default (every flag: <a href="../../reference/cli/share/"><code>haywire share</code></a>). Requires <code>--bump</code> (<code>patch|minor|major</code> or an explicit <code>X.Y.Z</code>).</p>
 <p>It does not refuse over dependency drift. An <strong>undeclared import</strong> is declared
 for you — that one breaks a consumer's install and declaring it is
 unambiguously correct — while <strong>unused declarations</strong> and <strong>version floor lag</strong>
@@ -6267,8 +6267,7 @@ the GitHub repository, registering a PyPI pending publisher, and creating the Gi
 <code>pypi</code> environment. On exit 30, <code>share</code> prints the relevant ones as a numbered
 checklist filled in from your remote and library names (also <code>stop.checklist</code> in
 <code>--json</code>). <code>haywire init</code> marks the repository step <code>[owner]</code>, and the generated
-<code>CLAUDE.md</code> tells an agent to paste the checklist to the owner and wait. The list lives
-in <code>haywire.core.publishing.human_steps</code>.</p>
+<code>CLAUDE.md</code> tells an agent to paste the checklist to the owner and wait.</p>
 <h2 id="3-what-gets-published">3. What gets published<a class="headerlink" href="#3-what-gets-published" title="Permanent link">&para;</a></h2>
 <p>Each <code>barn/*</code> library becomes one <code>[[haybales]]</code> entry in the generated
 <code>marketstall.toml</code> — mostly a verbatim copy of your <code>haybale.toml</code>, plus the
@@ -6471,7 +6470,7 @@ went wrong and the message mentions a manifest.</p>
 </tr>
 <tr>
 <td><code>haybale.toml</code> <code>linked_libraries</code></td>
-<td>haywire's runtime (LibraryManager)</td>
+<td>haywire's library system</td>
 <td>"Which <em>other haywire libraries</em> must be enabled for this one to enable?"</td>
 </tr>
 </tbody>
@@ -6481,7 +6480,7 @@ went wrong and the message mentions a manifest.</p>
 <p>The library's source imports are a third, implicit layer. The three have to agree at publish time — if your source <code>from haybale_core import types</code> but neither manifest declares it, the published library will fail to install or to enable for consumers.</p>
 <h3 id="63-keeping-the-manifests-honest">6.3 Keeping the manifests honest<a class="headerlink" href="#63-keeping-the-manifests-honest" title="Permanent link">&para;</a></h3>
 <p>As you add imports to your library's source, you'll add lines like <code>from haywire.ui.elements import elements as hui</code> or <code>from haybale_haystack.states import HaystackState</code>. Each new import is a new dependency — and the two manifests need to follow.</p>
-<p>You don't have to track this by hand. <code>haywire share</code>'s <strong>Detect</strong> step does it for you, and <code>uv run haywire deps check</code> runs the same detection non-interactively (useful in CI).</p>
+<p>You don't have to track this by hand. <code>haywire share</code>'s <strong>Detect</strong> step does it for you, and <a href="../../reference/cli/deps/"><code>uv run haywire deps check</code></a> runs the same detection non-interactively (useful in CI).</p>
 <p>What happens:</p>
 <ol>
 <li>The runtime statically scans every <code>.py</code> file in your library's source tree.</li>

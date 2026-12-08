@@ -729,7 +729,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -773,7 +773,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -798,7 +798,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2049,7 +2049,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2084,7 +2084,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2119,7 +2119,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2154,7 +2154,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2189,7 +2189,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2224,7 +2224,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2514,7 +2514,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2549,7 +2549,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6166,9 +6166,9 @@ the allowed range:</p>
   and authenticate as a <code>view</code>, <code>operate</code>, <code>edit</code> or <code>admin</code> principal can run
   arbitrary code. There is no sandbox around what a graph can do. <code>view</code>, <code>operate</code>, <code>edit</code> and <code>admin</code> are only UI roles, not fine granular execution permissions. They are meant to prevent accidental changes, not to prevent malicious intent.</li>
 <li><strong><code>/api/code-intel/complete</code>, <code>/info</code>, <code>/hover</code>.</strong> Unauthenticated by
-  design (they back inline editor autocomplete). <code>_confined_path()</code>
-  (<code>code_intelligence.py</code>) restricts the <code>path</code> argument to the current
-  workspace root plus everything on <code>sys.path</code> — a caller cannot walk the
+  design (they back inline editor autocomplete). The studio confines their
+  <code>path</code> argument to the current workspace root plus everything on
+  <code>sys.path</code> — a caller cannot walk the
   filesystem to arbitrary locations. Within those roots, though, the
   endpoints will happily disclose names, signatures, and docstrings via
   jedi's static analysis. This is not new capability beyond what a graph node
@@ -6214,8 +6214,8 @@ the ranges means opening back up later is <code>haywire network expose --ranges
 </span></code></pre></div>
 <h2 id="5-cidr-syntax">5. CIDR syntax<a class="headerlink" href="#5-cidr-syntax" title="Permanent link">&para;</a></h2>
 <p>The <code>--ranges</code> and <code>--trusted-proxies</code> arguments both take CIDR ranges,
-validated with Python's <code>ipaddress.ip_network(entry, strict=False)</code>. A few
-worked examples:</p>
+in the notation Python's <code>ipaddress</code> module reads (host bits set in a block
+are accepted). A few worked examples:</p>
 <table>
 <thead>
 <tr>
@@ -6245,14 +6245,14 @@ worked examples:</p>
 <p>Multiple entries are comma-separated in one argument:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>network<span class="w"> </span>expose<span class="w"> </span>--ranges<span class="w"> </span><span class="s2">&quot;192.168.1.0/24, 10.0.0.0/8&quot;</span>
 </span></code></pre></div>
-<p><strong>Loopback is implicit.</strong> <code>127.0.0.1</code>/<code>::1</code> are allowed unconditionally by
-<code>IPAllowlistMiddleware</code>, before any list membership check runs. You never
+<p><strong>Loopback is implicit.</strong> <code>127.0.0.1</code>/<code>::1</code> are allowed unconditionally, before any list
+membership check runs. You never
 need to list loopback yourself, and — importantly — there is no way to
 <em>exclude</em> it either.</p>
 <p>Be careful reading the empty case the other way round, though: an
 unreachable-by-others allowlist does <strong>not</strong> mean "allow everyone."
-Membership is <code>any(ip in network for network in allowed_ranges)</code>, which over
-an empty list is always <code>False</code> — this is exactly why <code>--ranges</code> is a
+A peer is let in when its address falls in one of the ranges, which an
+empty list never matches — this is exactly why <code>--ranges</code> is a
 required argument to <code>expose</code> rather than an optional one, so the confusing
 empty-list state is never reachable through the CLI at all. An invalid entry
 refuses the write, with a clear error naming the offending value, rather
@@ -6287,8 +6287,8 @@ that domain from JavaScript. Your browser sees a same-origin request to
 for any other request to localhost. If a local MCP server happens to be
 listening on that port, the malicious page can talk to it as if it were an
 invited client.</p>
-<p><strong>Why a header check defeats it.</strong> <code>restrict_to_loopback</code> configures the MCP
-SDK's <code>TransportSecuritySettings</code> to reject any <code>/mcp</code> request whose <code>Host</code>
+<p><strong>Why a header check defeats it.</strong> <code>restrict_to_loopback</code> has the MCP
+SDK's transport security reject any <code>/mcp</code> request whose <code>Host</code>
 or <code>Origin</code> header is not loopback. A browser sets that header honestly on
 requests it issues itself — it is the one signal in this whole system a
 browser cannot be talked into lying about — so a rebinding attempt shows up
@@ -6312,7 +6312,7 @@ allow-remote</code> is for.</p>
 thing standing between an arbitrary web page and this studio's MCP tools —
 including a tool that can add and execute a Python node — is whatever
 guards <code>/mcp</code> otherwise. Without authentication, that is nothing.
-<code>set_farmhand_loopback</code> therefore refuses to turn the check off while
+<code>haywire farmhand allow-remote</code> therefore refuses to turn the check off while
 <code>auth.enabled</code> is <code>false</code>: run <code>haywire auth enable</code> first. This is a
 constraint on the <em>transition</em>, not on the resulting state — a document
 that already has both off is not treated as corrupt on load, since that
@@ -6337,14 +6337,13 @@ authentication there, and forward to the studio's loopback port. Two
 arguments to <code>haywire network expose</code> matter for this shape:</p>
 <ul>
 <li><strong><code>--trusted-proxies</code></strong> — set to the proxy's own peer IP (or CIDR range)
-  so <code>IPAllowlistMiddleware</code> will honor <code>X-Forwarded-For</code> from it when
+  so the studio's allowlist honours <code>X-Forwarded-For</code> from it when
   deciding the real client IP. Leaving it unset while exposed means every
   request appears to originate from the proxy itself — <code>haywire security
   status</code> flags this as a NOTE.</li>
 <li><strong><code>--hostname</code></strong> — set to the hostname the proxy fronts, e.g.
   <code>haywire.example.com</code> or <code>haywire.example.com:443</code>. When
-  <code>restrict_to_loopback</code> is on (the default), <code>FarmhandHost.mount()</code>
-  (<code>farmhand/host.py</code>) adds this hostname to the MCP <code>allowed_hosts</code> and
+  <code>restrict_to_loopback</code> is on (the default), the studio adds this hostname to the MCP <code>allowed_hosts</code> and
   <code>allowed_origins</code> lists so the DNS-rebinding check doesn't reject
   legitimate proxied traffic. Concretely, it adds both the bare hostname and
   a <code>:port</code>-qualified form (skipping the port-qualified duplicate if you
@@ -6404,7 +6403,7 @@ precondition exists):</p>
 restricted this way, but the copy helper falls back to
 <code>document.execCommand</code>, so copy buttons still work. Camera and
 microphone are not affected at all — Haywire captures video server-side
-in Python (<code>cv2.VideoCapture</code>, <code>depthai</code>), so no browser permission is
+in Python (OpenCV, DepthAI), so no browser permission is
 involved. The rule only starts to bite if a library reaches for
 <code>navigator.mediaDevices</code>, geolocation, notifications or a service worker
 from the front end.</p>
@@ -6532,7 +6531,7 @@ http://127.0.0.1:8124/mcp --header "Authorization: Bearer $(haywire user token
 <li><strong><code>edit</code></strong> can copy and act on the selection, change the graph and its settings, use the Properties editor's writable panels, and save, the workspace layout included (one file per project). <strong><code>admin</code></strong> can also manage principals and write into a library: New Node, Clone to Library, Save new Macro…, Update Macro… and Edit Macro…; each is hidden below <code>admin</code> and refuses below it as well, whichever route raises it. Saving a macro document (<code>.hwm</code>) needs <code>admin</code> too, in the graph editor, the haystack editor and the <code>haybale-haystack_save_graph</code> tool alike.</li>
 </ul>
 <p>The <strong>lock</strong> is a per-session, per-level switch (the document, an entered Group or a macro placement), never saved. The header lock button or <code>Mod+E</code> toggles it; unlocking needs the real <code>edit</code> tier. A locked level caps the session's level mode at <code>operate</code> for that level and keeps its selection; the cap never raises a lower tier. A graph can ask for a level to start locked (<code>open_locked</code>); a level inside a macro placement always opens locked, and a placement's own level unlocks only through Edit Instance (which detaches the placement and needs <code>edit</code>); deeper levels stay refused. Revert to Macro and Forget Macro Origin also need <code>edit</code>; Update Macro…, Save new Macro… and Edit Macro… need <code>admin</code>. Save needs the principal's real <code>edit</code> tier and ignores the lock; this holds in the graph editor header and in the haystack editor's entry Save and Save-as and its header Save and Save As. Stage view adds no rule of its own: the lock and the tiers apply in both views alike. An unlocked stage view allows every edit patch view allows, at the same level mode, and a locked stage view caps the session at <code>operate</code> like a locked patch view. The view switch itself needs only <code>view</code>. Delete is not remapped: in stage view it deletes the node from the graph. See <a href="../../adr/0054-the-stage-view/">ADR 0054</a>. Agents are not subject to the lock; the <code>haybale-graph-editor_operate</code> tool writes a value to a shown widget at <code>operate</code>. See <a href="../../adr/0051-operate-tier-and-the-canvas-lock/">ADR 0051</a> and <a href="../../adr/0052-instance-edit-by-detach-with-origin/">ADR 0052</a>.</p>
-<p>Enforcement has two layers. On the server, canvas handlers declare a level mode (a refused drag or resize snaps back), context menus and the selection toolbar do not open below level mode <code>edit</code>, and every user edit takes the edit route, which refuses an edit the session's level mode does not allow (see <a href="../../adr/0055-every-user-edit-takes-the-edit-route/">ADR 0055</a>). In the browser, each canvas carries its level mode: below <code>edit</code> it starts no editing gesture and card content takes no pointer input, except the read-only affordances (diagnostics badge, comment, pin tooltips) in every mode and, from <code>operate</code> on, the operable widgets. The route is the refusal that counts; the browser gate is a second layer against accidents, and it is not access control: <code>pointer-events</code> does not stop keyboard focus. A fold opens and closes from <code>operate</code> on; an annotation's text needs <code>edit</code>, because it is declared <code>operable=False</code>.</p>
+<p>Enforcement has two layers. On the server, canvas handlers declare a level mode (a refused drag or resize snaps back), context menus and the selection toolbar do not open below level mode <code>edit</code>, and every user edit takes the edit route, which refuses an edit the session's level mode does not allow (see <a href="../../adr/0055-every-user-edit-takes-the-edit-route/">ADR 0055</a>). In the browser, each canvas carries its level mode: below <code>edit</code> it starts no editing gesture and card content takes no pointer input, except the read-only affordances (diagnostics badge, comment, pin tooltips) in every mode and, from <code>operate</code> on, the operable widgets. The route is the refusal that counts; the browser gate is a second layer against accidents, and it is not access control: <code>pointer-events</code> does not stop keyboard focus. A fold opens and closes from <code>operate</code> on; an annotation's text needs <code>edit</code>, because its port is not <a href="../../reference/api/DataPort/#operable"><code>operable</code></a>.</p>
 <p>Editors and panels need <code>edit</code> unless they declare otherwise, so a surface that forgets to declare is hidden below <code>edit</code>. In the haystack editor, every action other than selecting an entry needs <code>edit</code>, except Start and Stop, which need <code>operate</code>; a control is not drawn below its tier, and its handler refuses too.</p>
 <p>These are UI roles against accidents, not a sandbox: do not read <code>view</code> as "cannot mutate anything".</p>
 <h2 id="10-the-security-document">10. The security document<a class="headerlink" href="#10-the-security-document" title="Permanent link">&para;</a></h2>

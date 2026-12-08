@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1723,7 +1723,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1748,7 +1748,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1771,10 +1771,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#control-multi-pin-dispatch" class="md-nav__link">
+  <a href="#control-follows-control-flow" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CONTROL — multi-pin dispatch
+        CONTROL — follows control flow
       
     </span>
   </a>
@@ -1793,22 +1793,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#event-event_subscription" class="md-nav__link">
+  <a href="#event-the-entry-point-of-a-flow" class="md-nav__link">
     <span class="md-ellipsis">
       
-        EVENT — event_subscription
+        EVENT — the entry point of a flow
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="EVENT — event_subscription">
+    <nav class="md-nav" aria-label="EVENT — the entry point of a flow">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#system-event" class="md-nav__link">
+  <a href="#a-system-event" class="md-nav__link">
     <span class="md-ellipsis">
       
-        System event
+        A system event
       
     </span>
   </a>
@@ -1816,10 +1816,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#callback-event-pair-listener-emitter" class="md-nav__link">
+  <a href="#a-callback-and-its-emitter" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Callback event pair (listener + emitter)
+        A callback and its emitter
       
     </span>
   </a>
@@ -1875,7 +1875,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1910,7 +1910,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1945,7 +1945,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1980,7 +1980,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2015,7 +2015,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2305,7 +2305,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2340,7 +2340,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5584,10 +5584,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#control-multi-pin-dispatch" class="md-nav__link">
+  <a href="#control-follows-control-flow" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CONTROL — multi-pin dispatch
+        CONTROL — follows control flow
       
     </span>
   </a>
@@ -5606,22 +5606,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#event-event_subscription" class="md-nav__link">
+  <a href="#event-the-entry-point-of-a-flow" class="md-nav__link">
     <span class="md-ellipsis">
       
-        EVENT — event_subscription
+        EVENT — the entry point of a flow
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="EVENT — event_subscription">
+    <nav class="md-nav" aria-label="EVENT — the entry point of a flow">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#system-event" class="md-nav__link">
+  <a href="#a-system-event" class="md-nav__link">
     <span class="md-ellipsis">
       
-        System event
+        A system event
       
     </span>
   </a>
@@ -5629,10 +5629,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#callback-event-pair-listener-emitter" class="md-nav__link">
+  <a href="#a-callback-and-its-emitter" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Callback event pair (listener + emitter)
+        A callback and its emitter
       
     </span>
   </a>
@@ -5673,11 +5673,19 @@
 
 
 <h1 id="node-roles-worked-examples">Node roles — worked examples<a class="headerlink" href="#node-roles-worked-examples" title="Permanent link">&para;</a></h1>
-<p>The node authoring API — the <a href="../../reference/api/node/"><code>@node</code></a> decorator, lifecycle hooks, the worker contract, port access, <code>rejig()</code>, groups — is documented in <a href="../../components/nodes/node-canon/">components/nodes/node-canon</a>. This guide shows what's distinctive about each <strong>role</strong>: CONTROL, DATA, EVENT, and LOOPBACK. Each example is minimal — only the role-specific bits are explained inline; everything else is in the canon.</p>
-<h2 id="control-multi-pin-dispatch">CONTROL — multi-pin dispatch<a class="headerlink" href="#control-multi-pin-dispatch" title="Permanent link">&para;</a></h2>
-<p>A CONTROL node has at least one EXEC inlet <em>and</em> outlet. When it has <strong>multiple</strong> EXEC inlets, the worker uses <code>context.control_pin</code> to discover which one fired and dispatch accordingly.</p>
+<p>A node declares its role with <code>node_type=</code> on <a href="../../reference/api/node/"><code>@node</code></a>, and the
+role decides how the graph runs it. Each role asks for certain ports, checked when the
+graph is validated: <a href="../../reference/api/NodeType/"><code>NodeType</code></a>. The rest of authoring a
+node (lifecycle, worker, ports, reconfiguring) is in the
+<a href="../../components/nodes/node-canon/">node canon</a>; this page shows only what is distinctive
+about each role.</p>
+<h2 id="control-follows-control-flow">CONTROL — follows control flow<a class="headerlink" href="#control-follows-control-flow" title="Permanent link">&para;</a></h2>
+<p>A control node has at least one <a href="../../reference/api/types/#exec"><code>EXEC</code></a> inlet and one
+outlet. Its worker returns the id of the outlet control continues from
+(<a href="../../reference/api/BaseNode/#worker"><code>BaseNode.worker</code></a>). With several control inlets,
+<a href="../../reference/api/ExecutionContext/#control_pin"><code>ExecutionContext.control_pin</code></a> says
+which one fired (the <a href="#loopback-round-trip-with-break">loop</a> below dispatches on it).</p>
 <p>Source: <code>barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py</code></p>
-<p><code>CallbackEmitProbeNode</code> is a CONTROL node with one EXEC inlet (<code>execute</code>) and one EXEC outlet (<code>exec</code>). It also demonstrates <code>POOLED[CALLBACK]</code> as an inlet, <code>post_init()</code> for non-serializable state, and dispatching via <code>context.emit_callback</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Emit Probe&quot;</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Test version of EmitCallback — emits a callback to trigger event nodes&quot;</span><span class="p">,</span>
@@ -5755,11 +5763,13 @@
 </span><span id="__span-0-75"><a id="__codelineno-0-75" name="__codelineno-0-75" href="#__codelineno-0-75"></a>        <span class="k">return</span> <span class="s2">&quot;exec&quot;</span>
 </span></code></pre></div>
 <p>from: <code>CallbackEmitProbeNode</code> — registry_key: <code>haybale-testing:node:CallbackEmitProbeNode</code></p>
-<p><strong>Role-specific:</strong> EXEC inlet (<code>execute</code>) + EXEC outlet (<code>exec</code>) makes this CONTROL. The worker returns the outlet ID <code>"exec"</code> to continue control flow. <code>context.emit_callback(event_name=..., payload=...)</code> dispatches to listener nodes by name. <code>POOLED[CALLBACK].as_inlet(...)</code> collects all connected listener IDs into a dict.</p>
+<p>One control inlet, <code>execute</code>, and one outlet, <code>exec</code>, which the worker returns. On the way
+it emits callbacks to the listeners its pooled inlet collects
+(<a href="../ports/#a-pooled-inlet-in-the-worker">ports</a>).</p>
 <h2 id="data-pure-compute">DATA — pure compute<a class="headerlink" href="#data-pure-compute" title="Permanent link">&para;</a></h2>
-<p>A DATA node has <strong>no EXEC ports</strong>. It runs only when a downstream CONTROL node demands one of its outputs. Its worker returns <code>None</code> and writes results via <code>self.out(...)</code>.</p>
+<p>A data node has no control pins. It runs when a downstream node needs one of its outputs
+and a port of it changed; its worker writes with <code>self.out()</code> and returns <code>None</code>.</p>
 <p>Source: <code>barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py</code></p>
-<p><code>AddFloatProbeNode</code> is the minimal DATA node: two FLOAT inlets, one FLOAT outlet, worker adds them and returns <code>None</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Add Float Probe&quot;</span><span class="p">,</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Test arithmetic node — adds two float values&quot;</span><span class="p">,</span>
@@ -5780,12 +5790,12 @@
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>        <span class="k">return</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>from: <code>AddFloatProbeNode</code> — registry_key: <code>haybale-testing:node:AddFloatProbeNode</code></p>
-<p><strong>Role-specific:</strong> no EXEC ports, returns <code>None</code>, runs lazily on demand from downstream.</p>
-<h2 id="event-event_subscription">EVENT — <code>event_subscription</code><a class="headerlink" href="#event-event_subscription" title="Permanent link">&para;</a></h2>
-<p>An EVENT node has no EXEC inlet either, but unlike DATA it is an <strong>entry point</strong> of a control flow: it runs when an event source fires. The role-defining hook is <code>self.event_subscription</code>, set in <code>post_init()</code>.</p>
-<h3 id="system-event">System event<a class="headerlink" href="#system-event" title="Permanent link">&para;</a></h3>
+<h2 id="event-the-entry-point-of-a-flow">EVENT — the entry point of a flow<a class="headerlink" href="#event-the-entry-point-of-a-flow" title="Permanent link">&para;</a></h2>
+<p>An event node has no inlet with a pin. It starts a control flow when its event fires:
+the event is <a href="../../reference/api/BaseNode/#event_subscription"><code>BaseNode.event_subscription</code></a>,
+set in <a href="../../reference/api/BaseNode/#post_init"><code>BaseNode.post_init</code></a>.</p>
+<h3 id="a-system-event">A system event<a class="headerlink" href="#a-system-event" title="Permanent link">&para;</a></h3>
 <p>Source: <code>barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py</code></p>
-<p><code>BeginPlayProbeNode</code> fires once when execution starts, emitting the current timestamp:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Begin Play Probe&quot;</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Test version of BeginPlay — triggered once when execution starts&quot;</span><span class="p">,</span>
@@ -5810,11 +5820,13 @@
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>        <span class="k">return</span> <span class="s2">&quot;exec&quot;</span>
 </span></code></pre></div>
 <p>from: <code>BeginPlayProbeNode</code> — registry_key: <code>haybale-testing:node:BeginPlayProbeNode</code></p>
-<p><strong>Role-specific:</strong> <code>event_subscription = SystemEvent(SystemEventType.BEGIN_PLAY)</code> in <code>post_init()</code>. No EXEC inlet — the framework dispatches the event source instead. Worker returns the outlet ID <code>"exec"</code> to trigger control flow.</p>
-<h3 id="callback-event-pair-listener-emitter">Callback event pair (listener + emitter)<a class="headerlink" href="#callback-event-pair-listener-emitter" title="Permanent link">&para;</a></h3>
-<p><code>event_subscription</code> also accepts <a href="../../reference/api/CallbackEvent/"><code>CallbackEvent(event_name=...)</code></a>, which lets one node trigger another by name. A callback listener needs a matching emitter, so we show the pair together.</p>
-<p><strong>Listener</strong> — source: <code>barn/haybale-example/haybale_example/nodes/emits/callback_event.py</code></p>
-<p><code>CallbackEventNode</code> listens for named callbacks from other flows. It broadcasts its own ID via a <a href="../../reference/api/types/#callback"><code>CALLBACK</code></a> outlet so emitters can wire to it, and updates its <code>event_subscription</code> dynamically when the config changes:</p>
+<p>It subscribes to <a href="../../reference/api/SystemEvent/"><code>SystemEvent</code></a>
+(<a href="../../reference/api/SystemEventType/"><code>SystemEventType.BEGIN_PLAY</code></a>), so it runs once when
+execution starts, and returns <code>"exec"</code> to start its flow.</p>
+<h3 id="a-callback-and-its-emitter">A callback and its emitter<a class="headerlink" href="#a-callback-and-its-emitter" title="Permanent link">&para;</a></h3>
+<p>A <a href="../../reference/api/CallbackEvent/"><code>CallbackEvent</code></a> subscription lets one flow start
+another by name. A listener needs an emitter, so the two come as a pair.</p>
+<p><strong>Listener.</strong> Source: <code>barn/haybale-example/haybale_example/nodes/emits/callback_event.py</code></p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Event&quot;</span><span class="p">,</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Listens for custom callbacks from other flows&quot;</span><span class="p">,</span>
@@ -5908,8 +5920,9 @@
 </span><span id="__span-3-91"><a id="__codelineno-3-91" name="__codelineno-3-91" href="#__codelineno-3-91"></a>        <span class="k">return</span> <span class="s2">&quot;triggered&quot;</span>
 </span></code></pre></div>
 <p>from: <code>CallbackEventNode</code> — registry_key: <code>haybale-example:node:CallbackEventNode</code></p>
-<p><strong>Emitter</strong> — source: <code>barn/haybale-example/haybale_example/nodes/emits/callback_emit.py</code></p>
-<p><code>CallbackEmitNode</code> is the CONTROL counterpart: it has an EXEC inlet, reads connected listener IDs via <code>POOLED[CALLBACK]</code>, and emits to them via <code>context.emit_callback</code>:</p>
+<p>The example subscribes through a private method of its delivery bag, until <a href="https://github.com/going-haywire/haywire/issues/424">#424</a> is fixed;
+copy its shape, not that call.</p>
+<p><strong>Emitter.</strong> Source: <code>barn/haybale-example/haybale_example/nodes/emits/callback_emit.py</code></p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Callback Emit&quot;</span><span class="p">,</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Emits a callback to trigger event nodes in other flows&quot;</span><span class="p">,</span>
@@ -6006,20 +6019,33 @@
 </span><span id="__span-4-94"><a id="__codelineno-4-94" name="__codelineno-4-94" href="#__codelineno-4-94"></a>        <span class="k">return</span> <span class="s2">&quot;exec&quot;</span>
 </span></code></pre></div>
 <p>from: <code>CallbackEmitNode</code> — registry_key: <code>haybale-example:node:CallbackEmitNode</code></p>
-<p><strong>What the pair shows:</strong></p>
+<p>What the pair shows:</p>
 <ul>
-<li><strong>One listener, many emitters:</strong> a <a href="../../reference/api/types/#callback"><code>CALLBACK</code></a> outlet fans out by its link ceiling, so a listener needs no flag to target several emitters (port detail in <a href="../ports/">guides/ports</a>).</li>
-<li><strong><code>POOLED[CALLBACK].as_inlet(...)</code></strong> on the emitter collects all connected listener IDs into a dict (port detail in <a href="../ports/">guides/ports</a>).</li>
-<li><strong><code>context.emit_callback(event_name=..., payload=...)</code></strong> dispatches to subscribers. Passing every subscriber name in one emit lets listeners set to <em>Pooled</em> share the callback.</li>
-<li><strong><code>delivery = bag(DeliverySettings)</code></strong> on the listener gives it the <em>Delivery</em> setting (Every / Pooled), passed into <a href="../../reference/api/CallbackEvent/"><code>CallbackEvent(delivery=...)</code></a> and re-read when the setting changes. See <a href="../../architecture/execution/callbacks/callbacks-arch/#delivery-every-or-pooled">callbacks</a>.</li>
-<li><strong><code>context.trigger.payload</code></strong> delivers the emitter's payload to the listener's worker.</li>
-<li><strong><code>wrapper.request_graph_reassembly()</code></strong> is called when the subscription changes so the flow graph is rebuilt with the new wiring.</li>
+<li><strong>The wire is a callback pin.</strong> The listener offers its name on a
+  <a href="../../reference/api/types/#callback"><code>CALLBACK</code></a> outlet, which fans out, so one listener
+  serves any number of emitters; the emitter collects every listener linked to its pooled
+  inlet (<a href="../ports/">ports</a>).</li>
+<li><strong>One emit, many listeners.</strong>
+  <a href="../../reference/api/ExecutionContext/#emit_callback"><code>ExecutionContext.emit_callback</code></a>
+  takes one name or several; naming every listener in one emit lets the listeners set to
+  <em>Pooled</em> share it.</li>
+<li><strong>Delivery is a setting.</strong> The listener's <a href="../../reference/api/DeliverySettings/"><code>DeliverySettings</code></a>
+  bag (<a href="../../reference/api/bag/"><code>bag</code></a>) gives it <em>Every</em> or <em>Pooled</em>, passed into its
+  subscription and re-read when the setting changes
+  (<a href="../../architecture/execution/callbacks/callbacks-arch/#delivery-every-or-pooled">callbacks</a>).</li>
+<li><strong>The payload arrives with the trigger:</strong>
+  <a href="../../reference/api/ExecutionContext/#trigger"><code>ExecutionContext.trigger</code></a>.</li>
+<li><strong>A changed subscription rebuilds the flows.</strong> After replacing its subscription, the
+  listener calls
+  <a href="../../reference/api/NodeWrapper/#request_graph_reassembly"><code>NodeWrapper.request_graph_reassembly</code></a>.</li>
 </ul>
-<p>For the framework's dispatch model — listener registration by the Interpreter, the callback wire type, CallbackManager — see <a href="../../architecture/execution/callbacks/callbacks-arch/">architecture/execution/callbacks</a>.</p>
+<p>How callbacks are dispatched: <a href="../../architecture/execution/callbacks/callbacks-arch/">callbacks</a>.</p>
 <h2 id="loopback-round-trip-with-break">LOOPBACK — round-trip with break<a class="headerlink" href="#loopback-round-trip-with-break" title="Permanent link">&para;</a></h2>
-<p>A LOOPBACK node fires an EXEC outlet, control flows through downstream nodes, and <strong>returns to the same node</strong> to run its worker again. The role-defining marker is <code>needs_loopback=True</code> on the body outlet.</p>
+<p>A loopback node fires an outlet, control runs through the nodes downstream, and returns
+to the node, which runs its worker again. The loop body is the outlet declared with
+<code>needs_loopback=True</code> (<a href="../../reference/api/DataPort/#needs_loopback"><code>DataPort.needs_loopback</code></a>);
+another outlet is the exit.</p>
 <p>Source: <code>barn/haybale-core/haybale_core/nodes/for_loop.py</code></p>
-<p><code>ForLoopNode</code> iterates from <code>start</code> to <code>end</code> with a configurable <code>step</code>. A second EXEC inlet (<code>break_loop</code>) provides early exit:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nd">@node</span><span class="p">(</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;For Loop&quot;</span><span class="p">,</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Iterate with start, end, and step control&quot;</span><span class="p">,</span>
@@ -6158,12 +6184,12 @@
 </span><span id="__span-5-136"><a id="__codelineno-5-136" name="__codelineno-5-136" href="#__codelineno-5-136"></a>        <span class="k">return</span> <span class="s2">&quot;loop_body&quot;</span>
 </span></code></pre></div>
 <p>from: <code>ForLoopNode</code> — registry_key: <code>haybale-core:node:ForLoopNode</code></p>
-<p><strong>Role-specific:</strong></p>
-<ul>
-<li><strong><code>needs_loopback=True</code></strong> on <code>loop_body</code> declares the round-trip: the VM remembers this node and returns control to it after the body completes.</li>
-<li><strong><code>context.control_pin</code> dispatch</strong> distinguishes three cases: <code>'execute'</code> (first entry), <code>'break_loop'</code> (early exit), and anything else (re-entry from the body). This is the same <code>control_pin</code> mechanism shown in the CONTROL example, used here for iteration state.</li>
-<li><strong><code>post_init()</code></strong> initialises instance variables for loop state (index, end, step) — these survive across the multiple worker calls that make up one loop run.</li>
-</ul>
+<p>The worker tells three entries apart by
+<a href="../../reference/api/ExecutionContext/#control_pin"><code>ExecutionContext.control_pin</code></a>: <code>execute</code>
+starts the loop, <code>break_loop</code> ends it early through <code>stopped</code>, and a return from the body
+steps it, through <code>loop_body</code> again or out through <code>completed</code>. The loop's state lives on
+the node, set up in <a href="../../reference/api/BaseNode/#post_init"><code>BaseNode.post_init</code></a>, since it
+spans many worker calls.</p>
 
 
 

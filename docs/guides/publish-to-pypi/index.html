@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1714,7 +1714,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1749,7 +1749,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1784,7 +1784,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1819,7 +1819,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1854,7 +1854,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1889,7 +1889,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2349,7 +2349,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2384,7 +2384,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5762,7 +5762,7 @@
 
 <h1 id="publishing-to-pypi-author-guide">Publishing to PyPI — Author guide<a class="headerlink" href="#publishing-to-pypi-author-guide" title="Permanent link">&para;</a></h1>
 <p><a href="../sharing-libraries/">sharing-libraries</a> gets your library to consumers as a <strong>git clone</strong> — they install from a tag or a branch of your repository. This guide covers the other distribution path: publishing the library as a <strong>released package on PyPI</strong>, so consumers <code>pip install haybale-my-lib</code> instead of cloning source.</p>
-<p><strong>They are alternatives, not complements — pick one per project.</strong> A library published at one version must have exactly one install coordinate. <code>identity_matches</code> treats a PyPI row and a git row of the same name as <em>different libraries</em>, so a consumer subscribed to two feeds that disagree about yours is asked to block one of two rows describing the same release. You declare which one you publish with <code>distribute</code>, in §5.</p>
+<p><strong>They are alternatives, not complements — pick one per project.</strong> A library published at one version must have exactly one install coordinate. The marketplace treats a PyPI row and a git row of the same name as <em>different libraries</em>, since nothing proves they are one, so a consumer subscribed to two feeds that disagree about yours is asked to block one of two rows describing the same release. You declare which one you publish with <code>distribute</code>, in §5.</p>
 <h2 id="1-what-it-solves">1. What it solves<a class="headerlink" href="#1-what-it-solves" title="Permanent link">&para;</a></h2>
 <p>Installing from git works, but it makes the consumer's machine do your build. <code>uv pip install "haybale-my-lib @ git+https://..."</code> literally runs <code>git clone</code> (shallow, when the ref resolves server-side) and then builds a wheel from the checkout — even with <code>#subdirectory=</code>, which filters <em>after</em> cloning the whole repo. That means the consumer needs <code>git</code>, network access to your host, credentials if the repo is private, and a working run of your build backend. It also means anything your build touches must be committed: gitignored files are simply absent for them, and LFS assets arrive as pointer text.</p>
 <p>A PyPI release inverts all of that. The wheel is built once, by you, in CI — a fixed, self-contained artifact that resolves by version and never changes once uploaded.</p>
@@ -5849,7 +5849,7 @@
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">source</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;pypi&quot;</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">install_spec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;haybale-my-lib==0.0.2&quot;</span>
 </span></code></pre></div>
-<p>Note that <code>install_spec</code> pins the <strong>exact version the row advertises</strong>. It is not the bare distribution name: a row saying <code>version = "0.0.2"</code> that installed whatever PyPI currently served would make the Library Browser's update indicator (<code>installed &lt; row.version</code>) never settle — it would offer an update forever, and clicking it would reinstall the same thing.</p>
+<p>Note that <code>install_spec</code> pins the <strong>exact version the row advertises</strong>. It is not the bare distribution name: a row saying <code>version = "0.0.2"</code> that installed whatever PyPI currently served would make the Library Browser's update indicator (installed version lower than the row's) never settle — it would offer an update forever, and clicking it would reinstall the same thing.</p>
 <p>Your README's marker block is unchanged, and still lists two URLs:</p>
 <div class="language-markdown highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>&lt;!-- marketstall:share-url:start --&gt;
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Always the latest (tracks the current branch):

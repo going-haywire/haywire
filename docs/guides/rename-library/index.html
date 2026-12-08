@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1714,7 +1714,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1749,7 +1749,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1784,7 +1784,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1819,7 +1819,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1854,7 +1854,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1889,7 +1889,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2188,7 +2188,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2213,7 +2213,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2401,7 +2401,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5795,12 +5795,12 @@
 
 
 <h1 id="renaming-a-library-author-guide">Renaming a library — Author guide<a class="headerlink" href="#renaming-a-library-author-guide" title="Permanent link">&para;</a></h1>
-<p>Renaming a library is a step that requires carefull consideration. </p>
+<p>Renaming a library is a step that requires careful consideration.</p>
 <p>Renaming a library will break all graphs that are using the libraries components - and potentially other libraries that rely on this one, too.</p>
 <p>It is thus only recommended to be done once: when you plan to share your existing project and its local library with other people.</p>
-<p>Its is actually a required step before you can use the share wizard, because your local library is named "hay-<projectname>" but the share wizard only accepts "haybale-<name>"</p>
-<p>The rename tool does not only rename the library - it also scans the complete project for references and converts them. This includes self refereces within the library itself, but also all your graphs in your project; A library's distribution name is stamped into every component's registry key (<code>hay-your-lib:node:Resize</code>) and into every saved graph that uses it.</p>
-<p>The library rename <strong>cannot</strong> be done from within the studio. Stop the studio before you do it. The tool runs only from the command line.</p>
+<p>It is a required step before you can use the share wizard: your local library is named <code>hay-&lt;projectname&gt;</code>, and the share wizard only accepts <code>haybale-&lt;name&gt;</code>.</p>
+<p>The rename tool does not only rename the library - it also scans the complete project for references and converts them. This includes self references within the library itself, but also all your graphs in your project; A library's distribution name is stamped into every component's registry key (<code>hay-your-lib:node:Resize</code>) and into every saved graph that uses it.</p>
+<p>The library rename <strong>cannot</strong> be done from within the studio. Stop the studio before you do it. The tool runs only from the command line: <a href="../../reference/cli/rename/"><code>haywire rename</code></a>.</p>
 <h2 id="1-the-short-version">1. The short version<a class="headerlink" href="#1-the-short-version" title="Permanent link">&para;</a></h2>
 <p>If the project has no graphs yet, skip the rename: create it again with <code>haywire init &lt;name&gt; --distname haybale-&lt;name&gt;</code>, which scaffolds the final name from the start.</p>
 <p>Run first </p>

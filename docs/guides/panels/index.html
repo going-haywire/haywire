@@ -725,7 +725,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -760,7 +760,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1714,7 +1714,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1749,7 +1749,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1784,7 +1784,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1828,7 +1828,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1853,7 +1853,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2029,7 +2029,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2064,7 +2064,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2354,7 +2354,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2389,7 +2389,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -5771,9 +5771,9 @@
 
 
 <h1 id="panel-types-worked-examples">Panel types — worked examples<a class="headerlink" href="#panel-types-worked-examples" title="Permanent link">&para;</a></h1>
-<p>The panel authoring API — the <a href="../../reference/api/panel/"><code>@panel</code></a> decorator, <a href="../../reference/api/BasePanel/"><code>BasePanel</code></a>, <code>poll()</code>, <code>draw()</code>, Surfaces, <code>provides</code> — is documented in <a href="../../components/panels/panel-canon/">components/panels/panel-canon</a>. This guide shows what's distinctive about each <strong>panel type</strong>: where it lives in the folder hierarchy, what suffix it carries, and a minimal live example.</p>
+<p>The panel contract — <a href="../../reference/api/panel/"><code>@panel</code></a>, <a href="../../reference/api/BasePanel/"><code>BasePanel</code></a>, <a href="../../reference/api/Surface/"><code>Surface</code></a> — and its rules are in the <a href="../../components/panels/panel-canon/">panel canon</a>. This guide shows what's distinctive about each <strong>panel type</strong>: where it lives in the folder hierarchy, what suffix it carries, and a minimal live example.</p>
 <h2 id="folder-structure-and-naming-logic">Folder structure and naming logic<a class="headerlink" href="#folder-structure-and-naming-logic" title="Permanent link">&para;</a></h2>
-<p>Panels sit under <code>panels/</code> in each library. The folder structure is <strong>advisory only</strong> — it helps humans navigate the codebase, but does not affect where panels appear. What's load-bearing is the <a href="../../reference/api/panel/"><code>@panel</code></a> decorator's <code>surface=</code> (and <code>hosts=</code>, for a panel that nests further Surfaces of its own), plus the <code>poll()</code> method to gate visibility.</p>
+<p>Panels sit under <code>panels/</code> in each library. The folder structure is <strong>advisory only</strong> — it helps humans navigate the codebase, but does not affect where panels appear. What's load-bearing is the <a href="../../reference/api/panel/"><code>@panel</code></a> decorator's <code>surface=</code> (and <code>hosts=</code>, for a panel that nests further Surfaces of its own), plus <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a> to gate visibility.</p>
 <p>Panels follow a three-level naming convention for organization:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>panels/
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  &lt;editor&gt;/          # which editor surface (properties, graph, file_browser)
@@ -5781,7 +5781,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>      &lt;subject&gt;/     # what data it operates on
 </span></code></pre></div>
 <p>Suffix rules:
-- <code>*Panel</code> — display panel shown in the PropertiesEditor sidebar (read-only or settings).
+- <code>*Panel</code> — display panel shown in the properties editor (read-only or settings).
 - <code>*MenuPanel</code> — action panel shown in a context menu (canvas, node, edge, selection, port, file).
 - <code>*ToolbarPanel</code> — action panel shown in the floating toolbar.</p>
 <p>The suffix helps you recognize panel type at a glance, but the <strong>actual placement</strong> depends on the <code>surface=</code> you register with <a href="../../reference/api/panel/"><code>@panel</code></a>.</p>
@@ -5791,23 +5791,23 @@
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    setting/        ← organize editable settings (app, canvas, node user-settings) here
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>  graph/
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    toolbar/        ← organize floating toolbar panels (SelectionToolbar) here
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    toolbar/        ← organize the floating selection toolbar&#39;s panels here
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    menu/
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>      context/      ← organize the canvas right-click menu&#39;s panels (GraphContext and its hosted regions) here
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>      selection/    ← organize right-click node or multi-selection panels (SelectionMenu) here
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>      node/         ← reserved for future node-scoped panels; currently empty in production
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>      edge/         ← organize right-click edge panels (EdgeMenu) here
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>      port/         ← organize right-click pin panels (PinMenu) here
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>      skin/         ← organize right-click custom menu panels (a library&#39;s own Surface, reached via `data-hw-menu-surface-id`) here
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>      context/      ← organize the canvas right-click menu&#39;s panels (and its hosted regions) here
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>      selection/    ← organize right-click node or multi-selection panels here
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>      node/         ← reserved for node-scoped panels; empty today
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>      edge/         ← organize right-click edge panels here
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>      port/         ← organize right-click pin panels here
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>      skin/         ← organize a skin&#39;s own menu panels (a library&#39;s own Surface) here
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>  file_browser/
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>    menu/           ← organize file browser right-click panels (FileMenu) here
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>    menu/           ← organize file browser right-click panels here
 </span></code></pre></div>
-<p><strong>Important:</strong> The folder labels above indicate the <em>Surface</em> and <em>context</em>. The folder location itself does not determine appearance — the <a href="../../reference/api/panel/"><code>@panel</code></a> decorator's <code>surface=</code> parameter and <code>poll()</code> method are what actually wire the panel to the right place.</p>
+<p><strong>Important:</strong> The folder labels above indicate the <em>Surface</em> and <em>context</em>. The folder location itself does not determine appearance — the <a href="../../reference/api/panel/"><code>@panel</code></a> decorator's <code>surface=</code> and the panel's <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a> are what wire it to the right place.</p>
 <h2 id="properties-introspect-panel">Properties / introspect panel<a class="headerlink" href="#properties-introspect-panel" title="Permanent link">&para;</a></h2>
-<p>Introspect panels register against inspector Surfaces (e.g. <code>NodeInspector</code>, <code>EdgeInspector</code>) and render read-only identity or state information in the PropertiesEditor.</p>
+<p>Introspect panels register against an inspector Surface of the graph editor (node, edge,
+graph) and show read-only identity or state in the properties editor.</p>
 <p>Source: <code>barn/haybale-graph-editor/haybale_graph_editor/panels/properties/introspect/node.py</code></p>
-<p><code>NodeInfoPanel</code> shows the selected node's label, class name, and node ID:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">NodeInspector</span><span class="p">,</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">requires</span><span class="o">=</span><span class="n">AccessTier</span><span class="o">.</span><span class="n">VIEW</span><span class="p">,</span>
@@ -5847,11 +5847,17 @@
 </span><span id="__span-2-37"><a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a>            <span class="n">hui</span><span class="o">.</span><span class="n">info_row</span><span class="p">(</span><span class="s2">&quot;ID&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">node_id</span><span class="p">))</span>
 </span></code></pre></div>
 <p>from: <code>NodeInfoPanel</code> — registry_key: <code>haybale-graph-editor:panel:NodeInfoPanel</code></p>
-<p><strong>Type-specific:</strong> no <code>provides</code> on <code>NodeInspector</code> — introspect panels are display-only and declare no <code>actions:</code> annotation. <code>poll()</code> gates on <code>ctx.data[EditState].active_node</code>, so the panel appears only while a node is selected. <code>with layout:</code> places all rows inside the panel's container.</p>
+<p><strong>Type-specific:</strong> the node inspector provides no host, so the panel declares no
+<code>actions:</code>. Its <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a> asks whether a node is selected, so it shows only then.</p>
 <h2 id="properties-settings-panel">Properties / settings panel<a class="headerlink" href="#properties-settings-panel" title="Permanent link">&para;</a></h2>
-<p>Settings panels register against inspector Surfaces for settings scopes (<a href="../../reference/api/CanvasSettingsSurface/"><code>CanvasSettingsSurface</code></a>, <a href="../../reference/api/AppSettingsSurface/"><code>AppSettingsSurface</code></a>, <a href="../../reference/api/BarnsSurface/"><code>BarnsSurface</code></a> (library-wide settings), <a href="../../reference/api/ExecutionInspectorSurface/"><code>ExecutionInspectorSurface</code></a>, <a href="../../reference/api/DebugSurface/"><code>DebugSurface</code></a>) and render a schema using <a href="../../reference/api/render_schema/"><code>render_schema()</code></a> in the PropertiesEditor.</p>
+<p>Settings panels register against a settings Surface
+(<a href="../../reference/api/CanvasSettingsSurface/"><code>CanvasSettingsSurface</code></a>,
+<a href="../../reference/api/AppSettingsSurface/"><code>AppSettingsSurface</code></a>,
+<a href="../../reference/api/BarnsSurface/"><code>BarnsSurface</code></a> for library-wide settings,
+<a href="../../reference/api/ExecutionInspectorSurface/"><code>ExecutionInspectorSurface</code></a>,
+<a href="../../reference/api/DebugSurface/"><code>DebugSurface</code></a>) and draw a settings schema with
+<a href="../../reference/api/render_schema/"><code>render_schema()</code></a>.</p>
 <p>Source: <code>barn/haybale-studio/haybale_studio/panels/properties/setting/canvas.py</code></p>
-<p><code>CanvasSettingsPanel</code> renders the entire <code>CanvasSettings</code> schema into the panel:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">CanvasSettingsSurface</span><span class="p">,</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Grid&quot;</span><span class="p">,</span>
@@ -5872,11 +5878,14 @@
 </span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>        <span class="n">render_schema</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">CanvasSettings</span><span class="p">,</span> <span class="n">registry</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>CanvasSettingsPanel</code> — registry_key: <code>haybale-studio:panel:CanvasSettingsPanel</code></p>
-<p><strong>Type-specific:</strong> no <code>actions:</code> annotation, no <code>poll()</code> override — settings panels are always visible for their Surface. <a href="../../reference/api/render_schema/"><code>render_schema(SettingsClass, registry)</code></a> renders every field in the schema as a labelled input widget.</p>
+<p><strong>Type-specific:</strong> no <code>actions:</code> and no <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a>: a settings panel shows whenever its
+Surface does.</p>
 <h2 id="graph-menu-canvas-panel">Graph menu / canvas panel<a class="headerlink" href="#graph-menu-canvas-panel" title="Permanent link">&para;</a></h2>
-<p>The canvas right-click menu is a small tree of Surfaces, not one flat panel list — it is the primary example of a <strong>hosting panel</strong> with regions. <code>GraphContext</code> (<code>barn/haybale-graph-editor/haybale_graph_editor/surfaces/graph_context.py</code>) is the root Surface that <code>on_canvas_context</code> opens; <code>GraphContextPanel</code> is the sole panel registered on it, and it implements none of <code>GraphActions</code> itself — <code>SessionContextMenuProvider</code> does. <code>GraphContextPanel</code> <strong>pipes</strong>: it calls <code>self.render_surface(S, ctx)</code> without an <code>actions=</code> argument, so each nested Surface receives <code>self.actions</code> (the host <code>GraphContextPanel</code> itself received) rather than <code>GraphContextPanel</code>.</p>
+<p>The canvas right-click menu is a small tree of Surfaces, not one flat list: the primary
+example of a <strong>hosting panel</strong>. One panel sits on the menu's root Surface and arranges two
+hosted Surfaces in the same popup, a row of shortcut icons and the main area. It
+implements none of the menu's verbs; it passes on the host it received.</p>
 <p>Source: <code>barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/graph/context.py</code></p>
-<p><code>GraphContextPanel</code> arranges an icon-shortcut row and a prime area, each its own hosted Surface, into the <em>same</em> popup:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">GraphContext</span><span class="p">,</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">hosts</span><span class="o">=</span><span class="p">(</span><span class="n">GraphToolBar</span><span class="p">,</span> <span class="n">GraphContextBody</span><span class="p">),</span>
@@ -5898,11 +5907,15 @@
 </span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">render_surface</span><span class="p">(</span><span class="n">GraphContextBody</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>GraphContextPanel</code> — registry_key: <code>haybale-graph-editor:panel:GraphContextPanel</code></p>
-<p><strong>Type-specific:</strong> <code>hosts=(GraphToolBar, GraphContextBody)</code> declares the two Surfaces this panel may render; calling <code>self.render_surface()</code> on anything not listed there is an authoring error (see <a href="../../components/panels/panel-canon/">panel-canon §3, "Hosting a surface"</a>). <code>GraphContextPanel</code> has no <code>actions:</code> annotation of its own — it never calls a verb directly, only passes the host along. <code>CreateNodeMenuPanel</code>, registered on <code>GraphContextBody</code>, is what actually renders the node-creation menu with search; <code>PastePanel</code>, registered on <code>GraphToolBar</code>, is the paste shortcut icon. Both receive <code>GraphActions</code> — <code>SessionContextMenuProvider</code> — by the same pipe, two hops down from where it was first injected.</p>
+<p><strong>Type-specific:</strong> <code>hosts=</code> names the two Surfaces it draws, and
+<a href="../../reference/api/BasePanel/#render_surface"><code>render_surface()</code></a> without <code>actions=</code>
+pipes the host on, so the panels two levels down (the node-creation menu, the paste
+icon) call the canvas menu's verbs. A panel that only arranges never calls a verb.</p>
 <h2 id="graph-menu-selection-panel-with-its-disabled-form">Graph menu / selection panel (with its disabled form)<a class="headerlink" href="#graph-menu-selection-panel-with-its-disabled-form" title="Permanent link">&para;</a></h2>
-<p>Selection menu panels register against <code>SelectionMenu</code> and surface when one or more nodes or edges are selected. This surface is also what the floating toolbar's "⋯" hosts, so every panel here defines <code>draw_disabled()</code> too: an inapplicable command greys rather than disappearing, since this is the menu a user can right-click into with an empty selection.</p>
+<p>Selection menu panels show when one or more nodes or edges are selected. The floating
+toolbar's "⋯" opens the same Surface, and a user can right-click into it with nothing
+selected, so each panel here also draws a greyed form.</p>
 <p>Source: <code>barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/selection/selection.py</code></p>
-<p><code>DeleteSelectionMenuPanel</code> deletes every selected node and edge in one undo step, and renders its own greyed form when nothing is selected:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">SelectionMenu</span><span class="p">,</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Delete Selection&quot;</span><span class="p">,</span>
@@ -5940,11 +5953,14 @@
 </span><span id="__span-5-35"><a id="__codelineno-5-35" name="__codelineno-5-35" href="#__codelineno-5-35"></a>            <span class="n">hui</span><span class="o">.</span><span class="n">menu_row</span><span class="p">(</span><span class="s2">&quot;Delete&quot;</span><span class="p">,</span> <span class="n">icon</span><span class="o">=</span><span class="n">hui</span><span class="o">.</span><span class="n">icon</span><span class="o">.</span><span class="n">delete</span><span class="p">,</span> <span class="n">enabled</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">Delete</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>DeleteSelectionMenuPanel</code> — registry_key: <code>haybale-graph-editor:panel:DeleteSelectionMenuPanel</code></p>
-<p><strong>Type-specific:</strong> <code>poll()</code> gates on <code>edit.selected_nodes or edit.selected_edges</code> — when it is <code>False</code>, the host calls <code>draw_disabled()</code> instead of skipping the panel, so a fixed-shape command list never reflows or vanishes as the selection changes. <code>draw_disabled()</code> renders the same label, greyed and unclickable (<code>hui.menu_row(..., enabled=False)</code>) — it must not touch selection state, only render the inapplicable form. The default <code>draw_disabled()</code> (inherited, not overridden) is a no-op, so a panel that skips it keeps vanishing exactly as before; only a panel meant to appear in a fixed-shape menu like this one overrides it. <code>selection_label()</code> (a helper in the same file) generates a count-aware button label ("Delete 3 Nodes", "Delete Edge", "Delete Selection").</p>
+<p><strong>Type-specific:</strong> when <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a> is false the host calls
+<a href="../../reference/api/BasePanel/#draw_disabled"><code>draw_disabled()</code></a>, which draws the same
+row greyed and reads no selection, so the menu keeps its shape as the selection changes.
+The panel deletes every selected node and edge in one undo step, and its label counts
+them ("Delete 3 Nodes").</p>
 <h2 id="graph-toolbar-panel">Graph toolbar panel<a class="headerlink" href="#graph-toolbar-panel" title="Permanent link">&para;</a></h2>
-<p>Toolbar panels register against <code>SelectionToolbar</code> and contribute a single icon button to the floating toolbar that appears over a canvas selection.</p>
+<p>Toolbar panels add one icon button to the floating toolbar over a canvas selection.</p>
 <p>Source: <code>barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/selection.py</code></p>
-<p><code>LockToolbarPanel</code> renders a single lock/unlock icon:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">SelectionToolbar</span><span class="p">,</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Lock&quot;</span><span class="p">,</span>
@@ -6001,9 +6017,14 @@
 </span><span id="__span-6-54"><a id="__codelineno-6-54" name="__codelineno-6-54" href="#__codelineno-6-54"></a>        <span class="n">btn</span><span class="o">.</span><span class="n">on</span><span class="p">(</span><span class="s2">&quot;click&quot;</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_e</span><span class="o">=</span><span class="kc">None</span><span class="p">:</span> <span class="n">_toggle</span><span class="p">())</span>
 </span></code></pre></div>
 <p>from: <code>LockToolbarPanel</code> — registry_key: <code>haybale-graph-editor:panel:LockToolbarPanel</code></p>
-<p><strong>Type-specific:</strong> <code>draw()</code> renders exactly one <code>hui.icon_action(...)</code>. The toolbar host owns the <code>ui.row</code> container; each panel just drops a single icon button into it. The panel has no label — only the icon and a tooltip, built by hand (rather than <code>icon_action</code>'s <code>tooltip=</code>) so the click handler has a handle to retext it — <code>.tooltip()</code> stacks a second one rather than replacing the first. The handler re-reads state on every click rather than closing over the draw-time value, since the toolbar does not necessarily re-render between clicks.</p>
+<p><strong>Type-specific:</strong> <a href="../../reference/api/BasePanel/#draw"><code>draw()</code></a> draws exactly one icon; the toolbar owns the row. The click
+handler reads the state again on every click, since the toolbar is not redrawn between
+clicks, and the comments in the example say why its tooltip is built by hand.</p>
 <h2 id="graph-toolbar-dropdown-panel-content-in-a-dropdown">Graph toolbar / dropdown panel (content in a dropdown)<a class="headerlink" href="#graph-toolbar-dropdown-panel-content-in-a-dropdown" title="Permanent link">&para;</a></h2>
-<p>The other thing a toolbar icon can host: a <em>panel</em>, not a menu. <code>AppearanceToolbarPanel</code> hosts <code>NodeAppearance</code> in a <code>hui.dropdown</code>, which here opens <strong>above</strong> the toolbar, centred on its icon, rather than beside it (<code>align=</code> and <code>direction=</code> place it — the same panel can hang below, stand above, or centre on its icon), on click rather than hover, and without <code>auto-close</code> — a menu's auto-close dismisses on any click inside, so the first click into a field would shut the panel. The rule of thumb is in <a href="../../reference/design-guide/">design-guide §8.8c</a>: commands go in a <code>hui.flyout</code>, content goes in a <code>hui.dropdown</code>.</p>
+<p>A toolbar icon can also open a <em>panel</em> of fields rather than a menu: a
+<a href="../../reference/api/hui/"><code>hui.dropdown</code></a> that opens on click, above or below its icon,
+and does not close on a click inside. Commands go in a <a href="../../reference/api/hui/"><code>hui.flyout</code></a>, content in a
+<a href="../../reference/api/hui/"><code>hui.dropdown</code></a> (<a href="../../reference/design-guide/">design guide §8.8c</a>).</p>
 <p>Source: <code>barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/appearance.py</code></p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">SelectionToolbar</span><span class="p">,</span>
@@ -6038,9 +6059,18 @@
 </span><span id="__span-7-31"><a id="__codelineno-7-31" name="__codelineno-7-31" href="#__codelineno-7-31"></a>                <span class="n">disabled_icon</span><span class="p">(</span><span class="n">hui</span><span class="o">.</span><span class="n">icon</span><span class="o">.</span><span class="n">theme</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Appearance — </span><span class="si">{</span><span class="n">subject</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>AppearanceToolbarPanel</code> — registry_key: <code>haybale-graph-editor:panel:AppearanceToolbarPanel</code></p>
-<p><strong>Type-specific:</strong> it declares a <code>poll()</code> and a <code>draw_disabled()</code> where its toolbar neighbours do not — <code>SelectionToolbar.poll</code> is "something is selected", and a form follows the selection rule of ADR 0049: hidden when nodes and edges are selected together, greyed with the reason when the selected nodes cannot be styled together. What lands inside is <code>NodeAppearancePanel</code>, which calls <code>render_form(...)</code>: for one node, the live <code>appearance</code> slice of its own props bag, with the same rows, reset chrome and subscriptions the properties editor renders, sliced rather than copied; for several, a neutral form whose changes go to every selected node. <code>EdgeStyleToolbarPanel</code> is the edge counterpart, hosting <code>EdgeStyle</code>. Two things a dropdown body must respect: wrap content in <code>hw-panel</code> (the <code>QMenu</code> portals to <code>&lt;body&gt;</code>, outside the toolbar popup, so <code>.hw-panel</code>-scoped CSS otherwise misses it), and put the fields in a <em>panel</em> on a hosted surface — the emptiness rule counts what <code>render_panel</code> drew, so fields rendered straight into the body would grey the icon.</p>
+<p><strong>Type-specific:</strong> unlike its toolbar neighbours it declares <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a> and
+<a href="../../reference/api/BasePanel/#draw_disabled"><code>draw_disabled()</code></a>: a form follows the selection rule of
+<a href="../../adr/0049-selection-forms-and-verbs/">ADR 0049</a>, hidden when nodes and
+edges are selected together and greyed with the reason when the nodes cannot be styled
+together. The fields are a panel on a hosted Surface, not drawn into the dropdown
+directly: only panels count as a dropdown's content, and a dropdown with none greys its
+icon. The dropdown's contract, including the class its body needs, is the docstring of
+<a href="../../reference/api/hui/"><code>hui.dropdown</code></a>.</p>
 <h2 id="graph-menu-overflow-panel-a-hosting-panel-that-is-itself-nested">Graph menu / overflow panel (a hosting panel that is itself nested)<a class="headerlink" href="#graph-menu-overflow-panel-a-hosting-panel-that-is-itself-nested" title="Permanent link">&para;</a></h2>
-<p><code>GraphMorePanel</code> (also in <code>panels/graph/menu/graph/context.py</code>) is the canvas menu's "…" — a panel that both is a leaf on one Surface (<code>GraphToolBar</code>) and hosts another (<code>GraphMoreActions</code>) itself. It shows the general shape any extension-point overflow takes: a library that wants to add a canvas-menu command with no obvious home renders into <code>GraphMoreActions</code> instead of asking the framework to add a new built-in Surface.</p>
+<p>The canvas menu's "…" is a panel that is a row on one hosted Surface and hosts another
+itself. A library that wants a canvas-menu command with no obvious home adds a panel to
+that overflow Surface rather than a new built-in one.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">GraphToolBar</span><span class="p">,</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="n">hosts</span><span class="o">=</span><span class="p">(</span><span class="n">GraphMoreActions</span><span class="p">,),</span>
@@ -6068,11 +6098,16 @@
 </span><span id="__span-8-25"><a id="__codelineno-8-25" name="__codelineno-8-25" href="#__codelineno-8-25"></a>                <span class="bp">self</span><span class="o">.</span><span class="n">render_surface</span><span class="p">(</span><span class="n">GraphMoreActions</span><span class="p">,</span> <span class="n">ctx</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>GraphMorePanel</code> — registry_key: <code>haybale-graph-editor:panel:GraphMorePanel</code></p>
-<p><strong>Type-specific:</strong> <code>hui.dropdown("more_horiz", tooltip="More actions", closes=True)</code> opens the body on click, and its commands close it (<code>closes=True</code>, design-guide §8.8c); <code>self.render_surface(GraphMoreActions, ctx)</code> renders whatever is registered there inside it, still piping <code>self.actions</code> two hops down from the original host. An empty <code>GraphMoreActions</code> — no library has extended it yet — greys the "…" icon retroactively rather than opening an empty dropdown; see <a href="../../components/panels/panel-canon/">panel-canon §3, "What a nested panel may not assume"</a> and <code>.insights/feedback_nicegui_nested_menu_flyouts.md</code>.</p>
+<p><strong>Type-specific:</strong> <code>closes=True</code> makes the dropdown a menu of commands, each closing it.
+The host is piped one level further. While no library adds to the overflow Surface, the
+"…" greys instead of opening an empty dropdown
+(<code>.insights/feedback_nicegui_nested_menu_flyouts.md</code>).</p>
 <h2 id="graph-menu-pin-panel">Graph menu / pin panel<a class="headerlink" href="#graph-menu-pin-panel" title="Permanent link">&para;</a></h2>
-<p>Pin (port) context-menu panels register against <code>PinMenu</code> and surface when the user right-clicks a pin. Reached structurally, not declaratively: the canvas detects a pin from <code>data-pin-id</code> (emitted by every skin's rendered pins), so every skin gets this menu and none can suppress it.</p>
+<p>Pin context-menu panels show when the user right-clicks a pin. The canvas finds the pin
+from an attribute every skin's rendered pins carry, so every skin gets this menu and none
+can suppress it.</p>
 <p>Source: <code>barn/haybale-graph-editor/haybale_graph_editor/panels/graph/menu/port/port.py</code></p>
-<p><code>PortTypeMenuPanel</code>, a row of the pin menu's "Edit" submenu (<code>PinEditMenu</code>), names the pin's data type and opens its source when clicked:</p>
+<p>A row of the pin menu's "Edit" submenu names the pin's data type and opens its source:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">PinEditMenu</span><span class="p">,</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Type&quot;</span><span class="p">,</span>
@@ -6097,18 +6132,36 @@
 </span><span id="__span-9-22"><a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a>            <span class="n">component_row</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">hui</span><span class="o">.</span><span class="n">icon</span><span class="o">.</span><span class="n">type</span><span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>PortTypeMenuPanel</code> — registry_key: <code>haybale-graph-editor:panel:PortTypeMenuPanel</code></p>
-<p><strong>Type-specific:</strong> <code>provides = PortActions</code> on <code>PinMenu</code> is a small Protocol (one verb: <a href="../../reference/api/demote_setting/"><code>demote_setting</code></a>) — the sibling panel <code>DetachSettingMenuPanel</code> is the only one that calls it, enabled only on a promoted inlet. It sits behind an "Edit" submenu row (<code>PinEditMenuPanel</code>, hosting <code>PinEditMenu</code>) alongside <code>PortWidgetMenuPanel</code>, mirroring the "Edit" row the selection menu carries over its own subjects (node, skin, theme). These identity panels call no action: they resolve a registry key and publish <a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, the same ungated navigation the create-node menu performs on right-click. They are deliberately <strong>not</strong> gated on <code>ctx.developer_mode</code> — that gate covers the studio's own internals (which panel class drew a row), whereas a pin's type and widget are the user's own graph vocabulary. Each polls false when its key does not resolve, so a row is never dead: a port with no widget, or a dynamically generated type carrying no <code>class_identity</code>, simply draws nothing.</p>
-<p><strong>Two traps this menu had to solve</strong>, both silent, both worth knowing before adding a submenu anywhere (see the emptiness contract, <code>.insights/project_surface_popup_emptiness_contract.md</code>):</p>
+<p><strong>Type-specific:</strong> the pin menu's host provides one verb,
+<a href="../../reference/api/demote_setting/"><code>demote_setting</code></a>, which only the detach row
+calls, enabled on a promoted inlet. The identity rows (type, widget) call no verb: they
+publish <a href="../../reference/api/RevealComponentSource/"><code>RevealComponentSource</code></a>, as the
+create-node menu does, and are not limited to developer mode, since a pin's type and
+widget are the user's own graph vocabulary. Each polls false when its component cannot
+be found, so no row is dead.</p>
+<p><strong>Two traps this menu had to solve</strong>, both silent, both worth knowing before you add a
+submenu anywhere (the contract: <a href="../../reference/api/BasePanel/#render_surface"><code>BasePanel.render_surface</code></a>;
+the history: <code>.insights/project_surface_popup_emptiness_contract.md</code>):</p>
 <ul>
-<li><strong>The rows inside a submenu must be their own panels.</strong> The leaf counter that decides whether a <code>hui.submenu_row</code> greys itself is bumped by <code>render_panel</code>, once per panel, and by nothing else — <code>hui.menu_row</code> never touches it. Drawing the rows inline leaves the body's count at 0 and <code>SubmenuRow.__exit__</code> greys the anchor after the fact: a fully populated flyout that cannot be opened, with nothing in the DOM to explain why.</li>
-<li><strong>A menu needs at least one leaf, and a submenu host is not one.</strong> A hosting panel is excluded from the popup's leaf count on purpose, and the counter is reset per flyout level, so what a submenu body draws never reaches the popup's own count. <code>DetachSettingMenuPanel</code> therefore overrides <code>draw_disabled</code> — without that greyed row, an unpromoted pin's menu would count zero leaves, the popup would be deleted, and <strong>no pin menu would open at all</strong>, taking the edge-drag resume with it.</li>
+<li><strong>The rows inside a submenu are panels of their own.</strong> Only a panel counts as a
+  submenu's content; a <a href="../../reference/api/hui/"><code>hui.menu_row</code></a> drawn inline does not, and the submenu row greys
+  itself after the fact: a full flyout that cannot be opened, with nothing in the page to
+  say why.</li>
+<li><strong>A menu needs at least one row that is not a submenu host.</strong> A hosting panel does not
+  count, and what a submenu draws does not count for the menu around it. The detach row
+  therefore draws a greyed form: without it an unpromoted pin's menu would hold no
+  content, would not open at all, and the edge drag it interrupted would not resume.</li>
 </ul>
 <h2 id="skin-menu-panel-a-librarys-own-surface">Skin menu panel (a library's own Surface)<a class="headerlink" href="#skin-menu-panel-a-librarys-own-surface" title="Permanent link">&para;</a></h2>
-<p>A skin can add its own context menu on any element it renders, by writing <code>data-hw-menu-surface-id="&lt;your-surface-id&gt;"</code> on that element and registering a <a href="../../reference/api/Surface/"><code>Surface</code></a> — with panels against it — under that id. This is <strong>not</strong> how the pin, node, edge, or canvas menus work; those are structural or framework-declared and cannot be redirected this way. See <a href="../../components/skins/skin-canon/">skin-canon's context-menu section</a> for the attribute contract.</p>
+<p>A skin can add its own context menu on any element it renders: it marks the element with
+the id of a <a href="../../reference/api/Surface/"><code>Surface</code></a> it registers, with panels on that
+Surface. The pin, node, edge and canvas menus are fixed and cannot be redirected this way.
+The attribute: <a href="../../components/skins/skin-canon/#rules">skin canon, <em>Rules</em></a>.</p>
 <h2 id="file-browser-menu-panel">File browser menu panel<a class="headerlink" href="#file-browser-menu-panel" title="Permanent link">&para;</a></h2>
-<p>File browser menu panels register against <code>FileMenu</code> (from haybale-studio) and surface in the FileBrowser's right-click menu.</p>
+<p>File browser menu panels register against haybale-studio's file menu Surface and show in
+the file browser's right-click menu.</p>
 <p>Source: <code>barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py</code></p>
-<p><code>OpenInHaystackMenuPanel</code> loads a <code>.haywire</code> graph file into the Haystack, without opening an editor tab:</p>
+<p>A row that loads a <code>.haywire</code> graph file into the Haystack, without opening an editor tab:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nd">@panel</span><span class="p">(</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>    <span class="n">surface</span><span class="o">=</span><span class="n">FileMenu</span><span class="p">,</span>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Load into Haystack&quot;</span><span class="p">,</span>
@@ -6149,7 +6202,9 @@
 </span><span id="__span-10-38"><a id="__codelineno-10-38" name="__codelineno-10-38" href="#__codelineno-10-38"></a>            <span class="p">)</span>
 </span></code></pre></div>
 <p>from: <code>OpenInHaystackMenuPanel</code> — registry_key: <code>haybale-haystack:panel:OpenInHaystackMenuPanel</code></p>
-<p><strong>Type-specific:</strong> <code>poll()</code> checks the file extension via <code>ctx.data[FileBrowserState].right_clicked_file</code>. The row's handler loads the file through <code>HaystackState</code>, read from <code>ctx.app_data</code>; it opens no editor. The panel lives in haybale-haystack (not haybale-studio) because it depends on <code>HaystackState</code>, which is owned by that library.</p>
+<p><strong>Type-specific:</strong> <a href="../../reference/api/BasePanel/#poll"><code>poll()</code></a> checks the right-clicked file's extension, and the row loads
+it through the Haystack's app-wide state. The panel lives in haybale-haystack, not
+haybale-studio, because that state is haybale-haystack's.</p>
 
 
 

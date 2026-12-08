@@ -723,7 +723,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -758,7 +758,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1706,7 +1706,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1741,7 +1741,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1776,7 +1776,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1811,7 +1811,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1846,7 +1846,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -1881,7 +1881,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2171,7 +2171,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -2206,7 +2206,7 @@
     
   
   
-    <span class="md-status md-status--draft"></span>
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6413,7 +6413,9 @@ other PR that changes a package version.</p>
 <code>docs/</code> is unservable — <code>--8&lt;--</code> snippet directives, relative cross-links, and
 source-file links that don't resolve over MCP — so <code>scripts/bake_docs.py</code> bakes
 every <code>docs/*.md</code> to pure markdown (snippets expanded; <code>.md</code> links →
-<code>farmhand://docs/...</code>; source links → versioned GitHub <code>blob</code>/<code>tree</code> URLs) into a
+<code>farmhand://docs/...</code>; source links → versioned GitHub <code>blob</code>/<code>tree</code> URLs; pictures
+under <code>docs/</code> → their URL on the published site, alt text kept, since the wheel ships no
+images and the studio's pictures are generated, so the bake needs no picture file) into a
 gitignored <code>packages/haywire-core/src/haywire/_baked_docs/</code> mirror. The
 haywire-core wheel force-includes that mirror as <code>haywire/docs/</code>; the sdist
 includes it too, so the from-sdist wheel build finds it.</p>
