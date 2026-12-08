@@ -1,0 +1,8 @@
+site_name: Test
+site_url: https://example.github.io/haywire/docs/
+theme:
+  name: material
+extra:
+  version:
+    provider: mike
+    default: latest
