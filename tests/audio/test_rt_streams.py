@@ -169,7 +169,7 @@ def test_the_backend_opens_the_c_callbacks_where_the_library_loads(rt, monkeypat
     assert sd.opened[0].closed
     output = PortAudioOutputBackend().open(None, RATE, 2)
     assert isinstance(output, RtOutput)
-    assert sd.opened[1].kwargs["latency"] == "low", "the rings hold the Device Buffer"
+    assert sd.opened[1].kwargs["latency"] == "low", "the rings hold the Minimum latency"
     output.close()
 
     monkeypatch.setattr(portaudio_system, "rt_library", lambda: None)

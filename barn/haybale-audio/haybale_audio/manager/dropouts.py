@@ -48,7 +48,9 @@ GRAPH_BEHIND = Dropout(0, "lost", "Input dropouts: the graph can't keep up. Make
 #: Device Out's ring stalled: the flow stopped delivering.
 GRAPH_LATE = Dropout(1, "stalls", "Dropouts: the graph stops delivering audio.")
 #: Device Out's ring ran dry while it played: the device played silence.
-DEVICE_DRY = Dropout(2, "late", "Dropouts: the device ran dry, longer than the latency held.")
+DEVICE_DRY = Dropout(
+    2, "late", "Dropouts: the device ran dry. Raise its Minimum latency in Audio devices to start higher."
+)
 #: The device lost or skipped input while the program was busy.
 BUSY = Dropout(3, "busy", "Input dropouts: Haywire was busy.")
 

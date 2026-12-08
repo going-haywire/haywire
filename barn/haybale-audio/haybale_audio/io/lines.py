@@ -328,7 +328,7 @@ class OutputLine(Line):
         super().__init__(key, grace_s)
         self._backend = backend
         self.latency = latency
-        """The Device Buffer asked for, in seconds; ``None`` for the device's default."""
+        """The Minimum latency asked for, in seconds; ``None`` for as little as the device allows."""
         self._stream: OutputStream | None = None
         self.dropouts = 0
         """Times a user's ring ran dry while it played, since the Line opened."""
@@ -350,7 +350,7 @@ class OutputLine(Line):
 
     @property
     def holds_buffer(self) -> bool:
-        """Whether the stream holds the Device Buffer beyond the rings (``OutputStream.holds_buffer``)."""
+        """Whether the stream holds the Minimum latency beyond the rings (``OutputStream.holds_buffer``)."""
         stream = self._stream
         return stream is not None and stream.holds_buffer
 

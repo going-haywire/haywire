@@ -264,7 +264,7 @@ def test_status_says_when_and_why_the_latency_rose(no_watch):
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
     _raised(out, LatencyRise(at, gap=0.082, held=0.080))
     assert mod.latency_text(out) == (
-        "latency 140 ms (least 40): raised at 12:03:10 after the program was busy for 80 ms; "
+        "latency 140 ms (minimum 40): raised at 12:03:10 after the program was busy for 80 ms; "
         "back to 40 ms within 2 minutes if it doesn't happen again"
     )
     _raised(out, LatencyRise(at, gap=0.082))
@@ -279,7 +279,7 @@ def test_status_names_the_ceiling_when_a_hold_was_longer(no_watch):
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
     _raised(out, LatencyRise(at, gap=0.8, held=0.8, over_ceiling=True))
     assert mod.latency_text(out).startswith(
-        "latency 140 ms (least 40, at most 505): at 12:03:10 the program was busy for 800 ms, "
+        "latency 140 ms (minimum 40, at most 505): at 12:03:10 the program was busy for 800 ms, "
         "longer than the ring holds; back to 40 ms"
     )
     out.close()

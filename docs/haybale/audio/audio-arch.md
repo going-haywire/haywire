@@ -46,7 +46,7 @@ sequenceDiagram
     InL->>DIn: user queue (2 s, the C callback's ring)
     DIn->>G: channels, rate, reblock; deliver
     G->>DOut: blocks
-    DOut->>OutL: its own ring (drift, prefill, Device Buffer)
+    DOut->>OutL: its own ring (least latency, raised by holds)
     OutL->>Dev2: callback: the sum of every user's ring
 ```
 
@@ -62,16 +62,38 @@ C's, and no Python runs on the device's thread (`haybale_audio/io/rt_streams.py`
   holds plays on. A ring that runs dry plays silence while the others play on, and counts it.
 
 Where the library does not load, PortAudio's blocking streams run instead, each with a thread of
-its own (`haybale_audio/io/portaudio_system.py`): PortAudio's ring holds the Device Buffer, and
+its own (`haybale_audio/io/portaudio_system.py`): PortAudio's ring holds the Minimum latency, and
 the thread writes the sum of the users' rings into it. JACK's process callback is still Python's
 and sums the same rings (`haybale_audio/io/rings.py`). The Line's side is the same on every path.
 
-Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
-device plays at its own. Device Out resamples by a few hundred parts per million to hold its ring
-at its target, the Prefill plus the Device Buffer; nothing else corrects drift. The ring has room
-for a burst besides (four blocks): after a hold, the flow writes what it owes at once and the ring
-keeps it, so playback runs that much later until the drift controller takes it back. A burst
-beyond that room is refused and counted in `dropped_frames`; Device In keeps every frame.
+## Latency that follows the load
+
+Whatever holds the interpreter (UI work, a collection, an import, a slow node) delays the flow,
+and the device then plays only what its ring holds. No ring plays clean with less than the
+longest hold, so Device Out does not guess it: its latency setting is the *least* latency, and
+the load raises it (`haybale_audio/io/device.py`, `DeviceOutput`; the design:
+`workbench/plans/2026-12-07-audio-one-buffer-design.md`).
+
+- **The least latency.** Playback starts once the ring holds the setting, and at least a block or
+  a device period and 20 ms of the flow's jitter (the floor). Within its first second, the flow's
+  catch-up of its own start (the device took long to open) is skipped, not kept as latency.
+- **Rising.** The ring holds up to 500 ms (the ceiling). After a hold longer than its fill, the
+  ring runs dry: one dropout. The flow then writes what it owes at once, the writer puts the
+  floor's silence in front of it (joining the dropout's own), and the ring keeps both: the
+  latency has risen to the hold and the floor, and holds as long play clean. A catch-up beyond
+  the ceiling is refused and counted in `dropped_frames`; Device In keeps every frame.
+- **Falling.** A rate controller (`LatencyController`) holds the ring's fill at the producer's
+  longest delay of the last 30 s and the floor, or at the least latency once no such delay came.
+  It resamples by at most 0.1 % (1 ms a second, which nobody hears), so a raised latency glides
+  back, and it lands without undershooting.
+- **Clock drift.** Two clocks meet at Device Out: the graph delivers at the input device's clock,
+  and the output device plays at its own. The same controller absorbs their difference; nothing
+  else corrects drift.
+- **The cause.** Device Out notes the producer's delays (the time between two writes) and asks a
+  1 ms ticker thread whether the interpreter was held meanwhile (`haybale_audio/io/hold_watch.py`):
+  its status then tells a busy program from a slow graph, with the time and the numbers.
+- **Changing the latency** while it plays applies at once: the ring starts again from empty and
+  plays once it holds the new least latency, one dropout.
 
 ## Invariants
 
@@ -82,9 +104,11 @@ beyond that room is refused and counted in `dropped_frames`; Device In keeps eve
   PortAudio's blocking streams everywhere else; Device In's Counters name the path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter on the node's status:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
-- **Live output has one buffer**: Device Out's ring, sized to its target and a burst. A burst
-  beyond it is refused and counted, never queued in front of the ring; a recording keeps it, only
-  the playback skips.
+- **Live output has one buffer**: Device Out's ring, up to the ceiling. A catch-up beyond it is
+  refused and counted, never queued in front of the ring; a recording keeps it, only the playback
+  skips.
+- **The latency only rises after a dropout, and only falls by the rate controller**, at most 0.1 %:
+  a raised latency is never trimmed, which made every following hold drop out (#375).
 - **One Line per device and direction**, opened on the whole device at its own rate; each user
   converts for itself, on its own thread.
 - **The grace period pauses, never closes**: a paused Line runs no callback, so no stream needs
@@ -108,7 +132,7 @@ beyond that room is refused and counted in `dropped_frames`; Device In keeps eve
 | Devices coming and going | reported by JACK | refresh only (restarting PortAudio can abort the process) | read again each *Device watch* while no Line is open | as macOS |
 | Revive | suspend and resume in place (PipeWire's Pulse layer) | Line closed, users reopen | Line closed, devices read again if no other Line is open, users reopen | as macOS |
 | Rate | the server's; Device In converts | the device's | the device's | the device's; WASAPI converts |
-| Device Buffer | held by Device Out's ring, on top of JACK's period | held by the ring (PortAudio's own ring without the C library) | as Linux without JACK | as Linux without JACK |
+| Minimum latency | held by Device Out's ring, on top of JACK's period | held by the ring (PortAudio's own ring without the C library) | as Linux without JACK | as Linux without JACK |
 
 On macOS an output opening on the device an input uses can stop the input; the input Line opens
 its stream again in place (#343). The Windows filter is built but not yet checked on a Windows
@@ -118,8 +142,9 @@ machine.
 
 - Health states as the user meets them: #349.
 - Callbacks in C, so a held GIL loses no audio: #323. PortAudio input (slice 2) and output (one
-  buffer, step 2 of `workbench/plans/2026-12-07-audio-one-buffer-design.md`) are in C; latency
-  that follows the load, JACK and the PipeWire configuration follow.
+  buffer and latency that follows the load, steps 2 and 3 of
+  `workbench/plans/2026-12-07-audio-one-buffer-design.md`) are in C; JACK's output callback (#434)
+  and the PipeWire configuration follow.
 
 ## History
 

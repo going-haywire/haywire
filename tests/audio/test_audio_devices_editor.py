@@ -177,13 +177,13 @@ async def test_an_admin_adds_a_device_from_what_the_sound_system_lists(user: Use
 
 
 @pytest.mark.anyio
-async def test_an_admin_sets_the_device_buffer_of_a_device(user: User, env: Any) -> None:
+async def test_an_admin_sets_the_minimum_latency_of_a_device(user: User, env: Any) -> None:
     h = env()
     h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
     await _open(user, h)
     user.find(marker="audio-device-edit-Speakers").click()
     field = _one(user, "audio-device-form-buffer", ui.number)
-    assert field.value == 300, "a device that names none: the default"
+    assert field.value == 50, "a device that names none: the default"
     user.find(marker="audio-device-dialog-save").click()
     assert h.state.devices()["Speakers"].buffer_ms is None, "left at the default: nothing saved"
     user.find(marker="audio-device-edit-Speakers").click()
@@ -193,7 +193,7 @@ async def test_an_admin_sets_the_device_buffer_of_a_device(user: User, env: Any)
 
 
 @pytest.mark.anyio
-async def test_system_default_can_be_edited_for_its_device_buffer_but_not_removed(
+async def test_system_default_can_be_edited_for_its_minimum_latency_but_not_removed(
     user: User, env: Any
 ) -> None:
     h = env()
@@ -209,7 +209,7 @@ async def test_system_default_can_be_edited_for_its_device_buffer_but_not_remove
 
 
 @pytest.mark.anyio
-async def test_the_device_buffer_shows_only_with_an_output(user: User, env: Any) -> None:
+async def test_the_minimum_latency_shows_only_with_an_output(user: User, env: Any) -> None:
     h = env()
     h.state.save_device(AudioDevice("Mic", input=HEADSET))
     await _open(user, h)
@@ -217,7 +217,7 @@ async def test_the_device_buffer_shows_only_with_an_output(user: User, env: Any)
     dialog = h.editor._dialog
     assert dialog is not None
     (field,) = [el for el in dialog.descendants() if "audio-device-form-buffer" in el._markers]
-    assert not field.visible, "an input has no Device Buffer"
+    assert not field.visible, "an input has no Minimum latency"
     _one(user, "audio-device-form-output", ui.select).set_value(BUILT_IN)
     assert field.visible
     user.find(marker="audio-device-dialog-save").click()

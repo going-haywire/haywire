@@ -391,7 +391,7 @@ def test_device_out_plays_on_the_device_added_under_its_name(
     node.output.device = "Speakers"
     assert node.worker(_context("write"), audio=AudioBlock.silence(2, 256, 48000)) == "next"
     assert system.output.opened == (BUILT_IN, 48000, 2)
-    assert system.output.latency == pytest.approx(0.12), "the device's Device Buffer"
+    assert system.output.latency == pytest.approx(0.12), "the device's Minimum latency"
     node.worker(_context("stop"))
     app_state.delete_device("Speakers")
     assert [w.message for w in node.wrapper.state.warnings] == ["'Speakers' is not added on this machine"]

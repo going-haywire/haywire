@@ -196,7 +196,7 @@ class DeviceOutput:
     between the producer's clock and the device's; a look that came late, after a hold, does not
     steer it (``LATE_LOOK_SECONDS``). A catch-up beyond the ceiling is not queued, and counted in
     ``dropped_frames``. ``set_latency`` changes the least latency while it plays, at once, with one
-    dropout. Where the stream holds the Device Buffer itself (``OutputLine.holds_buffer``,
+    dropout. Where the stream holds the Minimum latency itself (``OutputLine.holds_buffer``,
     PortAudio's blocking fallback), ``latency`` is the stream's, and the ring holds only the floor.
 
     The Line's watch reads the ring's counts (``look``): ``late`` counts the looks that found it

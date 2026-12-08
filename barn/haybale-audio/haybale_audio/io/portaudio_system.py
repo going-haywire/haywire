@@ -250,14 +250,14 @@ class BlockingOutput:
     """PortAudio's blocking output stream, fed with the sum of the rings by a thread of its own.
 
     Implements ``OutputStream``: the fallback where haywire-audiocore's library does not load.
-    PortAudio's own ring holds the Device Buffer (``holds_buffer``) and its callback plays it
+    PortAudio's own ring holds the Minimum latency (``holds_buffer``) and its callback plays it
     without the interpreter; the thread moves ``FALLBACK_CHUNK`` frames whenever it has room. Its
     size follows PortAudio's rules for each host API, in coarse steps.
     """
 
     #: PortAudio reports a device that stops by its error on the next write instead.
     failure: str | None = None
-    #: PortAudio's ring holds the Device Buffer.
+    #: PortAudio's ring holds the Minimum latency.
     holds_buffer = True
 
     def __init__(self, stream: Any, channels: int) -> None:

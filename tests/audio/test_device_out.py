@@ -221,7 +221,7 @@ def test_a_latency_above_the_ceiling_gets_a_ring_that_holds_it_and_a_catch_up(no
     out.close()
 
 
-def test_a_stream_that_holds_the_device_buffer_leaves_the_ring_the_floor(no_watch):
+def test_a_stream_that_holds_the_minimum_latency_leaves_the_ring_the_floor(no_watch):
     """PortAudio's blocking fallback holds the latency in its own ring."""
     out = _output(FakeBackend(holds_buffer=True), latency=0.1)
     out.write(_block(0.5))
@@ -588,8 +588,8 @@ def test_status_shows_what_plays_and_its_latency(no_watch):
     out = _output(backend, latency=0.035)
     out.write(_block(0.1, frames=512))
     assert out.depth == 492, "the converter's first block is short"
-    assert status_text(out) == "Playing · 2 ch · 48 kHz · latency 15 ms (least 40)"
-    assert status_text(out, DEVICE_DRY) == "Dropouts · 2 ch · 48 kHz · latency 15 ms (least 40)"
+    assert status_text(out) == "Playing · 2 ch · 48 kHz · latency 15 ms (minimum 40)"
+    assert status_text(out, DEVICE_DRY) == "Dropouts · 2 ch · 48 kHz · latency 15 ms (minimum 40)"
     out.close()
 
 
@@ -634,7 +634,7 @@ class _BlockingStream:
         pass
 
 
-def test_the_blocking_fallback_holds_the_device_buffer_and_plays_the_sum(monkeypatch):
+def test_the_blocking_fallback_holds_the_minimum_latency_and_plays_the_sum(monkeypatch):
     from haybale_audio.io import portaudio_system
     from haybale_audio.io.portaudio_system import PortAudioOutputBackend
 
@@ -651,7 +651,7 @@ def test_the_blocking_fallback_holds_the_device_buffer_and_plays_the_sum(monkeyp
     monkeypatch.setattr(portaudio_system, "_index", lambda device, kind: 0)
     monkeypatch.setattr(portaudio_system, "_extra_settings", lambda sd, index, kind: None)
     stream = PortAudioOutputBackend().open("Speakers", 48000, 2, latency=0.1)
-    assert opened[0].kwargs["latency"] == 0.1, "PortAudio's own ring holds the Device Buffer"
+    assert opened[0].kwargs["latency"] == 0.1, "PortAudio's own ring holds the Minimum latency"
     assert stream.holds_buffer
     assert stream.latency == pytest.approx(0.0853)
     rings = [stream.ring(1024), stream.ring(1024)]
