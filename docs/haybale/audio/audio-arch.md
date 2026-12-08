@@ -28,7 +28,7 @@ parts fit, and what must stay true.
 | Audio devices (state) | One per app: the per-machine device list, each device's health, the watch for devices coming and going, the open Lines, revive ([ADR 0100](../../adr/0100-audio-devices-are-named-per-machine.md)). |
 | Line | One open stream per device and direction, shared by its users; the output Line sums them, the input Line copies each block once for all ([ADR 0101](../../adr/0101-one-line-per-device-and-direction.md)). |
 | Device In | Takes an input Line; on its own thread picks channels, converts the rate, reblocks and delivers to Audio Event nodes. |
-| Device Out | Takes an output Line; its pull buffer absorbs jitter and clock drift, and the Line plays it. |
+| Device Out | Takes an output Line and a ring on it; converts, steers the rate against clock drift, and writes into the ring, which the device plays. |
 | Audio Devices editor | The device list with health, add and edit, and a fold-out per device: meters, *Listen*, *Test tone*, *Revive*. |
 
 ## A block's path
@@ -46,36 +46,45 @@ sequenceDiagram
     InL->>DIn: user queue (2 s, the C callback's ring)
     DIn->>G: channels, rate, reblock; deliver
     G->>DOut: blocks
-    DOut->>OutL: pull buffer (drift, prefill)
-    OutL->>Dev2: feeder thread writes the sum of every user
+    DOut->>OutL: its own ring (drift, prefill, Device Buffer)
+    OutL->>Dev2: callback: the sum of every user's ring
 ```
 
-Where haywire-audiocore's library loads (macOS, Windows, Linux without JACK; the Audio setting
-*Python callbacks* off), the input callback is C's: it copies each period into a 2 s ring and
-counts, and a reader thread of the stream hands the Line its blocks every half block. The Line's
-side of the diagram is the same on both paths; only the thread that calls it differs. A GIL held
-for less than the ring loses no input; a longer hold loses what found the ring full, counted as
-`missed` (`haybale_audio/io/rt_streams.py`, #323).
+Where haywire-audiocore's library loads (macOS, Windows, Linux without JACK), both callbacks are
+C's, and no Python runs on the device's thread (`haybale_audio/io/rt_streams.py`, #323):
+
+- **Input.** The callback copies each period into a 2 s ring and counts, and a reader thread of
+  the stream hands the Line its blocks every half block. A GIL held for less than the ring loses
+  no input; a longer hold loses what found the ring full, counted as `missed`.
+- **Output.** Each Device Out writes into a ring of its own, and the callback, the library's
+  mixer, plays the sum of the rings. The rings are the only buffer between the graph and the
+  device: PortAudio is asked for its lowest latency, and a GIL held for less than what a ring
+  holds plays on. A ring that runs dry plays silence while the others play on, and counts it.
+
+Where the library does not load, PortAudio's blocking streams run instead, each with a thread of
+its own (`haybale_audio/io/portaudio_system.py`): PortAudio's ring holds the Device Buffer, and
+the thread writes the sum of the users' rings into it. JACK's process callback is still Python's
+and sums the same rings (`haybale_audio/io/rings.py`). The Line's side is the same on every path.
 
 Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
-device pulls at its own. Device Out's pull buffer resamples by a few hundred parts per million to
-hold its depth; nothing else corrects drift. A burst that runs the buffer more than its prefill
-(at least 50 ms) ahead, as when the input catches up after a hold, drops the oldest audio down to
-the prefill and counts it in `dropped_frames`: the live output skips once, while Device In keeps
-every frame, rather than playing up to a second late from then on.
+device plays at its own. Device Out resamples by a few hundred parts per million to hold its ring
+at its target, the Prefill plus the Device Buffer; nothing else corrects drift. The ring has room
+for a burst besides (four blocks): after a hold, the flow writes what it owes at once and the ring
+keeps it, so playback runs that much later until the drift controller takes it back. A burst
+beyond that room is refused and counted in `dropped_frames`; Device In keeps every frame.
 
 ## Invariants
 
 - **A callback only copies and queues.** It never calls into the graph, takes no graph lock and
   builds no graph values ([ADR 0102](../../adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived.md)).
   A C callback takes no GIL either: it only copies into its ring and counts.
-- **Every path is chosen when a Line opens and can be forced back.** The C callback runs where its
-  library loads; the Python callbacks stay for every other platform and for the Audio setting
-  *Python callbacks* (Barns tab, Audio panel), and Device In's Counters name the path (`callback=C`).
+- **Every path is chosen when a Line opens.** The C callbacks run where their library loads,
+  PortAudio's blocking streams everywhere else; Device In's Counters name the path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter on the node's status:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
-- **Live output never runs late for long**: a burst beyond Device Out's prefill is dropped and
-  counted, not queued; a recording keeps it, only the playback skips.
+- **Live output has one buffer**: Device Out's ring, sized to its target and a burst. A burst
+  beyond it is refused and counted, never queued in front of the ring; a recording keeps it, only
+  the playback skips.
 - **One Line per device and direction**, opened on the whole device at its own rate; each user
   converts for itself, on its own thread.
 - **The grace period pauses, never closes**: a paused Line runs no callback, so no stream needs
@@ -86,8 +95,9 @@ every frame, rather than playing up to a second late from then on.
   matches exactly or by a trailing number, never by a guess between two.
 - **No JACK client's thread is cancelled** by PipeWire: the studio runs under a PipeWire
   configuration of its own (`.insights/project_pipewire_jack_cancel_hang.md`).
-- **Every playback start fades in and every dry queue ramps to silence**, 5 ms, in every
-  Device Out and every Audio Mixer input, with no setting.
+- **Every playback start fades in**, 5 ms, in every Device Out and every Audio Mixer input, with
+  no setting. A dry Audio Mixer input ramps to silence; a dry Device Out ring plays silence at
+  once, since the device's callback only reads it.
 - **A revive names the device it suspends**, or fails with the reason: never a guess.
 
 ## What differs per operating system
@@ -98,7 +108,7 @@ every frame, rather than playing up to a second late from then on.
 | Devices coming and going | reported by JACK | refresh only (restarting PortAudio can abort the process) | read again each *Device watch* while no Line is open | as macOS |
 | Revive | suspend and resume in place (PipeWire's Pulse layer) | Line closed, users reopen | Line closed, devices read again if no other Line is open, users reopen | as macOS |
 | Rate | the server's; Device In converts | the device's | the device's | the device's; WASAPI converts |
-| Device Buffer | honoured | honoured | a quarter is asked of PortAudio, whose own ring makes up the rest (#342) | honoured |
+| Device Buffer | held by Device Out's ring, on top of JACK's period | held by the ring (PortAudio's own ring without the C library) | as Linux without JACK | as Linux without JACK |
 
 On macOS an output opening on the device an input uses can stop the input; the input Line opens
 its stream again in place (#343). The Windows filter is built but not yet checked on a Windows
@@ -107,12 +117,15 @@ machine.
 ## Pending
 
 - Health states as the user meets them: #349.
-- Callbacks in C, so a held GIL loses no input: #323. PortAudio input is in C (slice 2);
-  PortAudio output, JACK and the PipeWire configuration follow.
+- Callbacks in C, so a held GIL loses no audio: #323. PortAudio input (slice 2) and output (one
+  buffer, step 2 of `workbench/plans/2026-12-07-audio-one-buffer-design.md`) are in C; latency
+  that follows the load, JACK and the PipeWire configuration follow.
 
 ## History
 
 The plans that decided this, kept as they were: `workbench/plans/2026-11-24-audio-device-in.md`,
 `workbench/plans/2026-11-28-audio-linux-devices.md`,
-`workbench/plans/2026-11-28-audio-device-manager.md`, and the measurements in
-`workbench/plans/2026-12-04-audio-soak-results.md`.
+`workbench/plans/2026-11-28-audio-device-manager.md`,
+`workbench/plans/2026-12-07-audio-one-buffer-design.md`, and the measurements in
+`workbench/plans/2026-12-04-audio-soak-results.md` and
+`workbench/plans/2026-12-07-audio-regression-macos.md`.
