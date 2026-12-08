@@ -5122,6 +5122,8 @@
       
         
       
+        
+      
     
     
     
@@ -5534,6 +5536,41 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../docs-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How the docs are built and published
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -5560,10 +5597,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_12" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_13" >
         
           
-          <label class="md-nav__link" for="__nav_5_12" id="__nav_5_12_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
             
   
   
@@ -5581,8 +5618,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_12">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_13">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5766,10 +5803,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_13" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_14" >
         
           
-          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
             
   
   
@@ -5787,8 +5824,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_13">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -6409,22 +6446,9 @@ other PR that changes a package version.</p>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>gh<span class="w"> </span>pr<span class="w"> </span>merge<span class="w"> </span>--squash<span class="w">                                   </span><span class="c1"># the merge publishes</span>
 </span></code></pre></div>
 <h3 id="baked-docs">Baked docs<a class="headerlink" href="#baked-docs" title="Permanent link">&para;</a></h3>
-<p>Farmhand serves the full <code>docs/</code> tree to an attached agent as MCP resources. Raw
-<code>docs/</code> is unservable — <code>--8&lt;--</code> snippet directives, relative cross-links, and
-source-file links that don't resolve over MCP — so <code>scripts/bake_docs.py</code> bakes
-every <code>docs/*.md</code> to pure markdown (snippets expanded; <code>.md</code> links →
-<code>farmhand://docs/...</code>; source links → versioned GitHub <code>blob</code>/<code>tree</code> URLs; pictures
-under <code>docs/</code> → their URL on the published site, alt text kept, since the wheel ships no
-images and the studio's pictures are generated, so the bake needs no picture file) into a
-gitignored <code>packages/haywire-core/src/haywire/_baked_docs/</code> mirror. The
-haywire-core wheel force-includes that mirror as <code>haywire/docs/</code>; the sdist
-includes it too, so the from-sdist wheel build finds it.</p>
-<p>The bake is <strong>not</strong> committed (the output is generated), so it must run as part of
-each release — which is why it lives in the local phase above, keyed to the new
-tag. A <code>pytest</code> gate (<code>tests/farmhand/test_doc_keys_resolve.py</code>) asserts every
-hand-authored <code>lib:kind:id</code> registry key in the docs resolves, failing CI on
-drift. In a dev checkout, running the bake once makes a from-source studio serve
-the baked docs too; otherwise it falls back to the raw <code>docs/</code> tree.</p>
+<p>The release bakes <code>docs/</code> into the haywire-core wheel, so an installed studio serves the
+docs to agents: what the bake rewrites, where its output goes and which docs folder Farmhand
+reads are in <a href="../docs-pipeline/#the-bake">How the docs are built and published</a>.</p>
 <h3 id="ci-phase-on-a-push-to-master-or-a-pushed-tag">CI phase (on a push to <code>master</code>, or a pushed tag)<a class="headerlink" href="#ci-phase-on-a-push-to-master-or-a-pushed-tag" title="Permanent link">&para;</a></h3>
 <p><code>.github/workflows/publish.yml</code> runs on every push to <code>master</code>, on a pushed <code>v*.*.*</code> tag
 and on a manual dispatch. Its first job, <code>plan</code>, runs <code>scripts/release_plan.py</code>:</p>
