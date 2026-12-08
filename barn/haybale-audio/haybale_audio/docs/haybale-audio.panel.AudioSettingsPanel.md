@@ -1,8 +1,8 @@
 # Audio
 
-How the sound devices are watched, kept open, metered and recorded.
+How the sound devices are watched, kept open and metered.
 
-The audio device manager's settings: device watch, grace period, meters, Python callbacks.
+The audio device manager's settings: device watch, grace period, meters.
 
 ## Reference
 

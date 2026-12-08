@@ -13,7 +13,7 @@ FADE_SECONDS = 0.005
 """Length of the fade-in at each playback start and of the ramp to silence where the queue runs dry."""
 
 
-def _fade_in(start: int, frames: int, length: int) -> np.ndarray:
+def fade_in_gains(start: int, frames: int, length: int) -> np.ndarray:
     """Gains 0 to 1 of a raised-cosine fade of ``length`` frames, for ``frames`` frames from ``start``."""
     position = np.arange(start + 1, start + frames + 1, dtype=np.float32)
     return (0.5 - 0.5 * np.cos(np.pi * np.minimum(position / length, 1.0))).astype(np.float32)
@@ -108,7 +108,7 @@ class PullBuffer:
         filled = frames - (self._fifo.underruns - before)
         if self._fade_in_at < self._fade:
             fading = min(filled, self._fade - self._fade_in_at)
-            out[:, :fading] *= _fade_in(self._fade_in_at, fading, self._fade)
+            out[:, :fading] *= fade_in_gains(self._fade_in_at, fading, self._fade)
             self._fade_in_at += fading
         ramp = self._tail(frames)  # a ramp still running from before this playback start
         if ramp is not None:
@@ -127,6 +127,6 @@ class PullBuffer:
         """The next ``frames`` of the ramp to silence, ``None`` when none runs."""
         if self._tail_at >= self._fade:
             return None
-        gains = 1.0 - _fade_in(self._tail_at, frames, self._fade)
+        gains = 1.0 - fade_in_gains(self._tail_at, frames, self._fade)
         self._tail_at = min(self._fade, self._tail_at + frames)
         return self._tail_from * gains

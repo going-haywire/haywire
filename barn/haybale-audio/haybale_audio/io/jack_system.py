@@ -22,7 +22,8 @@ import numpy as np
 
 from haybale_audio.io import pipewire_config, pulse
 from haybale_audio.io.devices import DeviceEntry, Kind
-from haybale_audio.io.streams import InputCallback, InputStream, OutputStream
+from haybale_audio.io.rings import PyMixer, PyRing
+from haybale_audio.io.streams import InputCallback, InputStream, OutputRing, OutputStream
 from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
@@ -32,12 +33,6 @@ HOST_API = "JACK"
 CLIENT_PREFIX = "Haywire"
 #: The start of the names of a sink's ports carrying what it plays, not what a microphone hears.
 _MONITOR = "monitor_"
-#: Device periods the output holds ahead when the Device Buffer asks for less.
-_MIN_PERIODS = 2
-#: Frames of the longest period PipeWire runs: the output's ring has room for it besides its fill.
-_MAX_PERIOD = 8192
-#: Bytes of a float32 sample.
-_SAMPLE_BYTES = 4
 
 
 def _jack() -> Any:
@@ -105,8 +100,8 @@ class JackSystem:
     def output_backend(self) -> JackOutputBackend:
         return JackOutputBackend()
 
-    def input_backend(self, *, python_callbacks: bool = False) -> JackInputBackend:
-        return JackInputBackend()  # Python callbacks only, until JACK's are in C (#323 slice 4)
+    def input_backend(self) -> JackInputBackend:
+        return JackInputBackend()  # Python process callbacks, until JACK's are in C (#323)
 
 
 class JackWatch:
@@ -383,7 +378,7 @@ class JackOutputBackend:
         stream: _JackOutput | None = None
         try:
             _check_rate(client, "output", device, sample_rate)
-            stream = _JackOutput(client, _device_ports(client, "output", device)[:channels], latency)
+            stream = _JackOutput(client, _device_ports(client, "output", device)[:channels])
         finally:
             if stream is None:
                 client.close()
@@ -391,70 +386,62 @@ class JackOutputBackend:
 
 
 class _JackOutput(_JackStream):
-    """A JACK client playing on ``targets`` what ``write`` puts in its ring.
+    """A JACK client playing on ``targets`` the sum of its rings (``PyMixer``).
 
-    The ring holds ``buffer_frames``: what the Device Buffer asks for, and at least two periods. At
-    each period JACK's thread takes a period from it, so the room ``write_available`` reports grows
-    by a period at a time, as a device's does.
+    Implements ``OutputStream``. At each period JACK's thread adds up what each ring holds; a
+    ring that runs dry adds silence while the others play on, and counts its own dropout. The
+    callback is Python's, until JACK's is in C (#323).
     """
 
-    def __init__(self, client: Any, targets: list[str], latency: float | None) -> None:
+    #: The rings hold the Device Buffer.
+    holds_buffer = False
+
+    def __init__(self, client: Any, targets: list[str]) -> None:
         super().__init__(client)
-        self._channels = len(targets)
-        self._frame_bytes = _SAMPLE_BYTES * self._channels
-        self._asked = round(latency * client.samplerate) if latency else 0
-        self._fill = self._fill_for(int(client.blocksize))
-        capacity = max(self._fill, _MIN_PERIODS * _MAX_PERIOD) + 1
-        self._ring = self._jack.RingBuffer(capacity * self._frame_bytes)
-        self._ports = [client.outports.register(f"out_{n}") for n in range(1, self._channels + 1)]
+        self._mixer = PyMixer(len(targets))
+        self._ports = [client.outports.register(f"out_{n}") for n in range(1, len(targets) + 1)]
         self._links = list(zip(self._ports, targets, strict=True))
-        self._played = False  # the ring ran dry only once something played
-        self._ran_dry = False
         client.set_process_callback(self._process)
-        client.set_blocksize_callback(self._on_blocksize)
 
     @property
-    def buffer_frames(self) -> int:
-        return self._fill
+    def latency(self) -> float:
+        # One period of JACK's, at its current size: the server may change it while it runs.
+        return float(self._client.blocksize / self._client.samplerate)
 
     @property
-    def write_available(self) -> int:
-        queued = self._ring.read_space // self._frame_bytes
-        return max(0, min(self._fill - queued, self._ring.write_space // self._frame_bytes))
+    def delivered(self) -> int:
+        return self._mixer.delivered
 
-    def start(self) -> None:
-        # Started again after a pause: what the ring still holds is from before it, and never plays.
-        # Nothing reads or writes it now: the client is inactive, and the Line feeds no more.
-        self._ring.reset()
-        self._played = False
-        self._ran_dry = False
-        super().start()
+    @property
+    def period_frames(self) -> int:
+        return self._mixer.period_frames
 
-    def write(self, data: np.ndarray) -> bool:
-        self._ring.write(np.ascontiguousarray(data, dtype=np.float32).tobytes())
-        ran_dry, self._ran_dry = self._ran_dry, False
-        return ran_dry
+    def ring(self, frames: int) -> PyRing:
+        return self._mixer.ring(frames)
 
-    def _fill_for(self, period: int) -> int:
-        return max(self._asked, _MIN_PERIODS * period)
+    def play(self, ring: OutputRing) -> None:
+        assert isinstance(ring, PyRing)
+        self._mixer.add(ring)
+
+    def pause(self, ring: OutputRing) -> None:
+        assert isinstance(ring, PyRing)
+        self._mixer.remove(ring)
+        ring.reset()
+
+    def drop(self, ring: OutputRing) -> None:
+        assert isinstance(ring, PyRing)
+        self._mixer.remove(ring)
+
+    def close(self) -> None:
+        self._mixer.clear()
+        super().close()
 
     def _process(self, frames: int) -> None:
-        # JACK's thread, at every period: a read from the ring, nothing that waits.
+        # JACK's thread, at every period: a read from each ring, nothing that waits.
         try:
-            size = min(self._ring.read_space, frames * self._frame_bytes)
-            size -= size % self._frame_bytes
-            data = np.frombuffer(self._ring.read(size), dtype=np.float32).reshape(-1, self._channels)
-            played = len(data)
+            data = self._mixer.mix(frames)
             for channel, port in enumerate(self._ports):
-                out = port.get_array()
-                out[:played] = data[:, channel]
-                out[played:] = 0.0
-            if played < frames and self._played:
-                self._ran_dry = True
-            self._played = self._played or played > 0
+                port.get_array()[:] = data[:, channel]
         except Exception as exc:
-            # Boundary: JACK's thread. The stream ends here, and DeviceOutput raises the failure.
+            # Boundary: JACK's thread. The stream ends here, and the Line closes on the failure.
             raise self._fail("Playing", exc) from exc
-
-    def _on_blocksize(self, blocksize: int) -> None:
-        self._fill = self._fill_for(blocksize)

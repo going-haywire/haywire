@@ -107,8 +107,7 @@ class FakeSystem:
             raise AssertionError("the manager opens no stream")
         return self.output
 
-    def input_backend(self, *, python_callbacks: bool = False) -> InputBackend:
-        self.python_callbacks = python_callbacks
+    def input_backend(self) -> InputBackend:
         if self.input is None:
             raise AssertionError("the manager opens no stream")
         return self.input
@@ -414,16 +413,3 @@ def test_starting_or_stopping_to_watch_is_a_change(make_state, system) -> None:
     system.can_watch = False
     state._watch(system)
     assert changes == [True, True]
-
-
-def test_the_python_callbacks_setting_reaches_the_input_backend(make_state, system, monkeypatch) -> None:
-    from haybale_audio.states import devices_state
-
-    state = make_state()
-    system.input = object()  # never opened: the test asks for the backend alone
-    monkeypatch.setattr(devices_state, "_python_callbacks_from_settings", lambda: True)
-    state.lines._input_backend()
-    assert system.python_callbacks is True
-    monkeypatch.setattr(devices_state, "_python_callbacks_from_settings", lambda: False)
-    state.lines._input_backend()
-    assert system.python_callbacks is False

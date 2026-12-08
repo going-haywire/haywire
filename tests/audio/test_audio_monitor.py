@@ -19,7 +19,7 @@ from haybale_audio.editors.meter_stream import MeterStream, encode_frame
 from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.lines import Lines
 from haybale_audio.io.meter import CLIP_BYTE, FULL_BYTE, PeakMeter, level_byte
-from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser
+from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser, tone_frames
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.manager.monitor import HOLD_S, RowLevel, SideTap, row_step, side_numbers
 from haybale_audio.states.devices_state import AudioDevicesState
@@ -27,7 +27,7 @@ from haybale_audio.value import AudioBlock
 from haywire.api import Refusal
 from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET
 from tests.audio.test_device_in import FakeInputBackend
-from tests.audio.test_device_out import FakeBackend
+from tests.audio.test_device_out import FakeBackend, FakeStream, Speaker
 from tests.audio.test_lines import _Plugged
 
 pytestmark = pytest.mark.unit
@@ -149,16 +149,25 @@ def test_an_input_line_meters_each_block_it_hands_its_users():
     line.close()
 
 
-def test_an_output_line_meters_the_sum_it_plays():
-    lines = Lines(lambda: FakeBackend(channels=2), lambda: FakeInputBackend(), threaded=False)
+def test_an_output_line_meters_what_its_users_play():
+    from haybale_audio.io.device import DeviceOutput
+
+    lines = Lines(lambda: FakeBackend(channels=2), lambda: FakeInputBackend())
     tone = ToneUser()
     line = lines.take_output(None, tone)
-    tone.prepare(line.sample_rate, line.channels)
     tap = line.meter.open_tap()
+    tone.play(line)
+    stream = line._stream
+    assert isinstance(stream, FakeStream)
     for _ in range(40):
-        line.render(256)
-    assert np.allclose(tap.take(), TONE_PEAK, atol=0.002), "the tone on both channels"
-    line.close()
+        stream.period(256)
+    tone.look()
+    assert np.allclose(tap.take(), TONE_PEAK, atol=0.002), "the tone on both channels, as it played"
+    out = DeviceOutput(prefill_blocks=1, lines=lines, resolve=lambda: None)
+    out.write(AudioBlock(np.full((2, 256), -0.5, dtype=np.float32), 48000))
+    assert np.allclose(tap.take(), [0.5, 0.5], atol=0.001), "a Device Out notes what it writes (faded in)"
+    out.close()
+    line.remove_user(tone)
 
 
 # -- the meters' frames -----------------------------------------------------------------------
@@ -340,17 +349,15 @@ def test_listening_to_a_device_not_plugged_in_is_refused(state, system):
 
 def test_the_test_tone_plays_once_on_every_channel_and_leaves_the_line(state, system):
     tone = ToneUser()
-    state.play_test_tone("Headset", tone)
-    assert tone.done
-    stream = system.out_backend.stream
-    assert stream is not None
-    played = np.concatenate(stream.written)
+    with Speaker(system.out_backend) as speaker:
+        state.play_test_tone("Headset", tone)
+    played = np.concatenate(speaker.played)
     assert played.shape[1] == 2
     loud = np.abs(played).max(axis=0)
     assert np.allclose(loud, TONE_PEAK, atol=0.002), "quiet, on both channels"
     sounding = np.flatnonzero(np.abs(played).max(axis=1) > 1e-4)
     assert abs((sounding[-1] - sounding[0]) / 48000 - TONE_S) < 0.01, "a second"
-    assert abs(played[0, 0]) < 0.001, "it fades in"
+    assert abs(played[sounding[0], 0]) < 0.001, "it fades in"
     assert state.line_of("Headset", "output") is None, "it left the Line, which closed"
 
 
@@ -372,20 +379,13 @@ def test_the_test_tone_sums_with_what_else_plays(state, system):
         out.close()
 
 
-def test_a_tone_before_its_line_opened_plays_nothing():
-    tone = ToneUser()
-    assert tone.pull(256) is None
-    assert not tone.playing
-    assert not tone.done
-    tone.prepare(1000, 1)
-    first = tone.pull(int(TONE_S * 1000) - 10)
-    tail = tone.pull(256)
-    assert first is not None
-    assert tail is not None
-    assert tail.shape == (1, 256)
-    assert not tail[:, 10:].any(), "the end padded with silence"
-    assert tone.done
-    assert tone.pull(256) is None
+def test_the_tone_fades_in_and_out_on_every_channel():
+    tone = tone_frames(1000, 3)
+    assert tone.shape == (round(TONE_S * 1000), 3)
+    assert (tone[:, 0] == tone[:, 2]).all()
+    assert abs(tone[0, 0]) < 1e-6
+    assert abs(tone[-1, 0]) < 1e-6
+    assert not ToneUser().done, "nothing played before its Line"
 
 
 def test_system_default_can_be_listened_to(state, system):

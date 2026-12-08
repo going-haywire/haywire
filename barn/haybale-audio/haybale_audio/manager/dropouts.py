@@ -45,9 +45,9 @@ class Dropout:
 
 #: Device In's queue overflowed: the flow fell behind the device.
 GRAPH_BEHIND = Dropout(0, "lost", "Input dropouts: the graph can't keep up. Make it lighter.")
-#: Device Out's queue ran dry, or Prefill cannot hold a device period.
+#: Device Out's ring stalled (the flow stopped delivering), or its target cannot hold a device period.
 GRAPH_LATE = Dropout(1, "stalls", "Dropouts: the graph delivers audio late. Raise Prefill.")
-#: The output device ran dry while audio played.
+#: Device Out's ring ran dry while it played: the device played silence.
 DEVICE_DRY = Dropout(2, "late", "Dropouts: the device ran dry. Raise its Device Buffer in Audio devices.")
 #: The device lost or skipped input while the program was busy.
 BUSY = Dropout(3, "busy", "Input dropouts: Haywire was busy.")
@@ -150,8 +150,8 @@ def input_dropouts(device: DeviceInput) -> dict[Dropout, int]:
 
 
 def output_dropouts(out: DeviceOutput) -> dict[Dropout, int]:
-    """Return Device Out's counts by cause: restarts after the queue ran dry, and the device running dry."""
-    return {GRAPH_LATE: out.underruns, DEVICE_DRY: out.late_writes}
+    """Return Device Out's counts by cause: its ring's stalls, and the looks that found it had run dry."""
+    return {GRAPH_LATE: out.stalls, DEVICE_DRY: out.late}
 
 
 def silent_status(health: DeviceHealth | None) -> str | None:

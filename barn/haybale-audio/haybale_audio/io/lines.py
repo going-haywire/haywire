@@ -8,8 +8,10 @@ nothing, so no callback of the stream needs the interpreter while the program ho
 own rate (the sound server's, through JACK); each user picks its channels, converts and
 reblocks for itself, on its own thread.
 
-- ``OutputLine``: a thread of its own feeds the device with the sum of every user's audio
-  (``OutputUser.pull``), so two Device Outs on one device play together.
+- ``OutputLine``: each user writes into a ring of its own (``OutputLine.ring``), and the stream's
+  callback plays the sum of the rings, so two Device Outs on one device play together. The ring is
+  the only buffer between a user and the device. A thread of the Line's own only watches: the
+  stream, and each user's ring (``OutputUser.look``).
 - ``InputLine``: the device's callback, or the stream's reader thread where the callback is C's
   (``rt_streams``), copies each block once and hands that copy to every user
   (``InputUser.put``); a thread of its own watches the stream. When an output Line opens on the
@@ -25,11 +27,9 @@ its users take a Line again (``Lines.take_output``, ``Lines.take_input``) once t
 from __future__ import annotations
 
 import logging
-import statistics
 import sys
 import threading
 import time
-from collections import deque
 from collections.abc import Callable
 from typing import Protocol
 
@@ -37,22 +37,15 @@ import numpy as np
 
 from haybale_audio.io.devices import Kind
 from haybale_audio.io.meter import PeakMeter
-from haybale_audio.io.streams import InputBackend, InputStream, OutputBackend, OutputStream
+from haybale_audio.io.streams import InputBackend, InputStream, OutputBackend, OutputRing, OutputStream
 from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
 
-#: Frames written to the device at a time.
-CHUNK_FRAMES = 256
 #: Frames of each block an input Line asks the device for; its users reblock to their own size.
 LINE_BLOCK = 256
-#: Seconds the feeding thread sleeps while it waits for room on the device, or for audio the device
-#: buffer can still bridge.
-WAIT_SECONDS = 0.002
-#: Seconds between an input Line's looks at its stream.
+#: Seconds between a Line's looks at its stream, and an output Line's at its users' rings.
 WATCH_SECONDS = 0.1
-#: Device periods the measured period is the median of.
-PERIOD_SAMPLES = 32
 #: Seconds a running device may deliver, or take, no audio before its Line is silent.
 NO_AUDIO_SECONDS = 2.0
 #: Seconds an input Line watches for its stream stopping after an output opened on its device.
@@ -73,25 +66,13 @@ class LineClosed(RuntimeError):
 
 
 class OutputUser(Protocol):
-    """What an ``OutputLine`` asks each of its users, on the Line's thread."""
+    """What an ``OutputLine`` asks each of its users, on the Line's watch thread."""
 
-    def pull(self, frames: int) -> np.ndarray | None:
-        """Return the user's next (channels, ``frames``) float32; ``None`` for none.
+    def look(self) -> int:
+        """Read the user's ring (``OutputRing.counts``); return its new dropouts since the last look.
 
-        It has at most the Line's channels; the Line adds it to the first ones.
+        Every ``WATCH_SECONDS``, while the Line plays; it must not wait on the user's writer.
         """
-        ...
-
-    def late(self, frames: int) -> bool:
-        """Whether the user plays and its next ``frames`` are late: the Line waits while the device can.
-
-        Never for a user that does not play: waiting for it would starve the others.
-        """
-        ...
-
-    @property
-    def playing(self) -> bool:
-        """Whether the user plays now, rather than silence on purpose (before its prefill, after a stall)."""
         ...
 
 
@@ -325,15 +306,13 @@ class Line:
 
 
 class OutputLine(Line):
-    """An output stream fed with the sum of its users' audio.
+    """An output stream that plays the sum of its users' rings.
 
-    A thread feeds the device by blocking writes of ``CHUNK_FRAMES``, so the device's own buffer
-    (``latency``, the Device Buffer) keeps playing while the rest of the program holds the
-    interpreter. While some user's audio is late and the device still holds more than two chunks,
-    the thread waits rather than play silence. It measures the device's period, the frames it
-    takes at once, in ``period_frames``.
-
-    With ``threaded=False`` nothing feeds the device: the caller pulls audio with ``render``.
+    Each user takes a ring of its own (``ring``), fills it, and has it played (``play``); the
+    stream's callback adds up the rings at every device period, on the device's thread. A thread
+    of the Line's own looks at the stream every ``WATCH_SECONDS``: whether the sound system ended
+    it, whether the device takes audio, and each user's ring (``OutputUser.look``), whose dropouts
+    it counts in ``dropouts``. Users note what they write in the Line's ``meter``.
     """
 
     kind: Kind = "output"
@@ -344,31 +323,35 @@ class OutputLine(Line):
         backend: OutputBackend,
         grace_s: Callable[[], float],
         latency: float | None = None,
-        threaded: bool = True,
     ) -> None:
         super().__init__(key, grace_s)
         self._backend = backend
         self.latency = latency
-        """The device buffer asked for, in seconds; ``None`` for the device's default."""
-        self._threaded = threaded
+        """The Device Buffer asked for, in seconds; ``None`` for the device's default."""
         self._stream: OutputStream | None = None
-        self.device_frames = 0
-        """Frames the device's own buffer holds."""
-        self.late_writes = 0
-        """Writes after which the device had run dry while a user played."""
-        self._periods: deque[int] = deque(maxlen=PERIOD_SAMPLES)
-        self._failed_pulls: set[int] = set()
-        self._feeding = threading.Event()
-        """Set while the thread feeds the device; cleared while the stream is paused."""
-        self._feeding.set()
-        self._feed_lock = threading.Lock()
-        """Held while the thread looks at the device and writes to it."""
+        self.dropouts = 0
+        """Times a user's ring ran dry while it played, since the Line opened."""
+        self._failed_looks: set[int] = set()
+        self._audio_at = 0.0
+        """When the device last took audio (monotonic)."""
 
     @property
     def period_frames(self) -> int:
-        """Frames the device takes at once, as measured; 0 until measured."""
-        periods = list(self._periods)
-        return int(statistics.median(periods)) if periods else 0
+        """Frames of the device's last period; 0 until it played one, and once closed."""
+        stream = self._stream
+        return stream.period_frames if stream is not None else 0
+
+    @property
+    def device_latency(self) -> float:
+        """Seconds from the rings to the device's output; 0 once closed."""
+        stream = self._stream
+        return stream.latency if stream is not None else 0.0
+
+    @property
+    def holds_buffer(self) -> bool:
+        """Whether the stream holds the Device Buffer beyond the rings (``OutputStream.holds_buffer``)."""
+        stream = self._stream
+        return stream is not None and stream.holds_buffer
 
     def open(self) -> None:
         rate, channels = self._backend.device_info(self.device)
@@ -376,100 +359,81 @@ class OutputLine(Line):
         self.meter = PeakMeter(self.channels)
         stream = self._backend.open(self.device, rate, self.channels, self.latency)
         self._stream = stream
-        self.device_frames = stream.buffer_frames
+        self._audio_at = time.monotonic()
         stream.start()
-        if self._threaded:
-            self._start_thread(lambda: self._feed(stream), "audio-out-line")
+        self._start_thread(lambda: self._watch(stream), "audio-out-line")
 
-    def render(self, frames: int) -> np.ndarray:
-        """Return the next (``frames``, channels) for the device: every user's audio, summed."""
-        out = np.zeros((self.channels, frames), dtype=np.float32)
+    def ring(self, frames: int) -> OutputRing:
+        """Return a new ring of ``frames`` frames of the Line's channels for a user; it plays after ``play``.
+
+        Raises:
+            LineClosed: The Line closed.
+            MemoryError: The ring cannot be made.
+        """
+        with self._transition:
+            stream = self._stream
+            if stream is None or self._closed:
+                raise LineClosed(self.what)
+            return stream.ring(frames)
+
+    def play(self, ring: OutputRing) -> None:
+        """Add ``ring`` to the sum the device plays, from its next period on.
+
+        Raises:
+            RuntimeError: The device plays as many rings as it can.
+        """
+        with self._transition:
+            stream = self._stream
+            if stream is not None:
+                stream.play(ring)
+
+    def pause(self, ring: OutputRing) -> None:
+        """Take ``ring`` out of the sum and empty it; ``play`` adds it again."""
+        with self._transition:
+            stream = self._stream
+            if stream is not None:
+                stream.pause(ring)
+
+    def drop(self, ring: OutputRing) -> None:
+        """Take ``ring`` out of the sum for good; a closed Line has dropped it already."""
+        with self._transition:
+            stream = self._stream
+            if stream is not None:
+                stream.drop(ring)
+
+    def _watch(self, stream: OutputStream) -> None:
+        delivered = stream.delivered
+        while not self._stop.wait(WATCH_SECONDS):
+            if stream.failure is not None:
+                self.failure = stream.failure
+                logger.info("Playing on %s ended: %s", self.what, self.failure)
+                self.close()
+                return
+            if self.paused:
+                delivered = stream.delivered
+                self._audio_at = time.monotonic()
+                continue  # paused, the device takes nothing on purpose
+            now = time.monotonic()
+            taken = stream.delivered
+            if taken > delivered:
+                self._audio_at = now
+                self._ran()
+            elif now - self._audio_at > NO_AUDIO_SECONDS:
+                self._set_silent(True)
+            delivered = taken
+            self._look_at_users()
+
+    def _look_at_users(self) -> None:
         for user in self._users:
             try:
-                data = user.pull(frames)  # type: ignore[attr-defined]  # users are OutputUsers
+                self.dropouts += user.look()  # type: ignore[attr-defined]  # users are OutputUsers
             except Exception:
-                # Boundary: the Line's thread. One user's failure must not silence the others.
-                if id(user) not in self._failed_pulls:
-                    self._failed_pulls.add(id(user))
+                # Boundary: the Line's watch. One user's failure must not stop the watch.
+                if id(user) not in self._failed_looks:
+                    self._failed_looks.add(id(user))
                     logger.exception("a user of %s failed; later failures are not logged", self.what)
-                continue
-            if data is not None:
-                out[: data.shape[0]] += data
-        self.meter.note(out)
-        return np.ascontiguousarray(out.T)
-
-    def _late(self, frames: int) -> bool:
-        return any(user.late(frames) for user in self._users)  # type: ignore[attr-defined]
-
-    def _playing(self) -> bool:
-        return any(user.playing for user in self._users)  # type: ignore[attr-defined]
-
-    def _feed(self, stream: OutputStream) -> None:
-        try:
-            size = stream.buffer_frames
-            room: int | None = None  # the device's room when last looked at
-            capacity = 0  # the most room seen: the device empty
-            taken_at = time.monotonic()  # when the device last took audio
-            while not self._stop.is_set():
-                if not self._feeding.is_set():
-                    # Paused: the device takes nothing, on purpose.
-                    room = None
-                    self._feeding.wait(WATCH_SECONDS)
-                    taken_at = time.monotonic()
-                    continue
-                took = no_audio = wait = False
-                with self._feed_lock:
-                    if not self._feeding.is_set():
-                        continue  # paused meanwhile: the stream is stopped, or stopping
-                    if stream.failure is not None:
-                        self.failure = stream.failure
-                        break
-                    available = stream.write_available
-                    capacity = max(capacity, available)
-                    if room is not None and available > room:
-                        took = True
-                        taken_at = time.monotonic()
-                        if room < CHUNK_FRAMES or available < capacity:
-                            # The device took this much at once, from full or leaving some: one
-                            # period. When it took all it had, it may have had less than a period,
-                            # which measures nothing.
-                            self._periods.append(available - room)
-                    room = available
-                    # The device can bridge the wait while it holds more than a period and a chunk:
-                    # it takes a whole period at once, and plays zeros for whatever it lacks.
-                    bridged = size - available > max(2 * CHUNK_FRAMES, self.period_frames + CHUNK_FRAMES)
-                    if available < CHUNK_FRAMES or (bridged and self._late(CHUNK_FRAMES)):
-                        # No room yet, or the audio is late but the device still has some: wait
-                        # rather than play silence. The thread waits here rather than in a blocking
-                        # write, which would hide how much the device takes at once.
-                        wait = True
-                        no_audio = (
-                            available < CHUNK_FRAMES and time.monotonic() - taken_at > NO_AUDIO_SECONDS
-                        )
-                    else:
-                        # The device running dry is late only while audio plays: before a prefill
-                        # is queued, and after a stall, it plays silence on purpose.
-                        if stream.write(self.render(CHUNK_FRAMES)) and self._playing():
-                            self.late_writes += 1
-                        room = stream.write_available
-                if took:
-                    self._ran()
-                if no_audio:
-                    self._set_silent(True)
-                if wait:
-                    self._stop.wait(WAIT_SECONDS)
-        except Exception as exc:
-            # Boundary: the Line's thread. The Line closes, and its users wait for the device.
-            logger.warning("Playing on %s failed: %s", self.what, exc)
-            self.failure = f"playing failed: {exc}"
-        if self.failure is not None:
-            logger.info("Playing on %s ended: %s", self.what, self.failure)
-            self.close()
 
     def _pause(self) -> None:
-        self._feeding.clear()
-        with self._feed_lock:
-            pass  # the thread is done with its look at the device, and looks no more until resumed
         stream = self._stream
         if stream is not None:
             stream.stop()
@@ -479,7 +443,6 @@ class OutputLine(Line):
         if stream is None:
             raise LineClosed(self.what)
         stream.start()
-        self._feeding.set()
 
     def _close_stream(self) -> None:
         stream, self._stream = self._stream, None
@@ -684,7 +647,6 @@ class Lines:
         grace_s: Seconds a Line stays open after its last user left.
         on_changed: Called with the Line, without a lock held, when a Line opens, first runs, goes
             silent or works again, or closes.
-        threaded: Whether output Lines feed their devices (``False``: the caller renders).
     """
 
     def __init__(
@@ -693,13 +655,11 @@ class Lines:
         input_backend: Callable[[], InputBackend],
         grace_s: Callable[[], float] = lambda: 0.0,
         on_changed: Callable[[Line], None] | None = None,
-        threaded: bool = True,
     ) -> None:
         self._output_backend = output_backend
         self._input_backend = input_backend
         self._grace_s = grace_s
         self._on_changed = on_changed
-        self._threaded = threaded
         self._lock = threading.RLock()
         self._lines: dict[LineKey, Line] = {}
         self._shut = False
@@ -733,9 +693,7 @@ class Lines:
         """
 
         def make() -> Line:
-            return OutputLine(
-                ("output", device), self._output_backend(), self._grace_s, latency, self._threaded
-            )
+            return OutputLine(("output", device), self._output_backend(), self._grace_s, latency)
 
         before = self.get("output", device)
         line = self._take(("output", device), user, make)

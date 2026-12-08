@@ -166,7 +166,8 @@ def main() -> int:
     if args.no_trim:
         from haybale_audio.io import device as io_device
 
-        io_device.MIN_AHEAD_SECONDS = 1e6  # the trim never fires
+        if hasattr(io_device, "MIN_AHEAD_SECONDS"):  # gone with the one buffer (#323)
+            io_device.MIN_AHEAD_SECONDS = 1e6  # the trim never fires
     graph = new_graph("tone")
     begin = _node(graph, "haybale_core.nodes.events.begin_play_event", "BeginPlayEventNode", -200)
     player = _node(graph, f"{A}.file_player", "FilePlayerNode", 0)
@@ -239,7 +240,7 @@ def main() -> int:
         if o is None:
             return row
         fields = ("underruns", "late_writes", "dropped", "overruns", "queue_ms", "period_frames")
-        fields += ("c_callback",)
+        fields += ("c_callback", "stalls", "late", "dropped_frames", "depth")
         for k in fields:
             try:
                 row[k] = getattr(o, k)
@@ -253,6 +254,18 @@ def main() -> int:
             pass
         try:
             row["latency_ms"] = round(o.line.latency * 1000, 1)
+        except Exception:
+            pass
+        try:  # the one buffer (#323): frames written and played, and the drift controller's trim
+            row["written"] = o._written
+            row["delivered"] = o.line._stream.delivered
+            row["target"] = o.target_frames
+            row["integral"] = round(o._drift._integral, 1)
+        except Exception:
+            pass
+        try:  # the one buffer (#323): the ring's target before the device's own period buffer
+            row["device_ms"] = round(o.line.device_latency * 1000, 1)
+            row["latency_ms"] = round(o.queue_ms + o.line.device_latency * 1000, 1)
         except Exception:
             pass
         try:
@@ -285,7 +298,7 @@ def main() -> int:
         "final": final,
         "after_warmup": {
             k: (final.get(k, 0) or 0) - (base.get(k, 0) or 0)
-            for k in ("underruns", "late_writes", "dropped", "overruns")
+            for k in ("underruns", "late_writes", "dropped", "overruns", "stalls", "late", "dropped_frames")
         },
         "player": status,
     }

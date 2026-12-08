@@ -98,7 +98,7 @@ def _context(pin: str) -> MagicMock:
 
 def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     backend = FakeBackend()
-    lines = own_lines(output_backend=backend, threaded=False)
+    lines = own_lines(output_backend=backend)
     first = DeviceOutput(prefill_blocks=1, lines=lines)
     second = DeviceOutput(prefill_blocks=1, lines=lines)
     for _ in range(3):  # the prefill, with the resampler's delay
@@ -107,31 +107,41 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     stream = backend.stream
     assert first.line is second.line, "one Line"
     assert backend.stream is stream, "opened once"
+    assert stream is not None
     line = first.line
     assert line is not None
-    mixed = line.render(256)
+    mixed = stream.period(256)
     assert mixed.shape == (256, 2)
     assert np.allclose(mixed[-8:], 0.75, atol=0.1), "each user's mono block on both channels, summed"
     for _ in range(2):
         second.write(_block(0.5))
     first.close()
-    assert np.allclose(line.render(128), 0.5, atol=0.1), "the other user plays on"
+    assert np.allclose(stream.period(128), 0.5, atol=0.1), "the other user plays on"
     second.close()
     assert line.closed, "no grace period: the last user closes it"
 
 
-def test_a_stereo_user_plays_on_the_first_channels_of_a_larger_device():
-    lines = own_lines(output_backend=FakeBackend(channels=8), threaded=False)
-    out = DeviceOutput(prefill_blocks=1, lines=lines)
+def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on():
+    backend = FakeBackend()
+    lines = own_lines(output_backend=backend)
+    first = DeviceOutput(prefill_blocks=1, lines=lines)
+    second = DeviceOutput(prefill_blocks=1, lines=lines)
     for _ in range(3):
-        out.write(_block(0.5, channels=2))
-    assert out.channels == 2
-    assert out.line is not None
-    mixed = out.line.render(256)
-    assert mixed.shape == (256, 8), "the device opens whole"
-    assert np.allclose(mixed[-8:, :2], 0.5, atol=0.1), "after the fade-in"
-    assert not mixed[:, 2:].any()
-    out.close()
+        first.write(_block(0.25))
+        second.write(_block(0.5))
+    stream = backend.stream
+    assert stream is not None
+    stream.period(256)
+    for _ in range(8):
+        second.write(_block(0.5))
+    mixed = stream.period(1024)  # the first ring runs dry, the second does not
+    assert np.allclose(mixed[-8:], 0.5, atol=0.1)
+    assert first.line is not None
+    first.line._look_at_users()
+    assert first.late == 1, "the dropout is counted on its own Device Out"
+    assert second.late == 0
+    first.close()
+    second.close()
 
 
 def test_the_input_callback_copies_a_block_once_for_every_user(monkeypatch):
@@ -176,7 +186,7 @@ def test_the_input_callback_copies_a_block_once_for_every_user(monkeypatch):
 
 def test_a_line_stays_open_for_the_grace_period_after_its_last_user():
     backend = FakeBackend()
-    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 0.3, threaded=False)
+    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 0.3)
     out = DeviceOutput(lines=lines)
     out.write(_block(0.1))
     stream = backend.stream
@@ -214,8 +224,9 @@ def test_a_graph_restarted_within_the_grace_period_keeps_the_device_open(
     node.on_shutdown(_context("shutdown"))
 
 
-def test_a_paused_output_line_feeds_nothing_and_is_not_silent(monkeypatch):
+def test_a_paused_output_line_is_not_silent_and_plays_again_for_its_next_user(monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.01)
     backend = FakeBackend()
     lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
     out = DeviceOutput(lines=lines, prefill_blocks=1)
@@ -224,17 +235,15 @@ def test_a_paused_output_line_feeds_nothing_and_is_not_silent(monkeypatch):
     stream = backend.stream
     assert line is not None
     assert stream is not None
-    assert wait_until(lambda: len(stream.written) > 0)
-    stream.queued = stream.size  # a full device: the feeder would call it silent after 0.2 s
     out.close()
-    written = len(stream.written)
-    time.sleep(0.4)
-    assert len(stream.written) == written, "the thread writes nothing while the stream is stopped"
+    assert stream.state == "stopped"
+    time.sleep(0.4)  # and no period played
     assert not line.silent, "a paused device takes nothing on purpose"
-    stream.queued = 0
-    out.write(_block(0.1))
+    for _ in range(3):
+        out.write(_block(0.5))
     assert out.line is line
-    assert wait_until(lambda: len(stream.written) > written), "it feeds the device again"
+    assert stream.state == "started"
+    assert np.allclose(stream.period(256)[-8:], 0.5, atol=0.1), "it plays again"
     out.close()
     line.close()
 
@@ -264,7 +273,7 @@ def test_a_paused_input_line_is_not_silent_and_records_again_for_its_next_user(m
 
 def test_a_stream_that_does_not_start_again_closes_its_line_for_a_new_one():
     backend = FakeBackend()
-    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0, threaded=False)
+    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
     out = DeviceOutput(lines=lines)
     out.write(_block(0.1))
     first, stream = out.line, backend.stream
@@ -610,13 +619,8 @@ class _Collect:
 class _Quiet:
     """An output user that plays nothing."""
 
-    playing = False
-
-    def pull(self, frames: int) -> np.ndarray | None:
-        return None
-
-    def late(self, frames: int) -> bool:
-        return False
+    def look(self) -> int:
+        return 0
 
 
 class _Device:
@@ -643,7 +647,7 @@ class _Device:
 
         self.input.open = opening_input  # type: ignore[method-assign]
         self.output.open = opening_output  # type: ignore[method-assign]
-        self.lines = own_lines(output_backend=self.output, input_backend=self.input, threaded=False)
+        self.lines = own_lines(output_backend=self.output, input_backend=self.input)
         self._done = threading.Event()
         self._thread = threading.Thread(target=self._deliver, daemon=True)
         self._thread.start()

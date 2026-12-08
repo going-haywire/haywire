@@ -166,7 +166,7 @@ class AudioDevicesState(AppState):
         self._revive_stop = threading.Event()
         self.lines = Lines(
             lambda: self.system().output_backend(),
-            lambda: self.system().input_backend(python_callbacks=_python_callbacks_from_settings()),
+            lambda: self.system().input_backend(),
             grace_s=lambda: self.grace_s(),
             on_changed=self._line_changed,
         )
@@ -519,14 +519,15 @@ class AudioDevicesState(AppState):
         """
         line = self.lines.take_output(self.resolve(name, "output"), tone, self.device_buffer_s(name))
         try:
-            tone.prepare(line.sample_rate, line.channels)
+            tone.play(line)
             deadline = time.monotonic() + TONE_WAIT_S
             while not tone.done and not line.closed and time.monotonic() < deadline:
                 time.sleep(REVIVE_POLL_S)
             if tone.done and not line.closed:
                 # What the device still holds plays out before the tone's user leaves.
-                time.sleep(min(TONE_WAIT_S, line.device_frames / (line.sample_rate or 1)))
+                time.sleep(min(TONE_WAIT_S, line.device_latency))
         finally:
+            tone.stop(line)
             line.remove_user(tone)
 
     # -- what the nodes use ---------------------------------------------------------------
@@ -855,19 +856,6 @@ def _grace_from_settings() -> float:
         # Best effort: a setting that cannot be read leaves the default grace period.
         logger.debug("grace_period_s unreadable; using %s", DEFAULT_GRACE_S, exc_info=True)
         return DEFAULT_GRACE_S
-
-
-def _python_callbacks_from_settings() -> bool:
-    from haybale_audio.settings.audio_settings import (
-        AudioSettings,
-    )  # reload: the settings class is looked up fresh
-
-    try:
-        return bool(AudioSettings().python_callbacks)
-    except Exception:
-        # Best effort: a setting that cannot be read leaves the C callbacks where they load.
-        logger.debug("python_callbacks unreadable; C callbacks where they load", exc_info=True)
-        return False
 
 
 def _watch_from_settings() -> float:

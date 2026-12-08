@@ -12,27 +12,65 @@ from typing import Protocol
 import numpy as np
 
 from haybale_audio.io.devices import DeviceEntry, Kind
+from haybale_audio.io.rings import RingCounts
 
-#: Called with each block, on the device's thread or, where the callback is C's, on the stream's
-#: reader thread: (frames, channels) float32, whether the device reported lost input, and the
-#: frames lost just before this block, counted by the sound system from its own clock and by the
-#: C callback's ring (0 when it cannot tell).
+#: Called with each block, on the stream's reader thread, or on JACK's thread: (frames, channels)
+#: float32, whether the device reported lost input, and the frames lost just before this block,
+#: counted by the C callback (0 when the sound system cannot tell).
 InputCallback = Callable[[np.ndarray, bool, int], None]
 
 
+class OutputRing(Protocol):
+    """One user's ring on an output stream: the user writes into it, the stream plays it in the sum.
+
+    ``write`` runs on the user's thread, ``counts`` on the Line's watch; neither waits on the device.
+    """
+
+    @property
+    def capacity(self) -> int:
+        """Frames the ring holds at most."""
+        ...
+
+    def write(self, data: np.ndarray) -> int:
+        """Queue ``data`` (frames, channels) float32; return the frames queued, fewer if the ring is full."""
+        ...
+
+    def counts(self) -> RingCounts:
+        """Return what the ring counted (``RingCounts``); ``ran_dry`` starts again."""
+        ...
+
+
 class OutputStream(Protocol):
+    """A device's output: it plays the sum of the rings it was given (``play``), and nothing else.
+
+    A stream stopped and started again plays nothing of before.
+    """
+
     def start(self) -> None: ...
     def stop(self) -> None: ...
     def close(self) -> None: ...
 
     @property
-    def buffer_frames(self) -> int:
-        """Frames the device holds ahead of playback when its buffer is full."""
+    def latency(self) -> float:
+        """Seconds from the rings to the device's output, as the device reports them."""
         ...
 
     @property
-    def write_available(self) -> int:
-        """Frames the device can take without blocking."""
+    def holds_buffer(self) -> bool:
+        """Whether the stream holds the Device Buffer itself, beyond the rings.
+
+        PortAudio's blocking fallback does; its users' rings then hold only the Prefill.
+        """
+        ...
+
+    @property
+    def delivered(self) -> int:
+        """Frames the device asked for since the stream opened: grows while the device plays."""
+        ...
+
+    @property
+    def period_frames(self) -> int:
+        """Frames of the device's last period; 0 before the first."""
         ...
 
     @property
@@ -40,8 +78,28 @@ class OutputStream(Protocol):
         """Why the sound system ended the stream, once it has; ``None`` while it plays."""
         ...
 
-    def write(self, data: np.ndarray) -> bool:
-        """Block until the device has room for ``data`` (frames, channels); return ``True`` if it ran dry."""
+    def ring(self, frames: int) -> OutputRing:
+        """Return a new ring of ``frames`` frames of the stream's channels; it plays once ``play``-ed.
+
+        Raises:
+            MemoryError: The ring cannot be made.
+        """
+        ...
+
+    def play(self, ring: OutputRing) -> None:
+        """Add ``ring`` to the sum from the next period on; its first short period is no dropout.
+
+        Raises:
+            RuntimeError: The stream plays as many rings as it can.
+        """
+        ...
+
+    def pause(self, ring: OutputRing) -> None:
+        """Take ``ring`` out of the sum and empty it; it plays again after ``play``."""
+        ...
+
+    def drop(self, ring: OutputRing) -> None:
+        """Take ``ring`` out of the sum, for good: its user is done with it."""
         ...
 
 
@@ -53,7 +111,11 @@ class OutputBackend(Protocol):
     def open(
         self, device: str | int | None, sample_rate: int, channels: int, latency: float | None = None
     ) -> OutputStream:
-        """Open a stream; ``latency`` is the device buffer in seconds, ``None`` for the device's default."""
+        """Open a stream; ``latency`` is the Device Buffer in seconds, ``None`` for the device's default.
+
+        Only a stream that ``holds_buffer`` uses ``latency``; the others play their rings at the
+        device's least latency.
+        """
         ...
 
 
@@ -71,7 +133,7 @@ class InputStream(Protocol):
     def delivered(self) -> int | None:
         """Frames the device delivered since the stream opened, counted by a C callback.
 
-        ``None`` where the callback is Python's: a block reaching Python is the only sign of input.
+        ``None`` where no C callback counts: a block reaching Python is the only sign of input.
         """
         ...
 
@@ -145,6 +207,4 @@ class SoundSystem(Protocol):
 
     def output_backend(self) -> OutputBackend: ...
 
-    def input_backend(self, *, python_callbacks: bool = False) -> InputBackend:
-        """Return the input backend; ``python_callbacks`` keeps the Python callbacks where C's would run."""
-        ...
+    def input_backend(self) -> InputBackend: ...
