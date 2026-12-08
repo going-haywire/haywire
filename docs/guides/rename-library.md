@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: Renaming a project-local haybale library with the `haywire rename` CLI, and confirming the result with `haywire verify`
+scope: Read before renaming a project-local library (before sharing it) — `haywire rename`, what it rewrites and leaves, the preflight checks, confirming with `haywire verify`
 see-also:
   - ./rename-components.md
   - ../haybale/haybale-canon.md
@@ -12,17 +12,17 @@ see-also:
 
 # Renaming a library — Author guide
 
-Renaming a library is a step that requires carefull consideration. 
+Renaming a library is a step that requires careful consideration.
 
 Renaming a library will break all graphs that are using the libraries components - and potentially other libraries that rely on this one, too.
 
 It is thus only recommended to be done once: when you plan to share your existing project and its local library with other people.
 
-Its is actually a required step before you can use the share wizard, because your local library is named "hay-<projectname>" but the share wizard only accepts "haybale-<name>"
+It is a required step before you can use the share wizard: your local library is named `hay-<projectname>`, and the share wizard only accepts `haybale-<name>`.
 
-The rename tool does not only rename the library - it also scans the complete project for references and converts them. This includes self refereces within the library itself, but also all your graphs in your project; A library's distribution name is stamped into every component's registry key (`hay-your-lib:node:Resize`) and into every saved graph that uses it.
+The rename tool does not only rename the library - it also scans the complete project for references and converts them. This includes self references within the library itself, but also all your graphs in your project; A library's distribution name is stamped into every component's registry key (`hay-your-lib:node:Resize`) and into every saved graph that uses it.
 
-The library rename **cannot** be done from within the studio. Stop the studio before you do it. The tool runs only from the command line.
+The library rename **cannot** be done from within the studio. Stop the studio before you do it. The tool runs only from the command line: [`haywire rename`](../reference/cli/rename.md).
 
 ## 1. The short version
 

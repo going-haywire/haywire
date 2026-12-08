@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: Worked examples of each node role — CONTROL (multi-pin dispatch), DATA (pure compute), EVENT (with matching emitter), LOOPBACK (round-trip with break)
+scope: Read when choosing a node's role — one worked example each of CONTROL (dispatch by control pin), DATA (pure compute), EVENT (with its matching emitter) and LOOPBACK (round-trip with break)
 see-also:
   - ../components/nodes/node-canon.md
   - ./ports.md
@@ -11,15 +11,22 @@ see-also:
 
 # Node roles — worked examples
 
-The node authoring API — the [`@node`](../reference/api/node.md) decorator, lifecycle hooks, the worker contract, port access, `rejig()`, groups — is documented in [components/nodes/node-canon](../components/nodes/node-canon.md). This guide shows what's distinctive about each **role**: CONTROL, DATA, EVENT, and LOOPBACK. Each example is minimal — only the role-specific bits are explained inline; everything else is in the canon.
+A node declares its role with `node_type=` on [`@node`](../reference/api/node.md), and the
+role decides how the graph runs it. Each role asks for certain ports, checked when the
+graph is validated: [`NodeType`](../reference/api/NodeType.md). The rest of authoring a
+node (lifecycle, worker, ports, reconfiguring) is in the
+[node canon](../components/nodes/node-canon.md); this page shows only what is distinctive
+about each role.
 
-## CONTROL — multi-pin dispatch
+## CONTROL — follows control flow
 
-A CONTROL node has at least one EXEC inlet *and* outlet. When it has **multiple** EXEC inlets, the worker uses `context.control_pin` to discover which one fired and dispatch accordingly.
+A control node has at least one [`EXEC`](../reference/api/types.md#exec) inlet and one
+outlet. Its worker returns the id of the outlet control continues from
+([`BaseNode.worker`](../reference/api/BaseNode.md#worker)). With several control inlets,
+[`ExecutionContext.control_pin`](../reference/api/ExecutionContext.md#control_pin) says
+which one fired (the [loop](#loopback-round-trip-with-break) below dispatches on it).
 
 Source: `barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py`
-
-`CallbackEmitProbeNode` is a CONTROL node with one EXEC inlet (`execute`) and one EXEC outlet (`exec`). It also demonstrates `POOLED[CALLBACK]` as an inlet, `post_init()` for non-serializable state, and dispatching via `context.emit_callback`:
 
 ```python
 --8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.py:callback_emit_probe_node"
@@ -27,15 +34,16 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/callback_emit_probe.
 
 from: `CallbackEmitProbeNode` — registry_key: `haybale-testing:node:CallbackEmitProbeNode`
 
-**Role-specific:** EXEC inlet (`execute`) + EXEC outlet (`exec`) makes this CONTROL. The worker returns the outlet ID `"exec"` to continue control flow. `context.emit_callback(event_name=..., payload=...)` dispatches to listener nodes by name. `POOLED[CALLBACK].as_inlet(...)` collects all connected listener IDs into a dict.
+One control inlet, `execute`, and one outlet, `exec`, which the worker returns. On the way
+it emits callbacks to the listeners its pooled inlet collects
+([ports](./ports.md#a-pooled-inlet-in-the-worker)).
 
 ## DATA — pure compute
 
-A DATA node has **no EXEC ports**. It runs only when a downstream CONTROL node demands one of its outputs. Its worker returns `None` and writes results via `self.out(...)`.
+A data node has no control pins. It runs when a downstream node needs one of its outputs
+and a port of it changed; its worker writes with `self.out()` and returns `None`.
 
 Source: `barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py`
-
-`AddFloatProbeNode` is the minimal DATA node: two FLOAT inlets, one FLOAT outlet, worker adds them and returns `None`:
 
 ```python
 --8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py:add_float_probe_node"
@@ -43,17 +51,15 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/add_float_probe.py`
 
 from: `AddFloatProbeNode` — registry_key: `haybale-testing:node:AddFloatProbeNode`
 
-**Role-specific:** no EXEC ports, returns `None`, runs lazily on demand from downstream.
+## EVENT — the entry point of a flow
 
-## EVENT — `event_subscription`
+An event node has no inlet with a pin. It starts a control flow when its event fires:
+the event is [`BaseNode.event_subscription`](../reference/api/BaseNode.md#event_subscription),
+set in [`BaseNode.post_init`](../reference/api/BaseNode.md#post_init).
 
-An EVENT node has no EXEC inlet either, but unlike DATA it is an **entry point** of a control flow: it runs when an event source fires. The role-defining hook is `self.event_subscription`, set in `post_init()`.
-
-### System event
+### A system event
 
 Source: `barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py`
-
-`BeginPlayProbeNode` fires once when execution starts, emitting the current timestamp:
 
 ```python
 --8<-- "barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py:begin_play_probe_node"
@@ -61,15 +67,16 @@ Source: `barn/haybale-testing/haybale_testing/nodes/testbed/begin_play_probe.py`
 
 from: `BeginPlayProbeNode` — registry_key: `haybale-testing:node:BeginPlayProbeNode`
 
-**Role-specific:** `event_subscription = SystemEvent(SystemEventType.BEGIN_PLAY)` in `post_init()`. No EXEC inlet — the framework dispatches the event source instead. Worker returns the outlet ID `"exec"` to trigger control flow.
+It subscribes to [`SystemEvent`](../reference/api/SystemEvent.md)
+([`SystemEventType.BEGIN_PLAY`](../reference/api/SystemEventType.md)), so it runs once when
+execution starts, and returns `"exec"` to start its flow.
 
-### Callback event pair (listener + emitter)
+### A callback and its emitter
 
-`event_subscription` also accepts [`CallbackEvent(event_name=...)`](../reference/api/CallbackEvent.md), which lets one node trigger another by name. A callback listener needs a matching emitter, so we show the pair together.
+A [`CallbackEvent`](../reference/api/CallbackEvent.md) subscription lets one flow start
+another by name. A listener needs an emitter, so the two come as a pair.
 
-**Listener** — source: `barn/haybale-example/haybale_example/nodes/emits/callback_event.py`
-
-`CallbackEventNode` listens for named callbacks from other flows. It broadcasts its own ID via a [`CALLBACK`](../reference/api/types.md#callback) outlet so emitters can wire to it, and updates its `event_subscription` dynamically when the config changes:
+**Listener.** Source: `barn/haybale-example/haybale_example/nodes/emits/callback_event.py`
 
 ```python
 --8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_event.py:callback_event_node"
@@ -77,9 +84,10 @@ from: `BeginPlayProbeNode` — registry_key: `haybale-testing:node:BeginPlayProb
 
 from: `CallbackEventNode` — registry_key: `haybale-example:node:CallbackEventNode`
 
-**Emitter** — source: `barn/haybale-example/haybale_example/nodes/emits/callback_emit.py`
+The example subscribes through a private method of its delivery bag, until [#424](https://github.com/going-haywire/haywire/issues/424) is fixed;
+copy its shape, not that call.
 
-`CallbackEmitNode` is the CONTROL counterpart: it has an EXEC inlet, reads connected listener IDs via `POOLED[CALLBACK]`, and emits to them via `context.emit_callback`:
+**Emitter.** Source: `barn/haybale-example/haybale_example/nodes/emits/callback_emit.py`
 
 ```python
 --8<-- "barn/haybale-example/haybale_example/nodes/emits/callback_emit.py:callback_emit_node"
@@ -87,24 +95,36 @@ from: `CallbackEventNode` — registry_key: `haybale-example:node:CallbackEventN
 
 from: `CallbackEmitNode` — registry_key: `haybale-example:node:CallbackEmitNode`
 
-**What the pair shows:**
+What the pair shows:
 
-- **One listener, many emitters:** a [`CALLBACK`](../reference/api/types.md#callback) outlet fans out by its link ceiling, so a listener needs no flag to target several emitters (port detail in [guides/ports](./ports.md)).
-- **`POOLED[CALLBACK].as_inlet(...)`** on the emitter collects all connected listener IDs into a dict (port detail in [guides/ports](./ports.md)).
-- **`context.emit_callback(event_name=..., payload=...)`** dispatches to subscribers. Passing every subscriber name in one emit lets listeners set to *Pooled* share the callback.
-- **`delivery = bag(DeliverySettings)`** on the listener gives it the *Delivery* setting (Every / Pooled), passed into [`CallbackEvent(delivery=...)`](../reference/api/CallbackEvent.md) and re-read when the setting changes. See [callbacks](../architecture/execution/callbacks/callbacks-arch.md#delivery-every-or-pooled).
-- **`context.trigger.payload`** delivers the emitter's payload to the listener's worker.
-- **`wrapper.request_graph_reassembly()`** is called when the subscription changes so the flow graph is rebuilt with the new wiring.
+- **The wire is a callback pin.** The listener offers its name on a
+  [`CALLBACK`](../reference/api/types.md#callback) outlet, which fans out, so one listener
+  serves any number of emitters; the emitter collects every listener linked to its pooled
+  inlet ([ports](./ports.md)).
+- **One emit, many listeners.**
+  [`ExecutionContext.emit_callback`](../reference/api/ExecutionContext.md#emit_callback)
+  takes one name or several; naming every listener in one emit lets the listeners set to
+  *Pooled* share it.
+- **Delivery is a setting.** The listener's [`DeliverySettings`](../reference/api/DeliverySettings.md)
+  bag ([`bag`](../reference/api/bag.md)) gives it *Every* or *Pooled*, passed into its
+  subscription and re-read when the setting changes
+  ([callbacks](../architecture/execution/callbacks/callbacks-arch.md#delivery-every-or-pooled)).
+- **The payload arrives with the trigger:**
+  [`ExecutionContext.trigger`](../reference/api/ExecutionContext.md#trigger).
+- **A changed subscription rebuilds the flows.** After replacing its subscription, the
+  listener calls
+  [`NodeWrapper.request_graph_reassembly`](../reference/api/NodeWrapper.md#request_graph_reassembly).
 
-For the framework's dispatch model — listener registration by the Interpreter, the callback wire type, CallbackManager — see [architecture/execution/callbacks](../architecture/execution/callbacks/callbacks-arch.md).
+How callbacks are dispatched: [callbacks](../architecture/execution/callbacks/callbacks-arch.md).
 
 ## LOOPBACK — round-trip with break
 
-A LOOPBACK node fires an EXEC outlet, control flows through downstream nodes, and **returns to the same node** to run its worker again. The role-defining marker is `needs_loopback=True` on the body outlet.
+A loopback node fires an outlet, control runs through the nodes downstream, and returns
+to the node, which runs its worker again. The loop body is the outlet declared with
+`needs_loopback=True` ([`DataPort.needs_loopback`](../reference/api/DataPort.md#needs_loopback));
+another outlet is the exit.
 
 Source: `barn/haybale-core/haybale_core/nodes/for_loop.py`
-
-`ForLoopNode` iterates from `start` to `end` with a configurable `step`. A second EXEC inlet (`break_loop`) provides early exit:
 
 ```python
 --8<-- "barn/haybale-core/haybale_core/nodes/for_loop.py:for_loop_node"
@@ -112,8 +132,9 @@ Source: `barn/haybale-core/haybale_core/nodes/for_loop.py`
 
 from: `ForLoopNode` — registry_key: `haybale-core:node:ForLoopNode`
 
-**Role-specific:**
-
-- **`needs_loopback=True`** on `loop_body` declares the round-trip: the VM remembers this node and returns control to it after the body completes.
-- **`context.control_pin` dispatch** distinguishes three cases: `'execute'` (first entry), `'break_loop'` (early exit), and anything else (re-entry from the body). This is the same `control_pin` mechanism shown in the CONTROL example, used here for iteration state.
-- **`post_init()`** initialises instance variables for loop state (index, end, step) — these survive across the multiple worker calls that make up one loop run.
+The worker tells three entries apart by
+[`ExecutionContext.control_pin`](../reference/api/ExecutionContext.md#control_pin): `execute`
+starts the loop, `break_loop` ends it early through `stopped`, and a return from the body
+steps it, through `loop_body` again or out through `completed`. The loop's state lives on
+the node, set up in [`BaseNode.post_init`](../reference/api/BaseNode.md#post_init), since it
+spans many worker calls.

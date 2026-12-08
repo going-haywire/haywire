@@ -80,6 +80,7 @@ resolve to nothing, and a link to a source file names a path the wheel does not 
 | `--8<--` embed | the embedded code, expanded; a missing file or tag fails the bake |
 | link to another page (`../guides/ports.md`) | `farmhand://docs/guides/ports.md` |
 | link to a source file or folder of the repository | its GitHub `blob` or `tree` URL at the release's tag |
+| picture under `docs/` (`![…](../images/scenes/first-graph.png)`) | its URL on the published site, from `site_url` in `mkdocs.yml`, alt text kept: the wheel ships no pictures, and the bake reads only the link, not the file |
 
 The output goes to `packages/haywire-core/src/haywire/_baked_docs/`, gitignored but for a
 `.gitkeep` that keeps editable installs building. The haywire-core wheel and sdist

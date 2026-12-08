@@ -1,10 +1,11 @@
 """Bake the full ``docs/`` tree to pure markdown for the haywire-core wheel.
 
 Farmhand serves docs to the attached agent as MCP resources. Raw ``docs/`` is
-unservable in three ways: ``--8<--`` snippet directives ship unexpanded,
+unservable in four ways: ``--8<--`` snippet directives ship unexpanded,
 relative ``.md`` cross-links don't resolve over MCP, and relative source-file
 links (``../../../barn/...``) point at paths that don't exist in the wheel and
-already 404 on the published site. This script fixes all three at build time:
+already 404 on the published site; pictures are not in the wheel. This script
+fixes all four at build time:
 
 1. **Snippet expansion** — every ``--8<-- "file:section"`` is expanded to the
    referenced source via ``pymdownx.snippets.SnippetPreprocessor`` (markdown →
@@ -13,6 +14,10 @@ already 404 on the published site. This script fixes all three at build time:
    agent passes straight to ``read_resource``.
 3. **Source-file link targets** — rewritten to versioned GitHub blob/tree URLs
    ``https://github.com/going-haywire/haywire/blob/v{version}/<repo-path>``.
+4. **Pictures under ``docs/``** — rewritten to the published site's URL
+   (``site_url`` in ``mkdocs.yml``), the alt text kept: the pictures of the studio
+   are generated and gitignored, so GitHub has none of them, and the wheel ships no
+   images. The rewrite needs only the link, not the file.
 
 The result is written to a gitignored mirror under the haywire-core package dir
 (``src/haywire/_baked_docs/``) that the wheel force-includes as ``haywire/docs``.
@@ -31,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import shutil
 import sys
 import tomllib
@@ -48,6 +54,9 @@ DEFAULT_OUT = REPO_ROOT / "packages" / "haywire-core" / "src" / "haywire" / "_ba
 #: The page ``scripts/generate_reference.py`` writes first; without it the wheel would ship no API reference.
 API_INDEX = DOCS_ROOT / "reference" / "api" / "index.md"
 CORE_PYPROJECT = REPO_ROOT / "packages" / "haywire-core" / "pyproject.toml"
+MKDOCS_YML = REPO_ROOT / "mkdocs.yml"
+#: The files the site serves as pictures; a link to one under ``docs/`` points at the site.
+IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"})
 
 GITHUB_BLOB_BASE = "https://github.com/going-haywire/haywire/blob"
 GITHUB_TREE_BASE = "https://github.com/going-haywire/haywire/tree"
@@ -56,6 +65,18 @@ GITHUB_TREE_BASE = "https://github.com/going-haywire/haywire/tree"
 def core_version() -> str:
     data = tomllib.loads(CORE_PYPROJECT.read_text(encoding="utf-8"))
     return data["project"]["version"]
+
+
+def site_url() -> str:
+    """The published site's root URL, ``site_url`` in ``mkdocs.yml``, ending in ``/``.
+
+    Read by pattern, not parsed: ``mkdocs.yml`` holds ``!!python/name`` tags a plain YAML
+    loader rejects.
+    """
+    match = re.search(r"^site_url:\s*(\S+)", MKDOCS_YML.read_text(encoding="utf-8"), re.MULTILINE)
+    if match is None:
+        raise RuntimeError(f"No site_url in {MKDOCS_YML}")
+    return match.group(1).rstrip("/") + "/"
 
 
 def _normalise_version(version: str) -> str:
@@ -86,10 +107,18 @@ def build_snippet_preprocessor() -> SnippetPreprocessor:
     raise RuntimeError("SnippetPreprocessor not found on the Markdown instance")
 
 
-def _github_url(doc_path: Path, version_tag: str) -> Callable[[Path], str | None]:
-    """Map a linked source file or folder of the repository to its GitHub URL at ``version_tag``."""
+def _file_url(doc_path: Path, version_tag: str, site: str) -> Callable[[Path], str | None]:
+    """Map a linked file other than a page to the URL an agent can open.
+
+    A picture under ``docs/`` maps to its URL on the site at ``site``, whether or not it
+    exists yet (the pictures of the studio are generated, see the module docstring); any
+    other file or folder of the repository to its GitHub URL at ``version_tag``.
+    """
+    docs_root = DOCS_ROOT.resolve()
 
     def url(target: Path) -> str | None:
+        if target.suffix.lower() in IMAGE_SUFFIXES and target.is_relative_to(docs_root):
+            return f"{site}{target.relative_to(docs_root).as_posix()}"
         try:
             rel = target.relative_to(REPO_ROOT.resolve())
         except ValueError:
@@ -104,25 +133,27 @@ def _github_url(doc_path: Path, version_tag: str) -> Callable[[Path], str | None
     return url
 
 
-def rewrite_links(text: str, doc_path: Path, version_tag: str) -> str:
-    """Point the page's links at ``farmhand://docs/…`` and its source links at GitHub."""
-    return links.rewrite_links(
-        text, doc_path, DOCS_ROOT, lambda path: f"farmhand://docs/{path}", _github_url(doc_path, version_tag)
-    )
+def rewrite_links(text: str, doc_path: Path, version_tag: str, site: str) -> str:
+    """Point page links at ``farmhand://docs/…``, pictures at the site, source links at GitHub."""
+    file_url = _file_url(doc_path, version_tag, site)
+    return links.rewrite_links(text, doc_path, DOCS_ROOT, lambda path: f"farmhand://docs/{path}", file_url)
 
 
-def bake_file(src: Path, preprocessor: SnippetPreprocessor, doc_path: Path, version_tag: str) -> str:
+def bake_file(
+    src: Path, preprocessor: SnippetPreprocessor, doc_path: Path, version_tag: str, site: str
+) -> str:
     lines = src.read_text(encoding="utf-8").splitlines()
     expanded = preprocessor.run(list(lines))
     text = "\n".join(expanded)
     if not text.endswith("\n"):
         text += "\n"
-    return rewrite_links(text, doc_path, version_tag)
+    return rewrite_links(text, doc_path, version_tag, site)
 
 
 def bake(out_dir: Path, version: str) -> int:
     version_tag = _normalise_version(version)
     preprocessor = build_snippet_preprocessor()
+    site = site_url()
 
     # Idempotent: clear and rewrite the whole mirror.
     if out_dir.exists():
@@ -139,7 +170,7 @@ def bake(out_dir: Path, version: str) -> int:
     md_files = sorted(DOCS_ROOT.rglob("*.md"))
     for src in md_files:
         rel = src.relative_to(DOCS_ROOT)
-        baked = bake_file(src, preprocessor, rel, version_tag)
+        baked = bake_file(src, preprocessor, rel, version_tag, site)
         dest = out_dir / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(baked, encoding="utf-8")

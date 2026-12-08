@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: Graph notices — posting a message about an open graph from a library, and what the haystack row shows
+scope: Read when a library should tell the user something about an open graph — posting and retracting a graph notice, and what the Haystack row shows
 see-also:
   - ../adr/0069-graph-notices-are-a-library-extensible-store.md
   - model-catalogs.md
@@ -12,26 +12,33 @@ see-also:
 
 ## 1. What the user sees
 
-A **graph notice** is a message a library posts about one open graph. In the **HaystackEditor**, a row whose graph has notices shows a notice icon with a count beside play. Clicking it opens a popup that lists every notice. A notice with an action shows its button, such as **Show in Models**, but only to a session that meets the notice's `requires` tier. A notice marked `dismissable` has a dismiss button; dismissal hides it in that editor only.
+A **graph notice** is a message a library posts about one open graph. In the **Haystack** editor, a row whose graph has notices shows a notice icon with a count beside play. Clicking it opens a popup that lists every notice. A notice with an action shows its button, such as **Show in Models**, but only to a session that meets the notice's `requires` tier. A notice marked `dismissable` has a dismiss button; dismissal hides it in that editor only.
 
 Notices never disable play. Two producers exist today: the models **needs-list** (models the graph refers to that this machine does not have) and the load-time library compatibility findings (a library version differing from the one the graph was saved with).
 
 ## 2. Posting a notice
 
-A notice is a `GraphNotice` in `haybale_graph_editor.notices`:
+A notice is a frozen dataclass of haybale-graph-editor:
 
 ```python
 --8<-- "barn/haybale-graph-editor/haybale_graph_editor/notices.py:graph_notice"
 ```
 
-Post and retract through `GraphAppState`; both are safe to call from any thread:
+The graph editor's app-wide state holds them, per open graph:
 
 ```python
 --8<-- "barn/haybale-graph-editor/haybale_graph_editor/states/graph_app_state.py:post_and_retract_notice"
 ```
 
-Key the notice with your library id (`haybale-models:needs`); posting under an existing key replaces it, so a producer re-posts on every change without checking first. Retract when the reason is gone. To know when to re-walk graphs, register a zero-argument listener with `GraphAppState.add_graphs_listener`; it fires when a graph opens or closes.
+from: `GraphAppState` — registry_key: `haybale-graph-editor:state:GraphAppState`
 
-Posting fires the payload-free cross-session signal `GraphNoticesChanged`, and every haystack editor re-reads the store. Notices are runtime state: they are neither saved with the graph nor kept after it closes.
+- **Key the notice with your library id** (`haybale-models:needs`). Posting under a key
+  that exists replaces that notice, so a producer posts again on every change without
+  checking first, and retracts when the reason is gone.
+- **Re-walk the graphs when one opens or closes.** The same state takes a listener for
+  that (`add_graphs_listener`).
+- **Notices are runtime state.** They are not saved with the graph and go when it closes.
+  Every Haystack editor, in every session, redraws its rows when one changes.
 
-See [ADR 0069](../adr/0069-graph-notices-are-a-library-extensible-store.md) for why the store lives on `GraphAppState` and not in the haystack.
+Why the store lives in the graph editor's state and not in the Haystack:
+[ADR 0069](../adr/0069-graph-notices-are-a-library-extensible-store.md).

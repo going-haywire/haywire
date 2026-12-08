@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: Flow meters — what the bars on a running graph's haystack row show, how they are measured and graded, and how to turn them off
+scope: Read when a running graph's Haystack row shows load bars — what the bars on a running graph's haystack row show, how they are measured and graded, and how to turn them off
 see-also:
   - ../architecture/execution/execution-arch.md
   - ../adr/0064-flows-that-share-a-node-share-a-runner.md
@@ -13,7 +13,7 @@ see-also:
 
 ## 1. What the user sees
 
-A running graph's row in the **HaystackEditor** shows a **flow meter** where the overflow menu is for a stopped graph: one thin bar for the worst **Flow**. The bar fills with the Flow's load and is green, amber or red.
+A running graph's row in the **Haystack** editor shows a **flow meter** where the overflow menu is for a stopped graph: one thin bar for the worst **Flow**. The bar fills with the Flow's load and is green, amber or red.
 
 Clicking the bar opens a strip of one bar per Flow on the same line, left of the bar. The strip is ordered worst first, nearest the end of the row, with a gap between **execution groups** (Flows in a group share one runner thread and can stall each other). The name keeps all its text: bars that do not fit are cut off, least severe first, and widening the action slot shows them. Hover a bar for the Flow's name, load, frames per second, queue and drops. A stopped graph shows nothing.
 
@@ -21,7 +21,7 @@ The **Show flow meters** setting turns the meters off. It is in the library sett
 
 ## 2. What is measured
 
-All figures come from the counters each **FlowQueue** keeps, read twice and compared:
+All figures come from the counters each Flow's queue keeps, read twice and compared:
 
 | Figure | Meaning |
 |---|---|
@@ -33,7 +33,7 @@ All figures come from the counters each **FlowQueue** keeps, read twice and comp
 
 ## 3. How a Flow is graded
 
-A Flow is amber from 70% and red from 90% of the larger of its own load and its runner load. A BLOCK-mode Flow is also graded by queue fill (amber from 50%, red from 80%) and is red for 5 seconds after any drop. A DROP-mode Flow drops by design, so a single drop means nothing: it turns amber only when more than 10% of its Triggers are dropped, and its queue fill is not graded, because a one-slot queue is full whenever a Trigger waits. The limits are the defaults of `Thresholds` in `haywire.core.execution.flow_metrics`.
+A Flow is amber from 70% and red from 90% of the larger of its own load and its runner load. A BLOCK-mode Flow is also graded by queue fill (amber from 50%, red from 80%) and is red for 5 seconds after any drop. A DROP-mode Flow drops by design, so a single drop means nothing: it turns amber only when more than 10% of its Triggers are dropped, and its queue fill is not graded, because a one-slot queue is full whenever a Trigger waits. These are the meter's default limits.
 
 ## 4. Cost
 
@@ -41,13 +41,7 @@ Sampling runs on the server, 2 Hz per editor, while at least one graph is runnin
 
 ## 5. Reading the counters from code
 
-`Interpreter.flow_metrics()` returns a `FlowSnapshot` per assembled Flow. A `FlowMeterSampler` turns successive snapshots into a `MeterReading`:
-
-```python
-sampler = FlowMeterSampler()
-sampler.update(interpreter.flow_metrics())          # primes the sampler
-reading = sampler.update(interpreter.flow_metrics())
-for group in reading.groups:                        # worst group first
-    for flow in group.flows:                        # worst flow first
-        print(flow.entry_node_id, flow.severity, f"{flow.load:.0%}", flow.dropped_total)
-```
+The counters, the sampler that turns two reads into the figures above, and the grading
+are internal to the execution core, not part of [`haywire.api`](../reference/api/index.md):
+their contract is the docstrings in `haywire/core/execution/flow_metrics.py`, and the
+Haystack's meter (`barn/haybale-haystack/`) is the one reader.
