@@ -1,0 +1,6830 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A Blueprint-inspired visual programming system — dual-flow control + data, library plugin model, hot-reload-first development.">
+      
+      
+      
+        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/guides/sharing-libraries/">
+      
+      
+        <link rel="prev" href="../../haybale/marketplace/marketplace-canon/">
+      
+      
+        <link rel="next" href="../../collaboration/share-an-update/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Sharing libraries - Haywire Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <style>[data-haywire-dev-note][hidden] { display: none; }</style>
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sharing-libraries-author-guide" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You are not reading the newest release.
+  <a href="../../.."><strong>Read the docs of the newest release.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Haywire Documentation" class="md-header__button md-logo" aria-label="Haywire Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Haywire Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sharing libraries
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../use/install-and-run/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Use
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      
+  
+  
+  
+    
+  
+  
+    
+    
+      
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../components/nodes/node-canon/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Build
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../development/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Develop
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Haywire Documentation" class="md-nav__button md-logo" aria-label="Haywire Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Haywire Documentation
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/install-and-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install and run
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/subscribe-and-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Subscribe and install
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/create-and-share/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Create and share
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../subscribing-to-marketplaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Subscribing to marketplaces
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../flow-meters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Flow meters
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setting up with an agent
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/first-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first graph
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/studio-tour/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A tour of the studio
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Build
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_1" id="__nav_3_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_1_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_1" id="__nav_3_1_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Components
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_1_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Components
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/nodes/node-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nodes
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/datatypes/datatype-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datatypes
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/adapters/adapter-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adapters
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/settings/setting-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/widgets/widget-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Widgets
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/skins/skin-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skins
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/themes/theme-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Themes
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/editors/editor-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Editors
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/panels/panel-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Panels
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/states/state-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    States
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/farmhands/farmhand-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Farmhands
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_2" id="__nav_3_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Across components
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Across components
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../node-roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node roles
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ports
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signals
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../panels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Panels
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model-catalogs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model catalogs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../graph-notices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Graph notices
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_3" id="__nav_3_1_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Libraries and sharing
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_1_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Libraries and sharing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../haybale/haybale-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authoring a haybale
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../haybale/marketplace/marketplace-canon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library marketplace
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing libraries
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharing libraries
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-short-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The short version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-publishing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Publishing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Publishing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-the-share-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 The Share editor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-the-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 The CLI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-running-it-twice-is-safe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 Running it twice is safe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-exit-codes-and-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 Exit codes and --json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-steps-only-the-owner-can-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 Steps only the owner can do
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-what-gets-published" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What gets published
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-what-has-to-be-true-before-you-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. What has to be true before you publish
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. What has to be true before you publish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-git-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Git requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-publish-from-the-default-branch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Publish from the default branch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-no-path-sources-outside-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 No path sources outside the repository
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-dependency-floors-must-exist-on-pypi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Dependency floors must exist on PyPI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-hosting-your-marketstall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Hosting your marketstall
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-under-the-hood" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Under the hood
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Under the hood">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-what-sharing-actually-requires" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 What sharing actually requires
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-the-shape-of-a-haybale-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2 The shape of a haybale library
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#63-keeping-the-manifests-honest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.3 Keeping the manifests honest
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#64-versioning-in-the-haywire-monorepo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.4 Versioning in the haywire monorepo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-the-full-author-cycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. The full author cycle
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. The full author cycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-release-reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Release reminders
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-releasing-through-a-pull-request-advanced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 Releasing through a pull request (advanced)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-common-pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Common pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-reading-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Reading on
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/share-an-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share an update
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../publish-to-pypi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Publishing to PyPI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rename-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renaming a library
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rename-components/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renaming components
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/rename-then-share/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rename, then share
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../haybale/metadata-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata flow
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../haybale/audio/audio-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live audio (haybale-audio)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Develop
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Develop
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup and commands
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_1_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../collaboration/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Working together
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_1_2" id="__nav_4_1_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Working together
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Basics
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The workflow
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_1_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1_2_5" id="__nav_4_1_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributors
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_4_1_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributors
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/first-contribution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A first contribution
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_1_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1_2_6" id="__nav_4_1_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintainers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_4_1_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Maintainers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/task-with-live-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A task with its live check
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/fork-pull-request/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A fork's pull request
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/core-and-library-change/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A change across core and a library
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/core-release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A core release
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/publish_releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Publishing releases
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/library-release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A library release
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/lead-and-tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lead and tasks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_1_2_6_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../collaboration/orchestrators/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Orchestrators
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_1_2_6_8" id="__nav_4_1_2_6_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_4_1_2_6_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1_2_6_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Orchestrators
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/orchestrators/t3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    T3 Code
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/orchestrators/t3-agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    T3 Code, for agents
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/orchestrators/herdr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    herdr
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/orchestrators/herdr-agent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    herdr, for agents
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/new-org-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A new org library
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/workstation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A developer's workstation
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/second-machine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A second machine
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/overview/overview-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/graph/graph-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Graph
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2_3" id="__nav_4_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Execution
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/execution/execution-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/execution/assembly/assembly-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assembly
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/execution/edges/edges-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Edges
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/execution/failures/exceptions-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worker exceptions
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/execution/callbacks/callbacks-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Callbacks
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/library-system/library-system-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library system
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../haybale/marketplace/haybale-marketplace-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Marketplace
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../haybale/marketplace/curated-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Curated marketplace
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/sharing/share-pipeline-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Share pipeline
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/hot-reload/hot-reload-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hot-reload
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/settings/settings-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/session-and-state/session-and-state-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session and state
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/errors/errors-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Errors
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/volumes/volumes-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volumes
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_2_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2_13" id="__nav_4_2_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Studio
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/studio/studio-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/studio/app-shell/app-shell-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    App shell
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/studio/canvas/canvas-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canvas
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/studio/rendering/rendering-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rendering
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/design/stepper-arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-step flows
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/agent-tooling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent tooling, what lives where
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../collaboration/brief/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The brief
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture decisions
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/component-naming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Component naming
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/design-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design guide
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/design-principles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design principles
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/coding-standards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding standards
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/questionnaire/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Questionnaire
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/doc-authoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a doc page
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/docs-pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How the docs are built and published
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_13" id="__nav_5_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File formats
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    File formats
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files/haybale-toml/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    haybale.toml
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files/pyproject-toml/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pyproject.toml
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files/marketstall-toml/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marketstall.toml
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/files/marketplace-toml/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    marketplace.toml
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Archive
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Archive
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../archive/whitepaper/Haywire_design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Whitepaper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-short-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The short version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-publishing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Publishing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Publishing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-the-share-editor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 The Share editor
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-the-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 The CLI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-running-it-twice-is-safe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 Running it twice is safe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-exit-codes-and-json" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 Exit codes and --json
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-steps-only-the-owner-can-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 Steps only the owner can do
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-what-gets-published" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What gets published
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-what-has-to-be-true-before-you-publish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. What has to be true before you publish
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. What has to be true before you publish">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-git-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Git requirements
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-publish-from-the-default-branch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Publish from the default branch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-no-path-sources-outside-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 No path sources outside the repository
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-dependency-floors-must-exist-on-pypi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 Dependency floors must exist on PyPI
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-hosting-your-marketstall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Hosting your marketstall
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-under-the-hood" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Under the hood
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Under the hood">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-what-sharing-actually-requires" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 What sharing actually requires
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#62-the-shape-of-a-haybale-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.2 The shape of a haybale library
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#63-keeping-the-manifests-honest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.3 Keeping the manifests honest
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#64-versioning-in-the-haywire-monorepo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.4 Versioning in the haywire monorepo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-the-full-author-cycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. The full author cycle
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. The full author cycle">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-release-reminders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 Release reminders
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#72-releasing-through-a-pull-request-advanced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.2 Releasing through a pull request (advanced)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-common-pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Common pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-reading-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Reading on
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+  
+  
+                  
+
+
+
+<h1 id="sharing-libraries-author-guide">Sharing libraries — Author guide<a class="headerlink" href="#sharing-libraries-author-guide" title="Permanent link">&para;</a></h1>
+<p>Publishing a library is one command, or one wizard. This guide starts there.
+Later sections cover the things that can stop a publish (§4), and what the
+pipeline is doing on your behalf (§6 onward) — worth reading once, not before
+your first share.</p>
+<p>For the consumer side, see <a href="../subscribing-to-marketplaces/">subscribing-to-marketplaces</a>.</p>
+<h2 id="1-the-short-version">1. The short version<a class="headerlink" href="#1-the-short-version" title="Permanent link">&para;</a></h2>
+<p>Sharing a library is easy. If you followed the standard way of setting up a
+haywire project, your project already contains its own library: every node,
+widget, type and other component you built for your graphs is already in it.
+All that is left is to share it.</p>
+<p>Before you start though you have to make a decision about your library name. You might have noticed that the folder inside <code>barn/</code> is called <code>haybale-your-lib</code> and the package inside it is called <code>haybale_your_lib</code>. This naming scheme was not chosen arbitrarily — it is the canonical form for haybale libraries because haybale-<em> is a namespae in [<a href="https://pypi.org">pypi</a>] (where all the python packages live) that is not used by any other project so far - the only haybale-</em> libraries there are, are the ones that are part of the haywire project (at least at the time of this writing). If you want to share your library with others, it is recommended to follow this naming scheme and use a name that is not already taken in pypi.org. You can check if a name is available by searching for it on pypi.org. But this only applies if you choose to share your library on pypi.org. If you choose to share it only via git (which this guide will cover) and amongst you friends, you can use any name you like, but it is still recommended to follow the haybale-* naming scheme to avoid confusion.</p>
+<p>If you do plan to share your library along a wider audience and want to avoid the painfull (for you and your library users) experience of having to rename your library later, it is recommended to choose a name you want that is available on pypi.org before you start with this process. Because if you don't, and your library name is already taken, your library and the other libary (that has a pypi package) will never be able to coexist in the same graph. Ever. Which would be a shame. But if you do, then once you have successfully shared your library with the approach described in this guide, you can follow the steps described in <a href="../publish-to-pypi/">publish-to-pypi</a> to publish your library on pypi.org as well.</p>
+<p>The process:</p>
+<ul>
+<li>
+<p>Document your components: write descriptions, tags, class docstrings.</p>
+</li>
+<li>
+<p>In the Marketplace browser → select your local library → in the Overview
+  editor press <strong>Edit</strong> and update the metadata.</p>
+</li>
+<li>
+<p>The <strong>haybale-share</strong> library (installable via the Marketplace) gives you a
+  wizard that steps you through the share process interactively. All you need
+  is a cloud account for a git repository.</p>
+</li>
+<li>
+<p>Once the wizard completes, your library is online for others to subscribe to.</p>
+</li>
+</ul>
+<p>You need a clean working tree, an <code>origin</code> remote on a recognised host, and to
+be on the default branch. The wizard checks all of it up front and offers a fix
+button where the repair is unambiguous — §4 has the details if a check stops
+you.</p>
+<h2 id="2-publishing">2. Publishing<a class="headerlink" href="#2-publishing" title="Permanent link">&para;</a></h2>
+<p>Publishing is <code>haywire share</code>. It publishes the whole <strong>project</strong>, not one
+library: every <code>barn/*</code> library is bumped to the same version (lockstep), docs
+are regenerated, <code>marketstall.toml</code> is rebuilt, and the result is committed,
+tagged <code>v&lt;version&gt;</code>, and pushed. See <a href="../../adr/0023-project-scoped-lockstep-sharing/">ADR-0023</a> for why the unit of sharing is the project.</p>
+<p>The same pipeline is available two ways — a wizard and a CLI.</p>
+<h3 id="21-the-share-editor">2.1 The Share editor<a class="headerlink" href="#21-the-share-editor" title="Permanent link">&para;</a></h3>
+<p>Open <strong>Share</strong> from the studio's left toolbar. It shows the project's
+publishing status — the barn libraries, their lockstep version — and a
+<strong>Share…</strong> button that opens the flow.</p>
+<p>Three screens:</p>
+<ol>
+<li><strong>Preflight</strong> runs the moment it opens and reports the earliest problem
+   it finds, with the repair inline where one is safe (see <a href="#4-what-has-to-be-true-before-you-publish">§4</a>).</li>
+<li><strong>Review</strong> carries every dependency decision and the version on one
+   screen. Findings with nothing to report collapse to a single ✓ line, so a
+   clean project is one screen and one click. Nothing is written until you
+   confirm here.</li>
+<li><strong>Publish</strong> regenerates docs, rebuilds the marketstall, then commits, tags
+   and pushes — one authorized action, with the subprocess output streamed.</li>
+</ol>
+<h3 id="22-the-cli">2.2 The CLI<a class="headerlink" href="#22-the-cli" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--bump<span class="w"> </span>patch
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--dry-run<span class="w">      </span><span class="c1"># report only; writes nothing</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--status<span class="w">       </span><span class="c1"># one state and the next step; writes nothing</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--resume<span class="w">       </span><span class="c1"># finish a release that was committed but not pushed</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--bump<span class="w"> </span>patch<span class="w"> </span>--pr<span class="w">   </span><span class="c1"># release through a pull request (§7.2)</span>
+</span></code></pre></div>
+<p>One mode, non-interactive. Every answer comes from a flag or takes its inert
+default (every flag: <a href="../../reference/cli/share/"><code>haywire share</code></a>). Requires <code>--bump</code> (<code>patch|minor|major</code> or an explicit <code>X.Y.Z</code>).</p>
+<p>It does not refuse over dependency drift. An <strong>undeclared import</strong> is declared
+for you — that one breaks a consumer's install and declaring it is
+unambiguously correct — while <strong>unused declarations</strong> and <strong>version floor lag</strong>
+are left untouched, because removing is lossy and nothing here can compute the
+oldest version that still works. Use the Share editor when you want to decide
+those.</p>
+<p>A declared import takes the environment marker of the declared dependencies that bring it
+in. <code>Foundation</code> comes from <code>pyobjc-framework-Cocoa</code>, which only
+<code>syphon-python; sys_platform == 'darwin'</code> requires, so it is declared
+<code>pyobjc-framework-Cocoa; sys_platform == "darwin"</code> and Linux installs skip it. An import
+that an unmarked dependency brings in, or that nothing declared brings in, is declared
+without a marker.</p>
+<p><code>--dry-run</code> reports preconditions, findings and the version it would cut, and
+writes nothing. Preconditions are <em>reported</em> rather than enforced there, so it
+stays useful on a feature branch or a PR checkout.</p>
+<h3 id="23-running-it-twice-is-safe">2.3 Running it twice is safe<a class="headerlink" href="#23-running-it-twice-is-safe" title="Permanent link">&para;</a></h3>
+<p><code>haywire share</code> refuses to release the same change twice. If <code>HEAD</code> already
+carries a <code>v*</code> tag that is on <code>origin</code>, or nothing under <code>barn/</code> or the root
+<code>pyproject.toml</code> changed since the latest tag, it stops and says so:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>✗ Already released: v0.0.2 is tagged at HEAD (1a2b3c4d) and on origin.
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    Nothing to do. Do not run `haywire share` again for this change.
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    DONE: already released.
+</span></code></pre></div>
+<p>If a run stopped after the commit but before the push reached <code>origin</code>, share
+refuses to bump again and points at <code>haywire share --resume</code>, which creates the
+missing tag if needed and pushes. It never writes a new version. A marker file,
+<code>.git/haywire-share.json</code>, records the one state a tag cannot show (a commit
+whose tag step failed); it is removed when the push succeeds.</p>
+<p><code>--first-release</code> creates the PyPI project(s) when the project declares <code>distribute = "pypi"</code>; see <a href="../publish-to-pypi/#6-the-first-release">publish-to-pypi §6</a>.</p>
+<p><code>--status</code> prints the state and ends with a <code>STATE:</code> line: <code>READY</code>, <code>RELEASED</code>,
+<code>NOTHING_TO_RELEASE</code>, <code>UNPUSHED</code>, <code>RELEASE_BRANCH_PUSHED</code>, <code>RELEASE_PR_OPEN</code>,
+<code>RELEASE_MERGED</code>, <code>STALE_MARKER</code>,
+<code>NEEDS_HUMAN</code> or <code>BLOCKED</code>. Every refusal ends with one <code>NEXT:</code>, <code>DONE:</code> or <code>STOP:</code> line.</p>
+<p><code>RELEASE_BRANCH_PUSHED</code>, <code>RELEASE_PR_OPEN</code> and <code>RELEASE_MERGED</code> belong to the release-PR
+mode (§7.2): <code>share --pr</code> pushed <code>release/v&lt;X&gt;</code> but could not open its PR, a <code>release/v&lt;X&gt;</code>
+branch waits on <code>origin</code>, or its PR was merged and the version has no tag.
+<code>share --resume</code> handles the second: it tags the merged commit and pushes the tag alone.</p>
+<h3 id="24-exit-codes-and-json">2.4 Exit codes and <code>--json</code><a class="headerlink" href="#24-exit-codes-and-json" title="Permanent link">&para;</a></h3>
+<p>Every mode exits with a stable code, so a script or an agent can branch on it:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Released (or <code>--status</code> says <code>READY</code>)</td>
+<td>done</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Already released, or nothing to release</td>
+<td>done; do not retry</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Refused, fixable</td>
+<td>run the <code>NEXT:</code> command</td>
+</tr>
+<tr>
+<td>30</td>
+<td><code>STOP: human needed</code> (no <code>origin</code>, unreachable remote, unknown host, <code>hay-</code> name, PyPI name, stale marker)</td>
+<td>hand the message to the owner</td>
+</tr>
+<tr>
+<td>40</td>
+<td>Failed mid-run; this run's writes were reverted</td>
+<td>read the error, then <code>--status</code></td>
+</tr>
+<tr>
+<td>50</td>
+<td>Failed after the release commit</td>
+<td><code>share --resume</code> once</td>
+</tr>
+<tr>
+<td>64</td>
+<td>Usage error (for example <code>--bump</code> missing)</td>
+<td>fix the command</td>
+</tr>
+</tbody>
+</table>
+<p><code>--json</code> prints one object on stdout and sends all human text to stderr:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span><span class="nt">&quot;schema&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;state&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;RELEASED&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;ok&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;exit_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;tag&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w"> </span><span class="nt">&quot;next&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;stop&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w"> </span><span class="nt">&quot;failure&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;code&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;already_released&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Already released: v0.0.2 ...&quot;</span><span class="p">}}</span>
+</span></code></pre></div>
+<p><code>next.command</code> is the one command to run; <code>stop.reason</code> is what to tell the owner.</p>
+<h3 id="25-steps-only-the-owner-can-do">2.5 Steps only the owner can do<a class="headerlink" href="#25-steps-only-the-owner-can-do" title="Permanent link">&para;</a></h3>
+<p>Three steps need the owner's accounts and are never attempted by the tool: creating
+the GitHub repository, registering a PyPI pending publisher, and creating the GitHub
+<code>pypi</code> environment. On exit 30, <code>share</code> prints the relevant ones as a numbered
+checklist filled in from your remote and library names (also <code>stop.checklist</code> in
+<code>--json</code>). <code>haywire init</code> marks the repository step <code>[owner]</code>, and the generated
+<code>CLAUDE.md</code> tells an agent to paste the checklist to the owner and wait.</p>
+<h2 id="3-what-gets-published">3. What gets published<a class="headerlink" href="#3-what-gets-published" title="Permanent link">&para;</a></h2>
+<p>Each <code>barn/*</code> library becomes one <code>[[haybales]]</code> entry in the generated
+<code>marketstall.toml</code> — mostly a verbatim copy of your <code>haybale.toml</code>, plus the
+coordinates a library cannot state about itself (<code>install_spec</code>, <code>source</code>,
+<code>require</code>). You never author this file; publishing writes it.</p>
+<p>Three things worth knowing as an author:</p>
+<ul>
+<li><code>install_spec</code> pins to the release tag <code>v&lt;version&gt;</code> created by this run — not
+  the branch you published from — so it stays correct even after your branch is
+  deleted.</li>
+<li><code>require</code> (<code>haywire-core&gt;=0.0.31</code>) comes from your library's own
+  <code>pyproject.toml</code>. Keep it as low as your library actually allows: a floor
+  restricts <em>consumers</em>, and raising it forces every one of them to update
+  before they can install you.</li>
+<li><strong><code>distribute</code> decides the coordinate.</strong> This guide covers the git path,
+  which is the default. A project that publishes to PyPI declares
+  <code>distribute = "pypi"</code> in its root <code>pyproject.toml</code> and gets
+  <code>install_spec = "haybale-my-lib==0.0.2"</code> instead — see
+  <a href="../publish-to-pypi/">publish-to-pypi</a>.</li>
+</ul>
+<p>Pick one and stay with it. A library at one version must have exactly one
+  install coordinate: the runtime reads a PyPI row and a git row of the same
+  name as <em>different libraries</em>, so publishing both would make your own
+  library look like two libraries in conflict to anyone subscribed to both
+  feeds. <code>distribute</code> is project-scoped for the same reason — the unit of
+  publishing is the project, so a repo cannot mix the two.</p>
+<p>Field by field: <a href="../../reference/files/marketstall-toml/">marketstall.toml</a>.</p>
+<h2 id="4-what-has-to-be-true-before-you-publish">4. What has to be true before you publish<a class="headerlink" href="#4-what-has-to-be-true-before-you-publish" title="Permanent link">&para;</a></h2>
+<p>Any precondition failure stops <code>haywire share</code> and reports the single earliest
+problem it found — checks run in the order below, and an earlier failure makes
+a later one moot, so fixing one and re-running can surface the next. In the
+Share editor this renders on the <strong>Preflight screen</strong>: message and remedy text,
+plus — for failures with a safe, unambiguous repair — a button that performs
+the fix right there, with your permission. Every one ends with <strong>Check again</strong>,
+which re-runs every check from the top.</p>
+<h3 id="41-git-requirements">4.1 Git requirements<a class="headerlink" href="#41-git-requirements" title="Permanent link">&para;</a></h3>
+<p><code>haywire share</code> needs four things from your git setup before it will publish anything, checked in this order:</p>
+<ol>
+<li>
+<p><strong>The working tree is clean.</strong> <code>git status --porcelain</code> must be empty —
+   no staged, unstaged, or untracked changes anywhere in the repo, not just
+   under <code>barn/</code>. This is deliberately strict: if a later step fails
+   partway through, the publish pipeline reverts everything it has written
+   by resetting the whole working tree, and that revert is only safe
+   because nothing else could have been sitting there dirty when the run
+   started. Commit or stash first. This applies to <code>haywire share</code> on the
+   command line exactly as it does in the Share editor — both run the same
+   checks. One exception: a modified <code>uv.lock</code> does not count. The bump
+   relocks and commits it anyway, so a lockfile an earlier <code>uv</code> run touched
+   does not block a release when nothing else changed. (A step-1 failure itself never mutates anything and never
+   triggers a revert — there's nothing yet to revert.)</p>
+</li>
+<li>
+<p><strong>An <code>origin</code> remote is configured.</strong> <code>git remote add origin &lt;url&gt;</code> if it isn't. The Share editor's Preflight screen offers this as an <strong>Add origin remote</strong> fix (§8).</p>
+</li>
+<li>
+<p><strong>The remote's host is recognized.</strong> GitHub and GitLab (<code>github.com</code>, <code>gitlab.com</code>) work out of the box. A self-hosted GitLab or GitHub Enterprise instance — anything on a different hostname — needs one entry in <code>~/.haywire/config.toml</code>:</p>
+</li>
+</ol>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">[[hosts]]</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">hostname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;gitlab.example.com&quot;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">provider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;gitlab&quot;</span><span class="w">   </span><span class="c1"># or &quot;github&quot;</span>
+</span></code></pre></div>
+<p>This only teaches haywire how to build browser-friendly URLs (blob links, raw-content links) for that host — it has nothing to do with push access, which is check 4. A remote pointing at a local filesystem path (a sibling clone, a shared network drive) skips this check entirely — it isn't an unrecognized host, since there's no hostname to recognize or fail to recognize.</p>
+<ol>
+<li>
+<p><strong>The push will be accepted.</strong> <code>haywire share</code>'s commit step runs a <code>git push --dry-run</code> before it commits or tags anything, so a credential problem surfaces before anything is written. Because both the Share editor and the CLI push non-interactively, git cannot fall back to an interactive username/password prompt — there is no terminal for it to prompt on. This means:</p>
+</li>
+<li>
+<p>An <strong>HTTPS</strong> remote (<code>https://gitlab.example.com/...</code>) needs a credential cached ahead of time — a personal access token stored via a credential helper (<code>git config --global credential.helper osxkeychain</code> on macOS, then push once by hand to seed it) is the common approach.</p>
+</li>
+<li>An <strong>SSH</strong> remote (<code>git@gitlab.example.com:...</code>) needs a key registered with the host and <code>ssh-agent</code> running, so no passphrase prompt blocks the push either.</li>
+</ol>
+<p>Setting up either is entirely between you and your git host — see your host's own documentation: <a href="https://docs.github.com/en/authentication">GitHub's guide to authenticating with the CLI/HTTPS</a> or <a href="https://docs.gitlab.com/auth/">GitLab's guide to credentials</a> cover both paths and the most common failures. This guide only covers what haywire itself checks, not general git credential troubleshooting.</p>
+<h3 id="42-publish-from-the-default-branch">4.2 Publish from the default branch<a class="headerlink" href="#42-publish-from-the-default-branch" title="Permanent link">&para;</a></h3>
+<p><code>haywire share</code> refuses to publish from anything but the repository's default
+branch. There is no escape hatch, except for a release through a pull request
+(§7.2), which tags nothing on the current branch. It guarantees
+every published entry reflects a state that will still exist and keep
+receiving fixes after the run. For the full rationale, and why tag-pinning
+did not relax the rule, see
+<a href="../../architecture/sharing/share-pipeline-arch/#invariants">share-pipeline-arch, invariants</a>.</p>
+<p>If <code>haywire share</code> reports that you're on the wrong branch, e.g.:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Currently on `feature-x`, but the repository&#39;s default branch is `main`.
+</span></code></pre></div>
+<p>switch to the default branch and publish from there: <code>git switch main</code>.</p>
+<p>This check, along with a companion check that HEAD isn't detached, always
+runs — there's no flag to skip it.</p>
+<h3 id="43-no-path-sources-outside-the-repository">4.3 No path sources outside the repository<a class="headerlink" href="#43-no-path-sources-outside-the-repository" title="Permanent link">&para;</a></h3>
+<p>Under <code>distribute = "git"</code> (the default), a consumer installs your library from
+a <strong>clone of the whole repository</strong>, and uv applies that clone's own
+<code>[tool.uv.sources]</code> when it resolves: the root <code>pyproject.toml</code>'s as well as
+the library's. A <code>path</code> source that is absolute, or that leads out of the
+repository, does not exist in the clone, so the consumer's <code>uv lock</code> and
+<code>uv run</code> fail. It keeps working on your machine, because the path exists there.</p>
+<p><code>haywire share</code> therefore refuses a git publish while the root or any <code>barn/*</code>
+<code>pyproject.toml</code> has such an entry, and lists each one. Sources a clone can
+satisfy pass: <code>{ workspace = true }</code>, a <code>path</code> inside the repository, and <code>git</code>
+or <code>url</code> sources.</p>
+<p>The usual cause is a project scaffolded with <code>haywire init --dev</code>, which links
+the framework packages to your haywire checkout by path in the root
+<code>pyproject.toml</code>. You have two ways out:</p>
+<ul>
+<li>Remove those entries before sharing (and add them back afterwards if you
+  want to keep working against your checkout).</li>
+<li>Publish to PyPI instead: set <code>distribute = "pypi"</code> and upload the package
+  yourself — see <a href="../publish-to-pypi/">publish-to-pypi</a>. A PyPI package
+  carries no <code>[tool.uv.sources]</code>, so a <code>--dev</code> project can keep its links.</li>
+</ul>
+<h3 id="44-dependency-floors-must-exist-on-pypi">4.4 Dependency floors must exist on PyPI<a class="headerlink" href="#44-dependency-floors-must-exist-on-pypi" title="Permanent link">&para;</a></h3>
+<p>Before anything is written, <code>haywire share</code> asks PyPI whether a release satisfies each
+version requirement in every <code>barn/*/pyproject.toml</code>. A consumer resolves your
+dependencies from PyPI whether you distribute by <code>git</code> or by <code>pypi</code>, so a floor no release
+meets (for example <code>haywire-core&gt;=0.5.4</code> while PyPI's latest is 0.5.3) would break their
+install. It refuses, before the commit and the tag:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>✗ No release on PyPI satisfies these requirements:
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>  barn/haybale-foo/pyproject.toml: haywire-core&gt;=0.5.4
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    waits for a release of `haywire-core` that satisfies `&gt;=0.5.4`; PyPI&#39;s latest is 0.5.3
+</span></code></pre></div>
+<p>Wait for that release, or lower the floor to a version that exists. Yanked releases do not
+count; a pre-release counts only when the requirement names one.</p>
+<p>The check is a refusal only on a definite answer. When PyPI cannot be reached, or does not
+list a package (it may live on a private index), the run goes on with a warning naming the
+packages it could not confirm. It does not ask about your own libraries, requirements
+sourced from git, a URL or a path (<code>[tool.uv.sources]</code>), or requirements without a version
+specifier.</p>
+<p>The floor is also how a change records that it waits for a release: raise the dependency's
+floor to the next patch after its latest release (<code>&gt;=0.5.4</code> while PyPI has 0.5.3) in the same
+commit as the change that needs it. <code>share</code> then refuses to release until that version exists.</p>
+<h2 id="5-hosting-your-marketstall">5. Hosting your marketstall<a class="headerlink" href="#5-hosting-your-marketstall" title="Permanent link">&para;</a></h2>
+<p>A marketstall is just a TOML file. Wherever consumers can reach by URL, you can host one. Common patterns:</p>
+<table>
+<thead>
+<tr>
+<th>Hosting</th>
+<th>URL shape</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GitHub Pages</td>
+<td><code>https://&lt;you&gt;.github.io/&lt;repo&gt;/marketstall.toml</code></td>
+<td>Free, persistent, served as raw bytes. Standard for monorepo libraries.</td>
+</tr>
+<tr>
+<td>GitHub raw</td>
+<td><code>https://raw.githubusercontent.com/&lt;you&gt;/&lt;repo&gt;/main/marketstall.toml</code></td>
+<td>Works without Pages setup. Counts against GitHub's rate limit; less appropriate for high-traffic.</td>
+</tr>
+<tr>
+<td>GitLab Pages</td>
+<td><code>https://&lt;you&gt;.gitlab.io/&lt;repo&gt;/marketstall.toml</code></td>
+<td>Same shape as GitHub Pages.</td>
+</tr>
+<tr>
+<td>Your own static host</td>
+<td>Any URL serving TOML</td>
+<td>No haywire-specific requirements; just must be reachable.</td>
+</tr>
+</tbody>
+</table>
+<p>The haywire team publishes the official marketstall at <code>https://going-haywire.github.io/haywire/marketplace.toml</code> (a marketplace aggregating multiple marketstalls — see <a href="../../reference/files/marketplace-toml/">marketplace.toml</a> for the distinction). Your file is structurally the same.</p>
+<p>Once hosted, share the URL. Per spec §4.2 a consumer can paste any of four forms into the Library Manager's Add Source dialog — the GitHub <em>blob</em> URL of your <code>marketstall.toml</code> (e.g. <code>https://github.com/you/repo/blob/main/marketstall.toml</code>) is the recommended canonical form. The runtime recognizes the host, derives the raw URL, fetches the body, sees one <code>[[haybales]]</code> section, and writes a <code>[[stalls]]</code> subscription to the user's global marketplace. The next refresh picks up your library. See <a href="../subscribing-to-marketplaces/">subscribing-to-marketplaces</a> for the consumer side.</p>
+<h2 id="6-under-the-hood">6. Under the hood<a class="headerlink" href="#6-under-the-hood" title="Permanent link">&para;</a></h2>
+<p>Nothing below is something you have to do. The share pipeline handles all of
+it; this is what it is handling, for when you want to know — or when something
+went wrong and the message mentions a manifest.</p>
+<h3 id="61-what-sharing-actually-requires">6.1 What sharing actually requires<a class="headerlink" href="#61-what-sharing-actually-requires" title="Permanent link">&para;</a></h3>
+<p>A <strong>haybale library</strong> is a Python package containing one <a href="../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a> subclass plus the components it contributes (nodes, types, widgets, skins, adapters, themes, panels, editors, states, settings). Sharing one means making it findable and installable by other people without going through a central registry. The mechanism is a small TOML file you host yourself, called a <strong>marketstall</strong>, that lists what you publish and how to install it.</p>
+<p>Three things have to be true for a shared library to land cleanly in someone else's project:</p>
+<ol>
+<li>The library's manifests (<code>linked_libraries</code> in <code>haybale.toml</code> and <code>dependencies</code> in the library's own <code>pyproject.toml</code>) accurately describe what the source actually imports.</li>
+<li>The marketstall file contains a valid entry pointing at the library's git location.</li>
+<li>The marketstall is hosted somewhere a consumer can reach by URL.</li>
+</ol>
+<p>The tooling in this guide makes all three easy.</p>
+<h3 id="62-the-shape-of-a-haybale-library">6.2 The shape of a haybale library<a class="headerlink" href="#62-the-shape-of-a-haybale-library" title="Permanent link">&para;</a></h3>
+<p>A haybale library is a Python package with a specific layout. <code>haywire init</code> produces this for you; if you're starting from scratch, see <a href="../../haybale/haybale-canon/">haybale-canon</a> for the full canon. The relevant parts for sharing:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>haybale-my-lib/
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>├── pyproject.toml          ← pip manifest (travels to PyPI / pip)
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>└── haybale_my_lib/
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    ├── haybale.toml        ← library metadata (ships INSIDE the wheel)
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    └── __init__.py         ← @library(...) declares the haywire runtime contract
+</span></code></pre></div>
+<p>The two manifests answer different questions:</p>
+<table>
+<thead>
+<tr>
+<th>Manifest</th>
+<th>Audience</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pyproject.toml</code> <code>[project] dependencies</code></td>
+<td>pip / PyPI / <code>uv pip install</code></td>
+<td>"What Python distributions does this library need installed?"</td>
+</tr>
+<tr>
+<td><code>haybale.toml</code> <code>linked_libraries</code></td>
+<td>haywire's library system</td>
+<td>"Which <em>other haywire libraries</em> must be enabled for this one to enable?"</td>
+</tr>
+</tbody>
+</table>
+<p>Note the spelling difference: <code>dependencies</code> takes pip <strong>distribution</strong> names (<code>haybale-core</code>), <code>linked_libraries</code> takes Python <strong>module</strong> names (<code>haybale_core</code>).</p>
+<p><code>haybale.toml</code> also carries everything descriptive a subscriber sees before installing — <code>label</code>, <code>description</code>, <code>tags</code>, <code>os</code>, and the URL fields — which is why it lives <em>inside</em> the package and ships in the wheel. Publishing copies it almost verbatim into your marketstall, and generates <code>pyproject.toml</code>'s descriptive <code>[project]</code> fields from it, so you never write those twice. Full field list: <a href="../../reference/files/haybale-toml/">reference/files/haybale.toml</a>.</p>
+<p>The library's source imports are a third, implicit layer. The three have to agree at publish time — if your source <code>from haybale_core import types</code> but neither manifest declares it, the published library will fail to install or to enable for consumers.</p>
+<h3 id="63-keeping-the-manifests-honest">6.3 Keeping the manifests honest<a class="headerlink" href="#63-keeping-the-manifests-honest" title="Permanent link">&para;</a></h3>
+<p>As you add imports to your library's source, you'll add lines like <code>from haywire.ui.elements import elements as hui</code> or <code>from haybale_haystack.states import HaystackState</code>. Each new import is a new dependency — and the two manifests need to follow.</p>
+<p>You don't have to track this by hand. <code>haywire share</code>'s <strong>Detect</strong> step does it for you, and <a href="../../reference/cli/deps/"><code>uv run haywire deps check</code></a> runs the same detection non-interactively (useful in CI).</p>
+<p>What happens:</p>
+<ol>
+<li>The runtime statically scans every <code>.py</code> file in your library's source tree.</li>
+<li>It resolves every top-level import to its installed Python distribution.</li>
+<li>It classifies each one: framework (<code>haywire-core</code>, <code>haywire-studio</code>), registered haywire library (anything declaring a <code>haywire.libraries</code> entry point), or third-party (<code>numpy</code>, <code>requests</code>, etc.).</li>
+<li>It diffs the result against what your two manifests currently declare.</li>
+<li>The Share flow's screens ask you about each finding, one kind at a time.</li>
+</ol>
+<p>How each finding is handled:</p>
+<table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An import your library pyproject doesn't declare</td>
+<td>You choose the pin per item: no pin, floor at installed, custom, or skip. This is the only finding that blocks a publish — it breaks a consumer's install.</td>
+</tr>
+<tr>
+<td>An imported haywire library missing from <code>linked_libraries</code></td>
+<td>Added for you, and reported. There is nothing to decide: it carries no version and narrows nothing.</td>
+</tr>
+<tr>
+<td>A declaration the source no longer imports</td>
+<td>Reported, never removed on its own. A dynamic import looks exactly like an unused declaration, so dropping it is your call.</td>
+</tr>
+<tr>
+<td>A declared floor below the installed version</td>
+<td>Left alone by default. "Newer is installed" only means time passed, not that your floor is wrong.</td>
+</tr>
+</tbody>
+</table>
+<p>Nothing is ever removed without you asking for it, so a hand-added entry for a
+dynamic import survives every publish.</p>
+<p>Because the share pipeline runs this detection itself, a publish never ships a
+manifest that lies about the source. Running <code>deps check</code> as you go just means
+the publish has nothing left to report.</p>
+<h3 id="64-versioning-in-the-haywire-monorepo">6.4 Versioning in the haywire monorepo<a class="headerlink" href="#64-versioning-in-the-haywire-monorepo" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><code>haywire share</code> (<a href="#2-publishing">§2</a>) is the tool for a project you scaffolded with <code>haywire init</code> — a uv workspace root with a <code>barn/</code> of libraries that publish in lockstep. The haywire <strong>monorepo itself</strong> uses a related but separate lockstep flow described below.</p>
+</blockquote>
+<p>Versions are managed at the monorepo level by <code>scripts/bump_version.py</code>, invoked through <code>/release</code>. See <a href="../../reference/publish_releases/">publish_releases</a> for the operational flow. The short version:</p>
+<ul>
+<li>The repo declares which packages release in lockstep (<code>[tool.haywire.release]</code> in the repo root <code>pyproject.toml</code>).</li>
+<li>A release bumps every member's <code>[project] version</code> to the same value.</li>
+<li>Inter-package dependencies use <code>&gt;=</code> floor operators (<code>haywire-core&gt;=0.0.1</code>) so any later release is acceptable. A <code>~=X.Y.Z</code> compatible-release constraint would also stamp a <em>ceiling</em> — <code>~=0.0.37</code> excludes 0.1.0 — and a bound written by tooling is not an author's policy.</li>
+<li>CI publishes to PyPI; the marketstall in <code>gh-pages</code> is regenerated from <code>scripts/generate_marketstall.py</code> as part of the same workflow.</li>
+</ul>
+<p>Authors outside the official monorepo can use any versioning scheme they like — the marketstall format doesn't require lockstep. The <code>&gt;=</code> convention is a haywire-team practice.</p>
+<h2 id="7-the-full-author-cycle">7. The full author cycle<a class="headerlink" href="#7-the-full-author-cycle" title="Permanent link">&para;</a></h2>
+<p>End-to-end, the flow is:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>write code, build components
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>        │
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>        ▼
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>try it in the running studio    (uv run haywire)
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>        │
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        ▼
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>document them — descriptions, tags, docstrings
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>        │
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>        ▼
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>git commit &amp;&amp; git push          (the tree must be clean — §4.1)
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>        │
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>        ▼
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>any release reminders?          (§7.1)
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>        │
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>        ▼
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>uv run haywire share --bump patch
+</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>  or: Share… in the Share editor
+</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>        │
+</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a>        ├─▶ preflight: tree, remote, host, push, branch      §4
+</span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>        ├─▶ dependency drift detected and reconciled         §6.3
+</span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>        ├─▶ barn/* bumped in lockstep, docs regenerated      §6.4
+</span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a>        └─▶ marketstall.toml rebuilt, committed, tagged, pushed
+</span><span id="__span-7-23"><a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>        │
+</span><span id="__span-7-24"><a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a>        ▼
+</span><span id="__span-7-25"><a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a>marketstall hosted at a URL      §5
+</span><span id="__span-7-26"><a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a>        │
+</span><span id="__span-7-27"><a id="__codelineno-7-27" name="__codelineno-7-27" href="#__codelineno-7-27"></a>        ▼
+</span><span id="__span-7-28"><a id="__codelineno-7-28" name="__codelineno-7-28" href="#__codelineno-7-28"></a>consumer subscribes via Add Source
+</span></code></pre></div>
+<p>Everything in the indented block happens inside the one command. The only steps
+that are yours are writing the code, trying it, documenting it, and committing.</p>
+<p>Two separate commands cover the CI side — there's no single <code>--check</code> gate.
+Run <code>haywire deps check</code> as a PR gate to catch manifest drift before merging,
+and <code>haywire docs --all --json &lt;path&gt;</code> on merge to keep generated docs current,
+committing whatever it produces. What each one exits with, and why neither is a
+staleness gate, is in
+<a href="../../architecture/sharing/share-pipeline-arch/#beside-the-pipeline">share-pipeline-arch, beside the pipeline</a>.</p>
+<h3 id="71-release-reminders">7.1 Release reminders<a class="headerlink" href="#71-release-reminders" title="Permanent link">&para;</a></h3>
+<p>Sometimes a change you make has a consequence for the next release that no
+dependency floor records (§4.4): the change has no code yet, or your project develops
+against PyPI's haywire-core. A <strong>release reminder</strong> is a GitHub issue that records that
+decision, so it is not forgotten by the time you release. It is a help, not a rule: <code>haywire share</code>
+never reads it, and you open one only when you want to be reminded. An agent
+working from the <code>CLAUDE.md</code> that <code>haywire init</code> writes proposes one and opens it
+only when you agree.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>todo-pre-release</code></td>
+<td>Something you decided to do before the next release of this project.</td>
+<td>Before <code>haywire share</code>: an agent lists the open ones and asks whether to release anyway.</td>
+</tr>
+<tr>
+<td><code>after-core-release</code></td>
+<td>A dependency to raise once a released haywire-core contains a named change, when no floor can record the wait yet.</td>
+<td>At the start of a work session, and by the haywire team after each core release.</td>
+</tr>
+</tbody>
+</table>
+<p>An <code>after-core-release</code> issue starts with one line naming the change it waits for,
+so whether a release contains it can be checked rather than remembered:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>Waits for: going-haywire/haywire@840d29a21 (#107)
+</span></code></pre></div>
+<p>Prepare the work on a branch, open a draft pull request, and link it to the issue.
+Once the latest haywire-core on PyPI contains the commit, raise your library's
+<code>haywire-core</code> floor to that version (§3), finish the pull request and close the
+issue. The exact commands, and the <code>gh label create</code> lines for a new repository,
+are in your project's <code>CLAUDE.md</code>.</p>
+<h3 id="72-releasing-through-a-pull-request-advanced">7.2 Releasing through a pull request (advanced)<a class="headerlink" href="#72-releasing-through-a-pull-request-advanced" title="Permanent link">&para;</a></h3>
+<p>When the default branch only accepts pull requests, <code>share</code> cannot push the release commit
+to it. Pass <code>--pr</code>:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>share<span class="w"> </span>--bump<span class="w"> </span>patch<span class="w"> </span>--pr
+</span></code></pre></div>
+<p>The run does everything the plain run does (bump, docs, marketstall), but commits on
+<code>release/v&lt;version&gt;</code>, pushes only that branch, makes no tag, and opens the pull request with
+the <a href="https://cli.github.com">GitHub CLI</a> (<code>gh</code>), titled like the commit (<code>chore: share
+v&lt;version&gt;</code>). Your checkout returns to the default branch, untouched. The run ends with
+<code>STATE: RELEASE_PR_OPEN</code> and a <code>PR:</code> line; until the PR is merged, <code>--status</code> says so and a
+second <code>share</code> is refused.</p>
+<p><code>--pr</code> runs from any branch whose <code>HEAD</code> is exactly origin's default branch, not only from
+the default branch itself. A worktree can't check out the default branch while the main
+folder has it, so run it there on a branch with nothing of its own, brought up to date
+(<code>git fetch origin &amp;&amp; git merge --ff-only origin/&lt;default&gt;</code>). The PR still goes into the
+default branch.</p>
+<p>Without <code>gh</code>, signed in (<code>gh auth login</code>) and on a GitHub remote, the run cannot open the PR.
+It ends with <code>STATE: RELEASE_BRANCH_PUSHED</code> instead, prints the host's link that opens it,
+and gives the <code>gh pr create</code> command on its <code>NEXT:</code> line.</p>
+<p>The merge is the release. Two things tag the merge commit and publish it:</p>
+<ul>
+<li><strong>The generated <code>publish.yml</code></strong> (GitHub): a push to the default branch that changes the
+  libraries' versions tests, builds, tags the merge commit and publishes in one run. See
+  <a href="../publish-to-pypi/#4-the-workflow">publish-to-pypi §4</a>. A project created before this
+  copies the two files from a fresh <code>haywire init</code>.</li>
+<li><strong><code>share --resume</code></strong> (any host, or a project without the workflow): after pulling the
+  merged default branch, <code>share --status</code> reports <code>RELEASE_MERGED</code>; <code>share --resume</code> tags that
+  commit and pushes the tag. It never writes a version.</li>
+</ul>
+<p><code>--pr</code> is opt-in and leaves the plain path alone: a project that releases from its default
+branch never sees it. It cannot be combined with <code>--first-release</code> or <code>--resume</code>, and the
+Share editor does not offer it.</p>
+<h2 id="8-common-pitfalls">8. Common pitfalls<a class="headerlink" href="#8-common-pitfalls" title="Permanent link">&para;</a></h2>
+<p><strong>You want to review dependency findings before publishing.</strong>
+The CLI does not stop for them — it declares undeclared imports and leaves the
+judgement calls alone. Run <code>haywire share --dry-run</code> to see every finding
+without writing anything, or open the <strong>Share</strong> editor and use its Review
+screen, which offers each finding with a per-item choice.</p>
+<p><strong>Your marketstall has an entry but consumers don't see the library after subscribing.</strong>
+Three causes worth checking:</p>
+<ol>
+<li>Their <code>Refresh</code> hasn't run. Subscriptions are passive; the catalog updates only on refresh.</li>
+<li>The library's name collides with one they already have from another feed. They'll see a conflict prompt at Add Source time; if they picked the other source, that source holds the <code>preference</code>. Every later refresh lists the collision on its resolve step, so they can switch to your copy in one click.</li>
+<li>The git URL in your <code>install_spec</code> is unreachable. Test with <code>uv pip install '&lt;install_spec&gt;'</code> directly.</li>
+</ol>
+<p><strong>Detection didn't pick up an import.</strong>
+The scan is static AST analysis, so dynamic imports (<code>importlib.import_module(name)</code>, <code>__import__(...)</code>) are invisible to it. Declare those manually in both manifests. Nothing removes a declaration on its own — a declaration the scan can't see is reported as unused and left alone unless you choose to drop it — so a hand-added entry for a dynamic import survives.</p>
+<p><strong><code>haywire share</code> fails with "Working tree is not clean.".</strong>
+You have uncommitted changes somewhere in the repo — not just under <code>barn/</code>. The publish pipeline reverts everything it writes if a later step fails partway through, by resetting the whole working tree, and that's only safe when nothing else was dirty to begin with. Commit or stash your changes, then retry.</p>
+<p><strong><code>haywire share</code> produces a URL with <code>&lt;REPO_URL&gt;</code> placeholder.</strong>
+The library has no git remote (<code>git remote -v</code> returns nothing). Add a remote: <code>git remote add origin &lt;url&gt;</code>. In the Share editor, Preflight offers an <strong>Add origin remote</strong> fix — type the URL, click it, then <strong>Check again</strong>.</p>
+<p><strong><code>haywire share</code> fails with "Host '\&lt;hostname&gt;' is not recognized.".</strong>
+Your <code>origin</code> remote points at a host haywire doesn't ship built-in support for — anything other than <code>github.com</code>/<code>gitlab.com</code>, typically a self-hosted GitLab or GitHub Enterprise instance. In the Share editor, the Preflight screen offers to write the needed <code>~/.haywire/config.toml</code> entry for you — click the fix, then Check again. From the CLI, add it by hand per <a href="#41-git-requirements">§4.1</a> and retry. This is unrelated to push access — see the next entry if the push itself also fails.</p>
+<p><strong><code>haywire share</code> fails with "Push failed: ... terminal prompts disabled".</strong>
+git tried to prompt for a username/password and couldn't — both the Share editor and the CLI push non-interactively, so there's no terminal to prompt on. Preflight catches this before anything is written, and links your host's own authentication docs directly (SSH keys or tokens, whichever your remote uses). You need a credential cached <em>before</em> running share: either switch the remote to SSH (<code>git remote set-url origin git@&lt;host&gt;:&lt;owner&gt;/&lt;repo&gt;.git</code>) with a key registered on the host and <code>ssh-agent</code> running, or keep HTTPS and cache a personal access token via a git credential helper. See <a href="#41-git-requirements">§4.1</a> for both paths and links to your host's own credential docs — this is a general git-auth problem, not something haywire's pipeline can resolve for you.</p>
+<p><strong><code>haywire share</code> fails with "Could not read <code>barn/&lt;lib&gt;/pyproject.toml</code>: ...".</strong>
+That library's <code>pyproject.toml</code> doesn't parse as TOML. Fix the TOML in <code>barn/&lt;lib&gt;/pyproject.toml</code> so it parses, then try again.</p>
+<p><strong><code>haywire share</code> fails with "Invalid manifest at <code>barn/&lt;lib&gt;/pyproject.toml</code>: ...".</strong>
+The library's <code>[tool.haywire]</code> <code>os</code> list declares something other than <code>macos</code>, <code>windows</code>, or <code>linux</code>. <code>other</code> is a runtime sentinel for platforms that don't map to one of those three — it's set automatically and must never be declared by hand. Remove it (or the whole invalid entry) from the <code>os</code> list. In the Share editor, Preflight offers a fix button (<strong>Remove invalid values</strong>, or <strong>Correct to macos</strong>/<strong>Correct to windows</strong> when every bad value maps unambiguously) that rewrites the field for you — click it, then <strong>Check again</strong>.</p>
+<p><strong><code>haywire share</code> fails with "HEAD is detached — no branch is currently checked out.".</strong>
+You're not on a branch. If the remedy names one or more branches (e.g. <code>This commit is on `main`, `feature-x` — run `git switch main`.</code>), switch to the first one it lists. If it instead says the commit isn't on any branch, create one and publish from there: <code>git switch -c my-branch</code>.</p>
+<p><strong><code>haywire share</code> fails with "Currently on <code>&lt;branch&gt;</code>, but the repository's default branch is <code>&lt;default&gt;</code>.".</strong>
+See <a href="#42-publish-from-the-default-branch">§4.2 Publish from the default branch</a>: switch to the default branch (<code>git switch &lt;default&gt;</code>).</p>
+<p><strong><code>haywire deps check</code> exits non-zero in CI.</strong>
+One or more <code>barn/*</code> libraries have actionable dependency-manifest drift. The
+command prints which library and which manifest entries are missing. Resolve it
+with <code>haywire share</code> (interactive) or the Library Overview Editor's Detect
+Dependencies button (<a href="#63-keeping-the-manifests-honest">§6.3</a>).</p>
+<p><strong><code>haywire share</code> fails with "These [tool.uv.sources] paths point outside the repository".</strong>
+Your project links packages by a path that exists only on your machine — typically the framework links <code>haywire init --dev</code> writes. A git publish would break every consumer's <code>uv lock</code>. Remove the listed entries, or publish to PyPI with <code>distribute = "pypi"</code>. See <a href="#43-no-path-sources-outside-the-repository">§4.3</a>.</p>
+<h2 id="9-reading-on">9. Reading on<a class="headerlink" href="#9-reading-on" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The <strong>consumer side</strong> of this flow: <a href="../subscribing-to-marketplaces/">subscribing-to-marketplaces</a>.</li>
+<li>Why the model is shaped this way: <a href="../../haybale/marketplace/haybale-marketplace-arch/#invariants">haybale-marketplace-arch, invariants</a>.</li>
+<li>The <strong>library manager architecture</strong> these tools plug into: <a href="../../haybale/marketplace/haybale-marketplace-arch/">haybale-marketplace-arch</a>.</li>
+<li>The <strong>operational release flow</strong> for the monorepo (<code>/release</code>, CI, PyPI Trusted Publisher): <a href="../../reference/publish_releases/">publish_releases</a>.</li>
+<li>The <strong>per-author canon</strong> for the package itself (folder layout, pyproject shape, build/test/publish): <a href="../../haybale/haybale-canon/">haybale-canon</a>.</li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.indexes", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+  
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="https://unpkg.com/mermaid@11.17.2/dist/mermaid.min.js"></script>
+      
+        <script src="../../javascripts/mermaid-theme.js"></script>
+      
+    
+  <script>
+    // Runs on every page view, instant navigation included: show the dev note unless the
+    // site is served from the version folder `dev`.
+    document$.subscribe(function () {
+      var version = __md_scope.pathname.replace(/\/$/, "").split("/").pop()
+      document.querySelectorAll("[data-haywire-dev-note]").forEach(function (note) {
+        note.hidden = version === "dev"
+      })
+    })
+  </script>
+
+  </body>
+</html>
