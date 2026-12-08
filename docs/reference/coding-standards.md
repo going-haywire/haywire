@@ -593,15 +593,19 @@ when the code is refactored ([Software Engineering at Google](#sources-for-tests
 one: [project_execution_group_lock_order.md](https://github.com/going-haywire/haywire/blob/master/.insights/project_execution_group_lock_order.md).
 **Enforced by**: review. **Scope**: repo.
 
-### CS-V4 · One behaviour per test, and each parametrized case takes its own path
+### CS-V4 · One behaviour per test, and one case per path and per boundary
 
 The name states the behaviour as a sentence (`test_a_submitted_questionnaire_offers_discard_only`),
-not the method it calls. A parametrized case belongs only if it takes a different path
-through the code. `import a; import b` and `import a, b` parse differently, so both stay;
-a second number in the same range adds nothing.
+not the method it calls. A parametrized case belongs if it takes a different path through
+the code or sits on a boundary: for a comparison, the equal values as well as one on each
+side; for a range, each end. `import a; import b` and `import a, b` parse differently, so
+both stay; a second number inside the same range adds nothing.
 
 **Why**: a test of several behaviours hides which one failed (Eager Test). A case that
-repeats another adds run time and no protection.
+repeats another adds run time and no protection, but a missing boundary lets a bug
+through. In a trial for #435, Control Switch tests with one case above and one below
+each operator passed with `>` written as `>=`, and missed three of four such bugs; the
+equal case catches each of them.
 **Enforced by**: review. **Scope**: repo.
 
 ### CS-V5 · A test doesn't test Python, pydantic or NiceGUI
