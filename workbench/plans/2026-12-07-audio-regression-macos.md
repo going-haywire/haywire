@@ -224,8 +224,8 @@ The same setups compared with E, A–D and the spike's C ring row:
 
 | | E (v0.6.5) | A–D | Spike, C ring (BlackHole) | F |
 |---|---|---|---|---|
-| 30 ms holds, about 60 ms real | 9 / 0 (speakers, 63 ms) | 62–124 `late` | clean at 41 ms | 10 late (BlackHole, 66 ms); 2 late (speakers, 84 ms) |
-| 30 ms holds, about 100 ms real | 0 / 0 | A 0 / 0; D 0 / 2401 | clean | 0 / 0 (speakers, 105 ms); 1 late (BlackHole, 84 ms) |
+| 30 ms holds, about 60 ms real | 9 / 0 (speakers, 63 ms) | A 62 / 0; D, C path 0 / 4913 | clean at 41 ms | 10 late (BlackHole, 66 ms); 2 late (speakers, 84 ms) |
+| 30 ms holds, about 100 ms real | not measured | A 0 / 0; D, C path 0 / 2401 | clean | 0 / 0 (speakers, 105 ms); 1 late (BlackHole, 84 ms) |
 | 80 ms holds, about 440 ms real | 0 / 0 | A 0 / 0; D 7 / 162556 | clean | 0 / 0 on both |
 | 80 ms holds, lowest clean | about 440 ms | about 440 ms (A); none (C, D) | 99 ms | 171–184 ms |
 
