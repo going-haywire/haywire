@@ -617,7 +617,11 @@ def test_a_minimum_latency_changed_in_audio_devices_applies_while_it_plays(
     node.hb_status_at = 0.0  # the next status report is due
     node.worker(_context("write"), audio=_block(0.1))
     assert node.hb_output.latency == pytest.approx(0.12)
-    assert node.hb_output.target_frames == round(0.12 * node.hb_output.sample_rate)
+    out = node.hb_output
+    assert out.line is not None
+    assert out.target_frames == round((0.12 - out.line.device_latency) * out.sample_rate), (
+        "less the device's own"
+    )
     node.worker(_context("stop"))
 
 

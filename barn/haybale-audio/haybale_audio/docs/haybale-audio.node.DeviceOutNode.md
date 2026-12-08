@@ -24,24 +24,27 @@ while the graph is open, running or not.
 
 Each block goes straight into the node's buffer, which the device plays from without Haywire's
 help: while Haywire is busy, the device plays what the buffer holds. The latency follows the
-load. Playback starts once the buffer holds the device's Minimum latency (set where the device
-is added in Audio devices), and at least a device period and 20 ms. When Haywire is busy longer
-than the buffer holds, the device runs dry once (a dropout), the buffer keeps what the graph
-then delivers at once, and the latency has risen to the hold: holds as long play clean. Once
-no hold as long came for 30 s, the latency glides back to the minimum by 1 ms a second, which
-nobody hears. The buffer holds at most 500 ms; a longer hold skips what does not fit. The same
-glide absorbs a producer clock that differs slightly from the device clock. A change of the
-Minimum latency applies at once, with one dropout.
+load. The device's Minimum latency (set where the device is added in Audio devices) is the
+least latency heard, the device's own latency included: playback starts once the buffer holds
+the rest, and at least a device period. When Haywire is busy longer than the buffer holds, the
+device runs dry once (a dropout), the buffer keeps what the graph then delivers at once, and
+the latency has risen to the hold: holds as long play clean. Once no hold as long came for
+30 s, the latency glides back to the minimum by 1 ms a second, which nobody hears. The buffer
+holds at most 500 ms; a longer hold skips what does not fit. The same glide absorbs a producer
+clock that differs slightly from the device clock. A change of the Minimum latency applies at
+once, with one dropout.
 
 The status shows what plays: `Playing · 2 ch · 48 kHz · latency 40 ms (minimum 40)`, with the
-device's channels, its sample rate, the latency now and its minimum: what the buffer holds and
-the device's own latency. While a hold raised it, the status says when and why: `latency
-128 ms (minimum 40): raised at 12:03:10 after the program was busy for 80 ms; back to 40 ms
-within 2 minutes if it doesn't happen again`, or that the graph delivered nothing for that long.
-A hold longer than the buffer holds names the ceiling. Crackling means the device was not fed
-in time. When it happens again within 10 s, the status says `Dropouts` until 10 s pass without
-one, and the badge names the cause, with its numbers. A single one is counted (Counters) and
-logged, not shown. The causes:
+device's channels, its sample rate, the latency now and its minimum, each what the buffer holds
+and the device's own latency: the minimum is the Minimum latency set. Where the device's own
+latency and a period take more, the status says so: `minimum 25: the device takes 20 ms and
+the buffer at least 5, more than the 15 set`. While a hold raised it, the status says when and
+why: `latency 128 ms (minimum 40): raised at 12:03:10 after the program was busy for 80 ms;
+back to 40 ms within 2 minutes if it doesn't happen again`, or that the graph delivered nothing
+for that long. A hold longer than the buffer holds names the ceiling. Crackling means the
+device was not fed in time. When it happens again within 10 s, the status says `Dropouts`
+until 10 s pass without one, and the badge names the cause, with its numbers. A single one is
+counted (Counters) and logged, not shown. The causes:
 
 - *the graph stops delivering audio*: the flow delivered nothing for a while, and the buffer
   ran empty. The badge gives the longest delay.

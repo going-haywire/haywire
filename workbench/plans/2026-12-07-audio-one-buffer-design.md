@@ -210,6 +210,10 @@ Step 2 (#433) took six choices the design did not spell out; the owner settled t
 2. **Its name is "Minimum latency (ms)"**, and the status says `latency 88 ms (minimum 30)`. The
    minimum shown counts the floor (a device period and 20 ms) and the device's own latency, so
    it can be above the setting. `audio-devices.toml` keeps the key `buffer_ms`.
+   **Changed by #444** (the owner, 2026-12-08): the setting is the total latency heard at least.
+   The ring's target is the setting less the device's own latency, and never less than one
+   period, so a setting of 80 shows `minimum 80`; where the device's latency and a period take
+   more, the status says so.
 3. **The default is 50 ms**, for System default and every device with no value saved; saved
    values stay and now mean the minimum.
 

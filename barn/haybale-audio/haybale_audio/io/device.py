@@ -42,7 +42,8 @@ from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
 
-#: Seconds of the flow's jitter the ring covers beyond one device period (spikes S2b, S7).
+#: Seconds of the flow's jitter a raised ring holds beyond the producer's delay and a device period
+#: (spikes S2b, S7), and the fallback's ring beyond a period (``OutputLine.holds_buffer``).
 JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
@@ -186,18 +187,22 @@ class DeviceOutput:
     plays it: the ring is the only buffer between the flow and the device, and every user of the
     Line has its own. Each start fades in.
 
-    **The latency follows the load.** Playback starts once the ring holds its least latency
-    (``target_frames``): ``latency``, and at least a device period and ``JITTER_SECONDS``. The
-    ring itself holds up to ``CEILING_SECONDS``. After the program held the interpreter longer
-    than the ring's fill, the ring runs dry (one dropout), the flow writes what it owes at once and
-    the ring keeps it: the latency rose by itself to the hold (``rise`` says when, and why), and
-    further holds as long play clean. A rate controller (``LatencyController``) then glides the
+    **The latency follows the load.** ``latency`` is the least latency heard, the device's own
+    included (``OutputLine.device_latency``). Playback starts once the ring holds its least latency
+    (``target_frames``): ``latency`` less the device's own, and at least a device period (or a
+    block, where that is longer). Where the device's latency and a period take more than
+    ``latency``, the least latency is above it (``lifted``). The ring itself holds up to
+    ``CEILING_SECONDS``. After the program held the interpreter longer than the ring's fill, the
+    ring runs dry (one dropout), the flow writes what it owes at once and the ring keeps it: the
+    latency rose by itself to the hold (``rise`` says when, and why), and further holds as long
+    play clean. A rate controller (``LatencyController``) then glides the
     fill back to the least latency, by at most 0.1 % (1 ms a second), and absorbs the drift
     between the producer's clock and the device's; a look that came late, after a hold, does not
     steer it (``LATE_LOOK_SECONDS``). A catch-up beyond the ceiling is not queued, and counted in
     ``dropped_frames``. ``set_latency`` changes the least latency while it plays, at once, with one
     dropout. Where the stream holds the Minimum latency itself (``OutputLine.holds_buffer``,
-    PortAudio's blocking fallback), ``latency`` is the stream's, and the ring holds only the floor.
+    PortAudio's blocking fallback), ``latency`` is the stream's, and the ring holds only a period
+    and ``JITTER_SECONDS``.
 
     The Line's watch reads the ring's counts (``look``): ``late`` counts the looks that found it
     had run dry while it played, which played silence (``dropped_frames`` counts those frames too).
@@ -212,8 +217,8 @@ class DeviceOutput:
     Args:
         device: The device to open when ``resolve`` is not given: a name, an index, ``None`` the
             default.
-        latency: The least latency in seconds, what the ring holds when nothing raised it;
-            ``None`` as little as the device allows.
+        latency: The least latency heard in seconds, the device's own included: the ring holds the
+            rest when nothing raised it. ``None`` as little as the device allows.
         backend: The backend of a Line of this user alone (``own_lines``), when ``lines`` is not given.
         lines: The Lines to take the device's from: the app's, shared with every other user.
         resolve: Returns the device to open now (``Resolve``).
@@ -310,8 +315,18 @@ class DeviceOutput:
 
     @property
     def latency(self) -> float | None:
-        """The least latency asked for, in seconds; ``None`` as little as the device allows."""
+        """The Minimum latency: the least latency heard, in seconds; ``None`` as little as it can."""
         return self._latency
+
+    @property
+    def lifted(self) -> bool:
+        """Whether the least latency is above ``latency``: the device's own latency and a period take more.
+
+        Never while the stream holds the Minimum latency itself, nor for ``None``.
+        """
+        line = self._line
+        asked = self._asked_frames(line) if line is not None else None
+        return asked is not None and self.target_frames > asked
 
     @property
     def depth(self) -> int:
@@ -444,8 +459,8 @@ class DeviceOutput:
         """Make ``latency`` the least latency (seconds; ``None`` as little as the device allows).
 
         While it plays, the change applies at once: the ring starts again from empty and plays once
-        it holds the new least latency, which is one dropout. On a stream that holds the Device
-        Buffer itself, the stream's buffer changes when its Line opens again.
+        it holds the new least latency, which is one dropout. On a stream that holds the Minimum
+        latency itself, the stream's buffer changes when its Line opens again.
         """
         if latency is not None and latency < 0:
             raise ValueError(f"latency must not be negative, got {latency}")
@@ -487,7 +502,8 @@ class DeviceOutput:
         if period and period != self._period:
             self._period = period
             least = self._least_frames(line)
-            if least > self.target_frames:  # the device's period needs more than was asked for
+            # A longer period needs more; JACK's latency, one period, moves with it.
+            if least != self.target_frames:
                 self._take_target(line, least)
                 return 0
         if not self._playing:
@@ -570,19 +586,36 @@ class DeviceOutput:
             return self.target_frames
         return max(self.target_frames, round(recent * self.sample_rate) + self._floor_frames())
 
+    def _period_frames(self) -> int:
+        """Frames of a device period, or of a block where that is longer: the least a ring holds."""
+        return max(self._block_frames, self._period)
+
     def _floor_frames(self) -> int:
-        """Frames the ring holds at least: a block or a device period, and the jitter."""
-        return max(self._block_frames, self._period) + round(JITTER_SECONDS * self.sample_rate)
+        """Frames a raised ring holds beyond the producer's delay: a period, and the jitter."""
+        return self._period_frames() + round(JITTER_SECONDS * self.sample_rate)
 
     def _margin_frames(self) -> int:
         return round(RAISED_MARGIN_SECONDS * self.sample_rate) + self._period
 
-    def _least_frames(self, line: OutputLine) -> int:
-        """Frames of the least latency on ``line``: ``latency``, and at least the floor."""
-        floor = self._floor_frames()
+    def _asked_frames(self, line: OutputLine) -> int | None:
+        """Frames the ring holds for ``latency`` on ``line``: it less the device's own latency.
+
+        ``None`` for ``None`` (as little as the device allows), and where the stream holds the
+        Minimum latency itself.
+        """
         if self._latency is None or line.holds_buffer:
-            return floor
-        return max(floor, round(self._latency * line.sample_rate))
+            return None
+        return round((self._latency - line.device_latency) * line.sample_rate)
+
+    def _least_frames(self, line: OutputLine) -> int:
+        """Frames of the least latency on ``line``: ``_asked_frames``, and at least a period.
+
+        Where the stream holds the Minimum latency itself, a period and the jitter.
+        """
+        if line.holds_buffer:
+            return self._floor_frames()
+        asked = self._asked_frames(line)
+        return self._period_frames() if asked is None else max(self._period_frames(), asked)
 
     def _ring_frames(self, target: int) -> int:
         """Frames of a ring whose least latency is ``target``: the ceiling, or the target and a catch-up."""

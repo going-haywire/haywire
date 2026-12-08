@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 import threading
 import time
@@ -31,11 +32,11 @@ class FakeStream:
     It plays one ``period`` at a time, when the test calls it.
     """
 
-    def __init__(self, channels: int = 2, holds_buffer: bool = False) -> None:
+    def __init__(self, channels: int = 2, holds_buffer: bool = False, latency: float = 0.005) -> None:
         self.state = "open"
         self.mixer = PyMixer(channels)
         self.holds_buffer = holds_buffer
-        self.latency = 0.005
+        self.latency = latency
         self.failure: str | None = None
 
     def start(self) -> None:
@@ -78,9 +79,12 @@ class FakeStream:
 
 
 class FakeBackend:
-    def __init__(self, rate: int = 48000, channels: int = 2, holds_buffer: bool = False) -> None:
+    def __init__(
+        self, rate: int = 48000, channels: int = 2, holds_buffer: bool = False, device_latency: float = 0.005
+    ) -> None:
         self.rate, self.channels = rate, channels
         self.holds_buffer = holds_buffer
+        self.device_latency = device_latency
         self.stream: FakeStream | None = None
         self.opened: tuple[Any, int, int] | None = None
         self.latency: float | None = None
@@ -91,7 +95,7 @@ class FakeBackend:
     def open(self, device: str | int | None, sample_rate: int, channels: int, latency: float | None = None):
         self.opened = (device, sample_rate, channels)
         self.latency = latency
-        self.stream = FakeStream(channels, self.holds_buffer)
+        self.stream = FakeStream(channels, self.holds_buffer, self.device_latency)
         return self.stream
 
 
@@ -187,7 +191,7 @@ def test_output_plays_nothing_until_its_ring_holds_its_least_latency(no_watch):
     out.write(_block(0.5))
     stream = _stream(backend)
     assert stream.state == "started"
-    assert out.target_frames == 256 + 960, "at least a block and the jitter, above the 20 ms asked for"
+    assert out.target_frames == 960 - 240, "the 20 ms asked for, less the device's own 5 ms"
     assert not stream.period(128).any(), "one block is not enough"
     while not out.playing:
         out.write(_block(0.5))
@@ -206,7 +210,7 @@ def test_the_ring_holds_the_latency_asked_for_and_up_to_the_ceiling(no_watch):
     out = _output(backend, latency=0.1)
     out.write(_block(0.5))
     assert backend.latency == 0.1, "the latency is passed on to the device"
-    assert out.target_frames == 4800
+    assert out.target_frames == 4800 - 240, "less the device's own 5 ms"
     assert out.ceiling_frames == round(CEILING_SECONDS * 48000)
     out.close()
 
@@ -216,8 +220,8 @@ def test_a_latency_above_the_ceiling_gets_a_ring_that_holds_it_and_a_catch_up(no
 
     out = _output(FakeBackend(), latency=0.8)
     out.write(_block(0.5))
-    assert out.target_frames == 38400
-    assert out.ceiling_frames == 38400 + RING_HEADROOM_BLOCKS * 256
+    assert out.target_frames == 38400 - 240, "less the device's own 5 ms"
+    assert out.ceiling_frames == out.target_frames + RING_HEADROOM_BLOCKS * 256
     out.close()
 
 
@@ -569,23 +573,77 @@ def test_output_absorbs_an_input_device_clock_offset(ppm, no_watch):
 
 
 def test_a_device_period_longer_than_the_least_latency_raises_it_to_hold_one(no_watch):
-    """The ring's least latency holds a device period and the jitter, whatever was asked for."""
+    """The ring's least latency holds a device period, whatever was asked for."""
     backend = FakeBackend()
     out = _output(backend, latency=0.01)
     out.write(_block(0.1))
     stream = _stream(backend)
-    assert out.target_frames == 256 + 960, "nothing measured before the first period"
+    assert out.target_frames == 256, "a block, above the 5 ms left: nothing measured before the first period"
     stream.period(2048)
     _look(out)
-    assert out.target_frames == 2048 + 960
+    assert out.target_frames == 2048
     out.close()
+
+
+def test_the_ring_holds_the_minimum_latency_less_the_devices_own(no_watch):
+    """The Minimum latency is the latency heard at least: the device's own 20 ms count in it (#444)."""
+    latency_text = importlib.import_module("haybale_audio.nodes.device_out").latency_text
+    out = _output(FakeBackend(device_latency=0.02), latency=0.08)
+    out.write(_block(0.1))
+    assert out.target_frames == 2880, "60 ms"
+    assert _minimum_shown(latency_text(out)) == 80
+    out.close()
+
+
+@pytest.mark.parametrize(
+    ("left", "target", "lifted"),
+    [(255, 256, True), (256, 256, False), (257, 257, False)],
+    ids=["a frame short of a period", "a period", "a frame more"],
+)
+def test_the_least_latency_holds_a_period_where_the_device_takes_the_rest(no_watch, left, target, lifted):
+    """``left``: the frames the setting leaves beyond the device's own 5 ms; the period is a block."""
+    out = _output(FakeBackend(), latency=0.005 + left / 48000)
+    out.write(_block(0.1))
+    assert out.target_frames == target
+    assert out.lifted is lifted, "above the setting only where the period takes more than it leaves"
+    out.close()
+
+
+def test_a_device_whose_latency_exceeds_the_setting_says_so_in_the_status(no_watch):
+    """The minimum shown is the device's 20 ms and a period (5.3 ms), not the 15 ms set (#444)."""
+    latency_text = importlib.import_module("haybale_audio.nodes.device_out").latency_text
+    out = _output(FakeBackend(device_latency=0.02), latency=0.015)
+    out.write(_block(0.1))
+    text = latency_text(out)
+    assert _minimum_shown(text) == 25
+    assert {20, 15} <= {int(n) for n in re.findall(r"\d+", text)}, "the device's latency, and the setting"
+    out.close()
+
+
+def test_a_device_latency_that_moves_with_the_period_moves_the_least_latency(no_watch):
+    """JACK's latency is one period, which the server may change while it plays."""
+    backend = FakeBackend()
+    out = _output(backend, latency=0.05)
+    out.write(_block(0.1))
+    stream = _stream(backend)
+    stream.latency = 0.02
+    stream.period(960)
+    _look(out)
+    assert out.target_frames == 1440, "the 50 ms set, less the device's 20 ms now"
+    out.close()
+
+
+def _minimum_shown(status: str) -> int:
+    found = re.search(r"minimum (\d+)", status)
+    assert found is not None
+    return int(found.group(1))
 
 
 def test_status_shows_what_plays_and_its_latency(no_watch):
     """The latency is what the ring holds (492 frames, 10.25 ms) and the device's own (5 ms)."""
     status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
     backend = FakeBackend()
-    out = _output(backend, latency=0.035)
+    out = _output(backend, latency=0.04)
     out.write(_block(0.1, frames=512))
     assert out.depth == 492, "the converter's first block is short"
     assert status_text(out) == "Playing · 2 ch · 48 kHz · latency 15 ms (minimum 40)"

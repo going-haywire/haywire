@@ -134,24 +134,27 @@ class DeviceOutNode(BaseNode):
 
     Each block goes straight into the node's buffer, which the device plays from without Haywire's
     help: while Haywire is busy, the device plays what the buffer holds. The latency follows the
-    load. Playback starts once the buffer holds the device's Minimum latency (set where the device
-    is added in Audio devices), and at least a device period and 20 ms. When Haywire is busy longer
-    than the buffer holds, the device runs dry once (a dropout), the buffer keeps what the graph
-    then delivers at once, and the latency has risen to the hold: holds as long play clean. Once
-    no hold as long came for 30 s, the latency glides back to the minimum by 1 ms a second, which
-    nobody hears. The buffer holds at most 500 ms; a longer hold skips what does not fit. The same
-    glide absorbs a producer clock that differs slightly from the device clock. A change of the
-    Minimum latency applies at once, with one dropout.
+    load. The device's Minimum latency (set where the device is added in Audio devices) is the
+    least latency heard, the device's own latency included: playback starts once the buffer holds
+    the rest, and at least a device period. When Haywire is busy longer than the buffer holds, the
+    device runs dry once (a dropout), the buffer keeps what the graph then delivers at once, and
+    the latency has risen to the hold: holds as long play clean. Once no hold as long came for
+    30 s, the latency glides back to the minimum by 1 ms a second, which nobody hears. The buffer
+    holds at most 500 ms; a longer hold skips what does not fit. The same glide absorbs a producer
+    clock that differs slightly from the device clock. A change of the Minimum latency applies at
+    once, with one dropout.
 
     The status shows what plays: `Playing · 2 ch · 48 kHz · latency 40 ms (minimum 40)`, with the
-    device's channels, its sample rate, the latency now and its minimum: what the buffer holds and
-    the device's own latency. While a hold raised it, the status says when and why: `latency
-    128 ms (minimum 40): raised at 12:03:10 after the program was busy for 80 ms; back to 40 ms
-    within 2 minutes if it doesn't happen again`, or that the graph delivered nothing for that long.
-    A hold longer than the buffer holds names the ceiling. Crackling means the device was not fed
-    in time. When it happens again within 10 s, the status says `Dropouts` until 10 s pass without
-    one, and the badge names the cause, with its numbers. A single one is counted (Counters) and
-    logged, not shown. The causes:
+    device's channels, its sample rate, the latency now and its minimum, each what the buffer holds
+    and the device's own latency: the minimum is the Minimum latency set. Where the device's own
+    latency and a period take more, the status says so: `minimum 25: the device takes 20 ms and
+    the buffer at least 5, more than the 15 set`. While a hold raised it, the status says when and
+    why: `latency 128 ms (minimum 40): raised at 12:03:10 after the program was busy for 80 ms;
+    back to 40 ms within 2 minutes if it doesn't happen again`, or that the graph delivered nothing
+    for that long. A hold longer than the buffer holds names the ceiling. Crackling means the
+    device was not fed in time. When it happens again within 10 s, the status says `Dropouts`
+    until 10 s pass without one, and the badge names the cause, with its numbers. A single one is
+    counted (Counters) and logged, not shown. The causes:
 
     - *the graph stops delivering audio*: the flow delivered nothing for a while, and the buffer
       ran empty. The badge gives the longest delay.
@@ -306,12 +309,15 @@ def latency_text(out: DeviceOutput) -> str:
     """Return the latency of ``out`` now and at least, and while a hold raised it, when and why.
 
     ``latency 88 ms (minimum 30): raised at 12:03:10 after the program was busy for 80 ms; back to
-    30 ms within a minute if it doesn't happen again``. Both latencies count the device's own. A
-    hold longer than the ring holds names the ring's ceiling.
+    30 ms within a minute if it doesn't happen again``. Both latencies count the device's own, so
+    the minimum is the Minimum latency set, unless the device's latency and a period take more:
+    ``minimum 25: the device takes 20 ms and the buffer at least 5, more than the 15 set``. A hold
+    longer than the ring holds names the ring's ceiling.
     """
     device_ms = _device_ms(out)
     minimum = round(out.target_ms + device_ms)
-    text = f"latency {round(latency_ms(out))} ms (minimum {minimum})"
+    least = f"minimum {minimum}{_lifted_text(out, device_ms)}"
+    text = f"latency {round(latency_ms(out))} ms ({least})"
     rise = out.rise
     if rise is None or not out.raised:
         return text
@@ -319,11 +325,22 @@ def latency_text(out: DeviceOutput) -> str:
     back = f"back to {minimum} ms {_within(out.seconds_back)} if it doesn't happen again"
     if rise.over_ceiling:
         ceiling = round(out.ceiling_ms + device_ms)
+        bounds = f"{least}{'; ' if out.lifted else ', '}at most {ceiling}"
         return (
-            f"latency {round(latency_ms(out))} ms (minimum {minimum}, at most {ceiling}): at {at} "
+            f"latency {round(latency_ms(out))} ms ({bounds}): at {at} "
             f"{cause_text(rise)}, longer than the ring holds; {back}"
         )
     return f"{text}: raised at {at} after {cause_text(rise)}; {back}"
+
+
+def _lifted_text(out: DeviceOutput, device_ms: float) -> str:
+    """Return why the minimum of ``out`` is above the Minimum latency set, where it is (``lifted``)."""
+    if not out.lifted or out.latency is None:
+        return ""
+    return (
+        f": the device takes {round(device_ms)} ms and the buffer at least {round(out.target_ms)}, "
+        f"more than the {round(out.latency * 1000)} set"
+    )
 
 
 def cause_text(rise: LatencyRise) -> str:
