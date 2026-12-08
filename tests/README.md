@@ -8,10 +8,10 @@ when you are about to write off a failure as flakiness.
 
 | command | tests | serial | `-n 4` |
 | --- | --- | --- | --- |
-| `-m "not browser and not perf"` | 5769 | ~250s | ~90s |
-| `-m browser` | 135 | ~138s | ~43s |
-| `-m unit` | 1252 | ~100s | — |
-| everything | 5904 | ~385s | — |
+| `-m "not browser and not perf"` | 5583 | ~290s | ~70s |
+| `-m browser` | 143 | ~85s | ~40s |
+| `-m unit` | 2690 | ~90s | — |
+| everything | 5726 | ~375s | — |
 
 Pick the smallest tier that covers the change. Run the full suite once at the
 end, not on every iteration.
@@ -26,7 +26,7 @@ A test that fakes input must hold in both engines.
 ## Parallelism
 
 Both tiers parallelise with `-n 4` (pytest-xdist). Together that is roughly
-386s → 133s.
+375s → 110s.
 
 **The browser tier is safe because each xdist worker gets its own harness
 server.** `tests/ui/harness/ports.py` gives each checkout a block of 20 ports

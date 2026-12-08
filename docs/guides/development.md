@@ -109,8 +109,8 @@ uv run haywire docs --all && git status --porcelain  # library docs: nothing lis
 uv run pytest tests/path/to/file.py -q                # one file: the default while iterating
 uv run pytest tests/some_dir/ -q                      # one area
 uv run pytest tests/ -k "edge" -q                     # by name
-uv run pytest -m "not browser and not perf" -n 4 -q   # whole non-browser tier, ~4 min
-uv run pytest -m browser -n 4 -q                      # browser tier, ~2 min
+uv run pytest -m "not browser and not perf" -n 4 -q   # whole non-browser tier, ~70 s
+uv run pytest -m browser -n 4 -q                      # browser tier, ~40 s
 ```
 
 The `floors` CI job runs the non-browser tier with every direct requirement at its floor
