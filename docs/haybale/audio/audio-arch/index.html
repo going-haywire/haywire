@@ -5763,10 +5763,12 @@ for less than the ring loses no input; a longer hold loses what found the ring f
 <code>missed</code> (<code>haybale_audio/io/rt_streams.py</code>, #323).</p>
 <p>Two clocks meet at Device Out: the graph delivers at the input device's clock, and the output
 device pulls at its own. Device Out's pull buffer resamples by a few hundred parts per million to
-hold its depth; nothing else corrects drift. A burst that runs the buffer more than its prefill
-(at least 50 ms) ahead, as when the input catches up after a hold, drops the oldest audio down to
-the prefill and counts it in <code>dropped_frames</code>: the live output skips once, while Device In keeps
-every frame, rather than playing up to a second late from then on.</p>
+hold its depth; nothing else corrects drift. A burst, as when the input catches up after a hold,
+stays in the buffer: the live output plays it late, up to about a second after long holds, until
+the drift controller takes it back. Only a full buffer drops the oldest audio, counted in
+<code>dropped_frames</code>. Dropping the burst instead (#375) skipped audibly after every hold, even with a
+large Device Buffer (#429); the one-buffer design ends both
+(<a href="https://github.com/going-haywire/haywire/blob/master/workbench/plans/2026-12-07-audio-one-buffer-design.md">2026-12-07-audio-one-buffer-design.md</a>).</p>
 <h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A callback only copies and queues.</strong> It never calls into the graph, takes no graph lock and
@@ -5777,8 +5779,6 @@ every frame, rather than playing up to a second late from then on.</p>
   <em>Python callbacks</em> (Barns tab, Audio panel), and Device In's Counters name the path (<code>callback=C</code>).</li>
 <li><strong>No loss is silent.</strong> Each place audio can be lost has a counter on the node's status:
   Device In's <code>lost</code>, <code>overflow</code> and <code>missed</code>; Device Out's <code>stalls</code>, <code>late</code> and <code>dropped</code>.</li>
-<li><strong>Live output never runs late for long</strong>: a burst beyond Device Out's prefill is dropped and
-  counted, not queued; a recording keeps it, only the playback skips.</li>
 <li><strong>One Line per device and direction</strong>, opened on the whole device at its own rate; each user
   converts for itself, on its own thread.</li>
 <li><strong>The grace period pauses, never closes</strong>: a paused Line runs no callback, so no stream needs
