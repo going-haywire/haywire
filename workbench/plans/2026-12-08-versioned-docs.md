@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | agreed; decided 2026-12-08 (1a 2a 3c 4a 6a 7a; 10a: no fork test, 5c; 11a: `latest` stays a copy); implementation not started |
-| Landed in | — |
+| Status | landed; decided 2026-12-08 (1a 2a 3c 4a 6a 7a; 10a: no fork test, 5c; 11a: `latest` stays a copy); the one-off deletion of the unversioned pages (3c) is the owner's, steps in #439 |
+| Landed in | [#439](https://github.com/going-haywire/haywire/pull/439), [How the docs are built and published](../../docs/reference/docs-pipeline.md#versions), `overrides/main.html`, `.github/workflows/docs.yml`, `.github/workflows/publish.yml` (`deploy-docs`) |
 
 Owner decision 1a (2026-12-07, in the `feat/ui-scenes-bake` thread): a design doc and a test
 deploy on a fork come before any change. Owner decision 10a (2026-12-08): no fork test. The
