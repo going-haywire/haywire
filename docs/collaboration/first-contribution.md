@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W5, an outside contributor makes a first contribution to core or to an organisation library from a fork
 see-also:

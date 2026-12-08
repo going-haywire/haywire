@@ -39,3 +39,22 @@ def test_pages_and_source_files_keep_their_channels():
 
 def test_the_site_url_is_mkdocs_site_url():
     assert bake_docs.site_url() == SITE
+
+
+@pytest.mark.parametrize(("version", "line"), [("v0.6.11", "0.6"), ("0.7.0", "0.7"), ("v1.12.3", "1.12")])
+def test_the_release_line_is_major_and_minor(version, line):
+    assert bake_docs.release_line(version) == line
+
+
+def test_a_bake_links_the_pictures_of_its_own_release_line(tmp_path, monkeypatch):
+    # The site holds one version per release line, so a wheel shows its own release's pictures.
+    docs = tmp_path / "docs"
+    (docs / "use").mkdir(parents=True)
+    (docs / "use" / "first-graph.md").write_text("![The editor](../images/scenes/editor.png)\n")
+    monkeypatch.setattr(bake_docs, "DOCS_ROOT", docs)
+
+    bake_docs.bake(tmp_path / "out", "v0.6.11")
+
+    assert (tmp_path / "out" / "use" / "first-graph.md").read_text() == (
+        f"![The editor]({SITE}0.6/images/scenes/editor.png)\n"
+    )

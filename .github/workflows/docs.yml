@@ -1,9 +1,10 @@
 name: Deploy docs
 
-# Builds the mkdocs site and publishes it to the gh-pages branch under /docs/.
-# The marketplace feed lives at the gh-pages ROOT (published by the
-# deploy-marketstall job in publish.yml). This job uses destination_dir: docs
-# + keep_files: true so it only ever writes /docs/ and never touches the feed.
+# Builds the site and deploys it with mike as the version `dev` (master) to the gh-pages
+# branch under /docs/dev/. mike writes only docs/<version>/, docs/versions.json and, when
+# asked, docs/index.html: the marketplace feed at the gh-pages root (deploy-marketstall in
+# publish.yml) and the release versions (deploy-docs in publish.yml) stay as they are.
+# docs/reference/docs-pipeline.md, *Versions*.
 
 on:
   push:
@@ -49,15 +50,26 @@ jobs:
       - name: Take the studio pictures
         run: uv run python scripts/generate_scenes.py
 
+      # mike builds the site again without --strict: this build is the strict gate.
       - name: Build docs
         run: uv run mkdocs build --strict   # outputs to ./site (site_dir in mkdocs.yml)
 
-      - name: Deploy to gh-pages/docs
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./site
-          publish_branch: gh-pages
-          destination_dir: docs   # isolate docs under /docs/ — leave feed at root alone
-          keep_files: true        # never delete files outside /docs/ (the feed)
-          commit_message: "Deploy docs for ${{ github.sha }}"
+      # Three jobs push gh-pages (this one, deploy-marketstall and deploy-docs in publish.yml),
+      # and the concurrency group above does not span workflows: a push rejected because
+      # gh-pages moved fetches it again, deploys again and pushes, up to three times (#400).
+      - name: Deploy to gh-pages/docs/dev
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            # mike commits onto the local gh-pages; drop it so mike starts from the fetched one.
+            git update-ref -d refs/heads/gh-pages || true
+            git fetch --depth=1 origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+            uv run mike deploy --deploy-prefix docs \
+              --message "Deploy docs dev for ${GITHUB_SHA}" dev
+            if git push origin gh-pages; then exit 0; fi
+            echo "::warning::gh-pages moved during the deploy (try ${attempt} of 3)"
+            sleep $((attempt * 10))
+          done
+          echo "::error::gh-pages rejected the push three times"
+          exit 1

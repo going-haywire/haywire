@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W10, an organisation library is released through a release PR on the maintainer's "publish", asked after each merged change
 see-also:

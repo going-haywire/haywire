@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W6, the maintainer's agent carries one task from a worktree through its pull request, live check, merge and finish
 see-also:

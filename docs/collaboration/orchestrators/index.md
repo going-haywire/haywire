@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: guide
 scope: The orchestrator slot, how an app that runs the lead and its tasks plugs into the repository through four task events, and how to add a tool
 see-also:

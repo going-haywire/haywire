@@ -82,7 +82,7 @@ Libraries are installed into your project's virtual environment — nothing is s
 ### Sharing a Project
 
 Publish your project's libraries with `haywire share`. See the
-[sharing guide](https://going-haywire.github.io/haywire/docs/guides/sharing-libraries/).
+[sharing guide](https://going-haywire.github.io/haywire/docs/latest/guides/sharing-libraries/).
 
 ### Global Configuration
 
@@ -100,4 +100,4 @@ User-level settings are stored in `~/.haywire/`:
 ## For Developers
 
 Repository layout, setup, running, testing and the docs workflow are in
-[Developing Haywire](https://going-haywire.github.io/haywire/docs/guides/development/).
+[Developing Haywire](https://going-haywire.github.io/haywire/docs/latest/guides/development/).

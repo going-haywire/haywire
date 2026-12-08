@@ -1,6 +1,7 @@
 ---
 serve: developer
 status: current
+version: dev
 doc_template: guide
 scope: Read before the first branch, commit, push or gh pr command of a task in an org repository — branches, pull requests, CI, live check, merge, finish, releases, parallel sessions, lead and tasks
 see-also:

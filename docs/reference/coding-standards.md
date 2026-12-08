@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: reference
 scope: The rules Python code in this repository is written and reviewed by — what tools enforce, what review checks, and which rules also protect authors' libraries
 see-also:

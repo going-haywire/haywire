@@ -1,5 +1,6 @@
 ---
 status: draft
+version: dev
 doc_template: workflow
 scope: W7, the maintainer handles a pull request from a fork safely, treating its code and text as untrusted until read
 see-also:

@@ -42,12 +42,13 @@ _NO_REMOTE_HINT = "git remote add origin <your-repo-url>\ngit push -u origin <br
 #: CLI rather than an in-wizard fix — see RENAME_GUIDE_URL below.
 _RESERVED_LOCAL_PREFIX = "hay-"
 
-#: Published copy of docs/guides/rename-library.md. Restated here (not read
+#: Published copy of docs/guides/rename-library.md, in the newest release's
+#: version of the site (``latest/``). Restated here (not read
 #: from mkdocs.yml) because this runs in an installed venv with no docs/ —
 #: see SHARING_GUIDE_URL below for the identical reasoning, and
 #: test_sharing_guide_url_matches_the_published_site's sibling test for the
 #: drift guard that keeps this copy honest.
-RENAME_GUIDE_URL = "https://going-haywire.github.io/haywire/docs/guides/rename-library/"
+RENAME_GUIDE_URL = "https://going-haywire.github.io/haywire/docs/latest/guides/rename-library/"
 
 
 #: How deep to look for a misplaced project root. Two levels covers the shapes
@@ -1189,15 +1190,16 @@ def _unregistered_pypi_failure(names: list[str], existing: list[str] | None = No
 
 #: Where the sharing guide explains git remote requirements — the fallback for
 #: a host with no auth docs of its own (a self-hosted Gitea, a filesystem
-#: remote). The published site, not a repo path, so it is useful from an
-#: installed copy that has no docs/ directory.
+#: remote). The published site (the newest release's version, ``latest/``),
+#: not a repo path, so it is useful from an installed copy that has no docs/
+#: directory.
 #:
 #: The origin is ``site_url`` in mkdocs.yml. Restated here rather than read
 #: from it because this runs in an INSTALLED venv, where that file does not
 #: exist — ``tests/share_pipeline/test_unreachable_remedy.py`` fails if the
 #: two ever diverge, the same guard LOCKSTEP_DISTS uses for the release config.
 SHARING_GUIDE_URL = (
-    "https://going-haywire.github.io/haywire/docs/guides/sharing-libraries/#41-git-requirements"
+    "https://going-haywire.github.io/haywire/docs/latest/guides/sharing-libraries/#41-git-requirements"
 )
 
 

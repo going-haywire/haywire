@@ -1,7 +1,7 @@
 ---
 status: current
 doc_template: reference
-scope: Read when changing how the docs are generated, checked, deployed or shipped — the hand-written and generated parts and the script that makes each, the three pipelines (pull request, merge to master, release), the bake's link rewrites, and the two Farmhand channels with the order the docs folder is picked
+scope: Read when changing how the docs are generated, checked, deployed or shipped — the hand-written and generated parts and the script that makes each, the three pipelines (pull request, merge to master, release), the site's versions (dev, one per release line, latest), the bake's link rewrites, and the two Farmhand channels with the order the docs folder is picked
 see-also:
   - doc-authoring.md
   - publish_releases.md
@@ -53,20 +53,57 @@ sequenceDiagram
     Note over PR: generate_reference.py<br/>generate_scenes.py (uploads docs-scenes)<br/>mkdocs build --strict
     PR->>M: merged
     Note over M: generate_reference.py<br/>generate_scenes.py<br/>mkdocs build --strict
-    M->>P: deploy site/ to gh-pages under /docs/
+    M->>P: mike deploy dev (gh-pages docs/dev/)
     M->>R: a version bump on master, or a tag
     Note over R: generate_reference.py --version vX.Y.Z<br/>bake_docs.py --version vX.Y.Z
     R->>W: uv build force-includes _baked_docs/ as haywire/docs/
+    Note over R: job deploy-docs, after deploy-marketstall:<br/>generate_reference.py, generate_scenes.py
+    R->>P: mike deploy X.Y and latest (a copy), set-default latest
 ```
 
 | Trigger | Workflow | What it does with the docs |
 |---|---|---|
 | Every pull request | [`ci.yml`](https://github.com/going-haywire/haywire/blob/master/.github/workflows/ci.yml), job `docs` | checks docstrings and help texts, the library docs and the scene links; generates the references and the pictures (artifact `docs-scenes`); builds the site strictly. Nothing is deployed. |
-| Every push to `master` | [`docs.yml`](https://github.com/going-haywire/haywire/blob/master/.github/workflows/docs.yml) | generates the references and the pictures, builds the site strictly and deploys it to the `gh-pages` branch under `/docs/`, beside the marketplace feed at the root, which it leaves alone. A newer run cancels an older one. |
+| Every push to `master` | [`docs.yml`](https://github.com/going-haywire/haywire/blob/master/.github/workflows/docs.yml) | generates the references and the pictures, builds the site strictly and deploys it with mike as the version `dev` ([below](#versions)). A newer run cancels an older one. |
 | A release | [`publish.yml`](https://github.com/going-haywire/haywire/blob/master/.github/workflows/publish.yml), job `build` | generates the API reference and the ADR index at the release's tag, bakes the docs, builds the wheels. The pictures are not generated: the bake needs only their paths. |
+| A release | `publish.yml`, job `deploy-docs`, after `deploy-marketstall` | generates the references and the pictures, builds the site strictly and deploys it with mike as the version of its release line, and as `latest` ([below](#versions)). |
 | A `vTEST-X.Y.Z` tag | [`publish-testpypi.yml`](https://github.com/going-haywire/haywire/blob/master/.github/workflows/publish-testpypi.yml) | the same, with the tag read as `vX.Y.Z`, published to TestPyPI. |
 
 When a release is made, and what else its workflow does: [Publishing releases](publish_releases.md).
+
+## Versions
+
+The site holds one version per release line, deployed by
+[mike](https://github.com/jimporter/mike) (pinned in the dev dependencies; enabled by
+`extra.version.provider: mike` in `mkdocs.yml`), and a picker in the header lists them:
+
+| Version | Address | What it is | Written by |
+|---|---|---|---|
+| `dev` | `/docs/dev/` | `master` | `docs.yml`, on every push to `master` |
+| `0.6`, `0.7`, … | `/docs/0.6/` | the release line, rewritten by each of its releases; the picker shows the release (`0.6.11`) | `deploy-docs` in `publish.yml` |
+| `latest` | `/docs/latest/` | a full copy of the newest release line (mike's `--alias-type copy`), so a link a reader copies stays `latest/…` | the same job |
+
+`/docs/` itself forwards to `latest/` (`mike set-default`). On the `gh-pages` branch mike
+writes only `docs/<version>/`, `docs/versions.json` (the picker's list) and
+`docs/index.html`; the marketplace feed at the root stays as it is. Each page's canonical
+link names its version (`/docs/0.6/…`), as `site_url` stays `…/docs/`.
+
+Two templates in `overrides/main.html` (`theme.custom_dir`) are the same in every version;
+the browser decides what shows:
+
+- Material's **outdated banner** on every version but `latest` (`extra.version.default`),
+  linking `/docs/`.
+- A **note on pages marked `version: dev`** in their front matter ([Writing a doc
+  page](doc-authoring.md#5-front-matter)): in every version but `dev` they open with "read
+  this page under `dev`", linking the same page there. These pages describe how we work on
+  Haywire, which follows `master`.
+
+**Three jobs push `gh-pages`:** `docs.yml` (`dev`), `deploy-marketstall` (the feed) and
+`deploy-docs` (the release's version and `latest`). The two release jobs run one after the
+other; `docs.yml` runs in a concurrency group of its own, which `publish.yml` stays out of
+(a group cancels a pending run across workflows, #396). So each job retries a push that
+`gh-pages` rejected because it moved: it fetches the branch again, deploys again and
+pushes, up to three times (#400).
 
 ## The bake
 
@@ -80,7 +117,7 @@ resolve to nothing, and a link to a source file names a path the wheel does not 
 | `--8<--` embed | the embedded code, expanded; a missing file or tag fails the bake |
 | link to another page (`../guides/ports.md`) | `farmhand://docs/guides/ports.md` |
 | link to a source file or folder of the repository | its GitHub `blob` or `tree` URL at the release's tag |
-| picture under `docs/` (`![…](../images/scenes/first-graph.png)`) | its URL on the published site, from `site_url` in `mkdocs.yml`, alt text kept: the wheel ships no pictures, and the bake reads only the link, not the file |
+| picture under `docs/` (`![…](../images/scenes/first-graph.png)`) | its URL in the release line's version of the published site, `site_url` in `mkdocs.yml` plus the line (`…/docs/0.6/images/scenes/first-graph.png` for v0.6.11), alt text kept: a wheel shows the pictures of its own release, the wheel ships no pictures, and the bake reads only the link, not the file |
 
 The output goes to `packages/haywire-core/src/haywire/_baked_docs/`, gitignored but for a
 `.gitkeep` that keeps editable installs building. The haywire-core wheel and sdist

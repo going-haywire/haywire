@@ -1,6 +1,7 @@
 ---
 serve: developer
 status: current
+version: dev
 doc_template: guide
 scope: Read when the session runs in T3 Code (the session-start hook says so) — how the lead and tasks, messages, the task view and merges run there
 see-also:
