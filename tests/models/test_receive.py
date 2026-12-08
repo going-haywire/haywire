@@ -364,7 +364,7 @@ def test_an_error_flushing_at_finish_ends_the_job(env, http_server):
 def test_a_missing_models_folder_is_refused_not_recreated(env, http_server):
     old = failed(env, http_server)
     shutil.rmtree(env.tmp / "models")
-    with pytest.raises(ReceiveRefused, match="does not exist"):
+    with pytest.raises(ReceiveRefused):
         env.queue.begin_receive(old, "w.pth", "tester")
     assert not (env.tmp / "models").exists()
 

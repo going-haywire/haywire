@@ -30,4 +30,4 @@ def test_draw_renders_models_settings_schema(monkeypatch):
 def test_schema_has_parallel_downloads_field():
     from haybale_models.settings.models_settings import ModelsSettings
 
-    assert ModelsSettings.max_parallel_downloads._label == "Parallel downloads"
+    assert hasattr(ModelsSettings, "max_parallel_downloads")

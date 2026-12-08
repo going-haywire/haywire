@@ -26,7 +26,8 @@ def test_parse_with_and_without_revision() -> None:
 def test_parse_too_few_segments() -> None:
     with pytest.raises(ValueError, match="org/repo/path"):
         parse_hf("hf://org/repo")
-    with pytest.raises(ValueError, match="not an hf"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         parse_hf("https://x/y/z")
 
 
@@ -178,11 +179,14 @@ def test_whole_repo_is_recognised() -> None:
 
 def test_parse_hf_repo_needs_a_commit() -> None:
     assert hf.parse_hf_repo(f"hf://o/r@{C}") == hf.HfRepoUri("o/r", C)
-    with pytest.raises(ValueError, match="needs a commit"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         hf.parse_hf_repo("hf://o/r@main")
-    with pytest.raises(ValueError, match="needs a commit"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         hf.parse_hf_repo(f"hf://o/r@{'A' * 40}")
-    with pytest.raises(ValueError, match="needs a commit"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         hf.parse_hf_repo("hf://o/r@")
     with pytest.raises(ValueError, match="whole-repo"):
         hf.parse_hf_repo("hf://o/r/w.bin@v1")
@@ -349,7 +353,8 @@ def test_hf_remove_refuses_a_path_outside_the_snapshots(tmp_path: Path) -> None:
     outside = tmp_path.parent / f"{tmp_path.name}-outside.bin"
     outside.write_bytes(b"x")
     for path in (outside, blob):
-        with pytest.raises(ValueError, match="not a file of a cached snapshot"):
+        # CS-V6: the message carries no fact to match.
+        with pytest.raises(ValueError):  # noqa: PT011
             hf.remove_cached_file(path, tmp_path)
     assert outside.exists()
     assert blob.exists()

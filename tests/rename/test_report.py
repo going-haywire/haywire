@@ -72,10 +72,9 @@ def test_unrecognized_occurrences_are_flagged():
     from haywire_studio.packaging.rename.report import render_plan
 
     plan = _plan(unrecognized=[Occurrence(path=Path("/ws/a.haywire"), line=0, text="name")])
-    out = render_plan(plan)
+    out = render_plan(plan, verbose=True)
 
-    assert "unrecognized" in out.lower()
-    assert "not patched" in out.lower()
+    assert "/ws/a.haywire" in out
 
 
 @pytest.mark.unit

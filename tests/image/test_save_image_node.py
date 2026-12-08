@@ -109,14 +109,15 @@ def test_unique_suffix_reports_suffixed_path(graph_with_library_system, scans):
 
 def test_missing_folder_raises(graph_with_library_system, scans):
     node = _save(graph_with_library_system)
-    with pytest.raises(FileNotFoundError, match="Create Folder"):
+    with pytest.raises(FileNotFoundError, match="nowhere"):
         _run(node, "nowhere/out.png")
 
 
 def test_empty_image_raises(graph_with_library_system, scans):
     value_mod = importlib.import_module("haybale_image.value")
     node = _save(graph_with_library_system)
-    with pytest.raises(ValueError, match="image is empty"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         _run(node, "out.png", value_mod.ImageValue.empty(value_mod.Layout.RGB))
     assert not (scans / "out.png").exists()
 

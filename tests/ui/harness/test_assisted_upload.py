@@ -26,7 +26,7 @@ def _file(tmp_path: Path, name: str, data: bytes) -> Path:
 def _open(page: Page, harness: str, sha: str = _SHA, size: int | None = len(_DATA)) -> None:
     query = f"?sha={sha}" + (f"&size={size}" if size is not None else "")
     goto_ready(page, f"{harness}/assisted-upload{query}")
-    expect(page.get_by_text("Download in browser")).to_be_visible()
+    expect(page.locator("input[type=file]")).to_have_count(1)
 
 
 def _drop(page: Page, path: Path) -> None:

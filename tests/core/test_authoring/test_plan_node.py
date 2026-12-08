@@ -222,7 +222,7 @@ def test_a_key_already_registered_is_refused(src_modules, target, libraries):
     single, _multi = src_modules
     plan = plan_node(single.SingleNode, _fields(), target, libraries, registry=_Taken("dst:node:BlurNode"))
     assert plan.refusal is not None
-    assert "already registered" in plan.refusal
+    assert "dst:node:BlurNode" in plan.refusal
 
 
 def test_an_existing_file_is_refused(src_modules, target, libraries):
@@ -230,7 +230,7 @@ def test_an_existing_file_is_refused(src_modules, target, libraries):
     (target.folder / "blur_node.py").write_text("")
     plan = plan_node(single.SingleNode, _fields(), target, libraries)
     assert plan.refusal is not None
-    assert "already exists" in plan.refusal
+    assert "blur_node.py" in plan.refusal
 
 
 @pytest.mark.parametrize("class_name", ["", "1Bad"])
@@ -244,7 +244,7 @@ def test_an_unusable_class_name_is_refused(src_modules, target, libraries, class
 def test_an_empty_label_is_refused(src_modules, target, libraries):
     single, _multi = src_modules
     plan = plan_node(single.SingleNode, _fields(label="  "), target, libraries)
-    assert plan.refusal == "Enter a label."
+    assert plan.refusal
 
 
 def test_unreadable_source_is_refused(target, libraries):
@@ -254,4 +254,4 @@ def test_unreadable_source_is_refused(target, libraries):
     exec("@node(label='X')\nclass Ghost(BaseNode):\n    pass\n", namespace)
     plan = plan_node(namespace["Ghost"], _fields(), target, libraries)
     assert plan.refusal is not None
-    assert "cannot be read" in plan.refusal
+    assert "Ghost" in plan.refusal

@@ -24,10 +24,8 @@ def test_the_panels_show_only_while_the_active_node_holds_one():
 
 
 def test_the_actions_are_restore_and_discard_with_tooltips():
-    assert [(label, restore) for label, _icon, _tip, restore in previous_setup.ACTIONS] == [
-        ("Restore", True),
-        ("Discard", False),
-    ]
+    assert [restore for _label, _icon, _tip, restore in previous_setup.ACTIONS] == [True, False]
+    assert all(label for label, _icon, _tip, _restore in previous_setup.ACTIONS)
     assert all(tip for _label, _icon, tip, _restore in previous_setup.ACTIONS)
 
 

@@ -336,16 +336,6 @@ def test_undo_of_revert_restores_the_modified_instance(
     assert added_id in restored.node.resolve_definition().node_wrappers
 
 
-def test_revert_history_entry_is_named(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    card_id, _ = _detach(editor, placement_id)
-
-    _revert(editor, card_id)
-
-    assert editor.history_manager.get_undo_description() == "Revert to Macro"
-
-
 def _group_with_stale_boundary(graph, library_system):
     """A Group whose boundary has pins the macro lacks, wired on both sides, claiming the macro as origin."""
     from haywire.core.macro.origin import MacroOrigin

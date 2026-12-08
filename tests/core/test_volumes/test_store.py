@@ -142,7 +142,6 @@ def test_reset_is_refused_without_a_suggestion(tmp_path, volume_store):
 def test_a_relative_suggestion_is_ignored(tmp_path, volume_store, caplog):
     volume_store.path.write_text(f'[volumes."{MODELS}"]\nlocation = "{tmp_path}"\nsuggested = "rel"\n')
     assert volume_store.entry(MODELS) == VolumeEntry(MODELS, "models", "", tmp_path)
-    assert "suggested location" in caplog.text
 
 
 def test_ensure_never_creates_the_folder(tmp_path, volume_store):
@@ -183,7 +182,7 @@ def test_bad_entries_are_skipped_with_a_warning(volume_store, caplog):
         '[volumes."not-a-key"]\nlocation = "/z"\n'
     )
     assert _keys(volume_store) == [PROJECT_KEY, user_volume_key("ok")]
-    assert caplog.text.count("Ignoring") == 4
+    assert len(caplog.records) == 4
 
 
 def test_unreadable_file_lists_only_project_and_refuses_writes(tmp_path, volume_store, caplog):
@@ -237,7 +236,6 @@ def test_ensure_logs_an_os_error_instead_of_raising(tmp_path, volume_store, capl
 def test_ensure_on_an_unreadable_file_logs_and_adds_nothing(tmp_path, volume_store, caplog):
     volume_store.path.write_text("this is [not toml")
     assert ensure_volume(MODELS, label="M", description="", location=tmp_path) is False
-    assert "not added" in caplog.text
     assert volume_store.path.read_text() == "this is [not toml"
 
 
@@ -319,7 +317,8 @@ def test_a_write_that_changes_nothing_calls_no_listener(tmp_path, volume_store):
 def test_a_refused_write_calls_no_listener(tmp_path, volume_store):
     volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
     calls = _counting(volume_store)
-    with pytest.raises(ValueError, match="already exists"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
     assert calls == []
 

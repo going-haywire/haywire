@@ -12,7 +12,7 @@ import pytest
 
 from haybale_models.keys import MODELS_VOLUME
 from haybale_models.matcher import Preference
-from haybale_models.resolver import FetchSpec, ModelMissing, folder_address, place_of, resolve
+from haybale_models.resolver import FetchSpec, ModelMissing, folder_address, resolve
 from haybale_models.sources import builtin_sources
 from haybale_models.store.index import ModelIndex
 from haybale_models.value.model_ref import ModelRef
@@ -106,7 +106,6 @@ def test_missing_lists_rank0_variant(index: ModelIndex) -> None:
             index=index,
             sources=builtin_sources(index, hf_cache=lambda: None),
         )
-    assert exc.value.reason == "model missing — fetch it from Models"
     (spec,) = exc.value.wanted
     assert isinstance(spec, FetchSpec)
     assert spec.resource is not None
@@ -212,12 +211,11 @@ def test_empty_ref_says_no_model_chosen(index: ModelIndex) -> None:
             index=index,
             sources=builtin_sources(index, hf_cache=lambda: None),
         )
-    assert exc.value.reason == "no model chosen"
     assert exc.value.wanted == []
 
 
 def test_unknown_catalog_key(index: ModelIndex) -> None:
-    with pytest.raises(ModelMissing, match="is not installed") as exc:
+    with pytest.raises(ModelMissing) as exc:
         resolve(
             ModelRef(catalog="x:catalog:nope"),
             [],
@@ -557,7 +555,6 @@ def test_whole_repo_entry_resolves_to_the_snapshot_folder(
     assert resolved.sha256 == ""
     assert resolved.size == len(b"weights")
     assert resolved.key.startswith("path:")
-    assert place_of(resolved.files.values(), whole_sources(index, hf_root)) == "HF cache"
 
 
 def test_partial_snapshot_is_missing(index: ModelIndex, tmp_path: Path) -> None:

@@ -53,7 +53,8 @@ def test_reblock_delivers_fixed_blocks_in_order(graph_with_library_system):
 
 def test_reblock_rejects_missing_audio(graph_with_library_system):
     node = _node(graph_with_library_system, "reblock", "ReblockNode")
-    with pytest.raises(ValueError, match="no audio block"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         node.worker(MagicMock(), audio=None)
 
 

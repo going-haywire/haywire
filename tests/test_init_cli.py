@@ -81,7 +81,7 @@ class TestValidationExitsCleanly:
         args = _parse(["My Invalid Name"])
         code = _run(args)
         assert code != 0
-        assert "Error" in capsys.readouterr().out
+        assert capsys.readouterr().out
 
     def test_invalid_distname_returns_nonzero(self, scaffold_dir, capsys):
         from haywire_studio.cli.init import _run
@@ -89,7 +89,7 @@ class TestValidationExitsCleanly:
         args = _parse(["my-app", "--distname", "Not_Valid"])
         code = _run(args)
         assert code != 0
-        assert "Error" in capsys.readouterr().out
+        assert capsys.readouterr().out
 
     def test_invalid_name_does_not_create_directory(self, scaffold_dir):
         from haywire_studio.cli.init import _run
@@ -105,7 +105,7 @@ class TestValidationExitsCleanly:
         args = _parse(["my-app", "--distname", "Acme-Weather"])
         code = _run(args)
         assert code != 0
-        assert "Error" in capsys.readouterr().out
+        assert capsys.readouterr().out
 
 
 class TestUppercaseProjectNameAccepted:

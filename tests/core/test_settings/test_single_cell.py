@@ -271,7 +271,7 @@ class TestCellFor:
         descriptor._default = "x"
         descriptor._setting_key = ""
         descriptor._attr_name = "untyped"
-        with pytest.raises(TypeError, match="IType-only"):
+        with pytest.raises(TypeError, match="untyped"):
             bag._cell_for(descriptor)
 
 

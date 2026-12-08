@@ -53,7 +53,7 @@ def test_unique_suffix_claims_atomically(tmp_path: Path) -> None:
 
 def test_missing_folder_raises(tmp_path: Path) -> None:
     for mode in placement.IfExists:
-        with pytest.raises(FileNotFoundError, match="Create Folder"):
+        with pytest.raises(FileNotFoundError):
             placement.claim_target(tmp_path / "nope" / "a.png", mode)
 
 

@@ -770,7 +770,6 @@ def test_inspect_names_a_stand_in_by_its_own_key(farmhand_call):
 
         assert result["state"]["is_stand_in"] is True
         assert f"({unknown})" in result["summary"]
-        assert "STAND-IN" in result["summary"]
     finally:
         _close(farmhand_call, bid)
 

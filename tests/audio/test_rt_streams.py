@@ -129,7 +129,6 @@ def test_without_the_package_the_blocking_streams_run(monkeypatch, caplog):
         assert rt_library() is None
     said = [r.getMessage() for r in caplog.records if r.name == rt_streams.__name__]
     assert len(said) == 1, "said once"
-    assert said[0].startswith("Audio runs PortAudio's blocking streams")
 
 
 def test_a_library_that_does_not_load_falls_back(monkeypatch):

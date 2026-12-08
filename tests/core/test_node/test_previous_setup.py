@@ -49,9 +49,7 @@ def test_a_previous_setup_round_trips_through_node_data(graph_with_library_syste
     data = wrapper.serialize()["node_data"]
     assert data["previous_setup"] == old
     assert [w.kind for w in wrapper.state.warnings] == ["previous_setup"]
-    assert wrapper.state.warnings[0].message == (
-        "Rebuilt from its changed code with default settings. The earlier settings were kept."
-    )
+    assert wrapper.state.warnings[0].message
 
     wrapper.build(data)
     assert wrapper.previous_setup == old

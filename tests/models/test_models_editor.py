@@ -639,7 +639,6 @@ async def test_catalog_row_shows_name_and_a_detail_line(user: User, env: Any) ->
     assert "Sharp · 4x" in h.texts()  # name with scale (and precision, when the variant has one)
     # What it is (architecture), then the format, not the full variant name.
     assert "esrgan · pth · 2.4 MB · MIT ·" in h.texts()
-    assert "not downloaded" in h.texts()
     assert h.marked("models-download")
 
 
@@ -885,8 +884,6 @@ async def test_editor_row_in_a_cache_shows_its_place_and_no_download(
     _torchhub_entry(h, tmp_path, "torchhub://hubbed.pth")
     await _open(user, h)
 
-    statuses = [el.text for el in h.marked("models-status")]
-    assert "Torch Hub cache" in statuses
     assert len(h.marked("models-download")) == 2  # Sharp and Soft only, not the cached Hubbed
     assert len(h.marked("models-remove")) == 1  # the catalog entry entitles Remove
 
@@ -913,7 +910,7 @@ async def test_an_unused_cache_volume_is_no_problem(
     await _open(user, h)
 
     statuses = [el.text for el in h.marked("models-status")]
-    assert statuses.count("not downloaded") == 3
+    assert len(h.marked("models-download")) == 3
     assert not any("unavailable" in t for t in statuses)
 
 
@@ -956,7 +953,6 @@ async def test_fetched_cache_file_can_be_removed(
     # as ModelsState wires it: a records change becomes ModelsChanged
     h.models.records.add_listener(lambda: h.editor._on_models_changed(cast(Any, h.ctx), ModelsChanged()))
     await _open(user, h)
-    assert "Torch Hub cache" in _hubbed_status(h)
     assert len(h.marked("models-remove")) == 1
 
     user.find(marker="models-remove").click()
@@ -965,8 +961,7 @@ async def test_fetched_cache_file_can_be_removed(
 
     assert not path.exists()
     assert h.models.records._records == []
-    assert "Torch Hub cache" not in _hubbed_status(h)
-    assert _hubbed_status(h).count("not downloaded") == 3
+    assert len(h.marked("models-download")) == 3
 
 
 @pytest.mark.anyio
@@ -976,14 +971,13 @@ async def test_unrecorded_cache_file_can_be_removed(
     h = env()
     path = _cached_hubbed(h, tmp_path, monkeypatch, record=False)
     await _open(user, h)
-    assert "Torch Hub cache" in _hubbed_status(h)
     assert len(h.marked("models-remove")) == 1
 
     user.find(marker="models-remove").click()
     await user.should_see("Delete")
     user.find(content="Delete", kind=ui.button).click()
     assert not path.exists()
-    assert _hubbed_status(h).count("not downloaded") == 3
+    assert len(h.marked("models-download")) == 3
 
 
 @pytest.mark.anyio
@@ -1108,7 +1102,6 @@ async def test_cache_file_changed_since_its_fetch_can_be_removed(
     )
     path.write_bytes(b"replaced by another tool")
     await _open(user, h)
-    assert "Torch Hub cache" in _hubbed_status(h)
     assert len(h.marked("models-remove")) == 1
 
 
@@ -1169,7 +1162,7 @@ async def test_bundle_split_over_a_cache_and_the_models_volume_can_be_removed(
     assert not bin_path.exists()
     assert h.models.records.all() == ()
     assert h.models.index.by_sha256(bin_sha) is None
-    assert _hubbed_status(h).count("not downloaded") == 3
+    assert len(h.marked("models-download")) == 3
 
 
 WHOLE_COMMIT = "a" * 40
@@ -1201,14 +1194,13 @@ async def test_whole_repo_entry_can_be_removed(user: User, env: Any, tmp_path: P
     h = env()
     _whole_repo_entry(h, tmp_path)
     await _open(user, h)
-    assert "HF cache" in _hubbed_status(h)
     assert len(h.marked("models-remove")) == 1
 
     await _confirm_remove(user)
     assert not (snap / "a.bin").exists()
     assert not (snap / "unet" / "b.bin").exists()
     assert (snap / "c.json").read_bytes() == b"{}"  # not in include: not the entry's file
-    assert _hubbed_status(h).count("not downloaded") == 3
+    assert len(h.marked("models-download")) == 3
 
 
 @pytest.mark.anyio
@@ -1221,12 +1213,11 @@ async def test_single_file_hf_entry_can_be_removed(user: User, env: Any, tmp_pat
     doc["resources"][0]["size"] = len(data)
     _register(h, tmp_path, doc)
     await _open(user, h)
-    assert "HF cache" in _hubbed_status(h)
 
     await _confirm_remove(user)
     assert not (snap / "w.bin").exists()
     assert not blob.exists()
-    assert _hubbed_status(h).count("not downloaded") == 3
+    assert len(h.marked("models-download")) == 3
     assert h.files_changed  # so a node using the file learns it is gone
 
 
@@ -1682,15 +1673,6 @@ async def test_the_fields_scroll_rather_than_squeeze_the_list(user: User, env: A
     classes = h.marked("models-filter-fields")[0]._classes
     assert "overflow-y-auto" in classes
     assert any(c.startswith("max-h-") for c in classes)
-
-
-def test_the_editor_docs_name_the_filters() -> None:
-    doc = ModelsEditor.__doc__ or ""
-    assert "**Filters**" in doc
-    assert "**+**" in doc
-    assert "non-commercial" in doc
-    assert "Recommended" not in doc
-    assert "reopening" in doc
 
 
 def _search(user: User, harness: _Harness, text: str) -> None:

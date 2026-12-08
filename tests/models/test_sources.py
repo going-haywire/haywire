@@ -183,7 +183,7 @@ def test_hf_source_names_whole_repo_folders() -> None:
 def test_hf_parse_refuses_a_whole_repo_branch() -> None:
     hf_source = builtin_sources(ModelIndex(), hf_cache=lambda: None).lookup("hf://o/r")
     assert hf_source is not None
-    with pytest.raises(ValueError, match="needs a commit"):
+    with pytest.raises(ValueError, match="hf://o/r@main"):
         hf_source.parse("hf://o/r@main")
 
 

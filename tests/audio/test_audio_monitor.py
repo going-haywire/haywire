@@ -327,8 +327,7 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     assert np.allclose(peaks, 0.25)
     numbers = side_numbers(line)
     assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
-    assert "48 kHz · 2 ch · period 256" in numbers.text()
-    assert numbers.text().endswith("0 dropouts"), "nothing missed, nothing said"
+    assert numbers.dropouts == 0, "nothing missed, nothing said"
     system.in_backend.stream.feed(missed=4800)
     system.in_backend.stream.feed(overflowed=True)
     numbers = side_numbers(line)

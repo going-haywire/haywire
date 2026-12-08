@@ -78,5 +78,5 @@ def test_writer_rejects_a_changed_format(tmp_path):
 
 
 def test_writer_rejects_unknown_extension(tmp_path):
-    with pytest.raises(ValueError, match="unknown audio format"):
+    with pytest.raises(ValueError, match=r"\.xyz"):
         BlockWriter(tmp_path / "a.xyz").write(AudioBlock.silence(1, 8, 48000))

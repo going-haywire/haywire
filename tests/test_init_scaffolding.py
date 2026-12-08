@@ -353,7 +353,7 @@ class TestDevMode:
         monkeypatch.chdir(tmp_path)
         init_project("note-project", auto_sync=False, dev_repo=_get_dev_repo_root() if dev else None)
 
-        assert ("refuses to publish git coordinates" in capsys.readouterr().out) is dev
+        assert ("[tool.uv.sources]" in capsys.readouterr().out) is dev
 
     def test_library_carries_no_sources(self, scaffold_project_dev):
         """The root's sources cover the library, so the dev links live in one file."""

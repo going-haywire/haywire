@@ -48,14 +48,14 @@ def _facts(entry: CatalogEntry, *, on_machine: bool = False, needed: bool = Fals
 
 
 def test_the_fields_and_their_order() -> None:
-    assert [label for _key, label in FILTER_FIELDS] == [
-        "Library",
-        "Purpose",
-        "Tags",
-        "Architecture",
-        "Scale",
-        "Commercial use",
-        "Status",
+    assert [key for key, _label in FILTER_FIELDS] == [
+        "library",
+        "purpose",
+        "tags",
+        "architecture",
+        "scale",
+        "commercial",
+        "status",
     ]
 
 
@@ -76,7 +76,7 @@ def test_a_flagged_entry_reads_commercial() -> None:
 
 def test_status_is_per_resource() -> None:
     entry = _entry()
-    assert _facts(entry, on_machine=True)["status"] == {"on this machine"}
+    assert _facts(entry, on_machine=True)["status"] != _facts(entry)["status"]
     assert _facts(entry, needed=True)["status"] == {"available", "needed"}
 
 

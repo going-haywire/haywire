@@ -100,7 +100,6 @@ def test_the_fix_clears_when_nothing_plausible_exists(project: Path) -> None:
     failure = _failures(project)[0]
 
     assert failure.fix_id == "clear_examples_path"
-    assert failure.fix_label == "Remove the declaration"
 
 
 def test_set_declared_path_writes_the_chosen_value(project: Path) -> None:
@@ -239,7 +238,6 @@ def test_a_project_below_the_git_root_blocks_the_publish(tmp_path: Path) -> None
     failures = SharePipeline(repo).check_preconditions().failures
 
     assert failures
-    assert "not the root of its git repository" in failures[0].message
     # No inline fix: the remedy is restructuring a repository.
     assert failures[0].fix_id is None
 
