@@ -163,7 +163,7 @@ def test_an_output_line_meters_what_its_users_play():
         stream.period(256)
     tone.look()
     assert np.allclose(tap.take(), TONE_PEAK, atol=0.002), "the tone on both channels, as it played"
-    out = DeviceOutput(prefill_blocks=1, lines=lines, resolve=lambda: None)
+    out = DeviceOutput(lines=lines, resolve=lambda: None)
     out.write(AudioBlock(np.full((2, 256), -0.5, dtype=np.float32), 48000))
     assert np.allclose(tap.take(), [0.5, 0.5], atol=0.001), "a Device Out notes what it writes (faded in)"
     out.close()
@@ -367,7 +367,7 @@ def test_the_test_tone_sums_with_what_else_plays(state, system):
     def resolve() -> str:
         return state.resolve("Headset", "output")
 
-    out = DeviceOutput(prefill_blocks=1, lines=state.lines, resolve=resolve)
+    out = DeviceOutput(lines=state.lines, resolve=resolve)
     out.write(AudioBlock(np.zeros((1, 256), dtype=np.float32), 48000))
     try:
         tone = ToneUser()

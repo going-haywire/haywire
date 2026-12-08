@@ -1,4 +1,4 @@
-"""Streaming resampler and the controller that keeps a FIFO's depth steady."""
+"""Streaming resampler, and the controllers that keep a FIFO's depth steady and a ring's latency low."""
 
 from __future__ import annotations
 
@@ -71,6 +71,61 @@ class DriftController:
         limit = self.max_trim / self.ki
         self._integral = max(-limit, min(limit, self._integral + error))
         return max(-self.max_trim, min(self.max_trim, self.kp * error + self.ki * self._integral))
+
+    def reset(self) -> None:
+        self._integral = 0.0
+
+
+class LatencyController:
+    """Turns an output ring's fill into the ``trim`` that holds it at its least latency, ``target``.
+
+    A PI controller on the fill's distance from the target, in seconds, with a time constant of
+    ``settle_s`` and a weak integral (overdamped): a fill that glided down lands on the target,
+    undershooting it by less than half a millisecond, and the integral absorbs the drift between
+    the producer's clock and the device's (500 ppm moves the fill by 5 ms at most). The trim never
+    exceeds ``max_trim``, 0.1 % by default (1 ms a second, which nobody hears): a fill far above
+    the target, a latency the load raised, glides down at that rate, and the integral waits
+    meanwhile (it learns only while the trim is not at its limit), so it does not wind up.
+
+    Args:
+        target: Frames the ring holds at its least latency.
+        rate: The ring's frames a second.
+        margin: Frames above ``target`` the fill may stand with the device's periods before the
+            latency counts as raised (``raised``).
+        max_trim: The largest steer, as a fraction of the rate.
+        settle_s: The controller's time constant, in seconds.
+    """
+
+    def __init__(
+        self, target: int, rate: int, margin: int, max_trim: float = 1e-3, settle_s: float = 20.0
+    ) -> None:
+        if rate <= 0 or margin < 0 or settle_s <= 0:
+            raise ValueError(
+                f"rate and settle_s must be positive, margin not negative: {rate}, {settle_s}, {margin}"
+            )
+        self.target = target
+        self.rate = rate
+        self.margin = margin
+        self.max_trim = max_trim
+        self.kp = 2.0 / settle_s
+        self.ki = self.kp**2 / 20
+        self._integral = 0.0
+
+    def update(self, fill: int, seconds: float) -> float:
+        """Return the trim for the next ``seconds`` of audio, given the frames the ring holds now."""
+        error = (fill - self.target) / self.rate
+        trim = self.kp * error + self.ki * self._integral
+        if abs(trim) < self.max_trim:
+            self._integral += error * seconds
+        return max(-self.max_trim, min(self.max_trim, trim))
+
+    def raised(self, fill: int) -> bool:
+        """Whether ``fill`` is a latency the load raised: more than ``margin`` above the target."""
+        return fill > self.target + self.margin
+
+    def seconds_back(self, fill: int) -> float:
+        """Seconds the glide takes ``fill`` back down to the target, about."""
+        return max(0, fill - self.target) / self.rate / self.max_trim
 
     def reset(self) -> None:
         self._integral = 0.0

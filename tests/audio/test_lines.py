@@ -99,9 +99,9 @@ def _context(pin: str) -> MagicMock:
 def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     backend = FakeBackend()
     lines = own_lines(output_backend=backend)
-    first = DeviceOutput(prefill_blocks=1, lines=lines)
-    second = DeviceOutput(prefill_blocks=1, lines=lines)
-    for _ in range(3):  # the prefill, with the resampler's delay
+    first = DeviceOutput(lines=lines)
+    second = DeviceOutput(lines=lines)
+    while not (first.playing and second.playing):  # the least latency, with the resampler's delay
         first.write(_block(0.25))
         second.write(_block(0.5))
     stream = backend.stream
@@ -124,17 +124,16 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
 def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on():
     backend = FakeBackend()
     lines = own_lines(output_backend=backend)
-    first = DeviceOutput(prefill_blocks=1, lines=lines)
-    second = DeviceOutput(prefill_blocks=1, lines=lines)
-    for _ in range(3):
+    first = DeviceOutput(lines=lines)
+    second = DeviceOutput(lines=lines)
+    while not (first.playing and second.playing):
         first.write(_block(0.25))
         second.write(_block(0.5))
     stream = backend.stream
     assert stream is not None
-    stream.period(256)
-    for _ in range(8):
+    for _ in range(8):  # periods of one block: the first ring runs dry, the second does not
         second.write(_block(0.5))
-    mixed = stream.period(1024)  # the first ring runs dry, the second does not
+        mixed = stream.period(256)
     assert np.allclose(mixed[-8:], 0.5, atol=0.1)
     assert first.line is not None
     first.line._look_at_users()
@@ -229,7 +228,7 @@ def test_a_paused_output_line_is_not_silent_and_plays_again_for_its_next_user(mo
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.01)
     backend = FakeBackend()
     lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
-    out = DeviceOutput(lines=lines, prefill_blocks=1)
+    out = DeviceOutput(lines=lines)
     out.write(_block(0.1))
     line = out.line
     stream = backend.stream
@@ -239,7 +238,7 @@ def test_a_paused_output_line_is_not_silent_and_plays_again_for_its_next_user(mo
     assert stream.state == "stopped"
     time.sleep(0.4)  # and no period played
     assert not line.silent, "a paused device takes nothing on purpose"
-    for _ in range(3):
+    while not out.playing:
         out.write(_block(0.5))
     assert out.line is line
     assert stream.state == "started"

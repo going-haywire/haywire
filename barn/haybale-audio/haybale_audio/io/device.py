@@ -15,6 +15,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -22,7 +23,7 @@ import numpy as np
 from haybale_audio.dsp.buffer import FADE_SECONDS, fade_in_gains
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.reblock import Reblocker
-from haybale_audio.dsp.resample import DriftController, StreamResampler
+from haybale_audio.dsp.resample import LatencyController, StreamResampler
 from haybale_audio.io import lines as io_lines
 from haybale_audio.io.devices import Kind, find, label
 from haybale_audio.io.lines import (
@@ -45,12 +46,22 @@ logger = logging.getLogger(__name__)
 JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
-#: Blocks of room an output ring has beyond its target, besides a device period: the catch-up
-#: burst after a hold (the one-buffer spike's ring).
+#: Seconds an output ring holds at most: the highest latency a hold raises it to (the ceiling).
+#: The one-buffer design's evidence: a ring this large keeps the catch-up after holds of 150 ms.
+CEILING_SECONDS = 0.5
+#: Blocks of room an output ring has beyond its least latency where that comes near the ceiling.
 RING_HEADROOM_BLOCKS = 4
+#: Seconds the ring's fill may stand above its least latency, besides a device period, before the
+#: latency counts as raised: within it the rate controller only absorbs clock drift.
+RAISED_MARGIN_SECONDS = 0.010
+#: Seconds before a dropout in which the producer's delay and a hold of the interpreter count as
+#: its cause.
+CAUSE_BEFORE_SECONDS = 1.0
+#: Seconds after a dropout in which they still count: the producer writes its catch-up then.
+CAUSE_AFTER_SECONDS = 0.5
 #: Looks of the Line's watch that find a playing ring empty, with nothing written, before it stalls.
 STALL_LOOKS = 2
-#: Seconds a look of the Line's watch may come later than its interval and still steer the drift
+#: Seconds a look of the Line's watch may come later than its interval and still steer the rate
 #: controller. A later look ran just after the program held the interpreter, when the device had
 #: played on and the flow had not written its catch-up yet: its fill reads low, and steering on it
 #: would raise the fill until the ring overflows.
@@ -146,6 +157,23 @@ class _Retry:
         self._generation = lines.generation
 
 
+@dataclass
+class LatencyRise:
+    """The dropout after which a Device Out's latency rose, and what caused it.
+
+    Attributes:
+        at: When the ring ran dry (``time.time()``).
+        gap: Seconds the producer wrote nothing, around then: its longest delay.
+        held: Seconds the program held the interpreter around then (``HoldWatch``); 0 when it did not.
+        over_ceiling: Whether the catch-up was more than the ring holds, so some of it was skipped.
+    """
+
+    at: float
+    gap: float = 0.0
+    held: float = 0.0
+    over_ceiling: bool = False
+
+
 class DeviceOutput:
     """Plays the blocks passed to ``write`` on an output device, through the device's Line.
 
@@ -154,20 +182,26 @@ class DeviceOutput:
     device, a stereo one on the first two of eight). Each block is converted to the device's rate
     and written straight into this user's ring on the Line (``OutputLine.ring``), whose callback
     plays it: the ring is the only buffer between the flow and the device, and every user of the
-    Line has its own. Playback starts once the ring holds its target (``target_frames``): the
-    Prefill and the Device Buffer, or the Prefill alone where the stream holds the Device Buffer
-    itself (``OutputLine.holds_buffer``). Each start fades in. A drift controller steers the rate
-    conversion to hold the ring at the target, so the producer's and the device's clocks may differ
-    slightly; a look that came late, after a hold, does not steer it (``LATE_LOOK_SECONDS``).
+    Line has its own. Each start fades in.
 
-    The ring has room for its target and a burst besides (``RING_HEADROOM_BLOCKS``): after the
-    program held the interpreter, the flow writes what it owes at once and the ring keeps it, so
-    playback runs that much later until the drift controller takes it back. A burst beyond the room
-    is not queued, and counted in ``dropped_frames``. The Line's watch reads the ring's counts
-    (``look``): ``late`` counts the looks that found it had run dry while it played, which played
-    silence (``dropped_frames`` counts those frames too). A ring found empty, with nothing written,
-    in ``STALL_LOOKS`` looks in a row has stalled (the flow stopped delivering): it leaves the sum,
-    counted in ``stalls``, and starts again once it holds its target.
+    **The latency follows the load.** Playback starts once the ring holds its least latency
+    (``target_frames``): ``latency``, and at least a device period and ``JITTER_SECONDS``. The
+    ring itself holds up to ``CEILING_SECONDS``. After the program held the interpreter longer
+    than the ring's fill, the ring runs dry (one dropout), the flow writes what it owes at once and
+    the ring keeps it: the latency rose by itself to the hold (``rise`` says when, and why), and
+    further holds as long play clean. A rate controller (``LatencyController``) then glides the
+    fill back to the least latency, by at most 0.1 % (1 ms a second), and absorbs the drift
+    between the producer's clock and the device's; a look that came late, after a hold, does not
+    steer it (``LATE_LOOK_SECONDS``). A catch-up beyond the ceiling is not queued, and counted in
+    ``dropped_frames``. ``set_latency`` changes the least latency while it plays, at once, with one
+    dropout. Where the stream holds the Device Buffer itself (``OutputLine.holds_buffer``,
+    PortAudio's blocking fallback), ``latency`` is the stream's, and the ring holds only the floor.
+
+    The Line's watch reads the ring's counts (``look``): ``late`` counts the looks that found it
+    had run dry while it played, which played silence (``dropped_frames`` counts those frames too).
+    A ring found empty, with nothing written, in ``STALL_LOOKS`` looks in a row has stalled (the
+    flow stopped delivering): it leaves the sum, counted in ``stalls``, and starts again once it
+    holds its least latency.
 
     While the device is not there (not plugged in, or its Line closed when it went away), the
     blocks are dropped and counted in ``dropped``, ``waiting`` says why, and the next ``write`` after
@@ -176,10 +210,9 @@ class DeviceOutput:
     Args:
         device: The device to open when ``resolve`` is not given: a name, an index, ``None`` the
             default.
-        prefill_blocks: Blocks of the flow the ring holds besides the Device Buffer.
+        latency: The least latency in seconds, what the ring holds when nothing raised it;
+            ``None`` as little as the device allows.
         backend: The backend of a Line of this user alone (``own_lines``), when ``lines`` is not given.
-        latency: The Device Buffer in seconds; ``None`` the device's default (no Device Buffer in
-            the ring).
         lines: The Lines to take the device's from: the app's, shared with every other user.
         resolve: Returns the device to open now (``Resolve``).
     """
@@ -187,34 +220,36 @@ class DeviceOutput:
     def __init__(
         self,
         device: str | int | None = None,
-        prefill_blocks: int = 4,
-        backend: OutputBackend | None = None,
         latency: float | None = None,
+        backend: OutputBackend | None = None,
         *,
         lines: Lines | None = None,
         resolve: Resolve | None = None,
     ) -> None:
-        if prefill_blocks <= 0:
-            raise ValueError(f"prefill_blocks must be positive, got {prefill_blocks}")
+        if latency is not None and latency < 0:
+            raise ValueError(f"latency must not be negative, got {latency}")
         self._device = device
         self._resolve: Resolve = resolve or (lambda: device)
         self._latency = latency
-        self._prefill_blocks = prefill_blocks
         self._lines = lines or own_lines(output_backend=backend)
         self._lock = threading.Lock()
         """Held while a block is written and while the Line's watch looks: neither crosses the other."""
         self._line: OutputLine | None = None
         self._ring: OutputRing | None = None
         self._resampler: StreamResampler | None = None
-        self._drift: DriftController | None = None
+        self._controller: LatencyController | None = None
+        self._watching = False
+        """Whether this user holds the Lines' ``HoldWatch``."""
         self._retry = _Retry()
         self._playing = False
+        self._block_frames = 0
+        self._period = 0
         self._queued = 0
         """Frames written since the ring last started, while it does not play yet."""
         self._fill = 0
         """Frames the ring held at the last look (or, before it plays, ``_queued``)."""
         self._steer_fill = 0
-        """Frames the ring held at the last look that came on time: what the drift controller holds."""
+        """Frames the ring held at the last look that came on time: what the rate controller holds."""
         self._looked_at = 0.0
         self._written = 0
         self._looked_written = 0
@@ -222,9 +257,22 @@ class DeviceOutput:
         self._fade = 1
         self._fade_at = 0
         self._refused = 0
+        self._looked_refused = 0
+        """``_refused`` at the last look: a catch-up may be refused before the look that sees the dropout."""
         self._ring_dropped = 0
+        self._wrote_at = 0.0
+        self._gaps: deque[tuple[float, float]] = deque()
+        """The producer's long delays as (when it wrote again, seconds since the write before)."""
+        self._rise_at = 0.0
+        self._rise_refused = 0
+        self.rise: LatencyRise | None = None
+        """The dropout after which the latency rose, while it stays raised; ``None`` otherwise."""
+        self.longest_gap = 0.0
+        """The producer's longest delay, in seconds between two writes, since the Line was taken."""
         self.target_frames = 0
-        """Frames the ring holds when playback starts, and the drift controller holds it at."""
+        """Frames of the least latency: the ring starts playing once it holds them, and returns to them."""
+        self.ceiling_frames = 0
+        """Frames the ring holds at most."""
         self.sample_rate = 0
         self.channels = 0
         self.stalls = 0
@@ -250,6 +298,11 @@ class DeviceOutput:
         return self._playing
 
     @property
+    def latency(self) -> float | None:
+        """The least latency asked for, in seconds; ``None`` as little as the device allows."""
+        return self._latency
+
+    @property
     def depth(self) -> int:
         """Frames the ring held at the Line's last look: still to play."""
         return self._fill
@@ -265,21 +318,31 @@ class DeviceOutput:
         return self._fill * 1000 / self.sample_rate if self.sample_rate else 0.0
 
     @property
+    def target_ms(self) -> float:
+        """Milliseconds of the ring's least latency."""
+        return self.target_frames * 1000 / self.sample_rate if self.sample_rate else 0.0
+
+    @property
+    def ceiling_ms(self) -> float:
+        """Milliseconds the ring holds at most."""
+        return self.ceiling_frames * 1000 / self.sample_rate if self.sample_rate else 0.0
+
+    @property
     def period_frames(self) -> int:
         """Frames of the device's last period; 0 until it played one."""
         return self._line.period_frames if self._line is not None else 0
 
     @property
-    def queue_short(self) -> bool:
-        """Whether the target holds less than a device period and the jitter: playback stalls."""
-        line = self._line
-        period = self.period_frames
-        if not period or line is None:
-            return False
-        held = self.target_frames
-        if line.holds_buffer:
-            held += round(line.device_latency * self.sample_rate)
-        return held < period + JITTER_SECONDS * self.sample_rate
+    def raised(self) -> bool:
+        """Whether the ring's fill stands above its least latency: a hold raised it."""
+        controller = self._controller
+        return self._playing and controller is not None and controller.raised(self._fill)
+
+    @property
+    def seconds_back(self) -> float:
+        """Seconds the rate controller takes the latency back to its least, if nothing raises it again."""
+        controller = self._controller
+        return controller.seconds_back(self._fill) if controller is not None else 0.0
 
     def write(self, block: AudioBlock) -> None:
         """Convert ``block`` and write it into the ring, taking the device's Line on the first call.
@@ -293,12 +356,17 @@ class DeviceOutput:
         if self._line is None and not self._attach(block):
             self.dropped += 1
             return
+        self._note_write(time.monotonic(), block.frames / block.sample_rate)
         with self._lock:
             line, ring = self._line, self._ring
-            resampler, drift = self._resampler, self._drift
-            if line is None or ring is None or resampler is None or drift is None:
+            resampler, controller = self._resampler, self._controller
+            if line is None or ring is None or resampler is None or controller is None:
                 return
-            trim = drift.update(self._steer_fill) if self._playing else 0.0
+            trim = (
+                controller.update(self._steer_fill, block.frames / block.sample_rate)
+                if self._playing
+                else 0.0
+            )
             converted = resampler.process(block, trim)
             if converted is None:
                 return
@@ -323,7 +391,28 @@ class DeviceOutput:
                     self._playing = True
                     self._steer_fill = self._queued
                     self._looked_at = time.monotonic()
-                    drift.reset()
+                    controller.reset()
+
+    def set_latency(self, latency: float | None) -> None:
+        """Make ``latency`` the least latency (seconds; ``None`` as little as the device allows).
+
+        While it plays, the change applies at once: the ring starts again from empty and plays once
+        it holds the new least latency, which is one dropout. On a stream that holds the Device
+        Buffer itself, the stream's buffer changes when its Line opens again.
+        """
+        if latency is not None and latency < 0:
+            raise ValueError(f"latency must not be negative, got {latency}")
+        self._latency = latency
+        failed: str | None = None
+        with self._lock:
+            line = self._line
+            if line is not None and self._ring is not None:
+                try:
+                    self._take_target(line, self._least_frames(line))
+                except (LineClosed, MemoryError) as exc:
+                    failed = line.lost_text if isinstance(exc, LineClosed) else str(exc)
+        if failed is not None:
+            self._detach(failed)
 
     def look(self) -> int:
         """Read the ring's counts; return 1 when it ran dry while it played (``OutputUser``).
@@ -331,36 +420,141 @@ class DeviceOutput:
         On the Line's watch thread. A ring found empty with nothing written in ``STALL_LOOKS``
         looks in a row leaves the sum (``stalls``).
         """
-        with self._lock:
-            line, ring = self._line, self._ring
-            if line is None or ring is None:
-                return 0
-            counts = ring.counts()
-            self._ring_dropped = counts.dropped_frames
-            if not self._playing:
-                return 0
-            self._fill = counts.fill
-            now = time.monotonic()
-            if now - self._looked_at <= io_lines.WATCH_SECONDS + LATE_LOOK_SECONDS:
-                self._steer_fill = counts.fill
-            self._looked_at = now
-            idle = counts.fill == 0 and self._written == self._looked_written
-            self._looked_written = self._written
-            self._idle_looks = self._idle_looks + 1 if idle else 0
-            if self._idle_looks >= STALL_LOOKS:
-                line.pause(ring)
-                self._restart()
-                self.stalls += 1
-                return 0
-            if counts.ran_dry and not idle:
-                self.late += 1
-                return 1
+        failed: str | None = None
+        try:
+            with self._lock:
+                return self._look()
+        except (LineClosed, MemoryError) as exc:
+            line = self._line
+            failed = line.lost_text if isinstance(exc, LineClosed) and line is not None else str(exc)
+        self._detach(failed)
+        return 0
+
+    def _look(self) -> int:
+        line, ring, controller = self._line, self._ring, self._controller
+        if line is None or ring is None or controller is None:
             return 0
+        counts = ring.counts()
+        self._ring_dropped = counts.dropped_frames
+        period = line.period_frames
+        if period and period != self._period:
+            self._period = period
+            controller.margin = self._margin_frames()
+            least = self._least_frames(line)
+            if least > self.target_frames:  # the device's period needs more than was asked for
+                self._take_target(line, least)
+                return 0
+        if not self._playing:
+            return 0
+        self._fill = counts.fill
+        now = time.monotonic()
+        if now - self._looked_at <= io_lines.WATCH_SECONDS + LATE_LOOK_SECONDS:
+            self._steer_fill = counts.fill
+        self._looked_at = now
+        idle = counts.fill == 0 and self._written == self._looked_written
+        self._looked_written = self._written
+        self._idle_looks = self._idle_looks + 1 if idle else 0
+        if self._idle_looks >= STALL_LOOKS:
+            line.pause(ring)
+            self._restart()
+            self.stalls += 1
+            return 0
+        self._follow_rise(now)
+        refused, self._looked_refused = self._looked_refused, self._refused
+        if counts.ran_dry and not idle:
+            self.late += 1
+            self._rose(now, refused)
+            return 1
+        return 0
 
     def close(self) -> None:
         """Give the Line back; the next ``write`` takes it again."""
         self._retry.reset()
         self._detach(None)
+
+    def _note_write(self, now: float, block_seconds: float) -> None:
+        """Note the time since the last write: the producer's delay, kept when it is long."""
+        wrote_at, self._wrote_at = self._wrote_at, now
+        if not wrote_at:
+            return
+        gap = now - wrote_at
+        if gap <= 2 * block_seconds:
+            return
+        self.longest_gap = max(self.longest_gap, gap)
+        self._gaps.append((now, gap))
+        while self._gaps and self._gaps[0][0] < now - CAUSE_BEFORE_SECONDS - CAUSE_AFTER_SECONDS:
+            self._gaps.popleft()
+        rise = self.rise
+        if rise is not None and now - self._rise_at <= CAUSE_AFTER_SECONDS:
+            rise.gap = max(rise.gap, gap)
+
+    def _rose(self, now: float, refused: int) -> None:
+        """The ring ran dry: note when, and the producer's delay just before, as the latency's rise.
+
+        ``refused`` is ``_refused`` at the look before: frames refused since were the catch-up's.
+        """
+        since = now - CAUSE_BEFORE_SECONDS
+        gap = max((gap for at, gap in list(self._gaps) if at >= since), default=0.0)
+        self.rise = LatencyRise(time.time(), gap=gap)
+        self._rise_at = now
+        self._rise_refused = refused
+        self._follow_rise(now)
+
+    def _follow_rise(self, now: float) -> None:
+        """Complete the rise's cause while it is fresh; forget it once the latency is back down."""
+        rise = self.rise
+        if rise is None:
+            return
+        since = now - self._rise_at
+        if since <= CAUSE_BEFORE_SECONDS:
+            rise.held = self._lines.hold_watch.longest(
+                self._rise_at - CAUSE_BEFORE_SECONDS, self._rise_at + CAUSE_AFTER_SECONDS
+            )
+            rise.over_ceiling = rise.over_ceiling or self._refused > self._rise_refused
+        elif not self.raised:
+            self.rise = None
+
+    def _margin_frames(self) -> int:
+        return round(RAISED_MARGIN_SECONDS * self.sample_rate) + self._period
+
+    def _least_frames(self, line: OutputLine) -> int:
+        """Frames of the least latency on ``line``: ``latency``, and at least a period and the jitter."""
+        jitter = round(JITTER_SECONDS * line.sample_rate)
+        floor = max(self._block_frames, self._period) + jitter
+        if self._latency is None or line.holds_buffer:
+            return floor
+        return max(floor, round(self._latency * line.sample_rate))
+
+    def _ring_frames(self, target: int) -> int:
+        """Frames of a ring whose least latency is ``target``: the ceiling, or the target and a catch-up."""
+        ceiling = round(CEILING_SECONDS * self.sample_rate)
+        return max(ceiling, target + RING_HEADROOM_BLOCKS * self._block_frames) + LINE_BLOCK
+
+    def _take_target(self, line: OutputLine, target: int) -> None:
+        """Make ``target`` the least latency at once (lock held).
+
+        A playing ring starts again from empty; one still filling keeps what it holds.
+
+        Raises:
+            LineClosed: A larger ring was needed, and the Line closed.
+            MemoryError: A larger ring was needed, and cannot be made.
+        """
+        ring = self._ring
+        if ring is None or target == self.target_frames:
+            return
+        size = self._ring_frames(target)
+        restart = self._playing or size > ring.capacity
+        if size > ring.capacity:
+            self._ring = None
+            line.drop(ring)
+            ring = self._ring = line.ring(size)
+        elif self._playing:
+            line.pause(ring)
+        self.target_frames = target
+        self.ceiling_frames = ring.capacity - LINE_BLOCK
+        self._controller = LatencyController(target, self.sample_rate, self._margin_frames())
+        if restart:
+            self._restart()
 
     def _attach(self, block: AudioBlock) -> bool:
         """Take the Line and a ring on it; return whether this user writes into it now.
@@ -382,45 +576,61 @@ class DeviceOutput:
                 raise
             self.waiting = exc.message
             return False
-        rate = line.sample_rate
-        block_frames = max(1, round(block.frames * rate / block.sample_rate))
-        buffer = 0 if self._latency is None or line.holds_buffer else round(self._latency * rate)
-        target = block_frames * self._prefill_blocks + buffer
-        try:
-            ring = line.ring(target + RING_HEADROOM_BLOCKS * block_frames + LINE_BLOCK)
-        except (LineClosed, MemoryError) as exc:
-            line.remove_user(self)
-            self.waiting = line.lost_text if isinstance(exc, LineClosed) else str(exc)
-            return False
         with self._lock:
-            self.sample_rate = rate
-            self.channels = max(1, min(max(block.channels, 2), line.channels))
-            self.target_frames = target
-            self._resampler = StreamResampler(rate)
-            self._drift = DriftController(target)
-            self._fade = max(1, round(rate * FADE_SECONDS))
-            self._ring = ring
-            self._line = line
-            self._restart()
+            self.sample_rate = rate = line.sample_rate
+            self._block_frames = max(1, round(block.frames * rate / block.sample_rate))
+            self._period = 0
+            target = self._least_frames(line)
+            reason: str | None = None
+            try:
+                ring = line.ring(self._ring_frames(target))
+            except (LineClosed, MemoryError) as exc:
+                reason = line.lost_text if isinstance(exc, LineClosed) else str(exc)
+            else:
+                self.channels = max(1, min(max(block.channels, 2), line.channels))
+                self.target_frames = target
+                self.ceiling_frames = ring.capacity - LINE_BLOCK
+                self._resampler = StreamResampler(rate)
+                self._controller = LatencyController(target, self.sample_rate, self._margin_frames())
+                self._fade = max(1, round(rate * FADE_SECONDS))
+                self._ring = ring
+                self._line = line
+                self._restart()
+                self._wrote_at = 0.0
+                self._gaps.clear()
+                self.rise = None
+                self.longest_gap = 0.0
+        if reason is not None:
+            line.remove_user(self)
+            self.waiting = reason
+            return False
+        if not self._watching:
+            self._watching = True
+            self._lines.hold_watch.acquire()
         self.waiting = None
         return True
 
     def _restart(self) -> None:
-        """Start the ring again from empty: it plays once it holds its target, fading in."""
+        """Start the ring again from empty: it plays once it holds its least latency, fading in."""
         self._playing = False
         self._queued = self._fill = 0
         self._idle_looks = 0
         self._fade_at = 0
-        if self._drift is not None:
-            self._drift.reset()
+        self.rise = None
+        if self._controller is not None:
+            self._controller.reset()
 
     def _detach(self, reason: str | None) -> None:
         with self._lock:
             line, ring = self._line, self._ring
             self._line = self._ring = None
-            self._resampler = self._drift = None
+            self._resampler = self._controller = None
             self._playing = False
             self._fill = 0
+            self.rise = None
+            watching, self._watching = self._watching, False
+        if watching:
+            self._lines.hold_watch.release()
         self.waiting = reason
         if line is not None:
             if ring is not None:

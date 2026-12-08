@@ -45,10 +45,10 @@ class Dropout:
 
 #: Device In's queue overflowed: the flow fell behind the device.
 GRAPH_BEHIND = Dropout(0, "lost", "Input dropouts: the graph can't keep up. Make it lighter.")
-#: Device Out's ring stalled (the flow stopped delivering), or its target cannot hold a device period.
-GRAPH_LATE = Dropout(1, "stalls", "Dropouts: the graph delivers audio late. Raise Prefill.")
+#: Device Out's ring stalled: the flow stopped delivering.
+GRAPH_LATE = Dropout(1, "stalls", "Dropouts: the graph stops delivering audio.")
 #: Device Out's ring ran dry while it played: the device played silence.
-DEVICE_DRY = Dropout(2, "late", "Dropouts: the device ran dry. Raise its Device Buffer in Audio devices.")
+DEVICE_DRY = Dropout(2, "late", "Dropouts: the device ran dry, longer than the latency held.")
 #: The device lost or skipped input while the program was busy.
 BUSY = Dropout(3, "busy", "Input dropouts: Haywire was busy.")
 
@@ -97,7 +97,7 @@ class DropoutWatch:
 
         Args:
             counts: Each cause's count since the node started.
-            now: Causes that hold at this moment whatever the counts say (a Prefill too small).
+            now: Causes that hold at this moment whatever the counts say (a finding of the node itself).
         """
         at = self._clock()
         single: Dropout | None = None

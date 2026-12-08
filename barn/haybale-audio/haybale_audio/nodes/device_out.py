@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any
 
 from haybale_audio.emitter import STATUS_INTERVAL, post_setting
-from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput
+from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, LatencyRise
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.dropouts import (
     DROPOUTS,
@@ -255,7 +256,6 @@ class DeviceOutNode(BaseNode):
             self.hb_badge.refresh()
             saved = str(self.output.device)
             self.hb_output = DeviceOutput(
-                prefill_blocks=int(self.output.prefill),
                 latency=device_buffer(saved),
                 lines=device_lines(),
                 resolve=lambda: device_to_open("output", saved),
@@ -275,8 +275,8 @@ class DeviceOutNode(BaseNode):
         return "next"
 
     def hb_report(self, output: DeviceOutput) -> None:
-        dropout = self.hb_dropouts.look(output_dropouts(output), [GRAPH_LATE] if output.queue_short else [])
-        self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
+        dropout = self.hb_dropouts.look(output_dropouts(output))
+        self.hb_badge.set_hint(dropout_hint(dropout, output) if dropout is not None else None)
         self.hb_say(silent_status(self.hb_badge.health) or status_text(output, dropout))
         line = counter_line(output)
         if line != self.hb_counter_line:
@@ -296,16 +296,74 @@ class DeviceOutNode(BaseNode):
 
 
 def status_text(out: DeviceOutput, dropout: Dropout | None = None) -> str:
-    """Return the status of a playing ``out``: ``Playing · 2 ch · 48 kHz · 48 ms``.
+    """Return the status of a playing ``out``: ``Playing · 2 ch · 48 kHz · latency 40 ms (least 40)``.
 
-    The latency is what the ring holds and the device's own latency together. It starts with
-    ``Dropouts`` instead of ``Playing`` while ``dropout`` is shown, and says what it waits for
-    while the device is not there.
+    It starts with ``Dropouts`` instead of ``Playing`` while ``dropout`` is shown, and says what it
+    waits for while the device is not there. The latency part is ``latency_text``.
     """
     if out.waiting is not None:
         return f"Waiting for the device: {out.waiting}"
     state = "Playing" if dropout is None else DROPOUTS
-    return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {latency_ms(out):.0f} ms"
+    return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {latency_text(out)}"
+
+
+def latency_text(out: DeviceOutput) -> str:
+    """Return the latency of ``out`` now and at least, and while a hold raised it, when and why.
+
+    ``latency 88 ms (least 30): raised at 12:03:10 after the program was busy for 80 ms; back to
+    30 ms within a minute if it doesn't happen again``. Both latencies count the device's own. A
+    hold longer than the ring holds names the ring's ceiling.
+    """
+    device_ms = _device_ms(out)
+    least = round(out.target_ms + device_ms)
+    text = f"latency {round(latency_ms(out))} ms (least {least})"
+    rise = out.rise
+    if rise is None or not out.raised:
+        return text
+    at = time.strftime("%H:%M:%S", time.localtime(rise.at))
+    back = f"back to {least} ms {_within(out.seconds_back)} if it doesn't happen again"
+    if rise.over_ceiling:
+        ceiling = round(out.ceiling_ms + device_ms)
+        return (
+            f"latency {round(latency_ms(out))} ms (least {least}, at most {ceiling}): at {at} "
+            f"{cause_text(rise)}, longer than the ring holds; {back}"
+        )
+    return f"{text}: raised at {at} after {cause_text(rise)}; {back}"
+
+
+def cause_text(rise: LatencyRise) -> str:
+    """Return what made the ring run dry: ``the program was busy for 80 ms``, or the graph's delay.
+
+    The program was busy when the interpreter was held for at least half the producer's delay: a
+    hold of the whole process. Otherwise the graph itself delivered late.
+    """
+    if rise.held and rise.held >= rise.gap / 2:
+        return f"the program was busy for {rise.held * 1000:.0f} ms"
+    if rise.gap:
+        return f"the graph delivered nothing for {rise.gap * 1000:.0f} ms"
+    return "a dropout"
+
+
+def dropout_hint(dropout: Dropout, out: DeviceOutput) -> str:
+    """Return the badge's hint for ``dropout``, with the numbers of ``out``: its cause, its latency."""
+    if dropout is GRAPH_LATE:
+        return f"{dropout.hint} Its longest delay: {out.longest_gap * 1000:.0f} ms."
+    rise = out.rise
+    if rise is None:
+        return dropout.hint
+    numbers = f"latency {round(latency_ms(out))} ms, at most {round(out.ceiling_ms + _device_ms(out))} ms"
+    return f"{dropout.hint} Last, {cause_text(rise)} ({numbers})."
+
+
+def _device_ms(out: DeviceOutput) -> float:
+    line = out.line
+    return 1000 * line.device_latency if line is not None else 0.0
+
+
+def _within(seconds: float) -> str:
+    if seconds <= 60:
+        return "within a minute"
+    return f"within {math.ceil(seconds / 60)} minutes"
 
 
 def counter_line(out: DeviceOutput) -> str:
@@ -322,8 +380,7 @@ def counter_line(out: DeviceOutput) -> str:
 
 def latency_ms(out: DeviceOutput) -> float:
     """Return the milliseconds a block written to ``out`` waits: its ring's fill and the device's latency."""
-    line = out.line
-    return out.queue_ms + (1000 * line.device_latency if line is not None else 0.0)
+    return out.queue_ms + _device_ms(out)
 
 
 def counters(out: DeviceOutput) -> dict[str, Any]:
@@ -342,7 +399,11 @@ def counters(out: DeviceOutput) -> dict[str, Any]:
         "queue_ms": round(out.queue_ms, 1),
         "period_frames": out.period_frames,
         "latency_ms": round(latency_ms(out), 1),
-        "queue_short": out.queue_short,
+        "least_latency_ms": round(out.target_ms + _device_ms(out), 1),
+        "ceiling_ms": round(out.ceiling_ms + _device_ms(out), 1),
+        "raised": out.raised,
+        "longest_delay_ms": round(out.longest_gap * 1000, 1),
+        "last_hold_ms": round(out.rise.held * 1000, 1) if out.rise is not None else 0.0,
         "channels": out.channels,
         "sample_rate": out.sample_rate,
         "waiting": out.waiting,
