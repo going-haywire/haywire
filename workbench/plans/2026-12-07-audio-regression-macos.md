@@ -1,7 +1,7 @@
 # Audio regression check on macOS (#323, before slice 3 goes on)
 
 Status: done (headless: A–E and a bisect between E and A); the listening round was dropped
-(*Decided* at the end).
+(*Decided* at the end). F, the one buffer (#323 step 2), was added on 2026-12-08.
 
 **Verdict.** Two changes made Device Out on macOS worse, both measured headless:
 
@@ -196,6 +196,64 @@ Prefill whenever it runs more than max(Prefill, 50 ms) above it
 
 **Limits.** These runs are headless. The holds only stand in for the studio's load, and the
 speakers give counters, not a recording; on BlackHole the counters and the captured gaps agree.
+
+## F: one buffer on the C ring (#323 step 2, 2026-12-08)
+
+F is `feat/audio-one-buffer` at `27a7e1611`: each Device Out writes into its own ring, and
+haywire-audiocore 0.0.2's mixer (ABI 2) plays the sum in the device's callback. It was measured
+as above, with three differences:
+
+- **Environment.** It ran in the worktree's own environment (`uv run`), not `make_env.sh`.
+- **Prefill.** The node's default Prefill of 8 blocks (43 ms) applies.
+- **Real latency.** The real latency is the ring's fill plus PortAudio's latency (5.3 ms),
+  read once a second (`latency_ms`). Each cell gives its median and, in brackets, its maximum.
+
+Cells are `late` / dropped_frames over the 60 s; for BlackHole they also give the gaps in the
+captured tone. `stalls` stayed 0 in every run.
+
+| Holds, Device Buffer | Speakers | BlackHole |
+|---|---|---|
+| none, 20 ms | 0 / 0 · 79 ms (107) | 1 / 683 · 4 gaps · 68 ms (94) |
+| 30 ms, 20 ms | 2 / 278 · 84 ms (98) | 10 / 1100 · 10 gaps · 66 ms (89) |
+| 30 ms, 40 ms | 0 / 0 · 105 ms (115) | 1 / 4421 · 4 gaps, all at 52 s · 84 ms (111) |
+| 80 ms, 80 ms | 2 / 241 · 147 ms (153) | 9 / 877 · 9 gaps · 129 ms (150) |
+| 80 ms, 120 ms | 0 / 0 · 184 ms (191) | 0 / 0 · 0 gaps · 171 ms (192) |
+| 80 ms, 400 ms | 0 / 0 · 467 ms (473) | 0 / 0 · 0 gaps · 449 ms (455) |
+
+The same setups compared with E, A–D and the spike's C ring row:
+
+| | E (v0.6.5) | A–D | Spike, C ring (BlackHole) | F |
+|---|---|---|---|---|
+| 30 ms holds, about 60 ms real | 9 / 0 (speakers, 63 ms) | 62–124 `late` | clean at 41 ms | 10 late (BlackHole, 66 ms); 2 late (speakers, 84 ms) |
+| 30 ms holds, about 100 ms real | 0 / 0 | A 0 / 0; D 0 / 2401 | clean | 0 / 0 (speakers, 105 ms); 1 late (BlackHole, 84 ms) |
+| 80 ms holds, about 440 ms real | 0 / 0 | A 0 / 0; D 7 / 162556 | clean | 0 / 0 on both |
+| 80 ms holds, lowest clean | about 440 ms | about 440 ms (A); none (C, D) | 99 ms | 171–184 ms |
+
+**What F shows:**
+
+1. **The trim's regression is gone.** With 80 ms holds at a Device Buffer of 400 ms, F plays
+   clean on both devices, where C and D skipped 60–80 times a minute. Raising the Device Buffer
+   helps again.
+2. **F is clean at well under half of v0.6.5's latency under 80 ms holds:** 171–184 ms against
+   about 440 ms.
+3. **F does not reach the spike's bar yet.** The spike played clean at 41 ms (30 ms holds) and
+   at 99 ms (80 ms holds); F needs about 105 ms and 171 ms. Three causes were seen:
+   - **The default Prefill.** 43 ms of the latency is the Prefill, which the spike did not have.
+   - **The drift controller overshoots after the start.** Playback starts with the flow's
+     start-up burst in the ring, about 1000 frames above the target. The integral term winds up
+     while it drains that excess, and the fill then falls below the target. With no load at
+     20 ms (BlackHole), it went from 3988 frames down to 2103, with a target of 3008. Holds then
+     find less in the ring than the setting asks. The design's step 3 (a slow controller pointed
+     at the ring) replaces this tuning.
+   - **The flow's own delays.** With no load, the ring sometimes dropped to 200–650 frames: the
+     producer waited 40–50 ms without a hold. This is the OS scheduler floor the spike also
+     measured (design, finding 6).
+4. **One bias was found and fixed on the way.** The first run of F steered the drift on every
+   look of the Line's watch. A look delayed by a hold reads the ring drained, before the flow has
+   caught up. Steering on it raised the fill until the ring overflowed: with 80 ms holds at
+   400 ms, there were 67 gaps a minute on BlackHole and the fill crept up to the ring's capacity.
+   Since `27a7e1611`, a look that comes more than 20 ms late does not steer
+   (`LATE_LOOK_SECONDS`). The same setup then plays 0 / 0 with 0 gaps.
 
 ## Decided (the owner, 2026-12-07)
 
