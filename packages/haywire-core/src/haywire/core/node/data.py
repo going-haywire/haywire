@@ -634,8 +634,8 @@ class NodeData:
         """Return a port's value unwrapped, in the shape its field type yields.
 
         A ``PrimitiveField`` yields the bare primitive, a ``BaseField`` the
-        ``BaseType`` instance, a ``PooledField`` a dict of unwrapped values, and
-        an ``ArrayField`` a list of them.
+        ``BaseType`` instance, a ``PooledField`` a dict of unwrapped values keyed by
+        the id of the edge that delivered each, and an ``ArrayField`` a list of them.
 
         Raises:
             KeyError: If no port has this ID.
@@ -648,7 +648,7 @@ class NodeData:
             mesh = self.value('mesh_input')  # Returns: MeshData(...)
 
             # Pooled inlet
-            temps = self.value('temperature_pool')  # Returns: {"node1": 20.0, "node2": 25.0}
+            temps = self.value('temperature_pool')  # Returns: {"edge1": 20.0, "edge2": 25.0}
 
             # Array inlet
             numbers = self.value('number_array')  # Returns: [1.0, 2.0, 3.0]
@@ -692,7 +692,7 @@ class NodeData:
 
         An outlet or config takes the write; a swinglet takes it as its own value and
         passes it on to the edges at its outlet end. What arrived through an edge at
-        its inlet end stays what ``get(id)`` returns. ``out()`` never fires ``on_change``.
+        its inlet end stays what ``value(id)`` returns. ``out()`` never fires ``on_change``.
 
         Raises:
             KeyError: If no port has this ID.

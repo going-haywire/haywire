@@ -1,7 +1,7 @@
 ---
 status: draft
 doc_template: guide
-scope: Subscribing to other authors' libraries in detail — Add source, Refresh libraries, installing, what to do when a feed misbehaves, and how it works
+scope: Read when following other authors' libraries in detail — Add source, Refresh libraries, installing, what to do when a feed misbehaves, and how it works
 see-also:
   - ../haybale/marketplace/haybale-marketplace-arch.md
   - ../reference/files/marketplace-toml.md

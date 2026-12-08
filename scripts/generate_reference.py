@@ -616,7 +616,8 @@ def render_doc(
         if kind is griffe.DocstringSectionKind.text:
             out += [md_text(str(section.value), ref), ""]
         elif kind in (griffe.DocstringSectionKind.parameters, griffe.DocstringSectionKind.other_parameters):
-            out += _title(heading, "Parameters")
+            is_params = kind is griffe.DocstringSectionKind.parameters
+            out += _title(heading, "Parameters" if is_params else "Keyword arguments")
             for item in section.value:
                 param = by_name.get(item.name)
                 annotation = param.annotation if param is not None else item.annotation

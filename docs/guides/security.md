@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: The studio's whole defence picture — network location, authentication, TLS, and the Farmhand MCP mount — as one security document and one set of CLI commands
+scope: Read before opening the studio to other machines — network location, authentication, TLS and the Farmhand MCP mount, as one security document and one set of CLI commands
 see-also:
   - ../adr/0028-security-document.md
   - ../adr/0026-studio-network-exposure.md
@@ -76,9 +76,9 @@ the allowed range:
   and authenticate as a `view`, `operate`, `edit` or `admin` principal can run
   arbitrary code. There is no sandbox around what a graph can do. `view`, `operate`, `edit` and `admin` are only UI roles, not fine granular execution permissions. They are meant to prevent accidental changes, not to prevent malicious intent.
 - **`/api/code-intel/complete`, `/info`, `/hover`.** Unauthenticated by
-  design (they back inline editor autocomplete). `_confined_path()`
-  (`code_intelligence.py`) restricts the `path` argument to the current
-  workspace root plus everything on `sys.path` — a caller cannot walk the
+  design (they back inline editor autocomplete). The studio confines their
+  `path` argument to the current workspace root plus everything on
+  `sys.path` — a caller cannot walk the
   filesystem to arbitrary locations. Within those roots, though, the
   endpoints will happily disclose names, signatures, and docstrings via
   jedi's static analysis. This is not new capability beyond what a graph node
@@ -132,8 +132,8 @@ uv run haywire security status      # the full four-axis picture
 ## 5. CIDR syntax
 
 The `--ranges` and `--trusted-proxies` arguments both take CIDR ranges,
-validated with Python's `ipaddress.ip_network(entry, strict=False)`. A few
-worked examples:
+in the notation Python's `ipaddress` module reads (host bits set in a block
+are accepted). A few worked examples:
 
 | Entry | Meaning |
 | --- | --- |
@@ -148,15 +148,15 @@ Multiple entries are comma-separated in one argument:
 uv run haywire network expose --ranges "192.168.1.0/24, 10.0.0.0/8"
 ```
 
-**Loopback is implicit.** `127.0.0.1`/`::1` are allowed unconditionally by
-`IPAllowlistMiddleware`, before any list membership check runs. You never
+**Loopback is implicit.** `127.0.0.1`/`::1` are allowed unconditionally, before any list
+membership check runs. You never
 need to list loopback yourself, and — importantly — there is no way to
 *exclude* it either.
 
 Be careful reading the empty case the other way round, though: an
 unreachable-by-others allowlist does **not** mean "allow everyone."
-Membership is `any(ip in network for network in allowed_ranges)`, which over
-an empty list is always `False` — this is exactly why `--ranges` is a
+A peer is let in when its address falls in one of the ranges, which an
+empty list never matches — this is exactly why `--ranges` is a
 required argument to `expose` rather than an optional one, so the confusing
 empty-list state is never reachable through the CLI at all. An invalid entry
 refuses the write, with a clear error naming the offending value, rather
@@ -200,8 +200,8 @@ for any other request to localhost. If a local MCP server happens to be
 listening on that port, the malicious page can talk to it as if it were an
 invited client.
 
-**Why a header check defeats it.** `restrict_to_loopback` configures the MCP
-SDK's `TransportSecuritySettings` to reject any `/mcp` request whose `Host`
+**Why a header check defeats it.** `restrict_to_loopback` has the MCP
+SDK's transport security reject any `/mcp` request whose `Host`
 or `Origin` header is not loopback. A browser sets that header honestly on
 requests it issues itself — it is the one signal in this whole system a
 browser cannot be talked into lying about — so a rebinding attempt shows up
@@ -228,7 +228,7 @@ allow-remote` is for.
 thing standing between an arbitrary web page and this studio's MCP tools —
 including a tool that can add and execute a Python node — is whatever
 guards `/mcp` otherwise. Without authentication, that is nothing.
-`set_farmhand_loopback` therefore refuses to turn the check off while
+`haywire farmhand allow-remote` therefore refuses to turn the check off while
 `auth.enabled` is `false`: run `haywire auth enable` first. This is a
 constraint on the *transition*, not on the resulting state — a document
 that already has both off is not treated as corrupt on load, since that
@@ -259,14 +259,13 @@ authentication there, and forward to the studio's loopback port. Two
 arguments to `haywire network expose` matter for this shape:
 
 - **`--trusted-proxies`** — set to the proxy's own peer IP (or CIDR range)
-  so `IPAllowlistMiddleware` will honor `X-Forwarded-For` from it when
+  so the studio's allowlist honours `X-Forwarded-For` from it when
   deciding the real client IP. Leaving it unset while exposed means every
   request appears to originate from the proxy itself — `haywire security
   status` flags this as a NOTE.
 - **`--hostname`** — set to the hostname the proxy fronts, e.g.
   `haywire.example.com` or `haywire.example.com:443`. When
-  `restrict_to_loopback` is on (the default), `FarmhandHost.mount()`
-  (`farmhand/host.py`) adds this hostname to the MCP `allowed_hosts` and
+  `restrict_to_loopback` is on (the default), the studio adds this hostname to the MCP `allowed_hosts` and
   `allowed_origins` lists so the DNS-rebinding check doesn't reject
   legitimate proxied traffic. Concretely, it adds both the bare hostname and
   a `:port`-qualified form (skipping the port-qualified duplicate if you
@@ -335,7 +334,7 @@ precondition exists):
     restricted this way, but the copy helper falls back to
     `document.execCommand`, so copy buttons still work. Camera and
     microphone are not affected at all — Haywire captures video server-side
-    in Python (`cv2.VideoCapture`, `depthai`), so no browser permission is
+    in Python (OpenCV, DepthAI), so no browser permission is
     involved. The rule only starts to bite if a library reaches for
     `navigator.mediaDevices`, geolocation, notifications or a service worker
     from the front end.
@@ -505,7 +504,7 @@ Tiers are cumulative: `view` < `operate` < `edit` < `admin`.
 
 The **lock** is a per-session, per-level switch (the document, an entered Group or a macro placement), never saved. The header lock button or `Mod+E` toggles it; unlocking needs the real `edit` tier. A locked level caps the session's level mode at `operate` for that level and keeps its selection; the cap never raises a lower tier. A graph can ask for a level to start locked (`open_locked`); a level inside a macro placement always opens locked, and a placement's own level unlocks only through Edit Instance (which detaches the placement and needs `edit`); deeper levels stay refused. Revert to Macro and Forget Macro Origin also need `edit`; Update Macro…, Save new Macro… and Edit Macro… need `admin`. Save needs the principal's real `edit` tier and ignores the lock; this holds in the graph editor header and in the haystack editor's entry Save and Save-as and its header Save and Save As. Stage view adds no rule of its own: the lock and the tiers apply in both views alike. An unlocked stage view allows every edit patch view allows, at the same level mode, and a locked stage view caps the session at `operate` like a locked patch view. The view switch itself needs only `view`. Delete is not remapped: in stage view it deletes the node from the graph. See [ADR 0054](../adr/0054-the-stage-view.md). Agents are not subject to the lock; the `haybale-graph-editor_operate` tool writes a value to a shown widget at `operate`. See [ADR 0051](../adr/0051-operate-tier-and-the-canvas-lock.md) and [ADR 0052](../adr/0052-instance-edit-by-detach-with-origin.md).
 
-Enforcement has two layers. On the server, canvas handlers declare a level mode (a refused drag or resize snaps back), context menus and the selection toolbar do not open below level mode `edit`, and every user edit takes the edit route, which refuses an edit the session's level mode does not allow (see [ADR 0055](../adr/0055-every-user-edit-takes-the-edit-route.md)). In the browser, each canvas carries its level mode: below `edit` it starts no editing gesture and card content takes no pointer input, except the read-only affordances (diagnostics badge, comment, pin tooltips) in every mode and, from `operate` on, the operable widgets. The route is the refusal that counts; the browser gate is a second layer against accidents, and it is not access control: `pointer-events` does not stop keyboard focus. A fold opens and closes from `operate` on; an annotation's text needs `edit`, because it is declared `operable=False`.
+Enforcement has two layers. On the server, canvas handlers declare a level mode (a refused drag or resize snaps back), context menus and the selection toolbar do not open below level mode `edit`, and every user edit takes the edit route, which refuses an edit the session's level mode does not allow (see [ADR 0055](../adr/0055-every-user-edit-takes-the-edit-route.md)). In the browser, each canvas carries its level mode: below `edit` it starts no editing gesture and card content takes no pointer input, except the read-only affordances (diagnostics badge, comment, pin tooltips) in every mode and, from `operate` on, the operable widgets. The route is the refusal that counts; the browser gate is a second layer against accidents, and it is not access control: `pointer-events` does not stop keyboard focus. A fold opens and closes from `operate` on; an annotation's text needs `edit`, because its port is not [`operable`](../reference/api/DataPort.md#operable).
 
 Editors and panels need `edit` unless they declare otherwise, so a surface that forgets to declare is hidden below `edit`. In the haystack editor, every action other than selecting an entry needs `edit`, except Start and Stop, which need `operate`; a control is not drawn below its tier, and its handler refuses too.
 

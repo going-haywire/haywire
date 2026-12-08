@@ -189,7 +189,14 @@ class DataPort(DataTypeIdentity):
     """ID of parent group port, None if top-level"""
 
     order: int = 0
-    """Display order within parent"""
+    """Display order among the ports of one direction lane and fold; every card and panel sorts by it.
+
+    It starts as the order ``init()`` adds the ports in. The user may reorder a lane or
+    a fold in the Ports panel; that order is saved with the graph and wins over the
+    author's: ``rejig()`` keeps it, and a port a new library version adds is appended,
+    so reordering ``init()`` moves no port on a saved graph. A promoted port's order is
+    saved on its promotion record.
+    """
 
     owner: str | None = None
     """ID of the grown port this companion exists for, None if it stands on its own.
@@ -876,8 +883,12 @@ class DataPort(DataTypeIdentity):
     def takes_many_links(self) -> bool:
         """Whether this port may hold more than one linked edge at a time.
 
-        Reads ``outgoing`` for an outlet and ``incoming`` for any other port; see
-        ``LinkSet.takes_many`` for the ceiling each end has.
+        Reads ``outgoing`` for an outlet and ``incoming`` for any other port. Each end
+        has its own ceiling: an outgoing end takes many unless its wire role is
+        ``SEQUENCE``; an incoming end takes many for ``SEQUENCE`` and ``VISUAL`` wires,
+        and otherwise only when its field keeps one value per source (pooled).
+        ``single_link`` narrows both ends to one. Between two pins only one edge may
+        exist, in either direction.
         """
         if self.port_type is PortType.OUTLET:
             return self.outgoing.takes_many

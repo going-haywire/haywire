@@ -1,7 +1,7 @@
 ---
 status: draft
 doc_template: guide
-scope: Publishing a haybale library to PyPI — account setup, name claim, Trusted Publisher CI, and the `distribute` declaration that turns your marketstall into a PyPI feed
+scope: Read when publishing a library to PyPI instead of as a git clone — account setup, name claim, Trusted Publisher CI, and the `distribute` declaration that turns your marketstall into a PyPI feed
 see-also:
   - ./sharing-libraries.md
   - ./subscribing-to-marketplaces.md
@@ -13,7 +13,7 @@ see-also:
 
 [sharing-libraries](./sharing-libraries.md) gets your library to consumers as a **git clone** — they install from a tag or a branch of your repository. This guide covers the other distribution path: publishing the library as a **released package on PyPI**, so consumers `pip install haybale-my-lib` instead of cloning source.
 
-**They are alternatives, not complements — pick one per project.** A library published at one version must have exactly one install coordinate. `identity_matches` treats a PyPI row and a git row of the same name as *different libraries*, so a consumer subscribed to two feeds that disagree about yours is asked to block one of two rows describing the same release. You declare which one you publish with `distribute`, in §5.
+**They are alternatives, not complements — pick one per project.** A library published at one version must have exactly one install coordinate. The marketplace treats a PyPI row and a git row of the same name as *different libraries*, since nothing proves they are one, so a consumer subscribed to two feeds that disagree about yours is asked to block one of two rows describing the same release. You declare which one you publish with `distribute`, in §5.
 
 ## 1. What it solves
 
@@ -109,7 +109,7 @@ source       = "pypi"
 install_spec = "haybale-my-lib==0.0.2"
 ```
 
-Note that `install_spec` pins the **exact version the row advertises**. It is not the bare distribution name: a row saying `version = "0.0.2"` that installed whatever PyPI currently served would make the Library Browser's update indicator (`installed < row.version`) never settle — it would offer an update forever, and clicking it would reinstall the same thing.
+Note that `install_spec` pins the **exact version the row advertises**. It is not the bare distribution name: a row saying `version = "0.0.2"` that installed whatever PyPI currently served would make the Library Browser's update indicator (installed version lower than the row's) never settle — it would offer an update forever, and clicking it would reinstall the same thing.
 
 Your README's marker block is unchanged, and still lists two URLs:
 

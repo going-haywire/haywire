@@ -1,7 +1,7 @@
 ---
 status: draft
 doc_template: guide
-scope: Working on the Haywire repositories — the clones of core and the libraries and their setup, a project wired to the local clone, running, testing, linting, and building docs
+scope: Read when working on the Haywire repositories — the clones of core and the libraries and their setup, a project wired to the local clone, running, testing, linting, and building docs
 see-also:
   - ../reference/doc-authoring.md
   - ../collaboration/workstation.md

@@ -122,6 +122,14 @@ class BasePanel(ABC):
         validates the object chosen, and never chooses one. A structural check
         cannot tell "I implement this" from "I accidentally match", and a
         member-less Protocol matches everything.
+
+        In a menu, only a panel that draws and hosts no surface counts as
+        content. A menu or a ``hui.submenu_row`` body whose nested panels draw
+        nothing is empty: the submenu row greys, and a context menu with no
+        content does not open. So the rows of a submenu are panels of their
+        own (a ``hui.menu_row`` drawn inline counts for nothing), and a menu
+        that must always open keeps a panel that draws a greyed row through
+        ``draw_disabled()``.
         """
         from nicegui import ui
 

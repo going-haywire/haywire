@@ -1,7 +1,7 @@
 ---
-status: draft
+status: current
 doc_template: guide
-scope: Shipping a model catalog from a library, and using a MODEL_REF port in a node — catalog file format, filter/prefer options, per-run pool holds
+scope: Read when a library ships model weights or a node loads a model — the catalog file format, MODEL_REF ports and their filter / prefer options, per-run pool holds, model sources
 see-also:
   - ../adr/0067-models-are-identified-by-digest.md
   - ../adr/0068-the-hugging-face-cache-is-a-volume.md
@@ -44,11 +44,11 @@ The format is OpenModelDB's: every OpenModelDB field keeps its name, so an OpenM
 | entry | `purpose` | List of what the model is for, such as `["upscale"]`, `["restoration"]` |
 | entry | `recommended` | Optional: `true` offers the model under the `Recommended` filter of the Choose a model picker; see [§2.3](#23-recommended-and-commercial) |
 | entry | `commercial` | Optional: `true` states the model may be used commercially; left out, it reads `non-commercial`; see [§2.3](#23-recommended-and-commercial) |
-| entry | `requires` | An object of requirements for the entry; kept on the entry as `entry.requires` (not part of `fields()`), not interpreted by haybale-models |
+| entry | `requires` | An object of requirements for the entry; kept as [`CatalogEntry.requires`](../reference/api/CatalogEntry.md#requires), not among its [`fields`](../reference/api/CatalogEntry.md#fields), and not interpreted by haybale-models |
 | resource | `backend` | Runtime that loads the file, such as `torch` |
 | resource | `precision` | `fp32`, `fp16`, `bf16`... |
 | resource | `urls` | `https://` and `hf://org/repo/path@rev` addresses, tried in order; `hf://org/repo@<commit>` names a whole repo ([§2.2](#22-whole-repo-hf-addresses)) |
-| resource | `include` | Optional, with a whole-repo address: file patterns (`allow_patterns`, fnmatch) selecting part of the repo; empty means the whole repo |
+| resource | `include` | Optional, with a whole-repo address: file patterns (fnmatch) selecting part of the repo; empty means the whole repo |
 | resource | `cache` | Optional: the cache volume address where the file belongs, such as `torchhub://resnet18-f37072fd.pth`; see [§5.3](#53-cache-sources) |
 | resource | `files` | A bundle: a list of `{path, sha256, size, urls}`; `path` is the file's name inside the variant's folder |
 | file | `cache` | Optional, per file of a bundle: the same address, for that file |
@@ -103,24 +103,18 @@ Both are `true` or left out; any other value counts as left out.
 
 ## 3. Using a MODEL_REF port
 
-Add the port in `init()`:
-
-```python
-MODEL_REF.as_inlet("model", widget_config={"properties": {"filter": {"scale": [4]}}})
-```
-
-Two options go in `properties`:
+Add a `MODEL_REF` inlet in [`init()`](../reference/api/BaseNode.md#init) and give its widget options in `widget_config={"properties": {...}}`. Two of them choose the model:
 
 - **`filter`** maps a catalog field to its allowed values (`{"architecture": ["esrgan"], "scale": [4]}`). It narrows the picker across all libraries. It never refuses a pasted reference.
 - **`prefer`** is an ordered list of tag sets (`[{"precision": "fp16"}, {}]`). The first set that matches a resource wins; `{}` matches anything.
 
-For a preference that depends on settings (device, precision), define `model_preference(self, port_id)` on the node. It must be a pure function of settings and returns the same list shape. It wins over the port's `prefer`; haybale-models never imports torch.
+A preference that depends on the node's settings (device, precision) is a method of the node instead; its contract is the docstring of `preference_for` in `haybale_models/consumer.py`. haybale-models never imports torch.
 
 The worker uses the best match **on this machine**. If a higher preference exists but is not downloaded, the node gets a warning and the needs-list offers it.
 
 ### 3.1 Loading and releasing
 
-**Workers never download.** The resolver and every worker are offline; a missing model raises `ModelMissing`, and the user fetches it in the Models editor.
+**Workers never download.** The resolver and every worker are offline; a missing model raises an error that names it, and the user fetches it in the Models editor.
 
 **Pass the resolved path, never a name.** A node hands the path the resolver returned (for a file in a cache volume too) to its framework's loader. It never passes the framework a model name: the framework would look in its own cache, fetch behind haybale-models' back, and bypass the offline guarantee above.
 
@@ -130,9 +124,9 @@ A node acquires its model lazily, in the worker, and releases it when the run en
 --8<-- "barn/haybale-models/haybale_models/consumer.py:acquire_and_release"
 ```
 
-Call `release_node(self)` from `on_shutdown`, and again from `on_teardown` as a backstop. The pool frees a model at once when its last holder releases it. There is no eviction: a model stays loaded while any running node holds it.
+Release from [`on_shutdown`](../reference/api/BaseNode.md#on_shutdown), and again from [`on_teardown`](../reference/api/BaseNode.md#on_teardown) as a backstop. The pool frees a model at once when its last holder releases it. There is no eviction: a model stays loaded while any running node holds it.
 
-A node that needs what a catalog entry says about a model, not just its file, sets `catalog_only: true` in `properties`: the picker then offers catalog entries only.
+A node that needs what a catalog entry says about a model, not just its file, sets `catalog_only: true` in `properties`: the picker then offers catalog entries only. The widget's other options are in its docstring (`haybale_models/widgets/model_ref_widget.py`).
 
 ## 4. Where files live
 
@@ -142,7 +136,7 @@ Download and remove need ADMIN access; browsing is VIEW; pinning a digest goes t
 
 ## 5. Model sources
 
-A **model source** is what haybale-models uses to find and fetch the files behind one kind of address. An address starts with a prefix (`hf://org/repo/file`, `https://host/file`); the source that owns the prefix knows where such files live and how to get them. `label` is the source's human-readable name.
+A **model source** is what haybale-models uses to find and fetch the files behind one kind of address. An address starts with a prefix (`hf://org/repo/file`, `https://host/file`); the source that owns the prefix knows where such files live and how to get them, and has a label the user sees.
 
 Built in:
 
@@ -153,7 +147,7 @@ Built in:
 
 Cache sources (below) serve folders that other tools use too.
 
-A source offers `find` (offline lookup of a file already present; it never hashes a whole cache) and `fetch` (get the file with progress, and cancel where the source declares `cancels_running`), `remove` (delete one of its files). A failed fetch raises `SourceFailed`, and the next address of the resource is tried.
+A source looks a file up offline (never hashing a whole cache), fetches it with progress, cancels a running fetch only where it can, and removes its files; its contract is `ModelSource` in `haybale_models/sources/base.py`. When one address fails, the next address of the resource is tried.
 
 ### 5.1 Lookup
 
@@ -179,7 +173,7 @@ Four cache sources are built in. Each follows the framework's own environment va
 The Ultralytics config dir is `~/Library/Application Support/Ultralytics` on macOS, `~/AppData/Roaming/Ultralytics` on Windows, `~/.config/Ultralytics` elsewhere. Its fallback is a Haywire choice: Ultralytics' own default depends on the working directory.
 
 - **Cache volumes appear on first need.** A volume `haybale-models:volume:<prefix>` (such as `haybale-models:volume:torchhub`) is created only when a fetch fills it, or when its suggested folder already exists. A framework never used on this machine adds nothing to the Volumes editor. The user may relocate a cache volume there; status, lookup and Remove follow.
-- **Torch Hub names carry a digest.** A file name ends in `-<sha256 prefix>.<ext>`; a pinned reference never accepts a name whose prefix contradicts the pin. The other three sources identify a file by name only; `find` never hashes a cache.
+- **Torch Hub names carry a digest.** A file name ends in `-<sha256 prefix>.<ext>`; a pinned reference never accepts a name whose prefix contradicts the pin. The other three sources identify a file by name only; a lookup never hashes a cache.
 - **Status.** A file in a cache volume reads `<label> cache`, for example `Torch Hub cache`. The Resolve Model node outputs its path.
 - **The picker never accepts cache addresses.** A pasted `torchhub://...` is refused; only `https://`, `http://` and `hf://` are download addresses. Cache addresses come from catalog entries.
 - **An unserved `cache` reads "source unavailable".** If no cache source serves the address's prefix, the row reads `source unavailable: <prefix>:// not provided` and offers no Download.
