@@ -1,13 +1,21 @@
 """The Audio Devices editor's users of a Line: listening to an input, and the test tone on an output.
 
 They are users like any node's, so the Line counts them, keeps them through its grace period and
-sums the tone with whatever else plays. ``Listening.put`` and ``ToneUser.pull`` run on the Line's
-threads and only slice what was made before.
+sums the tone with whatever else plays. ``Listening.put`` runs on the Line's thread and does nothing.
 """
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
+
+from haybale_audio.io.lines import LINE_BLOCK
+
+if TYPE_CHECKING:
+    from haybale_audio.io.lines import OutputLine
+    from haybale_audio.io.meter import PeakMeter
+    from haybale_audio.io.streams import OutputRing
 
 #: The test tone's pitch, in Hz.
 TONE_HZ = 440.0
@@ -30,59 +38,66 @@ class Listening:
 
 
 class ToneUser:
-    """A user of an output Line that plays the test tone once on every channel, then nothing.
+    """A user of an output Line that plays the test tone once on every channel.
 
-    It plays silence until ``prepare`` made the tone for the Line's rate and channels, which the
-    taker calls once the Line is open, so the Line's thread only slices it.
+    ``play`` makes the tone for the Line's rate and channels, writes all of it into a ring of its
+    own and has the Line play it; ``stop`` gives the ring back. At each of the Line's looks it
+    notes in the Line's meter what of the tone played since the last.
     """
 
     def __init__(self) -> None:
-        self._tone: np.ndarray | None = None
-        self._at = 0
+        self._ring: OutputRing | None = None
+        self._meter: PeakMeter | None = None
+        self._tone = np.zeros((0, 1), dtype=np.float32)
+        self._noted = 0
 
-    def prepare(self, sample_rate: int, channels: int) -> None:
-        """Make the tone for a Line of ``sample_rate`` and ``channels``; it plays from now on."""
-        frames = max(1, round(TONE_S * sample_rate))
-        t = np.arange(frames, dtype=np.float64) / sample_rate
-        tone = 10 ** (TONE_DB / 20) * np.sin(2 * np.pi * TONE_HZ * t)
-        fade = min(frames // 2, max(1, round(TONE_FADE_S * sample_rate)))
-        ramp = np.linspace(0.0, 1.0, fade)
-        tone[:fade] *= ramp
-        tone[-fade:] *= ramp[::-1]
-        self._tone = np.ascontiguousarray(
-            np.broadcast_to(tone.astype(np.float32), (max(1, channels), frames))
-        )
+    def play(self, line: OutputLine) -> None:
+        """Write the whole tone into a new ring of ``line`` and play it.
+
+        Raises:
+            LineClosed: The Line closed meanwhile.
+        """
+        tone = tone_frames(line.sample_rate, line.channels)
+        ring = line.ring(len(tone) + LINE_BLOCK)
+        ring.write(tone)
+        self._tone, self._noted, self._meter = tone, 0, line.meter
+        self._ring = ring
+        line.play(ring)
+
+    def stop(self, line: OutputLine) -> None:
+        """Take the tone's ring out of ``line``; nothing more of it plays."""
+        ring, self._ring = self._ring, None
+        if ring is not None:
+            line.drop(ring)
 
     @property
     def done(self) -> bool:
         """Whether the whole tone has been played."""
-        tone = self._tone
-        return tone is not None and self._at >= tone.shape[1]
+        ring = self._ring
+        return ring is not None and ring.counts().fill == 0
 
-    def pull(self, frames: int) -> np.ndarray | None:
-        """The tone's next ``frames`` (channels, frames), the last ones padded with silence.
+    def look(self) -> int:
+        """Note in the meter what of the tone played since the last look; it counts no dropouts.
 
-        ``None`` before ``prepare`` and after the tone.
+        ``OutputUser``: runs on the Line's watch.
         """
-        tone = self._tone
-        if tone is None:
-            return None
-        start = self._at
-        total = tone.shape[1]
-        if start >= total:
-            return None
-        self._at = start + frames
-        if start + frames <= total:
-            return tone[:, start : start + frames]
-        tail = np.zeros((tone.shape[0], frames), dtype=np.float32)
-        tail[:, : total - start] = tone[:, start:]
-        return tail
+        ring, meter = self._ring, self._meter
+        if ring is not None and meter is not None:
+            played = len(self._tone) - ring.counts().fill
+            if played > self._noted:
+                meter.note(self._tone[self._noted : played].T)
+                self._noted = played
+        return 0
 
-    def late(self, frames: int) -> bool:
-        """Never late: the tone is all there."""
-        return False
 
-    @property
-    def playing(self) -> bool:
-        """Whether the tone plays now."""
-        return self._tone is not None and not self.done
+def tone_frames(sample_rate: int, channels: int) -> np.ndarray:
+    """Return the test tone at ``sample_rate`` as (frames, ``channels``) float32, faded in and out."""
+    frames = max(1, round(TONE_S * sample_rate))
+    t = np.arange(frames, dtype=np.float64) / sample_rate
+    tone = 10 ** (TONE_DB / 20) * np.sin(2 * np.pi * TONE_HZ * t)
+    fade = min(frames // 2, max(1, round(TONE_FADE_S * sample_rate)))
+    ramp = np.linspace(0.0, 1.0, fade)
+    tone[:fade] *= ramp
+    tone[-fade:] *= ramp[::-1]
+    column = tone.astype(np.float32)[:, None]
+    return np.ascontiguousarray(np.broadcast_to(column, (frames, max(1, channels))))

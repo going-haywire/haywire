@@ -99,8 +99,8 @@ def side_numbers(line: Line) -> SideNumbers:
         return SideNumbers(
             line.sample_rate,
             line.period_frames,
-            1000 * line.device_frames / rate,
-            line.late_writes,
+            1000 * line.device_latency,
+            line.dropouts,
             line.channels,
         )
     assert isinstance(line, InputLine)

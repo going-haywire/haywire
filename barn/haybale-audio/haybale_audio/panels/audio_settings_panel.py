@@ -14,13 +14,13 @@ if TYPE_CHECKING:
 @panel(
     surface=BarnsSurface,
     label="Audio",
-    description="How the sound devices are watched, kept open, metered and recorded.",
+    description="How the sound devices are watched, kept open and metered.",
     icon="graphic_eq",
     order=10,
     default_open=False,
 )
 class AudioSettingsPanel(BasePanel):
-    """The audio device manager's settings: device watch, grace period, meters, Python callbacks."""
+    """The audio device manager's settings: device watch, grace period, meters."""
 
     def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
         registry = ctx.app.library_service.get_settings_registry()

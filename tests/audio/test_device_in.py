@@ -491,23 +491,11 @@ def _fake_sounddevice() -> Any:
     return sd
 
 
-class _Times:
-    """PortAudio's time info of one callback."""
+def _blocking_portaudio(monkeypatch) -> tuple[Any, list[tuple[int, bool, int]], threading.Event]:
+    """Open an input through ``PortAudioInputBackend`` where haywire-audiocore does not load.
 
-    def __init__(self, adc: float) -> None:
-        self.inputBufferAdcTime = adc
-        self.currentTime = adc + 0.005
-
-
-class _Status:
-    def __init__(self, overflow: bool = False) -> None:
-        self.input_overflow = overflow
-
-
-def _recording_portaudio(monkeypatch) -> tuple[Any, list[tuple[bool, int]]]:
-    """Open an input through ``PortAudioInputBackend`` on a fake ``sounddevice``.
-
-    Returns the stream it made, and the (overflowed, missed) of each block its callback passed on.
+    Returns the stream it made, the (frames, overflowed, missed) of each block it passed on, and
+    an event set once both blocks were passed on.
     """
     from haybale_audio.io.portaudio_system import PortAudioInputBackend
 
@@ -515,55 +503,56 @@ def _recording_portaudio(monkeypatch) -> tuple[Any, list[tuple[bool, int]]]:
     sd.query_devices.return_value = []
 
     class InputStream(_FakeStream):
+        """PortAudio's blocking stream: two blocks recorded, the second after an overflow."""
+
+        latency = 0.01
+
         def __init__(self, **kwargs: Any) -> None:
             super().__init__()
-            self.callback = kwargs["callback"]
+            silence, sound = np.zeros((256, 1), dtype=np.float32), np.ones((256, 1), dtype=np.float32)
+            self.pending = [(silence, False), (sound, True)]
+
+        @property
+        def read_available(self) -> int:
+            return 256 * len(self.pending)
+
+        def read(self, frames: int) -> tuple[np.ndarray, bool]:
+            return self.pending.pop(0)
 
         def start(self) -> None: ...
         def stop(self) -> None: ...
 
+        def close(self) -> None:
+            self.closed = True
+
     sd.InputStream = InputStream
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
+    monkeypatch.setattr("haybale_audio.io.portaudio_system.rt_library", lambda: None)
     monkeypatch.setattr("haybale_audio.io.portaudio_system._index", lambda device, kind: 0)
     monkeypatch.setattr("haybale_audio.io.portaudio_system._extra_settings", lambda sd, index, kind: None)
-    blocks: list[tuple[bool, int]] = []
-    stream = PortAudioInputBackend(python_callbacks=True).open(
-        None, 48000, 1, 256, lambda data, overflowed, missed: blocks.append((overflowed, missed))
-    )
-    return stream, blocks
+    blocks: list[tuple[int, bool, int]] = []
+    done = threading.Event()
+
+    def callback(data: np.ndarray, overflowed: bool, missed: int) -> None:
+        blocks.append((len(data), overflowed, missed))
+        if len(blocks) == 2:
+            done.set()
+
+    stream = PortAudioInputBackend().open(None, 48000, 1, 256, callback)
+    return stream, blocks, done
 
 
-def _deliver(stream: Any, adc: float, frames: int = 256, overflow: bool = False) -> None:
-    """Call the stream's callback as PortAudio does, for a block recorded at ``adc`` seconds."""
-    data = np.zeros((frames, 1), dtype=np.float32)
-    stream._stream.callback(data, frames, _Times(adc), _Status(overflow))
+def test_without_the_c_library_a_thread_reads_portaudios_blocking_stream(monkeypatch):
+    """The fallback reads whole blocks with PortAudio's overflow flag; it cannot count what was lost."""
+    from haybale_audio.io.portaudio_system import BlockingInput
 
-
-def test_portaudio_counts_the_input_a_late_callback_never_got(monkeypatch):
-    """Core Audio skips the cycles of a callback held up by the GIL: the ADC time jumps (#344)."""
-    stream, blocks = _recording_portaudio(monkeypatch)
+    stream, blocks, done = _blocking_portaudio(monkeypatch)
+    assert isinstance(stream, BlockingInput)
+    assert stream.delivered is None
     stream.start()
-    block = 256 / 48000
-    _deliver(stream, 10.0)
-    _deliver(stream, 10.0 + block)
-    _deliver(stream, 10.0 + 6 * block)  # four blocks never came
-    _deliver(stream, 10.0 + 7 * block, overflow=True)
-    assert blocks == [(False, 0), (False, 0), (False, 1024), (True, 0)]
-
-
-def test_portaudio_counts_no_gap_for_clock_rounding_a_pause_or_a_host_without_times(monkeypatch):
-    stream, blocks = _recording_portaudio(monkeypatch)
-    stream.start()
-    block = 256 / 48000
-    _deliver(stream, 10.0)
-    _deliver(stream, 10.0 + block + 100 / 48000)  # within half a block: rounding, not loss
-    stream.stop()
-    stream.start()
-    _deliver(stream, 60.0)  # the pause is no loss
-    _deliver(stream, 5.0)  # a clock that went back: the device restarted
-    _deliver(stream, 0.0)  # a host API without times
-    _deliver(stream, 0.0)
-    assert [missed for _, missed in blocks] == [0, 0, 0, 0, 0, 0]
+    assert done.wait(2.0)
+    stream.close()
+    assert blocks == [(256, False, 0), (256, True, 0)]
 
 
 def test_refresh_restarts_portaudio_when_no_stream_is_open(monkeypatch):
@@ -611,12 +600,11 @@ def test_a_failed_open_does_not_block_the_refresh(monkeypatch):
 
     sd.InputStream = half_made(sd.InputStream)
     sd.OutputStream = half_made(sd.OutputStream)
+    sd._StreamBase = half_made(sd._StreamBase)  # the C callbacks' stream, where the library loads
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
     kept = []
     with pytest.raises(Refusal) as into:
-        PortAudioInputBackend(python_callbacks=True).open(
-            None, 48000, 2, 256, lambda data, overflowed, missed: None
-        )
+        PortAudioInputBackend().open(None, 48000, 2, 256, lambda data, overflowed, missed: None)
     kept.append(into.value)
     with pytest.raises(Refusal) as out:
         PortAudioOutputBackend().open(None, 48000, 2)
@@ -659,7 +647,7 @@ def _failing_sounddevice(error: Exception) -> Any:
     def fail(**kwargs: Any) -> None:
         raise error
 
-    sd.InputStream = sd.OutputStream = fail
+    sd.InputStream = sd.OutputStream = sd._StreamBase = fail
     return sd
 
 
@@ -682,9 +670,7 @@ def test_a_device_that_does_not_open_is_refused_in_plain_words(monkeypatch, erro
         PortAudioOutputBackend().open("Speakers", 48000, 2)
     assert expected in out.value.message
     with pytest.raises(Refusal, match="Cannot open the default input device") as into:
-        PortAudioInputBackend(python_callbacks=True).open(
-            None, 48000, 2, 256, lambda data, overflowed, missed: None
-        )
+        PortAudioInputBackend().open(None, 48000, 2, 256, lambda data, overflowed, missed: None)
     assert expected in into.value.message
 
 
@@ -729,7 +715,7 @@ def test_device_out_shows_why_the_device_did_not_open(graph_with_library_system,
         def open(self, *args: Any, **kwargs: Any) -> Any:
             raise Refusal("Cannot open the default output device: it is unavailable.")
 
-    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=_BusyOutput(), threaded=False))
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=_BusyOutput()))
     key = mod.DeviceOutNode.class_identity.registry_key
     wrapper = make_node(graph_with_library_system, key, position=(0, 0))
     node = wrapper.node

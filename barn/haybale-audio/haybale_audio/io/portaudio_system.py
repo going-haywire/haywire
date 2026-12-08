@@ -19,11 +19,10 @@ import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Literal
 
-import numpy as np
-
 from haybale_audio.io.devices import DeviceEntry, Kind, SoundServer, find, sound_server
-from haybale_audio.io.rt_streams import RtInput, rt_library
-from haybale_audio.io.streams import DeviceWatch, InputCallback, InputStream, OutputStream
+from haybale_audio.io.rings import PyMixer, PyRing
+from haybale_audio.io.rt_streams import RtInput, RtOutput, rt_library
+from haybale_audio.io.streams import DeviceWatch, InputCallback, InputStream, OutputRing, OutputStream
 from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
@@ -55,16 +54,10 @@ _PORTAUDIO_ADVICE = {
     -9998: "it does not have this many channels; choose fewer",
 }
 
-#: The share of the Device Buffer asked of PortAudio under Core Audio (macOS). Its blocking output
-#: keeps a ring of its own besides the device buffer, of at least three device buffers rounded up to
-#: a power of two, and the Line keeps it full: asked for the whole Device Buffer, the output plays
-#: 3-5 times as much (#342). A quarter brings ring and device buffer to about the Device Buffer.
-CORE_AUDIO_SHARE = 0.25
-#: The least latency asked under Core Audio, in seconds. The ring is at least twice the latency asked,
-#: so from 5.4 ms on (at 48 kHz) it holds 1024 frames or more, four of the Line's writes
-#: (``lines.CHUNK_FRAMES``), whatever the device's own latency. A ring of two writes runs dry
-#: between them: tens of ``late`` a minute in the soak, on BlackHole and on the MacBook speakers.
-CORE_AUDIO_LEAST_S = 0.006
+#: Frames the blocking fallback moves from the rings to PortAudio at a time.
+FALLBACK_CHUNK = 256
+#: Seconds the blocking fallback's threads sleep while the device has no room, or no input.
+FALLBACK_WAIT_S = 0.002
 
 #: Held while a stream opens and while PortAudio restarts, so a refresh cannot pull the device list
 #: from under a stream being opened.
@@ -125,8 +118,8 @@ class PortAudioSystem:
     def output_backend(self) -> PortAudioOutputBackend:
         return PortAudioOutputBackend()
 
-    def input_backend(self, *, python_callbacks: bool = False) -> PortAudioInputBackend:
-        return PortAudioInputBackend(python_callbacks=python_callbacks)
+    def input_backend(self) -> PortAudioInputBackend:
+        return PortAudioInputBackend()
 
 
 def catalogue(
@@ -226,85 +219,121 @@ class PortAudioOutputBackend:
         import sounddevice as sd  # optional: needs the PortAudio library
 
         index = _index(device, "output")
+        rt = rt_library()
         with _PORTAUDIO:
             try:
+                if rt is not None:
+                    return RtOutput(
+                        rt,
+                        sd,
+                        index,
+                        sample_rate,
+                        channels,
+                        extra_settings=_extra_settings(sd, index, "output"),
+                    )
                 stream = sd.OutputStream(
                     device=index,
                     samplerate=sample_rate,
                     channels=channels,
                     dtype="float32",
-                    latency=asked_latency(latency, sys.platform),
+                    latency="high" if latency is None else latency,
                     extra_settings=_extra_settings(sd, index, "output"),
                 )
             except sd.PortAudioError as exc:
                 # Without its traceback: the traceback holds the stream that failed to open, which
                 # would count as open, and so block a refresh, for as long as the Refusal is kept.
                 raise _open_refusal("output", device, exc) from exc.with_traceback(None)
-        return _PortAudioOutput(stream, sample_rate)
+        return BlockingOutput(stream, channels)
 
 
-def asked_latency(latency: float | None, platform: str) -> float | str:
-    """Return the latency to ask PortAudio for, so the output plays about ``latency`` seconds.
+class BlockingOutput:
+    """PortAudio's blocking output stream, fed with the sum of the rings by a thread of its own.
 
-    Args:
-        latency: The Device Buffer in seconds; ``None`` for the device's default.
-        platform: ``sys.platform``.
-
-    Example:
-        >>> asked_latency(0.1, "darwin"), asked_latency(0.02, "linux"), asked_latency(None, "darwin")
-        (0.025, 0.02, 'high')
-    """
-    if latency is None:
-        return "high"
-    if platform == "darwin":  # PortAudio's only host API there is Core Audio
-        return max(latency * CORE_AUDIO_SHARE, CORE_AUDIO_LEAST_S)
-    return latency
-
-
-class _PortAudioOutput:
-    """An ``sounddevice`` output stream with the buffer size in frames.
-
-    The buffer is what PortAudio reports as the stream's latency: the device's buffer, its fixed
-    latency and, under Core Audio, the ring of the blocking stream.
+    Implements ``OutputStream``: the fallback where haywire-audiocore's library does not load.
+    PortAudio's own ring holds the Device Buffer (``holds_buffer``) and its callback plays it
+    without the interpreter; the thread moves ``FALLBACK_CHUNK`` frames whenever it has room. Its
+    size follows PortAudio's rules for each host API, in coarse steps.
     """
 
-    #: PortAudio reports a device that stops by its error on the next call instead.
+    #: PortAudio reports a device that stops by its error on the next write instead.
     failure: str | None = None
+    #: PortAudio's ring holds the Device Buffer.
+    holds_buffer = True
 
-    def __init__(self, stream: Any, sample_rate: int) -> None:
+    def __init__(self, stream: Any, channels: int) -> None:
         self._stream = stream
-        self._sample_rate = sample_rate
+        self._mixer = PyMixer(channels)
+        self._running = threading.Event()
+        self._closed = threading.Event()
+        self._thread = threading.Thread(target=self._feed, name="audio-out-blocking", daemon=True)
+        self._thread.start()
+
+    @property
+    def latency(self) -> float:
+        return float(self._stream.latency)
+
+    @property
+    def delivered(self) -> int:
+        return self._mixer.delivered
+
+    @property
+    def period_frames(self) -> int:
+        return self._mixer.period_frames
+
+    def ring(self, frames: int) -> PyRing:
+        return self._mixer.ring(frames)
+
+    def play(self, ring: OutputRing) -> None:
+        assert isinstance(ring, PyRing)
+        self._mixer.add(ring)
+
+    def pause(self, ring: OutputRing) -> None:
+        assert isinstance(ring, PyRing)
+        self._mixer.remove(ring)
+        ring.reset()
+
+    def drop(self, ring: OutputRing) -> None:
+        assert isinstance(ring, PyRing)
+        self._mixer.remove(ring)
 
     def start(self) -> None:
         self._stream.start()
+        self._running.set()
 
     def stop(self) -> None:
+        self._running.clear()
         self._stream.stop()
 
     def close(self) -> None:
+        self._running.clear()
+        self._closed.set()
+        self._thread.join(timeout=2.0)
+        self._mixer.clear()
         self._stream.close()
 
-    @property
-    def buffer_frames(self) -> int:
-        return round(self._stream.latency * self._sample_rate)
-
-    @property
-    def write_available(self) -> int:
-        return int(self._stream.write_available)
-
-    def write(self, data: np.ndarray) -> bool:
-        return bool(self._stream.write(data))
+    def _feed(self) -> None:
+        while not self._closed.is_set():
+            if not self._running.is_set():
+                self._closed.wait(FALLBACK_WAIT_S)
+                continue
+            try:
+                if self._stream.write_available < FALLBACK_CHUNK:
+                    self._closed.wait(FALLBACK_WAIT_S)
+                    continue
+                self._stream.write(self._mixer.mix(FALLBACK_CHUNK))
+            except Exception as exc:
+                # Boundary: the device's writer. The Line sees ``failure`` and closes.
+                if self._running.is_set():
+                    self.failure = f"playing failed: {exc}"
+                    return
 
 
 class PortAudioInputBackend:
     """Input through PortAudio; ``sounddevice`` loads on first use.
 
     Its streams' callbacks are haywire-audiocore's C callbacks (``rt_streams``) where that library
-    loads, and Python's elsewhere, or when ``python_callbacks`` asks for them.
+    loads; elsewhere PortAudio's blocking stream, read by a thread of its own (``BlockingInput``).
     """
-
-    def __init__(self, *, python_callbacks: bool = False) -> None:
-        self._python_callbacks = python_callbacks
 
     def device_info(self, device: str | int | None) -> tuple[int, int]:
         import sounddevice as sd  # optional: needs the PortAudio library
@@ -325,11 +354,11 @@ class PortAudioInputBackend:
     ) -> InputStream:
         import sounddevice as sd  # optional: needs the PortAudio library
 
-        rt = None if self._python_callbacks else rt_library()
-        if rt is not None:
-            index = _index(device, "input")
-            with _PORTAUDIO:
-                try:
+        rt = rt_library()
+        index = _index(device, "input")
+        with _PORTAUDIO:
+            try:
+                if rt is not None:
                     return RtInput(
                         rt,
                         sd,
@@ -340,96 +369,74 @@ class PortAudioInputBackend:
                         callback,
                         extra_settings=_extra_settings(sd, index, "input"),
                     )
-                except sd.PortAudioError as exc:
-                    # Without its traceback, as below: the failed stream would block a refresh.
-                    raise _open_refusal("input", device, exc) from exc.with_traceback(None)
-        gaps = AdcGaps(sample_rate)
-
-        def on_audio(indata: np.ndarray, frames: int, time: Any, status: Any) -> None:
-            missed = gaps.missed(float(time.inputBufferAdcTime), frames)
-            callback(indata, bool(status.input_overflow), missed)
-
-        index = _index(device, "input")
-        with _PORTAUDIO:
-            try:
                 stream = sd.InputStream(
                     device=index,
                     samplerate=sample_rate,
                     channels=channels,
                     dtype="float32",
                     blocksize=block_size,
-                    latency="low",
-                    callback=on_audio,
+                    latency="high",
                     extra_settings=_extra_settings(sd, index, "input"),
                 )
             except sd.PortAudioError as exc:
                 # Without its traceback, as on output: the failed stream would block a refresh.
                 raise _open_refusal("input", device, exc) from exc.with_traceback(None)
-        return _PortAudioInput(stream, gaps)
+        return BlockingInput(stream, block_size, callback)
 
 
-class AdcGaps:
-    """Counts the input frames a device never delivered, from the ADC time of each block.
+class BlockingInput:
+    """PortAudio's blocking input stream, read by a thread of its own: the fallback without the C library.
 
-    While the program holds the interpreter, PortAudio's callback waits for it, and Core Audio
-    drops the cycles it missed without flagging them. The block after the wait was recorded
-    later than the last block's end: the frames between are gone. A host API that reports no time
-    (0) counts nothing.
-
-    Example:
-        >>> gaps = AdcGaps(48000)
-        >>> gaps.missed(1.0, 256), gaps.missed(1.0 + 256 / 48000, 256)
-        (0, 0)
-        >>> gaps.missed(1.0 + 1024 / 48000, 256)
-        512
+    Implements ``InputStream``. PortAudio's callback records into PortAudio's own ring without the
+    interpreter; the thread reads whole blocks of ``block_size`` and hands each to ``callback``
+    with PortAudio's overflow flag. It cannot tell how much input was lost (``missed`` is 0).
     """
-
-    def __init__(self, sample_rate: int) -> None:
-        self._rate = sample_rate
-        self._next: float | None = None
-        """The ADC time the next block starts at when nothing is lost; ``None`` before a first."""
-
-    def reset(self) -> None:
-        """Forget the last block: a stream started again after a pause has a gap that is no loss."""
-        self._next = None
-
-    def missed(self, adc_time: float, frames: int) -> int:
-        """Return the frames missing before a block of ``frames`` recorded at ``adc_time`` seconds."""
-        expected = self._next
-        self._next = adc_time + frames / self._rate if adc_time > 0 else None
-        if expected is None or self._next is None:
-            return 0
-        gap = round((adc_time - expected) * self._rate)
-        # Half a block of tolerance: the clock's rounding is no loss, and a clock that went back
-        # (the device restarted) only sets the next expected time.
-        return gap if gap > frames // 2 else 0
-
-
-class _PortAudioInput:
-    """An ``sounddevice`` input stream, with Python's callback."""
 
     #: PortAudio reports a device that stops by its silence.
     failure: str | None = None
-    #: The callback is Python's (``InputStream.delivered``).
+    #: No C callback counts what the device delivers.
     delivered: int | None = None
 
-    def __init__(self, stream: Any, gaps: AdcGaps) -> None:
+    def __init__(self, stream: Any, block_size: int, callback: InputCallback) -> None:
         self._stream = stream
-        self._gaps = gaps
-
-    def start(self) -> None:
-        self._gaps.reset()
-        self._stream.start()
-
-    def stop(self) -> None:
-        self._stream.stop()
-
-    def close(self) -> None:
-        self._stream.close()
+        self._block = block_size
+        self._callback = callback
+        self._running = threading.Event()
+        self._closed = threading.Event()
+        self._thread = threading.Thread(target=self._read, name="audio-in-blocking", daemon=True)
+        self._thread.start()
 
     @property
     def latency(self) -> float:
         return float(self._stream.latency)
+
+    def start(self) -> None:
+        self._stream.start()
+        self._running.set()
+
+    def stop(self) -> None:
+        self._running.clear()
+        self._stream.stop()
+
+    def close(self) -> None:
+        self._running.clear()
+        self._closed.set()
+        self._thread.join(timeout=2.0)
+        self._stream.close()
+
+    def _read(self) -> None:
+        while not self._closed.is_set():
+            if not self._running.is_set() or self._stream.read_available < self._block:
+                self._closed.wait(FALLBACK_WAIT_S)
+                continue
+            try:
+                data, overflowed = self._stream.read(self._block)
+                self._callback(data, bool(overflowed), 0)
+            except Exception:
+                # Boundary: the reader thread. A failing read or callback must not end the recording.
+                if self._running.is_set():
+                    logger.exception("the audio input reader failed; it reads on")
+                    self._closed.wait(FALLBACK_WAIT_S)
 
 
 def _open_refusal(kind: Literal["input", "output"], device: str | int | None, exc: Exception) -> Refusal:

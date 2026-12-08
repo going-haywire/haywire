@@ -19,32 +19,36 @@ from typing import Any
 
 import numpy as np
 
-from haybale_audio.dsp.buffer import PullBuffer
+from haybale_audio.dsp.buffer import FADE_SECONDS, fade_in_gains
+from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.reblock import Reblocker
-from haybale_audio.dsp.resample import StreamResampler
+from haybale_audio.dsp.resample import DriftController, StreamResampler
 from haybale_audio.io.devices import Kind, find, label
 from haybale_audio.io.lines import (
     LINE_BLOCK,
     DeviceAbsent,
     InputLine,
+    LineClosed,
     Lines,
     OutputLine,
 )
 from haybale_audio.io.rt_streams import RING_SECONDS
 from haybale_audio.io.sound_system import sound_system
-from haybale_audio.io.streams import InputBackend, OutputBackend
+from haybale_audio.io.streams import InputBackend, OutputBackend, OutputRing
 from haybale_audio.value import AudioBlock
 from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
 
-#: Seconds of the flow's jitter the queue covers beyond one device period (spikes S2b, S7).
+#: Seconds of the flow's jitter the ring covers beyond one device period (spikes S2b, S7).
 JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
-#: Fewest seconds an output queue may run above its prefill before the oldest audio is dropped:
-#: the drift controller takes back less, slowly; more is a burst it would play late for minutes.
-MIN_AHEAD_SECONDS = 0.05
+#: Blocks of room an output ring has beyond its target, besides a device period: the catch-up
+#: burst after a hold (the one-buffer spike's ring).
+RING_HEADROOM_BLOCKS = 4
+#: Looks of the Line's watch that find a playing ring empty, with nothing written, before it stalls.
+STALL_LOOKS = 2
 #: Fewest seconds between two tries, however often the devices change: a device that opens and
 #: fails again at once is not opened in a loop.
 MIN_RETRY_SECONDS = 0.25
@@ -98,13 +102,11 @@ def refresh_devices() -> bool:
 def own_lines(
     output_backend: OutputBackend | None = None,
     input_backend: InputBackend | None = None,
-    threaded: bool = True,
 ) -> Lines:
     """Lines of one user alone, with no grace period: a device used outside an app (a test, a script)."""
     return Lines(
         lambda: output_backend or sound_system().output_backend(),
         lambda: input_backend or sound_system().input_backend(),
-        threaded=threaded,
     )
 
 
@@ -143,14 +145,23 @@ class DeviceOutput:
 
     The first block takes the Line, which plays at the device's rate on all of its channels; the
     block is fitted to the device's channels (a mono block plays on both speakers of a stereo
-    device, a stereo one on the first two of eight). Playback starts once ``prefill_blocks`` blocks
-    are queued and restarts after an underrun. Blocks are resampled to the device rate, with a
-    drift controller holding the queue at the prefill depth, so the producer's and the device's
-    clocks may differ slightly. A burst that puts the queue more than the prefill (at least
-    ``MIN_AHEAD_SECONDS``) above it, as when the input catches up after the program held the
-    interpreter, drops the oldest audio down to the prefill, counted in ``overruns``: playback
-    skips once, rather than playing late from then on. Every user of the Line has its own queue;
-    the Line plays their sum.
+    device, a stereo one on the first two of eight). Each block is converted to the device's rate
+    and written straight into this user's ring on the Line (``OutputLine.ring``), whose callback
+    plays it: the ring is the only buffer between the flow and the device, and every user of the
+    Line has its own. Playback starts once the ring holds its target (``target_frames``): the
+    Prefill and the Device Buffer, or the Prefill alone where the stream holds the Device Buffer
+    itself (``OutputLine.holds_buffer``). Each start fades in. A drift controller steers the rate
+    conversion to hold the ring at the target, so the producer's and the device's clocks may differ
+    slightly.
+
+    The ring has room for its target and a burst besides (``RING_HEADROOM_BLOCKS``): after the
+    program held the interpreter, the flow writes what it owes at once and the ring keeps it, so
+    playback runs that much later until the drift controller takes it back. A burst beyond the room
+    is not queued, and counted in ``dropped_frames``. The Line's watch reads the ring's counts
+    (``look``): ``late`` counts the looks that found it had run dry while it played, which played
+    silence (``dropped_frames`` counts those frames too). A ring found empty, with nothing written,
+    in ``STALL_LOOKS`` looks in a row has stalled (the flow stopped delivering): it leaves the sum,
+    counted in ``stalls``, and starts again once it holds its target.
 
     While the device is not there (not plugged in, or its Line closed when it went away), the
     blocks are dropped and counted in ``dropped``, ``waiting`` says why, and the next ``write`` after
@@ -159,12 +170,10 @@ class DeviceOutput:
     Args:
         device: The device to open when ``resolve`` is not given: a name, an index, ``None`` the
             default.
-        prefill_blocks: Blocks queued before playback starts.
+        prefill_blocks: Blocks of the flow the ring holds besides the Device Buffer.
         backend: The backend of a Line of this user alone (``own_lines``), when ``lines`` is not given.
-        latency: The device buffer in seconds when this user opens the Line; ``None`` the device's
-            default.
-        threaded: Whether a Line of this user alone feeds the device; ``False``: the caller pulls
-            audio with ``render``.
+        latency: The Device Buffer in seconds; ``None`` the device's default (no Device Buffer in
+            the ring).
         lines: The Lines to take the device's from: the app's, shared with every other user.
         resolve: Returns the device to open now (``Resolve``).
     """
@@ -175,7 +184,6 @@ class DeviceOutput:
         prefill_blocks: int = 4,
         backend: OutputBackend | None = None,
         latency: float | None = None,
-        threaded: bool = True,
         *,
         lines: Lines | None = None,
         resolve: Resolve | None = None,
@@ -186,13 +194,34 @@ class DeviceOutput:
         self._resolve: Resolve = resolve or (lambda: device)
         self._latency = latency
         self._prefill_blocks = prefill_blocks
-        self._lines = lines or own_lines(output_backend=backend, threaded=threaded)
+        self._lines = lines or own_lines(output_backend=backend)
+        self._lock = threading.Lock()
+        """Held while a block is written and while the Line's watch looks: neither crosses the other."""
         self._line: OutputLine | None = None
-        self._buffer: PullBuffer | None = None
+        self._ring: OutputRing | None = None
+        self._resampler: StreamResampler | None = None
+        self._drift: DriftController | None = None
         self._retry = _Retry()
-        self._late_base = 0
+        self._playing = False
+        self._queued = 0
+        """Frames written since the ring last started, while it does not play yet."""
+        self._fill = 0
+        """Frames the ring held at the last look (or, before it plays, ``_queued``)."""
+        self._written = 0
+        self._looked_written = 0
+        self._idle_looks = 0
+        self._fade = 1
+        self._fade_at = 0
+        self._refused = 0
+        self._ring_dropped = 0
+        self.target_frames = 0
+        """Frames the ring holds when playback starts, and the drift controller holds it at."""
         self.sample_rate = 0
         self.channels = 0
+        self.stalls = 0
+        """Times the ring stalled: empty with nothing written, it left the sum to start again."""
+        self.late = 0
+        """Looks that found the ring had run dry while it played."""
         self.dropped = 0
         """Blocks dropped while the device was not there."""
         self.waiting: str | None = None
@@ -207,47 +236,44 @@ class DeviceOutput:
         return self._line
 
     @property
+    def playing(self) -> bool:
+        """Whether the ring is in the sum the device plays."""
+        return self._playing
+
+    @property
     def depth(self) -> int:
-        """Frames queued for the device."""
-        return self._buffer.depth if self._buffer is not None else 0
+        """Frames the ring held at the Line's last look: still to play."""
+        return self._fill
 
     @property
-    def overruns(self) -> int:
-        """Frames dropped because the queue was full or ran too far ahead of the prefill."""
-        buffer = self._buffer
-        return buffer.overruns + buffer.trimmed if buffer is not None else 0
-
-    @property
-    def underruns(self) -> int:
-        """Times playback restarted after the queue ran dry."""
-        return self._buffer.restarts if self._buffer is not None else 0
-
-    @property
-    def late_writes(self) -> int:
-        """Writes after which the device had run dry while audio played, since this user took the Line."""
-        return self._line.late_writes - self._late_base if self._line is not None else 0
+    def dropped_frames(self) -> int:
+        """Frames lost: the ring lacked them while it played (silence), or had no room for them."""
+        return self._ring_dropped + self._refused
 
     @property
     def queue_ms(self) -> float:
-        """Milliseconds of audio queued for the device."""
-        return self.depth * 1000 / self.sample_rate if self.sample_rate else 0.0
+        """Milliseconds of audio the ring held at the last look."""
+        return self._fill * 1000 / self.sample_rate if self.sample_rate else 0.0
 
     @property
     def period_frames(self) -> int:
-        """Frames the device takes at once, as measured; 0 until measured."""
+        """Frames of the device's last period; 0 until it played one."""
         return self._line.period_frames if self._line is not None else 0
 
     @property
     def queue_short(self) -> bool:
-        """Whether the prefill and the device buffer hold less than a period and the jitter: it stalls."""
-        line, buffer = self._line, self._buffer
+        """Whether the target holds less than a device period and the jitter: playback stalls."""
+        line = self._line
         period = self.period_frames
-        if not period or line is None or buffer is None:
+        if not period or line is None:
             return False
-        return buffer.target + line.device_frames < period + JITTER_SECONDS * self.sample_rate
+        held = self.target_frames
+        if line.holds_buffer:
+            held += round(line.device_latency * self.sample_rate)
+        return held < period + JITTER_SECONDS * self.sample_rate
 
     def write(self, block: AudioBlock) -> None:
-        """Queue ``block`` for playback, taking the device's Line on the first call.
+        """Convert ``block`` and write it into the ring, taking the device's Line on the first call.
 
         Raises:
             Refusal: The first try finds the device cannot be used (not added, or it does not open).
@@ -258,46 +284,71 @@ class DeviceOutput:
         if self._line is None and not self._attach(block):
             self.dropped += 1
             return
-        assert self._buffer is not None
-        self._buffer.write(block)
+        with self._lock:
+            line, ring = self._line, self._ring
+            resampler, drift = self._resampler, self._drift
+            if line is None or ring is None or resampler is None or drift is None:
+                return
+            trim = drift.update(self._fill) if self._playing else 0.0
+            converted = resampler.process(block, trim)
+            if converted is None:
+                return
+            planar = fit(converted.data, self.channels)
+            if self._fade_at < self._fade:
+                fading = min(planar.shape[1], self._fade - self._fade_at)
+                planar = planar.copy()
+                planar[:, :fading] *= fade_in_gains(self._fade_at, fading, self._fade)
+                self._fade_at += fading
+            frames = planar.shape[1]
+            data = np.zeros((frames, line.channels), dtype=np.float32)
+            data[:, : self.channels] = planar.T
+            line.meter.note(data.T)
+            written = ring.write(data)
+            self._refused += frames - written
+            self._written += written
+            if not self._playing:
+                self._queued += written
+                self._fill = self._queued
+                if self._queued >= self.target_frames:
+                    line.play(ring)
+                    self._playing = True
+                    drift.reset()
 
-    def pull(self, frames: int) -> np.ndarray | None:
-        """The next (channels, ``frames``) of this user's audio, ``None`` for none (``OutputUser``)."""
-        buffer = self._buffer
-        return buffer.read(frames) if buffer is not None else None
+    def look(self) -> int:
+        """Read the ring's counts; return 1 when it ran dry while it played (``OutputUser``).
 
-    def late(self, frames: int) -> bool:
-        """Whether this user plays and its next ``frames`` are not queued yet (``OutputUser``).
-
-        A user that does not play (before its prefill, after its queue ran dry) is not late: the
-        Line must not wait for it while another user plays.
+        On the Line's watch thread. A ring found empty with nothing written in ``STALL_LOOKS``
+        looks in a row leaves the sum (``stalls``).
         """
-        buffer = self._buffer
-        return buffer is not None and buffer.playing and not buffer.ready(frames)
-
-    @property
-    def playing(self) -> bool:
-        buffer = self._buffer
-        return buffer is not None and buffer.playing
-
-    def render(self, frames: int) -> np.ndarray:
-        """Return the next (``frames``, channels) of this user's audio; silence while not playing."""
-        data = self.pull(frames)
-        if data is None:
-            return np.zeros((frames, max(1, self.channels)), dtype=np.float32)
-        return np.ascontiguousarray(data.T)
+        with self._lock:
+            line, ring = self._line, self._ring
+            if line is None or ring is None:
+                return 0
+            counts = ring.counts()
+            self._ring_dropped = counts.dropped_frames
+            if not self._playing:
+                return 0
+            self._fill = counts.fill
+            idle = counts.fill == 0 and self._written == self._looked_written
+            self._looked_written = self._written
+            self._idle_looks = self._idle_looks + 1 if idle else 0
+            if self._idle_looks >= STALL_LOOKS:
+                line.pause(ring)
+                self._restart()
+                self.stalls += 1
+                return 0
+            if counts.ran_dry and not idle:
+                self.late += 1
+                return 1
+            return 0
 
     def close(self) -> None:
         """Give the Line back; the next ``write`` takes it again."""
-        line, self._line = self._line, None
-        self._buffer = None
         self._retry.reset()
-        self.waiting = None
-        if line is not None:
-            line.remove_user(self)
+        self._detach(None)
 
     def _attach(self, block: AudioBlock) -> bool:
-        """Take the Line; return whether this user plays on it now.
+        """Take the Line and a ring on it; return whether this user writes into it now.
 
         Raises:
             Refusal: On the first try only: the device cannot be used.
@@ -317,21 +368,48 @@ class DeviceOutput:
             self.waiting = exc.message
             return False
         rate = line.sample_rate
-        self.sample_rate = rate
-        self.channels = max(1, min(max(block.channels, 2), line.channels))
-        frames = max(1, round(block.frames * rate / block.sample_rate))
-        self._late_base = line.late_writes
-        ahead = max(frames * self._prefill_blocks, round(MIN_AHEAD_SECONDS * rate))
-        self._buffer = PullBuffer(rate, self.channels, frames, self._prefill_blocks, max_ahead=ahead)
-        self._line = line
+        block_frames = max(1, round(block.frames * rate / block.sample_rate))
+        buffer = 0 if self._latency is None or line.holds_buffer else round(self._latency * rate)
+        target = block_frames * self._prefill_blocks + buffer
+        try:
+            ring = line.ring(target + RING_HEADROOM_BLOCKS * block_frames + LINE_BLOCK)
+        except (LineClosed, MemoryError) as exc:
+            line.remove_user(self)
+            self.waiting = line.lost_text if isinstance(exc, LineClosed) else str(exc)
+            return False
+        with self._lock:
+            self.sample_rate = rate
+            self.channels = max(1, min(max(block.channels, 2), line.channels))
+            self.target_frames = target
+            self._resampler = StreamResampler(rate)
+            self._drift = DriftController(target)
+            self._fade = max(1, round(rate * FADE_SECONDS))
+            self._ring = ring
+            self._line = line
+            self._restart()
         self.waiting = None
         return True
 
-    def _detach(self, reason: str) -> None:
-        line, self._line = self._line, None
-        self._buffer = None
+    def _restart(self) -> None:
+        """Start the ring again from empty: it plays once it holds its target, fading in."""
+        self._playing = False
+        self._queued = self._fill = 0
+        self._idle_looks = 0
+        self._fade_at = 0
+        if self._drift is not None:
+            self._drift.reset()
+
+    def _detach(self, reason: str | None) -> None:
+        with self._lock:
+            line, ring = self._line, self._ring
+            self._line = self._ring = None
+            self._resampler = self._drift = None
+            self._playing = False
+            self._fill = 0
         self.waiting = reason
         if line is not None:
+            if ring is not None:
+                line.drop(ring)
             line.remove_user(self)
 
 

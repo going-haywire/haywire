@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 from nicegui import ui
 from nicegui.testing import User
@@ -20,6 +21,7 @@ from haybale_audio.states.devices_state import AudioDevicesState
 from haybale_audio.value import AudioBlock
 from haywire.core.access import AccessTier
 from tests.audio.test_audio_devices_state import BUILT_IN, BUILTIN, HEADSET, FakeSystem
+from tests.audio.test_device_out import Speaker
 
 pytestmark = pytest.mark.unit
 
@@ -660,9 +662,10 @@ async def test_an_operator_plays_the_test_tone_on_an_output(user: User, env: Any
     await _open(user, h)
     user.find(marker="audio-device-fold-Headset").click()
     assert backend.stream is None, "never without a click"
-    user.find(marker="audio-device-tone-Headset").click()
-    assert await _until(lambda: backend.stream is not None and len(backend.stream.written) > 10)
-    assert await _until(lambda: not h.editor._toning), "the tone ends by itself"
+    with Speaker(backend) as speaker:
+        user.find(marker="audio-device-tone-Headset").click()
+        assert await _until(lambda: any(np.abs(period).max() > 0.05 for period in list(speaker.played)))
+        assert await _until(lambda: not h.editor._toning), "the tone ends by itself"
     assert await _until(lambda: h.state.line_of("Headset", "output") is None), "and leaves the Line"
 
 

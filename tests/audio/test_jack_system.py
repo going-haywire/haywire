@@ -428,60 +428,52 @@ def _frames(value: float, frames: int, channels: int = 2) -> np.ndarray:
     return np.full((frames, channels), value, dtype=np.float32)
 
 
-def test_output_holds_two_periods_unless_the_device_buffer_asks_more(server):
-    assert JackOutputBackend().open(HEADSET, 48000, 2).buffer_frames == 2048
-    assert JackOutputBackend().open(HEADSET, 48000, 2, latency=0.01).buffer_frames == 2048
-    assert JackOutputBackend().open(HEADSET, 48000, 2, latency=0.3).buffer_frames == 14400
-
-
-def test_output_room_grows_by_a_period_as_the_device_plays(server):
+def _playing(server: Any) -> tuple[Any, Any]:
     stream = JackOutputBackend().open(HEADSET, 48000, 2)
     stream.start()
-    client = _stream_client(server, "Device Out")
+    return stream, _stream_client(server, "Device Out")
+
+
+def test_output_plays_the_sum_of_its_rings_on_the_targets(server):
+    stream, client = _playing(server)
     assert client.links == [
         (f"{client.name}:out_1", f"{HEADSET}:playback_FL"),
         (f"{client.name}:out_2", f"{HEADSET}:playback_FR"),
     ]
-    assert stream.write_available == 2048
-    assert not stream.write(_frames(0.5, 2048))
-    assert stream.write_available == 0
+    a, b = stream.ring(4096), stream.ring(4096)
+    a.write(_frames(0.25, 2048))
+    b.write(_frames(0.5, 1024))
+    stream.play(a)
+    stream.play(b)
     client.run()
-    assert stream.write_available == 1024
-    assert server.port(f"{HEADSET}:playback_FL").buffer[:1024].tolist() == [0.5] * 1024
+    assert server.port(f"{HEADSET}:playback_FL").buffer[:1024].tolist() == [0.75] * 1024
+    client.run()
+    assert server.port(f"{HEADSET}:playback_FR").buffer[:1024].tolist() == [0.25] * 1024, "b ran dry"
+    assert (stream.delivered, stream.period_frames) == (2048, 1024)
+    counts = b.counts()
+    assert (counts.fill, counts.dropped_frames, counts.ran_dry) == (0, 1024, True)
+    assert not a.counts().ran_dry
 
 
-def test_output_that_ran_dry_says_so_on_the_next_write(server):
-    stream = JackOutputBackend().open(HEADSET, 48000, 2)
-    stream.start()
-    client = _stream_client(server, "Device Out")
-    client.run()
-    assert not stream.write(_frames(0.5, 512)), "silence before the first audio is no underrun"
-    client.run()
-    assert server.port(f"{HEADSET}:playback_FL").buffer[512:1024].tolist() == [0.0] * 512, "padded"
-    assert not stream.write(_frames(0.5, 256)), "the first audio's period is the start, no underrun"
-    client.run()
-    assert stream.write(_frames(0.5, 256)), "ran dry while playing"
-    assert not stream.write(_frames(0.5, 256))
-
-
-def test_output_started_again_plays_nothing_from_before_its_stop(server):
-    stream = JackOutputBackend().open(HEADSET, 48000, 2)
-    stream.start()
-    client = _stream_client(server, "Device Out")
-    client.run()
-    stream.write(_frames(0.5, 2048))
-    stream.stop()
-    stream.start()
-    assert stream.write_available == 2048, "the ring is empty again"
+def test_output_paused_plays_nothing_from_before(server):
+    stream, client = _playing(server)
+    ring = stream.ring(4096)
+    ring.write(_frames(0.5, 2048))
+    stream.play(ring)
+    stream.pause(ring)
+    assert ring.counts().fill == 0, "the ring is empty again"
     client.run()
     assert server.port(f"{HEADSET}:playback_FL").buffer[:1024].tolist() == [0.0] * 1024
-    assert not stream.write(_frames(0.5, 256)), "starting again is no underrun"
+    stream.play(ring)
+    client.run()
+    assert not ring.counts().ran_dry, "starting again is no dropout"
 
 
-def test_output_follows_a_change_of_period(server):
-    stream = JackOutputBackend().open(HEADSET, 48000, 2)
-    _stream_client(server, "Device Out").callbacks["blocksize"](256)
-    assert stream.buffer_frames == 512
+def test_output_latency_follows_a_change_of_period(server):
+    stream, client = _playing(server)
+    assert stream.latency == 1024 / 48000
+    client.blocksize = 256
+    assert stream.latency == 256 / 48000
 
 
 def test_device_output_measures_the_period_through_jack(server):

@@ -157,8 +157,9 @@ class DeviceInSettings(NodeSettings):
             "missed_ms=0 callback=C. lost: blocks dropped because the graph ran behind; overflow: the "
             "times the device lost input while Haywire was busy; missed_ms: the input it skipped by "
             "its own clock, or that Haywire held up longer than the C callback's 2 s; callback: C "
-            "or Python, which callbacks record (Audio settings, Python callbacks). Promote it to "
-            "config to show it on the card, or to an outlet to read it in the graph."
+            "where haywire-audiocore's callbacks record, Python otherwise (JACK, or PortAudio's "
+            "blocking stream where the C library has no build). Promote it to config to show it on "
+            "the card, or to an outlet to read it in the graph."
         ),
         widget=LabelWidget.config(),
         promotable=Promotable.OUTLET | Promotable.CONFIG,
@@ -218,9 +219,9 @@ class DeviceInNode(BaseNode):
     While its device is silent the status says `Reviving the device`, or `Not working` when the
     revive failed. Audio devices shows the counts of each device. The Counters setting holds
     the node's own counts as `lost=0 overflow=0 missed_ms=0 callback=C`, the last saying which
-    callbacks record: C ones, which keep recording while Haywire is busy, or Python ones, where
-    the C library is missing or the Audio setting *Python callbacks* asks for them. Promote it
-    to config to show it on the card, or to an outlet to read it in the graph.
+    callbacks record: C ones, which keep recording while Haywire is busy, or Python ones, through
+    JACK or where the C library has no build. Promote it to config to show it on the card, or to
+    an outlet to read it in the graph.
 
     Wired to a Device Out, the two devices run on two clocks that differ slightly; Device Out
     absorbs the difference.
