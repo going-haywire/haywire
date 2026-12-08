@@ -179,6 +179,28 @@ The C path becomes the only realtime path on every OS where haywire-audiocore ha
    branch.
 6. **System default's Device Buffer stays at 20 ms** until the new engine lands.
 
+## Decided (the owner, 2026-12-08): step 2's open choices
+
+Step 2 (#433) took six choices the design did not spell out; the owner settled them, and one more.
+
+1. **JACK output stays in Python** for step 2. Its callback moves to C with the Linux work: #434.
+2. **The fallback stays**, and haywire-audiocore gets wheels for musl Linux, Windows on ARM and
+   32-bit ARM (haywire-audiocore#5). The fallback goes once a real Raspberry Pi has played the
+   tone test.
+3. **One latency setting.** Device Out's Prefill and the Device Buffer merge into one setting, the
+   ring's target: step 3, with point 2. Saved graphs then play about one Prefill earlier; the
+   compatibility breaks once.
+4. **`stalls`** stays a fixed rule: 2 watch looks (0.2 s) that find the ring empty with nothing
+   written.
+5. **No fade to silence** on a dry ring: the C mixer plays zeros. A dry ring is a dropout, which the
+   status already reports. The fade-in on every start stays.
+6. **The output meters show the sum.** The C callback keeps each channel's peak of the sum it plays;
+   one reader per device reads it while a meter is drawn (haywire-audiocore#6). Until then, the
+   meters show the loudest single Device Out as it is written.
+7. **The latency changes while it plays** (new). A change of the latency setting applies at once,
+   with one dropout, in the large ring of point 2: step 3. The rate controller's slow glide stays
+   for the latency the load raised.
+
 ## Not in this design
 
 - **Plug and unplug.** On macOS and Windows, PortAudio sees a new device only after a restart that
@@ -194,5 +216,6 @@ The C path becomes the only realtime path on every OS where haywire-audiocore ha
 2. Replace the output's path with the one buffer (points 1, 5 and 6), behind the C library, with
    its tests. Measure it with the regression harness (`workbench/playground/audio-regression/`)
    against v0.6.5 at equal real buffers. The bar is the spike's C ring row.
-3. Latency that follows the load (point 2), and its feedback (point 3).
+3. Latency that follows the load (point 2), and its feedback (point 3), with one latency setting
+   that changes while it plays (*Decided (2026-12-08)* 3 and 7).
 4. Live check: the tone test in the studio on the MacBook speakers, with the owner.
