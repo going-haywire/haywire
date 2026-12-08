@@ -477,7 +477,7 @@ def test_output_latency_follows_a_change_of_period(server):
 
 
 def test_device_output_measures_the_period_through_jack(server):
-    out = DeviceOutput(HEADSET, prefill_blocks=4, backend=JackOutputBackend())
+    out = DeviceOutput(HEADSET, backend=JackOutputBackend())
     block = AudioBlock(np.zeros((2, 256), dtype=np.float32), 48000)
     out.write(block)
     client = _stream_client(server, "Device Out")
@@ -502,7 +502,7 @@ def test_device_output_measures_the_period_through_jack(server):
 
 
 def test_an_output_line_closes_when_its_device_goes_away(server):
-    out = DeviceOutput(HEADSET, prefill_blocks=1, backend=JackOutputBackend())
+    out = DeviceOutput(HEADSET, backend=JackOutputBackend())
     out.write(AudioBlock(np.zeros((2, 256), dtype=np.float32), 48000))
     line = out.line
     assert line is not None

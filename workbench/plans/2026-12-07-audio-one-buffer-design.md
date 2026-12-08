@@ -201,6 +201,33 @@ Step 2 (#433) took six choices the design did not spell out; the owner settled t
    with one dropout, in the large ring of point 2: step 3. The rate controller's slow glide stays
    for the latency the load raised.
 
+## Decided (the owner, 2026-12-08): step 3's choices
+
+1. **The one setting lives on the device**, in Audio devices, where the Device Buffer was:
+   Device Out's Prefill goes. Each Device Out on the device starts at it, and each one's latency
+   rises and falls on its own. A change in Audio devices applies at once to every Device Out
+   playing on the device (one dropout each).
+2. **Its name is "Minimum latency (ms)"**, and the status says `latency 88 ms (minimum 30)`. The
+   minimum shown counts the floor (a device period and 20 ms) and the device's own latency, so
+   it can be above the setting. `audio-devices.toml` keeps the key `buffer_ms`.
+3. **The default is 50 ms**, for System default and every device with no value saved; saved
+   values stay and now mean the minimum.
+
+Step 3 also measured three things the design did not say (`DeviceOutput`, and the regression
+check's section G):
+
+- **A ring raised to exactly the hold ran dry at the next hold.** After a dropout the writer puts
+  the floor's silence in front of the catch-up (it joins the dropout's own), and the rate
+  controller holds the ring at the producer's longest delay of the last 30 s and the floor
+  before it glides back. "Back within a minute if it doesn't happen again" is then 30 s and the
+  glide.
+- **The flow's catch-up of its own start** (the device took about 100 ms to open) raised the
+  latency before anything played: within the first second after playback starts, what would
+  raise the fill above the minimum is skipped.
+- **The drift controller wound up on the glide** (it undershot the target by 7 ms). The rate
+  controller is a PI controller in seconds with a time constant of 20 s and a weak integral
+  that learns only while the trim is below its limit: it lands within half a millisecond.
+
 ## Not in this design
 
 - **Plug and unplug.** On macOS and Windows, PortAudio sees a new device only after a restart that
@@ -217,5 +244,6 @@ Step 2 (#433) took six choices the design did not spell out; the owner settled t
    its tests. Measure it with the regression harness (`workbench/playground/audio-regression/`)
    against v0.6.5 at equal real buffers. The bar is the spike's C ring row.
 3. Latency that follows the load (point 2), and its feedback (point 3), with one latency setting
-   that changes while it plays (*Decided (2026-12-08)* 3 and 7).
+   that changes while it plays (*Decided (2026-12-08)* 3 and 7). **Done** (2026-12-08,
+   `feat/audio-latency-follows-load`; *Decided (2026-12-08): step 3's choices*).
 4. Live check: the tone test in the studio on the MacBook speakers, with the owner.

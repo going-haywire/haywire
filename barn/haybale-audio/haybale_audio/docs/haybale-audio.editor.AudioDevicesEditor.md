@@ -8,7 +8,7 @@ A row shows the device's name, a tag per side (`in`, `out`) and, below, what the
 lists for each side now, whether a node uses it (`in use`), or why it does not work: not
 plugged in, not added on this machine, silent (open, but it delivers or takes no audio), or the
 device list cannot be read. With ADMIN a device can be added, edited and removed, with its
-output's Device Buffer: the audio the device holds ahead, shared by every Device Out on it. The
+output's Minimum latency: the least delay of every Device Out on it, which holds raise. The
 refresh button reads the devices again at once.
 
 The chevron folds a row out to monitor its device, side by side: one meter per channel with a
@@ -26,7 +26,7 @@ opened again. Its line says ``silent, reviving`` meanwhile, and why a revive fai
 
 System default is a device too, always first: its input and output are the devices the sound
 system chooses now. It is built in, so it cannot be removed or renamed; editing it changes its
-Device Buffer only.
+Minimum latency only.
 
 Below, *Used by graphs, not added* lists each name a Device In or Device Out uses that is no
 device here: a graph from another machine, or one saved before its devices were added, which

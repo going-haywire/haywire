@@ -393,7 +393,7 @@ class _JackOutput(_JackStream):
     callback is Python's, until JACK's is in C (#323).
     """
 
-    #: The rings hold the Device Buffer.
+    #: The rings hold the Minimum latency.
     holds_buffer = False
 
     def __init__(self, client: Any, targets: list[str]) -> None:

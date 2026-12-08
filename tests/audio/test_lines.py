@@ -99,9 +99,9 @@ def _context(pin: str) -> MagicMock:
 def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     backend = FakeBackend()
     lines = own_lines(output_backend=backend)
-    first = DeviceOutput(prefill_blocks=1, lines=lines)
-    second = DeviceOutput(prefill_blocks=1, lines=lines)
-    for _ in range(3):  # the prefill, with the resampler's delay
+    first = DeviceOutput(lines=lines)
+    second = DeviceOutput(lines=lines)
+    while not (first.playing and second.playing):  # the least latency, with the resampler's delay
         first.write(_block(0.25))
         second.write(_block(0.5))
     stream = backend.stream
@@ -121,20 +121,20 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     assert line.closed, "no grace period: the last user closes it"
 
 
-def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on():
+def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on(monkeypatch):
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "START_SECONDS", 0.0)
     backend = FakeBackend()
     lines = own_lines(output_backend=backend)
-    first = DeviceOutput(prefill_blocks=1, lines=lines)
-    second = DeviceOutput(prefill_blocks=1, lines=lines)
-    for _ in range(3):
+    first = DeviceOutput(lines=lines)
+    second = DeviceOutput(lines=lines)
+    while not (first.playing and second.playing):
         first.write(_block(0.25))
         second.write(_block(0.5))
     stream = backend.stream
     assert stream is not None
-    stream.period(256)
-    for _ in range(8):
+    for _ in range(8):  # periods of one block: the first ring runs dry, the second does not
         second.write(_block(0.5))
-    mixed = stream.period(1024)  # the first ring runs dry, the second does not
+        mixed = stream.period(256)
     assert np.allclose(mixed[-8:], 0.5, atol=0.1)
     assert first.line is not None
     first.line._look_at_users()
@@ -229,7 +229,7 @@ def test_a_paused_output_line_is_not_silent_and_plays_again_for_its_next_user(mo
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.01)
     backend = FakeBackend()
     lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
-    out = DeviceOutput(lines=lines, prefill_blocks=1)
+    out = DeviceOutput(lines=lines)
     out.write(_block(0.1))
     line = out.line
     stream = backend.stream
@@ -239,7 +239,7 @@ def test_a_paused_output_line_is_not_silent_and_plays_again_for_its_next_user(mo
     assert stream.state == "stopped"
     time.sleep(0.4)  # and no period played
     assert not line.silent, "a paused device takes nothing on purpose"
-    for _ in range(3):
+    while not out.playing:
         out.write(_block(0.5))
     assert out.line is line
     assert stream.state == "started"
@@ -514,10 +514,10 @@ def test_a_disabled_state_opens_no_line(state):
     assert out.waiting.startswith("The audio devices are closed")
 
 
-# -- the Device Buffer, the device's ------------------------------------------------------------
+# -- the Minimum latency, the device's ------------------------------------------------------------
 
 
-def test_the_device_buffer_is_kept_with_the_device(tmp_path: Path):
+def test_the_minimum_latency_is_kept_with_the_device(tmp_path: Path):
     path = tmp_path / "audio-devices.toml"
     save_devices(
         path, [AudioDevice("Speakers", output=BUILT_IN, buffer_ms=120), AudioDevice("Mic", input=HEADSET)]
@@ -531,17 +531,17 @@ def test_the_device_buffer_is_kept_with_the_device(tmp_path: Path):
         load_devices(path)
 
 
-def test_the_device_buffer_of_system_default_and_of_a_device_that_names_none_is_300_ms(state):
+def test_the_minimum_latency_of_system_default_and_of_a_device_that_names_none_is_50_ms(state):
     state.save_device(AudioDevice("Speakers", output=BUILT_IN))
     state.save_device(AudioDevice("Fast", output=HEADSET, buffer_ms=0))
-    assert state.device_buffer_s(DEFAULT_DEVICE) == pytest.approx(0.3)
-    assert state.device_buffer_s("Speakers") == pytest.approx(0.3)
-    assert state.device_buffer_s("Fast") is None, "0: the device's own default"
-    with pytest.raises(Refusal, match="Device Buffer"):
+    assert state.device_buffer_s(DEFAULT_DEVICE) == pytest.approx(0.05)
+    assert state.device_buffer_s("Speakers") == pytest.approx(0.05)
+    assert state.device_buffer_s("Fast") is None, "0: as little as the device allows"
+    with pytest.raises(Refusal, match="Minimum latency"):
         state.save_device(AudioDevice("Slow", output=HEADSET, buffer_ms=2000))
 
 
-def test_system_default_is_an_entry_whose_device_buffer_alone_can_change(state, tmp_path: Path):
+def test_system_default_is_an_entry_whose_minimum_latency_alone_can_change(state, tmp_path: Path):
     path = tmp_path / "audio-devices.toml"
     assert list(state.devices()) == [DEFAULT_DEVICE], "always there, never written until changed"
     assert not path.exists()
@@ -552,7 +552,7 @@ def test_system_default_is_an_entry_whose_device_buffer_alone_can_change(state, 
         AudioDevice(DEFAULT_DEVICE, output=BUILT_IN),
         AudioDevice("Renamed", buffer_ms=150),
     ):
-        with pytest.raises(Refusal, match="only its Device Buffer can change"):
+        with pytest.raises(Refusal, match="only its Minimum latency can change"):
             state.save_device(refused, replaces=DEFAULT_DEVICE)
     with pytest.raises(Refusal, match="cannot be removed"):
         state.delete_device(DEFAULT_DEVICE)
@@ -569,7 +569,7 @@ def test_a_device_list_giving_system_default_a_side_cannot_be_read(tmp_path: Pat
 
 
 @pytest.mark.integration
-def test_device_out_on_system_default_opens_with_its_device_buffer(
+def test_device_out_on_system_default_opens_with_its_minimum_latency(
     graph_with_library_system, app_state, system
 ):
     app_state.save_device(AudioDevice(DEFAULT_DEVICE, buffer_ms=80), replaces=DEFAULT_DEVICE)
@@ -581,26 +581,44 @@ def test_device_out_on_system_default_opens_with_its_device_buffer(
 
 
 @pytest.mark.integration
-def test_a_graph_saved_with_a_device_buffer_on_the_node_loads_without_it(graph_with_library_system):
-    """Saved before the Device Buffer moved to the device: the value is skipped, the graph loads."""
+def test_a_graph_saved_with_a_buffer_or_a_prefill_on_the_node_loads_without_them(graph_with_library_system):
+    """Saved before the Device Buffer moved to the device, or Prefill merged into it: skipped (#323)."""
     from haywire.core.graph.base import BaseGraph
     from haywire.core.graph.scheduler import SyncScheduler
 
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
-    node.output.prefill = 12
+    node.output.device = "Speakers"
     data = graph_with_library_system.to_dict()
     (saved,) = [n for n in data["nodes"].values() if n["registry_key"].endswith("DeviceOutNode")]
-    saved["node_data"]["settings"]["output"]["values"]["buffer_ms"] = 120
-    saved["node_data"]["settings"]["output"]["promoted"]["buffer_ms"] = {"direction": "inlet"}
+    for stale, value in (("buffer_ms", 120), ("prefill", 12)):
+        saved["node_data"]["settings"]["output"]["values"][stale] = value
+        saved["node_data"]["settings"]["output"]["promoted"][stale] = {"direction": "inlet"}
 
     graph = BaseGraph(filestem="Saved before", validation_scheduler=SyncScheduler())
     assert graph.load_from_dict(data)
     (wrapper,) = graph.get_node_wrappers_by_type(mod.DeviceOutNode.class_identity.registry_key)
     loaded: Any = wrapper.node
-    assert int(loaded.output.prefill) == 12, "the node's other settings load"
-    assert not hasattr(type(loaded.output), "buffer_ms")
-    assert "buffer_ms" not in loaded.ports
+    assert str(loaded.output.device) == "Speakers", "the node's other settings load"
+    for stale in ("buffer_ms", "prefill"):
+        assert not hasattr(type(loaded.output), stale)
+        assert stale not in loaded.ports
+
+
+@pytest.mark.integration
+def test_a_minimum_latency_changed_in_audio_devices_applies_while_it_plays(
+    graph_with_library_system, app_state, system
+):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    node.worker(_context("write"), audio=_block(0.1))
+    assert node.hb_output.latency == pytest.approx(0.05), "the default"
+    app_state.save_device(AudioDevice(DEFAULT_DEVICE, buffer_ms=120), replaces=DEFAULT_DEVICE)
+    node.hb_status_at = 0.0  # the next status report is due
+    node.worker(_context("write"), audio=_block(0.1))
+    assert node.hb_output.latency == pytest.approx(0.12)
+    assert node.hb_output.target_frames == round(0.12 * node.hb_output.sample_rate)
+    node.worker(_context("stop"))
 
 
 # -- one device both ways: the input stopped by the output's open (#343) ------------------------

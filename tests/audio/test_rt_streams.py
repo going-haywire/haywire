@@ -169,7 +169,7 @@ def test_the_backend_opens_the_c_callbacks_where_the_library_loads(rt, monkeypat
     assert sd.opened[0].closed
     output = PortAudioOutputBackend().open(None, RATE, 2)
     assert isinstance(output, RtOutput)
-    assert sd.opened[1].kwargs["latency"] == "low", "the rings hold the Device Buffer"
+    assert sd.opened[1].kwargs["latency"] == "low", "the rings hold the Minimum latency"
     output.close()
 
     monkeypatch.setattr(portaudio_system, "rt_library", lambda: None)
@@ -264,7 +264,8 @@ def test_the_reader_thread_hands_on_the_blocks(rt):
 
 def test_the_counters_keep_their_maxima_for_the_probe(rt):
     stream, device, _ = _open(rt)
-    stream.start()
+    # Not started: the reader thread would empty the ring between the periods, so the high water
+    # would depend on the machine's timing. The fake device calls the C callback all the same.
     device.period()
     device.period()
     assert stream.delivered == 512, "a look at the liveness count"
