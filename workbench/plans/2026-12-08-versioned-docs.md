@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed; decided 2026-12-08 (10a: no fork test, 5c; 11a: `latest` stays a copy); decisions 1–4, 6, 7 open |
+| Status | proposed; decided 2026-12-08 (1a 2a 3c 6a; 10a: no fork test, 5c; 11a: `latest` stays a copy); decisions 4 and 7 open |
 | Landed in | — |
 
 Owner decision 1a (2026-12-07, in the `feat/ui-scenes-bake` thread): a design doc and a test
@@ -116,7 +116,7 @@ first release, watched on the live site.
 
 ## Decisions
 
-### 1. Granularity
+### 1. Granularity — decided: a (2026-12-08)
 
 - **a) One version per minor** (`0.6`): each patch release rewrites it; its picker title is the
   patch (`--title 0.6.11`), so a reader sees which release it describes.
@@ -125,7 +125,7 @@ first release, watched on the live site.
 
 Recommended **a**: patches don't change what the docs describe often enough to keep apart.
 
-### 2. Who deploys
+### 2. Who deploys — decided: a (2026-12-08)
 
 Three jobs would write `gh-pages`: `docs.yml` (`dev`), the release's docs job (`0.x` +
 `latest`) and `deploy-marketstall` (the feed). The release's docs build needs the studio
@@ -147,7 +147,7 @@ jobs stay as they are (#421, 1a).
 
 Recommended **a**: it keeps release writes in order without the pending-run trap.
 
-### 3. Old links
+### 3. Old links — decided: c (2026-12-08)
 
 Today's addresses (`/docs/use/first-graph/`) become `/docs/latest/use/first-graph/`. mike leaves
 the old pages where they are (evidence 1); `set-default` replaces only `docs/index.html`.
@@ -160,6 +160,15 @@ the old pages where they are (evidence 1); `set-default` replaces only `docs/ind
 - c) Delete them: old links 404.
 
 Recommended **a**: no broken links, and it costs one step in a job we add anyway.
+
+The owner chose **c**. Old links include two in the share wizard's code, so released studios
+(up to 0.6.x) link to pages that will 404:
+[`preconditions.py`](https://github.com/going-haywire/haywire/blob/master/packages/haywire-core/src/haywire/core/publishing/pipeline/steps/preconditions.py)
+`RENAME_GUIDE_URL` (`…/docs/guides/rename-library/`) and the git-requirements link
+(`…/docs/guides/sharing-libraries/#41-git-requirements`); the README's two deep links (on PyPI
+too) likewise. The implementation points these at `/docs/latest/…`. Links to `/docs/` itself
+(README, issue template, `documentation_url` in haybale-graph-editor's `haybale.toml`) keep
+working through `set-default`.
 
 ### 4. Pages that only make sense for `master`
 
@@ -194,7 +203,7 @@ copy a shared link stays `latest/…`. The cost is small: git stores the copied 
 page's canonical link, evidence 4); mike's `canonical_version: latest` would change that and
 is left for the implementation.
 
-### 6. The bake's picture links
+### 6. The bake's picture links — decided: a (2026-12-08)
 
 #421 points the wheel's picture links at `site_url` + `images/…`, i.e. `/docs/images/…`. With
 versions that path is no longer written.
@@ -214,7 +223,7 @@ Recommended **a**: the bake already takes the version; that closes the stale-pic
 
 Recommended **a**.
 
-Recommended: 1 a · 2 a · 3 a · 4 a · 6 a · 7 a (5 decided: c)
+Decided: 1 a · 2 a · 3 c · 5 c · 6 a. Open: 4, 7 (recommended 4 a · 7 a).
 
 ## Implementation (one PR, after the decisions)
 
@@ -225,11 +234,14 @@ Recommended: 1 a · 2 a · 3 a · 4 a · 6 a · 7 a (5 decided: c)
   peaceiris step), with the retry; commits as `github-actions[bot]`.
 - `publish.yml`: job `deploy-docs` (`needs: deploy-marketstall`, `ubuntu-24.04`): generate the
   references (`--version`), the pictures, `mike deploy --deploy-prefix docs --push
-  --update-aliases --alias-type copy --title <patch> <minor> latest`, `set-default latest`, the forwarding pages
-  (3a), the retry. `deploy-marketstall` gets the retry too. The wheel jobs stay as they are.
+  --update-aliases --alias-type copy --title <patch> <minor> latest`, `set-default latest`,
+  the retry. `deploy-marketstall` gets the retry too. The wheel jobs stay as they are.
 - `scripts/bake_docs.py`: the release line in picture URLs (6a), with tests.
-- The first versioned release also removes the leftover folders under `docs/` on `gh-pages`
-  (*Today's live branch*), in that job, by name.
+- The first versioned release deletes every unversioned page under `docs/` on `gh-pages` (3c):
+  today's site and the leftover folders (*Today's live branch*), keeping only what mike owns
+  (`index.html`, `versions.json`, the version folders).
+- The links that name an unversioned page move to `/docs/latest/…`: the two in
+  `preconditions.py` and the README's deep links (3c).
 - The Reference page on the docs pipeline (written now by `docs/docs-pipeline-reference`)
   gains the versions; `docs/reference/publish_releases.md` the new job.
 
