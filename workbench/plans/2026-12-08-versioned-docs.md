@@ -2,14 +2,14 @@
 
 | | |
 |---|---|
-| Status | proposed; decided 2026-12-08 (1a 2a 3c 6a; 10a: no fork test, 5c; 11a: `latest` stays a copy); decisions 4 and 7 open |
+| Status | agreed; decided 2026-12-08 (1a 2a 3c 4a 6a 7a; 10a: no fork test, 5c; 11a: `latest` stays a copy); implementation not started |
 | Landed in | — |
 
 Owner decision 1a (2026-12-07, in the `feat/ui-scenes-bake` thread): a design doc and a test
 deploy on a fork come before any change. Owner decision 10a (2026-12-08): no fork test. The
 feed and the picker are settled locally (*Evidence*); the one point only GitHub Pages could
-show, whether it serves a git symlink, no longer matters once `latest` is a copy (5c). This branch changes neither `mkdocs.yml` nor a
-workflow; the implementation follows the decisions below. The publish workflows stay as they
+show, whether it serves a git symlink, no longer matters once `latest` is a copy (5c). This
+branch changes neither `mkdocs.yml` nor a workflow; the implementation follows the decisions below. The publish workflows stay as they
 are for the wheel (#421, 1a); a separate docs job in `publish.yml` appears here only as an
 option.
 
@@ -170,15 +170,19 @@ too) likewise. The implementation points these at `/docs/latest/…`. Links to `
 (README, issue template, `documentation_url` in haybale-graph-editor's `haybale.toml`) keep
 working through `set-default`.
 
-### 4. Pages that only make sense for `master`
+### 4. Pages that only make sense for `master` — decided: a (2026-12-08)
 
-The working-together pages (`collaboration/`, `serve: developer`, and
-`guides/development.md`) describe how we work now. Under `0.6` and even `latest` they lag
-`master`.
+Pages that describe how we work on Haywire, not what a release does: every page in
+`collaboration/` except the two Build pages (`share-an-update.md`, `rename-then-share.md`),
+`guides/development.md`, `reference/publish_releases.md`, `reference/coding-standards.md`,
+`reference/design-guide.md` and `reference/doc-authoring.md`. A contributor works on
+`master`; under `0.6` and even `latest` these pages lag it. Only 8 of them carry
+`serve: developer`, so that flag can't select them: each gets a front-matter marker of its own
+(e.g. `version: dev`), and `doc-authoring.md` says when a page takes it.
 
 - **a) Banner on old versions, plus a note on developer pages:** Material's `outdated` block
-  (a `theme.custom_dir` override) on every version other than `latest`; and on each page with
-  `serve: developer` in a released version, a note "how we work today: read this page under
+  (a `theme.custom_dir` override) on every version other than `latest`; and on each marked
+  page in a released version, `latest` included, a note "how we work today: read this page under
   `dev`", linking `dev/<same path>`.
 - b) Only the outdated-version banner: contributors reading `latest` still get last
   release's workflow.
@@ -215,7 +219,7 @@ versions that path is no longer written.
 
 Recommended **a**: the bake already takes the version; that closes the stale-picture gap.
 
-### 7. Older releases
+### 7. Older releases — decided: a (2026-12-08)
 
 - **a) Start at the next release**: the first deploy writes `0.6` (if the next release is
   0.6.x) and `latest`; `dev` comes with the first merge after the change.
@@ -223,13 +227,14 @@ Recommended **a**: the bake already takes the version; that closes the stale-pic
 
 Recommended **a**.
 
-Decided: 1 a · 2 a · 3 c · 5 c · 6 a. Open: 4, 7 (recommended 4 a · 7 a).
+Decided: 1 a · 2 a · 3 c · 4 a · 5 c · 6 a · 7 a.
 
 ## Implementation (one PR, after the decisions)
 
 - `pyproject.toml`: `mike==2.2.0` as a dev dependency.
 - `mkdocs.yml`: `extra.version.provider: mike`, `default: latest`; `theme.custom_dir` with the
-  outdated banner and the developer-page note (4a).
+  outdated banner and the note on marked pages (4a); the marker in those pages' front matter
+  and in `doc-authoring.md`.
 - `docs.yml`: fetch `gh-pages`, `mike deploy --deploy-prefix docs --push dev` (replacing the
   peaceiris step), with the retry; commits as `github-actions[bot]`.
 - `publish.yml`: job `deploy-docs` (`needs: deploy-marketstall`, `ubuntu-24.04`): generate the
