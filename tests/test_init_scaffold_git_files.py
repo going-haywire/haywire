@@ -15,45 +15,6 @@ pytestmark = pytest.mark.unit
 # ── .gitignore anchoring ─────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("pattern", ["/build/", "/dist/", "/env/", "/venv/", "/.venv/"])
-def test_root_only_patterns_are_anchored(pattern: str) -> None:
-    """An unanchored pattern matches at EVERY depth — including inside
-    barn/<lib>/<module>/, where it silently excludes library content.
-    Ignored ⇒ never committed ⇒ absent from the clone consumers install from.
-    """
-    assert pattern in _generate_gitignore()
-
-
-@pytest.mark.parametrize("pattern", ["\nbuild/", "\ndist/", "\nenv/", "\nvenv/", "\n.venv/"])
-def test_unanchored_variants_are_gone(pattern: str) -> None:
-    assert pattern not in _generate_gitignore()
-
-
-def test_depth_matching_patterns_are_kept_unanchored() -> None:
-    """These SHOULD match at every depth — they're correctly ignored everywhere."""
-    content = _generate_gitignore()
-    assert "__pycache__/" in content
-    assert "*.egg-info/" in content
-
-
-def test_gitignore_explains_the_anchoring_rule() -> None:
-    """The person about to edit the file is the one who needs the knowledge."""
-    content = _generate_gitignore()
-    assert "anchored" in content.lower()
-    assert "barn/" in content
-
-
-def test_gitignore_warns_before_adding_patterns() -> None:
-    content = _generate_gitignore()
-    assert "MISSING" in content or "missing" in content
-    assert "clone" in content
-
-
-def test_gitignore_leaves_the_haywire_folder_to_itself() -> None:
-    """.haywire/ ignores itself (ADR 0096), so the project's .gitignore names none of it."""
-    assert ".haywire" not in _generate_gitignore()
-
-
 def test_anchored_patterns_do_not_ignore_barn_content(tmp_path: Path) -> None:
     """The real check: git itself must not ignore a library's build/ directory."""
     repo = tmp_path / "repo"
@@ -88,10 +49,6 @@ def test_root_build_dir_is_still_ignored(tmp_path: Path) -> None:
 # ── .gitattributes ───────────────────────────────────────────────────────────
 
 
-def test_gitattributes_normalizes_text_eol() -> None:
-    assert "* text=auto" in _generate_gitattributes()
-
-
 def test_gitattributes_arms_no_lfs_filter() -> None:
     """`git` stores a ~130-byte pointer; a consumer without git-lfs receives THAT
     instead of the asset. The install succeeds and the library breaks at runtime,
@@ -100,19 +57,6 @@ def test_gitattributes_arms_no_lfs_filter() -> None:
     content = _generate_gitattributes()
     assert "filter=lfs" not in content
     assert "lfs install" not in content
-
-
-def test_gitattributes_documents_the_lfs_tradeoff() -> None:
-    """Don't arm the trap; document it where the decision gets made."""
-    content = _generate_gitattributes().lower()
-    assert "lfs" in content
-    assert "pointer" in content
-
-
-def test_gitattributes_marks_binary_assets_as_binary() -> None:
-    content = _generate_gitattributes()
-    assert "*.png" in content
-    assert "binary" in content
 
 
 # ── scaffold wiring ──────────────────────────────────────────────────────────

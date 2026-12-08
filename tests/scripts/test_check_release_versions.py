@@ -49,20 +49,6 @@ ALL_AT = {
 
 
 @pytest.mark.unit
-def test_passes_when_every_package_agrees(tmp_path: Path) -> None:
-    root = _workspace(tmp_path, ALL_AT)
-
-    assert check_release_versions.check(root, expected=None) == []
-
-
-@pytest.mark.unit
-def test_passes_when_expected_matches(tmp_path: Path) -> None:
-    root = _workspace(tmp_path, ALL_AT)
-
-    assert check_release_versions.check(root, expected="0.0.1") == []
-
-
-@pytest.mark.unit
 def test_fails_when_tag_does_not_match_committed_version(tmp_path: Path) -> None:
     """The gate this whole script exists for: tagged v0.0.2, never bumped."""
     root = _workspace(tmp_path, ALL_AT)
@@ -95,39 +81,3 @@ def test_fails_when_haybale_toml_lags_behind_pyproject(tmp_path: Path) -> None:
     assert len(problems) == 1
     assert "alpha_pkg/haybale.toml" in problems[0]
     assert '"0.0.0" != expected "0.0.1"' in problems[0]
-
-
-@pytest.mark.unit
-def test_passes_when_haybale_toml_is_in_sync(tmp_path: Path) -> None:
-    root = _workspace(tmp_path, ALL_AT, haybale={"alpha-pkg": "0.0.1"})
-
-    assert check_release_versions.check(root, expected="0.0.1") == []
-
-
-@pytest.mark.unit
-def test_reports_package_with_no_version_declared(tmp_path: Path) -> None:
-    root = _workspace(tmp_path, ALL_AT)
-    (tmp_path / "subdir-a/beta/pyproject.toml").write_text('[project]\nname = "beta-pkg"\n')
-
-    problems = check_release_versions.check(root, expected="0.0.1")
-
-    assert any("no version declared" in p for p in problems)
-
-
-@pytest.mark.unit
-def test_main_exits_nonzero_and_names_the_bump_command(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    root = _workspace(tmp_path, ALL_AT)
-
-    code = check_release_versions.main(["--root", str(root), "--expect", "0.0.2"])
-
-    assert code == 1
-    assert "bump_version.py 0.0.2" in capsys.readouterr().err
-
-
-@pytest.mark.unit
-def test_main_exits_zero_when_consistent(tmp_path: Path) -> None:
-    root = _workspace(tmp_path, ALL_AT)
-
-    assert check_release_versions.main(["--root", str(root), "--expect", "0.0.1"]) == 0

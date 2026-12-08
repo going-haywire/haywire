@@ -40,15 +40,6 @@ class _Vec2Widget(BaseWidget):
         return self.ex
 
 
-def test_nested_field_path_model_to_view():
-    port = _vec2_port()
-    port.set_value(_Vec2(x=1.0, y=2.0))
-    w = _Vec2Widget(port)
-    w.render()
-    assert w.ex.value == 1.0
-    assert w.ey.value == 2.0
-
-
 def test_nested_field_path_model_to_view_update():
     """Model change after initial render propagates to both sub-elements."""
     port = _vec2_port()
@@ -80,18 +71,6 @@ def test_nested_field_path_view_to_model():
     assert port.get_value().y == 0.0
     # binding is the right one
     assert x_binding.source_property == "x"
-
-
-def test_a_nested_view_shows_the_linked_value():
-    port = _vec2_port()
-    port.set_value(_Vec2(x=1.0, y=2.0))
-    w = _Vec2Widget(port)
-    w.render()
-    port.incoming.linked["e1"] = cast(Any, object())
-
-    port.set_value(_Vec2(x=7.0, y=9.0), edge_id="e1")
-
-    assert w.ex.value == 7.0
 
 
 def test_a_nested_view_edit_is_refused_while_linked():

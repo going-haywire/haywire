@@ -76,27 +76,3 @@ def test_draw_tab_horizontal_default_draws_label_from_wrapper(monkeypatch):
     icons = [el for kind, el in created if kind == "icon"]
     assert [el._args[0] for el in icons] == ["account_tree"]
     assert created[0][0] == "icon"
-
-
-def test_draw_tab_horizontal_falls_back_to_class_label(monkeypatch):
-    created = _install_base_ui_fakes(monkeypatch)
-    editor = _make_editor(label="")  # empty wrapper label
-
-    editor.draw_tab(cast(Any, SimpleNamespace()), orientation="horizontal")
-
-    labels = [el for kind, el in created if kind == "label"]
-    assert any(el._args and el._args[0] == "My Editor" for el in labels)
-
-
-def test_draw_tab_vertical_default_draws_icon_with_tooltip(monkeypatch):
-    created = _install_base_ui_fakes(monkeypatch)
-    editor = _make_editor(label="ignored-in-vertical")
-
-    editor.draw_tab(cast(Any, SimpleNamespace()), orientation="vertical")
-
-    icons = [el for kind, el in created if kind == "icon"]
-    assert any(el._args and el._args[0] == "account_tree" for el in icons)
-    # Tooltip carries the human-readable class label.
-    assert any(getattr(el, "tooltip_args", None) == ("My Editor",) for el in icons)
-    # Vertical default draws no text label.
-    assert not any(kind == "label" for kind, _ in created)

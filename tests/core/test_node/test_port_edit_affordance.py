@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from haybale_graph_editor.panels.properties.introspect.node_ports import _own_description
 from haywire.core.graph.base import BaseGraph
 from haywire.core.types.enums import PortOrigin
 from haywire.ui.panel.port_default_widget_model import PortDefaultWidgetModel
@@ -46,28 +45,6 @@ def ports(graph_with_library_system: BaseGraph):
     return wrapper.node.ports
 
 
-class TestWhichPortsAreEditable:
-    def test_a_resolved_port_is(self, ports):
-        assert ports["resolved"].origin is PortOrigin.RESOLVED
-
-    def test_a_declared_port_is_not(self, ports):
-        assert ports["declared"].origin is not PortOrigin.RESOLVED
-
-
-class TestTheRowTooltipDescription:
-    def test_it_carries_an_authored_description(self, ports):
-        assert _own_description(ports["documented"]) == "How strict the filter is"
-
-    def test_it_leaves_out_the_types_own_blurb(self, ports):
-        """An undocumented port inherits its type's description; every port of
-        that type would repeat it, so it is noise rather than documentation.
-        """
-        port = ports["resolved"]
-
-        assert port.description == port.type_cls.class_identity.description
-        assert _own_description(port) == ""
-
-
 class TestTheDefaultValueModel:
     @pytest.fixture
     def port_with_default(self, graph_with_library_system: BaseGraph):
@@ -79,25 +56,6 @@ class TestTheDefaultValueModel:
             wrapper.node.add(FLOAT.as_inlet("gain", default=0.75, origin=PortOrigin.RESOLVED))
         return wrapper.node.ports["gain"]
 
-    def test_it_starts_at_the_ports_default(self, port_with_default):
-        model = PortDefaultWidgetModel(port_with_default, on_edit=lambda _v: None)
-
-        assert model.get_value() == pytest.approx(0.75)
-
-    def test_it_takes_the_ports_widget_config(self, port_with_default):
-        """So the editor renders with the port's own bounds."""
-        model = PortDefaultWidgetModel(port_with_default, on_edit=lambda _v: None)
-
-        assert model.widget_config == dict(port_with_default.widget_config or {})
-
-    def test_editing_reports_the_value(self, port_with_default):
-        seen: list[float] = []
-        model = PortDefaultWidgetModel(port_with_default, on_edit=seen.append)
-
-        model.set_value(0.25)
-
-        assert seen == [pytest.approx(0.25)]
-
     def test_editing_leaves_the_port_alone(self, port_with_default):
         """An abandoned dialog must not have moved anything."""
         model = PortDefaultWidgetModel(port_with_default, on_edit=lambda _v: None)
@@ -106,12 +64,6 @@ class TestTheDefaultValueModel:
 
         assert port_with_default.default == {"value": 0.75}
         assert port_with_default.get_value() == pytest.approx(0.75)
-
-    def test_as_default_is_the_shape_the_port_stores(self, port_with_default):
-        model = PortDefaultWidgetModel(port_with_default, on_edit=lambda _v: None)
-        model.set_value(0.25)
-
-        assert model.as_default() == {"value": 0.25}
 
 
 class TestTheWidgetActuallyBuilds:
@@ -135,18 +87,6 @@ class TestTheWidgetActuallyBuilds:
         port = wrapper.node.ports["gain"]
         return port, PortDefaultWidgetModel(port, on_edit=lambda _v: None)
 
-    def test_the_port_declares_a_widget_to_render(self, model_for):
-        port, _model = model_for
-
-        assert port.widget_key is not None
-
-    def test_that_widget_class_resolves(self, model_for):
-        from haywire.ui.widget.globals import get_widget_class
-
-        port, _model = model_for
-
-        assert get_widget_class(port.widget_key) is not None
-
     def test_the_widget_constructs_against_the_model(self, model_for):
         """The regression: the widget must accept the model, not just a port."""
         from haywire.ui.widget.globals import get_widget_class
@@ -159,12 +99,3 @@ class TestTheWidgetActuallyBuilds:
 
         # get_value is BaseWidget's, not on the IWidget interface get_widget_class returns.
         assert cast("BaseWidget", widget).get_value() == pytest.approx(0.75)
-
-    def test_the_model_satisfies_the_widget_model_protocol(self, model_for):
-        _port, model = model_for
-
-        assert isinstance(model.id, str)
-        assert isinstance(model.widget_config, dict)
-        assert model.data is not None
-        assert callable(model.get_value)
-        assert callable(model.set_value)

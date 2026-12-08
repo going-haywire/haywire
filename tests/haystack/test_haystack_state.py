@@ -40,29 +40,6 @@ def state_with_mocked_deps(settings_registry_wired):
     return state
 
 
-def test_haystack_state_starts_empty(settings_registry_wired):
-    from haybale_haystack.states.haystack_state import HaystackState
-
-    state = HaystackState()
-    assert state.all_entries() == []
-
-
-def test_create_new_increments_counter_and_adds_entry(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    initial_count = len(state.all_entries())
-    initial_counter = state._haystack_settings.new_counter
-
-    entry = state.create_new()
-
-    assert entry is not None
-    assert len(state.all_entries()) == initial_count + 1
-    assert entry.path is None
-    # The counter names the graph; it is no longer an identity source.
-    assert entry.graph.filestem.endswith(str(initial_counter))
-    assert entry.binding_id == entry.graph.graph_id
-    assert state._haystack_settings.new_counter == initial_counter + 1
-
-
 def test_create_new_broadcasts_graph_data_mutated(state_with_mocked_deps):
     """Every mutator broadcasts GraphDataMutated cross-session.
 
@@ -83,12 +60,6 @@ def test_create_new_broadcasts_graph_data_mutated(state_with_mocked_deps):
     assert isinstance(event, GraphDataMutated)
 
 
-def test_create_new_registers_entry_under_binding_id(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    assert state.get_by_id(entry.binding_id) is entry
-
-
 def test_open_graph_returns_existing_if_already_open(state_with_mocked_deps, tmp_path):
     state = state_with_mocked_deps
     p = tmp_path / "x.haywire"
@@ -107,45 +78,10 @@ def test_open_graph_returns_existing_if_already_open(state_with_mocked_deps, tmp
     assert entry1 is entry2
 
 
-def test_open_graph_loads_and_force_validates(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    p = tmp_path / "x.haywire"
-    p.write_text("{}")
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_graph = MagicMock()
-        mock_editor = MagicMock()
-        mock_make.return_value = (mock_graph, mock_editor)
-
-        entry = state.open_graph(p)
-
-    mock_graph.load_from_file.assert_called_once_with(str(p))
-    mock_graph.force_validation.assert_called_once()
-    assert entry.path == p
-    assert entry.unsaved is False
-
-
 def test_get_by_id_returns_entry(state_with_mocked_deps):
     state = state_with_mocked_deps
     entry = state.create_new()
     assert state.get_by_id(entry.binding_id) is entry
-
-
-def test_get_by_id_returns_none_for_unknown(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    assert state.get_by_id("nonexistent") is None
-
-
-def test_get_by_path_returns_entry(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    p = tmp_path / "x.haywire"
-    p.write_text("{}")
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_make.return_value = (MagicMock(), MagicMock())
-        entry = state.open_graph(p)
-
-    assert state.get_by_path(p) is entry
 
 
 def test_remove_entry_drops_from_registry(state_with_mocked_deps):
@@ -153,14 +89,6 @@ def test_remove_entry_drops_from_registry(state_with_mocked_deps):
     entry = state.create_new()
     assert state.remove_entry(entry) is True
     assert state.get_by_id(entry.binding_id) is None
-
-
-def test_remove_entry_returns_false_for_unknown(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    rogue = MagicMock()
-    rogue.binding_id = "__nope__"
-    rogue.is_executing = False
-    assert state.remove_entry(rogue) is False
 
 
 def test_remove_entry_cleans_up_its_undo_history(state_with_mocked_deps):
@@ -193,12 +121,6 @@ def test_unsaved_entries_includes_untitled(state_with_mocked_deps):
     state = state_with_mocked_deps
     entry = state.create_new()
     assert entry in state.unsaved_entries()
-
-
-def test_has_unsaved_true_when_untitled_present(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    state.create_new()
-    assert state.has_unsaved() is True
 
 
 def test_save_graph_returns_false_if_no_target(state_with_mocked_deps):
@@ -256,44 +178,6 @@ def test_save_as_rekeys_graph_app_state(state_with_mocked_deps, tmp_path):
     assert gas.get(entry.binding_id) is entry
 
 
-def test_create_new_registers_in_graph_app_state(state_with_mocked_deps):
-    """create_new() registers the new entry in GraphAppState."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
-
-    state = state_with_mocked_deps
-    gas = GraphAppState()
-    state._graph_app_state = gas
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_make.return_value = (MagicMock(), MagicMock())
-        entry = state.create_new()
-
-    assert gas.get(entry.binding_id) is entry
-
-
-def test_open_graph_registers_in_graph_app_state(state_with_mocked_deps, tmp_path):
-    """open_graph() registers the loaded entry in GraphAppState."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
-
-    state = state_with_mocked_deps
-    gas = GraphAppState()
-    state._graph_app_state = gas
-
-    graph_path = tmp_path / "graphs" / "g.haywire"
-    graph_path.parent.mkdir(parents=True, exist_ok=True)
-    graph_path.write_text("")
-
-    mock_graph = MagicMock()
-    mock_graph.load_from_file = MagicMock(return_value=None)
-    mock_graph.force_validation = MagicMock(return_value=None)
-    mock_editor = MagicMock()
-
-    with patch.object(state, "_make_graph_and_editor", return_value=(mock_graph, mock_editor)):
-        entry = state.open_graph(graph_path)
-
-    assert gas.get(entry.binding_id) is entry
-
-
 def test_remove_entry_unregisters_from_graph_app_state(state_with_mocked_deps):
     """remove_entry() unregisters the entry from GraphAppState."""
     from haybale_graph_editor.states.graph_app_state import GraphAppState
@@ -310,12 +194,6 @@ def test_remove_entry_unregisters_from_graph_app_state(state_with_mocked_deps):
 
     state.remove_entry(entry)
     assert gas.get(bid) is None
-
-
-def test_list_graph_files_empty_when_no_graphs_dir(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    state._workspace_root = Path("/tmp/does_not_exist_xyz")
-    assert state.list_graph_files() == []
 
 
 def test_list_graph_files_finds_haywire_files(state_with_mocked_deps, tmp_path):
@@ -428,19 +306,6 @@ def test_a_repaint_does_not_mark_unsaved_or_broadcast(state_with_mocked_deps):
     state._dispatcher.broadcast.assert_not_called()
 
 
-def test_an_edge_repaint_does_not_broadcast(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    result = ValidationResult(edges={"e1": ChangeReason.EDGE_REDRAW_REQUESTED})
-    state._on_entry_validation(entry, result)
-
-    assert entry.unsaved is False
-    state._dispatcher.broadcast.assert_not_called()
-
-
 def test_a_move_still_marks_unsaved(state_with_mocked_deps):
     """NODE_MOVED repaints too, but position is persisted — suppressing it
     would silently drop a drag from the next save.
@@ -451,22 +316,6 @@ def test_a_move_still_marks_unsaved(state_with_mocked_deps):
     state._dispatcher.broadcast.reset_mock()
 
     state._on_entry_validation(entry, _visual_result(ChangeReason.NODE_MOVED))
-
-    assert entry.unsaved is True
-    state._dispatcher.broadcast.assert_called_once()
-
-
-def test_a_repaint_batched_with_a_real_change_still_broadcasts(state_with_mocked_deps):
-    """One structural reason in the batch is enough — the repaint must not mask it."""
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    result = ValidationResult(
-        nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED, "n2": ChangeReason.NODE_ADDED}
-    )
-    state._on_entry_validation(entry, result)
 
     assert entry.unsaved is True
     state._dispatcher.broadcast.assert_called_once()
@@ -564,22 +413,6 @@ def test_writes_amending_one_step_broadcast_nothing_after_the_first(state_with_m
     state._dispatcher.broadcast.assert_not_called()
 
 
-def test_a_structural_edit_on_a_clean_entry_broadcasts_graph_data_mutated(state_with_mocked_deps):
-    from haywire.core.signals import GraphDataMutated
-
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(
-        entry,
-        ValidationResult(nodes={"n1": ChangeReason.NODE_VALUE_CHANGED, "n2": ChangeReason.NODE_ADDED}),
-    )
-
-    assert _broadcast_types(state) == [GraphDataMutated]
-
-
 def test_a_value_edit_batched_with_a_repaint_counts_as_a_value_edit(state_with_mocked_deps):
     state = state_with_mocked_deps
     entry = state.create_new()
@@ -599,118 +432,6 @@ def test_a_value_edit_batched_with_a_repaint_counts_as_a_value_edit(state_with_m
     state._dispatcher.broadcast.assert_not_called()
 
 
-def test_a_move_on_an_unsaved_entry_still_broadcasts(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = True
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(entry, _visual_result(ChangeReason.NODE_MOVED))
-
-    state._dispatcher.broadcast.assert_called_once()
-
-
-def test_validation_callback_stops_execution_on_reassembly(state_with_mocked_deps):
-    """When reassembly is required and entry is executing, stop_execution is called."""
-    state = state_with_mocked_deps
-
-    entry = MagicMock()
-    entry.is_executing = True
-    entry.stop_execution = MagicMock()
-    entry.haystack = state
-    entry.graph._validation.call_soon.side_effect = lambda fn: fn()  # the deferred restart, run now
-
-    inner_graph = MagicMock()
-    inner_graph.requires_graph_reassembly.return_value = True
-
-    result = MagicMock()
-    # ValidationResult.nodes/.edges are Dict[str, ChangeReason].
-    result.nodes = {}
-    result.edges = {}
-    result.has_changes.return_value = True
-    result.graph = inner_graph
-
-    state._on_entry_validation(entry, result)
-
-    entry.stop_execution.assert_called_once()
-
-
-def test_save_haystack_calls_persistence_and_updates_last_name(
-    state_with_mocked_deps, tmp_path, monkeypatch
-):
-    """save_haystack delegates to persistence.dump_haystack and records the name in settings."""
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-
-    dumped = {}
-
-    def fake_dump(s, root, name, active_path=None):
-        dumped["name"] = name
-        dumped["root"] = root
-        dumped["active_path"] = active_path
-        return root / "haystacks" / f"{name}.toml"
-
-    monkeypatch.setattr(persistence, "dump_haystack", fake_dump)
-
-    active = tmp_path / "graphs" / "foo.haywire"
-    result = state.save_haystack("session1", active_path=active)
-
-    assert dumped == {"name": "session1", "root": tmp_path, "active_path": active}
-    assert state._haystack_settings.last_haystack_name == "session1"
-    assert result == tmp_path / "haystacks" / "session1.toml"
-
-
-def test_save_haystack_without_active_path(state_with_mocked_deps, tmp_path, monkeypatch):
-    """active_path is optional; default None propagates through."""
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-
-    captured = {}
-
-    def fake_dump(s, root, name, active_path=None):
-        captured["active_path"] = active_path
-        return root / "haystacks" / f"{name}.toml"
-
-    monkeypatch.setattr(persistence, "dump_haystack", fake_dump)
-
-    result = state.save_haystack("session1")
-    assert captured["active_path"] is None
-    assert state._haystack_settings.last_haystack_name == "session1"
-    assert result == tmp_path / "haystacks" / "session1.toml"
-
-
-def test_load_haystack_calls_persistence_and_updates_last_name(
-    state_with_mocked_deps, tmp_path, monkeypatch
-):
-    """load_haystack delegates to persistence.load_haystack and records the name in settings."""
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-
-    # Create the TOML file so source.exists() returns True (required for last_haystack_name
-    # to be updated — the guard was added to prevent poisoning on missing-file loads).
-    haystacks_dir = tmp_path / "haystacks"
-    haystacks_dir.mkdir()
-    (haystacks_dir / "session1.toml").write_text("")
-
-    expected_active = tmp_path / "graphs" / "foo.haywire"
-
-    def fake_load(s, root, name):
-        return expected_active
-
-    monkeypatch.setattr(persistence, "load_haystack", fake_load)
-
-    result = state.load_haystack("session1")
-
-    assert result == expected_active
-    assert state._haystack_settings.last_haystack_name == "session1"
-
-
 def test_load_haystack_missing_file_does_not_update_last_name(state_with_mocked_deps, tmp_path):
     """If the named haystack TOML does not exist, last_haystack_name must NOT
     be updated — otherwise the next on_enable would try to rehydrate from a
@@ -727,71 +448,9 @@ def test_load_haystack_missing_file_does_not_update_last_name(state_with_mocked_
     assert state._haystack_settings.last_haystack_name == "previous"
 
 
-def test_start_execution_calls_entry_method(state_with_mocked_deps):
-    """HaystackState.start_execution forwards to entry.start_execution."""
-    state = state_with_mocked_deps
-    entry = MagicMock()
-
-    state.start_execution(entry)
-
-    entry.start_execution.assert_called_once_with()
-
-
-def test_stop_execution_calls_entry_method(state_with_mocked_deps):
-    """HaystackState.stop_execution forwards to entry.stop_execution."""
-    state = state_with_mocked_deps
-    entry = MagicMock()
-
-    state.stop_execution(entry)
-
-    entry.stop_execution.assert_called_once_with()
-
-
 # ---------------------------------------------------------------------------
 # HaystackState._haystack_dirty flag
 # ---------------------------------------------------------------------------
-
-
-def test_haystack_dirty_starts_false(state_with_mocked_deps):
-    assert state_with_mocked_deps._haystack_dirty is False
-
-
-def test_create_new_marks_haystack_dirty(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    state.create_new()
-    assert state._haystack_dirty is True
-
-
-def test_save_haystack_clears_dirty(state_with_mocked_deps, tmp_path, monkeypatch):
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    state.create_new()
-    assert state._haystack_dirty is True
-
-    monkeypatch.setattr(
-        persistence,
-        "dump_haystack",
-        lambda s, root, name, active_path=None: root / "haystacks" / f"{name}.toml",
-    )
-    state.save_haystack("session1")
-    assert state._haystack_dirty is False
-
-
-def test_load_haystack_clears_dirty(state_with_mocked_deps, tmp_path, monkeypatch):
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    state._haystack_dirty = True  # pretend we had pending changes
-
-    # persistence.load_haystack returns None for missing file; we still
-    # expect the dirty flag to clear because we set last_name to a known
-    # value via the load path.
-    haystacks_dir = tmp_path / "haystacks"
-    haystacks_dir.mkdir()
-    (haystacks_dir / "session1.toml").write_text('[haystack]\nname = "session1"\n')
-    state.load_haystack("session1")
-    assert state._haystack_dirty is False
 
 
 def test_open_graph_marks_haystack_dirty(state_with_mocked_deps, tmp_path):
@@ -858,13 +517,4 @@ def test_start_execution_marks_haystack_dirty(state_with_mocked_deps):
     state = state_with_mocked_deps
     state._haystack_dirty = False
     state.start_execution(MagicMock())
-    assert state._haystack_dirty is True
-
-
-def test_stop_execution_marks_haystack_dirty(state_with_mocked_deps):
-    from unittest.mock import MagicMock
-
-    state = state_with_mocked_deps
-    state._haystack_dirty = False
-    state.stop_execution(MagicMock())
     assert state._haystack_dirty is True

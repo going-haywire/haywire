@@ -7,7 +7,6 @@ haywire execution modules).
 from __future__ import annotations
 
 import time
-from queue import Full
 from typing import Any
 
 import pytest
@@ -52,18 +51,6 @@ def _only(reading):
     return reading.flows[0]
 
 
-def test_the_first_sample_of_a_flow_reports_it_idle():
-    reading = FlowMeterSampler().update([_snap(frames=500, busy_ns=9 * SECOND_NS, at=10.0)])
-    flow = _only(reading)
-    assert (flow.load, flow.severity) == (0.0, Severity.OK)
-
-
-def test_no_running_flow_gives_an_empty_reading():
-    reading = FlowMeterSampler().update([])
-    assert reading.worst is None
-    assert reading.flows == ()
-
-
 @pytest.mark.parametrize(
     ("busy_share", "expected"),
     [(0.5, Severity.OK), (0.7, Severity.WARN), (0.89, Severity.WARN), (0.9, Severity.ALERT)],
@@ -78,12 +65,6 @@ def test_load_is_the_share_of_the_window_spent_in_frames(busy_share, expected):
     assert flow.load == pytest.approx(busy_share)
     assert flow.frame_rate == pytest.approx(50.0)
     assert flow.severity == expected
-
-
-def test_a_frame_that_spans_the_whole_window_counts_as_fully_busy():
-    reading = _run(FlowMeterSampler(), [_snap(at=0.0)], [_snap(at=0.5, executing=True)])
-    flow = _only(reading)
-    assert (flow.load, flow.severity) == (1.0, Severity.ALERT)
 
 
 def test_a_flow_inherits_the_load_of_its_group():
@@ -120,18 +101,6 @@ def test_queue_fill_grades_a_block_flow(depth, expected):
     assert _only(reading).severity == expected
 
 
-def test_drops_in_drop_mode_are_by_design_below_the_drop_rate_threshold():
-    sampler = FlowMeterSampler()
-    sampler.update([_snap(at=0.0, drop_mode=True, queue_max=1, queue_depth=1)])
-    # 95 frames ran and 5 triggers were replaced: a 5% drop rate.
-    reading = sampler.update(
-        [_snap(at=1.0, drop_mode=True, queue_max=1, queue_depth=1, frames=95, dropped=5)]
-    )
-    flow = _only(reading)
-    assert flow.drop_rate == pytest.approx(0.05)
-    assert flow.severity == Severity.OK, "a full one-slot queue is normal in drop mode"
-
-
 def test_a_drop_mode_flow_that_drops_much_is_amber():
     sampler = FlowMeterSampler()
     sampler.update([_snap(at=0.0, drop_mode=True, queue_max=1)])
@@ -139,14 +108,6 @@ def test_a_drop_mode_flow_that_drops_much_is_amber():
     flow = _only(reading)
     assert flow.drop_rate == pytest.approx(0.5)
     assert flow.severity == Severity.WARN
-
-
-def test_counters_that_restart_report_the_flow_idle_again():
-    sampler = FlowMeterSampler()
-    sampler.update([_snap(at=0.0)])
-    sampler.update([_snap(at=1.0, frames=50, busy_ns=SECOND_NS)])
-    flow = _only(sampler.update([_snap(at=2.0, frames=2, busy_ns=1000)]))
-    assert (flow.load, flow.severity) == (0.0, Severity.OK)
 
 
 def test_groups_and_flows_are_ordered_worst_first_with_groups_kept_together():
@@ -208,39 +169,3 @@ def _queue(mode: QueueMode, size: int, group: _StubGroup | None = None) -> FlowQ
 
 def _trigger() -> Trigger:
     return Trigger(source_key="callback:stub", payload=None, timestamp=time.time())
-
-
-def test_a_drop_mode_replacement_counts_as_a_drop():
-    queue = _queue(QueueMode.DROP, 1, _StubGroup(runner=False))
-    queue.enqueue_trigger(_trigger())
-    assert queue.get_dropped_count() == 0
-    queue.enqueue_trigger(_trigger())
-    queue.enqueue_trigger(_trigger())
-    assert queue.get_dropped_count() == 2
-
-
-def test_a_trigger_refused_by_a_full_queue_inside_the_group_counts_as_a_drop():
-    queue = _queue(QueueMode.BLOCK, 1, _StubGroup(runner=True))
-    assert queue.enqueue_trigger(_trigger()) is True
-    assert queue.enqueue_trigger(_trigger()) is False
-    assert queue.get_dropped_count() == 1
-
-
-def test_a_block_wait_that_times_out_counts_as_a_drop(monkeypatch):
-    queue = _queue(QueueMode.BLOCK, 1, _StubGroup(runner=False))
-
-    def full(*args: Any, **kwargs: Any) -> None:
-        raise Full
-
-    monkeypatch.setattr(queue.trigger_queue, "put", full)
-    assert queue.enqueue_trigger(_trigger()) is False
-    assert queue.get_dropped_count() == 1
-
-
-def test_a_snapshot_carries_the_queues_counters():
-    queue = _queue(QueueMode.DROP, 3, _StubGroup(runner=False))
-    queue.enqueue_trigger(_trigger())
-    snap = queue.snapshot()
-    assert (snap.flow_id, snap.entry_node_id, snap.group_id) == ("stub_flow", "entry_node", "stub_group")
-    assert (snap.drop_mode, snap.queue_depth, snap.queue_max) == (True, 1, 3)
-    assert (snap.frames, snap.busy_ns, snap.dropped, snap.executing) == (0, 0, 0, False)

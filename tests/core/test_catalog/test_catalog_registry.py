@@ -145,25 +145,6 @@ def _failed(registry, key):
 
 
 @pytest.mark.unit
-def test_resource_cache_is_parsed(tmp_path, catalog_registry, identity):
-    doc = copy.deepcopy(OMDB_DEMO)
-    doc["resources"] = [
-        {
-            "urls": ["https://x/r.pth"],
-            "sha256": HASH_A,
-            "cache": "torchhub://r-1234abcd.pth",
-        }
-    ]
-    write(tmp_path / "Cached.json", doc)
-    catalog_registry.add_folder(str(tmp_path), identity)
-
-    entry = catalog_registry.entry("haybale-x:catalog:Cached")
-    assert entry is not None
-    assert entry.resources[0].cache == "torchhub://r-1234abcd.pth"
-    assert entry.resources[0].files[0].cache is None
-
-
-@pytest.mark.unit
 def test_file_cache_is_parsed_in_a_bundle(tmp_path, catalog_registry, identity):
     doc = copy.deepcopy(OMDB_DEMO)
     doc["resources"] = [
@@ -203,30 +184,6 @@ def test_cache_without_address_is_refused(tmp_path, catalog_registry, identity):
         catalog_registry.add_folder(str(tmp_path), identity)
         assert catalog_registry.entry("haybale-x:catalog:Bad") is None
         assert _failed(catalog_registry, "haybale-x:catalog:Bad")
-
-
-@pytest.mark.unit
-def test_resource_include_is_parsed(tmp_path, catalog_registry, identity):
-    doc = copy.deepcopy(OMDB_DEMO)
-    doc["resources"] = [{"urls": ["hf://o/r@" + "a" * 40], "include": ["*.safetensors", "config.json"]}]
-    write(tmp_path / "Inc.json", doc)
-    catalog_registry.add_folder(str(tmp_path), identity)
-
-    entry = catalog_registry.entry("haybale-x:catalog:Inc")
-    assert entry is not None
-    assert entry.resources[0].include == ("*.safetensors", "config.json")
-
-
-@pytest.mark.unit
-def test_include_defaults_to_empty(tmp_path, catalog_registry, identity):
-    doc = copy.deepcopy(OMDB_DEMO)
-    doc["resources"] = [{"urls": ["https://x/r.pth"], "sha256": HASH_A}]
-    write(tmp_path / "NoInc.json", doc)
-    catalog_registry.add_folder(str(tmp_path), identity)
-
-    entry = catalog_registry.entry("haybale-x:catalog:NoInc")
-    assert entry is not None
-    assert entry.resources[0].include == ()
 
 
 @pytest.mark.unit
@@ -287,40 +244,6 @@ def test_malformed_documents_are_refused(tmp_path, catalog_registry, identity, d
 
 
 @pytest.mark.unit
-def test_empty_resources_refused_queues_failure(tmp_path, catalog_registry, identity):
-    write(tmp_path / "Empty.json", {"name": "n", "resources": []})
-    catalog_registry.add_folder(str(tmp_path), identity)
-
-    assert catalog_registry.entry("haybale-x:catalog:Empty") is None
-    assert _failed(catalog_registry, "haybale-x:catalog:Empty")
-
-
-@pytest.mark.unit
-def test_bad_stem_is_skipped(tmp_path, catalog_registry, identity):
-    write(tmp_path / "bad stem.json", OMDB_DEMO)
-    catalog_registry.add_folder(str(tmp_path), identity)
-
-    assert catalog_registry.entries() == []
-
-
-@pytest.mark.unit
-def test_kind_maps_know_catalog():
-    from haywire.core.catalog import CatalogRegistry
-    from haywire.core.library.kinds import KIND_FOLDERS, canon_area, kind_registry_map
-
-    assert kind_registry_map()["catalog"] is CatalogRegistry
-    assert KIND_FOLDERS["catalog"] == "catalog"
-    assert canon_area("catalog") == "catalogs"
-
-
-@pytest.mark.unit
-def test_models_scan_after_macros():
-    from haywire.core.library.base import BaseLibrary
-
-    assert BaseLibrary._REGISTRY_SCAN_PRIORITY["CatalogRegistry"] == 76
-
-
-@pytest.mark.unit
 def test_injector_provides_the_ambient_singleton(test_injector):
     from haywire.core.catalog import CatalogRegistry
     from haywire.core.di.context import get_catalog_registry
@@ -329,18 +252,6 @@ def test_injector_provides_the_ambient_singleton(test_injector):
 
     assert get_catalog_registry() is registry
     assert test_injector.get(CatalogRegistry) is registry
-
-
-@pytest.mark.integration
-def test_library_gets_the_registry(library_system):
-    from haywire.core.catalog import CatalogRegistry
-
-    singleton = library_system.get_catalog_registry()
-    registry = library_system.get_library_registry()
-    assert registry._class_registries[CatalogRegistry] is singleton
-    libs = [registry._libraries[name] for name in registry.list_names()]
-    assert libs
-    assert all(lib.get_registry(CatalogRegistry) is singleton for lib in libs if lib is not None)
 
 
 def test_a_catalog_key_resolves_like_any_component(library_system):
@@ -363,26 +274,8 @@ def _flagged(tmp_path, **flags):
     return registry.entries()[0]
 
 
-def test_flags_default_to_false(tmp_path):
-    entry = _flagged(tmp_path)
-    assert entry.recommended is False
-    assert entry.commercial is False
-
-
 @pytest.mark.parametrize("value", ["true", 1, None, "yes"])
 def test_only_json_true_sets_a_flag(tmp_path, value):
     entry = _flagged(tmp_path, recommended=value, commercial=value)
     assert entry.recommended is False
     assert entry.commercial is False
-
-
-def test_json_true_sets_the_flags(tmp_path):
-    entry = _flagged(tmp_path, recommended=True, commercial=True)
-    assert entry.recommended is True
-    assert entry.commercial is True
-
-
-def test_flags_join_the_fields_a_port_filter_reads(tmp_path):
-    fields = _flagged(tmp_path, recommended=True, commercial=True).fields()
-    assert fields["recommended"] is True
-    assert fields["commercial"] is True

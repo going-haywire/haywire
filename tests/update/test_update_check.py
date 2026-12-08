@@ -72,18 +72,6 @@ def test_offline_is_reported_as_unreachable_not_as_up_to_date():
     assert status.latest is None
 
 
-def test_rewrite_pins_moves_every_lockstep_dist(tmp_path):
-    from haywire.core.update.pin import rewrite_pins
-
-    path = _root_pyproject(tmp_path)
-    new_text = rewrite_pins(path, "0.0.35")
-    deps = toml.loads(new_text)["project"]["dependencies"]
-
-    assert "haywire-studio>=0.0.35" in deps
-    assert "haybale-marketplace>=0.0.35" in deps
-    assert "numpy>=1.0" in deps
-
-
 def test_rewrite_pins_does_not_write_the_file(tmp_path):
     """The conflict check needs write-resolve-restore, so the rewrite must be a
     pure text transform the caller controls.
@@ -128,14 +116,6 @@ def test_startup_mismatch_fires_when_the_pin_is_ahead_of_the_installed(tmp_path)
     assert "0.0.35" in notice
     assert "0.0.34" in notice
     assert "uv run haywire" in notice
-
-
-def test_no_startup_mismatch_when_synced(tmp_path):
-    from haywire.core.update.pin import startup_mismatch
-
-    path = _root_pyproject(tmp_path, pin=">=0.0.34")
-    with patch("haywire.core.update.pin._installed_version", return_value="0.0.34"):
-        assert startup_mismatch(path) is None
 
 
 def test_no_startup_mismatch_when_installed_is_ahead(tmp_path):

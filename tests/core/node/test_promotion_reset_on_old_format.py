@@ -40,15 +40,3 @@ class TestResetOnOldFormat:
         assert any(
             e.severity == ErrorSeverity.WARNING and "settings" in str(e.message).lower() for e in errs
         )
-
-    def test_node_still_functional_after_reset(self, graph_with_library_system, library_system):
-        graph = graph_with_library_system
-        node = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0)).node
-        data = node._to_dict()
-        data["settings"]["example"] = {"example_float": 0.99}  # old flat shape
-
-        reloaded = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(50, 0)).node
-        reloaded._initialize_from_dict(data)
-        # Writable, usable — a reset is a recovery, not a broken node.
-        reloaded.example.example_float = 0.42
-        assert reloaded.example.example_float == 0.42

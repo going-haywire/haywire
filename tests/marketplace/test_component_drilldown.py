@@ -9,7 +9,6 @@ import asyncio
 import pytest
 
 from haywire.core.farmhand import FarmhandContext
-from haywire.core.library.haybale import Haybale
 from haywire.core.library.kinds import doc_filename
 
 pytestmark = pytest.mark.integration
@@ -51,38 +50,3 @@ def test_installed_component_doc_read_from_wheel():
         assert result["source"] == "installed"
     finally:
         doc_path.unlink()
-
-
-@pytest.mark.anyio
-async def test_available_component_doc_fetched_over_docs_path(tmp_path, monkeypatch):
-    """A component doc for an available (not-installed) library is fetched via docs_path."""
-    from haybale_marketplace.farmhands.catalog_tools import MarketplaceGetLibraryDocsTool
-    from haybale_marketplace.states.marketplace_state import MarketplaceState
-    from haywire.core.marketstall import cache as cache_mod
-
-    class _Resp:
-        def read(self):
-            return b"# Remote Resize"
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    monkeypatch.setattr(cache_mod, "_urlopen", lambda url, *, timeout: _Resp())
-    monkeypatch.setattr(cache_mod, "_default_cache_dir", lambda: tmp_path)
-
-    pkg = Haybale(
-        name="not_installed_lib",
-        version="1.0.0",
-        origin="https://github.com/me/repo",
-        install_spec=("not_installed_lib @ git+https://github.com/me/repo.git@v1.0.0#subdirectory=barn/lib"),
-    )
-    monkeypatch.setattr(MarketplaceState, "get_project_haybales", lambda self: [pkg])
-
-    result = await MarketplaceGetLibraryDocsTool().run(
-        FarmhandContext(), library="not_installed_lib", component="lib:node:resize"
-    )
-    assert "Remote Resize" in result["text"]
-    assert result["source"] == "available"

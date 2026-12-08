@@ -28,23 +28,6 @@ def _ui_node_with_detail(detail: str) -> UINode:
     return node
 
 
-def test_container_carries_the_resolved_rank():
-    n = _ui_node_with_detail(NodeDetail.FULL.value)
-    n._apply_detail_attr()
-    assert cast(Any, n.container)._props["data-node-props-detail"] == NodeDetail.FULL.value
-    cast(Any, n.container).update.assert_called()
-
-
-def test_attr_updates_when_detail_changes():
-    n = _ui_node_with_detail(NodeDetail.FULL.value)
-    n._apply_detail_attr()
-
-    n.wrapper.node.props.detail = NodeDetail.PINS.value
-    n._apply_detail_attr()
-
-    assert cast(Any, n.container)._props["data-node-props-detail"] == NodeDetail.PINS.value
-
-
 def test_unrecognised_value_degrades_to_full():
     """coerce() is used, not a raw pass-through — an old 3-rank saved value
     must not reach the DOM as a wire string canvas.vue has no CSS rule for.

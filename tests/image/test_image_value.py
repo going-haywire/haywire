@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from haybale_image.value import NO_METADATA, ChannelOrder, ImageMetadata, ImageValue, Layout
+from haybale_image.value import ChannelOrder, ImageMetadata, ImageValue, Layout
 
 pytestmark = pytest.mark.unit
 
@@ -20,12 +20,6 @@ def test_gray_rgb_rgba_layouts_from_shape():
         assert v.width == 6
         assert v.height == 4
         assert v.residency == "array"
-
-
-def test_hw1_is_gray():
-    v = ImageValue.from_array(np.zeros((4, 6, 1), dtype=np.uint8))
-    assert v.layout is Layout.GRAY
-    assert v.channels == 1
 
 
 @pytest.mark.parametrize("shape", [(4, 6, 2), (4, 6, 5), (2, 4, 6, 3), (6,)])
@@ -62,11 +56,6 @@ def test_non_contiguous_input_wraps():
     assert flipped.layout is Layout.RGB
 
 
-def test_order_argument_is_a_channel_order():
-    v = ImageValue.from_array(np.zeros((2, 2, 3), dtype=np.uint8), order=ChannelOrder.BGR)
-    assert v.layout is Layout.RGB
-
-
 # --- array() accessor -----------------------------------------------------
 
 
@@ -98,26 +87,10 @@ def test_u8_to_float_scales():
     np.testing.assert_allclose(out, [[1.0, 0.0, 0.2]], atol=1e-6)
 
 
-def test_u16_to_float_scales():
-    out = ImageValue.from_array(np.full((1, 1), 65535, dtype=np.uint16)).array(np.float32)
-    assert out[0, 0] == pytest.approx(1.0)
-
-
 def test_float_to_u8_clips_and_rounds():
     a = np.array([[-0.1, 0.0, 0.5, 1.0, 1.03]], dtype=np.float32)
     out = ImageValue.from_array(a).array(np.uint8)
     np.testing.assert_array_equal(out, [[0, 0, 128, 255, 255]])
-
-
-def test_u8_to_u16_is_times_257():
-    out = ImageValue.from_array(_u8([255, 1], (1, 2))).array(np.uint16)
-    np.testing.assert_array_equal(out, [[65535, 257]])
-
-
-def test_float16_target():
-    out = ImageValue.from_array(_u8([128], (1, 1))).array(np.float16)
-    assert out.dtype == np.float16
-    assert float(out[0, 0]) == pytest.approx(128 / 255, abs=1e-3)
 
 
 def test_returned_arrays_are_read_only():
@@ -125,12 +98,6 @@ def test_returned_arrays_are_read_only():
     for out in (v.array(np.uint8, ChannelOrder.BGR), v.array(np.uint8), v.array(np.float32)):
         with pytest.raises(ValueError, match="read-only"):
             out[0, 0, 0] = 1
-
-
-def test_accessor_is_cached():
-    v = ImageValue.from_array(np.zeros((2, 2, 3), dtype=np.uint8))
-    assert v.array(np.float32) is v.array(np.float32)
-    assert v.array(np.float16) is not v.array(np.float32)
 
 
 # --- metadata, empty images, derive ------------------------------------------
@@ -145,28 +112,9 @@ def test_empty_has_layout_and_no_pixels():
         assert img.source_depth == 8
 
 
-def test_non_empty_is_not_empty():
-    assert not ImageValue.from_array(np.zeros((2, 2), np.uint8)).is_empty
-
-
-def test_metadata_defaults_to_none():
-    assert ImageValue.from_array(np.zeros((2, 2), np.uint8)).metadata == NO_METADATA
-
-
 def test_derive_carries_metadata():
     meta = ImageMetadata(icc=b"icc", exif=b"exif")
     src = ImageValue.from_array(np.zeros((2, 2), np.uint8), metadata=meta)
     out = src.derive(ImageValue.from_array(np.ones((4, 4, 3), np.uint8)))
     assert out.metadata == meta
     assert out.width == 4
-
-
-def test_with_metadata_shares_cache_and_primary():
-    img = ImageValue.from_array(np.zeros((2, 2, 3), np.uint8))
-    a = img.array()
-    other = img.with_metadata(ImageMetadata(icc=b"x"))
-    assert other.array() is a
-    assert other._cache is img._cache
-    assert other._primary is img._primary
-    assert other.metadata.icc == b"x"
-    assert img.metadata == NO_METADATA

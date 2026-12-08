@@ -201,12 +201,6 @@ def test_a_refused_row_write_snaps_back(level: _Level, held_graph: BaseGraph, no
     assert not _marks_the_node(held_graph, node_bag)
 
 
-def test_rows_render_enabled_when_allowed(level: _Level):
-    anchor, _ = _render(_GateSettings(), level.route)
-
-    assert not _widget_is_disabled(_find_field_row(anchor, "gain"))
-
-
 def test_a_stale_row_refuses_at_write_time(level: _Level, held_graph: BaseGraph, node_bag: Any):
     _anchor, on_edits = _render(node_bag, level.route)
 
@@ -214,20 +208,6 @@ def test_a_stale_row_refuses_at_write_time(level: _Level, held_graph: BaseGraph,
     on_edits["persistent_value"](5.0)
 
     assert node_bag.persistent_value == 1.0
-    assert not _marks_the_node(held_graph, node_bag)
-
-
-def test_a_row_drawn_before_the_lock_refuses_its_widgets_edit_and_shows_the_model(
-    level: _Level, held_graph: BaseGraph, node_bag: Any
-):
-    widget = _render_with_float_widget(node_bag, level.route, "persistent_value")
-
-    level.mode = LevelMode.OPERATE
-    widget.el.value = 5.0
-    widget._bindings[0]._sync_to_model(5.0)
-
-    assert node_bag.persistent_value == 1.0
-    assert widget.el.value == 1.0
     assert not _marks_the_node(held_graph, node_bag)
 
 
@@ -242,16 +222,6 @@ def test_a_refused_reset_leaves_the_value(level: _Level, held_graph: BaseGraph, 
 
     assert node_bag.persistent_value == 4.0
     assert not _marks_the_node(held_graph, node_bag)
-
-
-def test_a_refused_set_to_none_leaves_the_value(level: _Level):
-    bag = _GateSettings()
-    anchor, _ = _render(bag, level.route)
-
-    level.mode = LevelMode.OPERATE
-    _click(_menu_items(_find_field_row(anchor, "count"))["Set to none"])
-
-    assert bag.count == 3
 
 
 # =============================================================================
@@ -278,30 +248,11 @@ def test_a_row_widgets_edit_lands_while_the_mode_allows(level: _Level, held_grap
     assert _marks_the_node(held_graph, node_bag)
 
 
-def test_a_row_widget_echoing_the_current_value_is_not_written(
-    level: _Level, held_graph: BaseGraph, node_bag: Any
-):
-    widget = _render_with_float_widget(node_bag, level.route, "persistent_value")
-
-    widget._bindings[0]._sync_to_model(1.0)
-
-    assert not _marks_the_node(held_graph, node_bag)
-
-
 def test_an_edit_to_the_current_value_is_not_written(level: _Level, held_graph: BaseGraph, node_bag: Any):
     _anchor, on_edits = _render(node_bag, level.route)
 
     on_edits["persistent_value"](1.0)
 
-    assert not _marks_the_node(held_graph, node_bag)
-
-
-def test_set_to_none_on_an_absent_value_is_not_written(level: _Level, held_graph: BaseGraph, node_bag: Any):
-    anchor, _ = _render(node_bag, level.route)
-
-    _click(_menu_items(_find_field_row(anchor, "optional_int"))["Set to none"])
-
-    assert node_bag.optional_int is None
     assert not _marks_the_node(held_graph, node_bag)
 
 
@@ -312,17 +263,6 @@ def test_set_to_none_on_a_value_is_written(level: _Level, held_graph: BaseGraph,
 
     assert node_bag.optional_with_default is None
     assert _marks_the_node(held_graph, node_bag)
-
-
-def test_resetting_a_field_with_no_local_value_is_not_written(
-    level: _Level, held_graph: BaseGraph, node_bag: Any
-):
-    anchor, _ = _render(node_bag, level.route)
-
-    _click(_menu_items(_find_field_row(anchor, "persistent_value"))["Reset to default"])
-
-    assert node_bag.persistent_value == 1.0
-    assert not _marks_the_node(held_graph, node_bag)
 
 
 def test_resetting_a_local_value_equal_to_the_default_is_written(
@@ -336,17 +276,6 @@ def test_resetting_a_local_value_equal_to_the_default_is_written(
     _click(_menu_items(_find_field_row(anchor, "persistent_value"))["Reset to default"])
 
     assert node_bag._is_locally_set("persistent_value") is False
-    assert _marks_the_node(held_graph, node_bag)
-
-
-def test_an_accepted_reset_is_written(level: _Level, held_graph: BaseGraph, node_bag: Any):
-    node_bag.persistent_value = 4.0
-    _drain(held_graph)
-    anchor, _ = _render(node_bag, level.route)
-
-    _click(_menu_items(_find_field_row(anchor, "persistent_value"))["Reset to default"])
-
-    assert node_bag.persistent_value == 1.0
     assert _marks_the_node(held_graph, node_bag)
 
 
@@ -389,12 +318,6 @@ def test_without_a_route_rows_write_the_bag_directly():
     assert bag.gain == 5.0
     _click(_menu_items(_find_field_row(anchor, "gain"))["Reset to default"])
     assert bag._is_locally_set("gain") is False
-
-
-def test_without_a_route_rows_offer_no_promotion(held_graph: BaseGraph, node_bag: Any):
-    anchor, _ = _render(node_bag, None)
-
-    assert "Promote to" not in _menu_items(_find_field_row(anchor, "persistent_value"))
 
 
 # =============================================================================

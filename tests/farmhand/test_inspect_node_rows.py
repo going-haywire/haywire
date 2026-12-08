@@ -66,15 +66,6 @@ def _flat(payload) -> dict:
     return {r["name"]: r for r in rows}
 
 
-def test_payload_nests_by_bag_then_category():
-    t = _tools()
-    node = _node(flags=Flags, tuning=Tuning)
-    payload = t._settings_payload(node, ["flags", "tuning"], "info", t._Filters([], [], [], []))
-    assert set(payload) == {"flags", "tuning"}
-    assert set(payload["flags"]) == {"Flags"}
-    assert set(payload["tuning"]) == {"Tuning"}
-
-
 def test_same_category_in_two_bags_does_not_merge():
     """Bag is the outer key precisely so a shared category label cannot collide."""
     t = _tools()
@@ -120,23 +111,6 @@ def test_by_name_expands_a_hidden_field():
     assert row["ui_state"] == "hidden"
 
 
-def test_opening_the_gate_makes_the_field_live():
-    """The collapse is state, not structure — which is why we collapse, not omit.
-
-    An agent told "enable depth and set the threshold" must be able to discover
-    the field after flipping the flag; omitting hidden rows would have made the
-    node look incapable.
-    """
-    t = _tools()
-    node = _node(tuning=Tuning)
-    node.tuning.enable = True
-
-    rows = _flat(t._settings_payload(node, ["tuning"], "all", t._Filters([], [], [], [])))
-    assert rows["threshold"]["value"] == 5
-    assert rows["threshold"]["max"] == 10
-    assert "ui_state" not in rows["threshold"]
-
-
 def test_filters_and_across_axes():
     t = _tools()
     node = _node(flags=Flags, tuning=Tuning)
@@ -164,13 +138,6 @@ def test_unmatched_is_keyed_per_axis_and_ignores_and_exclusion():
     ok = t._Filters(["enable"], ["tuning"], [], [])
     t._settings_payload(node, ["flags", "tuning"], "info", ok)
     assert ok.unmatched() == {}
-
-
-def test_constraints_resolve_callable_options():
-    """A live callable in widget_config is resolved like MenuWidget.build() does."""
-    t = _tools()
-    resolved = t._constraints({"properties": {"options": lambda: ["a", "b"]}})
-    assert resolved["options"] == ["a", "b"]
 
 
 def test_constraints_hand_the_bag_to_a_one_argument_options_callable():

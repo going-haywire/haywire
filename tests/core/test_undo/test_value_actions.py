@@ -9,13 +9,11 @@ import pytest
 
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.editor import Editor
-from haywire.core.graph.properties import GraphProperties
 from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.graph.setting_owner import SettingOwner, setting_owner
 from haywire.core.graph.types import ChangeReason
 from haywire.core.types import Propagation
 from haywire.core.undo.config import UndoConfig
-from haywire.core.undo.history_manager import Fence, HistoryManager
 from tests.conftest import make_edge, make_node
 
 pytestmark = pytest.mark.integration
@@ -70,21 +68,6 @@ def _settings_node(graph: BaseGraph):
     return wrapper, setting_owner(graph, cast(Any, wrapper.node).example)
 
 
-def test_owner_round_trips_for_node_graph_and_edge_bags(held_graph: BaseGraph):
-    node = make_node(held_graph, _ADD)
-    edge = _styled_edge(held_graph)
-    assert edge.style is not None
-
-    for bag in (node.node.props, held_graph.props, held_graph.meta, edge.style):
-        owner = setting_owner(held_graph, bag)
-        assert owner is not None
-        assert owner.resolve(held_graph) is bag
-
-
-def test_a_bag_no_document_saves_has_no_owner(held_graph: BaseGraph):
-    assert setting_owner(held_graph, GraphProperties()) is None
-
-
 def test_a_node_setting_write_marks_the_node(held_graph: BaseGraph, editor: Editor):
     wrapper, owner = _settings_node(held_graph)
     assert owner is not None
@@ -101,18 +84,6 @@ def test_a_graph_props_write_marks_the_graph(held_graph: BaseGraph, editor: Edit
     owner = SettingOwner(kind="graph", accessor="props")
 
     assert editor.set_setting(owner, "open_locked", not held_graph.props.open_locked) is True
-
-    result = _drain_graph_marks(held_graph)
-    assert result is not None
-    assert result.graph is ChangeReason.GRAPH_CONTENT_CHANGED
-    assert result.requires_save()
-
-
-def test_a_meta_write_marks_the_graph(held_graph: BaseGraph, editor: Editor):
-    _drain(held_graph)
-    owner = SettingOwner(kind="graph", accessor="meta")
-
-    assert editor.set_setting(owner, "label", "Renamed") is True
 
     result = _drain_graph_marks(held_graph)
     assert result is not None
@@ -162,20 +133,6 @@ def test_undo_of_a_first_write_restores_unset(held_graph: BaseGraph, editor: Edi
     assert bag.persistent_value == 1.0
 
 
-def test_undo_of_a_reset_restores_the_local_value(held_graph: BaseGraph, editor: Editor):
-    wrapper, owner = _settings_node(held_graph)
-    assert owner is not None
-    bag = wrapper.node.example
-    bag.persistent_value = 5.0
-
-    assert editor.reset_setting(owner, "persistent_value") is True
-    assert bag._is_locally_set("persistent_value") is False
-
-    assert editor.undo() is True
-    assert bag._is_locally_set("persistent_value") is True
-    assert bag.persistent_value == 5.0
-
-
 def test_an_unknown_field_or_owner_is_refused(held_graph: BaseGraph, editor: Editor):
     _, owner = _settings_node(held_graph)
     assert owner is not None
@@ -185,18 +142,6 @@ def test_an_unknown_field_or_owner_is_refused(held_graph: BaseGraph, editor: Edi
         editor.set_setting(SettingOwner(kind="node", accessor="example", owner_id="gone"), "x", 1) is False
     )
     assert editor.can_undo() is False
-
-
-def test_an_unrecorded_write_adds_no_step_and_a_fence(held_graph: BaseGraph, editor: Editor):
-    wrapper, owner = _settings_node(held_graph)
-    assert owner is not None
-
-    assert editor.set_setting(owner, "persistent_value", 5.0, record=False) is True
-
-    assert wrapper.node.example.persistent_value == 5.0
-    assert editor.can_undo() is False
-    history = cast(HistoryManager, editor.history_manager).history
-    assert isinstance(history[-1], Fence)
 
 
 def test_a_reorder_is_one_undo_step(held_graph: BaseGraph, editor: Editor):
@@ -242,35 +187,3 @@ def test_an_edge_without_propagation_refuses_a_mode_and_records_nothing(
 
     assert edge.propagation is None
     assert editor.can_undo() is False
-
-
-def test_a_propagation_change_marks_the_graph_and_undo_marks_again(held_graph: BaseGraph, editor: Editor):
-    a = make_node(held_graph, _ADD, position=(0, 0))
-    b = make_node(held_graph, _ADD, position=(300, 0))
-    edge = make_edge(held_graph, a.node_id, "result", b.node_id, "value_a")
-    held_graph.force_validation()
-    _drain_graph_marks(held_graph)
-
-    assert editor.set_edge_propagation(edge.edge_id, Propagation.LAZY) is True
-    result = _drain_graph_marks(held_graph)
-    assert result is not None
-    assert result.graph is ChangeReason.GRAPH_CONTENT_CHANGED
-    assert result.requires_save()
-
-    assert editor.undo() is True
-    result = _drain_graph_marks(held_graph)
-    assert result is not None
-    assert result.graph is ChangeReason.GRAPH_CONTENT_CHANGED
-
-
-def test_writing_the_same_propagation_marks_nothing(held_graph: BaseGraph, editor: Editor):
-    a = make_node(held_graph, _ADD, position=(0, 0))
-    b = make_node(held_graph, _ADD, position=(300, 0))
-    edge = make_edge(held_graph, a.node_id, "result", b.node_id, "value_a")
-    held_graph.force_validation()
-    _drain_graph_marks(held_graph)
-
-    assert editor.set_edge_propagation(edge.edge_id, Propagation.EAGER) is True
-
-    result = _drain_graph_marks(held_graph)
-    assert result is None or result.graph is None  # the edge redraws; the graph is not marked

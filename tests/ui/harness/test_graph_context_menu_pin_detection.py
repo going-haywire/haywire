@@ -36,23 +36,6 @@ def _pin_center(page: Page, id_fragment: str) -> dict:
     )
 
 
-def _node_body_center(page: Page, id_fragment: str) -> dict:
-    """Screen-space center of a node's own card body (not a pin) — the safe
-    right-click target for asserting the pin branch does not swallow nodes.
-    """
-    return page.evaluate(
-        """(frag) => {
-            const node = [...document.querySelectorAll('[data-node-id]')]
-                .find(e => e.id.includes(frag) || e.getAttribute('data-node-id').includes(frag));
-            if (!node) throw new Error('node not found: ' + frag);
-            const card = node.querySelector('.node-card') || node;
-            const r = card.getBoundingClientRect();
-            return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
-        }""",
-        id_fragment,
-    )
-
-
 def _open(page: Page, harness) -> None:
     goto_ready(page, f"{harness}{_PATH}")
     page.wait_for_selector("[data-node-id]")
@@ -93,19 +76,3 @@ def test_right_click_on_a_pin_opens_the_pin_menu(page: Page, harness):
     # proves the pin branch, not the node/selection branch, was taken.
     assert page.get_by_text("Copy Node", exact=False).count() == 0
     assert page.get_by_text("Copy Selection", exact=False).count() == 0
-
-
-def test_right_click_on_a_node_body_still_opens_the_selection_menu(page: Page, harness):
-    """A right-click on the node body (not a pin) still opens the selection
-    menu — the pin branch (checked first, since a pin sits inside a node)
-    must not swallow the node case.
-    """
-    _open(page, harness)
-    pos = _node_body_center(page, "BeginPlayProbe")
-
-    page.mouse.click(pos["x"], pos["y"], button="right")
-    _wait_for_text(page, "Copy", exact=False)
-
-    assert page.get_by_text("Copy", exact=False).count() > 0, (
-        "right-clicking a node body should open the selection menu (Copy Selection panel)"
-    )

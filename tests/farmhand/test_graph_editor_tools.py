@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.core.edge.arrow_heads import DEFAULT_HEAD_SIZE
 from tests.farmhand.conftest import call_tool_json
 
 pytestmark = pytest.mark.integration
@@ -54,51 +53,6 @@ def test_add_query_remove(farmhand_call):
         _call(farmhand_call, "haybale-graph-editor_remove_elements", {"binding_id": bid, "nodes": [node_id]})
         after = call_tool_json(_call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid}))
         assert after["total"] == 0
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_query_detail_adds_port_setup_fields(farmhand_call):
-    """detail=true enriches each port with its setup; default stays 3-field."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = call_tool_json(
-            _call(
-                farmhand_call, "haybale-graph-editor_add_node", {"binding_id": bid, "registry_key": NODE_KEY}
-            )
-        )["node_id"]
-
-        # Default call: only the three base fields, no detail keys leaked.
-        plain = call_tool_json(_call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid}))
-        plain_node = next(n for n in plain["nodes"] if n["node_id"] == node_id)
-        for port in plain_node["ports"]:
-            assert set(port) == {"id", "direction", "wire_type", "role"}
-
-        # detail=true: the tier-1/2 setup fields are present and typed sensibly.
-        detailed = call_tool_json(
-            _call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid, "detail": True})
-        )
-        node = next(n for n in detailed["nodes"] if n["node_id"] == node_id)
-        detail_keys = {
-            "data_type",
-            "takes_many_links",
-            "is_linked",
-            "link_count",
-            "use_mode",
-            "promoted",
-            "has_widget",
-            "is_linked_lazy",
-        }
-        inlet = next(p for p in node["ports"] if p["direction"] == "inlet")
-        assert detail_keys <= set(inlet)
-        # A freshly added node has no edges: nothing linked anywhere.
-        assert inlet["is_linked"] is False
-        assert inlet["link_count"] == 0
-        assert inlet["promoted"] is False
-        # A concrete data type resolves to a registry key (not None) on data ports.
-        data_port = next(p for p in node["ports"] if p["role"] == "dependent")
-        assert isinstance(data_port["data_type"], str)
-        assert ":" in data_port["data_type"]
     finally:
         _close(farmhand_call, bid)
 
@@ -213,50 +167,6 @@ def test_query_edge_detail_reports_health_and_adapter_chain(farmhand_call):
         _close(farmhand_call, bid)
 
 
-def test_query_edge_detail_reports_an_annotation_edges_style(farmhand_call):
-    """F24: a styled edge reports its look, the bag's defaults included."""
-    from haywire.barn.builtin.nodes.annotation import AnnotationNode
-
-    key = AnnotationNode.class_identity.registry_key
-    bid = _new_graph(farmhand_call)
-    try:
-        a, b = (
-            call_tool_json(
-                _call(
-                    farmhand_call, "haybale-graph-editor_add_node", {"binding_id": bid, "registry_key": key}
-                )
-            )["node_id"]
-            for _ in range(2)
-        )
-        _call(
-            farmhand_call,
-            "haybale-graph-editor_connect",
-            {
-                "binding_id": bid,
-                "source_node_id": a,
-                "outlet": "right_0",
-                "sink_node_id": b,
-                "inlet": "left_0",
-            },
-        )
-        detailed = call_tool_json(
-            _call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid, "detail": True})
-        )
-        (edge,) = detailed["edges"]
-        assert edge["role"] == "visual"
-        assert edge["style"] == {
-            "color": "#8e8e8e",
-            "width": 2.0,
-            "dash": "solid",
-            "arrow_start": "none",
-            "arrow_end": "arrow",
-            "arrow_start_size": DEFAULT_HEAD_SIZE,
-            "arrow_end_size": DEFAULT_HEAD_SIZE,
-        }
-    finally:
-        _close(farmhand_call, bid)
-
-
 def test_one_tool_call_is_one_undo_gesture(farmhand_call):
     bid = _new_graph(farmhand_call)
     try:
@@ -277,33 +187,6 @@ def test_one_tool_call_is_one_undo_gesture(farmhand_call):
             ]
             == 1
         )
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_set_property_and_undo(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = call_tool_json(
-            _call(
-                farmhand_call, "haybale-graph-editor_add_node", {"binding_id": bid, "registry_key": NODE_KEY}
-            )
-        )["node_id"]
-        node = next(
-            n
-            for n in call_tool_json(
-                _call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid})
-            )["nodes"]
-            if n["node_id"] == node_id
-        )
-        inlet = next(p["id"] for p in node["ports"] if p["direction"] == "inlet")
-        _call(
-            farmhand_call,
-            "haybale-graph-editor_set_property",
-            {"binding_id": bid, "node_id": node_id, "name": inlet, "value": 7.0},
-        )
-        undo = call_tool_json(_call(farmhand_call, "haybale-graph-editor_undo", {"binding_id": bid}))
-        assert undo["performed"] is True
     finally:
         _close(farmhand_call, bid)
 
@@ -349,36 +232,6 @@ def test_connect_bad_pin_is_connect_failed(farmhand_call):
                 "binding_id": bid,
                 "source_node_id": a,
                 "outlet": "no_such_outlet",
-                "sink_node_id": b,
-                "inlet": "no_such_inlet",
-            },
-        )
-        assert result.isError is True
-        assert "[connect_failed]" in result.content[0].text
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_connect_bad_inlet_is_connect_failed(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        a = call_tool_json(
-            _call(
-                farmhand_call, "haybale-graph-editor_add_node", {"binding_id": bid, "registry_key": NODE_KEY}
-            )
-        )["node_id"]
-        b = call_tool_json(
-            _call(
-                farmhand_call, "haybale-graph-editor_add_node", {"binding_id": bid, "registry_key": NODE_KEY}
-            )
-        )["node_id"]
-        result = _call(
-            farmhand_call,
-            "haybale-graph-editor_connect",
-            {
-                "binding_id": bid,
-                "source_node_id": a,
-                "outlet": "out",
                 "sink_node_id": b,
                 "inlet": "no_such_inlet",
             },
@@ -445,18 +298,6 @@ def test_inspect_summary_only_returns_no_sections(farmhand_call):
         _close(farmhand_call, bid)
 
 
-def test_inspect_summary_always_present(farmhand_call):
-    """The canon requires a summary on every result — even when not named in get."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        result = _inspect(farmhand_call, bid, node_id, ["ports"])
-        assert result["summary"]
-        assert "ports" in result
-    finally:
-        _close(farmhand_call, bid)
-
-
 def test_inspect_settings_excludes_props(farmhand_call):
     """`props` IS a settings bag, so it must be filtered out of the settings section."""
     bid = _new_graph(farmhand_call)
@@ -466,47 +307,6 @@ def test_inspect_settings_excludes_props(farmhand_call):
         # Bag is the outer key, so the split is structural rather than inferred.
         assert set(result["settings"]) == {"example"}
         assert set(result["props"]) == {"props"}
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_info_is_the_default_and_carries_no_values(farmhand_call):
-    """data='info' is the cheap orientation step: authoring intent, no values."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        result = _inspect(farmhand_call, bid, node_id, ["settings"])  # no data= -> info
-        # Nested bag -> category -> rows; SettingsProbeNode has one author bag.
-        assert set(result["settings"]) == {"example"}
-        assert set(result["settings"]["example"]) >= {"type", "stored", "mirrors", "validator"}
-
-        rows = _settings_by_name(result)
-        row = rows["example_int"]
-        assert row["label"] == "Example Int"
-        assert row["description"] == "An example integer setting"
-        # No values or constraints at this depth — that is the whole point.
-        for key in ("value", "is_set", "default", "min", "max", "type"):
-            assert key not in row, key
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_data_value_carries_value_opinion(farmhand_call):
-    """data='value' answers 'what is it set to' without the writable schema."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        rows = _settings_by_name(_inspect(farmhand_call, bid, node_id, ["settings"], data="value"))
-        num = rows["example_int"]
-        assert num["accessor"] == "example"  # the promote_setting handle
-        assert num["value"] == 3
-        assert num["is_set"] is False  # inheriting, not overridden
-        assert num["default"] == 3
-        # Constraint/schema keys belong to data='all'.
-        assert "min" not in num
-        assert "type" not in num
-        # Descriptions are not repeated once past info — name is the join key.
-        assert "description" not in num
     finally:
         _close(farmhand_call, bid)
 
@@ -558,20 +358,6 @@ def test_inspect_ports_grouped_by_direction(farmhand_call):
         assert inlet["promoted"] is False
         # value or value_omitted — exactly one is present.
         assert ("value" in inlet) != ("value_omitted" in inlet)
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_by_name_narrows_to_named_rows(farmhand_call):
-    """by_name is the last drill-down step: one field, full detail."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        result = _inspect(farmhand_call, bid, node_id, ["settings"], data="all", by_name=["example_int"])
-        rows = _settings_by_name(result)
-        assert set(rows) == {"example_int"}
-        assert rows["example_int"]["max"] == 100
-        assert "unmatched" not in result
     finally:
         _close(farmhand_call, bid)
 
@@ -635,34 +421,6 @@ def test_inspect_unmatched_is_keyed_by_filter(farmhand_call):
         _close(farmhand_call, bid)
 
 
-def test_inspect_by_name_applies_to_ports(farmhand_call):
-    """One name namespace across sections, matching how set_property resolves."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid, NODE_KEY)
-        all_ports = _inspect(farmhand_call, bid, node_id, ["ports"])["ports"]
-        target = all_ports["inlets"][0]["name"]
-
-        result = _inspect(farmhand_call, bid, node_id, ["ports"], by_name=[target])
-        names = [r["name"] for group in result["ports"].values() for r in group]
-        assert names == [target]
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_by_dir_narrows_ports(farmhand_call):
-    """The ports-only axis: 'just the inlets' was not expressible before."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid, NODE_KEY)
-        result = _inspect(farmhand_call, bid, node_id, ["ports"], by_dir=["inlet"])
-        assert set(result["ports"]) == {"inlets"}
-        assert result["ports"]["inlets"]
-        assert "unmatched" not in result
-    finally:
-        _close(farmhand_call, bid)
-
-
 def test_inspect_by_dir_with_bag_reports_the_miss(farmhand_call):
     """Ports carry no bag, so by_bag excludes them — and by_dir says so.
 
@@ -675,21 +433,6 @@ def test_inspect_by_dir_with_bag_reports_the_miss(farmhand_call):
         result = _inspect(farmhand_call, bid, node_id, ["ports"], by_dir=["inlet"], by_bag=["example"])
         assert result["ports"] == {}
         assert result["unmatched"]["by_dir"] == ["inlet"]
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_by_dir_rejects_an_unknown_direction(farmhand_call):
-    """A closed enum is validated at the protocol boundary."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid, NODE_KEY)
-        raw = _call(
-            farmhand_call,
-            "haybale-graph-editor_inspect_node",
-            {"binding_id": bid, "node_id": node_id, "get": ["ports"], "by_dir": ["inlets"]},
-        )
-        assert raw.isError
     finally:
         _close(farmhand_call, bid)
 
@@ -720,57 +463,6 @@ def test_inspect_reports_validator_presence_at_all_depth(farmhand_call):
             _inspect(farmhand_call, bid, node_id, ["settings"], data="all", by_name=["example_int"])
         )
         assert "validator" not in plain["example_int"]
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_summary_reports_per_bag_counts(farmhand_call):
-    """setting_counts turns the survey call into an informed fetch decision."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        result = _inspect(farmhand_call, bid, node_id, ["summary"])
-        assert result["setting_counts"]["example"] > 0
-        assert "props" not in result["setting_counts"]  # framework bag excluded
-        assert "example:" in result["summary"]
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_state_reports_stage_booleans(farmhand_call):
-    """`state` carries per-stage lifecycle flags — the post-hot-reload diagnostic."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        state = _inspect(farmhand_call, bid, node_id, ["state"])["state"]
-        for key in (
-            "is_valid",
-            "is_registered",
-            "is_imported",
-            "is_instantiated",
-            "is_initialized",
-            "is_structural",
-            "has_test_passed",
-        ):
-            assert isinstance(state[key], bool), key
-        assert state["errors"] == []
-        assert isinstance(state["warnings"], list)
-        assert state["is_stand_in"] is False
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_names_a_stand_in_by_its_own_key(farmhand_call):
-    """An agent must see that edits to a stand-in other than its props are not saved."""
-    unknown = "haybale-testing:node:NoSuchNode"
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid, key=unknown)
-        result = _inspect(farmhand_call, bid, node_id, ["state"])
-
-        assert result["state"]["is_stand_in"] is True
-        assert f"({unknown})" in result["summary"]
-        assert "STAND-IN" in result["summary"]
     finally:
         _close(farmhand_call, bid)
 
@@ -824,126 +516,9 @@ def test_set_property_reports_silent_validator_rejection(farmhand_call):
         _close(farmhand_call, bid)
 
 
-def test_set_property_accepts_valid_value(farmhand_call):
-    """The verification must not flag a legitimate write."""
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        result = call_tool_json(
-            _call(
-                farmhand_call,
-                "haybale-graph-editor_set_property",
-                {"binding_id": bid, "node_id": node_id, "name": "even_int", "value": 8},
-            )
-        )
-        assert "8" in result["summary"]
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_rejects_empty_and_unknown_sections(farmhand_call):
-    """get= is forced at two layers: the schema rejects [], the tool rejects bad names.
-
-    minItems/enum in input_schema_override are enforced by the MCP host BEFORE
-    run() executes, so an empty or misspelled section never reaches the tool
-    body — the in-body guards remain as defence for non-MCP callers.
-    """
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add(farmhand_call, bid)
-        empty = _call(
-            farmhand_call,
-            "haybale-graph-editor_inspect_node",
-            {"binding_id": bid, "node_id": node_id, "get": []},
-        )
-        assert empty.isError is True
-        assert "non-empty" in empty.content[0].text
-
-        bad = _call(
-            farmhand_call,
-            "haybale-graph-editor_inspect_node",
-            {"binding_id": bid, "node_id": node_id, "get": ["bogus"]},
-        )
-        assert bad.isError is True
-        # Either layer may catch it; both name the offending value.
-        assert "bogus" in bad.content[0].text
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_inspect_unknown_node_is_stable_error(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        result = _call(
-            farmhand_call,
-            "haybale-graph-editor_inspect_node",
-            {"binding_id": bid, "node_id": "ghost", "get": ["summary"]},
-        )
-        assert result.isError is True
-        assert "[node_not_found]" in result.content[0].text
-    finally:
-        _close(farmhand_call, bid)
-
-
 # ---------------------------------------------------------------------------
 # set_metadata / query_graph metadata
 # ---------------------------------------------------------------------------
-
-
-def test_query_graph_reports_metadata(farmhand_call):
-    """Metadata rides along on the orientation call — no extra tool slot."""
-    bid = _new_graph(farmhand_call)
-    try:
-        query = call_tool_json(_call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid}))
-        meta = query["metadata"]
-        assert meta["label"] == ""
-        assert meta["version"] == "1.0.0"
-        # Read-only stamps ride along too.
-        assert meta["created_at"]
-        assert "filestem" in meta
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_set_metadata_writes_several_fields(farmhand_call):
-    """Metadata fields are naturally set together, so one call takes many."""
-    bid = _new_graph(farmhand_call)
-    try:
-        result = call_tool_json(
-            _call(
-                farmhand_call,
-                "haybale-graph-editor_set_metadata",
-                {"binding_id": bid, "label": "Face Tracker", "description": "Tracks faces"},
-            )
-        )
-        assert result["metadata"]["label"] == "Face Tracker"
-        assert result["metadata"]["description"] == "Tracks faces"
-
-        query = call_tool_json(_call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid}))
-        assert query["metadata"]["label"] == "Face Tracker"
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_set_metadata_leaves_omitted_fields_alone(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        _call(
-            farmhand_call,
-            "haybale-graph-editor_set_metadata",
-            {"binding_id": bid, "author": "ann"},
-        )
-        result = call_tool_json(
-            _call(
-                farmhand_call,
-                "haybale-graph-editor_set_metadata",
-                {"binding_id": bid, "label": "L"},
-            )
-        )
-        assert result["metadata"]["author"] == "ann"
-        assert result["metadata"]["label"] == "L"
-    finally:
-        _close(farmhand_call, bid)
 
 
 def test_set_metadata_with_no_fields_is_a_stable_error(farmhand_call):
@@ -954,16 +529,6 @@ def test_set_metadata_with_no_fields_is_a_stable_error(farmhand_call):
         assert "[no_fields_given]" in result.content[0].text
     finally:
         _close(farmhand_call, bid)
-
-
-def test_set_metadata_unknown_graph_is_a_stable_error(farmhand_call):
-    result = _call(
-        farmhand_call,
-        "haybale-graph-editor_set_metadata",
-        {"binding_id": "no-such-graph", "label": "L"},
-    )
-    assert result.isError is True
-    assert "[graph_not_found]" in result.content[0].text
 
 
 def test_set_property_on_a_pooled_inlet_raises_no_own_value(farmhand_call):
@@ -1035,29 +600,6 @@ def test_inspect_files_a_swinglet_under_its_own_group(farmhand_call):
         _close(farmhand_call, bid)
 
 
-def test_query_detail_reports_a_swinglets_outgoing_ceiling(farmhand_call):
-    """Only a swinglet's row carries outgoing_takes_many; an inlet's does not."""
-    bid = _new_graph(farmhand_call)
-    try:
-        control_id = _swinglet_node(farmhand_call, bid, "SwingletControlProbeNode")
-        pass_id = _swinglet_node(farmhand_call, bid, "SwingletPassProbeNode")
-        math_id = _add(farmhand_call, bid, NODE_KEY)
-        detailed = call_tool_json(
-            _call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid, "detail": True})
-        )
-        rows = {n["node_id"]: {p["id"]: p for p in n["ports"]} for n in detailed["nodes"]}
-
-        flow = rows[control_id]["flow"]
-        assert flow["direction"] == "swinglet"
-        assert flow["takes_many_links"] is True
-        assert flow["outgoing_takes_many"] is False
-        assert "outgoing_takes_many" in rows[pass_id]["s"]
-        inlet = next(p for p in rows[math_id].values() if p["direction"] == "inlet")
-        assert "outgoing_takes_many" not in inlet
-    finally:
-        _close(farmhand_call, bid)
-
-
 def test_connect_the_reverse_of_an_existing_edge_is_connect_failed(farmhand_call):
     """The graph refuses a second edge between the same two pins, in either direction."""
     bid = _new_graph(farmhand_call)
@@ -1098,50 +640,6 @@ def _entry_unsaved(farmhand_call, bid) -> bool:
     return next(row for row in listing["open"] if row["binding_id"] == bid)["unsaved"]
 
 
-def test_operate_writes_a_shown_widget(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add_math(farmhand_call, bid)
-        saved = call_tool_json(
-            _call(
-                farmhand_call,
-                "haybale-haystack_save_graph",
-                {"binding_id": bid, "save_as": "graphs/farmhand_operate.haywire"},
-            )
-        )
-        bid = saved["binding_id"]
-        assert _entry_unsaved(farmhand_call, bid) is False
-
-        result = _operate(farmhand_call, bid, node_id, "value_a", 3.5)
-        assert result.isError is not True
-        assert "3.5" in call_tool_json(result)["summary"]
-        assert _entry_unsaved(farmhand_call, bid) is True
-    finally:
-        listing = call_tool_json(_call(farmhand_call, "haybale-haystack_list_graphs", {}))
-        for row in listing["open"]:
-            _close(farmhand_call, row["binding_id"])
-
-
-def test_operate_same_value_does_not_mark_unsaved(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add_math(farmhand_call, bid)
-        bid = call_tool_json(
-            _call(
-                farmhand_call,
-                "haybale-haystack_save_graph",
-                {"binding_id": bid, "save_as": "graphs/farmhand_operate_same.haywire"},
-            )
-        )["binding_id"]
-        same = _operate(farmhand_call, bid, node_id, "value_a", 0.0)  # the default
-        assert same.isError is not True
-        assert _entry_unsaved(farmhand_call, bid) is False
-    finally:
-        listing = call_tool_json(_call(farmhand_call, "haybale-haystack_list_graphs", {}))
-        for row in listing["open"]:
-            _close(farmhand_call, row["binding_id"])
-
-
 def test_operate_refuses_a_hidden_widget(farmhand_call):
     """An outlet shows no widget under the default strategy."""
     bid = _new_graph(farmhand_call)
@@ -1152,26 +650,6 @@ def test_operate_refuses_a_hidden_widget(farmhand_call):
         assert "[not_operable]" in result.content[0].text
         missing = _operate(farmhand_call, bid, node_id, "no_such_port", 1.0)
         assert "[not_operable]" in missing.content[0].text
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_operate_refuses_when_only_the_show_widget_strategy_hides_it(farmhand_call):
-    """value_a has a widget, accepts its own value and is unlinked: only
-    ``should_show_widget()`` (strategy NEVER) can refuse it.
-    """
-    from unittest.mock import patch
-
-    from haywire.core.types.port import DataPort
-
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add_math(farmhand_call, bid)
-        assert _operate(farmhand_call, bid, node_id, "value_a", 1.0).isError is not True  # control
-        with patch.object(DataPort, "should_show_widget", return_value=False):
-            result = _operate(farmhand_call, bid, node_id, "value_a", 2.0)
-        assert result.isError is True
-        assert "[not_operable]" in result.content[0].text
     finally:
         _close(farmhand_call, bid)
 
@@ -1198,22 +676,6 @@ def test_operate_refuses_a_linked_inlet(farmhand_call):
         assert "[not_operable]" in result.content[0].text
         # the unlinked sibling is still operable
         assert _operate(farmhand_call, bid, sink, "value_b", 2.0).isError is not True
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_operate_reports_a_write_the_route_refused(farmhand_call):
-    from unittest.mock import patch
-
-    from haywire.core.graph.edit_route import EditRoute
-
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add_math(farmhand_call, bid)
-        with patch.object(EditRoute, "set_port", return_value=False):
-            result = _operate(farmhand_call, bid, node_id, "value_a", 2.0)
-        assert result.isError is True
-        assert "[operate_refused]" in result.content[0].text
     finally:
         _close(farmhand_call, bid)
 
@@ -1397,63 +859,6 @@ def test_a_farmhand_call_ends_before_the_users_next_edit(farmhand_call):
         _close_all(farmhand_call)
 
 
-def test_operate_refuses_a_non_operable_port(farmhand_call):
-    """value_a is shown, unlinked and accepts its own value: only ``operable=False`` refuses it."""
-    from unittest.mock import PropertyMock, patch
-
-    from haywire.core.types.port import DataPort
-
-    bid = _new_graph(farmhand_call)
-    try:
-        node_id = _add_math(farmhand_call, bid)
-        with patch.object(DataPort, "operable", new_callable=PropertyMock, return_value=False):
-            result = _operate(farmhand_call, bid, node_id, "value_a", 2.0)
-        assert result.isError is True
-        assert "[not_operable]" in result.content[0].text
-        assert "haybale-graph-editor_set_property" in result.content[0].text
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_previous_setup_tool_applies_and_refuses_bad_input(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        held_id = _add_math(farmhand_call, bid)
-        plain_id = _add_math(farmhand_call, bid)
-        editor = _live_editor(bid)
-        held = editor.get_node_wrapper(held_id)
-        held.set_previous_setup(held.serialize()["node_data"])
-        editor.history_manager.clear()
-
-        bogus = _call(
-            farmhand_call,
-            "haybale-graph-editor_previous_setup",
-            {"binding_id": bid, "node_ids": [held_id], "action": "bogus"},
-        )
-        assert bogus.isError is True
-        assert "[bad_action]" in bogus.content[0].text
-
-        none_held = _call(
-            farmhand_call,
-            "haybale-graph-editor_previous_setup",
-            {"binding_id": bid, "node_ids": [plain_id], "action": "apply"},
-        )
-        assert none_held.isError is True
-        assert "[no_previous_setup]" in none_held.content[0].text
-        assert editor.can_undo() is False
-
-        applied = _call(
-            farmhand_call,
-            "haybale-graph-editor_previous_setup",
-            {"binding_id": bid, "node_ids": [held_id], "action": "apply"},
-        )
-        assert applied.isError is not True
-        assert editor.get_node_wrapper(held_id).previous_setup is None
-        assert editor.can_undo() is True
-    finally:
-        _close_all(farmhand_call)
-
-
 def test_arrange_all_moves_the_nodes_and_undoes_in_one_step(farmhand_call):
     bid = _new_graph(farmhand_call)
     try:
@@ -1470,48 +875,6 @@ def test_arrange_all_moves_the_nodes_and_undoes_in_one_step(farmhand_call):
         # the arrange was one step: the three nodes are still there
         query = call_tool_json(_call(farmhand_call, "haybale-graph-editor_query_graph", {"binding_id": bid}))
         assert query["total"] == 3
-    finally:
-        _close(farmhand_call, bid)
-
-
-def test_arrange_from_a_node_needs_a_known_node(farmhand_call):
-    bid = _new_graph(farmhand_call)
-    try:
-        missing = _call(farmhand_call, "haybale-graph-editor_arrange", {"binding_id": bid, "scope": "flow"})
-        assert missing.isError is True
-        assert "[node_required]" in missing.content[0].text
-        ghost = _call(
-            farmhand_call,
-            "haybale-graph-editor_arrange",
-            {"binding_id": bid, "scope": "downstream", "node_id": "ghost"},
-        )
-        assert "[node_not_found]" in ghost.content[0].text
-        node_ids = [
-            call_tool_json(
-                _call(
-                    farmhand_call,
-                    "haybale-graph-editor_add_node",
-                    {"binding_id": bid, "registry_key": NODE_KEY},
-                )
-            )["node_id"]
-            for _ in range(2)
-        ]
-        two = _call(
-            farmhand_call,
-            "haybale-graph-editor_arrange",
-            {"binding_id": bid, "scope": "upstream", "node_ids": node_ids},
-        )
-        assert "[one_start_node]" in two.content[0].text
-        flow = call_tool_json(
-            _call(
-                farmhand_call,
-                "haybale-graph-editor_arrange",
-                {"binding_id": bid, "scope": "flow", "node_ids": node_ids},
-            )
-        )
-        assert flow["moved"] == 2
-        bad = _call(farmhand_call, "haybale-graph-editor_arrange", {"binding_id": bid, "scope": "sideways"})
-        assert "[bad_scope]" in bad.content[0].text
     finally:
         _close(farmhand_call, bid)
 

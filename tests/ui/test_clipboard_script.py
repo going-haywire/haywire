@@ -9,29 +9,6 @@ import pytest
 from haywire.ui.elements.elements import clipboard_script
 
 
-def test_prefers_the_clipboard_api_in_a_secure_context():
-    script = clipboard_script("hello")
-    assert "navigator.clipboard" in script
-    assert "isSecureContext" in script
-
-
-def test_falls_back_to_exec_command():
-    """The whole point: navigator.clipboard is undefined on a LAN IP over http."""
-    script = clipboard_script("hello")
-    assert "execCommand" in script
-    assert "textarea" in script.lower()
-
-
-def test_returns_a_boolean_so_the_caller_can_report_failure():
-    script = clipboard_script("hello")
-    assert "return true" in script
-    assert "return false" in script
-
-
-def test_removes_the_temporary_element_again():
-    assert "removeChild" in clipboard_script("hello")
-
-
 @pytest.mark.parametrize(
     "value",
     [

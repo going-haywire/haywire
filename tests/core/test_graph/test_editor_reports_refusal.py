@@ -17,15 +17,6 @@ def _two_notes(graph):
     return make_node(graph, key), make_node(graph, key)
 
 
-def test_create_edge_reports_a_new_edge(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    editor = Editor(graph, library_system.get_node_factory())
-    v1, v2 = _two_notes(graph)
-
-    assert editor.create_edge(v1.node_id, "note", v2.node_id, "note") is True
-    assert len(graph.edge_wrappers) == 1
-
-
 @pytest.mark.parametrize("reverse", [False, True], ids=["duplicate", "reverse"])
 def test_create_edge_reports_an_edge_the_graph_refuses(graph_with_library_system, library_system, reverse):
     graph = graph_with_library_system

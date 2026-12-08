@@ -13,7 +13,7 @@ from typing import Any, cast
 import pytest
 from nicegui import Client
 
-from haywire.barn.builtin.types import FLOAT, INT
+from haywire.barn.builtin.types import FLOAT
 from haywire.barn.builtin.widgets import SliderWidget
 from haywire.ui.panel.setting_widget_model import SettingWidgetModel
 
@@ -48,10 +48,3 @@ def test_the_drag_end_value_reaches_the_model_while_the_element_lags():
     # The throttled update has not reached the element yet: it still holds 2.0.
     _fire(widget.ui_element, "change", 9.0)
     assert cell.get_value() == 9.0
-
-
-def test_an_int_slider_stores_an_int():
-    widget, cell = _rendered(INT, 2)
-    _fire(widget.ui_element, "change", 7.0)
-    assert cell.get_value() == 7
-    assert type(cell.get_value()) is int

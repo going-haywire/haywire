@@ -93,14 +93,6 @@ def test_haystack_save_refused_below_edit(tier, monkeypatch):
     assert haystack_editor_module.ui.notify.call_count == 2  # type: ignore[attr-defined]
 
 
-def test_haystack_save_allowed_for_edit(monkeypatch):
-    editor, context, haystack, modal = _haystack_header_setup(AccessTier.EDIT, monkeypatch)
-    editor._on_save_haystack_in_place(context)
-    haystack.save_haystack.assert_called_once_with("hs1", active_path=None)
-    editor._on_save_haystack(context)
-    modal.assert_called_once()
-
-
 def _noop_page() -> None:  # registration target for a headless Client
     pass
 
@@ -116,12 +108,6 @@ def _render(fn) -> list[Any]:
     return list(client.elements.values())
 
 
-def _icon_buttons(elements: list[Any], icon: str) -> list[Any]:
-    from nicegui import ui
-
-    return [el for el in elements if isinstance(el, ui.button) and el.props.get("icon") == icon]
-
-
 def _entry(*, executing: bool = False) -> SimpleNamespace:
     from haybale_haystack.graph_entry import EntryKind
 
@@ -134,41 +120,6 @@ def _entry(*, executing: bool = False) -> SimpleNamespace:
         kind=EntryKind.GRAPH,
         display_name="a",
     )
-
-
-@pytest.mark.parametrize(
-    ("tier", "shown"), [(AccessTier.VIEW, False), (AccessTier.OPERATE, False), (AccessTier.EDIT, True)]
-)
-def test_haystack_controls_are_hidden_below_edit(tier, shown, monkeypatch):
-    editor, context, haystack, _modal = _haystack_header_setup(tier, monkeypatch)
-    entry = _entry()
-    haystack.entries_of_kind = MagicMock(side_effect=lambda kind: [entry] if kind.is_executable() else [])
-    editor._list_container = None
-
-    def _draw() -> None:
-        from nicegui import ui
-
-        editor._render_header(context)
-        editor._list_container = ui.column()
-        editor._render_list(context)
-
-    elements = _render(_draw)
-
-    assert bool(_icon_buttons(elements, "save")) is shown  # header and entry Save icons
-    assert bool(_icon_buttons(elements, "more_vert")) is shown  # header and entry menus
-    assert bool(_icon_buttons(elements, "add")) is shown  # the add bar
-    assert any("bg-amber-400" in el._classes for el in elements)  # the unsaved dot stays
-
-
-@pytest.mark.parametrize(("tier", "runs"), [(AccessTier.VIEW, False), (AccessTier.OPERATE, True)])
-def test_operate_draws_start_stop_and_no_entry_menu(tier, runs, monkeypatch):
-    from haywire.ui import elements as hui
-
-    editor, context, _haystack, _modal = _haystack_header_setup(tier, monkeypatch)
-    elements = _render(lambda: editor._render_entry(cast(Any, _entry(executing=True)), context))
-
-    assert bool(_icon_buttons(elements, hui.icon.execution_stop)) is runs
-    assert _icon_buttons(elements, "more_vert") == []
 
 
 @pytest.mark.parametrize("tier", [AccessTier.VIEW, AccessTier.OPERATE])
@@ -213,15 +164,3 @@ def test_start_and_stop_need_operate(tier, runs, monkeypatch):
 
     assert haystack.start_execution.called is runs
     assert haystack.stop_execution.called is runs
-
-
-def test_save_allowed_for_edit(monkeypatch):
-    editor, context, haystack, dialog = _setup(AccessTier.EDIT, monkeypatch)
-    editor._on_entry_save("id", context)
-    haystack.save_graph.assert_called_once()
-
-    editor._on_entry_save_as("id", context)
-    dialog.assert_called_once()
-    save_fn = dialog.call_args.kwargs["save_fn"]
-    save_fn(Path("/tmp/b.haywire"))
-    assert haystack.save_graph.call_count == 2

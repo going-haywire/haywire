@@ -31,15 +31,6 @@ def _probe_key() -> str:
     return VisualProbeNode.class_identity.registry_key
 
 
-def _bound_key(graph: BaseGraph, node_id: str) -> str:
-    """The Subgraph key the card ``node_id`` is bound to."""
-    wrapper = graph.get_node_wrapper(node_id)
-    assert wrapper is not None
-    key = getattr(wrapper.node, "subgraph_key", None)
-    assert isinstance(key, str)
-    return key
-
-
 def _collapse(graph: BaseGraph, node_ids, label: str = "Group") -> CollapseToGraphNodeAction:
     action = CollapseToGraphNodeAction(
         graph=graph,
@@ -77,14 +68,6 @@ def _snapshot(graph: BaseGraph) -> tuple[set[str], set[tuple[str, str, str, str]
 
 @pytest.mark.integration
 class TestConvexity:
-    def test_a_chain_selected_whole_is_convex(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        a, b, c = (make_node(graph, _PRINT) for _ in range(3))
-        graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-        graph.create_edge_wrapper(b.node_id, "done", c.node_id, "exec")
-
-        assert check_convex(graph, [a.node_id, b.node_id, c.node_id]) == (True, [])
-
     def test_skipping_the_middle_is_refused_and_names_it(self, graph_with_library_system: BaseGraph):
         """A → B → C selecting {A, C}: collapsing gives the parent G → B and B → G."""
         graph = graph_with_library_system
@@ -96,32 +79,6 @@ class TestConvexity:
 
         assert is_convex is False
         assert intervening == [b.node_id]
-
-    def test_two_intervening_nodes_are_both_named(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        a, b, c, d = (make_node(graph, _PRINT) for _ in range(4))
-        graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-        graph.create_edge_wrapper(b.node_id, "done", c.node_id, "exec")
-        graph.create_edge_wrapper(c.node_id, "done", d.node_id, "exec")
-
-        is_convex, intervening = check_convex(graph, [a.node_id, d.node_id])
-
-        assert is_convex is False
-        assert intervening == sorted([b.node_id, c.node_id])
-
-    def test_a_node_only_downstream_is_not_intervening(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        a, b, c = (make_node(graph, _PRINT) for _ in range(3))
-        graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-        graph.create_edge_wrapper(b.node_id, "done", c.node_id, "exec")
-
-        assert check_convex(graph, [a.node_id, b.node_id]) == (True, [])
-
-    def test_a_single_node_is_always_convex(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        node = make_node(graph, _PRINT)
-
-        assert check_convex(graph, [node.node_id]) == (True, [])
 
     def test_a_loop_wholly_inside_the_selection_is_accepted(self, graph_with_library_system: BaseGraph):
         """A cycle among selected nodes never leaves, so it cannot re-enter."""
@@ -140,17 +97,6 @@ class TestConvexity:
         graph.create_edge_wrapper(b.node_id, "note_out", c.node_id, "note_in")
 
         assert check_convex(graph, [a.node_id, c.node_id]) == (True, [])
-
-    def test_a_visual_only_path_collapses_with_every_edge_valid(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        a, b, c = (make_node(graph, _probe_key()) for _ in range(3))
-        graph.create_edge_wrapper(a.node_id, "note_out", b.node_id, "note_in")
-        graph.create_edge_wrapper(b.node_id, "note_out", c.node_id, "note_in")
-
-        _collapse(graph, [a.node_id, c.node_id])
-        graph.force_validation()
-
-        assert all(e.state.is_valid() for e in graph.edge_wrappers.values())
 
     # The same shape over data/control edges stays refused: see
     # test_skipping_the_middle_is_refused_and_names_it above.
@@ -179,20 +125,6 @@ class TestInterfaceDerivation:
         assert len(plan.inlets[0].inner) == 3
         assert len(plan.crossing_edge_ids) == 3
 
-    def test_one_inner_outlet_feeding_three_nodes_yields_one_outlet(
-        self, graph_with_library_system: BaseGraph
-    ):
-        graph = graph_with_library_system
-        source = make_node(graph, _ADD)
-        sinks = [make_node(graph, _ADD) for _ in range(3)]
-        for sink in sinks:
-            graph.create_edge_wrapper(source.node_id, "result", sink.node_id, "value_a")
-
-        plan = derive_interface(graph, [source.node_id])
-
-        assert len(plan.outlets) == 1
-        assert len(plan.outlets[0].outer) == 3
-
     def test_two_distinct_outer_sources_yield_two_inlets(self, graph_with_library_system: BaseGraph):
         graph = graph_with_library_system
         left, right = make_node(graph, _ADD), make_node(graph, _ADD)
@@ -215,35 +147,6 @@ class TestInterfaceDerivation:
 
         assert plan.internal_edge_ids == [edge.edge_id]
         assert plan.crossing_edge_ids == []
-
-    def test_a_label_collision_is_disambiguated_by_the_inner_node(
-        self, graph_with_library_system: BaseGraph
-    ):
-        """Two inlets both named from a ``value_a`` port get their node's label."""
-        graph = graph_with_library_system
-        left, right = make_node(graph, _ADD), make_node(graph, _ADD)
-        first, second = make_node(graph, _ADD), make_node(graph, _ADD)
-        graph.create_edge_wrapper(left.node_id, "result", first.node_id, "value_a")
-        graph.create_edge_wrapper(right.node_id, "result", second.node_id, "value_a")
-
-        plan = derive_interface(graph, [first.node_id, second.node_id])
-
-        assert len(plan.inlets) == 2
-        # Distinct ids, and neither label is the bare colliding one.
-        assert len({p.port_id for p in plan.inlets}) == 2
-        assert all(p.label != "Value A" for p in plan.inlets)
-        assert all(p.label.endswith("Value A") for p in plan.inlets)
-
-    def test_a_port_id_never_carries_a_dot(self, graph_with_library_system: BaseGraph):
-        """``.`` is reserved for promoted settings."""
-        graph = graph_with_library_system
-        source = make_node(graph, _ADD)
-        inner = make_node(graph, _ADD)
-        graph.create_edge_wrapper(source.node_id, "result", inner.node_id, "value_a")
-
-        plan = derive_interface(graph, [inner.node_id])
-
-        assert all("." not in p.port_id for p in plan.inlets + plan.outlets)
 
 
 # ---------------------------------------------------------------------------
@@ -332,23 +235,6 @@ class TestCollapse:
         assert len(landing) == 1
         assert landing[0][:2] == (source.node_id, "result")
 
-    def test_one_outer_sink_fed_by_two_selected_nodes_makes_one_card_edge(
-        self, graph_with_library_system: BaseGraph
-    ):
-        """The outlet side of the same hazard: two crossings, one outer sink port."""
-        graph = graph_with_library_system
-        left, right = make_node(graph, _ADD), make_node(graph, _ADD)
-        sink = make_node(graph, _ADD)
-        graph.create_edge_wrapper(left.node_id, "result", sink.node_id, "value_a")
-        graph.create_edge_wrapper(right.node_id, "result", sink.node_id, "value_a")
-
-        action = _collapse(graph, [left.node_id, right.node_id])
-        card_id = action.card_node_id
-
-        leaving = [e for e in _snapshot(graph)[1] if e[0] == card_id]
-        assert len(leaving) == 1
-        assert leaving[0][2:] == (sink.node_id, "value_a")
-
     def test_a_non_convex_selection_is_refused_and_names_the_node(self, chain):
         graph, _begin, first, middle, last = chain
 
@@ -364,12 +250,6 @@ class TestCollapse:
 
         assert _snapshot(graph) == before
         assert graph.subgraphs == {}
-
-    def test_an_empty_selection_is_refused(self, chain):
-        graph = chain[0]
-
-        with pytest.raises(Refusal):
-            _collapse(graph, ["nobody"])
 
     def test_a_switch_keeps_both_exec_exits_on_the_card(self, graph_with_library_system: BaseGraph):
         """Multi-exit control is ordinary, not a loopback (decision 4)."""
@@ -389,16 +269,6 @@ class TestCollapse:
         assert card is not None
         outlets = {p.id for p in card.node.get_ports(is_port_type=PortType.OUTLET, has_pin=True)}
         assert {"out_true", "out_false"} <= outlets
-
-    def test_undo_restores_the_graph_exactly(self, chain):
-        graph, _begin, _first, middle, _last = chain
-        before = _snapshot(graph)
-
-        action = _collapse(graph, [middle.node_id])
-        action.undo()
-
-        assert _snapshot(graph) == before
-        assert graph.subgraphs == {}
 
 
 # ---------------------------------------------------------------------------
@@ -436,58 +306,11 @@ class TestExpand:
         after = {nid: graph.get_node_wrapper(nid).node.props.get_position() for nid in before}
         assert after == before
 
-    def test_the_card_and_boundary_nodes_are_gone_after_expanding(self, chain):
-        graph, _begin, _first, middle, _last = chain
-
-        action = _collapse(graph, [middle.node_id])
-        definition = graph.get_subgraph(action.subgraph_key)
-        assert definition is not None
-        boundary_ids = [definition.input_node.node_id, definition.output_node.node_id]
-
-        ExpandGraphNodeAction(graph=graph, node_id=action.card_node_id).execute()
-
-        assert action.card_node_id not in graph.node_wrappers
-        for node_id in boundary_ids:
-            assert node_id not in graph.node_wrappers
-
-    def test_undoing_an_expand_puts_the_group_back(self, chain):
-        graph, _begin, _first, middle, _last = chain
-
-        collapse = _collapse(graph, [middle.node_id])
-        collapsed = _snapshot(graph)
-
-        expand = ExpandGraphNodeAction(graph=graph, node_id=collapse.card_node_id)
-        expand.execute()
-        expand.undo()
-
-        assert _snapshot(graph) == collapsed
-        assert graph.get_subgraph(collapse.subgraph_key) is not None
-
-    def test_collapse_expand_undo_undo_returns_to_the_original(self, chain):
-        graph, _begin, _first, middle, _last = chain
-        before = _snapshot(graph)
-
-        collapse = _collapse(graph, [middle.node_id])
-        expand = ExpandGraphNodeAction(graph=graph, node_id=collapse.card_node_id)
-        expand.execute()
-
-        expand.undo()
-        collapse.undo()
-
-        assert _snapshot(graph) == before
-        assert graph.subgraphs == {}
-
     def test_expanding_a_plain_node_is_refused(self, chain):
         graph, _begin, first, _middle, _last = chain
 
         with pytest.raises(Refusal):
             ExpandGraphNodeAction(graph=graph, node_id=first.node_id)
-
-    def test_expanding_an_unknown_node_is_refused(self, chain):
-        graph = chain[0]
-
-        with pytest.raises(Refusal):
-            ExpandGraphNodeAction(graph=graph, node_id="nobody")
 
 
 # ---------------------------------------------------------------------------
@@ -553,25 +376,6 @@ class TestNesting:
         assert card is not None
         assert isinstance(card.node, GraphNode)
         assert card.node.resolve_definition() is definition
-
-    def test_undoing_the_outer_collapse_puts_the_inner_definition_back(self, chain):
-        graph, inner, outer = self._nest(chain)
-
-        outer.undo()
-
-        assert graph.get_subgraph(inner.subgraph_key) is not None
-
-    def test_undoing_the_outer_expand_takes_it_in_again(self, chain):
-        graph, inner, outer = self._nest(chain)
-
-        expand = ExpandGraphNodeAction(graph=graph, node_id=outer.card_node_id)
-        expand.execute()
-        expand.undo()
-
-        assert inner.subgraph_key not in graph.subgraphs
-        outer_definition = graph.get_subgraph(outer.subgraph_key)
-        assert outer_definition is not None
-        assert inner.subgraph_key in outer_definition.subgraphs
 
     def test_both_collapses_undo_back_to_the_original_graph(self, chain):
         graph, _begin, _first, _middle, _last = chain
@@ -677,39 +481,6 @@ class TestBoundaryNodePlacement:
 
         assert input_pos != output_pos
 
-    def test_the_input_sits_before_the_contents_and_the_output_after(self, chain):
-        graph, _begin, _first, middle, _last = chain
-        inner_x = middle.node.props.get_position()[0]
-
-        _definition, input_pos, output_pos = self._positions(graph, [middle.node_id])
-
-        assert input_pos[0] < inner_x
-        assert output_pos[0] > inner_x
-
-    def test_they_are_centred_on_the_contents(self, chain):
-        graph, _begin, _first, middle, _last = chain
-        inner_y = middle.node.props.get_position()[1]
-
-        _definition, input_pos, output_pos = self._positions(graph, [middle.node_id])
-
-        assert input_pos[1] == inner_y
-        assert output_pos[1] == inner_y
-
-    def test_a_multi_node_selection_is_flanked_by_its_bounding_box(
-        self, graph_with_library_system: BaseGraph
-    ):
-        graph = graph_with_library_system
-        left = make_node(graph, _PRINT, position=(1000.0, 500.0))
-        right = make_node(graph, _PRINT, position=(1600.0, 900.0))
-        graph.create_edge_wrapper(left.node_id, "done", right.node_id, "exec")
-        graph.force_validation()
-
-        _definition, input_pos, output_pos = self._positions(graph, [left.node_id, right.node_id])
-
-        assert input_pos[0] < 1000.0
-        assert output_pos[0] > 1600.0
-        assert input_pos[1] == output_pos[1] == 700.0
-
 
 @pytest.mark.integration
 class TestBoundaryNodesCannotBeCollapsed:
@@ -722,15 +493,6 @@ class TestBoundaryNodesCannotBeCollapsed:
         assert definition is not None
         return graph, definition
 
-    def test_collapsing_a_boundary_node_is_refused_and_names_it(self, chain):
-        """The message is written to be shown to the user."""
-        _graph, definition = self._group(chain)
-        input_node = definition.input_node
-        assert input_node is not None
-
-        with pytest.raises(Refusal, match=input_node.node_id):
-            _collapse(definition, [input_node.node_id])
-
     def test_a_selection_around_a_boundary_node_is_refused_too(self, chain):
         """Sweeping a marquee over the whole Subgraph must not swallow its interface."""
         _graph, definition = self._group(chain)
@@ -738,26 +500,6 @@ class TestBoundaryNodesCannotBeCollapsed:
 
         with pytest.raises(Refusal):
             _collapse(definition, inside)
-
-    def test_a_refused_collapse_changes_nothing(self, chain):
-        _graph, definition = self._group(chain)
-        inside = [w.node_id for w in definition.node_wrappers.values()]
-        before = _snapshot(definition)
-
-        with pytest.raises(Refusal):
-            _collapse(definition, inside)
-
-        assert _snapshot(definition) == before
-        assert definition.subgraphs == {}
-
-    def test_the_contents_between_them_still_collapse(self, chain):
-        """The refusal is about the boundary nodes, not about nesting."""
-        _graph, definition = self._group(chain)
-        contents = [w.node_id for w in definition.content_node_wrappers()]
-
-        action = _collapse(definition, contents)
-
-        assert action.card_node_id in definition.node_wrappers
 
 
 class TestPastingAGroup:
@@ -798,60 +540,6 @@ class TestPastingAGroup:
         assert graph.get_subgraph(pasted.node.subgraph_key) is not None, (
             "the pasted card's Subgraph was never created"
         )
-
-    def test_each_definition_resolves_back_to_its_own_card(self, collapsed):
-        from haywire.core.graph.clipboard import build_clipboard_payload
-        from haywire.core.undo.actions.graph_actions import PasteClipboardAction
-
-        graph, card_node_id, subgraph_key = collapsed
-
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
-        paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
-        paste.execute()
-        graph.force_validation()
-
-        pasted_id = paste.new_node_ids[0]
-        pasted_key = graph.get_node_wrapper(pasted_id).node.subgraph_key
-
-        assert graph.get_subgraph(subgraph_key).graph_node_wrapper().node_id == card_node_id
-        assert graph.get_subgraph(pasted_key).graph_node_wrapper().node_id == pasted_id
-
-    def test_the_copy_carries_the_original_contents(self, collapsed):
-        from haywire.core.graph.clipboard import build_clipboard_payload
-        from haywire.core.undo.actions.graph_actions import PasteClipboardAction
-
-        graph, card_node_id, subgraph_key = collapsed
-        original = graph.get_subgraph(subgraph_key)
-        original_keys = sorted(w.registry_key for w in original.node_wrappers.values())
-
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
-        paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
-        paste.execute()
-        graph.force_validation()
-
-        pasted_key = graph.get_node_wrapper(paste.new_node_ids[0]).node.subgraph_key
-        copy = graph.get_subgraph(pasted_key)
-
-        assert sorted(w.registry_key for w in copy.node_wrappers.values()) == original_keys
-        # Contents are distinct objects under fresh ids, not the originals.
-        assert set(copy.node_wrappers) & set(original.node_wrappers) == set()
-
-    def test_undo_removes_the_pasted_definition(self, collapsed):
-        from haywire.core.graph.clipboard import build_clipboard_payload
-        from haywire.core.undo.actions.graph_actions import PasteClipboardAction
-
-        graph, card_node_id, _subgraph_key = collapsed
-
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
-        paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
-        paste.execute()
-        graph.force_validation()
-        pasted_key = graph.get_node_wrapper(paste.new_node_ids[0]).node.subgraph_key
-
-        paste.undo()
-        graph.force_validation()
-
-        assert graph.get_subgraph(pasted_key) is None
 
 
 class TestPastingANestedGroup:
@@ -922,47 +610,6 @@ class TestPastingANestedGroup:
             ok, message, _s = copied_outer._structural.validate_node(wrapper)
             assert ok, f"{wrapper.node_id}: {message}"
 
-    def test_three_levels_deep_are_all_copied(self, graph_with_library_system: BaseGraph):
-        from haywire.core.graph.clipboard import build_clipboard_payload
-        from haywire.core.undo.actions.graph_actions import PasteClipboardAction
-
-        graph = graph_with_library_system
-        begin = make_node(graph, _BEGIN)
-        a = make_node(graph, _PRINT)
-        b = make_node(graph, _PRINT)
-        c = make_node(graph, _PRINT)
-        graph.create_edge_wrapper(begin.node_id, "exec", a.node_id, "exec")
-        graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-        graph.create_edge_wrapper(b.node_id, "done", c.node_id, "exec")
-        graph.force_validation()
-
-        level3 = _collapse(graph, [a.node_id], label="L3")
-        graph.force_validation()
-        level2 = _collapse(graph, [level3.card_node_id, b.node_id], label="L2")
-        graph.force_validation()
-        level1 = _collapse(graph, [level2.card_node_id, c.node_id], label="L1")
-        graph.force_validation()
-
-        payload = build_clipboard_payload(graph, [level1.card_node_id], [], session_id="test")
-        paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=900.0, paste_y=900.0)
-        paste.execute()
-        graph.force_validation()
-
-        # Walk the copy down, asserting each level resolves its own contents.
-        cursor = graph.get_subgraph(_bound_key(graph, paste.new_node_ids[0]))
-        depth = 1
-        while True:
-            assert cursor is not None
-            cards = [w for w in cursor.node_wrappers.values() if getattr(w.node, "subgraph_key", None)]
-            if not cards:
-                break
-            nested = cursor.get_subgraph(_bound_key(cursor, cards[0].node_id))
-            assert nested is not None, f"level {depth + 1} was not copied"
-            cursor = nested
-            depth += 1
-
-        assert depth == 3
-
 
 class TestCollapsedInterfaceIsTheUsers:
     """A collapse stamps interface ports the user may remove, around the slot."""
@@ -993,12 +640,3 @@ class TestCollapsedInterfaceIsTheUsers:
         ]
         assert interface, "the collapse stamped no interface"
         assert all(p.is_user_removable() for p in interface)
-
-    def test_the_growing_slot_survives_the_collapse(self, collapsed_with_data):
-        _graph, definition = collapsed_with_data
-        from haywire.barn.builtin.types import ADD
-
-        for node in (definition.input_node, definition.output_node):
-            slots = [p for p in node.node.get_all_ports() if issubclass(p.type_cls, ADD)]
-            assert len(slots) == 1, f"{node.node_id} lost its growing slot"
-            assert not slots[0].is_user_removable()

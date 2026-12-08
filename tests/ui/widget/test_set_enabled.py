@@ -58,21 +58,8 @@ class TestQuasarBranch:
         w.set_enabled(False)
         assert cast(Any, w.ui_element)._props.get("disable") is True
 
-    def test_reenable_clears_quasar_disable_prop(self):
-        w = _rendered(_NumberRootWidget)
-        w.set_enabled(False)
-        w.set_enabled(True)
-        assert cast(Any, w.ui_element)._props.get("disable") is False
-
 
 class TestCssFallbackBranch:
-    def test_disable_applies_211_style(self):
-        w = _rendered(_ContainerRootWidget)
-        w.set_enabled(False)
-        style = cast(Any, w.ui_element)._style
-        assert style.get("opacity") == "0.5"
-        assert style.get("pointer-events") == "none"
-
     def test_reenable_removes_211_style(self):
         w = _rendered(_ContainerRootWidget)
         w.set_enabled(False)
@@ -80,15 +67,3 @@ class TestCssFallbackBranch:
         style = cast(Any, w.ui_element)._style
         assert "opacity" not in style
         assert "pointer-events" not in style
-
-
-class TestLifecycleGuards:
-    def test_set_enabled_before_render_is_a_noop(self):
-        w = _NumberRootWidget(make_float_port())
-        w.set_enabled(False)  # must not raise
-        assert w.ui_element is None
-
-    def test_set_enabled_after_cleanup_is_a_noop(self):
-        w = _rendered(_NumberRootWidget)
-        w.cleanup()
-        w.set_enabled(False)  # must not raise

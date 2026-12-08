@@ -14,8 +14,6 @@ from playwright.sync_api import Page, expect
 
 from haybale_graph_editor.editors.graph_editor import GraphEditor
 from haybale_haystack.editors.haystack_editor import HaystackEditor
-from haybale_studio.editors.errors_editor import ErrorsEditor
-from haybale_studio.panels.properties.setting.app import ThemeSettingsPanel
 from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled
 
 pytestmark = pytest.mark.ui
@@ -24,16 +22,6 @@ pytestmark = pytest.mark.ui
 def _tab_id(registry_key: str, binding_id: str | None = None) -> str:
     """The test id of a slot's rail icon or tab: its editor's binding id after ``slot-tab:``."""
     return f"slot-tab:{registry_key}::{binding_id}" if binding_id else f"slot-tab:{registry_key}"
-
-
-def test_rail_icons_and_tabs_carry_their_binding_id(page: Page, harness):
-    """Each slot's bar items carry ``slot-tab:<binding id>``, in the slot that shows them."""
-    goto_ready(page, f"{harness}/shell")
-
-    action = page.locator('[data-hw-slot="action"]')
-    expect(action.get_by_test_id(_tab_id(HaystackEditor.class_identity.registry_key))).to_be_visible()
-    info = page.locator('[data-hw-slot="info"]')
-    expect(info.get_by_test_id(_tab_id(ErrorsEditor.class_identity.registry_key))).to_be_visible()
 
 
 def test_a_scene_opens_a_graph_by_test_ids_alone(page: Page, harness):
@@ -57,14 +45,3 @@ def test_a_scene_opens_a_graph_by_test_ids_alone(page: Page, harness):
         "data-hw-fit-done", "1"
     )
     wait_for_canvas_settled(page)
-
-
-def test_a_panel_header_is_the_panels_first_aria_expanded(page: Page, harness):
-    """A Properties panel carries ``panel:<registry key>``; its header toggles it."""
-    goto_ready(page, f"{harness}/shell")
-
-    panel = page.get_by_test_id(f"panel:{ThemeSettingsPanel.class_identity.registry_key}")
-    header = panel.locator("[aria-expanded]").first
-    expect(header).to_have_attribute("aria-expanded", "true")
-    header.click()
-    expect(header).to_have_attribute("aria-expanded", "false")

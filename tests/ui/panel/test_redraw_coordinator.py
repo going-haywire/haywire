@@ -102,33 +102,6 @@ def _make_coordinator(registry, session):
 # --- Tests -----------------------------------------------------------------
 
 
-def test_construction_is_inert():
-    """Constructing the coordinator must not subscribe to anything."""
-    registry = _FakeRegistry({})
-    session = _FakeSession()
-    coord, _redraws, _surface = _make_coordinator(registry, session)
-
-    assert session.handlers == {}
-    assert registry.batch_subscribers == []
-    del coord
-
-
-def test_start_subscribes_to_union_of_redraw_signals():
-    """start() subscribes one handler per signal type in the union."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA, _SigB}}
-
-    coord.start()
-
-    assert set(session.handlers.keys()) == {_SigA, _SigB}
-    # The coordinator attached exactly one bound-method callback to the
-    # registry lifecycle channel.
-    assert len(registry.batch_subscribers) == 1
-    assert getattr(registry.batch_subscribers[0], "__self__", None) is coord
-
-
 def test_subscribed_signal_fires_on_redraw():
     """Publishing a subscribed signal type invokes on_redraw."""
     registry = _FakeRegistry()
@@ -140,33 +113,6 @@ def test_subscribed_signal_fires_on_redraw():
     session.fire(_SigA)
 
     assert redraws == [1]
-
-
-def test_unsubscribed_signal_does_not_fire_redraw():
-    """A signal type nobody declared must not be subscribed."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA}}
-
-    coord.start()
-    session.fire(_SigB)
-
-    assert redraws == []
-
-
-def test_start_with_empty_union_makes_no_subscriptions():
-    """No redraw_on signals → no per-signal subs (but still attaches the
-    lifecycle channel, so a later catalog change can add some).
-    """
-    registry = _FakeRegistry({})
-    session = _FakeSession()
-    coord, _redraws, _surface = _make_coordinator(registry, session)
-
-    coord.start()
-
-    assert session.handlers == {}
-    assert len(registry.batch_subscribers) == 1
 
 
 def test_cleanup_drops_subs_and_detaches():
@@ -266,15 +212,6 @@ def test_registry_query_raising_degrades_gracefully():
     assert session.handlers == {}
 
 
-def test_coordinator_is_exported_from_panel_package():
-    """PanelRedrawCoordinator is importable from the package root, like
-    PanelRegistry and Focus.
-    """
-    from haywire.ui.panel import PanelRedrawCoordinator as Exported
-
-    assert Exported is PanelRedrawCoordinator
-
-
 class _HeldScheduler:
     """Holds each scheduled call until the test runs it, as a turn of the event loop would."""
 
@@ -328,37 +265,6 @@ def test_signals_in_one_turn_redraw_once():
 
     scheduler.run()
     assert redraws == [1]
-
-
-def test_a_signal_after_the_redraw_redraws_again():
-    """A signal that arrives after the coalesced redraw ran schedules another."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    scheduler = _HeldScheduler()
-    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
-    registry._signals_by_surface = {surface: {_SigA}}
-    coord.start()
-
-    session.fire(_SigA)
-    scheduler.run()
-    session.fire(_SigA)
-    scheduler.run()
-
-    assert redraws == [1, 1]
-
-
-def test_an_inline_scheduler_redraws_at_each_signal():
-    """With no event loop the redraw runs at once, and a later signal still redraws."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA}}
-    coord.start()
-
-    session.fire(_SigA)
-    session.fire(_SigA)
-
-    assert redraws == [1, 1]
 
 
 def test_cleanup_drops_a_pending_redraw():

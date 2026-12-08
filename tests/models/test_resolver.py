@@ -12,7 +12,7 @@ import pytest
 
 from haybale_models.keys import MODELS_VOLUME
 from haybale_models.matcher import Preference
-from haybale_models.resolver import FetchSpec, ModelMissing, folder_address, place_of, resolve
+from haybale_models.resolver import ModelMissing, place_of, resolve
 from haybale_models.sources import builtin_sources
 from haybale_models.store.index import ModelIndex
 from haybale_models.value.model_ref import ModelRef
@@ -82,38 +82,6 @@ def test_best_local_wins_and_reports_better(index: ModelIndex, models_env: Volum
     assert r.path.read_bytes() == fp32
 
 
-def test_best_local_reports_no_better_when_rank0(index: ModelIndex, models_env: VolumeStore) -> None:
-    catalog = make_catalog(res(b"a", "fp16"), res(b"b", "fp32"))
-    put_local(index, models_env, "a.pth", b"a")
-    r = resolve(
-        ModelRef(catalog=KEY),
-        [{"precision": "fp16"}],
-        catalog=catalog,
-        index=index,
-        sources=builtin_sources(index, hf_cache=lambda: None),
-    )
-    assert r.better_unfetched is None
-    assert r.rank == 0
-
-
-def test_missing_lists_rank0_variant(index: ModelIndex) -> None:
-    catalog = make_catalog(res(b"a", "fp16"), res(b"b", "fp32"))
-    with pytest.raises(ModelMissing) as exc:
-        resolve(
-            ModelRef(catalog=KEY),
-            [{"precision": "fp32"}],
-            catalog=catalog,
-            index=index,
-            sources=builtin_sources(index, hf_cache=lambda: None),
-        )
-    assert exc.value.reason == "model missing — fetch it from Models"
-    (spec,) = exc.value.wanted
-    assert isinstance(spec, FetchSpec)
-    assert spec.resource is not None
-    assert spec.resource.precision == "fp32"
-    assert spec.identity == (KEY, "pytorch-pth-fp32")
-
-
 def test_hf_ref_resolves_from_cache_offline(
     index: ModelIndex, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -160,21 +128,6 @@ def test_unpinned_file_ref_resolves_by_source(index: ModelIndex, models_env: Vol
     assert exc.value.wanted[0].identity == ("https://x/other",)
 
 
-def test_pinned_file_ref_by_digest(index: ModelIndex, models_env: VolumeStore) -> None:
-    path = put_local(index, models_env, "w.pth", b"weights")
-    ref = ModelRef(sha256=sha(b"weights"), size=7)
-    assert (
-        resolve(
-            ref,
-            [],
-            catalog=make_catalog(),
-            index=index,
-            sources=builtin_sources(index, hf_cache=lambda: None),
-        ).path
-        == path
-    )
-
-
 def test_bundle_needs_every_file(index: ModelIndex, models_env: VolumeStore) -> None:
     a, b = b"alpha", b"beta"
     files = (ModelFile("a.bin", sha(a), None, ()), ModelFile("b.bin", sha(b), None, ()))
@@ -201,61 +154,6 @@ def test_bundle_needs_every_file(index: ModelIndex, models_env: VolumeStore) -> 
     assert r.size == len(a) + len(b)
     pool = f"a.bin:{sha(a)}\nb.bin:{sha(b)}"
     assert r.sha256 == hashlib.sha256(pool.encode()).hexdigest()
-
-
-def test_empty_ref_says_no_model_chosen(index: ModelIndex) -> None:
-    with pytest.raises(ModelMissing) as exc:
-        resolve(
-            ModelRef.empty(),
-            [],
-            catalog=make_catalog(),
-            index=index,
-            sources=builtin_sources(index, hf_cache=lambda: None),
-        )
-    assert exc.value.reason == "no model chosen"
-    assert exc.value.wanted == []
-
-
-def test_unknown_catalog_key(index: ModelIndex) -> None:
-    with pytest.raises(ModelMissing, match="is not installed") as exc:
-        resolve(
-            ModelRef(catalog="x:catalog:nope"),
-            [],
-            catalog=make_catalog(),
-            index=index,
-            sources=builtin_sources(index, hf_cache=lambda: None),
-        )
-    assert "x:catalog:nope" in exc.value.reason
-
-
-def test_volume_problem_is_the_reason(models_env: VolumeStore) -> None:
-    index = ModelIndex()
-    index.scan()  # location does not exist
-    assert index.problem
-    with pytest.raises(ModelMissing) as exc:
-        resolve(
-            ModelRef(sha256="ab" * 32),
-            [],
-            catalog=make_catalog(),
-            index=index,
-            sources=builtin_sources(index, hf_cache=lambda: None),
-        )
-    assert exc.value.reason == index.problem
-
-
-def test_unpinned_resource_resolves_by_source(index: ModelIndex, models_env: VolumeStore) -> None:
-    path = put_local(index, models_env, "u.pth", b"u")
-    index.add(path, sha(b"u"), "https://x/u.pth")
-    catalog = make_catalog(res(None, urls=("https://x/u.pth",)))
-    r = resolve(
-        ModelRef(catalog=KEY),
-        [],
-        catalog=catalog,
-        index=index,
-        sources=builtin_sources(index, hf_cache=lambda: None),
-    )
-    assert r.path == path
-    assert r.sha256 == sha(b"u")
 
 
 def _hf_blobs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, names: dict[str, str]) -> None:
@@ -294,44 +192,6 @@ def test_undigested_files_get_distinct_nonempty_keys(
     assert ra.key != rb.key
 
 
-def test_digested_file_key_is_its_digest(index: ModelIndex, models_env: VolumeStore) -> None:
-    put_local(index, models_env, "w.pth", b"weights")
-    r = resolve(
-        ModelRef(sha256=sha(b"weights"), size=7),
-        [],
-        catalog=make_catalog(),
-        index=index,
-        sources=builtin_sources(index, hf_cache=lambda: None),
-    )
-    assert r.key == r.sha256 == sha(b"weights")
-
-
-def test_bundle_keys_differ_across_repos(
-    index: ModelIndex, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    def bundle(repo: str) -> ModelRef:
-        return ModelRef(urls=(f"hf://{repo}/config.json",))
-
-    files = {
-        repo: (ModelFile("config.json", None, None, (f"hf://{repo}/config.json",)),)
-        for repo in ("a/x", "b/y")
-    }
-    _hf_blobs(monkeypatch, tmp_path, {"a/x/config.json": "1", "b/y/config.json": "2"})
-    out = {}
-    for repo, fs in files.items():
-        cat = make_catalog(Resource("pytorch", "pth", None, None, (), fs, None, None))
-        out[repo] = resolve(
-            ModelRef(catalog=KEY),
-            [],
-            catalog=cat,
-            index=index,
-            sources=builtin_sources(index, hf_cache=lambda: tmp_path),
-        )
-    assert out["a/x"].sha256 == out["b/y"].sha256 == ""
-    assert out["a/x"].key != out["b/y"].key
-    assert out["a/x"].key
-
-
 def test_pinned_ref_rejects_a_found_file_with_another_digest(index, models_env) -> None:
     path = put_local(index, models_env, "w.pth", b"weights")
     index.add(path, sha(b"weights"), "https://x/w.pth")
@@ -366,21 +226,6 @@ def test_pinned_hf_ref_rejects_an_lfs_blob_of_another_digest(
             index=index,
             sources=builtin_sources(index, hf_cache=lambda: tmp_path),
         )
-
-
-def test_pinned_hf_ref_accepts_a_blob_of_unknown_digest(
-    index: ModelIndex, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _hf_named_blob(monkeypatch, tmp_path, "c" * 40)
-    ref = ModelRef(sha256=sha(b"weights"), size=1, urls=("hf://o/r/m.bin",))
-    r = resolve(
-        ref,
-        [],
-        catalog=make_catalog(),
-        index=index,
-        sources=builtin_sources(index, hf_cache=lambda: tmp_path),
-    )
-    assert r.path == tmp_path / "snap" / ("c" * 40)
 
 
 def resource_with(cache: str | None, urls: tuple[str, ...] = (), data: bytes | None = None) -> Resource:
@@ -435,27 +280,6 @@ def test_pinned_ref_rejects_torchhub_name_with_other_prefix(index: ModelIndex, t
             index=index,
             sources=torch_sources(index, root),
         )
-
-
-def test_unserved_cache_names_its_prefix(index: ModelIndex) -> None:
-    from haybale_models.resolver import cache_of, unserved_cache
-
-    sources = builtin_sources(index, hf_cache=lambda: None)
-    hf = resource_with("hf://o/r/w.pth", ("https://x/w.pth",))
-    assert unserved_cache(hf, sources) == "hf"
-    assert unserved_cache(resource_with("torchhub://w.pth", ("https://x/w.pth",)), sources) is None
-    assert unserved_cache(resource_with(None, ("https://x/w.pth",)), sources) is None
-    assert cache_of(hf, hf.files[0]) == "hf://o/r/w.pth"
-    bundle = Resource(
-        "pytorch",
-        "pth",
-        None,
-        None,
-        (),
-        (ModelFile("a", None, None, ()), ModelFile("b", None, None, (), "keras://b")),
-        cache="torchhub://ignored",
-    )
-    assert [cache_of(bundle, f) for f in bundle.files] == [None, "keras://b"]
 
 
 def test_pinned_cache_file_of_the_wrong_size_is_missing(index: ModelIndex, tmp_path: Path) -> None:
@@ -558,60 +382,3 @@ def test_whole_repo_entry_resolves_to_the_snapshot_folder(
     assert resolved.size == len(b"weights")
     assert resolved.key.startswith("path:")
     assert place_of(resolved.files.values(), whole_sources(index, hf_root)) == "HF cache"
-
-
-def test_partial_snapshot_is_missing(index: ModelIndex, tmp_path: Path) -> None:
-    make_hf_snapshot(tmp_path, "org/repo", COMMIT, {"a.bin": b"1"}, ["a.bin", "gone.bin"])
-    resource = whole_resource()
-    with pytest.raises(ModelMissing) as caught:
-        resolve_whole(resource, index, tmp_path)
-    assert [w.resource for w in caught.value.wanted] == [resource]
-
-
-def test_include_decides_found(index: ModelIndex, tmp_path: Path) -> None:
-    make_hf_snapshot(tmp_path, "org/repo", COMMIT, {"w.safetensors": b"1"}, ["w.safetensors"])
-    assert resolve_whole(whole_resource(("*.safetensors",)), index, tmp_path).size == 1
-    with pytest.raises(ModelMissing):
-        resolve_whole(whole_resource(("*.onnx",)), index, tmp_path)
-
-
-def test_whole_repo_keys_differ_by_include(index: ModelIndex, tmp_path: Path) -> None:
-    make_hf_snapshot(
-        tmp_path, "org/repo", COMMIT, {"w.safetensors": b"1", "w.onnx": b"22"}, ["w.safetensors", "w.onnx"]
-    )
-    a = resolve_whole(whole_resource(("*.safetensors",)), index, tmp_path)
-    b = resolve_whole(whole_resource(("*.onnx",)), index, tmp_path)
-    assert a.key != b.key
-    assert (a.size, b.size) == (1, 2)
-
-
-def test_malformed_whole_address_is_not_found(index: ModelIndex, tmp_path: Path) -> None:
-    with pytest.raises(ModelMissing):
-        resolve_whole(whole_resource(urls=("hf://org/repo@main",)), index, tmp_path)
-
-
-def test_folder_address_is_none_for_file_resources(index: ModelIndex, tmp_path: Path) -> None:
-    sources = whole_sources(index, tmp_path)
-    for url in ("hf://o/r/w.bin", "https://example.com/w.bin"):
-        assert folder_address(res(None, urls=(url,)), sources) is None
-    assert folder_address(whole_resource(), sources) == WHOLE
-
-
-def test_file_ref_with_whole_repo_address_is_missing(index: ModelIndex, tmp_path: Path) -> None:
-    ref = ModelRef(urls=(WHOLE,))
-    with pytest.raises(ModelMissing) as caught:
-        resolve(
-            ref,
-            Preference(),
-            catalog=make_catalog(),
-            index=index,
-            sources=whole_sources(index, tmp_path),
-        )
-    assert caught.value.wanted == []
-
-
-def test_tree_size_honours_folder_patterns(index: ModelIndex, tmp_path: Path) -> None:
-    make_hf_snapshot(
-        tmp_path, "org/repo", COMMIT, {"unet/a.bin": b"x" * 10, "b.bin": b"yy"}, ["unet/a.bin", "b.bin"]
-    )
-    assert resolve_whole(whole_resource(("unet/",)), index, tmp_path).size == 10

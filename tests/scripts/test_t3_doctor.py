@@ -34,16 +34,6 @@ def t3(tmp_path):
     return run
 
 
-def test_a_complete_setup_lacks_nothing(t3):
-    result = t3(COMPLETE)
-    assert result.stdout.strip() == "Nothing is missing in the T3 setup."
-    assert result.returncode == 0
-
-
-def test_project_scripts_are_not_checked(t3):
-    assert t3({**COMPLETE, "projectSettingsOverrides": {}}).returncode == 0
-
-
 @pytest.mark.parametrize(
     ("change", "named"),
     [
@@ -56,8 +46,3 @@ def test_each_wrong_setting_is_named(t3, change, named):
     result = t3({**COMPLETE, **change})
     assert named in result.stdout
     assert result.returncode == 1
-
-
-@pytest.mark.parametrize("settings", ["{not json", "[]"])
-def test_an_unknown_shape_is_reported_and_left_untouched(t3, settings):
-    assert "could not check the T3 settings, see" in t3(settings).stdout

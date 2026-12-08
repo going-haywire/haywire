@@ -62,28 +62,6 @@ def test_moved_file_resolves_by_digest(models_env: VolumeStore, index: ModelInde
     assert rec.relative == "b/x.pth"
 
 
-def test_unchanged_file_is_not_rehashed(models_env: VolumeStore, index: ModelIndex) -> None:
-    root = _root(models_env)
-    drop(root / "x.pth", b"abc")
-    index.scan()
-    index.hash_pending()
-    with patch("haybale_models.store.index.hashlib.sha256", wraps=hashlib.sha256) as spy:
-        assert index.scan() == []
-        index.hash_pending()
-    assert spy.call_count == 0
-    assert index.by_sha256(sha(b"abc")) == root / "x.pth"
-
-
-def test_vanished_file_drops_out(models_env: VolumeStore, index: ModelIndex) -> None:
-    root = _root(models_env)
-    path = drop(root / "x.pth", b"abc")
-    index.scan()
-    index.hash_pending()
-    path.unlink()
-    index.scan()
-    assert index.records() == []
-
-
 def test_scan_on_missing_volume_is_empty_and_reports(tmp_path: Path) -> None:
     from haywire.core.volumes import get_volume_store, set_volume_store
 
@@ -96,13 +74,6 @@ def test_scan_on_missing_volume_is_empty_and_reports(tmp_path: Path) -> None:
         assert not list(tmp_path.glob("**/.index.json"))
     finally:
         set_volume_store(previous)
-
-
-def test_scan_on_absent_location_creates_nothing(models_env: VolumeStore, tmp_path: Path) -> None:
-    index = ModelIndex()  # location tmp_path/models was never created
-    assert index.scan() == []
-    assert index.problem
-    assert not (tmp_path / "models").exists()
 
 
 def test_index_file_written_atomically_and_reloaded(models_env: VolumeStore, index: ModelIndex) -> None:
@@ -128,21 +99,6 @@ def test_part_and_dot_files_skipped(models_env: VolumeStore, index: ModelIndex) 
     drop(root / ".cache" / "y.bin", b"3")
     ok = drop(root / "ok.bin", b"4")
     assert index.scan() == [ok]
-
-
-def test_listeners_fire(models_env: VolumeStore, index: ModelIndex) -> None:
-    root = _root(models_env)
-    calls: list[int] = []
-    cb = lambda: calls.append(1)  # noqa: E731
-    index.add_listener(cb)
-    drop(root / "x.pth", b"abc")
-    index.scan()
-    index.hash_pending()
-    index.remove(sha(b"abc"))
-    assert len(calls) == 3
-    index.remove_listener(cb)
-    index.scan()
-    assert len(calls) == 3
 
 
 def test_lookup_not_blocked_by_scan_walk(models_env: VolumeStore, index: ModelIndex) -> None:

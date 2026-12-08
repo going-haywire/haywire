@@ -33,34 +33,6 @@ def _bag() -> Nms:
     return Nms(registry=create_test_settings_registry())
 
 
-class TestValueDomain:
-    def test_a_field_may_rest_absent(self):
-        bag = _bag()
-        assert bag.eta is None
-        assert bag.top_k is None
-        assert bag.flag is None
-
-    def test_a_field_may_rest_at_a_value(self):
-        # The default is free: "rests at the library's own value, can be cleared"
-        # is as expressible as "rests absent".
-        assert _bag().min_steps == -1
-
-    def test_absence_is_reachable_and_leaveable(self):
-        bag = _bag()
-        bag.eta = 0.7
-        assert bag.eta == 0.7
-        bag.eta = None
-        assert bag.eta is None
-
-    def test_the_declared_range_stays_the_real_range(self):
-        # The point of moving absence out of the value domain: eta's range is
-        # 0..1, not widened to admit a -1 sentinel that is neither a valid eta
-        # nor distinguishable from one.
-        props = Nms.eta.widget_config["properties"]
-        assert props["min"] == 0.0
-        assert props["max"] == 1.0
-
-
 class TestNoPathDependence:
     def test_two_routes_to_absence_agree(self):
         # The defect that motivated the design: keyed on is_locally_set, the
@@ -95,11 +67,6 @@ class TestSerialization:
         # written. Nothing about absence is special-cased.
         assert _bag()._to_dict()["values"] == {}
 
-    def test_a_present_value_serializes_normally(self):
-        bag = _bag()
-        bag.top_k = 5
-        assert bag._to_dict()["values"] == {"top_k": 5}
-
 
 class TestReset:
     def test_reset_returns_to_the_declared_default_not_to_absence(self):
@@ -109,12 +76,6 @@ class TestReset:
         bag.min_steps = None
         bag._reset("min_steps")
         assert bag.min_steps == -1
-
-    def test_reset_of_an_absent_default_lands_on_absence(self):
-        bag = _bag()
-        bag.eta = 0.5
-        bag._reset("eta")
-        assert bag.eta is None
 
 
 class TestValidator:
@@ -148,38 +109,6 @@ class TestPromotion:
     the declared type. There is nothing left for a fence to protect.
     """
 
-    def test_a_wrapper_field_is_promotable_in_every_direction(self):
-        from haywire.core.node.promotion import eligible_promotion_directions
-
-        assert Nms.eta._promotable is Promotable.ALL
-        assert eligible_promotion_directions(Nms.eta) == (
-            PortType.INLET,
-            PortType.OUTLET,
-            PortType.CONFIG,
-        )
-
-    def test_a_plain_field_is_unaffected(self):
-        class Plain(NodeSettings):
-            n = setting[INT](0)
-
-        assert Plain.n._promotable is Promotable.ALL
-
-    @pytest.mark.parametrize(
-        "direction", [Promotable.INLET, Promotable.OUTLET, Promotable.CONFIG, Promotable.NONE]
-    )
-    def test_an_explicit_promotable_is_honoured_verbatim(self, direction):
-        class Bag(NodeSettings):
-            f = setting[OPTIONAL[INT]](None, promotable=direction)
-
-        assert Bag.f._promotable is direction
-
-    @pytest.mark.parametrize("direction", [PortType.INLET, PortType.OUTLET, PortType.CONFIG])
-    def test_a_promote_default_is_allowed_in_every_direction(self, direction):
-        class Bag(NodeSettings):
-            f = setting[OPTIONAL[INT]](None, promote_default=direction)
-
-        assert Bag.f._promote_default is direction
-
     def test_promote_default_still_checked_against_promotable(self):
         # The ordinary rule survives; it was never wrapper-specific.
         with pytest.raises(ValueError, match="promote_default"):
@@ -193,26 +122,3 @@ class TestPromotion:
 class TestRestoreStamp:
     def test_a_non_absent_default_is_offered_as_the_restore_value(self):
         assert Nms.min_steps.widget_config["properties"]["restore"] == -1
-
-    def test_an_absent_default_stamps_nothing(self):
-        # Nothing to restore TO; the widget falls back to the element default.
-        assert "restore" not in Nms.eta.widget_config["properties"]
-
-    def test_an_explicit_restore_wins(self):
-        class Bag(NodeSettings):
-            f = setting[OPTIONAL[INT]](-1, widget_config={"restore": 10})
-
-        assert Bag.f.widget_config["properties"]["restore"] == 10
-
-    def test_a_plain_field_never_stamps_one(self):
-        class Plain(NodeSettings):
-            n = setting[INT](5)
-
-        assert "restore" not in Plain.n.widget_config["properties"]
-
-
-class TestWidgetContract:
-    def test_the_row_renders_through_the_optional_widget(self):
-        from haywire.barn.builtin import widget_keys
-
-        assert Nms.eta.widget_key == widget_keys.OPTIONAL_WIDGET

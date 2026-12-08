@@ -20,6 +20,15 @@ from haywire_studio.network.names import LocalNames, local_names, primary_addres
 pytestmark = pytest.mark.unit
 
 
+@pytest.fixture(autouse=True)
+def _no_reverse_dns():
+    """``socket.getfqdn()`` is a reverse-DNS lookup that waits out a 5 s timeout on
+    a machine without a resolver for its own name; no test here is about the FQDN.
+    """
+    with patch("haywire_studio.network.names.socket.getfqdn", return_value="localhost"):
+        yield
+
+
 def test_loopback_is_always_present():
     """A certificate that cannot serve localhost breaks the default case."""
     names = local_names()

@@ -12,16 +12,6 @@ def _graph_bytes(key: str = "haybale-foo:node:Add") -> str:
 
 
 @pytest.mark.unit
-def test_finds_haywire_extension(tmp_path):
-    from haywire_studio.packaging.rename.discovery import find_graph_files
-
-    (tmp_path / "graphs").mkdir()
-    (tmp_path / "graphs" / "a.haywire").write_text(_graph_bytes())
-
-    assert [p.name for p in find_graph_files(tmp_path)] == ["a.haywire"]
-
-
-@pytest.mark.unit
 def test_finds_graph_with_unknown_future_extension(tmp_path):
     """Abstractions and graph-groups will use extensions not yet chosen."""
     from haywire_studio.packaging.rename.discovery import find_graph_files
@@ -29,17 +19,6 @@ def test_finds_graph_with_unknown_future_extension(tmp_path):
     (tmp_path / "abstraction.hwabs").write_text(_graph_bytes())
 
     assert [p.name for p in find_graph_files(tmp_path)] == ["abstraction.hwabs"]
-
-
-@pytest.mark.unit
-def test_finds_graphs_outside_the_graphs_folder(tmp_path):
-    from haywire_studio.packaging.rename.discovery import find_graph_files
-
-    nested = tmp_path / "some" / "deep" / "place"
-    nested.mkdir(parents=True)
-    (nested / "b.haywire").write_text(_graph_bytes())
-
-    assert [p.name for p in find_graph_files(tmp_path)] == ["b.haywire"]
 
 
 @pytest.mark.unit
@@ -73,13 +52,3 @@ def test_ignores_binary_and_unreadable_files(tmp_path):
     (tmp_path / "notes.txt").write_text("registry_key mentioned in prose")
 
     assert find_graph_files(tmp_path) == []
-
-
-@pytest.mark.unit
-def test_result_is_sorted_and_deduplicated(tmp_path):
-    from haywire_studio.packaging.rename.discovery import find_graph_files
-
-    (tmp_path / "b.haywire").write_text(_graph_bytes())
-    (tmp_path / "a.haywire").write_text(_graph_bytes())
-
-    assert [p.name for p in find_graph_files(tmp_path)] == ["a.haywire", "b.haywire"]

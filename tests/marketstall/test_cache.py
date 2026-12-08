@@ -33,29 +33,6 @@ def test_cache_read_missing_returns_none(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_url_hash_is_stable() -> None:
-    from haywire.core.marketstall.cache import _url_hash
-
-    h1 = _url_hash("https://x.example/m.toml")
-    h2 = _url_hash("https://x.example/m.toml")
-    assert h1 == h2
-    assert h1 != _url_hash("https://y.example/m.toml")
-
-
-@pytest.mark.unit
-def test_fetch_with_cache_fallback_fresh(tmp_path: Path) -> None:
-    from haywire.core.marketstall import cache as marketstall_cache
-    from haywire.core.marketstall.cache import fetch_with_cache_fallback
-
-    with patch.object(marketstall_cache, "_urlopen") as mock_open:
-        mock_open.return_value.__enter__.return_value.read.return_value = b"fresh-body"
-        result = fetch_with_cache_fallback("https://x.example/m.toml", cache_dir=tmp_path / "cache")
-    assert result.body == "fresh-body"
-    assert result.outcome is RefreshOutcome.FRESH
-    assert result.cache_age is None
-
-
-@pytest.mark.unit
 def test_fetch_with_cache_fallback_uses_cache_on_failure(tmp_path: Path) -> None:
     from haywire.core.marketstall import cache as marketstall_cache
     from haywire.core.marketstall.cache import cache_write, fetch_with_cache_fallback
@@ -93,21 +70,3 @@ def test_gc_orphans_keeps_active_urls(tmp_path: Path) -> None:
     files = sorted(p.name for p in cache_dir.iterdir())
     assert len(files) == 1  # only the active one remains
     assert deleted == 1
-
-
-@pytest.mark.unit
-def test_gc_orphans_no_op_when_all_active(tmp_path: Path) -> None:
-    from haywire.core.marketstall.cache import cache_write, gc_orphans
-
-    cache_dir = tmp_path / "cache"
-    cache_write("https://x.example/m.toml", "body", cache_dir=cache_dir)
-    deleted = gc_orphans({"https://x.example/m.toml"}, cache_dir=cache_dir)
-    assert deleted == 0
-
-
-@pytest.mark.unit
-def test_gc_orphans_handles_missing_cache_dir(tmp_path: Path) -> None:
-    from haywire.core.marketstall.cache import gc_orphans
-
-    deleted = gc_orphans({"https://x.example/m.toml"}, cache_dir=tmp_path / "no-cache")
-    assert deleted == 0

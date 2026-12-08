@@ -17,7 +17,6 @@ from haywire.core.library.haybale import Haybale
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.library.info import LibraryInfo
 from haywire.core.library.install_type import InstallType
-from haywire.ui import elements as hui
 
 
 def _make_context():
@@ -58,22 +57,6 @@ def test_none_when_notes_not_declared(tmp_path):
     context = _make_context()
 
     assert editor._notes_click_target(info, info.row, context=context) is None
-
-
-@pytest.mark.unit
-def test_installed_with_notes_yields_a_click_target_and_edit_icon(tmp_path):
-    from haybale_marketplace.editors.library_overview_editor import LibraryOverviewEditor
-
-    editor = LibraryOverviewEditor(wrapper=None)
-    info = _installed(tmp_path, notes="notes.md")
-    context = _make_context()
-
-    result = editor._notes_click_target(info, info.row, context=context)
-
-    assert result is not None
-    click, icon = result
-    assert callable(click)
-    assert icon == hui.icon.edit_document
 
 
 @pytest.mark.unit

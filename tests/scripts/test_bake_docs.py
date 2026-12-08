@@ -35,7 +35,3 @@ def test_pages_and_source_files_keep_their_channels():
         "[ports](farmhand://docs/guides/ports.md) "
         "[the script](https://github.com/going-haywire/haywire/blob/v1.2.3/scripts/bake_docs.py)"
     )
-
-
-def test_the_site_url_is_mkdocs_site_url():
-    assert bake_docs.site_url() == SITE

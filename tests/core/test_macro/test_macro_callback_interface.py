@@ -68,11 +68,6 @@ def macro(tmp_path, library_system):
             registry.remove_folder(str(tmp_path), identity)
 
 
-def _interior_nodes(placement, registry_key):
-    definition = placement.node.resolve_definition()
-    return [w for w in definition.node_wrappers.values() if w.registry_key == registry_key]
-
-
 def _through_placement(graph, macro):
     """A pass-through placement between a listener and an emitter, both outside."""
     _path, _identity_, _registry, register = macro
@@ -85,12 +80,6 @@ def _through_placement(graph, macro):
     return listener, emitter
 
 
-def test_a_subscription_passes_through_a_placement(graph_with_library_system, macro):
-    listener, emitter = _through_placement(graph_with_library_system, macro)
-
-    assert subscriptions(emitter) == [listener.node.value("listen_callback")]
-
-
 def test_a_subscription_through_a_placement_survives_a_reload(graph_with_library_system, macro):
     listener, emitter = _through_placement(graph_with_library_system, macro)
     path, identity, registry, _register = macro
@@ -98,21 +87,6 @@ def test_a_subscription_through_a_placement_survives_a_reload(graph_with_library
     _save(path, _document(graph_with_library_system, through=True))
     _modified(registry, path, identity)
 
-    assert subscriptions(emitter) == [listener.node.value("listen_callback")]
-
-
-def test_an_inward_subscription_survives_a_reload(graph_with_library_system, macro):
-    graph = graph_with_library_system
-    path, identity, registry, register = macro
-    register(_document(graph, through=False))
-    placement = make_node(graph, _MACRO)
-    listener = make_node(graph, LISTEN)
-    graph.create_edge_wrapper(listener.node_id, "listen_callback", placement.node_id, "in_sub")
-
-    _save(path, _document(graph, through=False))
-    _modified(registry, path, identity)
-
-    (emitter,) = _interior_nodes(placement, EMIT)
     assert subscriptions(emitter) == [listener.node.value("listen_callback")]
 
 

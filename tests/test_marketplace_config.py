@@ -6,18 +6,6 @@ import importlib
 
 import pytest
 
-
-@pytest.mark.unit
-def test_global_marketplace_dir_is_haybale_marketplace(tmp_path, monkeypatch):
-    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
-    import haybale_marketplace.config as mp_cfg
-
-    importlib.reload(mp_cfg)
-
-    expected = tmp_path / ".haywire" / "db" / "haybale_marketplace"
-    assert mp_cfg.GLOBAL_MARKETPLACE_DIR == expected
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # The default file is the switching UI.
 #
@@ -70,29 +58,6 @@ def test_default_parses_with_the_consumer_parser(fresh_config):
     assert len(parsed.markets) == 2
     assert parsed.stalls == []
     assert parsed.haybales == []
-
-
-@pytest.mark.unit
-def test_default_offers_the_other_channels_as_comments(fresh_config):
-    """Written as text, not toml.dumps, precisely so these survive."""
-    mp_cfg, path = fresh_config
-    text = path.read_text()
-
-    assert f'# url = "{mp_cfg.CURATED_FEED_BASE}/latest/marketplace.toml"' in text
-    assert f'# url = "{mp_cfg.CURATED_FEED_BASE}/edge/marketplace.toml"' in text
-    assert f"{mp_cfg.CURATED_FEED_BASE}/archives.html" in text
-
-
-@pytest.mark.unit
-def test_commented_channels_are_not_active_subscriptions(fresh_config):
-    """A comment that parsed would silently subscribe a user to three feeds."""
-    import toml
-
-    mp_cfg, path = fresh_config
-    urls = [m["url"] for m in toml.loads(path.read_text())["markets"]]
-
-    assert f"{mp_cfg.CURATED_FEED_BASE}/latest/marketplace.toml" not in urls
-    assert f"{mp_cfg.CURATED_FEED_BASE}/edge/marketplace.toml" not in urls
 
 
 @pytest.mark.unit

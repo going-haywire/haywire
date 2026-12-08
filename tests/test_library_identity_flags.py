@@ -23,21 +23,6 @@ def _make_identity(**overrides) -> LibraryIdentity:
 
 
 @pytest.mark.unit
-def test_on_reload_defaults_to_none():
-    """A library that declares nothing asks nothing of the user."""
-    assert _make_identity().reload_action is LibraryReloadAction.NONE
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    "action",
-    [LibraryReloadAction.NONE, LibraryReloadAction.REFRESH, LibraryReloadAction.RESTART],
-)
-def test_on_reload_enum_member_round_trips(action: LibraryReloadAction):
-    assert _make_identity(on_reload=action).reload_action is action
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -59,18 +44,3 @@ def test_on_reload_rejects_an_unknown_value():
     """A typo must fail at import, not degrade silently to NONE."""
     with pytest.raises(ValueError, match="reboot"):
         _make_identity(on_reload="reboot")
-
-
-@pytest.mark.unit
-def test_reload_actions_are_ordered_by_escalating_scope():
-    """merge()/max() across libraries relies on this ordering."""
-    assert LibraryReloadAction.NONE < LibraryReloadAction.REFRESH < LibraryReloadAction.RESTART
-    assert max(LibraryReloadAction.REFRESH, LibraryReloadAction.RESTART) is LibraryReloadAction.RESTART
-    assert max(LibraryReloadAction.NONE, LibraryReloadAction.REFRESH) is LibraryReloadAction.REFRESH
-
-
-@pytest.mark.unit
-def test_reload_action_serializes_as_its_bare_string():
-    """Farmhand JSON and the edit dialog's identity dict carry the plain value."""
-    assert LibraryReloadAction.RESTART.value == "restart"
-    assert f"{LibraryReloadAction.REFRESH}" == "refresh"

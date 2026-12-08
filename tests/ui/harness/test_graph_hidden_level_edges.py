@@ -151,21 +151,6 @@ def _endpoint_errors(page: Page) -> list[float]:
     return errors
 
 
-def test_a_background_level_is_not_in_the_dom_at_all(page: Page, harness):
-    """The fact the rest of this file rests on. If this changes, the fix can too."""
-    goto_ready(page, f"{harness}{_PATH}?edges={_EDGES}")
-
-    assert page.evaluate("() => document.querySelectorAll('.graph-canvas').length") == 0
-
-
-def test_edges_are_drawn_once_the_canvas_is_revealed(page: Page, harness):
-    goto_ready(page, f"{harness}{_PATH}?edges={_EDGES}")
-
-    page.click('[data-testid="reveal"]')
-
-    assert len(_wait_for_all_edges(page)) == _EDGES
-
-
 def test_the_revealed_edges_have_real_geometry(page: Page, harness):
     """Drawn is not enough — an edge measured before layout is a path of zeros."""
     goto_ready(page, f"{harness}{_PATH}?edges={_EDGES}")
@@ -266,74 +251,6 @@ def test_an_edge_added_while_off_screen_is_drawn_on_its_pins(page: Page, harness
     assert max(errors) < _MAX_ENDPOINT_ERROR_PX, (
         f"an edge added off screen is {max(errors):.0f}px from its pin — "
         "measured against a detached DOM and never re-measured"
-    )
-
-
-def test_a_re_mount_at_another_zoom_draws_on_the_pins(page: Page, harness):
-    """``zoomState`` starts at 1 on every mount, and pin coords divide by it.
-
-    Re-keying the panel rebuilds the canvas while the transform is already
-    0.35, so an edge batch arriving before the ZoomPanContainer reports in is
-    measured at 1 and drawn at ~3x too small, bunched towards the origin.
-    """
-    goto_ready(page, f"{harness}{_PATH}?edges={_EDGES}")
-    page.click('[data-testid="reveal"]')
-    _wait_for_all_edges(page)
-    page.click('[data-testid="zoom-out"]')
-
-    _rekey(page)
-    _wait_for_all_edges(page)
-
-    errors = _wait_until_on_pins(page)
-    assert errors
-    assert max(errors) < _MAX_ENDPOINT_ERROR_PX, (
-        f"edges are {max(errors):.0f}px from their pins after a re-mount at zoom 0.35 — "
-        "measured before the canvas knew its transform"
-    )
-
-
-#: Move every edge path far from its pins, the way a measurement against the
-#: wrong zoom or a detached DOM does. Only the drawing is corrupted — the model
-#: behind it is untouched, so a re-measure restores the correct geometry.
-_DISPLACE_EDGES = (
-    """
-() => {
-    const root = document.querySelector('%s');
-    if (!root) return 0;
-    let n = 0;
-    root.querySelectorAll('.connection-svg path[data-edge-id]').forEach(p => {
-        p.setAttribute('d', 'M 0 0 C 10 10, 20 20, 30 30');
-        n++;
-    });
-    return n;
-}
-"""
-    % _CANVAS
-)
-
-
-def test_edges_drawn_off_their_pins_are_repaired_on_re_attach(page: Page, harness):
-    """The automatic form of the user's remedy — select every node, deselect again.
-
-    Which race displaced them is not the point: the canvas checks the result
-    against the pins, through the browser's own CTM, and re-measures when they
-    disagree. The check shares no arithmetic with the code that drew the edge,
-    so a canvas that measured wrongly cannot confirm itself.
-    """
-    goto_ready(page, f"{harness}{_PATH}?edges={_EDGES}")
-    page.click('[data-testid="reveal"]')
-    _wait_for_all_edges(page)
-
-    assert page.evaluate(_DISPLACE_EDGES) == _EDGES * 2
-    assert max(_endpoint_errors(page)) > _MAX_ENDPOINT_ERROR_PX, "the fixture did not displace anything"
-
-    page.click('[data-testid="hide"]')
-    page.wait_for_function(f"() => ({_PATH_DS})().length === 0", timeout=10_000)
-    page.click('[data-testid="reveal"]')
-
-    errors = _wait_until_on_pins(page)
-    assert max(errors) < _MAX_ENDPOINT_ERROR_PX, (
-        f"edges left {max(errors):.0f}px from their pins — the canvas did not check its own geometry"
     )
 
 

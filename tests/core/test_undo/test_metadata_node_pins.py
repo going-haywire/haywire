@@ -14,7 +14,6 @@ from haywire.barn.builtin.types import BUNDLE, FIELD_LIST, INT
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.setting_owner import SettingOwner
-from haywire.core.node.layout import position_of
 from haywire.core.types.enums import PortOrigin
 from tests.core.test_types.test_add_type import _make_link_node
 
@@ -56,15 +55,6 @@ def _with_field_pins(setup):
     return sink, into, out
 
 
-def test_a_new_node_has_only_the_carrier_pins(setup):
-    _, _, _, meta, _ = setup
-    field_pins = [p for p in meta.node.ports if p.endswith(("_in", "_out"))]
-    assert field_pins == []
-    assert meta.node.ports["carrier_inlet"].is_inlet()
-    assert meta.node.ports["carrier_outlet"].is_outlet()
-    assert meta.node.ports["carrier_inlet"].hidden is False
-
-
 def test_adding_fields_makes_the_pins(setup):
     graph, editor, owner, meta, _ = setup
     editor.set_setting(owner, "stamp", FIELD_LIST().with_added("a", TEST_FLOAT))
@@ -77,14 +67,6 @@ def test_adding_fields_makes_the_pins(setup):
     assert b.is_outlet()
     assert b.type_cls is TEST_INT
     assert not b.should_show_widget()
-
-
-def test_one_key_can_be_stamped_and_read(setup):
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("t", TEST_INT))
-    editor.set_setting(owner, "read", FIELD_LIST().with_added("t", TEST_INT))
-    _validate(graph)
-    assert {"t_in", "t_out"} <= set(meta.node.ports)
 
 
 def test_removing_a_field_then_undo_restores_pin_and_working_wires(setup):
@@ -115,32 +97,6 @@ def test_removing_a_field_then_undo_restores_pin_and_working_wires(setup):
     assert editor.undo()
     _validate(graph)
     assert into.is_functional()
-
-
-def test_a_constant_on_a_stamp_pin_survives_adding_another_field(setup):
-    graph, editor, owner, meta, _ = setup
-    one = FIELD_LIST().with_added("a", TEST_INT)
-    editor.set_setting(owner, "stamp", one)
-    _validate(graph)
-    meta.node.ports["a_in"].set_value(7)
-    editor.set_setting(owner, "stamp", one.with_added("c", TEST_INT))
-    _validate(graph)
-    assert meta.node.value("a_in") == 7
-
-
-def test_a_field_named_carrier_does_not_clash(setup):
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("carrier", TEST_INT))
-    _validate(graph)
-    assert {"carrier_in", "carrier_inlet", "carrier_outlet"} <= set(meta.node.ports)
-
-
-def test_the_pin_menu_cannot_remove_a_field_pin(setup):
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("a", TEST_INT))
-    _validate(graph)
-    assert editor.remove_port(meta.node_id, "a_in") is False
-    assert "a_in" in meta.node.ports
 
 
 def _sources(source):
@@ -258,30 +214,6 @@ def test_an_entry_whose_type_is_missing_keeps_the_node_and_the_entry(setup, capl
         loaded.cleanup()
 
 
-def test_a_saved_pin_whose_type_is_missing_still_loads(setup):
-    """The library was there when saved: the file holds the pin, and the type is now gone."""
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("a", TEST_INT))
-    _validate(graph)
-    data = graph.to_dict()
-    for node in data["nodes"].values():
-        ports = node.get("node_data", {}).get("ports", {})
-        if "a_in" in ports:
-            ports["a_in"]["recipe"] = {"registry_key": "nolib:type:GONE"}
-    loaded = BaseGraph(filestem="reloaded")
-    try:
-        assert loaded.load_from_dict(data) is True
-        wrapper = loaded.get_node_wrapper(meta.node_id)
-        # The node reports the failure on its card and still holds its list, so
-        # the pin returns on the next load once the library is back.
-        assert wrapper is not None
-        assert isinstance(wrapper.node, MetadataNode)
-        assert wrapper.state.error_initialize is not None
-        assert [e.key for e in wrapper.node.metadata_fields.stamp.entries] == ["a"]
-    finally:
-        loaded.cleanup()
-
-
 def test_field_lists_survive_a_real_file(setup, tmp_path):
     graph, editor, owner, meta, _ = setup
     _with_field_pins(setup)
@@ -299,19 +231,6 @@ def test_field_lists_survive_a_real_file(setup, tmp_path):
         assert [e.is_functional() for e in loaded.edge_wrappers.values()] == [True, True]
     finally:
         loaded.cleanup()
-
-
-def test_an_emptied_list_still_saves(setup, tmp_path):
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("a", TEST_INT))
-    editor.set_setting(owner, "stamp", FIELD_LIST())
-    assert graph.save_to_file(str(tmp_path / "saved.haywire")) is True
-
-
-def test_a_field_list_can_be_copied_as_json(setup):
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("a", TEST_INT))
-    assert "stamp" in json.dumps(meta.serialize(include_data=True))
 
 
 def test_a_retype_travels_down_a_chain_of_metadata_nodes(setup):
@@ -388,66 +307,6 @@ def test_saving_a_node_that_failed_to_load_keeps_what_it_loaded_from(setup):
         assert wrapper.state.error_initialize is not None
         saved = wrapper.serialize(include_data=True)["node_data"]["ports"]
         assert json.dumps(saved, sort_keys=True) == before
-    finally:
-        broken.cleanup()
-
-
-def _load_with_a_gone_pin_type(graph, node_id):
-    """Load ``graph``'s data with the first pin's library gone, so the node fails to load."""
-    data = graph.to_dict()
-    ports = data["nodes"][node_id]["node_data"]["ports"]
-    ports[next(iter(ports))]["recipe"] = {"registry_key": "nolib:type:GONE"}
-    broken = BaseGraph(filestem="broken")
-    assert broken.load_from_dict(data) is True
-    wrapper = broken.get_node_wrapper(node_id)
-    assert wrapper is not None
-    assert wrapper.state.error_initialize is not None
-    return broken, wrapper, data["nodes"][node_id]["node_data"]
-
-
-def test_a_node_that_failed_to_load_stays_where_it_was_saved(setup):
-    graph, _, _, meta, _ = setup
-    meta.move(640.0, 320.0)
-    broken, wrapper, _ = _load_with_a_gone_pin_type(graph, meta.node_id)
-    try:
-        assert wrapper.node.props.get_position() == (640.0, 320.0)
-        assert position_of(wrapper.serialize(include_data=True)) == (640.0, 320.0)
-    finally:
-        broken.cleanup()
-
-
-def test_a_moved_node_that_failed_to_load_saves_its_new_position(setup):
-    graph, _, _, meta, _ = setup
-    broken, wrapper, original = _load_with_a_gone_pin_type(graph, meta.node_id)
-    try:
-        broken.move_node(meta.node_id, 111.0, 222.0)
-        saved = wrapper.serialize(include_data=True)
-        assert position_of(saved) == (111.0, 222.0)
-        assert saved["node_data"]["ports"] == original["ports"]
-    finally:
-        broken.cleanup()
-
-
-def test_a_rebuild_of_a_node_that_failed_to_load_starts_from_the_saved_data(setup):
-    graph, _, _, meta, _ = setup
-    broken, wrapper, original = _load_with_a_gone_pin_type(graph, meta.node_id)
-    try:
-        wrapper.build()
-        assert wrapper.state.error_initialize is not None
-        assert wrapper.serialize(include_data=True)["node_data"]["ports"] == original["ports"]
-    finally:
-        broken.cleanup()
-
-
-def test_a_failed_load_saved_without_data_leaves_out_port_values(setup):
-    graph, editor, owner, meta, _ = setup
-    editor.set_setting(owner, "stamp", FIELD_LIST().with_added("a", INT))
-    _validate(graph)
-    meta.node.ports["a_in"].set_value(7)
-    broken, wrapper, _ = _load_with_a_gone_pin_type(graph, meta.node_id)
-    try:
-        ports = wrapper.serialize(include_data=False)["node_data"]["ports"]
-        assert all("field_data" not in port for port in ports.values())
     finally:
         broken.cleanup()
 

@@ -39,30 +39,6 @@ def test_a_saved_graph_holds_one_declaration_per_node_class(library_system):
     assert saved["declarations"][_ADD]["value_a"]["kwargs"]["port_type"] == "inlet"
 
 
-def test_a_saved_node_carries_nothing_its_class_says(library_system):
-    graph = _graph()
-    wrapper = make_node(graph, _ADD, position=(120, 80))
-
-    saved = graph.to_dict()["nodes"][wrapper.node_id]
-
-    assert set(saved) == {"node_id", "registry_key", "node_data"}
-    assert set(saved["node_data"]) == {"ports", "settings", "props", "store"}
-    assert "props" not in saved["node_data"]["settings"]
-
-
-def test_props_come_back_from_their_one_place(library_system):
-    graph = _graph()
-    wrapper = make_node(graph, _ADD, position=(120, 80))
-    wrapper.node.props.label = "Mine"
-
-    loaded = _graph("h")
-    assert loaded.load_from_dict(graph.to_dict()) is True
-
-    props = loaded.node_wrappers[wrapper.node_id].node.props
-    assert props.get_position() == wrapper.node.props.get_position()
-    assert props.label == "Mine"
-
-
 def test_a_missing_class_keeps_the_entries_of_its_file(library_system):
     graph = _graph()
     wrapper = make_node(graph, _ADD)

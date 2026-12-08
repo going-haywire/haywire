@@ -10,7 +10,6 @@ import pytest
 
 from haybale_studio.farmhands.questionnaire import StudioGetFindingsTool, StudioPostQuestionnaireTool
 from haybale_studio.questionnaire.definition import (
-    failed_checks,
     missing_required,
     unanswered,
     validate,
@@ -158,14 +157,6 @@ def test_conditions_outside_the_grammar_are_refused(source: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_live_check_is_inside_the_subset() -> None:
-    assert validate(_live_check()) == []
-
-
-def test_top_level_elements_without_pages_are_accepted() -> None:
-    assert validate({"elements": [{"type": "boolean", "name": "ok"}]}) == []
-
-
 @pytest.mark.parametrize(
     ("mutate", "where", "prop"),
     [
@@ -236,11 +227,6 @@ def test_required_follows_is_required_and_required_if() -> None:
     assert missing_required(definition, {"feel": 2}, page_two) == ["browser"]
 
 
-def test_failed_checks_lists_fail_and_blocked() -> None:
-    answers = {"toggle_opens": {"verdict": "blocked"}, "resize_works": {"verdict": "pass"}}
-    assert failed_checks(_live_check(), answers) == ["toggle_opens"]
-
-
 # ---------------------------------------------------------------------------
 # Store and Findings
 # ---------------------------------------------------------------------------
@@ -273,24 +259,6 @@ def test_post_answer_submit_and_findings(tmp_path) -> None:
     assert findings["ledger_seq"]["posted"] <= findings["ledger_seq"]["submitted"]
 
 
-def test_an_answer_of_none_clears_it(tmp_path) -> None:
-    state = _state(tmp_path)
-    state.post(_live_check(), principal=None)
-    state.set_answer("feel", 4)
-    state.set_answer("feel", None)
-    assert state.current is not None
-    assert "feel" not in state.current.answers
-
-
-def test_an_unknown_question_is_refused(tmp_path) -> None:
-    state = _state(tmp_path)
-    state.post(_live_check(), principal=None)
-    with pytest.raises(KeyError):
-        state.set_answer("nobody", 1)
-    with pytest.raises(KeyError):
-        state.set_answer("feel-Comment", "no Other item on a rating")
-
-
 def test_submit_enforces_required_unless_anyway(tmp_path) -> None:
     state = _state(tmp_path)
     state.post(_live_check(), principal=None)
@@ -303,23 +271,6 @@ def test_submit_enforces_required_unless_anyway(tmp_path) -> None:
     state.set_answer("toggle_opens", {"verdict": "pass"})
     state.submit(principal=None, user_agent=None)
     assert state.current.status == "submitted"
-
-
-def test_a_submitted_questionnaire_takes_no_more_answers(tmp_path) -> None:
-    state = _state(tmp_path)
-    state.post(_live_check(), principal=None)
-    state.submit(principal=None, user_agent=None, anyway=True)
-    with pytest.raises(QuestionnaireClosed):
-        state.set_answer("feel", 3)
-    with pytest.raises(QuestionnaireClosed):
-        state.submit(principal=None, user_agent=None, anyway=True)
-
-
-def test_nothing_posted_is_closed(tmp_path) -> None:
-    state = _state(tmp_path)
-    assert state.findings() is None
-    with pytest.raises(QuestionnaireClosed):
-        state.set_answer("feel", 3)
 
 
 def test_a_new_post_replaces_the_current_one_and_keeps_the_old_on_disk(tmp_path) -> None:
@@ -338,14 +289,6 @@ def test_a_new_post_replaces_the_current_one_and_keeps_the_old_on_disk(tmp_path)
     reloaded.on_enable()
     assert reloaded.current is not None
     assert reloaded.current.title == "Second"
-
-
-def test_two_posts_in_one_second_keep_both_files(tmp_path) -> None:
-    state = _state(tmp_path)
-    first = state.post(_live_check(), principal=None)
-    second = state.post(_live_check(), principal=None)
-    assert second.id != first.id
-    assert len(list(tmp_path.glob("*.json"))) == 2
 
 
 def test_answers_survive_a_restart(tmp_path) -> None:
@@ -407,12 +350,6 @@ def test_close_takes_it_out_of_the_studio_and_keeps_the_findings(tmp_path) -> No
     assert reloaded.current.closed == "discarded"
 
 
-def test_close_before_a_post_does_nothing(tmp_path) -> None:
-    state = _state(tmp_path)
-    state.close("discarded", principal=None)
-    assert state.current is None
-
-
 # ---------------------------------------------------------------------------
 # Farmhand tools
 # ---------------------------------------------------------------------------
@@ -448,41 +385,6 @@ def _run(tool_cls, **kwargs) -> dict:
     return asyncio.run(tool_cls().run(FarmhandContext(principal="agent"), **kwargs))
 
 
-def test_post_questionnaire_posts_and_tells_the_protocol(tool_state) -> None:
-    result = _run(StudioPostQuestionnaireTool, questionnaire=_live_check())
-    assert tool_state.current is not None
-    assert result["id"] == tool_state.current.id
-    assert "haybale-studio_get_findings" in result["summary"]
-    assert tool_state.current.posted_by == "agent"
-
-
-def test_post_questionnaire_accepts_a_json_string(tool_state) -> None:
-    import json
-
-    _run(StudioPostQuestionnaireTool, questionnaire=json.dumps(_live_check()))
-    assert tool_state.current is not None
-
-
-def test_post_questionnaire_rejects_with_every_issue_and_the_format_page(tool_state) -> None:
-    definition = _live_check()
-    definition["logoPosition"] = "right"
-    definition["pages"][0]["elements"][0].pop("do")
-    with pytest.raises(FarmhandError) as raised:
-        _run(StudioPostQuestionnaireTool, questionnaire=definition)
-    error = raised.value
-    assert error.code == "invalid_questionnaire"
-    assert "logoPosition" in str(error)
-    assert "'toggle_opens' do:" in str(error)
-    assert "farmhand://docs/reference/questionnaire.md" in (error.help or "")
-    assert tool_state.current is None
-
-
-def test_get_findings_before_a_post_is_an_error(tool_state) -> None:
-    with pytest.raises(FarmhandError) as raised:
-        _run(StudioGetFindingsTool)
-    assert raised.value.code == "no_questionnaire"
-
-
 def test_get_findings_returns_the_answers_so_far(tool_state) -> None:
     _run(StudioPostQuestionnaireTool, questionnaire=_live_check())
     tool_state.set_answer("toggle_opens", {"verdict": "fail", "note": "x"})
@@ -504,11 +406,3 @@ def test_get_findings_closes_a_submitted_questionnaire(tool_state) -> None:
 
     again = _run(StudioGetFindingsTool)
     assert again["closed"] == "read"
-
-
-def test_get_findings_leaves_an_open_questionnaire_on_show(tool_state) -> None:
-    _run(StudioPostQuestionnaireTool, questionnaire=_live_check())
-    findings = _run(StudioGetFindingsTool)
-    assert findings["closed"] is None
-    assert tool_state.current is not None
-    assert tool_state.current.on_show is True

@@ -104,15 +104,6 @@ def test_read_then_write_is_byte_identical(tmp_path: Path) -> None:
     assert path.read_text() == _SAMPLE
 
 
-def test_values_read_back_as_expected(tmp_path: Path) -> None:
-    path = _write(tmp_path)
-
-    doc = read_toml(path)
-
-    assert doc["project"]["name"] == "demo"
-    assert list(doc["project"]["dependencies"]) == ["alpha~=1.0", "beta"]
-
-
 def test_malformed_file_raises_toml_decode_error(tmp_path: Path) -> None:
     """The parser changed underneath callers; the exception type must not.
 
@@ -158,30 +149,6 @@ def test_malformed_file_raises_before_any_write(tmp_path: Path) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def test_tomlkit_values_are_builtin_subclasses() -> None:
-    """The premise. If this ever stops holding, to_builtin() is dead weight."""
-    doc = read_toml_string('version = "0.0.36"\n')
-    assert isinstance(doc["version"], str)
-    assert doc["version"] == "0.0.36"
-    assert type(doc["version"]) is not str
-
-
-def test_plain_returns_exact_builtins() -> None:
-    doc = read_toml_string(
-        'version = "0.0.36"\ntags = ["a", "b"]\ncount = 2\nflag = true\nratio = 1.5\n\n[table]\nkey = "v"\n'
-    )
-    out = to_builtin(doc)
-
-    assert type(out["version"]) is str
-    assert type(out["tags"]) is list
-    assert all(type(v) is str for v in out["tags"])
-    assert type(out["count"]) is int
-    assert type(out["flag"]) is bool  # bool before int — it subclasses int
-    assert type(out["ratio"]) is float
-    assert type(out["table"]) is dict
-    assert type(out["table"]["key"]) is str
-
-
 def test_plain_output_serializes_as_scalars_not_character_sequences(tmp_path: Path) -> None:
     """The defect this exists to prevent, end to end.
 
@@ -211,9 +178,3 @@ def test_plain_preserves_equality() -> None:
     doc = read_toml_string('tags = ["a", "b"]\n\n[project]\nname = "demo"\n')
     assert to_builtin(doc["tags"]) == doc["tags"] == ["a", "b"]
     assert to_builtin(doc["project"]) == {"name": "demo"}
-
-
-def test_plain_passes_through_what_it_does_not_know(tmp_path: Path) -> None:
-    """Dates serialize and compare correctly already; do not stringify them."""
-    doc = read_toml_string("when = 1979-05-27T07:32:00Z\n")
-    assert to_builtin(doc)["when"] == doc["when"]

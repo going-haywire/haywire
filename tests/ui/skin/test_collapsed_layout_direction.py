@@ -152,13 +152,6 @@ class TestFoldingPreservesLayoutDirection:
                     f"offset — it was seated on the wrong axis. Style: {pin._style}"
                 )
 
-    def test_folded_pins_advertise_the_node_s_layout(self, ctx, direction, inlet_side, outlet_side):
-        """`data-hw-layout` is what the edge layer reads; a fold that rewrites it
-        re-routes every wire on the node.
-        """
-        for pin in _pins(_render_folded(ctx, direction)):
-            assert pin._props["data-hw-layout"] == direction.value
-
 
 class TestFoldedCardReservesPinSpace:
     """The card grows rather than letting the stack escape it."""

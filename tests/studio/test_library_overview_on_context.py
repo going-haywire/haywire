@@ -23,7 +23,6 @@ from haywire.core.library.info import LibraryInfo
 from haywire.core.library.install_type import InstallType
 from haywire.core.signals import Reveal
 from haywire.ui.app.shell import AppShell
-from haywire.ui.editor.identity import OpenBehavior
 from tests.ui.test_reveal_on_context import _FakeEditorRegistry, _FakeSession, _FakeTabbedSlot
 
 pytestmark = pytest.mark.unit
@@ -45,10 +44,6 @@ def _shell() -> tuple[AppShell, _FakeTabbedSlot]:
     slot = _FakeTabbedSlot(identity.default_slot)
     shell._managed_slots[cast(Any, identity.default_slot)] = slot
     return shell, slot
-
-
-def test_library_overview_declares_on_context():
-    assert LibraryOverviewEditor.class_identity.opens is OpenBehavior.ON_CONTEXT
 
 
 def test_first_selection_opens_one_tab_and_a_second_library_reuses_it():

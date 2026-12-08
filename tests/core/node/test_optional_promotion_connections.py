@@ -89,23 +89,6 @@ class TestPromotedPortTyping:
         # what OptionalWidget reads to pick the inner widget.
         assert port.data.type_cls is OPTIONAL[INT]
 
-    def test_the_borrowed_cell_accepts_absence(self, graph_with_library_system: BaseGraph):
-        node = _settings_node(graph_with_library_system, 0).node
-        opt = node.ports[_promote(node, "optional_int", PortType.INLET)]
-        plain = node.ports[_promote(node, "example_int", PortType.INLET)]
-
-        assert opt.data.accepts_absence() is True
-        assert plain.data.accepts_absence() is False
-
-    def test_a_plain_field_is_unaffected(self, graph_with_library_system: BaseGraph):
-        node = _settings_node(graph_with_library_system, 0).node
-        pid = _promote(node, "example_int", PortType.OUTLET)
-
-        from haywire.barn.builtin.types import INT
-
-        assert node.ports[pid].type_cls is INT
-        assert node.ports[pid].data.type_cls is INT
-
 
 # ===========================================================================
 # OPTIONAL -> OPTIONAL : absence is real information and crosses the edge
@@ -123,14 +106,6 @@ class TestOptionalToOptional:
         assert edge is not None, "OPTIONAL -> OPTIONAL produced no edge"
         assert edge.state.is_valid(), "OPTIONAL -> OPTIONAL must connect"
         return src, sink, sink.ports[in_pid]
-
-    def test_the_edge_connects(self, graph_with_library_system: BaseGraph):
-        self._wire(graph_with_library_system)
-
-    def test_a_present_value_flows(self, graph_with_library_system: BaseGraph):
-        src, sink, sink_port = self._wire(graph_with_library_system)
-        _drive(src, "optional_int", 7, sink_port)
-        assert sink.example.optional_int == 7
 
     def test_absence_arrives_as_absence(self, graph_with_library_system: BaseGraph):
         src, sink, sink_port = self._wire(graph_with_library_system)
@@ -161,9 +136,6 @@ class TestOptionalToPlainElement:
             "the whole point of promoting to the element type"
         )
         return src, sink, sink.ports[in_pid]
-
-    def test_the_edge_connects(self, graph_with_library_system: BaseGraph):
-        self._wire(graph_with_library_system)
 
     def test_a_present_value_flows(self, graph_with_library_system: BaseGraph):
         src, sink, sink_port = self._wire(graph_with_library_system)

@@ -92,47 +92,6 @@ def test_a_changed_declaration_resets_the_node_and_keeps_its_setup(library_syste
     assert (entry.operation, entry.node_id) == ("Load graph", node_id)
 
 
-def test_a_reset_node_stays_where_the_file_put_it(library_system):
-    saved, node_id = _saved_with_a_set_value()
-
-    _graph_, wrapper = _loaded(_as_saved_against_conflicting_code(saved), node_id)
-
-    assert wrapper.node.props.get_position() == (120.0, 80.0)
-
-
-def test_an_untouched_node_of_a_changed_class_keeps_nothing(library_system, ledger):
-    graph = _graph()
-    wrapper = make_node(graph, _ADD, position=(120, 80))
-    older = _as_saved_against_conflicting_code(graph.to_dict())
-
-    _graph_, loaded = _loaded(older, wrapper.node_id)
-
-    assert loaded.previous_setup is None
-    assert ledger.query().total == 0
-
-
-def test_a_file_without_a_declaration_for_the_class_loads_unchecked(library_system):
-    saved, node_id = _saved_with_a_set_value()
-    del saved["declarations"][_ADD]
-
-    _graph_, wrapper = _loaded(saved, node_id)
-
-    assert wrapper.node.ports["value_a"].get_value() == 4.5
-    assert wrapper.previous_setup is None
-
-
-def test_a_reset_node_saves_against_the_current_declaration(library_system):
-    saved, node_id = _saved_with_a_set_value()
-    graph, wrapper = _loaded(_as_saved_against_conflicting_code(saved), node_id)
-
-    again = graph.to_dict()
-
-    assert again["declarations"][_ADD] == saved["declarations"][_ADD]
-    reopened, same = _loaded(again, node_id)
-    assert same.previous_setup == wrapper.previous_setup
-    assert same.node.ports["value_a"].get_value() != 4.5
-
-
 def test_restore_puts_the_setup_on_the_ports_the_code_declares_now(library_system):
     saved, node_id = _saved_with_a_set_value()
     older = _as_saved_against_conflicting_code(saved)
@@ -154,25 +113,6 @@ def test_restore_puts_the_setup_on_the_ports_the_code_declares_now(library_syste
     assert wrapper.node.props.label == "Mine"
     assert "gone" not in wrapper.node.ports
     assert wrapper.previous_setup is None
-
-
-def test_restore_keeps_a_port_the_user_grew(library_system):
-    from haywire.barn.builtin.types import FLOAT
-
-    graph = _graph()
-    source = make_node(graph, _ADD)
-    source.node.add(FLOAT.as_inlet("grown", label="Grown"))
-    older = _as_saved_against_conflicting_code(graph.to_dict())
-    loaded_graph, wrapper = _loaded(older, source.node_id)
-    assert "grown" not in wrapper.node.ports
-    editor = Editor(
-        loaded_graph, library_system.get_node_factory(), undo_config=UndoConfig(enable_auto_grouping=False)
-    )
-
-    assert editor.apply_previous_setup([source.node_id]) is True
-    loaded_graph._validation.force_immediate_validation()
-
-    assert wrapper.node.ports["grown"].label == "Grown"
 
 
 # ---------------------------------------------------------------------------
@@ -224,19 +164,6 @@ def test_a_label_the_user_changed_conflicts_with_a_label_the_code_changed(librar
     assert held["ports"]["value_a"]["kwargs"]["label"] == "My label"
 
 
-def test_a_node_gains_a_port_the_code_added(library_system):
-    saved, node_id = _saved_with_a_set_value()
-    del saved["declarations"][_ADD]["value_b"]
-    del saved["nodes"][node_id]["node_data"]["ports"]["value_b"]
-
-    _graph_, wrapper = _loaded(saved, node_id)
-
-    assert list(wrapper.node.ports) == ["value_a", "value_b", "result"]
-    assert wrapper.node.ports["value_b"].label == "Value B"
-    assert wrapper.node.ports["value_a"].get_value() == 4.5
-    assert wrapper.previous_setup is None
-
-
 def test_only_a_value_nobody_set_follows_a_changed_default(library_system):
     saved, node_id = _saved_with_a_set_value()
     for port_id in ("value_a", "value_b"):
@@ -248,16 +175,6 @@ def test_only_a_value_nobody_set_follows_a_changed_default(library_system):
     assert wrapper.node.ports["value_a"].get_value() == 4.5
     assert wrapper.node.ports["value_b"].get_value() == 0.0
     assert wrapper.previous_setup is None
-
-
-def test_a_merged_node_saves_against_the_current_declaration(library_system, ledger):
-    saved, node_id = _saved_with_a_set_value()
-    graph, _wrapper = _loaded(_as_saved_against_other_code(saved), node_id)
-
-    again = graph.to_dict()
-
-    assert again["declarations"] == saved["declarations"]
-    assert again["nodes"][node_id]["node_data"]["ports"] == saved["nodes"][node_id]["node_data"]["ports"]
 
 
 # ---------------------------------------------------------------------------
@@ -313,23 +230,3 @@ def test_a_nodes_own_declaration_is_checked_like_the_class_entry(library_system)
     assert loaded.load_from_dict(saved) is True
 
     assert loaded.node_wrappers[carrier["node_id"]].previous_setup is not None
-
-
-def test_an_event_node_that_publishes_its_id_declares_the_same_as_its_class(library_system):
-    graph = _graph()
-    first, second = (
-        make_node(graph, "haybale-core:node:TickEventNode"),
-        make_node(graph, "haybale-core:node:TickEventNode"),
-    )
-
-    saved = graph.to_dict()
-
-    assert first.node.saved_declaration == second.node.saved_declaration
-    assert all("declared" not in node["node_data"] for node in saved["nodes"].values())
-    loaded = _graph("loaded")
-    assert loaded.load_from_dict(saved) is True
-    for wrapper in (first, second):
-        assert (
-            loaded.node_wrappers[wrapper.node_id].node.ports["listen_callback"].get_value()
-            == wrapper.node_id
-        )

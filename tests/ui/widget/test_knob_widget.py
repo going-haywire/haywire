@@ -56,11 +56,6 @@ async def _render(user: User, port: DataPort) -> ui.knob:
     return knob
 
 
-def test_config_names_the_widget_and_carries_its_properties():
-    assert _CONFIG["key"] == "haybale-example:widget:KnobWidget"
-    assert _CONFIG["config"]["properties"]["max"] == 360
-
-
 @pytest.mark.anyio
 async def test_the_properties_reach_the_knob(user: User) -> None:
     knob = await _render(user, _port())

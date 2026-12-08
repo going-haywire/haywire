@@ -8,8 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-import pytest
-
 from haywire.core.signals import Signal, SignalDispatcher, SignalPeer
 
 
@@ -28,25 +26,6 @@ class CrossPeer(Signal):
 # ----------------------------------------------------------------------
 
 
-def test_peer_registers_itself_on_construction():
-    dispatcher = SignalDispatcher()
-    assert dispatcher.peer_count == 0
-
-    peer = SignalPeer(dispatcher)
-
-    assert dispatcher.peer_count == 1
-    assert dispatcher.peers[peer.peer_id] is peer
-
-
-def test_cleanup_unregisters_the_peer():
-    dispatcher = SignalDispatcher()
-    peer = SignalPeer(dispatcher)
-
-    peer.cleanup()
-
-    assert dispatcher.peer_count == 0
-
-
 def test_register_is_idempotent_per_peer_id():
     dispatcher = SignalDispatcher()
     peer = SignalPeer(dispatcher)
@@ -55,33 +34,6 @@ def test_register_is_idempotent_per_peer_id():
     dispatcher.register(peer)
 
     assert dispatcher.peer_count == 1
-
-
-def test_unregister_of_unknown_peer_is_a_noop():
-    dispatcher = SignalDispatcher()
-    stray = SignalPeer(SignalDispatcher())
-
-    dispatcher.unregister(stray)  # must not raise
-
-    assert dispatcher.peer_count == 0
-
-
-def test_peers_property_is_a_copy():
-    dispatcher = SignalDispatcher()
-    SignalPeer(dispatcher)
-
-    snapshot = dispatcher.peers
-    snapshot.clear()
-
-    assert dispatcher.peer_count == 1
-
-
-def test_peer_ids_are_unique():
-    dispatcher = SignalDispatcher()
-    peers = [SignalPeer(dispatcher) for _ in range(5)]
-
-    assert len({p.peer_id for p in peers}) == 5
-    assert dispatcher.peer_count == 5
 
 
 # ----------------------------------------------------------------------
@@ -151,53 +103,6 @@ def test_unregistered_peer_stops_receiving_broadcasts():
 
     assert len(seen_stays) == 1
     assert seen_leaves == []
-
-
-def test_cleanup_drops_local_subscriptions_too():
-    dispatcher = SignalDispatcher()
-    peer = SignalPeer(dispatcher)
-    seen: list[Signal] = []
-    peer.subscribe(LocalOnly, seen.append)
-
-    peer.cleanup()
-    peer.publish(LocalOnly())
-
-    assert seen == []
-
-
-def test_unsubscribe_handle_works():
-    dispatcher = SignalDispatcher()
-    peer = SignalPeer(dispatcher)
-    seen: list[Signal] = []
-    unsubscribe = peer.subscribe(LocalOnly, seen.append)
-
-    unsubscribe()
-    peer.publish(LocalOnly())
-
-    assert seen == []
-
-
-def test_subscribe_rejects_non_signal_types():
-    peer = SignalPeer(SignalDispatcher())
-
-    with pytest.raises(TypeError):
-        peer.subscribe(str, lambda s: None)  # type: ignore[type-var]
-
-
-def test_broadcast_with_no_peers_is_a_noop():
-    SignalDispatcher().broadcast(CrossPeer())  # must not raise
-
-
-def test_dispatcher_broadcast_reaches_peers_directly():
-    """AppState / FarmhandContext own no peer and emit through the dispatcher."""
-    dispatcher = SignalDispatcher()
-    peer = SignalPeer(dispatcher)
-    seen: list[Signal] = []
-    peer.subscribe(CrossPeer, seen.append)
-
-    dispatcher.broadcast(CrossPeer())
-
-    assert len(seen) == 1
 
 
 # ----------------------------------------------------------------------

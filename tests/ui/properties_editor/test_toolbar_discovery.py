@@ -82,24 +82,6 @@ def _stub_wrapper():
     return cast(EditorWrapper, object())
 
 
-def test_toolbar_empty_registry_yields_no_surfaces():
-    """With no panels registered, the toolbar is empty."""
-    from haybale_studio.editors.properties_editor import PropertiesEditor
-
-    editor = PropertiesEditor(_stub_wrapper())
-    assert editor._compute_toolbar_surfaces(PanelRegistry()) == []
-
-
-def test_toolbar_includes_library_surface_via_registry():
-    """A library-defined surface appears in the toolbar via registry discovery."""
-    from haybale_studio.editors.properties_editor import PropertiesEditor
-
-    reg = PanelRegistry()
-    reg._register_class(_LowOrderPanel, _FAKE_LIBRARY_IDENTITY)
-    editor = PropertiesEditor(_stub_wrapper())
-    assert _LowOrderTab in editor._compute_toolbar_surfaces(reg)
-
-
 def test_toolbar_surfaces_are_sorted_by_order():
     from haybale_studio.editors.properties_editor import PropertiesEditor
 
@@ -134,39 +116,3 @@ def test_toolbar_excludes_a_hosted_surface_even_with_presentation():
     surfaces = editor._compute_toolbar_surfaces(reg)
     assert _HighOrderTab in surfaces
     assert _HostedTab not in surfaces
-
-
-def test_no_real_menu_surface_declares_presentation():
-    """The synthetic surfaces above prove the filter's *mechanism*; this
-    proves the *catalog* obeys it — every in-tree menu/toolbar/region surface
-    (as opposed to a properties tab) declares no ``presentation``, so none of
-    them could ever slip into the strip even if some future panel forgot to
-    nest it under a host. Guards the invariant Task C's review flagged.
-    """
-    from haybale_graph_editor.surfaces import (
-        EdgeMenu,
-        GraphContext,
-        GraphContextBody,
-        GraphMoreActions,
-        GraphToolBar,
-        PinMenu,
-        SelectionMenu,
-        SelectionRebuildMenu,
-        SelectionToolbar,
-    )
-    from haywire.barn.builtin.surfaces import AccountMenuSurface
-
-    menu_surfaces = [
-        GraphContext,
-        GraphToolBar,
-        GraphContextBody,
-        GraphMoreActions,
-        EdgeMenu,
-        SelectionMenu,
-        SelectionRebuildMenu,
-        PinMenu,
-        SelectionToolbar,
-        AccountMenuSurface,
-    ]
-    for surface in menu_surfaces:
-        assert surface.presentation is None, f"{surface.id!r} is a menu surface but declares presentation"

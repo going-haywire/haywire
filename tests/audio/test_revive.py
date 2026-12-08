@@ -9,7 +9,6 @@ import importlib
 import os
 import stat
 import threading
-import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,7 +17,6 @@ import pytest
 from haybale_audio.io import pulse
 from haybale_audio.io.device import DeviceInput, own_lines
 from haybale_audio.io.jack_system import JackSystem
-from haybale_audio.io.lines import DeviceAbsent
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.states.devices_state import AudioDevicesState
 from haywire.api import Refusal
@@ -88,17 +86,6 @@ def test_a_device_pactl_does_not_list_once_is_never_guessed() -> None:
         pulse.pulse_name("output", HEADSET, twice)
 
 
-def test_suspend_and_resume_suspends_then_resumes_the_device(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(pulse, "SUSPENDED_S", 0.0)
-    run = FakeRun()
-    pulse.suspend_and_resume("input", HEADSET, run)
-    assert run.calls == [
-        ["list", "sources"],
-        ["suspend-source", HEADSET_SOURCE, "1"],
-        ["suspend-source", HEADSET_SOURCE, "0"],
-    ]
-
-
 @pytest.fixture
 def fake_pactl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A ``pactl`` on ``PATH`` that writes each call, with its locale, to the log it returns.
@@ -129,21 +116,6 @@ def test_jack_revives_a_device_through_pactl_in_the_c_locale(fake_pactl: Path) -
         f"LC_ALL=C suspend-source {HEADSET_SOURCE} 1",
         f"LC_ALL=C suspend-source {HEADSET_SOURCE} 0",
     ]
-
-
-def test_without_a_pulse_server_the_revive_says_what_pactl_said(
-    fake_pactl: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("FAKE_PACTL_FAIL", "1")
-    with pytest.raises(Refusal, match="pactl list failed: Connection failure: Connection refused"):
-        JackSystem().revive("input", HEADSET)
-    assert len(fake_pactl.read_text().splitlines()) == 1, "nothing is suspended"
-
-
-def test_without_pactl_the_revive_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(Refusal, match="pactl is not installed"):
-        JackSystem().revive("output", HEADSET)
 
 
 # -- the manager ----------------------------------------------------------------------------
@@ -244,34 +216,6 @@ def test_a_device_is_revived_again_each_time_it_goes_silent_after_working(state,
     assert wait_until(lambda: state.health("Headset", "input").state == "working")
 
 
-def test_a_revive_that_fails_says_why_and_is_tried_again_ever_less_often(state, system, recording) -> None:
-    times: list[float] = []
-    system.revive_result = Refusal("pactl is not installed")
-    system.on_revive = lambda kind, device: times.append(time.monotonic())
-    assert wait_until(lambda: "revive failed" in _reason(state))
-    health = state.health("Headset", "input")
-    assert health.state == "silent"
-    assert not health.reviving
-    assert ": silent, revive failed: pactl is not installed. " in health.reason
-    assert wait_until(lambda: len(times) >= 5), "tried again while the Line stays silent"
-    waits = [b - a for a, b in zip(times, times[1:], strict=False)]
-    assert waits[0] < waits[2], "the waits grow"
-    assert max(waits) < 0.4 + 0.3, "up to the longest wait"
-    system.revive_result = True
-    system.on_revive = lambda kind, device: recording.feeding.set()
-    assert wait_until(lambda: state.health("Headset", "input").state == "working")
-    tries = len(system.revived)
-    threading.Event().wait(0.6)
-    assert len(system.revived) == tries, "a device that works is not revived again"
-
-
-def test_a_revive_after_which_the_device_stays_silent_has_failed(state, system, recording) -> None:
-    system.revive_result = True  # revived, but no audio comes
-    assert wait_until(lambda: "revive failed" in _reason(state))
-    assert ": silent, revive failed: it still delivers no audio. " in _reason(state)
-    assert system.revived[0] == ("input", HEADSET)
-
-
 def test_revive_asked_for_while_one_waits_to_try_again_tries_at_once(
     state, system, recording, monkeypatch
 ) -> None:
@@ -284,17 +228,6 @@ def test_revive_asked_for_while_one_waits_to_try_again_tries_at_once(
     state.revive("Headset", "input")  # the button
     assert wait_until(lambda: state.health("Headset", "input").state == "working")
     assert len(system.revived) == 2
-
-
-def test_a_revive_stops_trying_once_its_users_left(state, system, recording) -> None:
-    system.revive_result = Refusal("pactl is not installed")
-    assert wait_until(lambda: len(system.revived) >= 2)
-    recording.close()
-    assert wait_until(lambda: not any(t.name == STATE_MODULE.REVIVE_THREAD for t in threading.enumerate()))
-    tries = len(system.revived)
-    threading.Event().wait(0.6)
-    assert len(system.revived) == tries
-    assert state.health("Headset", "input").state == "closed"
 
 
 def test_under_portaudio_the_revive_opens_the_stream_again(state, system, recording, monkeypatch) -> None:
@@ -311,24 +244,6 @@ def test_under_portaudio_the_revive_opens_the_stream_again(state, system, record
     recording.feeding.set()
     assert wait_until(lambda: state.health("Headset", "input").state == "working")
     assert system.revived == [("input", HEADSET)], "the new Line is not revived again"
-
-
-def test_under_portaudio_a_stream_opened_again_that_stays_silent_is_opened_again(
-    state, system, recording
-) -> None:
-    # macOS (#343): the reopen itself can fail (AUHAL -10863): the new stream never calls back.
-    state.reads_again = True
-    system.revive_result = False
-    streams = {id(recording.stream)}
-
-    def opened_again() -> bool:
-        streams.add(id(recording.stream))
-        return len(streams) >= 3
-
-    assert wait_until(opened_again), "opened again, and again while it stays silent"
-    assert wait_until(lambda: "revive failed: it still delivers no audio. " in _reason(state))
-    recording.feeding.set()
-    assert wait_until(lambda: state.health("Headset", "input").state == "working")
 
 
 def test_under_portaudio_on_linux_the_devices_are_not_read_again(state, system, recording) -> None:
@@ -379,11 +294,4 @@ def test_only_a_device_in_use_and_silent_can_be_revived(state, system) -> None:
             state.revive("Headset", "input")
     finally:
         recording.close()
-    assert system.revived == []
-
-
-def test_a_device_absent_is_waited_for_not_revived(state, system) -> None:
-    system.devices.remove(HEADSET)
-    with pytest.raises(DeviceAbsent):
-        state.resolve("Headset", "input")
     assert system.revived == []

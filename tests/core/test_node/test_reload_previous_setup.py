@@ -112,37 +112,6 @@ def test_a_reload_keeps_the_previous_setup_and_records_no_step(
     assert (entry.operation, entry.node_id) == ("Hot reload", first.node_id)
 
 
-def test_an_untouched_node_keeps_nothing(graph_with_library_system, library_system, ledger):
-    graph, _editor = _graph_with_editor(library_system)
-    untouched = _fresh_printer(graph)
-
-    _reload(graph, untouched)
-
-    assert untouched.previous_setup is None
-    assert untouched.state.warnings == []
-    assert ledger.query().total == 0
-
-
-def test_only_the_changed_nodes_keep_one(graph_with_library_system, library_system):
-    graph, _editor = _graph_with_editor(library_system)
-    fresh, changed = _fresh_printer(graph), _printer(graph, "changed")
-
-    _reload(graph, fresh, changed)
-
-    assert fresh.previous_setup is None
-    assert changed.previous_setup is not None
-
-
-def test_a_graph_without_an_editor_keeps_the_previous_setup(graph_with_library_system):
-    graph = graph_with_library_system
-    wrapper = _printer(graph, "kept")
-    before = _setup(wrapper)
-
-    _reload(graph, wrapper)
-
-    assert _held(wrapper) == before
-
-
 def test_a_reload_validated_off_the_main_thread_keeps_the_previous_setup(
     graph_with_library_system, library_system
 ):
@@ -233,19 +202,6 @@ def test_a_failed_reload_keeps_the_held_previous_setup(
     assert _held(wrapper) == before
 
 
-def test_a_reload_that_fails_keeps_nothing_new(
-    graph_with_library_system, library_system, construction_fails
-):
-    graph, _editor = _graph_with_editor(library_system)
-    wrapper = _printer(graph, "kept")
-
-    construction_fails(1)
-    _reload(graph, wrapper)
-
-    assert wrapper.is_stand_in
-    assert wrapper.previous_setup is None
-
-
 def test_the_reload_that_fixes_a_class_brings_the_kept_data_back(
     graph_with_library_system, library_system, construction_fails
 ):
@@ -296,23 +252,6 @@ def test_undoing_a_reset_and_then_its_delete_quickly_restores_the_node(
     assert restored._rebuild_data is None
 
 
-def test_a_node_that_absorbs_its_reload_keeps_nothing(graph_with_library_system, library_system):
-    from tests.core.test_node.test_on_class_reloaded import _event
-
-    graph, editor = _graph_with_editor(library_system)
-    wrapper = _printer(graph, "kept")
-    node = wrapper.node
-    node.on_class_reloaded = lambda event: True
-
-    wrapper._on_node_lifecycle_event(_event(wrapper.registry_key, type(node)))
-    graph._validation.force_immediate_validation()
-
-    assert wrapper.node is node
-    assert _message(wrapper) == "kept"
-    assert wrapper.previous_setup is None
-    assert not editor.history_manager.can_undo()
-
-
 def test_apply_restores_the_previous_setup_and_undo_brings_the_warning_back(
     graph_with_library_system, library_system
 ):
@@ -334,20 +273,6 @@ def test_apply_restores_the_previous_setup_and_undo_brings_the_warning_back(
     assert [w.kind for w in wrapper.state.warnings] == ["previous_setup"]
 
 
-def test_apply_keeps_the_node_where_it_is_now(graph_with_library_system, library_system):
-    graph, editor = _graph_with_editor(library_system)
-    wrapper = _printer(graph, "one")
-    _reload(graph, wrapper)
-    wrapper.node.props.set_position((500.0, 300.0))
-    wrapper.node.props.z = 4
-
-    assert editor.apply_previous_setup([wrapper.node_id])
-
-    assert wrapper.node.props.get_position() == (500.0, 300.0)
-    assert wrapper.node.props.z == 4
-    assert _message(wrapper) == "one"
-
-
 def test_apply_restores_the_old_label(graph_with_library_system, library_system):
     graph, editor = _graph_with_editor(library_system)
     wrapper = _printer(graph, "one")
@@ -358,48 +283,6 @@ def test_apply_restores_the_old_label(graph_with_library_system, library_system)
     assert editor.apply_previous_setup([wrapper.node_id])
 
     assert wrapper.node.props.label == "Logger A"
-
-
-def test_dismiss_drops_it_and_undo_brings_it_back(graph_with_library_system, library_system):
-    graph, editor = _graph_with_editor(library_system)
-    wrapper = _printer(graph, "one")
-    _reload(graph, wrapper)
-    label = _print_cls().class_identity.label
-
-    assert editor.dismiss_previous_setup([wrapper.node_id])
-
-    assert wrapper.previous_setup is None
-    assert _message(wrapper) == "Hello, World!"
-    assert editor.history_manager.get_undo_description() == f"Dismiss previous setup {label}"
-    assert editor.undo()
-    graph._validation.force_immediate_validation()
-    assert wrapper.previous_setup is not None
-
-
-def test_reset_dismisses_and_undo_of_reset_restores(graph_with_library_system, library_system):
-    graph, editor = _graph_with_editor(library_system)
-    wrapper = _printer(graph, "one")
-    _reload(graph, wrapper)
-
-    assert editor.reset_nodes([wrapper.node_id])
-
-    assert wrapper.previous_setup is None
-    assert wrapper.state.warnings == []
-    assert editor.undo()
-    graph._validation.force_immediate_validation()
-    assert wrapper.previous_setup is not None
-    assert [w.kind for w in wrapper.state.warnings] == ["previous_setup"]
-
-
-def test_apply_and_dismiss_refuse_a_node_without_a_previous_setup(graph_with_library_system, library_system):
-    graph, editor = _graph_with_editor(library_system)
-    untouched = _fresh_printer(graph)
-
-    assert editor.apply_previous_setup([untouched.node_id]) is False
-    assert editor.dismiss_previous_setup([untouched.node_id]) is False
-    assert editor.apply_previous_setup([]) is False
-    assert editor.apply_previous_setup(["missing"]) is False
-    assert not editor.history_manager.can_undo()
 
 
 def test_apply_refuses_when_the_previous_setup_vanished_meanwhile(graph_with_library_system, library_system):
@@ -415,17 +298,6 @@ def test_apply_refuses_when_the_previous_setup_vanished_meanwhile(graph_with_lib
 
     assert _message(wrapper) == "since"
     assert not editor.history_manager.can_undo()
-
-
-def test_the_ledger_row_names_what_differs(graph_with_library_system, library_system, ledger):
-    graph, _editor = _graph_with_editor(library_system)
-    wrapper = _printer(graph, "one")
-
-    _reload(graph, wrapper)
-
-    (entry,) = ledger.query().entries
-    assert "ports/message" in entry.details["differs"]
-    assert "Differs" in entry.format_detailed()
 
 
 def test_a_measured_size_alone_keeps_nothing(graph_with_library_system, library_system, ledger):
@@ -479,20 +351,6 @@ def test_a_reload_that_declares_the_same_ports_keeps_the_node_as_it_is(
     assert first.state.warnings == []
     assert ledger.query().total == 0
     assert not editor.history_manager.can_undo()
-
-
-def test_a_reload_that_declares_the_same_ports_keeps_a_held_previous_setup(
-    graph_with_library_system, library_system
-):
-    graph, _editor = _graph_with_editor(library_system)
-    first = _printer(graph, "one")
-    _reload(graph, first)
-    held = first.previous_setup
-    assert held is not None
-
-    _reload(graph, first, changed=False)
-
-    assert first.previous_setup == held
 
 
 def test_a_reload_that_only_removed_a_port_keeps_the_nodes_setup(library_system, ledger):

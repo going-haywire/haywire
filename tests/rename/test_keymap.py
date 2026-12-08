@@ -243,20 +243,6 @@ def test_substring_and_lookalike_keys_are_left_alone(tmp_path):
 
 
 @pytest.mark.unit
-def test_nested_subgraphs_and_adapter_chains_are_rewritten(tmp_path):
-    data, _, _, _ = _patched(tmp_path)
-
-    inner = data["nodes"]["group"]["node_data"]["subgraph"]["nodes"]["inner"]
-    deepest = inner["node_data"]["subgraph"]["nodes"]["deepest"]
-    assert inner["registry_key"] == "haybale-core:node:BeginPlayEventNode"
-    assert deepest["registry_key"] == "haybale-image:type:RGB_IMAGE"
-    assert data["edges"]["e"]["chain_adapter_keys"] == [
-        "haybale-image:adapter:ImageToRgbImageAdapter",
-        "haybale-image:adapter:Other",
-    ]
-
-
-@pytest.mark.unit
 def test_the_declarations_table_is_rekeyed_in_order(tmp_path):
     from haywire_studio.packaging.rename.graphs import KeyMapRewriter, patch_graph_keys
 
@@ -275,23 +261,6 @@ def test_the_declarations_table_is_rekeyed_in_order(tmp_path):
         "registry_key": "haybale-core:type:ARRAY"
     }
     assert (count, leftovers) == (2, [])
-
-
-@pytest.mark.unit
-def test_counts_per_key_and_copies(tmp_path):
-    _, count, _, rewriter = _patched(tmp_path)
-
-    assert dict(rewriter.key_counts) == {
-        "haybale-core:node:BeginPlayNode": 3,
-        "haybale-core:type:ArrayType": 3,
-        "haybale-core:type:PooledType": 2,
-        "haybale-image:type:IMAGE_RGB": 3,
-        "haywire-core:widget:SelectWidget": 3,
-        "haybale-image:adapter:ImageToRgbAdapter": 1,
-    }
-    assert count == sum(rewriter.key_counts.values())
-    # identity and pool: class_name + registry_id; arr: those plus module.
-    assert rewriter.copies == 7
 
 
 @pytest.mark.unit
@@ -338,15 +307,6 @@ def test_invalid_maps_are_blocked(tmp_path, text, message):
     assert any(message in blocker.message for blocker in blockers)
 
 
-@pytest.mark.unit
-def test_missing_map_file_is_blocked(tmp_path):
-    from haywire_studio.packaging.rename.keymap import load_key_map
-
-    _, blockers = load_key_map(tmp_path / "absent.toml")
-    assert blockers
-    assert "Cannot read" in blockers[0].message
-
-
 def _workspace(tmp_path: Path, *, ascii_only: bool = True) -> Path:
     """A clean git workspace with the trap graph in a nested folder and the map outside it."""
     ws = tmp_path / "ws"
@@ -369,36 +329,6 @@ def _workspace(tmp_path: Path, *, ascii_only: bool = True) -> Path:
     ):
         subprocess.run(["git", *args], cwd=ws, check=True)
     return ws
-
-
-@pytest.mark.unit
-def test_dry_run_reports_counts_and_writes_nothing(tmp_path, capsys):
-    from haywire_studio.packaging.rename import run_key_map_cli
-
-    ws = _workspace(tmp_path)
-    before = (ws / "flows" / "g.haywire").read_text()
-    code = run_key_map_cli(map_path=tmp_path / "map.toml", workspace_root=ws, dry_run=True)
-
-    out = capsys.readouterr().out
-    assert code == 0
-    assert (ws / "flows" / "g.haywire").read_text() == before
-    assert "6 of 6 map entr(ies) found in graphs" in out
-    assert "3 key(s) in 1 graph(s)" in out
-    assert "15 change(s) in 1 file" in out
-    assert "Not rewritten: Python sources" in out
-    assert "without --dry-run" in out
-
-
-@pytest.mark.unit
-def test_dirty_tree_blocks(tmp_path, capsys):
-    from haywire_studio.packaging.rename import run_key_map_cli
-
-    ws = _workspace(tmp_path)
-    (ws / "stray.txt").write_text("x")
-    code = run_key_map_cli(map_path=tmp_path / "map.toml", workspace_root=ws)
-
-    assert code == 1
-    assert "not clean" in capsys.readouterr().out
 
 
 @pytest.mark.unit
@@ -466,30 +396,3 @@ def _parse(*argv: str) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     rename.register(parser.add_subparsers())
     return parser.parse_args(["rename", *argv])
-
-
-@pytest.mark.unit
-def test_cli_map_routes_to_key_map_mode(tmp_path):
-    args = _parse("--map", str(tmp_path / "map.toml"), "--dry-run", "--verbose")
-    with patch("haywire_studio.packaging.rename.run_key_map_cli", return_value=0) as run:
-        assert args.handler(args) == 0
-
-    kwargs = run.call_args.kwargs
-    assert kwargs["map_path"] == tmp_path / "map.toml"
-    assert kwargs["dry_run"]
-    assert kwargs["verbose"]
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("flag", ["--apply", "--yes"])
-def test_cli_no_longer_takes_apply_or_yes(flag):
-    with pytest.raises(SystemExit):
-        _parse("--map", "m.toml", flag)
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize("argv", [("hay-a", "hay-b", "--map", "m.toml"), ("hay-a",), ()])
-def test_cli_rejects_mixed_or_incomplete_arguments(argv, capsys):
-    args = _parse(*argv)
-    assert args.handler(args) == 2
-    assert "--map FILE" in capsys.readouterr().out

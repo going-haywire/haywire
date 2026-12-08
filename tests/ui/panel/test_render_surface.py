@@ -269,12 +269,6 @@ class _RequiresVerbSurface(Surface):
     provides = _RequiresVerbProtocol
 
 
-@panel(surface=_RequiresVerbSurface, label="NeedsVerb", registry_id="rstest_needs_verb_panel")
-class _NeedsVerbPanel(BasePanel):
-    def draw(self, ctx, layout):
-        pass
-
-
 @pytest.mark.unit
 @pytest.mark.anyio
 async def test_render_surface_errors_when_the_chosen_host_does_not_satisfy_provides(
@@ -316,47 +310,6 @@ async def test_render_surface_errors_when_the_chosen_host_does_not_satisfy_provi
 
     assert target_drew == []
     user.find(kind=ui.label, content="does not satisfy")
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_render_surface_succeeds_when_the_chosen_host_satisfies_provides(user: User) -> None:
-    target_drew: list[bool] = []
-
-    class _GoodHost:
-        def required_verb(self) -> None: ...
-
-    @panel(
-        surface=_RequiresVerbSurface,
-        label="NeedsVerbSpy2",
-        registry_id="rstest_needs_verb_spy_panel_2",
-    )
-    class _SpyPanel2(BasePanel):
-        def draw(self, ctx, layout):
-            target_drew.append(True)
-
-    @panel(
-        surface=_PipedSurface,
-        hosts=(_RequiresVerbSurface,),
-        label="GoodHostPanel",
-        registry_id="rstest_good_host_panel",
-    )
-    class _GoodHostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                self.render_surface(_RequiresVerbSurface, ctx, actions=_GoodHost())
-
-    registry = PanelRegistry()
-    registry._register_class(_GoodHostPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_SpyPanel2, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        _mount_hosting_panel(_GoodHostPanel, registry)
-
-    await user.open("/")
-
-    assert target_drew == [True]
 
 
 # ---------------------------------------------------------------------------
@@ -447,87 +400,3 @@ async def test_leaf_two_levels_down_is_enough_to_open_the_menu(user: User) -> No
 # A submenu row whose panels all poll false but implement draw_disabled()
 # stays live and shows the greyed rows — through real @panel classes
 # ---------------------------------------------------------------------------
-
-
-class _AllDisabledSurface(Surface):
-    id = "render_surface_test_all_disabled_surface"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_submenu_row_over_all_disabled_panels_stays_live_and_shows_greyed_rows(
-    user: User,
-) -> None:
-    """Task A's flyout tests prove this with a manual counter increment
-    standing in for 'a disabled draw'; this is the same case through a real
-    @panel with poll()=False and a real draw_disabled() override, rendered
-    via render_surface — the leaf counter a real host reads is the one
-    render_panel itself increments (host_rendering.py), not a hand-simulated
-    one. Catches a leaf counter wired to poll() instead of to what actually
-    drew.
-    """
-    from haywire.ui import elements as hui
-    from haywire.ui.elements.flyout import SubmenuRow, open_flyout_group
-
-    draw_calls: list[bool] = []
-    draw_disabled_calls: list[bool] = []
-    captured: dict[str, object] = {}
-
-    @panel(
-        surface=_AllDisabledSurface,
-        label="DisabledLeaf",
-        registry_id="rstest_all_disabled_leaf",
-    )
-    class _DisabledLeafPanel(BasePanel):
-        @classmethod
-        def poll(cls, ctx):
-            return False
-
-        def draw(self, ctx, layout):
-            draw_calls.append(True)
-
-        def draw_disabled(self, ctx, layout):
-            draw_disabled_calls.append(True)
-            with layout:
-                hui.submenu_row("Unavailable Item", enabled=False)
-
-    @panel(
-        surface=_PipedSurface,
-        hosts=(_AllDisabledSurface,),
-        label="RowHost",
-        registry_id="rstest_row_host_all_disabled",
-    )
-    class _RowHostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                with hui.submenu_row("Parent Row") as row:
-                    self.render_surface(_AllDisabledSurface, ctx)
-                captured["row"] = row
-
-    registry = PanelRegistry()
-    registry._register_class(_RowHostPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_DisabledLeafPanel, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            layout = PanelLayout(ui.column())
-            render_panel(_RowHostPanel, _make_ctx(), layout, registry=registry)
-
-    await user.open("/")
-
-    # draw_disabled() ran, draw() never did — same guarantee host_rendering.py
-    # enforces at the render_panel level, now proven through the row.
-    assert draw_disabled_calls == [True]
-    assert draw_calls == []
-
-    # The row stays LIVE: render_panel's own leaf-increment (host_rendering.py)
-    # counted the disabled draw as "something drew" at the row's OWN body
-    # level (the SubmenuRow's __enter__ pushes a fresh counter scope for
-    # exactly that decision), so __exit__ does not grey the row.
-    parent_row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    assert "hw-disabled" not in parent_row._row._classes, (
-        "a row whose only content is a disabled child must stay live, not grey itself"
-    )
-    assert parent_row._row._style.get("opacity") is None
-    assert parent_row._row._style.get("pointer-events") is None

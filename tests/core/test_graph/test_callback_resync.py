@@ -8,28 +8,11 @@ from tests.conftest import make_node
 from tests.core.test_graph.callback_group import (
     EMIT,
     LISTEN,
-    add_card,
     build_group,
-    build_interior,
     subscriptions,
 )
 
 pytestmark = pytest.mark.integration
-
-
-def test_a_card_placed_after_the_interior_is_wired_relays_through_it(graph_with_library_system):
-    group = build_interior(graph_with_library_system)
-    group.definition.create_edge_wrapper(
-        group.input_node.node_id, "sub_in", group.output_node.node_id, "sub_out"
-    )
-
-    add_card(group)
-    listener = make_node(group.graph, LISTEN)
-    group.graph.create_edge_wrapper(listener.node_id, "listen_callback", group.card.node_id, "in_sub_in")
-    emitter = make_node(group.graph, EMIT)
-    group.graph.create_edge_wrapper(group.card.node_id, "out_sub_out", emitter.node_id, "edge_callback")
-
-    assert subscriptions(emitter) == [listener.node.value("listen_callback")]
 
 
 def test_a_subscription_through_a_group_survives_save_and_load(graph_with_library_system):

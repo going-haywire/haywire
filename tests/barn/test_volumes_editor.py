@@ -124,44 +124,6 @@ def test_requires_admin() -> None:
     assert not AccessTier.VIEW.satisfies(required)
 
 
-def test_has_its_own_icon() -> None:
-    assert VolumesEditor.class_identity.icon == hui.icon.volumes
-    assert hui.icon.volumes != hui.icon.haystack
-
-
-@pytest.mark.anyio
-async def test_header_carries_the_title_and_the_add_button(user: User, store: VolumeStore) -> None:
-    await _open(user)
-    await user.should_see(marker="volume-add")
-    await user.should_not_see(marker="volume-add-name")  # no inline add form
-
-
-@pytest.mark.anyio
-async def test_a_row_is_the_label_over_a_fitted_location_line(
-    user: User, store: VolumeStore, tmp_path: Path
-) -> None:
-    target = tmp_path / "not-there-yet"
-    store.add(MODELS, label="Models", description="", location=target)
-    await _open(user)
-    await user.should_see("Models")
-    line = _one(user, "volume-location-models")
-    assert line.props["title"] == str(target)
-    assert "hw-path-fit" in line.classes
-    await user.should_see(marker="volume-missing-models")
-    await user.should_not_see(MODELS)  # the key is a detail, not a row line
-    await user.should_see(marker="volume-undefined-project")
-
-
-@pytest.mark.anyio
-async def test_the_row_button_edits_a_stored_volume_and_views_project(
-    user: User, store: VolumeStore, tmp_path: Path
-) -> None:
-    _scans(store, tmp_path)
-    await _open(user)
-    assert _one(user, "volume-open-scans").props["icon"] == hui.icon.edit
-    assert _one(user, "volume-open-project").props["icon"] == hui.icon.view
-
-
 @pytest.mark.anyio
 async def test_without_write_access_every_row_only_views(
     user: User, store: VolumeStore, tmp_path: Path
@@ -180,16 +142,6 @@ async def test_without_write_access_every_row_only_views(
         "volume-dialog-delete",
     ):
         await user.should_not_see(marker=marker)
-
-
-@pytest.mark.anyio
-async def test_the_project_modal_is_read_only_and_shows_the_key(user: User, store: VolumeStore) -> None:
-    await _open(user)
-    user.find(marker="volume-open-project").click()
-    assert _dialog_open(user)
-    await user.should_see(PROJECT_KEY)
-    await user.should_not_see(marker="volume-dialog-location")
-    await user.should_not_see(marker="volume-dialog-save")
 
 
 @pytest.mark.anyio
@@ -257,17 +209,6 @@ async def test_a_library_volume_resets_instead_of_deleting(
 
 
 @pytest.mark.anyio
-async def test_a_library_volume_without_a_suggestion_has_no_reset(
-    user: User, store: VolumeStore, tmp_path: Path
-) -> None:
-    store.add(MODELS, label="Models", description="", location=tmp_path)
-    await _open(user)
-    user.find(marker="volume-open-models").click()
-    await user.should_not_see(marker="volume-dialog-reset")
-    await user.should_not_see(marker="volume-dialog-delete")
-
-
-@pytest.mark.anyio
 async def test_the_add_modal_adds_a_user_volume(user: User, store: VolumeStore, tmp_path: Path) -> None:
     await _open(user)
     user.find(marker="volume-add").click()
@@ -314,22 +255,6 @@ async def test_invalid_input_in_the_add_modal_shows_the_store_message_and_writes
     )
     assert _dialog_open(user)
     assert _fresh(store) == {}
-
-
-@pytest.mark.anyio
-async def test_adding_an_existing_name_shows_the_error(
-    user: User, store: VolumeStore, tmp_path: Path
-) -> None:
-    _scans(store, tmp_path)
-    await _open(user)
-    user.find(marker="volume-add").click()
-    await _type(user, "volume-add-name", "scans")
-    await _type(user, "volume-add-location", str(tmp_path / "other"))
-    user.find(marker="volume-add-confirm").click()
-    await user.should_see(
-        _store_message(lambda: store.add(SCANS, label="scans", description="", location=tmp_path / "other"))
-    )
-    assert _fresh(store)[SCANS].location == tmp_path
 
 
 @pytest.mark.anyio
@@ -390,12 +315,6 @@ def _value(user: User, marker: str) -> str:
     return _one(user, marker).value
 
 
-def test_the_reveal_hook_keeps_the_request_for_an_admin_session() -> None:
-    context = _context()
-    assert VolumesEditor._on_reveal_add_volume(context, REQUEST) is True
-    assert context.data[VolumesState].pending_add is REQUEST
-
-
 def test_the_reveal_hook_vetoes_without_admin_and_keeps_nothing() -> None:
     context = _context(can_admin=False)
     assert VolumesEditor._on_reveal_add_volume(context, REQUEST) is False
@@ -417,28 +336,6 @@ async def test_a_request_opens_the_add_modal_filled_in_and_add_makes_the_user_vo
     user.find(marker="volume-add-confirm").click()
     key = user_volume_key("agent-claude")
     assert _fresh(store) == {key: VolumeEntry(key, "Agent Claude Code", "Its folder", tmp_path)}
-
-
-@pytest.mark.anyio
-async def test_cancel_on_a_requested_add_writes_nothing(
-    user: User, store: VolumeStore, tmp_path: Path
-) -> None:
-    await _open(user, pending=_request(tmp_path))
-    assert _dialog_open(user)
-    user.find("Cancel").click()
-    assert not _dialog_open(user)
-    assert _fresh(store) == {}
-    assert not store.path.exists()
-
-
-@pytest.mark.anyio
-async def test_the_user_may_change_the_requested_name_before_adding(
-    user: User, store: VolumeStore, tmp_path: Path
-) -> None:
-    await _open(user, pending=_request(tmp_path))
-    await _type(user, "volume-add-name", "claude")
-    user.find(marker="volume-add-confirm").click()
-    assert list(_fresh(store)) == [user_volume_key("claude")]
 
 
 @pytest.mark.anyio

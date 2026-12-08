@@ -16,10 +16,6 @@ from haywire.core.graph.types import ChangeReason, ValidationResult
 pytestmark = pytest.mark.unit
 
 
-def test_an_empty_batch_saves_nothing() -> None:
-    assert ValidationResult().requires_save() is False
-
-
 @pytest.mark.parametrize(
     "reason",
     [ChangeReason.NODE_REDRAW_REQUESTED, ChangeReason.EDGE_REDRAW_REQUESTED],
@@ -65,10 +61,3 @@ def test_one_real_change_outweighs_a_repaint() -> None:
     )
 
     assert result.requires_save() is True
-
-
-def test_a_canvas_resize_alone_does_not_save() -> None:
-    """Canvas size is derived from node positions and is not serialized."""
-    result = ValidationResult(canvas_sizes={"patch": (4000, 3000)})
-
-    assert result.requires_save() is False

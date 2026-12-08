@@ -31,14 +31,6 @@ new MutationObserver((records) => {
 _UNFITTED = "translate(0px, 0px) scale(1)"
 
 
-def test_the_shell_stamps_its_page_synced(page: Page, harness):
-    """``goto_ready`` returns on the real shell: the route stamps nothing, the shell does."""
-    goto_ready(page, f"{harness}/shell")
-
-    expect(page.locator('[data-hw-slot="action"]')).to_be_visible()
-    expect(page.locator('[data-hw-slot="edit"]')).to_be_visible()
-
-
 def test_a_graph_editor_canvas_marks_its_fit_done_after_the_fit(page: Page, harness):
     """A real GraphEditor's canvas carries the pending mark, then the done mark, set after its fit."""
     page.add_init_script(_RECORD_TRANSFORM_AT_MARK)

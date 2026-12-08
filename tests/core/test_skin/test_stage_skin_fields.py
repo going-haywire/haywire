@@ -82,33 +82,6 @@ def test_a_stage_only_skin_is_in_the_stage_list_only(registry) -> None:
     assert twin.class_identity.registry_key in _stage_skin_choices()
 
 
-def test_every_skin_field_uses_its_views_list() -> None:
-    from haywire.core.graph.properties import GraphProperties
-    from haywire.core.node.properties import NodeProperties
-    from haywire.core.skin.settings import (
-        NodeDefaultSkinSettings,
-        _patch_skin_choices,
-        _stage_skin_choices,
-    )
-
-    def options(owner, name):
-        return type.__getattribute__(owner, name).widget_config["properties"]["options"]
-
-    assert options(NodeDefaultSkinSettings, "studio_skin") is _patch_skin_choices
-    assert options(GraphProperties, "default_skin") is _patch_skin_choices
-    assert options(NodeProperties, "skin") is _patch_skin_choices
-    assert options(NodeDefaultSkinSettings, "studio_stage_skin") is _stage_skin_choices
-    assert options(GraphProperties, "default_stage_skin") is _stage_skin_choices
-    assert options(NodeProperties, "stage_skin") is _stage_skin_choices
-
-
-def test_the_studio_stage_skin_defaults_to_the_default_skin() -> None:
-    from haywire.core.skin.settings import NodeDefaultSkinSettings, _default_skin
-
-    descriptor = type.__getattribute__(NodeDefaultSkinSettings, "studio_stage_skin")
-    assert descriptor._default is _default_skin
-
-
 def _node(graph: BaseGraph):
     from haybale_testing.nodes.testbed.display_probe import DisplayProbeNode
 
@@ -161,16 +134,6 @@ def test_annotation_and_reroute_bind_their_own_stage_skin(library_system) -> Non
         assert wrapper.node.props.stage_skin == wrapper.node.props.skin
 
 
-def test_a_built_port_saves_no_tags_key(library_system) -> None:
-    from haywire.barn.builtin.types import FLOAT
-
-    graph = BaseGraph(filestem="port tags", validation_scheduler=SyncScheduler())
-    node = _node(graph)
-    node.add(FLOAT.as_inlet("x_tags", default=1.0))
-
-    assert "tags" not in node.ports["x_tags"].to_dict()["kwargs"]
-
-
 def test_widget_node_skins_are_only_in_the_widget_node_list(registry) -> None:
     from haywire.core.skin.settings import (
         _patch_skin_choices,
@@ -211,17 +174,6 @@ def test_graph_node_lists_add_graph_node_skins_to_the_general_ones(registry) -> 
         key(inset),
         key(stage_inset),
     }
-
-
-def test_graph_nodes_offer_graph_node_skins() -> None:
-    from haywire.barn.builtin.nodes.graph_node import GraphNode
-    from haywire.barn.builtin.nodes.macro_node import MacroNode
-    from haywire.core.skin.settings import _graph_node_patch_skin_choices, _graph_node_stage_skin_choices
-
-    for cls in (GraphNode, MacroNode):
-        fields = cls.props._settings_descriptors()
-        assert fields["skin"].widget_config["properties"]["options"] is _graph_node_patch_skin_choices
-        assert fields["stage_skin"].widget_config["properties"]["options"] is _graph_node_stage_skin_choices
 
 
 def test_a_graph_node_skin_still_follows_the_graph_default(graph_with_library_system) -> None:

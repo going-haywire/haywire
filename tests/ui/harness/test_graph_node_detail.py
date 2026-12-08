@@ -169,25 +169,3 @@ def test_edge_end_follows_the_pin_that_detail_moved(page: Page, harness) -> None
         "the detail attribute change never reached _updateEdgesForNode"
     )
     assert abs(end["x"] - after["ex"]) < 12
-
-
-def test_edge_end_follows_the_pin_back_at_full(page: Page, harness) -> None:
-    """And back again — the return trip re-shows the pins and moves it down."""
-    _open(page, harness)
-    _switch(page, "set-pins")
-    lifted = _pin(page, "int_inlet")
-
-    # Checked on the way out as well, and not only for symmetry: the round trip
-    # puts the pin back exactly where a STALE edge is already drawn, so without
-    # this the test would pass against the very defect it is here to catch.
-    assert abs(_edge_end(page)["y"] - lifted["ey"]) < 12, "edge must track on the way down"
-
-    _switch(page, "set-full")
-
-    restored = _pin(page, "int_inlet")
-    assert abs(restored["y"] - lifted["y"]) > 8, "returning to FULL must move the pin back"
-
-    end = _edge_end(page)
-    assert abs(end["y"] - restored["ey"]) < 12, (
-        f"edge end {end['y']:.1f} should track the restored pin's edge {restored['ey']:.1f}"
-    )

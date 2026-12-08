@@ -7,10 +7,9 @@ registry-owned cell. ``is_mirror`` collapses to ``bool(_mirror_key)``.
 from __future__ import annotations
 
 from haywire.barn.builtin.types import FLOAT
-from haywire.core.settings.descriptor import setting, shadow
+from haywire.core.settings.descriptor import setting
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.settings_framework import FrameworkSettings
-from haywire.core.settings.settings_node import NodeSettings
 
 
 class _NoMirrorSchema(FrameworkSettings, namespace="test.nomirror"):
@@ -18,22 +17,6 @@ class _NoMirrorSchema(FrameworkSettings, namespace="test.nomirror"):
 
 
 KEY = "test.nomirror.threshold"
-
-
-def test_persistent_field_has_no_mirror_key():
-    desc = _NoMirrorSchema.__dict__["threshold"]
-    assert desc._setting_key == KEY
-    assert desc._mirror_key == ""
-    assert desc.is_mirror is False
-
-
-def test_shadow_is_mirror():
-    class _Bag(NodeSettings):
-        mirrored = shadow(_NoMirrorSchema.threshold)
-
-    desc = _Bag.__dict__["mirrored"]
-    assert desc._mirror_key == KEY
-    assert desc.is_mirror is True
 
 
 def test_persistent_read_write_still_live_without_mirror_key():

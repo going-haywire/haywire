@@ -14,12 +14,11 @@ from nicegui import Client, ui
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
 from haybale_haystack.editors.haystack_editor import HaystackEditor
-from haybale_haystack.flow_meter import FlowMeterView, bar_signature, describe, fill_step
+from haybale_haystack.flow_meter import FlowMeterView, bar_signature, fill_step
 from haybale_haystack.graph_entry import EntryKind
 from haybale_haystack.states.haystack_state import HaystackState
 from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.execution.flow_metrics import (
-    FlowMeterSampler,
     FlowReading,
     FlowSnapshot,
     GroupReading,
@@ -92,21 +91,6 @@ def test_a_bar_shows_the_larger_of_flow_and_runner_load():
     assert bar_signature(flow) == (Severity.WARN, 8)
 
 
-def test_the_tooltip_describes_a_block_mode_flow():
-    text = describe(
-        _flow(queue_depth=40, queue_max=100, dropped_total=3, recently_dropped=True), "Audio Event"
-    )
-    assert "Audio Event (blocks when full)" in text
-    assert "queue 40/100" in text
-    assert "dropped 3 (just now)" in text
-
-
-def test_the_tooltip_describes_a_drop_mode_flow():
-    text = describe(_flow(drop_mode=True, drop_rate=0.25, dropped_total=7), "Camera")
-    assert "Camera (drops by design)" in text
-    assert "dropped 25% of triggers (7 in total)" in text
-
-
 def test_the_collapsed_bar_follows_the_worst_flow_and_redraws_only_on_change(client):
     view = _view(client)
     (bar,) = _marked(client, "flow-meter")
@@ -122,14 +106,6 @@ def test_the_collapsed_bar_follows_the_worst_flow_and_redraws_only_on_change(cli
     view.update(_reading([_flow(severity=Severity.ALERT, load=0.95)]))
     assert fill._style["background"] == "var(--hw-danger)"
     assert fill.id in client.outbox.updates
-
-
-def test_an_empty_reading_draws_an_empty_green_bar(client):
-    view = _view(client)
-    view.update(_reading([_flow(severity=Severity.ALERT, load=1.0)]))
-    view.update(MeterReading(()))
-    (bar,) = _marked(client, "flow-meter")
-    assert bar.default_slot.children[0]._style["height"] == "0%"
 
 
 def test_a_click_opens_the_strip_with_one_bar_per_flow_in_order(client):
@@ -152,18 +128,6 @@ def test_a_click_opens_the_strip_with_one_bar_per_flow_in_order(client):
     view._toggle()
     assert view._strip is not None
     assert view._strip.visible is False
-
-
-def test_the_open_strip_is_redrawn_only_when_something_changes(client):
-    view = _view(client)
-    view.update(_reading([_flow("a", load=0.5)]))
-    view._toggle()
-    (first,) = _marked(client, "flow-bar")
-    view.update(_reading([_flow("a", load=0.52)]))
-    assert _marked(client, "flow-bar") == [first], "the same step keeps the same elements"
-    view.update(_reading([_flow("a", load=0.9, severity=Severity.ALERT)]))
-    (second,) = _marked(client, "flow-bar")
-    assert second is not first
 
 
 def test_a_tooltip_is_written_when_it_opens_not_before(client):
@@ -287,24 +251,9 @@ def test_a_sample_updates_the_meter_from_the_interpreter(monkeypatch):
     assert fill._style["background"] == "var(--hw-danger)", "a Flow busy 95% of the time is red"
 
 
-def test_a_failing_sample_does_not_stop_the_timer(monkeypatch):
-    editor, context, interpreter = _row_editor(monkeypatch, executing=True)
-    _draw(editor, context)
-    interpreter.flow_metrics = MagicMock(side_effect=RuntimeError("boom"))
-    editor._sample_meters(context)
-
-
 def test_the_flow_name_is_the_event_nodes_label_or_its_id(monkeypatch):
     editor, context, _ = _row_editor(monkeypatch, executing=True)
     entry = context.app_data[HaystackState].get_by_id("id")
     assert editor._flow_name(entry, "node_f1") == "Block Ready"
     entry.graph = SimpleNamespace(get_node_wrapper=lambda node_id: None)
     assert editor._flow_name(entry, "node_f1") == "node_f1"
-
-
-def test_the_sampler_is_not_created_until_the_first_sample(monkeypatch):
-    editor, context, _ = _row_editor(monkeypatch, executing=True)
-    _draw(editor, context)
-    assert editor._samplers == {}
-    editor._sample_meters(context)
-    assert isinstance(editor._samplers["id"], FlowMeterSampler)

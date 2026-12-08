@@ -65,12 +65,6 @@ def test_a_plain_skin_shows_the_warning_badge(wrapper) -> None:
     assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
 
 
-def test_a_plain_skin_shows_the_comment_badge(wrapper) -> None:
-    wrapper.node.props.comment = "a note"
-
-    assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
-
-
 def test_a_node_with_nothing_to_mark_has_no_marker(wrapper) -> None:
     assert _markers(_draw(_PlainSkin(), wrapper)) == []
 

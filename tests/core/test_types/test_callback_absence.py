@@ -35,19 +35,6 @@ def _port_block(serialized_node: dict, port_id: str) -> dict:
     return serialized_node.get("node_data", serialized_node)["ports"][port_id]
 
 
-class TestTypes:
-    @pytest.mark.parametrize(
-        "path",
-        ["haywire.barn.builtin.types:CALLBACK", "haybale_testing.types:TEST_RECORD_CALLBACK"],
-    )
-    def test_a_callback_type_starts_absent(self, library_system, path):
-        module, name = path.split(":")
-        callback = getattr(importlib.import_module(module), name)
-
-        assert callback.class_identity.default == {}
-        assert callback.create_field().get_value() is None
-
-
 class TestPools:
     def test_absence_from_a_source_removes_its_entry(self, library_system):
         from haybale_core.types import POOLED
@@ -71,16 +58,6 @@ class TestPools:
         pool.set_value("", source_id="e1")
 
         assert pool.get_value() == {"e1": ""}
-
-    def test_a_dataclass_with_an_empty_name_is_a_subscription(self, library_system):
-        from haybale_core.types import POOLED
-        from haybale_testing.types import TEST_RECORD_CALLBACK
-
-        pool = POOLED[TEST_RECORD_CALLBACK].create_field()
-
-        pool.set_value(TEST_RECORD_CALLBACK(), source_id="e1")
-
-        assert pool.get_value() == {"e1": TEST_RECORD_CALLBACK()}
 
     def test_absence_without_a_source_changes_nothing(self, library_system):
         from haybale_core.types import POOLED

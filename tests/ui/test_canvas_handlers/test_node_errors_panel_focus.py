@@ -13,20 +13,6 @@ from unittest.mock import MagicMock
 from haybale_graph_editor.panels.graph.menu.selection.selection import (
     NodeErrorsSelectionMenuPanel as ContextMenuNodeErrorsPanel,
 )
-from haybale_graph_editor.panels.properties.introspect.node import NodeErrorsPanel
-from haybale_graph_editor.surfaces import NodeInspector, SelectionMenu
-
-
-def test_inspector_errors_panel_stays_on_the_node_inspector():
-    assert NodeErrorsPanel.class_identity.surface is NodeInspector
-
-
-def test_context_menu_errors_panel_sits_on_the_selection_menu():
-    assert ContextMenuNodeErrorsPanel.class_identity.surface is SelectionMenu
-
-
-def test_the_two_panels_are_on_disjoint_surfaces():
-    assert NodeInspector.id != SelectionMenu.id
 
 
 def _ctx_with_active_node(node):

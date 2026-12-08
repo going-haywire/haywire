@@ -6,46 +6,6 @@ from haywire.core.di.test_config import create_test_settings_registry
 from haywire.core.settings import FrameworkSettings, NodeSettings, setting
 
 
-def _descriptor_for(bag_cls: type, field: str) -> setting:
-    """Pull the class-level descriptor object for a field off a Settings subclass."""
-    return bag_cls.__dict__[field]
-
-
-def test_storage_key_falls_back_to_attr_name_when_not_namespaced():
-    class plain(NodeSettings):
-        strength = setting[FLOAT](0.5)
-
-    desc = _descriptor_for(plain, "strength")
-    # No @node has run → _setting_key is empty → storage_key is the attr name.
-    assert desc._setting_key == ""
-    assert desc._attr_name == "strength"
-    assert desc.storage_key == "strength"
-
-
-def test_storage_key_uses_setting_key_when_namespaced():
-    class plain(NodeSettings):
-        strength = setting[FLOAT](0.5)
-
-    desc = _descriptor_for(plain, "strength")
-    # Simulate a namespacing path assigning the fully-qualified key.
-    desc._setting_key = "pkg.node.plain.strength"
-    assert desc.storage_key == "pkg.node.plain.strength"
-
-
-def test_set_writes_under_storage_key_simple_mode():
-    class plain(NodeSettings):
-        strength = setting[FLOAT](0.5)
-
-    bag = plain()  # no registry → simple mode → storage_key == attr name
-    bag.strength = 0.9
-    desc = _descriptor_for(plain, "strength")
-    # The write must land under the canonical storage_key: the field's cell holds
-    # the value and _set_keys records the override, both keyed by storage_key.
-    assert desc.storage_key == "strength"
-    assert bag._cells["strength"].get_value() == 0.9
-    assert "strength" in bag._set_keys
-
-
 def test_container_methods_key_consistently_simple_mode():
     class plain(NodeSettings):
         strength = setting[FLOAT](0.5)

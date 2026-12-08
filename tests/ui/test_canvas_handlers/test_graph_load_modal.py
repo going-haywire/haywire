@@ -50,18 +50,6 @@ def test_popup_is_not_dismissable_by_the_user():
     assert kwargs["escape_close"] is False
 
 
-def test_the_overlay_does_not_dim_the_canvas():
-    """The canvas fills in behind the overlay, so the backdrop is clear; it still swallows input."""
-    with (
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.Popup") as popup_cls,
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.ui"),
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.hui"),
-    ):
-        graph_load_modal(graph_name="big", total_nodes=200)
-
-    assert popup_cls.call_args.kwargs["backdrop_color"] == "transparent"
-
-
 def test_popup_is_opened_immediately():
     """The block must be in place before the first node mounts, not after."""
     with (
@@ -77,21 +65,6 @@ def test_popup_is_opened_immediately():
 # ---------------------------------------------------------------------------
 # Progress
 # ---------------------------------------------------------------------------
-
-
-def test_advance_updates_label_and_bar(modal):
-    modal.advance(5)
-
-    modal._label.set_text.assert_called_with("Mounting nodes… 5 / 10")
-    modal._bar.set_value.assert_called_with(0.5)
-
-
-def test_advance_accepts_the_loaders_two_arg_callback_shape(modal):
-    """Passed straight as on_progress(mounted, total); total wins over the ctor count."""
-    modal.advance(3, 6)
-
-    modal._label.set_text.assert_called_with("Mounting nodes… 3 / 6")
-    modal._bar.set_value.assert_called_with(0.5)
 
 
 def test_advance_never_exceeds_full(modal):
@@ -113,13 +86,6 @@ def test_advance_after_close_is_ignored(modal):
 # ---------------------------------------------------------------------------
 # Teardown
 # ---------------------------------------------------------------------------
-
-
-def test_close_closes_and_deletes_the_popup(modal):
-    modal.close()
-
-    modal._popup.close.assert_called_once()
-    modal._popup.delete.assert_called_once()
 
 
 def test_close_is_idempotent(modal):

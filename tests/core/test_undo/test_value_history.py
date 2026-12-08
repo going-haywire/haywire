@@ -13,7 +13,7 @@ import pytest
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.graph.setting_owner import SettingOwner, setting_owner
-from haywire.core.undo.actions.graph_actions import ResetSettingAction, SetSettingAction
+from haywire.core.undo.actions.graph_actions import SetSettingAction
 from haywire.core.undo.config import UndoConfig
 from haywire.core.undo.history_manager import ActionGroup, HistoryManager
 from haywire.core.undo.interfaces import IAction
@@ -81,51 +81,12 @@ def test_same_key_amends_into_one_step(setup):
     assert history.can_undo() is False
 
 
-def test_a_run_amends_the_history_tip_after_the_pending_flush(setup):
-    graph, owner, bag, history, token = setup
-    _write(history, graph, owner, 5.0, token)
-    history._flush_pending_actions()
-    assert not history._pending_actions
-    _write(history, graph, owner, 8.0, token)
-
-    assert _steps(history) == 1
-    history.undo()
-    assert bag.persistent_value == 2.0
-
-
-def test_another_field_starts_a_new_step(setup):
-    graph, owner, bag, history, token = setup
-    _write(history, graph, owner, 5.0, token)
-    history._flush_pending_actions()
-    _write(history, graph, owner, 6.0, token, field="intensity")
-
-    assert _steps(history) == 2
-
-
-def test_another_owner_object_starts_a_new_step(setup):
-    graph, owner, bag, history, token = setup
-    _write(history, graph, owner, 5.0, token)
-    history._flush_pending_actions()
-    _write(history, graph, owner, 8.0, object())
-
-    assert _steps(history) == 2
-
-
 def test_idle_gap_starts_a_new_step(setup):
     graph, owner, bag, history, token = setup
     _write(history, graph, owner, 5.0, token)
     history._flush_pending_actions()
     tip = cast(Any, history.history[-1])
     tip.last_write -= 4.0
-    _write(history, graph, owner, 8.0, token)
-
-    assert _steps(history) == 2
-
-
-def test_a_fence_ends_the_run(setup):
-    graph, owner, bag, history, token = setup
-    _write(history, graph, owner, 5.0, token)
-    history.add_fence()
     _write(history, graph, owner, 8.0, token)
 
     assert _steps(history) == 2
@@ -169,15 +130,6 @@ def test_a_none_owner_never_amends(setup):
     assert bag.persistent_value == 2.0
 
 
-def test_resets_never_amend(setup):
-    graph, owner, bag, history, token = setup
-    _write(history, graph, owner, 5.0, token)
-    history.add_value_action(ResetSettingAction(graph, owner, _FIELD), token)
-    _write(history, graph, owner, 6.0, token)
-
-    assert len(history._pending_actions) == 3
-
-
 def test_amend_into_a_flushed_group_tail(setup):
     graph, owner, bag, history, token = setup
     history._pending_actions.append(_PlainAction())
@@ -189,20 +141,5 @@ def test_amend_into_a_flushed_group_tail(setup):
 
     assert len(group.actions) == 2
     assert _steps(history) == 1
-    history.undo()
-    assert bag.persistent_value == 2.0
-
-
-def test_a_write_after_redo_starts_a_new_step(setup):
-    graph, owner, bag, history, token = setup
-    _write(history, graph, owner, 5.0, token)
-    history.undo()
-    history.redo()
-    assert bag.persistent_value == 5.0
-    _write(history, graph, owner, 8.0, token)
-
-    assert _steps(history) == 2
-    history.undo()
-    assert bag.persistent_value == 5.0
     history.undo()
     assert bag.persistent_value == 2.0

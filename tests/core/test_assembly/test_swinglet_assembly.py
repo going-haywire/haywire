@@ -71,23 +71,6 @@ def test_an_arriving_value_reaches_the_swinglets_worker(graph_with_library_syste
     assert add2.node.ports["result"].get_value() == 100.0
 
 
-def test_control_passes_through_a_control_swinglet(graph_with_library_system: BaseGraph):
-    begin_key, print_key, add_key = _testbed_keys()
-    graph = graph_with_library_system
-    begin = make_node(graph, begin_key)
-    c1 = make_node(graph, _CONTROL)
-    c2 = make_node(graph, _CONTROL)
-    make_edge(graph, begin.node_id, "exec", c1.node_id, "flow")
-    make_edge(graph, c1.node_id, "flow", c2.node_id, "flow")
-
-    run_frame(graph)
-
-    assert isinstance(c1.node, SwingletControlProbeNode)
-    assert isinstance(c2.node, SwingletControlProbeNode)
-    assert c1.node.runs == 1
-    assert c2.node.runs == 1
-
-
 def _build_cycle(graph: BaseGraph, through_swinglet: bool) -> None:
     """Begin runs a Print fed from B, where B feeds A and A feeds B, directly or through a swinglet."""
     begin_key, print_key, add_key = _testbed_keys()

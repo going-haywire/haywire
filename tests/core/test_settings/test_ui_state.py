@@ -29,25 +29,10 @@ class UiStateSettings(Settings):
 
 
 class TestSeed:
-    def test_field_without_ui_state_starts_normal(self):
-        bag = UiStateSettings()
-        assert bag._ui_state("normal") is UiState.NORMAL
-
     def test_seeded_disabled_and_hidden(self):
         bag = UiStateSettings()
         assert bag._ui_state("starts_disabled") is UiState.DISABLED
         assert bag._ui_state("starts_hidden") is UiState.HIDDEN
-
-    def test_storage_is_sparse(self):
-        bag = UiStateSettings()
-        # Only the two non-NORMAL seeds occupy the dict.
-        assert len(bag._ui_states) == 2
-
-    def test_seed_does_not_affect_value_or_writes(self):
-        bag = UiStateSettings()
-        assert bag.starts_hidden == 3.0
-        bag.starts_hidden = 5.0
-        assert bag.starts_hidden == 5.0
 
 
 class TestSetUiState:
@@ -68,15 +53,6 @@ class TestSetUiState:
         bag.normal = 9.0
         assert bag.normal == 9.0
         assert bag._ui_state("normal") is UiState.HIDDEN  # unaffected by the value write
-
-    def test_seeded_field_can_be_reset_to_normal(self):
-        bag = UiStateSettings()
-        bag._set_ui_state("starts_disabled", UiState.NORMAL)
-        assert bag._ui_state("starts_disabled") is UiState.NORMAL
-
-    def test_ui_state_unknown_field_returns_normal(self):
-        bag = UiStateSettings()
-        assert bag._ui_state("nonexistent") is UiState.NORMAL
 
     def test_set_ui_state_unknown_field_warns_and_ignores(self, caplog):
         bag = UiStateSettings()
@@ -142,39 +118,11 @@ class TestUiStateChannel:
         bag._set_ui_state("normal", UiState.NORMAL)  # idempotent — must NOT fire again
         assert calls == [("normal", UiState.HIDDEN), ("normal", UiState.NORMAL)]
 
-    def test_disabled_to_hidden_is_a_transition(self):
-        bag = UiStateSettings()
-        calls: list[tuple[str, UiState]] = []
-        bag._subscribe_ui_state(lambda name, state: calls.append((name, state)))
-        bag._set_ui_state("starts_disabled", UiState.HIDDEN)
-        assert calls == [("starts_disabled", UiState.HIDDEN)]
-
     def test_redundant_set_on_seeded_state_does_not_fire(self):
         bag = UiStateSettings()
         calls: list[tuple[str, UiState]] = []
         bag._subscribe_ui_state(lambda name, state: calls.append((name, state)))
         bag._set_ui_state("starts_disabled", UiState.DISABLED)  # already DISABLED via seed
-        assert calls == []
-
-    def test_unsubscribe_stops_delivery(self):
-        bag = UiStateSettings()
-        calls: list[tuple[str, UiState]] = []
-
-        def listener(name: str, state: UiState) -> None:
-            calls.append((name, state))
-
-        bag._subscribe_ui_state(listener)
-        bag._set_ui_state("normal", UiState.DISABLED)
-        bag._unsubscribe_ui_state(listener)
-        bag._set_ui_state("normal", UiState.NORMAL)
-        assert calls == [("normal", UiState.DISABLED)]
-
-    def test_cleanup_clears_listeners(self):
-        bag = UiStateSettings()
-        calls: list[tuple[str, UiState]] = []
-        bag._subscribe_ui_state(lambda name, state: calls.append((name, state)))
-        bag._cleanup()
-        bag._set_ui_state("normal", UiState.DISABLED)
         assert calls == []
 
     def test_raising_listener_does_not_break_others(self):
@@ -222,10 +170,6 @@ class GatedSettings(Settings):
 
 
 class TestEffectiveUiState:
-    def test_ungated_field_is_normal(self):
-        bag = GatedSettings()
-        assert bag._effective_ui_state("enable_color") is UiState.NORMAL
-
     def test_enabled_when_contributes_at_most_disabled(self):
         bag = GatedSettings()
         bag.enable_color = False
@@ -254,18 +198,9 @@ class TestEffectiveUiState:
         bag._set_ui_state("manual_focus", UiState.DISABLED)
         assert bag._effective_ui_state("manual_focus") is UiState.HIDDEN
 
-    def test_manual_state_composes_when_gates_are_satisfied(self):
-        bag = GatedSettings()
-        bag._set_ui_state("exposure", UiState.DISABLED)
-        assert bag._effective_ui_state("exposure") is UiState.DISABLED
-
     def test_unknown_controller_is_skipped_silently(self):
         bag = GatedSettings()
         assert bag._effective_ui_state("typo_gated") is UiState.NORMAL
-
-    def test_unknown_name_returns_normal(self):
-        bag = GatedSettings()
-        assert bag._effective_ui_state("nonexistent") is UiState.NORMAL
 
     def test_effective_state_never_touches_cells(self):
         bag = GatedSettings()

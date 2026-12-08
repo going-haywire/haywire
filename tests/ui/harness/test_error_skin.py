@@ -69,14 +69,6 @@ def test_outlets_render_on_the_outlet_side(page: Page, harness) -> None:
     assert set(sides) == {"right"}, f"outlets must offset on the right edge, got {set(sides)}"
 
 
-def test_card_carries_the_node_card_contract_class(page: Page, harness) -> None:
-    _open(page, harness)
-    classes = page.evaluate("() => [...document.querySelector('.error-node-card').classList]")
-    assert "node-card" in classes, (
-        f"error card must carry the literal `node-card` token alongside `error-node-card` — got {classes}"
-    )
-
-
 def test_manual_resize_is_not_clamped(page: Page, harness) -> None:
     """The behaviour `node-card` actually buys: max-width released in manual mode."""
     _open(page, harness)

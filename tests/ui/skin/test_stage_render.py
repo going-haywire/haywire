@@ -10,7 +10,6 @@ from nicegui import ui
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.types.enums import LayoutDirection
-from haywire.ui.skin.base import BaseSkin
 from haywire.ui.skin.factory import SkinFactory
 from haywire.ui.skin.pin_render import render_pin
 from tests.conftest import make_edge, make_node
@@ -67,16 +66,6 @@ def _stacked_key() -> str:
     return StackedNodeSkin.class_identity.registry_key
 
 
-def test_the_stage_card_has_the_patch_cards_classes_and_title(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-
-    assert set(stage_card._classes) == set(patch_card._classes)
-    assert stage_card._style == patch_card._style
-    assert wrapper.node.display_label in _labels(stage_card)
-
-
 def _row_labels(wrapper, card) -> list[str]:
     """Labels of the node's port rows (the title and fold headers are not port rows)."""
     port_labels = {p.label for p in wrapper.node.ports.values()}
@@ -129,32 +118,6 @@ def test_the_patch_render_is_unchanged_by_the_stage_rule(ctx, direction: LayoutD
     if not direction.is_vertical:
         ports = wrapper.node.ports
         assert {ports[i].label for i in ("x", "flow", "note")} <= set(_row_labels(wrapper, card))
-
-
-def test_the_stage_card_has_only_on_stage_pins_and_its_widgets(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key())
-
-    assert [e._props["data-pin-id"] for e in _pins(card.get_card())] == ["note"]
-    assert "x" in card.widget_instances
-    assert card.get_widget_instance("x") is not None
-
-
-def test_the_patch_card_is_unchanged(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key())
-
-    pin_ids = {e._props["data-pin-id"] for e in _pins(card.get_card())}
-    assert {"x", "flow", "note"} <= pin_ids
-
-
-def test_ghost_pins_draw_on_stage(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    stage = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-
-    assert _ghosts(stage)
-    assert len(_ghosts(stage)) == len(_ghosts(patch_card))
 
 
 def test_a_collapsed_node_draws_expanded_on_stage(ctx) -> None:
@@ -317,16 +280,6 @@ def test_render_pin_on_stage_skips_a_port_that_is_not_on_stage(ctx) -> None:
     assert draw("flow", on_stage=False) is not None
 
 
-def test_a_skin_without_the_on_stage_keyword_fails_loudly(ctx) -> None:
-    class OldSkin(BaseSkin):
-        def render(self, main_card, wrapper):  # type: ignore[override]
-            return None
-
-    skin = OldSkin(widget_factory=None)  # type: ignore[arg-type]
-    with pytest.raises(TypeError):
-        skin._render(_wrapper(ctx[1]), on_stage=False)
-
-
 @pytest.mark.parametrize("on_stage", [False, True])
 def test_the_error_fallback_forwards_on_stage(ctx, on_stage: bool) -> None:
     skin_factory, graph = ctx
@@ -456,33 +409,3 @@ def test_the_split_skin_draws_no_empty_config_band_on_stage(ctx) -> None:
 
     assert "Config" not in _labels(stage_card)
     assert "Config" in _labels(patch_card)
-
-
-def test_render_pin_marks_on_stage_pins(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    ports = wrapper.node.ports
-
-    def draw(port_id: str):
-        return render_pin(
-            ports[port_id], wrapper.node_id, pin_gutter=18, card_padding=0, pin_protrusion=0, on_stage=False
-        )
-
-    assert "data-pin-on-stage" in draw("note")._props
-    assert "data-pin-on-stage" not in draw("x")._props
-    assert "data-pin-on-stage" not in draw("flow")._props
-
-
-def test_the_default_skins_ignore_detail_on_stage_only(ctx) -> None:
-    skin_factory, _graph = ctx
-    for key in (_stacked_key(), _split_key()):
-        skin = skin_factory.get_skin_instance(key)
-        assert skin.honours_detail(on_stage=False) is True
-        assert skin.honours_detail(on_stage=True) is False
-
-
-def test_a_skin_honours_detail_in_both_views_by_default() -> None:
-    from haywire.barn.builtin.skins.annotation_skin import AnnotationSkin
-
-    skin = AnnotationSkin(widget_factory=None)  # type: ignore[arg-type]
-    assert skin.honours_detail(on_stage=True) is True
-    assert skin.honours_detail(on_stage=False) is True

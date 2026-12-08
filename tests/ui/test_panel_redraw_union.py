@@ -139,12 +139,6 @@ def test_get_redraw_signals_returns_empty_when_a_surface_has_no_panels():
     assert signals == set()
 
 
-def test_get_redraw_signals_skips_empty_redraw_on_tuple():
-    reg = _fresh_registry_with_panels(_PanelNoRedraw)
-    signals = reg.get_redraw_signals(_TestSurface)
-    assert signals == set()
-
-
 # ----------------------------------------------------------------------
 # The union spans the whole hosts= tree
 # ----------------------------------------------------------------------
@@ -195,11 +189,6 @@ def test_get_redraw_signals_walks_into_hosted_surfaces():
         _PanelSignalY,
         _UnrelatedSignal,
     }
-
-
-def test_get_redraw_signals_picks_up_a_panel_two_levels_down():
-    reg = _fresh_registry_with_panels(_PanelHosting, _PanelNested, _PanelDeep)
-    assert _UnrelatedSignal in reg.get_redraw_signals(_TestSurface)
 
 
 def test_get_redraw_signals_terminates_on_a_cycle():

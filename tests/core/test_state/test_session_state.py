@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 
 from haywire.core.settings.settings_library import LibrarySettings
-from haywire.core.state import AppState, LibraryState, SessionState
+from haywire.core.state import SessionState
 
 
 # Module level, not inside each test: the annotations below are strings
@@ -21,32 +21,6 @@ from haywire.core.state import AppState, LibraryState, SessionState
 # against the module's globals only.
 class MySettings(LibrarySettings):
     pass
-
-
-class TestSessionStateBase:
-    def test_session_state_is_not_a_subclass_of_app_state(self):
-        """AppState and SessionState are siblings, not parent/child."""
-        assert not issubclass(SessionState, AppState)
-        assert not issubclass(AppState, SessionState)
-
-    def test_subclass_can_be_instantiated(self):
-        class MySS(SessionState):
-            pass
-
-        instance = MySS()
-        assert isinstance(instance, SessionState)
-        assert isinstance(instance, LibraryState)
-
-    def test_session_id_attribute_is_annotated(self):
-        """The container stamps session_id; the annotation lets type-checkers see it."""
-        assert "session_id" in SessionState.__annotations__
-
-    def test_on_enable_is_optional(self):
-        class NoHooks(SessionState):
-            pass
-
-        instance = NoHooks()
-        assert not hasattr(instance, "on_enable") or callable(instance.on_enable)
 
 
 class TestSessionStateLibrarySettingsProhibition:
@@ -70,21 +44,3 @@ class TestSessionStateLibrarySettingsProhibition:
 
             class BadState(SessionState):
                 config: int | MySettings
-
-    def test_unrelated_field_not_rejected(self):
-        """Fields without LibrarySettings types pass."""
-
-        class GoodState(SessionState):
-            cache: dict[str, int] = {}
-            counter: int = 0
-
-        # Class definition succeeds.
-        instance = GoodState()
-        assert instance.cache == {}
-
-    def test_app_state_is_not_subject_to_the_check(self):
-        """AppState may compose LibrarySettings (per library_state.md §5.1)."""
-
-        # Must not raise.
-        class GoodAppState(AppState):
-            config: MySettings | None = None

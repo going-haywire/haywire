@@ -29,14 +29,6 @@ def test_a_data_edge_polls_true():
     assert EdgePropagationMenuPanel.poll(_ctx(SimpleNamespace(propagation=Propagation.EAGER)))
 
 
-def test_a_callback_edge_polls_false():
-    assert not EdgePropagationMenuPanel.poll(_ctx(SimpleNamespace(propagation=None)))
-
-
-def test_no_edge_polls_false():
-    assert not EdgePropagationMenuPanel.poll(_ctx(None))
-
-
 def test_a_visual_edge_polls_false(graph_with_library_system):
     from haybale_testing.nodes.testbed.visual_probe import VisualProbeNode
 

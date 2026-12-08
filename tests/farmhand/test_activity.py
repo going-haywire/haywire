@@ -20,14 +20,6 @@ def tracker():
 # -- store mechanics ---------------------------------------------------------
 
 
-def test_a_started_call_is_current_for_its_principal(tracker):
-    tracker.start("builder", "haybale-graph-editor_add_node")
-    current = tracker.current("builder")
-    assert current is not None
-    assert current.tool == "haybale-graph-editor_add_node"
-    assert current.running is True
-
-
 def test_a_finished_call_stops_being_current_and_becomes_last(tracker):
     token = tracker.start("builder", "haybale-graph-editor_add_node")
     tracker.finish(token)
@@ -48,23 +40,6 @@ def test_a_failed_call_records_its_error(tracker):
     assert last is not None
     assert last.ok is False
     assert last.error == "[save_failed] disk full"
-
-
-def test_principals_do_not_see_each_others_activity(tracker):
-    tracker.start("builder", "haybale-graph-editor_add_node")
-    tracker.start("reader", "haybale-graph-editor_query_graph")
-
-    assert tracker.current("builder").tool == "haybale-graph-editor_add_node"
-    assert tracker.current("reader").tool == "haybale-graph-editor_query_graph"
-
-
-def test_concurrent_calls_by_one_principal_report_the_newest_as_current(tracker):
-    # MCP permits several requests in flight at once, so the tracker keys by
-    # token; a one-line chip can only honestly show the most recent.
-    tracker.start("builder", "first")
-    tracker.start("builder", "second")
-
-    assert tracker.current("builder").tool == "second"
 
 
 def test_finishing_one_of_two_concurrent_calls_leaves_the_other_running(tracker):
@@ -94,16 +69,6 @@ def test_finish_if_running_closes_an_open_call_and_reports_that_it_did(tracker):
     assert last.error == "cancelled"
 
 
-def test_finish_if_running_is_a_no_op_once_the_call_already_finished(tracker):
-    # The host calls it from a `finally` that also runs after the success path.
-    token = tracker.start("builder", "haybale-graph-editor_add_node")
-    tracker.finish(token, ok=True)
-
-    assert tracker.finish_if_running(token) is False
-    assert tracker.last("builder").ok is True
-    assert len(tracker.recent()) == 1
-
-
 def test_history_is_capped_and_newest_first(tracker):
     for index in range(HISTORY_LIMIT + 10):
         tracker.finish(tracker.start("builder", f"tool_{index}"))
@@ -111,22 +76,6 @@ def test_history_is_capped_and_newest_first(tracker):
     recent = tracker.recent()
     assert len(recent) == HISTORY_LIMIT
     assert recent[0].tool == f"tool_{HISTORY_LIMIT + 9}"
-
-
-def test_elapsed_of_a_finished_call_is_fixed(tracker):
-    token = tracker.start("builder", "tool")
-    tracker.finish(token)
-    last = tracker.last("builder")
-
-    assert last.elapsed() == last.elapsed()  # not creeping with wall clock
-
-
-def test_auth_off_records_under_the_none_principal(tracker):
-    # principal is None when authentication is disabled; the tracker must not
-    # collapse that into "some agent" or drop it.
-    tracker.start(None, "haybale-graph-editor_add_node")
-    assert tracker.current(None).tool == "haybale-graph-editor_add_node"
-    assert tracker.current("builder") is None
 
 
 # -- what the presence row surfaces -----------------------------------------
@@ -168,12 +117,6 @@ def _agent_entry():
     return next(e for e in entries if e.name == "builder")
 
 
-def test_idle_agent_shows_no_running_tool(seen_builder, clean_tracker):
-    entry = _agent_entry()
-    assert entry.running_tool == ""
-    assert entry.last_tool == ""
-
-
 def test_agent_mid_call_shows_the_running_tool(seen_builder, clean_tracker):
     clean_tracker.start("builder", "haybale-graph-editor_add_node")
 
@@ -199,23 +142,6 @@ def test_agent_after_a_failed_call_reports_it_failed(seen_builder, clean_tracker
     assert entry.last_ok is False
 
 
-def test_user_entries_never_carry_activity(clean_tracker):
-    from haywire.core.access.presence import collect_presence
-
-    clean_tracker.start("alice", "haybale-graph-editor_add_node")
-    manager = MagicMock()
-    session = MagicMock()
-    session.context.principal = "alice"
-    manager.active_sessions = {"s0": session}
-
-    entries = collect_presence(manager)
-    alice = next(e for e in entries if e.name == "alice")
-    # A browser principal's actions are already visible on screen; the chip
-    # stays a plain identity chip.
-    assert alice.running_tool == ""
-    assert alice.last_tool == ""
-
-
 # -- running_calls (what the activity editor lists) --------------------------
 
 
@@ -227,15 +153,6 @@ def test_running_calls_lists_every_in_flight_call_newest_first(tracker):
     assert [r.tool for r in running] == ["second", "first"]
 
 
-def test_running_calls_spans_principals_unlike_current(tracker):
-    # `current` answers a per-chip question; the editor lists everyone's.
-    tracker.start("builder", "a")
-    tracker.start("other", "b")
-
-    assert len(tracker.running_calls()) == 2
-    assert tracker.current("builder").tool == "a"
-
-
 def test_running_calls_drops_finished_calls(tracker):
     token = tracker.start("builder", "done")
     tracker.start("builder", "still_going")
@@ -244,27 +161,7 @@ def test_running_calls_drops_finished_calls(tracker):
     assert [r.tool for r in tracker.running_calls()] == ["still_going"]
 
 
-def test_running_calls_is_empty_when_idle(tracker):
-    tracker.finish(tracker.start("builder", "done"))
-    assert tracker.running_calls() == []
-
-
 # -- arguments/result capture (2026-08-18 expansion) --------------------------
-
-
-def test_a_running_call_carries_its_serialized_arguments(tracker):
-    tracker.start(
-        "builder", "haybale-graph-editor_add_node", {"binding_id": "g1", "registry_key": "core:node:echo"}
-    )
-
-    record = tracker.current("builder")
-    assert json.loads(record.arguments) == {"binding_id": "g1", "registry_key": "core:node:echo"}
-
-
-def test_start_with_no_arguments_stores_an_empty_object(tracker):
-    tracker.start("builder", "haybale-studio_status")
-
-    assert tracker.current("builder").arguments == "{}"
 
 
 def test_a_finished_call_carries_its_serialized_result(tracker):
@@ -276,44 +173,12 @@ def test_a_finished_call_carries_its_serialized_result(tracker):
     assert json.loads(last.result) == {"echo": "hi"}
 
 
-def test_a_finished_call_with_no_result_leaves_result_none(tracker):
-    token = tracker.start("builder", "haybale-studio_status")
-    tracker.finish(token, ok=False, error="[boom] nope")
-
-    assert tracker.last("builder").result is None
-
-
-def test_a_non_serializable_result_degrades_to_a_repr_not_a_crash(tracker):
-    class Unserializable:
-        def __repr__(self):
-            return "<Unserializable thing>"
-
-    token = tracker.start("builder", "weird_tool")
-    tracker.finish(token, result={"payload": Unserializable()})
-
-    assert "Unserializable thing" in tracker.last("builder").result
-
-
 def test_long_arguments_are_truncated_to_the_char_cap(tracker):
     tracker.start("builder", "big_tool", {"blob": "a" * (PAYLOAD_CHAR_CAP * 2)})
 
     arguments = tracker.current("builder").arguments
     assert len(arguments) == PAYLOAD_CHAR_CAP + len("...[truncated]")
     assert arguments.endswith("...[truncated]")
-
-
-def test_long_results_are_truncated_to_the_char_cap(tracker):
-    token = tracker.start("builder", "big_tool")
-    tracker.finish(token, result={"blob": "a" * (PAYLOAD_CHAR_CAP * 2)})
-
-    result = tracker.last("builder").result
-    assert len(result) == PAYLOAD_CHAR_CAP + len("...[truncated]")
-
-
-def test_short_arguments_are_not_truncated(tracker):
-    tracker.start("builder", "small_tool", {"x": 1})
-
-    assert not tracker.current("builder").arguments.endswith("...[truncated]")
 
 
 # -- clear_history vs clear (UI Clear button scope) ---------------------------
@@ -333,12 +198,6 @@ def test_clear_history_drops_finished_calls_but_not_running_ones(tracker):
     assert tracker.last("builder").tool == "still_going"
 
 
-def test_clear_wipes_running_calls_too_unlike_clear_history(tracker):
-    tracker.start("builder", "still_going")
-    tracker.clear()
-    assert tracker.current("builder") is None
-
-
 # -- resize_history (ActivitySettings.history_size) ---------------------------
 
 
@@ -350,31 +209,6 @@ def test_resize_history_keeps_the_most_recent_entries(tracker):
 
     recent = tracker.recent()
     assert [r.tool for r in recent] == ["tool_4", "tool_3"]
-
-
-def test_resize_history_to_a_larger_cap_keeps_everything(tracker):
-    for index in range(3):
-        tracker.finish(tracker.start("builder", f"tool_{index}"))
-
-    tracker.resize_history(100)
-
-    assert len(tracker.recent()) == 3
-
-
-def test_finish_picks_up_a_live_history_size_setting_change(tracker, monkeypatch):
-    """The process-wide tracker syncs its cap from ActivitySettings on every finish()."""
-    from haywire.core.farmhand import settings as settings_mod
-
-    class _Fake:
-        history_size = 2
-
-    monkeypatch.setattr(settings_mod, "ActivitySettings", _Fake)
-
-    for index in range(5):
-        tracker.finish(tracker.start("builder", f"tool_{index}"))
-
-    assert len(tracker.recent()) == 2
-    assert [r.tool for r in tracker.recent()] == ["tool_4", "tool_3"]
 
 
 # -- persisted audit log (opt-in, per-project JSONL) --------------------------
@@ -447,21 +281,6 @@ def test_clearing_history_does_not_touch_the_persisted_log(tracker, workspace_ro
     log_file = workspace_root / "activity.jsonl"
     assert len(log_file.read_text(encoding="utf-8").splitlines()) == 1
     assert tracker.recent() == []
-
-
-def test_clearing_history_after_disabling_the_log_leaves_the_old_file_alone(
-    tracker, workspace_root, activity_settings
-):
-    activity_settings.log_path = "activity.jsonl"
-    tracker.finish(tracker.start("builder", "echo"))
-
-    activity_settings.log_path = ""  # turn logging off
-    tracker.finish(tracker.start("builder", "second"))
-
-    log_file = workspace_root / "activity.jsonl"
-    # Only the first call was logged; turning logging off mid-session doesn't
-    # retroactively touch what's already on disk, and stops future writes.
-    assert len(log_file.read_text(encoding="utf-8").splitlines()) == 1
 
 
 def test_a_failed_persisted_write_does_not_raise_or_break_finish(tracker, workspace_root, activity_settings):

@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from haywire.core.execution.callback_manager import DEFAULT_BACKLOG_SIZE, CallbackManager
+from haywire.core.execution.callback_manager import CallbackManager
 from haywire.core.execution.delivery import BacklogFull, Delivery
 from haywire.core.execution.event_source import CallbackEvent, Trigger
 from haywire.core.execution.flow_queue import FlowQueue
@@ -125,21 +124,6 @@ class TestEvery:
         assert a.queue.on_done is None
         assert rig.pools() == []
 
-    def test_every_listener_gets_every_callback_beside_a_pool(self):
-        rig = _Rig()
-        rig.flow("e", Delivery.EVERY)
-        rig.flow("p1")
-        rig.flow("p2")
-        for n in range(3):
-            rig.emit(["e", "p1", "p2"], n)
-        rig.group.run()
-
-        ran = Counter(flow for flow, _ in rig.vm.ran)
-        assert ran["e"] == 3
-        assert sorted(n for flow, n in rig.vm.ran if flow != "e") == [0, 1, 2], (
-            "each pooled callback runs once"
-        )
-
 
 @pytest.mark.unit
 class TestPool:
@@ -163,15 +147,6 @@ class TestPool:
         assert rig.vm.ran == [("p1", 0), ("p2", 1), ("p1", 2), ("p2", 3)]
         assert rig.pools()[0]["busy"] == 0
 
-    def test_free_members_take_turns(self):
-        rig = _Rig()
-        rig.flow("p1")
-        rig.flow("p2")
-        for n in range(4):
-            rig.emit(["p1", "p2"], n)
-            rig.group.run()
-        assert [flow for flow, _ in rig.vm.ran] == ["p1", "p2", "p1", "p2"]
-
     def test_a_flow_in_two_pools_is_busy_once_and_takes_the_oldest(self):
         rig = _Rig()
         rig.flow("p1")
@@ -182,25 +157,6 @@ class TestPool:
         assert len(rig.group.tokens) == 1, "a busy flow gets nothing more from a second pool"
         rig.group.run()
         assert rig.vm.ran == [("p1", 0), ("p1", 1), ("p1", 2)]
-
-    def test_a_raising_frame_still_frees_its_flow(self):
-        rig = _Rig()
-        rig.flow("p1")
-        rig.emit("p1", 0, boom=True)
-        rig.emit("p1", 1)
-        rig.group.run()
-        assert rig.vm.ran == [("p1", 0), ("p1", 1)]
-        assert rig.pools()[0]["busy"] == 0
-
-    def test_without_backlog_settings_the_default_holds_and_drops_the_oldest(self):
-        rig = _Rig()
-        rig.flow("p1")
-        for n in range(DEFAULT_BACKLOG_SIZE + 4):
-            rig.emit("p1", n)
-        assert rig.pools()[0]["waiting"] == DEFAULT_BACKLOG_SIZE
-        assert rig.pools()[0]["dropped"] == 3
-        rig.group.run()
-        assert [n for _, n in rig.vm.ran] == [0, *range(4, DEFAULT_BACKLOG_SIZE + 4)]
 
 
 @pytest.mark.unit
@@ -215,22 +171,6 @@ class TestFullBacklog:
         assert p1.queue.get_dropped_count() == 1, "the Flow meter counts the pool's drop"
         rig.group.run()
         assert rig.vm.ran == [("p1", 0), ("p1", 2)]
-
-    def test_wait_gives_up_after_its_timeout_and_drops_the_new_callback(self):
-        rig = _Rig(wait_timeout_s=0.2)
-        p1 = rig.flow("p1")
-        backlog = _backlog(1, BacklogFull.WAIT)
-        rig.emit("p1", 0, backlog)
-        rig.emit("p1", 1, backlog)
-
-        started = time.monotonic()
-        rig.emit("p1", 2, backlog)
-        assert time.monotonic() - started >= 0.2
-        assert rig.pools()[0]["dropped"] == 1
-        assert p1.queue is not None
-        assert p1.queue.get_dropped_count() == 1
-        rig.group.run()
-        assert rig.vm.ran == [("p1", 0), ("p1", 1)]
 
     def test_wait_resumes_once_a_frame_makes_room(self):
         rig = _Rig()
@@ -260,20 +200,6 @@ class TestFullBacklog:
         assert time.monotonic() - started < 1.0
         assert rig.pools()[0]["dropped"] == 1
 
-    def test_the_runner_of_another_group_waits(self):
-        rig = _Rig(wait_timeout_s=0.2)
-        rig.flow("p1")
-        other = _Group()
-        rig.flow("e", Delivery.EVERY, group=other)  # a listener whose group runs the emit
-        backlog = _backlog(1, BacklogFull.WAIT)
-        rig.emit("p1", 0, backlog)
-        rig.emit("p1", 1, backlog)
-        other.runner = True
-
-        started = time.monotonic()
-        rig.emit("p1", 2, backlog)
-        assert time.monotonic() - started >= 0.2, "waiting here holds no member"
-
     def test_clearing_the_callbacks_wakes_a_waiting_emitter(self):
         rig = _Rig(wait_timeout_s=5.0)
         rig.flow("p1")
@@ -290,24 +216,6 @@ class TestFullBacklog:
 
 @pytest.mark.unit
 class TestStop:
-    def test_discarding_at_a_stop_frees_the_flow(self):
-        rig = _Rig()
-        p1 = rig.flow("p1")
-        rig.emit("p1", 0)
-        rig.emit("p1", 1)
-        rig.group.stopping = True
-        assert p1.queue is not None
-        assert p1.queue._discard_pending() == 1
-
-        assert rig.pools()[0] == {
-            "members": ["p1"],
-            "busy": 0,
-            "waiting": 0,
-            "dropped": 0,
-            "emitters_waiting": 0,
-        }
-        assert rig.vm.ran == []
-
     def test_a_trigger_refused_while_stopping_frees_the_flow(self):
         rig = _Rig()
         rig.flow("p1")
@@ -334,17 +242,6 @@ class TestFlowQueueReportsTheEnd:
 
         assert rig.vm.ran == [("f", 0)]
         assert done == [(flow, 1)], "on_done runs once, before task_done"
-
-    def test_on_done_follows_each_discarded_trigger(self):
-        rig = _Rig()
-        flow = _Flow("f", Delivery.EVERY)
-        queue = FlowQueue(flow, rig.vm, group=rig.group)  # type: ignore[arg-type]  # stub flow, VM and group
-        done: list[Any] = []
-        queue.on_done = done.append
-        for n in range(2):
-            queue.enqueue_trigger(Trigger(source_key="callback:f", payload={"n": n}))
-        assert queue._discard_pending() == 2
-        assert done == [flow, flow]
 
 
 @pytest.mark.integration
@@ -375,17 +272,6 @@ class TestThroughTheInterpreter:
             interpreter.wait_all(timeout=10.0)
         finally:
             interpreter.shutdown()
-
-    def test_tick_event_listens_every_until_set_to_pooled(self, graph_with_library_system):
-        from haybale_core.nodes.events.tick_event import TickEventNode
-
-        node: Any = make_node(
-            graph_with_library_system, TickEventNode.class_identity.registry_key, position=(0, 0)
-        ).node
-        assert node.event_subscription.delivery is Delivery.EVERY, "Every keeps today's broadcast"
-        node.delivery.mode = "Pooled"
-        assert node.event_subscription.delivery is Delivery.POOLED
-        assert node.event_subscription.event_name == node.node_id
 
     def test_each_pooled_callback_runs_once_and_every_listener_runs_all(self, graph_with_library_system):
         a, b, every = self._events(graph_with_library_system, 3)

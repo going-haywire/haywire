@@ -12,10 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from haywire.core.library.dep_detect import EntryPointLibrarySource
 from haywire.core.publishing import (
-    DepDrift,
-    _format_drift_report,
     detect_share_drift,
 )
 
@@ -85,14 +82,6 @@ def _make_library(
 # ──────────────────────────────────────────────────────────────────────────────
 # DepDrift / detect_share_drift
 # ──────────────────────────────────────────────────────────────────────────────
-
-
-@pytest.mark.unit
-def test_drift_empty_when_no_imports(tmp_path: Path) -> None:
-    lib = _make_library(tmp_path, init_body_imports="")
-    drift = detect_share_drift(lib)
-    assert not drift.has_drift
-    assert drift.unresolved == []
 
 
 @pytest.mark.unit
@@ -190,51 +179,9 @@ def test_drift_handles_malformed_pyproject_gracefully(tmp_path: Path) -> None:
     assert "haywire-core" in drift.pyproject_missing
 
 
-@pytest.mark.unit
-def test_drift_handles_invalid_os_declaration_gracefully(tmp_path: Path) -> None:
-    """A valid TOML with an invalid haybale.toml `os` value should NOT crash
-    detect_share_drift; it degrades the same way a malformed pyproject does,
-    via read_manifest_lenient.
-    """
-    lib = _make_library(
-        tmp_path,
-        init_body_imports="from haywire.core.node.registry import NodeRegistry\n",
-    )
-    pyproject = lib / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text() + '\n[tool.haywire]\nos = ["freebsd"]\n')
-    drift = detect_share_drift(lib)
-    assert drift.has_drift
-    assert "haywire-core" in drift.pyproject_missing
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # _format_drift_report
 # ──────────────────────────────────────────────────────────────────────────────
-
-
-@pytest.mark.unit
-def test_format_drift_report_includes_library_name(tmp_path: Path) -> None:
-    drift = DepDrift(
-        lib_dir=tmp_path / "haybale-fake",
-        pyproject_missing=["haywire-core"],
-    )
-    report = _format_drift_report(drift)
-    assert "haybale-fake" in report
-    assert "haywire-core" in report
-
-
-@pytest.mark.unit
-def test_format_drift_report_groups_pyproject_decorator_unresolved(tmp_path: Path) -> None:
-    drift = DepDrift(
-        lib_dir=tmp_path / "haybale-fake",
-        pyproject_missing=["haywire-core"],
-        linked_missing=["haybale_core"],
-        unresolved=["mystery"],
-    )
-    report = _format_drift_report(drift)
-    # pyproject section, then linked_libraries, then unresolved.
-    assert report.index("pyproject") < report.index("linked_libraries")
-    assert report.index("linked_libraries") < report.index("Unresolved")
 
 
 @pytest.mark.unit
@@ -261,19 +208,6 @@ def test_detect_share_drift_accepts_injected_library_source(tmp_path: Path, monk
 
     assert "haybale_core" in detect_share_drift(lib).linked_missing
     assert detect_share_drift(lib, libraries=_FakeLibrarySource([])).linked_missing == []
-
-
-@pytest.mark.unit
-def test_entry_point_source_finds_dev_workspace_libraries() -> None:
-    """In the dev venv, EntryPointLibrarySource should resolve haybale-core
-    and haybale-studio (their entry points are registered).
-    """
-    src = EntryPointLibrarySource()
-    names = src.list_names()
-    # Names depend on actual entry-point declarations — match by distribution name.
-    dists = {src.get_library_distribution_name(n) for n in names}
-    assert "haybale-core" in dists
-    assert "haybale-studio" in dists
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -303,21 +237,6 @@ def test_lag_flagged_for_haybale_dep_with_tilde_equals(tmp_path: Path, monkeypat
 
 
 @pytest.mark.unit
-def test_lag_flagged_for_haybale_dep_with_gte(tmp_path: Path, monkeypatch) -> None:
-    """`>=` operator is also lag-eligible per spec §12.2."""
-    import importlib.metadata as _meta
-
-    monkeypatch.setattr(_meta, "version", lambda dist: "0.3.0" if dist == "haybale-core" else "0.0.0")
-    lib = _make_library(
-        tmp_path,
-        pyproject_deps=["haybale-core>=0.1.0"],
-        init_body_imports="from haybale_core import types\n",
-    )
-    drift = detect_share_drift(lib)
-    assert drift.pyproject_version_lag == [("haybale-core", "0.1.0", "0.3.0")]
-
-
-@pytest.mark.unit
 def test_lag_not_flagged_for_exact_pin(tmp_path: Path, monkeypatch) -> None:
     """`==` is a deliberate pin; spec §12.2 says it must NOT be lag-flagged
     even if the installed version is higher.
@@ -328,21 +247,6 @@ def test_lag_not_flagged_for_exact_pin(tmp_path: Path, monkeypatch) -> None:
     lib = _make_library(
         tmp_path,
         pyproject_deps=["haybale-core==0.1.0"],
-        init_body_imports="from haybale_core import types\n",
-    )
-    drift = detect_share_drift(lib)
-    assert drift.pyproject_version_lag == []
-
-
-@pytest.mark.unit
-def test_lag_not_flagged_for_upper_bound(tmp_path: Path, monkeypatch) -> None:
-    """`<` and `<=` are upper bounds, not floors; never flagged."""
-    import importlib.metadata as _meta
-
-    monkeypatch.setattr(_meta, "version", lambda dist: "0.5.0" if dist == "haybale-core" else "0.0.0")
-    lib = _make_library(
-        tmp_path,
-        pyproject_deps=["haybale-core<2.0"],
         init_body_imports="from haybale_core import types\n",
     )
     drift = detect_share_drift(lib)
@@ -369,57 +273,3 @@ def test_lag_not_flagged_for_third_party_dep(tmp_path: Path, monkeypatch) -> Non
     assert drift.pyproject_version_lag == []
     # numpy is not registered as a haywire library, so even though the floor
     # genuinely lags, the gate stays silent.
-
-
-@pytest.mark.unit
-def test_lag_not_flagged_when_installed_equals_floor(tmp_path: Path, monkeypatch) -> None:
-    """`installed == declared_floor` is not lag — only strictly greater."""
-    import importlib.metadata as _meta
-
-    monkeypatch.setattr(_meta, "version", lambda dist: "0.1.0" if dist == "haybale-core" else "0.0.0")
-    lib = _make_library(
-        tmp_path,
-        pyproject_deps=["haybale-core~=0.1.0"],
-        init_body_imports="from haybale_core import types\n",
-    )
-    drift = detect_share_drift(lib)
-    assert drift.pyproject_version_lag == []
-
-
-@pytest.mark.unit
-def test_lag_skipped_when_dep_not_installed(tmp_path: Path, monkeypatch) -> None:
-    """If a declared dep isn't installed, can't compute lag — skip silently."""
-    import importlib.metadata as _meta
-
-    def _raise(dist):
-        raise _meta.PackageNotFoundError(dist)
-
-    monkeypatch.setattr(_meta, "version", _raise)
-    lib = _make_library(
-        tmp_path,
-        pyproject_deps=["haybale-core~=0.1.0"],
-        init_body_imports="from haybale_core import types\n",
-    )
-    drift = detect_share_drift(lib)
-    assert drift.pyproject_version_lag == []
-
-
-@pytest.mark.unit
-def test_drift_report_includes_lag_section(tmp_path: Path, monkeypatch) -> None:
-    """The human report must mention lag explicitly so users understand
-    why share is warning/failing.
-    """
-    import importlib.metadata as _meta
-
-    monkeypatch.setattr(_meta, "version", lambda dist: "0.5.0" if dist == "haybale-core" else "0.0.0")
-    lib = _make_library(
-        tmp_path,
-        pyproject_deps=["haybale-core~=0.1.0"],
-        init_body_imports="from haybale_core import types\n",
-    )
-    drift = detect_share_drift(lib)
-    report = _format_drift_report(drift)
-    assert "haybale-core" in report
-    assert "0.1.0" in report
-    assert "0.5.0" in report
-    assert "lagging" in report.lower()

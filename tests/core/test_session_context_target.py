@@ -14,7 +14,6 @@ from haywire.ui.editor.base import BaseEditor
 from haywire.ui.editor.identity import SlotName
 from haywire.ui.editor.registry import EditorRegistry
 from haywire.ui.editor.wrapper import EditorWrapper
-from haywire.ui.keymap import build_keymap
 
 
 def _make_session() -> Session:
@@ -58,14 +57,6 @@ def _listener(session: Session) -> _TargetListener:
     return cast(_TargetListener, wrapper.instance)
 
 
-def test_target_binding_id_defaults_to_none() -> None:
-    assert _make_session().context.target_binding_id is None
-
-
-def test_keymap_defaults_to_none() -> None:
-    assert _make_session().context.keymap is None
-
-
 def test_writing_target_binding_id_fires_react_on_subscriber() -> None:
     session = _make_session()
     editor = _listener(session)
@@ -75,15 +66,3 @@ def test_writing_target_binding_id_fires_react_on_subscriber() -> None:
     assert session.context.target_binding_id == "haybale_graph_editor:graph::graphs/a.haywire"
     assert len(editor.target_signals) == 1
     assert editor.keymap_signals == []
-
-
-def test_writing_keymap_fires_react_on_subscriber() -> None:
-    session = _make_session()
-    editor = _listener(session)
-    keymap = build_keymap({}, lambda _tier: True)
-
-    session.context.keymap = keymap
-
-    assert session.context.keymap is keymap
-    assert len(editor.keymap_signals) == 1
-    assert editor.target_signals == []

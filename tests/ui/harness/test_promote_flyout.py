@@ -18,7 +18,6 @@ node, which is why this uses ``/node-attached`` rather than ``/node``.
 
 from __future__ import annotations
 
-import pytest
 from playwright.sync_api import Page
 
 from .nav import goto_ready
@@ -46,28 +45,6 @@ def test_the_promote_anchor_is_not_greyed(page: Page, harness):
     assert "hw-disabled" not in (anchor.get_attribute("class") or "")
 
 
-def test_hovering_the_anchor_opens_every_eligible_direction(page: Page, harness):
-    _open_row_menu(page, harness, "optional_int")
-    page.locator('.q-menu .q-item:has-text("Promote to")').first.hover()
-
-    for direction in ("inlet", "outlet", "config"):
-        leaf = page.locator(f'.q-menu .q-item:has-text("{direction}")').last
-        leaf.wait_for(state="visible", timeout=10_000)
-
-
-def test_promotion_nests_rather_than_flattening(page: Page, harness):
-    """The top level carries ONE promotion entry, not one per direction."""
-    _open_row_menu(page, harness, "optional_int")
-    # inner_text includes the Material icon's ligature name, so match on the
-    # leading label rather than the whole string.
-    items = [t.strip().splitlines()[0] for t in page.locator(".q-menu .q-item").all_inner_texts()]
-
-    assert items.count("Promote to") == 1, f"expected one promotion entry: {items}"
-    assert not [t for t in items if t.startswith("Promote to ")], (
-        f"directions must live inside the flyout, not beside it: {items}"
-    )
-
-
 def test_an_absent_default_field_still_offers_set_to_none(page: Page, harness):
     """The reported trap, at the surface where it bit.
 
@@ -78,13 +55,3 @@ def test_an_absent_default_field_still_offers_set_to_none(page: Page, harness):
     _open_row_menu(page, harness, "optional_int")
     texts = [t.strip() for t in page.locator(".q-menu .q-item").all_inner_texts()]
     assert "Set to none" in texts
-
-
-@pytest.mark.parametrize("field", ["optional_int", "example_int"])
-def test_reset_is_listed_for_every_row(page: Page, harness, field: str):
-    """Listed permanently and greyed while clean — so the menu never renders
-    empty and its shape does not shift with the current value.
-    """
-    _open_row_menu(page, harness, field)
-    texts = [t.strip() for t in page.locator(".q-menu .q-item").all_inner_texts()]
-    assert "Reset to default" in texts

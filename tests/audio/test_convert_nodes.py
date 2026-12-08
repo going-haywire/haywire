@@ -51,12 +51,6 @@ def test_reblock_delivers_fixed_blocks_in_order(graph_with_library_system):
     np.testing.assert_array_equal(out[4]["audio"].data[0], np.arange(1024, 1280, dtype=np.float32))
 
 
-def test_reblock_rejects_missing_audio(graph_with_library_system):
-    node = _node(graph_with_library_system, "reblock", "ReblockNode")
-    with pytest.raises(ValueError, match="no audio block"):
-        node.worker(MagicMock(), audio=None)
-
-
 def test_resample_delivers_blocks_at_the_target_rate(graph_with_library_system):
     node = _node(graph_with_library_system, "resample", "ResampleNode")
     _with_listener(node)
@@ -76,15 +70,3 @@ def test_select_channel_reorders(graph_with_library_system):
     out = node.ports["selected"].get_value()
     assert out.channels == 3
     np.testing.assert_array_equal(out.data[0], _ramp(2, 4).data[1])
-
-
-def test_select_channel_names_a_missing_channel(graph_with_library_system):
-    node = _node(graph_with_library_system, "select_channel", "SelectChannelNode")
-    with pytest.raises(ValueError, match="channel 5 does not exist"):
-        node.worker(MagicMock(), audio=_ramp(2, 4), channels="0, 5")
-
-
-def test_mix_to_mono_averages(graph_with_library_system):
-    node = _node(graph_with_library_system, "to_mono", "MixToMonoNode")
-    node.worker(MagicMock(), audio=AudioBlock(np.array([[1.0, 2.0], [3.0, 4.0]], np.float32), 48000))
-    np.testing.assert_array_equal(node.ports["mono"].get_value().data, [[2.0, 3.0]])

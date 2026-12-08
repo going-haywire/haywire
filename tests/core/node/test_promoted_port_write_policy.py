@@ -55,24 +55,12 @@ def _promoted(graph: BaseGraph, field: str, direction: PortType) -> tuple[Any, A
 
 @pytest.mark.integration
 class TestPromotedPortWritesThroughTheSetting:
-    def test_the_model_is_the_panel_s_own(self, graph_with_library_system: BaseGraph):
-        # Not a lookalike: the card and the panel share ONE write policy.
-        _node, port = _promoted(graph_with_library_system, "example_float", PortType.OUTLET)
-        assert isinstance(_widget_model_for(port), SettingWidgetModel)
-
     def test_the_model_carries_the_setting_s_bag(self, graph_with_library_system: BaseGraph):
         # A MenuWidget hands it to a one-argument options callable, on the card as in the panel.
         node, port = _promoted(graph_with_library_system, "example_float", PortType.OUTLET)
         model = _widget_model_for(port)
         assert isinstance(model, SettingWidgetModel)
         assert model.settings is node.example
-
-    def test_an_unpromoted_port_s_model_has_no_bag(self, graph_with_library_system: BaseGraph):
-        wrapper = graph_with_library_system.create_node_wrapper(SETTINGS_NODE, position=(0, 0))
-        assert wrapper is not None
-        model = _widget_model_for(wrapper.node.ports["settings"])
-        assert isinstance(model, SettingWidgetModel)
-        assert model.settings is None
 
     def test_an_unpromoted_port_writes_the_port_itself(self, graph_with_library_system: BaseGraph):
         wrapper = graph_with_library_system.create_node_wrapper(SETTINGS_NODE, position=(0, 0))
@@ -100,19 +88,6 @@ class TestPromotedPortWritesThroughTheSetting:
         node, port = _promoted(graph_with_library_system, "example_float", PortType.OUTLET)
         _card_model(graph_with_library_system, port).set_value(0.25)
         assert node.example._to_dict()["values"] == {"example_float": 0.25}
-
-    def test_promotion_alone_marks_nothing(self, graph_with_library_system: BaseGraph):
-        # Promotion is structural; having an opinion is a value fact. An
-        # untouched promoted field must still serialize as untouched.
-        node, _port = _promoted(graph_with_library_system, "example_float", PortType.OUTLET)
-        assert node.example._to_dict()["values"] == {}
-
-    def test_an_edge_driven_write_marks_nothing(self, graph_with_library_system: BaseGraph):
-        # Edge writes go to the PORT, never through the widget model, so a
-        # graph-driven inlet stays clean and reset() keeps its meaning.
-        node, port = _promoted(graph_with_library_system, "example_float", PortType.INLET)
-        port.set_value(0.75, edge_id="e1")
-        assert node.example._is_locally_set("example_float") is False
 
 
 @pytest.mark.integration

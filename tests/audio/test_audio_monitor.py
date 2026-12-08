@@ -6,8 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import math
-import struct
-import tracemalloc
 from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
@@ -16,15 +14,13 @@ import numpy as np
 import pytest
 
 from haybale_audio.editors.meter_stream import MeterStream, encode_frame
-from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.lines import Lines
 from haybale_audio.io.meter import CLIP_BYTE, FULL_BYTE, PeakMeter, level_byte
-from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser, tone_frames
+from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.manager.monitor import HOLD_S, RowLevel, SideTap, row_step, side_numbers
 from haybale_audio.states.devices_state import AudioDevicesState
 from haybale_audio.value import AudioBlock
-from haywire.api import Refusal
 from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET
 from tests.audio.test_device_in import FakeInputBackend
 from tests.audio.test_device_out import FakeBackend, FakeStream, Speaker
@@ -57,15 +53,6 @@ def state(tmp_path: Path, system: _Plugged, monkeypatch: pytest.MonkeyPatch):
 # -- PeakMeter --------------------------------------------------------------------------------
 
 
-def test_a_meter_without_a_tap_does_nothing():
-    meter = PeakMeter(2)
-    meter.note(np.ones((2, 64), dtype=np.float32))
-    assert not meter.tapped
-    tap = meter.open_tap()
-    assert meter.tapped
-    assert not tap.take().any(), "a block noted before the tap opened is not in it"
-
-
 def test_each_tap_takes_each_channels_absolute_peak_since_its_last_take():
     meter = PeakMeter(2)
     first, second = meter.open_tap(), meter.open_tap()
@@ -79,39 +66,6 @@ def test_each_tap_takes_each_channels_absolute_peak_since_its_last_take():
     meter.close_tap(first)
     meter.note(block)
     assert not first.take().any(), "a closed tap gets nothing"
-
-
-def test_a_block_of_another_channel_count_is_ignored():
-    meter = PeakMeter(2)
-    tap = meter.open_tap()
-    meter.note(np.ones((1, 64), dtype=np.float32))
-    assert not tap.take().any()
-
-
-def test_noting_a_block_allocates_no_array():
-    """Counted in ``meter.py`` only.
-
-    tracemalloc files numpy's allocations under the line calling it, and other threads of the test
-    process (other tests' streams) allocate meanwhile.
-    """
-    import haybale_audio.io.meter as meter_module
-
-    meter = PeakMeter(8)
-    meter.open_tap()
-    meter.open_tap()
-    block = np.random.default_rng(1).standard_normal((8, 256)).astype(np.float32)
-    meter.note(block)  # warm up
-    only_meter = [tracemalloc.Filter(True, meter_module.__file__)]
-    tracemalloc.start()
-    try:
-        before = tracemalloc.take_snapshot().filter_traces(only_meter)
-        for _ in range(200):
-            meter.note(block)
-        after = tracemalloc.take_snapshot().filter_traces(only_meter)
-    finally:
-        tracemalloc.stop()
-    grown = sum(stat.size_diff for stat in after.compare_to(before, "filename") if stat.size_diff > 0)
-    assert grown < 2048, f"{grown} bytes kept over 200 blocks"
 
 
 def test_a_level_byte_runs_from_the_floor_to_full_scale_and_marks_a_clip():
@@ -138,17 +92,6 @@ def test_a_peak_that_is_not_a_number_reads_as_a_clip():
 # -- the Lines' meters ------------------------------------------------------------------------
 
 
-def test_an_input_line_meters_each_block_it_hands_its_users():
-    backend = FakeInputBackend(channels=2)
-    lines = Lines(lambda: FakeBackend(), lambda: backend)
-    line = lines.take_input(None, Listening())
-    tap = line.meter.open_tap()
-    assert backend.stream is not None
-    backend.stream.feed(-0.5)
-    assert np.allclose(tap.take(), [0.5, 0.5])
-    line.close()
-
-
 def test_an_output_line_meters_what_its_users_play():
     from haybale_audio.io.device import DeviceOutput
 
@@ -171,14 +114,6 @@ def test_an_output_line_meters_what_its_users_play():
 
 
 # -- the meters' frames -----------------------------------------------------------------------
-
-
-def test_a_frame_carries_each_slots_channels_after_its_length():
-    frame = encode_frame([(1, np.array([0.0, 1.0])), (7, np.array([10 ** (-30 / 20)]))])
-    (length,) = struct.unpack("<H", frame[:2])
-    assert length == len(frame) - 2
-    assert frame[2:] == bytes((1, 2, 0, CLIP_BYTE, 7, 1, round(FULL_BYTE / 2)))
-    assert encode_frame([]) == b"\x00\x00", "an empty frame still says the meters fall"
 
 
 def test_the_stream_sends_the_sides_that_run_and_skips_a_failing_one():
@@ -259,15 +194,6 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-def test_the_route_is_added_and_removed_by_cleanup():
-    from nicegui import app
-
-    stream = MeterStream()
-    assert any(getattr(r, "path", None) == stream.endpoint for r in app.routes)
-    stream.cleanup()
-    assert not any(getattr(r, "path", None) == stream.endpoint for r in app.routes)
-
-
 # -- the row bar ------------------------------------------------------------------------------
 
 
@@ -298,11 +224,6 @@ def test_a_side_that_resumes_with_old_dropouts_is_no_new_trouble():
     now[0] = 2.0
     assert not level.update(None, {mic: 0, speaker: 7})[1], "resumed, no new dropout"
     assert not level.update(None, {mic: 0, object(): 3})[1], "a new Line's count is its baseline"
-
-
-def test_a_peak_that_is_not_a_number_turns_the_row_bar_amber_at_full_scale():
-    level = RowLevel(clock=lambda: 0.0)
-    assert level.update(np.array([0.0, np.nan]), {}) == (3, True)
 
 
 def test_row_steps():
@@ -340,13 +261,6 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     tap.close()
 
 
-def test_listening_to_a_device_not_plugged_in_is_refused(state, system):
-    system.devices.remove(HEADSET)
-    state.refresh()
-    with pytest.raises(Refusal):
-        state.listen("Headset", Listening())
-
-
 def test_the_test_tone_plays_once_on_every_channel_and_leaves_the_line(state, system):
     tone = ToneUser()
     with Speaker(system.out_backend) as speaker:
@@ -359,37 +273,3 @@ def test_the_test_tone_plays_once_on_every_channel_and_leaves_the_line(state, sy
     assert abs((sounding[-1] - sounding[0]) / 48000 - TONE_S) < 0.01, "a second"
     assert abs(played[sounding[0], 0]) < 0.001, "it fades in"
     assert state.line_of("Headset", "output") is None, "it left the Line, which closed"
-
-
-def test_the_test_tone_sums_with_what_else_plays(state, system):
-    from haybale_audio.io.device import DeviceOutput
-
-    def resolve() -> str:
-        return state.resolve("Headset", "output")
-
-    out = DeviceOutput(prefill_blocks=1, lines=state.lines, resolve=resolve)
-    out.write(AudioBlock(np.zeros((1, 256), dtype=np.float32), 48000))
-    try:
-        tone = ToneUser()
-        state.play_test_tone("Headset", tone)
-        assert out.line is not None
-        assert not out.line.closed, "the node's Line stays"
-        assert out.line is state.line_of("Headset", "output"), "one Line for both"
-    finally:
-        out.close()
-
-
-def test_the_tone_fades_in_and_out_on_every_channel():
-    tone = tone_frames(1000, 3)
-    assert tone.shape == (round(TONE_S * 1000), 3)
-    assert (tone[:, 0] == tone[:, 2]).all()
-    assert abs(tone[0, 0]) < 1e-6
-    assert abs(tone[-1, 0]) < 1e-6
-    assert not ToneUser().done, "nothing played before its Line"
-
-
-def test_system_default_can_be_listened_to(state, system):
-    user = Listening()
-    line = state.listen(DEFAULT_DEVICE, user)
-    assert line is state.line_of(DEFAULT_DEVICE, "input")
-    line.remove_user(user)

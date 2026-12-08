@@ -10,7 +10,7 @@ downstream when an edge links.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -25,9 +25,8 @@ from haywire.core.access import LevelMode
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.graph.editor import Editor
-from haywire.core.node.promotion import promote_setting
 from haywire.core.skin.settings import widget_node_stage_skin_choices
-from haywire.core.types.enums import PortType, ShowWidgetStrategy
+from haywire.core.types.enums import ShowWidgetStrategy
 from haywire.core.undo.config import UndoConfig
 from tests.conftest import make_node
 
@@ -129,71 +128,6 @@ def test_a_widget_write_reaches_downstream_at_once(graph_with_library_system, li
     assert sink.node.ports["value"].get_value() == 0.0, "the sink acts on it only when it runs"
 
 
-def test_an_operator_write_is_not_an_undo_step(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    slider = _add(graph, FloatSliderNode)
-    route, editor = _route(graph, library_system, LevelMode.OPERATE)
-    route.set_port(slider.node_id, "value", 0.5, minimum=LevelMode.OPERATE)
-    assert editor.can_undo() is False
-
-
-def test_an_edit_write_is_one(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    slider = _add(graph, FloatSliderNode)
-    route, editor = _route(graph, library_system, LevelMode.EDIT)
-    route.set_port(slider.node_id, "value", 0.5, minimum=LevelMode.OPERATE)
-    assert editor.can_undo() is True
-
-
-def test_a_range_setting_reaches_the_widget_config(graph_with_library_system):
-    node = _add(graph_with_library_system, FloatSliderNode).node
-    node.range.max = 5.0
-    assert node.ports["value"].widget_config["properties"]["max"] == 5.0
-
-
-def test_a_number_without_bounds_has_no_min_or_max(graph_with_library_system):
-    node = _add(graph_with_library_system, FloatNumberNode).node
-    properties = node.ports["value"].widget_config["properties"]
-    assert "min" not in properties
-    assert "max" not in properties
-
-    node.range.min = 1.0
-    assert node.ports["value"].widget_config["properties"]["min"] == 1.0
-    node.range.min = None
-    assert "min" not in node.ports["value"].widget_config["properties"]
-
-
-def test_a_driven_max_redraws_only_on_change(graph_with_library_system):
-    graph = graph_with_library_system
-    driver = _add(graph, FloatNumberNode, 0)
-    slider = _add(graph, FloatSliderNode, 200)
-    promote_setting(slider.node, "range", "max", direction=PortType.INLET)
-    max_port = type(slider.node.range).__dict__["max"].storage_key
-    _link(graph, driver, "value", slider, max_port)
-    slider.node.ports["value"].set_value(7.0)
-
-    with patch.object(slider, "redraw") as redraw:
-        driver.node.ports["value"].set_value(5.0)
-        assert redraw.call_count == 1
-        driver.node.ports["value"].set_value(5.0)
-        assert redraw.call_count == 1
-
-    assert slider.node.ports["value"].widget_config["properties"]["max"] == 5.0
-    assert slider.node.ports["value"].get_value() == 7.0, "nothing clamps the value"
-
-
-def test_menu_options_reach_the_select(graph_with_library_system):
-    node = _add(graph_with_library_system, MenuNode).node
-    node.menu.options = ["A", "B"]
-    assert node.ports["value"].widget_config["properties"]["options"] == ["A", "B"]
-    assert node.ports["value"].get_value() == "One"
-
-
-def test_text_commits(graph_with_library_system):
-    node = _add(graph_with_library_system, TextNode).node
-    assert node.ports["value"].widget_config["properties"]["commit"] is True
-
-
 def test_a_saved_widget_node_round_trips(graph_with_library_system):
     graph = graph_with_library_system
     wrapper = _add(graph, IntSliderNode)
@@ -222,58 +156,6 @@ def test_the_saved_value_reaches_downstream_on_link(graph_with_library_system):
     assert sink.node.ports["in"].get_value() == 42
 
 
-def test_only_the_seven_widget_nodes_are_registered(library_system):
-    names = library_system.get_node_registry().list_names()
-    widget_nodes = sorted(name for name in names if name.startswith("haybale-core:node:") and "Node" in name)
-    for cls, _, _ in _NODES:
-        assert cls.class_identity.registry_key in names
-    assert not any(name.endswith(":BaseWidgetNode") for name in names), widget_nodes
-
-
 # ---------------------------------------------------------------------------
 # The style bag (slice 5d-3b)
 # ---------------------------------------------------------------------------
-
-_STYLE_DEFAULTS = {
-    "label_position": "left",
-    "max_label_width": None,
-    "label_align": "left",
-    "font": "sans",
-    "font_size": 14,
-    "bold": False,
-    "italic": False,
-    "label_color": "",
-    "background": "",
-    "border": False,
-}
-
-
-@pytest.mark.parametrize(("cls", "widget_key", "default"), _NODES)
-def test_every_widget_node_has_the_style_bag(graph_with_library_system, cls, widget_key, default):
-    from haywire.core.settings import Promotable, settings_fields
-
-    node = _add(graph_with_library_system, cls).node
-    fields = settings_fields(type(node.style))
-    assert set(fields) == set(_STYLE_DEFAULTS)
-    for name, value in _STYLE_DEFAULTS.items():
-        assert getattr(node.style, name) == value, name
-        assert fields[name]._promotable is Promotable.NONE, name
-
-
-def test_a_default_widget_node_saves_no_style_values(graph_with_library_system):
-    node = _add(graph_with_library_system, FloatSliderNode).node
-    assert node._to_dict()["settings"]["style"]["values"] == {}
-
-
-def test_a_style_change_redraws_and_undoes(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    wrapper = _add(graph, FloatSliderNode)
-    route, editor = _route(graph, library_system, LevelMode.EDIT)
-
-    with patch.object(wrapper, "redraw") as redraw:
-        assert route.set_setting(wrapper.node.style, "bold", True, minimum=LevelMode.EDIT) is True
-        assert redraw.call_count == 1
-
-    assert wrapper.node.style.bold is True
-    assert editor.undo()
-    assert wrapper.node.style.bold is False

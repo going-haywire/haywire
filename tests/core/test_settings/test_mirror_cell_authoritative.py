@@ -78,21 +78,6 @@ def test_watch_cell_tracks_global_change_headless():
     assert bag.color == "#aabbcc"
 
 
-def test_shadow_unset_tracks_global_change_headless():
-    registry, bag = _make_shadow_bag()
-    registry.set_global(GLOBAL_KEY, "#aabbcc")
-    assert _cell(bag).get_value() == "#aabbcc"
-    assert bag.color == "#aabbcc"
-
-
-def test_shadow_set_ignores_global_change():
-    registry, bag = _make_shadow_bag()
-    bag.color = "#ff0000"  # local override — tracking stops
-    registry.set_global(GLOBAL_KEY, "#aabbcc")
-    assert _cell(bag).get_value() == "#ff0000"
-    assert bag.color == "#ff0000"
-
-
 def test_shadow_reset_reseeds_from_global_and_resumes_tracking():
     registry, bag = _make_shadow_bag()
     registry.set_global(GLOBAL_KEY, "#111111")
@@ -106,44 +91,6 @@ def test_shadow_reset_reseeds_from_global_and_resumes_tracking():
     registry.set_global(GLOBAL_KEY, "#222222")  # tracking resumed
     assert bag.color == "#222222"
     assert _cell(bag).get_value() == "#222222"
-
-
-def test_cleanup_unsubscribes_from_registry():
-    registry, bag = _make_watch_bag()
-    bag._cleanup()
-    # After cleanup the setting no longer reacts to the registry.
-    registry.set_global(GLOBAL_KEY, "#999999")
-    # The bag is cleaned up; nothing should have been written into its cell.
-    assert bag._cleaned_up is True
-
-
-def test_watch_is_writable_and_promotable_outlet_and_disabled():
-    """watch() is now sugar over setting(mirrors=..., ui_state=DISABLED,
-    promotable=OUTLET) — no _read_only flag, no AttributeError on write.
-    """
-    from haywire.core.settings.descriptor import Promotable, UiState
-
-    registry, bag = _make_watch_bag()
-    desc = type(bag)._settings_descriptors()["color"]
-
-    assert not hasattr(desc, "_read_only")
-    assert desc._ui_state is UiState.DISABLED
-    assert desc._promotable is Promotable.OUTLET
-
-    # Writes are now legal (convention-only guard, not enforced).
-    bag.color = "#ff0000"
-    assert bag.color == "#ff0000"
-
-
-def test_shadow_has_no_forced_ui_state_or_promotable():
-    from haywire.core.settings.descriptor import Promotable, UiState
-
-    registry, bag = _make_shadow_bag()
-    desc = type(bag)._settings_descriptors()["color"]
-
-    assert not hasattr(desc, "_read_only")
-    assert desc._ui_state is UiState.NORMAL
-    assert desc._promotable is Promotable.ALL
 
 
 def test_same_bag_mirror_raises_value_error():

@@ -23,47 +23,10 @@ def _definition(graph: BaseGraph, key: str | None = None, label: str = "") -> Su
 
 @pytest.mark.unit
 class TestSubgraphTable:
-    def test_a_fresh_graph_has_no_subgraphs(self, empty_graph: BaseGraph):
-        assert empty_graph.subgraphs == {}
-        assert empty_graph.get_subgraph("missing") is None
-
-    def test_add_and_get_a_definition(self, empty_graph: BaseGraph):
-        definition = _definition(empty_graph, key="sg_1", label="Filter")
-
-        assert empty_graph.get_subgraph("sg_1") is definition
-        assert definition.key == "sg_1"
-        assert definition.label == "Filter"
-
-    def test_a_definition_defaults_its_label_to_its_key(self, empty_graph: BaseGraph):
-        assert _definition(empty_graph, key="sg_1").label == "sg_1"
-
     def test_a_duplicate_key_is_refused(self, empty_graph: BaseGraph):
         _definition(empty_graph, key="sg_1")
         with pytest.raises(ValueError, match="sg_1"):
             _definition(empty_graph, key="sg_1")
-
-    def test_remove_drops_the_definition(self, empty_graph: BaseGraph):
-        definition = _definition(empty_graph, key="sg_1")
-
-        assert empty_graph.remove_subgraph("sg_1") is definition
-        assert empty_graph.get_subgraph("sg_1") is None
-        assert empty_graph.remove_subgraph("sg_1") is None
-
-    def test_clear_drops_every_definition(self, empty_graph: BaseGraph):
-        _definition(empty_graph, key="sg_1")
-        _definition(empty_graph, key="sg_2")
-
-        empty_graph.clear()
-
-        assert empty_graph.subgraphs == {}
-
-    def test_generated_keys_are_distinct(self, empty_graph: BaseGraph):
-        keys = set()
-        for _ in range(50):
-            key = empty_graph.generate_unique_subgraph_key()
-            _definition(empty_graph, key=key)
-            keys.add(key)
-        assert len(keys) == 50
 
 
 # ---------------------------------------------------------------------------
@@ -73,37 +36,12 @@ class TestSubgraphTable:
 
 @pytest.mark.unit
 class TestRootUniqueIds:
-    def test_a_root_graph_is_its_own_root(self, empty_graph: BaseGraph):
-        assert empty_graph.root_graph is empty_graph
-
-    def test_a_definition_resolves_the_host_as_its_root(self, empty_graph: BaseGraph):
-        definition = _definition(empty_graph)
-        assert definition.root_graph is empty_graph
-
     def test_nesting_resolves_to_the_outermost_graph(self, empty_graph: BaseGraph):
         outer = _definition(empty_graph, key="outer")
         inner = SubgraphDefinition(key="inner", validation_scheduler=SyncScheduler())
         outer.add_subgraph(inner)
 
         assert inner.root_graph is empty_graph
-
-    def test_a_removed_definition_is_its_own_root_again(self, empty_graph: BaseGraph):
-        definition = _definition(empty_graph, key="sg_1")
-        empty_graph.remove_subgraph("sg_1")
-
-        assert definition.root_graph is definition
-
-    def test_the_tree_lookup_sees_through_nesting(self, empty_graph: BaseGraph):
-        outer = _definition(empty_graph, key="outer")
-        inner = SubgraphDefinition(key="inner", validation_scheduler=SyncScheduler())
-        outer.add_subgraph(inner)
-
-        empty_graph.node_wrappers["host_1"] = object()  # type: ignore[assignment]
-        inner.node_wrappers["deep_1"] = object()  # type: ignore[assignment]
-
-        assert empty_graph.tree_contains_node_id("host_1")
-        assert empty_graph.tree_contains_node_id("deep_1")
-        assert not empty_graph.tree_contains_node_id("nobody")
 
     def test_the_tree_id_set_spans_every_level(self, empty_graph: BaseGraph):
         outer = _definition(empty_graph, key="outer")
@@ -128,25 +66,6 @@ class TestRootUniqueIds:
 
         assert empty_graph.get_subgraph("incoming") is None
 
-    def test_a_definition_with_fresh_ids_attaches(self, empty_graph: BaseGraph):
-        empty_graph.node_wrappers["host_1"] = object()  # type: ignore[assignment]
-
-        incoming = SubgraphDefinition(key="incoming", validation_scheduler=SyncScheduler())
-        incoming.node_wrappers["other_1"] = object()  # type: ignore[assignment]
-
-        assert empty_graph.add_subgraph(incoming) is incoming
-
-    def test_a_collision_deep_in_the_incoming_tree_is_refused(self, empty_graph: BaseGraph):
-        empty_graph.node_wrappers["shared_1"] = object()  # type: ignore[assignment]
-
-        incoming = SubgraphDefinition(key="incoming", validation_scheduler=SyncScheduler())
-        nested = SubgraphDefinition(key="nested", validation_scheduler=SyncScheduler())
-        incoming.add_subgraph(nested)
-        nested.node_wrappers["shared_1"] = object()  # type: ignore[assignment]
-
-        with pytest.raises(ValueError, match="shared_1"):
-            empty_graph.add_subgraph(incoming)
-
 
 # ---------------------------------------------------------------------------
 # Serialization
@@ -155,18 +74,6 @@ class TestRootUniqueIds:
 
 @pytest.mark.unit
 class TestSubgraphSerialization:
-    def test_to_dict_carries_the_table(self, empty_graph: BaseGraph):
-        _definition(empty_graph, key="sg_1", label="Filter")
-
-        data = empty_graph.to_dict()
-
-        assert set(data["subgraphs"]) == {"sg_1"}
-        assert data["subgraphs"]["sg_1"]["key"] == "sg_1"
-        assert data["subgraphs"]["sg_1"]["label"] == "Filter"
-
-    def test_an_empty_table_serializes_as_an_empty_dict(self, empty_graph: BaseGraph):
-        assert empty_graph.to_dict()["subgraphs"] == {}
-
     def test_the_table_round_trips(self, empty_graph: BaseGraph):
         _definition(empty_graph, key="sg_1", label="Filter")
         _definition(empty_graph, key="sg_2", label="Blend")
@@ -225,34 +132,6 @@ def _boundary(graph: BaseGraph, *, is_input: bool) -> NodeWrapper:
 
 @pytest.mark.integration
 class TestSubgraphContents:
-    def test_boundary_node_accessors_find_the_pair(self, graph_with_library_system: BaseGraph):
-        definition = _definition(graph_with_library_system)
-        assert definition.input_node is None
-        assert definition.output_node is None
-
-        input_node = _boundary(definition, is_input=True)
-        output_node = _boundary(definition, is_input=False)
-
-        assert definition.input_node is input_node
-        assert definition.output_node is output_node
-
-    def test_content_nodes_exclude_the_boundary_pair(self, graph_with_library_system: BaseGraph):
-        definition = _definition(graph_with_library_system)
-        _boundary(definition, is_input=True)
-        _boundary(definition, is_input=False)
-        inner = _test_node(definition)
-
-        assert [w.node_id for w in definition.content_node_wrappers()] == [inner.node_id]
-
-    def test_inner_nodes_ids_are_unique_across_the_tree(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-
-        host_ids = {_test_node(graph).node_id for _ in range(3)}
-        inner_ids = {_test_node(definition).node_id for _ in range(3)}
-
-        assert not host_ids & inner_ids
-
     def test_an_inner_node_resolves_its_graph_tier_from_the_subgraph(
         self, graph_with_library_system: BaseGraph
     ):

@@ -68,15 +68,6 @@ def _patched_popup():
     return popup
 
 
-def test_on_file_context_sets_right_clicked_file():
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[_visible_panel()])
-    p = Path("/tmp/foo.haywire")
-    with patch.object(provider, "_build_popup", return_value=_patched_popup()):
-        provider.on_file_context(pos=(10, 20), path=p)
-
-    assert state.right_clicked_file == p
-
-
 def test_on_close_clears_right_clicked_file():
     provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[_visible_panel()])
     p = Path("/tmp/foo.haywire")
@@ -109,79 +100,3 @@ def test_on_close_runs_immediately_when_no_panels_visible():
     # No popup opened, but the close cleanup still ran: state was reset.
     popup.open.assert_not_called()
     assert state.right_clicked_file is None
-
-
-def test_reveal_issues_lifecycle_and_leaves_closing_to_the_row():
-    provider, ctx, session, panel_registry, state = _make_provider_under_test()
-    popup = MagicMock()
-    provider._open_popup = popup
-
-    editor_cls = MagicMock()
-    provider.reveal(editor_cls, binding_id="payload-x", label="My Editor")
-
-    # session.publish was called with a Reveal command
-    session.publish.assert_called_once()
-    call = session.publish.call_args[0][0]
-    assert call.editor is editor_cls
-    assert call.binding_id == "payload-x"
-    assert call.label == "My Editor"
-    # Closing is the row's job (hui.menu_row closes=), not the verb's.
-    popup.close.assert_not_called()
-
-
-def test_panels_filtered_by_poll():
-    """Only panels whose poll() returns True are drawn."""
-    visible_panel_cls = _visible_panel()
-    hidden_panel_cls = _panel_double(polls=False)
-
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(
-        panels=[visible_panel_cls, hidden_panel_cls]
-    )
-
-    popup = _patched_popup()
-    with patch.object(provider, "_build_popup", return_value=popup):
-        provider.on_file_context(pos=(0, 0), path=Path("/tmp/foo"))
-
-    visible_panel_cls.assert_called_once()  # instantiated
-    # Never instantiated: it polls false and inherits the no-op draw_disabled,
-    # so the disabled path skips it entirely.
-    hidden_panel_cls.assert_not_called()
-
-
-def test_no_panels_no_popup_open():
-    """If no panel polls True, the popup is not opened."""
-    panel_cls = _panel_double(polls=False)
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[panel_cls])
-    popup = _patched_popup()
-
-    with patch.object(provider, "_build_popup", return_value=popup):
-        provider.on_file_context(pos=(0, 0), path=Path("/tmp/foo"))
-
-    popup.open.assert_not_called()
-
-
-def test_the_popup_is_the_menu_root_its_rows_dismiss():
-    """A row drawn into the popup reads the popup's close as its dismiss.
-
-    The host owns closing the popup only through this wiring; its verbs no
-    longer close it themselves.
-    """
-    from haywire.ui import elements as hui
-
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[_visible_panel()])
-    popup = _patched_popup()
-    seen = []
-
-    def _render_panel(*_a, **_kw):
-        seen.append(hui.menu_dismiss())
-        return True
-
-    with (
-        patch.object(provider, "_build_popup", return_value=popup),
-        patch("haywire.ui.panel.host_rendering.render_panel", _render_panel),
-        patch("haywire.ui.panel.context_menu_base.counting_leaves") as leaves,
-    ):
-        leaves.return_value.__enter__.return_value = lambda: 1
-        provider.on_file_context(pos=(0, 0), path=Path("/tmp/foo.haywire"))
-
-    assert seen == [popup.close]

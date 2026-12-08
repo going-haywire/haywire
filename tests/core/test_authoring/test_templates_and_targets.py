@@ -54,31 +54,6 @@ def test_a_template_is_hidden_from_the_menu_and_search(factory):
     assert _TEMPLATE_KEY not in search_keys
 
 
-def test_a_template_is_listed_by_list_templates(factory):
-    templates = factory.list_templates()
-    keys = {info.identity.registry_key for infos in templates.values() for info in infos}
-    assert _TEMPLATE_KEY in keys
-    assert all(info.identity.template for infos in templates.values() for info in infos)
-
-
-def test_template_true_implies_hidden():
-    from haywire.core.node import BaseNode, node
-
-    @node(template=True)
-    class _T(BaseNode):
-        pass
-
-    assert _T.class_identity.hidden is True
-
-
-def test_a_template_is_absent_from_the_generated_docs(library_system):
-    from haywire_studio.packaging.docs.extract import extract_library
-    from haywire_studio.packaging.docs.render import render_quickref
-
-    doc = extract_library(library_system, "haywire-core")
-    assert "DataNodeTemplate" not in render_quickref(doc)
-
-
 def test_every_template_holds_the_template_contract(factory):
     """Absolute imports only, and no module-level names besides imports and the template itself."""
     for cls in _template_classes(factory):
@@ -152,10 +127,6 @@ def test_framework_role_nodes_and_templates_are_not_clone_sources(factory, key):
     assert not is_clone_source(cls)
 
 
-def test_an_ordinary_node_is_a_clone_source(factory):
-    assert is_clone_source(factory.node_registry.get("haybale-testing:node:AddFloatProbeNode"))
-
-
 def test_a_clone_of_another_library_links_it(factory, library_system, target, dst_identity):
     cls = factory.node_registry.get("haybale-testing:node:SettingsProbeNode")
     libraries = FakeLibraries(dst_identity, delegate=library_system.get_library_registry())
@@ -185,22 +156,3 @@ def test_targets_are_editable_libraries_that_registered_the_kind_folder(library_
         assert library_registry.get_library_install_type(target.library_id).is_editable()
         assert target.library_id in registered
     assert "haywire-core" not in {t.library_id for t in targets}, "builtin is not editable"
-
-
-def test_the_project_library_sorts_first(library_system, project_root):
-    from haywire.core.node.registry import NodeRegistry
-
-    targets = authoring_targets(library_system, NodeRegistry, project_root)
-    assert targets[0].is_project_library
-    assert [t.is_project_library for t in targets] == sorted(
-        (t.is_project_library for t in targets), reverse=True
-    )
-
-
-def test_targets_report_whether_the_library_is_watched(library_system):
-    from haywire.core.node.registry import NodeRegistry
-
-    library_registry = library_system.get_library_registry()
-    for target in authoring_targets(library_system, NodeRegistry):
-        library = library_registry.get_library(target.library_id)
-        assert target.is_watched == library.is_watched

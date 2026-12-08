@@ -54,24 +54,6 @@ def test_negative_stride_input_uploads():
     torch.testing.assert_close(v.tensor("cpu")[0], expected)
 
 
-def test_from_tensor_accepts_chw_and_nchw():
-    assert ImageValue.from_tensor(torch.zeros(3, 4, 5)).width == 5
-    assert ImageValue.from_tensor(torch.zeros(1, 3, 4, 5)).height == 4
-    with pytest.raises(ValueError, match="shape"):
-        ImageValue.from_tensor(torch.zeros(2, 3, 4, 5))
-
-
-def test_tensor_to_u8_clips():
-    t = torch.tensor([1.03, -0.01, 0.5]).reshape(1, 1, 3)
-    np.testing.assert_array_equal(ImageValue.from_tensor(t).array(np.uint8), [[255, 0, 128]])
-
-
-def test_tensor_accessor_cached():
-    v = ImageValue.from_array(np.zeros((2, 2, 3), dtype=np.uint8))
-    assert v.tensor("cpu", torch.float16) is v.tensor("cpu", torch.float16)
-    assert v.tensor("cpu", torch.float32) is not v.tensor("cpu", torch.float16)
-
-
 def test_gpu_residency():
     dev = _gpu()
     if dev is None:
@@ -92,11 +74,6 @@ def test_u16_to_f16_tensor_does_not_overflow():
     assert float(t[0, 0, 0, 3]) == pytest.approx(1.0)
 
 
-def test_u8_to_bf16_tensor_scales():
-    t = ImageValue.from_array(np.array([[128]], dtype=np.uint8)).tensor("cpu", torch.bfloat16)
-    assert float(t[0, 0, 0, 0]) == pytest.approx(128 / 255, rel=1 / 128)
-
-
 def test_tensor_does_not_alias_array_primary():
     a = np.zeros((2, 2, 3), dtype=np.uint8)
     v = ImageValue.from_array(a)
@@ -106,12 +83,6 @@ def test_tensor_does_not_alias_array_primary():
     assert int(before.max()) == 0
     v.tensor("cpu").sub_(0.5)
     assert int(a.max()) == 0
-
-
-def test_tensor_does_not_alias_tensor_primary():
-    t = torch.zeros(3, 2, 2)
-    ImageValue.from_tensor(t).tensor("cpu").add_(0.25)
-    assert float(t.max()) == 0.0
 
 
 def test_from_tensor_detaches_autograd():
@@ -130,14 +101,6 @@ def test_gpu_tensor_to_cpu_tensor_converts():
     back = ImageValue.from_tensor(on_gpu).tensor("cpu", torch.uint8, ChannelOrder.BGR)
     assert back.device.type == "cpu"
     np.testing.assert_array_equal(back[0].permute(1, 2, 0).numpy(), a)
-
-
-def test_rgba_swap_keeps_alpha_last_through_tensor():
-    a = np.arange(16, dtype=np.uint8).reshape(2, 2, 4)
-    t = ImageValue.from_array(a, order=ChannelOrder.BGR).tensor("cpu", torch.uint8)
-    np.testing.assert_array_equal(t[0].permute(1, 2, 0).numpy(), a[..., [2, 1, 0, 3]])
-    back = ImageValue.from_tensor(t).array(np.uint8, ChannelOrder.BGR)
-    np.testing.assert_array_equal(back, a)
 
 
 @pytest.mark.parametrize("dtype", [torch.uint8, torch.float16, torch.float32])

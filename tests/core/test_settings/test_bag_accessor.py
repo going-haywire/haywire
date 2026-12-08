@@ -16,31 +16,13 @@ from __future__ import annotations
 import pytest
 
 from haywire.barn.builtin.types import INT
-from haywire.core.di.test_config import create_test_settings_registry
 from haywire.core.settings import NodeSettings, bag, setting
-from haywire.core.settings.settings import Settings
 
 pytestmark = [pytest.mark.unit, pytest.mark.core]
 
 
 class Style(NodeSettings):
     marker_size = setting[INT](3, label="Marker Size")
-
-
-def test_returns_the_class_at_runtime():
-    """@node's collection walk needs a NodeSettings subclass in __dict__."""
-    declared = bag(Style)
-    assert declared is Style
-    # Runtime shape, asserted through the class object @node will actually see.
-    assert isinstance(Style, type)
-    assert issubclass(Style, NodeSettings)
-
-
-def test_survives_the_class_body_round_trip():
-    class Holder:
-        style = bag(Style)
-
-    assert Holder.__dict__["style"] is Style
 
 
 def test_node_decorator_collects_a_bag_declared_this_way():
@@ -51,22 +33,6 @@ def test_node_decorator_collects_a_bag_declared_this_way():
         style = bag(Style)
 
     assert _Probe._settings_bags.get("style") is Style
-
-
-def test_bound_instance_is_what_the_attribute_resolves_to():
-    """The fiction the helper tells is narrowly true: the ATTRIBUTE really is
-    an instance, because NodeData.__init__ replaces the class placeholder.
-    """
-
-    class Holder:
-        style = bag(Style)
-
-    holder = Holder()
-    # Stand in for what NodeData.__init__ does to every declared bag.
-    object.__setattr__(holder, "style", Style(registry=create_test_settings_registry()))
-
-    assert isinstance(holder.style, Settings)
-    assert holder.style.marker_size == 3
 
 
 def test_subclass_redeclaration_check_still_applies():

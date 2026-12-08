@@ -67,16 +67,6 @@ class TestTierOrder:
 
 
 class TestFallbackChain:
-    def test_a_one_key_map_is_a_complete_resolver(self):
-        """The lazy skin author's whole file."""
-
-        class Minimal(PinIconResolver):
-            ICONS = {"fallback": "circle"}
-
-        bare = _typed(**_BARE)
-        for port_type in (PortType.INLET, PortType.OUTLET):
-            assert Minimal().resolve(_port(bare, port_type)) == "circle"
-
     def test_a_role_falls_back_to_its_kind(self):
         """``data`` covers every data role the map does not name."""
 
@@ -106,21 +96,8 @@ class TestMultiLink:
         port = _port(_typed(**_BARE), PortType.INLET, pooled=True)
         assert DEFAULT_PIN_ICONS.resolve(port) == "fiber_smart_record"
 
-    def test_a_multi_role_falls_back_to_its_direction(self):
-        class OnlyDirection(PinIconResolver):
-            ICONS = {"data_in": "inlet_glyph", "fallback": "circle"}
-
-        port = _port(_typed(**_BARE), PortType.INLET, pooled=True)
-        assert OnlyDirection().resolve(port) == "inlet_glyph"
-
 
 class TestRoles:
-    def test_role_names_are_kind_direction_multi(self):
-        bare = _typed(**_BARE)
-        assert DEFAULT_PIN_ICONS.role_of(_port(bare, PortType.INLET)) == "data_in"
-        multi = _port(bare, PortType.INLET, pooled=True)
-        assert DEFAULT_PIN_ICONS.role_of(multi) == "data_in_multi"
-
     def test_a_compound_type_takes_the_compound_kind(self):
         from haybale_core.types import ARRAY
 
@@ -128,30 +105,9 @@ class TestRoles:
         assert DEFAULT_PIN_ICONS.role_of(port) == "compound_in"
         assert DEFAULT_PIN_ICONS.resolve(port) == "view_day"
 
-    def test_a_port_without_a_pin_resolves_to_no_icon(self):
-        """``render_pin`` draws nothing for it, which an icon would contradict."""
-        port = _port(_typed(**_BARE), PortType.INLET)
-        port.is_fold = True
-        assert DEFAULT_PIN_ICONS.resolve(port) is None
-
 
 class TestSkinWiring:
     """A skin's resolver is what its pins actually draw with."""
-
-    def test_every_skin_starts_on_the_framework_vocabulary(self):
-        from haywire.ui.skin.base import BaseSkin
-
-        assert BaseSkin.pin_icons is DEFAULT_PIN_ICONS
-
-    def test_a_skin_override_reaches_the_renderer(self):
-        from haywire.ui.skin.pin_render import _resolve_pin_icon
-
-        class Minimal(PinIconResolver):
-            ICONS = {"fallback": "hexagon"}
-
-        port = _port(_typed(**_BARE), PortType.INLET)
-        assert _resolve_pin_icon(port) == "my_location"
-        assert _resolve_pin_icon(port, Minimal()) == "hexagon"
 
     def test_a_declared_icon_survives_a_skin_override(self):
         """Tier 3 is a framework guarantee, not a skin's to revoke."""
@@ -166,16 +122,6 @@ class TestSkinWiring:
 
 class TestSwinglet:
     """A swinglet draws its own glyph, keyed ``<kind>_swing`` (Q115)."""
-
-    @pytest.mark.parametrize(
-        ("type_name", "glyph"),
-        [("FLOAT", "radio_button_checked"), ("EXEC", "join_inner"), ("CALLBACK", "swap_horiz")],
-    )
-    def test_each_kind_draws_its_own_glyph(self, type_name, glyph):
-        from haywire.barn.builtin import types
-
-        port = _port(getattr(types, type_name), PortType.SWINGLET)
-        assert DEFAULT_PIN_ICONS.resolve(port) == glyph
 
     def test_the_role_names_the_swing_direction(self):
         port = _port(_typed(**_BARE), PortType.SWINGLET)

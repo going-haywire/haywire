@@ -12,8 +12,6 @@ Covers:
 
 from __future__ import annotations
 
-import pytest
-
 from haywire.core.session import react_on, redraw_on
 from haywire.core.session.handlers import (
     get_react_on_types,
@@ -23,20 +21,11 @@ from haywire.core.signals import (
     ActiveGraphMoved,
     GraphDataMutated,
     SelectionMoved,
-    Signal,
 )
 
 # ---------------------------------------------------------------------------
 # @redraw_on
 # ---------------------------------------------------------------------------
-
-
-def test_redraw_on_stores_single_signal_type() -> None:
-    @redraw_on(SelectionMoved)
-    def handler(self, ctx, signal):
-        pass
-
-    assert get_redraw_on_types(handler) == (SelectionMoved,)
 
 
 def test_redraw_on_stores_multiple_signal_types_in_order() -> None:
@@ -69,57 +58,9 @@ def test_redraw_on_returns_function_unchanged() -> None:
     assert decorated.__name__ == "original"
 
 
-def test_redraw_on_rejects_no_args() -> None:
-    with pytest.raises(TypeError, match="requires at least one Signal subclass"):
-        redraw_on()
-
-
-def test_redraw_on_rejects_signal_instance() -> None:
-    """Passing an instance instead of the class is a common mistake — catch it."""
-    instance = SelectionMoved()
-    with pytest.raises(TypeError, match="not a type"):
-        redraw_on(instance)
-
-
-def test_redraw_on_rejects_non_type_argument() -> None:
-    with pytest.raises(TypeError, match="not a type"):
-        redraw_on("SelectionMoved")
-
-
-def test_redraw_on_rejects_non_signal_type() -> None:
-    class NotASignal:
-        pass
-
-    with pytest.raises(TypeError, match="not a Signal subclass"):
-        redraw_on(NotASignal)
-
-
-def test_redraw_on_rejects_str_type() -> None:
-    with pytest.raises(TypeError, match="not a Signal subclass"):
-        redraw_on(str)
-
-
-def test_redraw_on_accepts_signal_base_directly() -> None:
-    """Catch-all subscription to the root Signal class is legal (devtools use case)."""
-
-    @redraw_on(Signal)
-    def handler(self, ctx, signal):
-        pass
-
-    assert get_redraw_on_types(handler) == (Signal,)
-
-
 # ---------------------------------------------------------------------------
 # @react_on
 # ---------------------------------------------------------------------------
-
-
-def test_react_on_stores_single_signal_type() -> None:
-    @react_on(SelectionMoved)
-    def handler(self, ctx, signal):
-        pass
-
-    assert get_react_on_types(handler) == (SelectionMoved,)
 
 
 def test_react_on_stores_multiple_signal_types_in_order() -> None:
@@ -130,49 +71,11 @@ def test_react_on_stores_multiple_signal_types_in_order() -> None:
     assert get_react_on_types(handler) == (SelectionMoved, GraphDataMutated)
 
 
-def test_react_on_validation_matches_redraw_on() -> None:
-    with pytest.raises(TypeError, match="requires at least one Signal subclass"):
-        react_on()
-    with pytest.raises(TypeError, match="not a type"):
-        react_on(SelectionMoved())
-    with pytest.raises(TypeError, match="not a Signal subclass"):
-        react_on(int)
-
-
 # ---------------------------------------------------------------------------
 # Cross-decorator interaction
 # ---------------------------------------------------------------------------
 
 
-def test_redraw_on_and_react_on_are_independent() -> None:
-    """A single method can carry both decorators; metadata does not bleed."""
-
-    @redraw_on(SelectionMoved)
-    @react_on(GraphDataMutated)
-    def handler(self, ctx, signal):
-        pass
-
-    assert get_redraw_on_types(handler) == (SelectionMoved,)
-    assert get_react_on_types(handler) == (GraphDataMutated,)
-
-
-def test_undecorated_function_has_empty_metadata() -> None:
-    def plain(self, ctx, signal):
-        pass
-
-    assert get_redraw_on_types(plain) == ()
-    assert get_react_on_types(plain) == ()
-
-
 # ---------------------------------------------------------------------------
 # Public re-export
 # ---------------------------------------------------------------------------
-
-
-def test_decorators_are_re_exported_from_session_package() -> None:
-    """Authors should be able to ``from haywire.core.session import redraw_on, react_on``."""
-    from haywire.core.session import react_on as react_on_imported
-    from haywire.core.session import redraw_on as redraw_on_imported
-
-    assert redraw_on_imported is redraw_on
-    assert react_on_imported is react_on

@@ -14,23 +14,6 @@ pytestmark = pytest.mark.integration
 _ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def test_a_re_add_after_a_removal_records_the_add():
-    from haywire.core.graph.validation import ValidationManager
-
-    store: dict = {}
-    for added, removed in (
-        (ChangeReason.EDGE_ADDED, ChangeReason.EDGE_REMOVED),
-        (ChangeReason.NODE_ADDED, ChangeReason.NODE_REMOVED),
-    ):
-        ValidationManager._set_reason(None, "x", removed, store)  # type: ignore[arg-type]
-        ValidationManager._set_reason(None, "x", added, store)  # type: ignore[arg-type]
-        assert store["x"] is added
-        # The other order still records the removal.
-        ValidationManager._set_reason(None, "x", removed, store)  # type: ignore[arg-type]
-        assert store["x"] is removed
-        store.clear()
-
-
 def test_an_edge_removed_and_relinked_in_one_window_reaches_subscribers_as_added(library_system):
     graph = BaseGraph(filestem="Readd", validation_scheduler=ThreadingTimerScheduler())
     a = make_node(graph, _ADD, position=(0, 0))

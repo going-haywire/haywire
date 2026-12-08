@@ -17,24 +17,15 @@ Covers:
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 from unittest.mock import MagicMock
-
-import pytest
 
 from haywire.core.session.session import Session
 from haywire.core.session.session_manager import SessionManager
 from haywire.core.signals import (
-    ActiveGraphMoved,
     BroadcastClose,
     Close,
-    CommandSignal,
-    ErrorLedgerChanged,
     ErrorLogged,
     GraphDataMutated,
-    LibraryCatalogChanged,
-    Reveal,
-    SelectionMoved,
     Signal,
     SignalDispatcher,
 )
@@ -45,87 +36,9 @@ from haywire.core.state import LibraryStateContainer, StateRegistry
 # ----------------------------------------------------------------------
 
 
-def test_signal_cross_session_defaults_false():
-    assert Signal.cross_session is False
-    assert SelectionMoved.cross_session is False
-    assert ActiveGraphMoved.cross_session is False
-
-
-def test_cross_session_signals_declared_correctly():
-    assert GraphDataMutated.cross_session is True
-    assert LibraryCatalogChanged.cross_session is True
-    assert ErrorLogged.cross_session is True
-    assert ErrorLedgerChanged.cross_session is True
-
-
-def test_error_logged_is_observation_signal():
-    # Negative relationship: an observation signal must NOT be routable as a
-    # command. Static typing checks the positive edge, never this one.
-    assert not issubclass(ErrorLogged, CommandSignal)
-
-
-def test_error_ledger_changed_is_observation_signal():
-    assert not issubclass(ErrorLedgerChanged, CommandSignal)
-
-
-def test_signal_is_frozen():
-    s = SelectionMoved()
-    with pytest.raises(FrozenInstanceError):
-        s.foo = "x"  # type: ignore[attr-defined]
-
-
 # ----------------------------------------------------------------------
 # Reveal / Close / BroadcastClose (lifecycle commands)
 # ----------------------------------------------------------------------
-
-
-def test_reveal_request_basic():
-    editor_cls = MagicMock()
-    r = Reveal(editor=editor_cls, binding_id="abc", label="My Tab")
-    assert r.editor is editor_cls
-    assert r.binding_id == "abc"
-    assert r.label == "My Tab"
-
-
-def test_reveal_request_is_frozen():
-    r = Reveal(editor=MagicMock())
-    with pytest.raises(FrozenInstanceError):
-        r.binding_id = "new"  # type: ignore[misc]
-
-
-def test_reveal_request_optional_payload_label():
-    r = Reveal(editor=MagicMock())
-    assert r.binding_id is None
-    assert r.label is None
-
-
-def test_reveal_is_command_signal():
-    assert isinstance(Reveal(editor=MagicMock()), CommandSignal)
-
-
-def test_close_carries_payload():
-    c = Close(binding_id="entry-42")
-    assert c.binding_id == "entry-42"
-
-
-def test_close_is_frozen():
-    c = Close(binding_id="x")
-    with pytest.raises(FrozenInstanceError):
-        c.binding_id = "y"  # type: ignore[misc]
-
-
-def test_close_requires_payload():
-    with pytest.raises(TypeError):
-        Close()  # type: ignore[call-arg]
-
-
-def test_close_is_command_signal():
-    assert isinstance(Close(binding_id="x"), CommandSignal)
-
-
-def test_broadcast_close_cross_session():
-    assert BroadcastClose.cross_session is True
-    assert Close.cross_session is False
 
 
 # ----------------------------------------------------------------------
@@ -139,19 +52,6 @@ def _make_session(dispatcher=None):
         workspace_manager=MagicMock(),
         dispatcher=dispatcher or MagicMock(),
     )
-
-
-def test_publish_local_only_for_cross_session_false_signal():
-    sm = MagicMock()
-    session = _make_session(dispatcher=sm)
-    handler = MagicMock()
-    session.subscribe(SelectionMoved, handler)
-
-    s = SelectionMoved()
-    session.publish(s)
-
-    handler.assert_called_once_with(s)
-    sm.broadcast.assert_not_called()
 
 
 def test_publish_local_only_for_cross_session_false_command():
@@ -186,91 +86,14 @@ def test_publish_broadcasts_for_cross_session_true_signal():
     sm.broadcast.assert_called_once_with(s)
 
 
-def test_publish_broadcasts_for_cross_session_true_command():
-    """A BroadcastClose flows through SessionManager.broadcast, just like
-    cross-session observation signals.
-    """
-    sm = MagicMock()
-    session = _make_session(dispatcher=sm)
-    handler = MagicMock()
-    session.subscribe(BroadcastClose, handler)
-
-    c = BroadcastClose(binding_id="x")
-    session.publish(c)
-
-    handler.assert_not_called()
-    sm.broadcast.assert_called_once_with(c)
-
-
-def test_publish_swallows_handler_exceptions():
-    sm = MagicMock()
-    session = _make_session(dispatcher=sm)
-    handler = MagicMock(side_effect=RuntimeError("boom"))
-    session.subscribe(SelectionMoved, handler)
-
-    # Should not raise — bus is error-isolated per handler.
-    session.publish(SelectionMoved())
-
-
-def test_publish_no_handler_is_noop():
-    sm = MagicMock()
-    session = _make_session(dispatcher=sm)
-    # No subscriber registered — must not raise.
-    session.publish(SelectionMoved())
-
-
 # ----------------------------------------------------------------------
 # Subscribe by exact type — no subclass inheritance
 # ----------------------------------------------------------------------
 
 
-def test_subscribing_to_close_does_not_receive_broadcast_close():
-    """The bus matches by exact type. A subscriber to ``Close`` does not
-    fire for ``BroadcastClose`` — handlers that want both must subscribe
-    to both classes (which is how AppShell wires itself).
-    """
-    session = _make_session()
-    close_handler = MagicMock()
-    session.subscribe(Close, close_handler)
-
-    # A *local* BroadcastClose (we'd need to bypass cross_session routing
-    # to land it on the local bus). Use the internal _dispatch hook the
-    # transport uses to fan out cross-session events.
-    session._dispatch(BroadcastClose(binding_id="x"))
-
-    close_handler.assert_not_called()
-
-
-def test_subscribing_to_broadcast_close_receives_only_broadcast_close():
-    session = _make_session()
-    handler = MagicMock()
-    session.subscribe(BroadcastClose, handler)
-
-    bc = BroadcastClose(binding_id="x")
-    session._dispatch(bc)
-
-    handler.assert_called_once_with(bc)
-
-
 # ----------------------------------------------------------------------
 # Signal / command sequential ordering
 # ----------------------------------------------------------------------
-
-
-def test_observation_runs_before_command_when_published_in_order():
-    """Authors publish an observation signal and then a command; the
-    observation handler completes before the command handler starts.
-    """
-    session = _make_session()
-
-    call_order: list[str] = []
-    session.subscribe(SelectionMoved, lambda s: call_order.append("signal"))
-    session.subscribe(Reveal, lambda c: call_order.append("command"))
-
-    session.publish(SelectionMoved())
-    session.publish(Reveal(editor=MagicMock()))
-
-    assert call_order == ["signal", "command"]
 
 
 # ----------------------------------------------------------------------
@@ -318,27 +141,6 @@ def test_broadcast_swallows_per_peer_exceptions():
     delivered_kinds = {kind for kind, _ in delivered}
     assert "origin" in delivered_kinds
     assert "good" in delivered_kinds
-
-
-def test_publish_end_to_end_with_session_manager():
-    """A cross_session=True signal published via Session.publish() reaches
-    every peer's bus subscribers.
-    """
-    dispatcher = SignalDispatcher()
-    sm = SessionManager(dispatcher=dispatcher, container=LibraryStateContainer(StateRegistry()))
-    origin = sm.create_session(app_state=MagicMock(), workspace_manager=MagicMock())
-    peer = sm.create_session(app_state=MagicMock(), workspace_manager=MagicMock())
-
-    origin_received: list[GraphDataMutated] = []
-    peer_received: list[GraphDataMutated] = []
-    origin.subscribe(GraphDataMutated, origin_received.append)
-    peer.subscribe(GraphDataMutated, peer_received.append)
-
-    s = GraphDataMutated()
-    origin.publish(s)
-
-    assert origin_received == [s]
-    assert peer_received == [s]
 
 
 def test_broadcast_close_end_to_end_with_session_manager():

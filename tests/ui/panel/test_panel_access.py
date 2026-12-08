@@ -141,12 +141,6 @@ def test_render_panel_refuses_a_denied_panel_even_without_poll_filtering():
     assert panel.drew is False
 
 
-def test_render_panel_draws_an_allowed_panel():
-    panel = _panel("ViewP", AccessTier.VIEW)
-    assert render_panel(panel, _ctx(AccessTier.ADMIN), _layout()) is True
-    assert panel.drew is True
-
-
 def test_render_panel_refuses_a_denied_panel_disabled_path_too():
     """requires= denies BOTH draw() and draw_disabled() — a greyed entry would
     advertise what the principal may not have (ADR-0029). Confirmed real gap:

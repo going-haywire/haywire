@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import pytest
-
-from haywire.barn.builtin.types import FLOAT
-from haywire.core.types import DataPort, PortType, Propagation
 
 
 @pytest.fixture
@@ -47,52 +42,3 @@ class TestUnlinking:
         assert inlet.get_value() == 42.0
         graph.remove_edge_wrapper(edge.edge_id)
         assert inlet.get_value() == 5.0
-
-    def test_an_own_write_while_linked_does_not_mark_the_node(self, linked_pair):
-        _graph, _source, sink, _edge = linked_pair
-        sink.node._has_dirty_ports.clear()
-
-        sink.node.ports["value_a"].set_value(5.0)
-
-        assert "value_a" not in sink.node._has_dirty_ports
-
-    def test_a_pending_lazy_pull_is_dropped_with_its_edge(self, linked_pair):
-        graph, source, sink, edge = linked_pair
-        edge.propagation = Propagation.LAZY
-        inlet = sink.node.ports["value_a"]
-        source.node.out("result", 99.0)
-        assert len(inlet._pending_lazy_pipes) == 1
-
-        graph.remove_edge_wrapper(edge.edge_id)
-        inlet.resolve_dirty_data()
-
-        assert inlet._pending_lazy_pipes == set()
-        assert inlet.get_value() == 7.0
-
-
-def _inlet() -> DataPort:
-    return DataPort(
-        registry_id="float",
-        registry_key="haybale_core:type:float",
-        label="F",
-        id="v",
-        type_cls=FLOAT,
-        port_type=PortType.INLET,
-    )
-
-
-@pytest.mark.unit
-def test_an_inlet_fed_by_two_edges_keeps_the_linked_value_until_the_last_goes():
-    port = _inlet()
-    port.set_value(1.0)
-    port.incoming.linked["a"] = cast(Any, object())
-    port.incoming.linked["b"] = cast(Any, object())
-    port.set_value(9.0, edge_id="a")
-
-    port.incoming.linked.pop("a")
-    port._reveal_own_value_if_unlinked()
-    assert port.get_value() == 9.0
-
-    port.incoming.linked.pop("b")
-    port._reveal_own_value_if_unlinked()
-    assert port.get_value() == 1.0

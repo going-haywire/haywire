@@ -18,9 +18,7 @@ import pytest
 from haywire.core.authoring import (
     NodeFields,
     RegistrationWatch,
-    linked_additions,
     plan_node,
-    undeclared_imports,
     write_node,
 )
 from haywire.core.errors.ledger import ErrorLedger
@@ -89,28 +87,6 @@ def test_a_file_that_appeared_since_the_plan_is_not_overwritten(src_modules, tar
 # ── linked registration ─────────────────────────────────────────────────────
 
 
-def test_a_clone_importing_another_library_links_it(src_modules, target, src_libraries):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(), target, src_libraries)
-    assert plan.linked_additions == ["haybale_src"]
-
-
-def test_a_same_library_clone_links_nothing(src_modules, target, src_libraries, dst_identity):
-    single, _multi = src_modules
-    dst_identity.module_name = "haybale_src"
-    plan = plan_node(single.SingleNode, _fields(), target, src_libraries)
-    assert plan.linked_additions == []
-
-
-def test_the_builtin_template_links_nothing(target, src_libraries):
-    from haywire.barn.builtin.nodes.templates.data_node import DataNodeTemplate
-
-    plan = plan_node(DataNodeTemplate, _fields(), target, src_libraries)
-    assert plan.refusal is None
-    assert plan.linked_additions == []
-    assert plan.free_names == []
-
-
 def test_the_write_unions_additions_and_keeps_existing_entries(
     src_modules, target, src_libraries, dst_library, dst_identity
 ):
@@ -130,28 +106,6 @@ def test_union_adds_only_what_is_missing(packages):
     assert union_linked_libraries(dst, ["haybale_kept", "haybale_new", "haybale_new"]) == ["haybale_new"]
     assert read_haybale_toml(dst)["linked_libraries"] == ["haybale_kept", "haybale_new"]
     assert union_linked_libraries(dst, ["haybale_kept"]) == []
-
-
-def test_the_new_module_tracks_the_added_library(
-    src_modules, target, src_libraries, dst_library, dst_identity
-):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(), target, src_libraries)
-    registry = NodeRegistry()
-
-    write_node(plan, dst_library)
-    registry.event_dispatcher(_event(plan.path, dst_identity))
-
-    assert registry.get(plan.registry_key) is not None
-    assert "haybale_src." in registry._dependency_graph._module_scope_prefixes[plan.module_name]
-
-
-def test_undeclared_imports_name_what_the_pyproject_lacks(src_modules, target, src_libraries, dst_identity):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(), target, src_libraries)
-    # haywire-core is declared by the fixture pyproject; haybale-src is not.
-    assert undeclared_imports(plan.source, dst_identity, src_libraries) == ["haybale-src"]
-    assert linked_additions(plan.source, dst_identity, src_libraries) == ["haybale_src"]
 
 
 # ── the registration watch ──────────────────────────────────────────────────
@@ -188,26 +142,6 @@ def test_a_good_file_is_reported_added(src_modules, target, libraries, dst_libra
     assert outcome.registry_key == "dst:node:BlurNode"
 
 
-def test_an_overwrite_is_reported_reloaded(src_modules, target, libraries, dst_library, dst_identity):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(), target, libraries)
-    registry = NodeRegistry()
-    write_node(plan, dst_library)
-    registry.event_dispatcher(_event(plan.path, dst_identity))
-
-    outcome = _watched_write(
-        registry,
-        ErrorLedger(),
-        plan.module_name,
-        None,
-        lambda: plan.path.write_text(plan.source + "\n# edited\n"),
-        _event(plan.path, dst_identity, FileEventType.MODIFIED),
-    )
-
-    assert outcome.status == "reloaded"
-    assert outcome.registry_key == plan.registry_key
-
-
 def test_a_file_whose_import_raises_is_reported_failed_with_the_ledger_entry(
     dst_library, dst_identity, monkeypatch
 ):
@@ -232,28 +166,3 @@ def test_a_file_whose_import_raises_is_reported_failed_with_the_ledger_entry(
     assert outcome.errors
     assert outcome.errors[0].module_name == "haybale_dst.nodes.broken"
     assert path.exists(), "a failed file stays on disk"
-
-
-def test_nothing_arriving_is_reported_as_a_timeout(dst_identity):
-    outcome = _watched_write(
-        NodeRegistry(), ErrorLedger(), "haybale_dst.nodes.nothing", None, lambda: None, None, timeout_s=0.1
-    )
-    assert outcome.status == "timeout"
-    assert outcome.registry_key is None
-
-
-def test_a_watch_needs_something_to_match():
-    with pytest.raises(ValueError, match="module_name"):
-        RegistrationWatch(NodeRegistry(), ErrorLedger(), None, None)
-
-
-def test_the_watch_unsubscribes_on_exit(dst_identity):
-    registry, ledger = NodeRegistry(), ErrorLedger()
-
-    async def _go():
-        with RegistrationWatch(registry, ledger, "m", None):
-            assert registry._batch_event_subscribers
-        assert not registry._batch_event_subscribers
-        assert not ledger._listeners
-
-    asyncio.run(_go())

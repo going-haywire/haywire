@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import threading
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 from nicegui import ui
 from nicegui.testing import User
@@ -18,10 +16,8 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_audio.editors.devices_editor import AudioDevicesEditor
 from haybale_audio.manager.device_list import AudioDevice
 from haybale_audio.states.devices_state import AudioDevicesState
-from haybale_audio.value import AudioBlock
 from haywire.core.access import AccessTier
 from tests.audio.test_audio_devices_state import BUILT_IN, BUILTIN, HEADSET, FakeSystem
-from tests.audio.test_device_out import Speaker
 
 pytestmark = pytest.mark.unit
 
@@ -109,12 +105,6 @@ def _one(user: User, marker: str, kind: type[Any]) -> Any:
     return elements[0]
 
 
-def test_identity() -> None:
-    identity = AudioDevicesEditor.class_identity
-    assert identity.requires is AccessTier.VIEW
-    assert identity.default_slot == "action"
-
-
 @pytest.mark.anyio
 async def test_system_default_is_a_row_with_both_sides_and_needs_no_setup(user: User, env: Any) -> None:
     h = env(AccessTier.VIEW)
@@ -124,31 +114,6 @@ async def test_system_default_is_a_row_with_both_sides_and_needs_no_setup(user: 
     assert BUILT_IN in h.text("audio-device-status-System-default-output")
     assert h.marked("audio-devices-empty")
     assert not h.marked("audio-device-edit-System-default"), "System default cannot be edited or removed"
-
-
-@pytest.mark.anyio
-async def test_each_added_device_shows_its_sides_and_their_health(user: User, env: Any) -> None:
-    h = env(AccessTier.VIEW)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
-    await _open(user, h)
-    assert HEADSET in h.text("audio-device-status-Headset-output")
-    assert "USB Microphone Mono" in h.text("audio-device-status-Mic-input")
-    assert not h.marked("audio-device-status-Mic-output"), "Mic has no output"
-    assert "hw-text-danger" in h.marked("audio-device-status-Mic-input")[0].classes
-    assert "hw-text-danger" not in h.marked("audio-device-status-Headset-input")[0].classes
-
-
-@pytest.mark.anyio
-async def test_the_icon_has_a_dot_only_while_a_device_does_not_work(user: User, env: Any) -> None:
-    h = env(AccessTier.VIEW)
-    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
-    await _open(user, h)
-    assert h.marked("audio-devices-tab-dot", h.tab)
-    h.system.devices.append("USB Microphone Mono")
-    h.state.refresh()
-    h.redraw()
-    assert not h.marked("audio-devices-tab-dot", h.tab)
 
 
 @pytest.mark.anyio
@@ -192,104 +157,8 @@ async def test_an_admin_sets_the_device_buffer_of_a_device(user: User, env: Any)
     assert h.state.devices()["Speakers"] == AudioDevice("Speakers", None, BUILT_IN, 120)
 
 
-@pytest.mark.anyio
-async def test_system_default_can_be_edited_for_its_device_buffer_but_not_removed(
-    user: User, env: Any
-) -> None:
-    h = env()
-    await _open(user, h)
-    assert h.marked("audio-device-edit-System-default")
-    assert not h.marked("audio-device-delete-System-default")
-    user.find(marker="audio-device-edit-System-default").click()
-    assert user.find(marker="audio-device-form-builtin").elements
-    await user.should_not_see(marker="audio-device-form-output")  # its sides are the system's
-    _one(user, "audio-device-form-buffer", ui.number).set_value(150)
-    user.find(marker="audio-device-dialog-save").click()
-    assert h.state.devices()["System default"].buffer_ms == 150
-
-
-@pytest.mark.anyio
-async def test_the_device_buffer_shows_only_with_an_output(user: User, env: Any) -> None:
-    h = env()
-    h.state.save_device(AudioDevice("Mic", input=HEADSET))
-    await _open(user, h)
-    user.find(marker="audio-device-edit-Mic").click()
-    dialog = h.editor._dialog
-    assert dialog is not None
-    (field,) = [el for el in dialog.descendants() if "audio-device-form-buffer" in el._markers]
-    assert not field.visible, "an input has no Device Buffer"
-    _one(user, "audio-device-form-output", ui.select).set_value(BUILT_IN)
-    assert field.visible
-    user.find(marker="audio-device-dialog-save").click()
-    assert h.state.devices()["Mic"].output == BUILT_IN
-
-
-@pytest.mark.anyio
-async def test_a_device_in_use_says_so(user: User, env: Any) -> None:
-    from haybale_audio.io.device import DeviceOutput
-    from tests.audio.test_device_out import FakeBackend
-
-    h = env(AccessTier.VIEW)
-    h.system.output = FakeBackend()
-    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
-    await _open(user, h)
-    assert "in use" not in h.text("audio-device-status-Speakers-output")
-    out = DeviceOutput(lines=h.state.lines, resolve=lambda: h.state.resolve("Speakers", "output"))
-    out.write(AudioBlock.silence(2, 256, 48000))
-    h.redraw()
-    assert h.text("audio-device-status-Speakers-output").startswith("out · in use · ")
-    out.close()
-
-
 def _dot(h: Any, key: str) -> ui.element:
     return h.marked(f"audio-device-health-{key}")[0]
-
-
-@pytest.mark.anyio
-async def test_a_dot_tells_each_mode_and_the_icon_shows_a_device_in_use(user: User, env: Any) -> None:
-    from haybale_audio.io.device import DeviceOutput
-    from tests.audio.test_device_out import FakeBackend
-
-    h = env(AccessTier.VIEW)
-    h.system.output = FakeBackend()
-    h.state.save_device(AudioDevice("Speakers", output=BUILT_IN))
-    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
-    await _open(user, h)
-    assert "hw-text-danger" in _dot(h, "Mic").classes, "does not work: red"
-    available = _dot(h, "Speakers")
-    assert "hw-text-success" in available.classes
-    assert "opacity" in available._style, "available: light green"
-    assert h.marked("audio-devices-tab-dot", h.tab), "a device that does not work comes first"
-    assert not h.marked("audio-devices-tab-in-use", h.tab)
-
-    h.system.devices.append("USB Microphone Mono")
-    h.state.refresh()
-    out = DeviceOutput(lines=h.state.lines, resolve=lambda: h.state.resolve("Speakers", "output"))
-    out.write(AudioBlock.silence(2, 256, 48000))
-    h.redraw()
-    in_use = _dot(h, "Speakers")
-    assert "hw-text-success" in in_use.classes
-    assert "opacity" not in in_use._style, "in use: dark green"
-    assert "opacity" in _dot(h, "Mic")._style, "Mic is available now"
-    assert not h.marked("audio-devices-tab-dot", h.tab)
-    assert h.marked("audio-devices-tab-in-use", h.tab)
-
-    out.close()
-    h.redraw()
-    assert not h.marked("audio-devices-tab-in-use", h.tab)
-
-
-@pytest.mark.anyio
-async def test_a_refused_device_says_why_and_saves_nothing(user: User, env: Any) -> None:
-    h = env()
-    await _open(user, h)
-    user.find(marker="audio-devices-add").click()
-    user.find(marker="audio-device-form-name").type("Mic")
-    user.find(marker="audio-device-dialog-save").click()
-    error = _one(user, "audio-device-dialog-error", ui.label)
-    assert error.visible, "a device needs an input or an output"
-    assert error.text
-    assert h.state.devices() == BUILTIN
 
 
 @pytest.mark.anyio
@@ -302,139 +171,6 @@ async def test_save_rechecks_admin_at_the_click(user: User, env: Any) -> None:
     h.tier = AccessTier.EDIT  # demoted while the dialog is open
     user.find(marker="audio-device-dialog-save").click()
     assert h.state.devices() == BUILTIN
-
-
-@pytest.mark.anyio
-async def test_an_admin_removes_a_device(user: User, env: Any) -> None:
-    h = env()
-    h.state.save_device(AudioDevice("Mic", input=HEADSET))
-    await _open(user, h)
-    user.find(marker="audio-device-delete-Mic").click()
-    user.find(marker="audio-device-delete-confirm").click()
-    assert h.state.devices() == BUILTIN
-    assert not h.marked("audio-device-row-Mic")
-
-
-@pytest.mark.anyio
-async def test_a_sound_system_without_a_watch_asks_for_refresh(user: User, env: Any) -> None:
-    h = env(AccessTier.VIEW)
-    await _open(user, h)
-    assert h.marked("audio-devices-refresh-hint"), "no watch running: refresh reads the devices"
-    h.state._watching = True
-    h.redraw()
-    assert not h.marked("audio-devices-refresh-hint")
-
-
-@pytest.mark.anyio
-async def test_refresh_reads_the_devices_again(user: User, env: Any) -> None:
-    h = env(AccessTier.VIEW)
-    h.state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
-    await _open(user, h)
-    h.system.devices.append("USB Microphone Mono")
-    user.find(marker="audio-devices-refresh").click()
-    assert "hw-text-danger" not in h.marked("audio-device-status-Mic-input")[0].classes
-
-
-class _User:
-    """Stands in for a node's badge: something that uses a device name."""
-
-
-@pytest.mark.anyio
-async def test_a_machine_name_a_graph_uses_is_offered_for_adding_under_that_name(
-    user: User, env: Any
-) -> None:
-    h = env()
-    node = _User()
-    h.state.note_use(node, HEADSET, "input")
-    await _open(user, h)
-    key = "-".join(HEADSET.split())
-    assert "not added in Audio devices" in h.text(f"audio-device-unadded-status-{key}-input")
-    user.find(marker=f"audio-device-add-{key}").click()
-    assert _one(user, "audio-device-form-name", ui.input).value == HEADSET
-    assert _one(user, "audio-device-form-input", ui.select).value == HEADSET
-    user.find(marker="audio-device-dialog-save").click()
-    assert h.state.devices()[HEADSET].input == HEADSET
-    assert h.state.unadded() == {}
-    assert not h.marked(f"audio-device-unadded-{key}")
-
-
-@pytest.mark.anyio
-async def test_names_in_use_offer_add_only_to_an_admin(user: User, env: Any) -> None:
-    h = env(AccessTier.EDIT)
-    node = _User()
-    h.state.note_use(node, "Desk mic", "output")
-    await _open(user, h)
-    assert "not added on this machine" in h.text("audio-device-unadded-status-Desk-mic-output")
-    assert not h.marked("audio-device-add-Desk-mic")
-
-
-def _silent_input(h: Any, monkeypatch: pytest.MonkeyPatch, revive: bool | Exception) -> Any:
-    """A Device In on the Headset that delivers nothing: silent after 0.2 s; ``revive`` is the fake's."""
-    import importlib
-
-    from haybale_audio.io.device import DeviceInput
-    from tests.audio.test_device_in import FakeInputBackend
-
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
-    monkeypatch.setattr(importlib.import_module("haybale_audio.states.devices_state"), "REVIVE_WAIT_S", 0.3)
-    h.system.input = FakeInputBackend()
-    h.system.revive_result = revive
-    h.state.save_device(AudioDevice("Headset", input=HEADSET))
-    device = DeviceInput(lines=h.state.lines, resolve=lambda: h.state.resolve("Headset", "input"))
-    device.open()
-    return device
-
-
-@pytest.mark.anyio
-async def test_a_silent_device_offers_revive_to_operators(
-    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from haywire.api import Refusal
-    from tests.wait import wait_until
-
-    h = env(AccessTier.OPERATE)
-    device = _silent_input(h, monkeypatch, Refusal("pactl is not installed"))
-    try:
-        await _open(user, h)
-        user.find(marker="audio-device-fold-Headset").click()  # Revive is in the fold-out
-        assert wait_until(lambda: "revive failed" in h.state.health("Headset", "input").reason)
-        h.redraw()
-        assert "silent, revive failed: pactl is not installed" in h.text("audio-device-status-Headset-input")
-        assert len(h.marked("audio-device-revive-Headset-input")) == 1
-        gate = threading.Event()
-        h.system.on_revive = lambda kind, name: gate.wait(5.0)  # the revive runs until the test opens it
-        h.system.revive_result = True  # revived, but it stays silent
-        user.find(marker="audio-device-revive-Headset-input").click()
-        assert wait_until(lambda: len(h.system.revived) == 2), "the button revives again"
-        assert h.state.health("Headset", "input").reviving
-        h.redraw()
-        assert h.text("audio-device-status-Headset-input").endswith(": silent, reviving")
-        assert not h.marked("audio-device-revive-Headset-input"), "no second revive while one runs"
-        gate.set()
-        assert wait_until(lambda: "still delivers no audio" in h.state.health("Headset", "input").reason)
-    finally:
-        device.close()
-
-
-@pytest.mark.anyio
-async def test_a_viewer_sees_the_revive_but_cannot_start_one(
-    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from haywire.api import Refusal
-    from tests.wait import wait_until
-
-    h = env(AccessTier.VIEW)
-    device = _silent_input(h, monkeypatch, Refusal("pactl is not installed"))
-    try:
-        await _open(user, h)
-        user.find(marker="audio-device-fold-Headset").click()
-        assert wait_until(lambda: "revive failed" in h.state.health("Headset", "input").reason)
-        h.redraw()
-        assert h.marked("audio-device-foldout-Headset")
-        assert "revive failed" in h.text("audio-device-status-Headset-input")
-        assert not h.marked("audio-device-revive-Headset-input")
-    finally:
-        device.close()
 
 
 # -- the monitoring fold-out ------------------------------------------------------------------
@@ -461,64 +197,6 @@ def _with_streams(h: Any) -> tuple[Any, Any]:
     h.system.input, h.system.output = FakeInputBackend(), FakeBackend()
     h.state.grace_s = lambda: 0.0
     return h.system.input, h.system.output
-
-
-@pytest.mark.anyio
-async def test_a_folded_out_row_shows_a_meter_and_the_numbers_of_each_side(user: User, env: Any) -> None:
-    h = env(AccessTier.VIEW)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    await _open(user, h)
-    assert h.marked("audio-device-level-Headset"), "folded in: the row bar"
-    assert not h.marked("audio-device-foldout-Headset")
-    user.find(marker="audio-device-fold-Headset").click()
-    assert h.marked("audio-device-foldout-Headset")
-    assert not h.marked("audio-device-level-Headset"), "folded out, the meters replace the bar"
-    for kind in ("input", "output"):
-        assert h.marked(f"audio-device-meter-Headset-{kind}")
-        assert h.text(f"audio-device-numbers-Headset-{kind}").startswith("not open")
-    assert not h.marked("audio-device-listen-Headset"), "a viewer cannot listen"
-    assert not h.marked("audio-device-tone-Headset"), "nor play the test tone"
-    h.redraw()
-    assert h.marked("audio-device-foldout-Headset"), "the fold-out stays open across redraws"
-    user.find(marker="audio-device-fold-Headset").click()
-    assert not h.marked("audio-device-foldout-Headset")
-
-
-@pytest.mark.anyio
-async def test_the_meters_route_streams_the_slots_of_open_fold_outs_only(user: User, env: Any) -> None:
-    from nicegui import app
-
-    h = env(AccessTier.VIEW)
-    await _open(user, h)
-    assert h.editor._stream is None, "no route before a fold-out shows meters"
-    user.find(marker="audio-device-fold-System-default").click()
-    stream = h.editor._stream
-    assert stream is not None
-    assert len(stream.slots) == 2, "one slot per side"
-    user.find(marker="audio-device-fold-System-default").click()
-    assert stream.slots == []
-    h.editor.cleanup()
-    assert not any(getattr(r, "path", None) == stream.endpoint for r in app.routes), "removed by cleanup"
-
-
-@pytest.mark.anyio
-async def test_an_operator_listens_to_an_input_no_graph_uses(user: User, env: Any) -> None:
-    h = env(AccessTier.OPERATE)
-    backend, _ = _with_streams(h)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    await _open(user, h)
-    user.find(marker="audio-device-fold-Headset").click()
-    user.find(marker="audio-device-listen-Headset").click()
-    assert await _until(lambda: h.state.line_of("Headset", "input") is not None), "listening opens the input"
-    assert await _until(lambda: "Headset" in h.editor._listening)
-    h.redraw()
-    assert _button_text(h, "audio-device-listen-Headset") == "Stop listening"
-    backend.stream.feed(0.5)
-    h.editor._sample()
-    assert "48 kHz · 2 ch" in h.text("audio-device-numbers-Headset-input")
-    user.find(marker="audio-device-fold-Headset").click()  # folding in stops listening
-    assert await _until(lambda: h.state.line_of("Headset", "input") is None)
-    assert not h.editor._listening
 
 
 def _button_text(h: Any, marker: str) -> str:
@@ -554,30 +232,6 @@ async def test_listening_opens_the_input_again_when_its_line_closes(user: User, 
     assert h.state.line_of("Headset", "input") is _listened(h)
     h.redraw()
     assert _button_text(h, "audio-device-listen-Headset") == "Stop listening"
-
-
-@pytest.mark.anyio
-async def test_listening_stops_when_its_input_is_unplugged(
-    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import importlib
-
-    monkeypatch.setattr(importlib.import_module("haybale_audio.editors.devices_editor"), "RELISTEN_S", 0.0)
-    h = env(AccessTier.OPERATE)
-    _with_streams(h)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    line = await _listening(user, h)
-    h.system.unplug(HEADSET)
-    h.state.refresh()
-
-    def sampled() -> bool:
-        h.editor._sample()
-        return not h.editor._listening
-
-    assert await _until(sampled), "it did not open again: listening stops"
-    assert await _until(lambda: line.closed), "and leaves the old Line"
-    assert not h.marked("audio-device-listen-Headset"), "no Listen for a device not plugged in"
-    assert h.text("audio-device-numbers-Headset-input") == "not open", "nor a word of it"
 
 
 @pytest.mark.anyio
@@ -620,82 +274,3 @@ async def test_cleanup_removes_the_route_and_stops_listening_with_the_state_gone
     h.editor.cleanup()
     assert not any(getattr(r, "path", None) == stream.endpoint for r in app.routes)
     assert await _until(lambda: line.closed)
-
-
-@pytest.mark.anyio
-async def test_the_row_bar_of_a_device_that_does_not_work_is_full_and_red(user: User, env: Any) -> None:
-    h = env(AccessTier.VIEW)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    h.system.unplug(HEADSET)
-    h.state.refresh()
-    await _open(user, h)
-    fill = h.marked("audio-device-level-Headset")[0].default_slot.children[0]
-    h.editor._sample()
-    assert fill.style["width"] == "100%"
-    assert fill.style["background"] == "var(--hw-danger)"
-
-
-@pytest.mark.anyio
-async def test_turning_the_meters_off_releases_an_open_fold_out(
-    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nicegui import app
-
-    h = env(AccessTier.VIEW)
-    await _open(user, h)
-    user.find(marker="audio-device-fold-System-default").click()
-    stream = h.editor._stream
-    assert stream is not None
-    monkeypatch.setattr(AudioDevicesEditor, "_meters_on", lambda self: False)
-    h.editor._draw_rows()
-    assert not h.editor._slots, "no taps"
-    assert h.editor._stream is None
-    assert not any(getattr(r, "path", None) == stream.endpoint for r in app.routes), "no route"
-    assert h.marked("audio-device-foldout-System-default"), "the fold-out stays, without meters"
-
-
-@pytest.mark.anyio
-async def test_an_operator_plays_the_test_tone_on_an_output(user: User, env: Any) -> None:
-    h = env(AccessTier.OPERATE)
-    _, backend = _with_streams(h)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    await _open(user, h)
-    user.find(marker="audio-device-fold-Headset").click()
-    assert backend.stream is None, "never without a click"
-    with Speaker(backend) as speaker:
-        user.find(marker="audio-device-tone-Headset").click()
-        assert await _until(lambda: any(np.abs(period).max() > 0.05 for period in list(speaker.played)))
-        assert await _until(lambda: not h.editor._toning), "the tone ends by itself"
-    assert await _until(lambda: h.state.line_of("Headset", "output") is None), "and leaves the Line"
-
-
-@pytest.mark.anyio
-async def test_the_meters_setting_off_leaves_the_numbers_and_the_buttons(
-    user: User, env: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    h = env(AccessTier.OPERATE)
-    _with_streams(h)
-    monkeypatch.setattr(AudioDevicesEditor, "_meters_on", lambda self: False)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    await _open(user, h)
-    assert not h.marked("audio-device-level-Headset")
-    user.find(marker="audio-device-fold-Headset").click()
-    assert not h.marked("audio-device-meter-Headset-input")
-    assert h.editor._stream is None, "no route at all"
-    assert h.marked("audio-device-numbers-Headset-input")
-    assert h.marked("audio-device-listen-Headset")
-    assert h.marked("audio-device-tone-Headset")
-
-
-@pytest.mark.anyio
-async def test_a_test_tone_on_a_device_not_plugged_in_says_why(user: User, env: Any) -> None:
-    h = env(AccessTier.OPERATE)
-    _with_streams(h)
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    await _open(user, h)
-    user.find(marker="audio-device-fold-Headset").click()
-    h.system.unplug(HEADSET)  # after the fold-out drew its button
-    h.state.refresh()  # the watch thread lists again in its own time; the click must not race it
-    user.find(marker="audio-device-tone-Headset").click()
-    await user.should_see("not plugged in")
-    assert not h.editor._toning

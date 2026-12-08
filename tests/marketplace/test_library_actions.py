@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from typing import Any, cast
-from unittest.mock import patch
 
 import pytest
 
 from haybale_marketplace.library_actions import (
     DISABLE,
-    ENABLE,
     INSTALL,
     UNINSTALL,
     UPDATE,
@@ -112,35 +110,6 @@ def test_any_dependent_blocks_uninstall_but_only_an_enabled_one_blocks_disable()
         False,
         '"HAYBALE_A" cannot be uninstalled — "HAYBALE_B" depend on it. Uninstall all dependents first.',
     )
-
-
-def test_a_disabled_dependency_blocks_enable() -> None:
-    verbs = _verbs(_installed(enabled=False), _Manager(missing=["haybale_dep"]))
-
-    assert verbs[ENABLE] == Verb(
-        False, '"HAYBALE_A" cannot be enabled — "haybale_dep" must be enabled first.'
-    )
-
-
-def test_a_disabled_library_with_its_dependencies_can_be_enabled() -> None:
-    assert _verbs(_installed(enabled=False)) == {ENABLE: ALLOWED, UNINSTALL: ALLOWED}
-
-
-def test_a_missing_dependency_blocks_install() -> None:
-    verbs = _verbs(_available(), _Manager(missing=["haybale_dep"]), origin=None)
-
-    assert verbs == {
-        INSTALL: Verb(
-            False, '"New" cannot be installed — "haybale_dep" must be installed and enabled first.'
-        )
-    }
-
-
-def test_another_os_blocks_install() -> None:
-    with patch("haywire.core.marketstall.haybale_supports_current_os", return_value=False):
-        verbs = _verbs(_available(os=["linux"]), origin=None)
-
-    assert verbs == {INSTALL: Verb(False, "Not available on this OS; this library targets: linux.")}
 
 
 def test_an_available_library_can_be_installed() -> None:

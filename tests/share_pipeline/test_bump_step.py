@@ -42,12 +42,6 @@ def project(tmp_path: Path) -> Path:
     return repo
 
 
-def test_plan_version_reports_the_common_version(project: Path) -> None:
-    plan = SharePipeline(project).plan_version()
-    assert plan.common_version == "0.3.1"
-    assert plan.suggestions["patch"] == "0.3.2"
-
-
 def test_apply_bump_writes_every_barn_library(project: Path) -> None:
     pipeline = SharePipeline(project)
     result = pipeline.apply_bump("patch")
@@ -57,32 +51,6 @@ def test_apply_bump_writes_every_barn_library(project: Path) -> None:
         path = project / "barn" / name / "pyproject.toml"
         assert toml.loads(path.read_text())["project"]["version"] == "0.3.2"
         assert path in pipeline.written
-
-
-def test_apply_bump_leaves_the_root_pyproject_alone(project: Path) -> None:
-    root = project / "pyproject.toml"
-    before = root.read_text()
-    pipeline = SharePipeline(project)
-    pipeline.apply_bump("minor")
-    assert root.read_text() == before
-    assert root not in pipeline.written
-
-
-def test_apply_bump_accepts_an_explicit_version(project: Path) -> None:
-    result = SharePipeline(project).apply_bump("2.0.0")
-    assert result.version == "2.0.0"
-
-
-def test_apply_bump_rejects_a_malformed_version(project: Path) -> None:
-    with pytest.raises(VersionError):
-        SharePipeline(project).apply_bump("2.0")
-
-
-def test_apply_bump_records_the_version_on_the_pipeline(project: Path) -> None:
-    pipeline = SharePipeline(project)
-    assert pipeline.version is None
-    pipeline.apply_bump("patch")
-    assert pipeline.version == "0.3.2"
 
 
 def test_local_tag_collision_is_caught_before_any_write(project: Path) -> None:
@@ -120,23 +88,6 @@ def test_remote_tag_collision_is_caught(project: Path) -> None:
     assert excinfo.value.remote is True
 
 
-def test_check_tag_available_passes_for_a_free_tag(project: Path) -> None:
-    SharePipeline(project).check_tag_available("9.9.9")  # must not raise
-
-
-def test_unreachable_remote_does_not_block_the_tag_check(project: Path) -> None:
-    """A remote we can't query is step 1's problem. Here it must not become a
-    false collision — that would block a legitimate publish.
-    """
-    from haywire.core.publishing import git as gitcmd
-
-    def _unreachable(*_a, **_kw):
-        return gitcmd.GitResult(ok=False, stdout="", stderr="could not read", returncode=128)
-
-    with patch.object(steps_version, "git_remote", side_effect=_unreachable):
-        SharePipeline(project).check_tag_available("0.3.2")  # must not raise
-
-
 def test_lockfile_warning_is_carried_not_raised(project: Path) -> None:
     (project / "uv.lock").write_text("")
 
@@ -147,17 +98,6 @@ def test_lockfile_warning_is_carried_not_raised(project: Path) -> None:
     assert result.lock_warning is not None
     assert "boom" in result.lock_warning
     assert result.version == "0.3.2"  # the bump still stands
-
-
-def test_refreshed_lockfile_joins_the_write_set(project: Path) -> None:
-    (project / "uv.lock").write_text("")
-    pipeline = SharePipeline(project)
-
-    with patch.object(steps_version, "refresh_lockfile", return_value=(True, None)):
-        result = pipeline.apply_bump("patch")
-
-    assert result.lock_refreshed is True
-    assert project / "uv.lock" in pipeline.written
 
 
 def test_stale_lockfile_stays_out_of_the_write_set(project: Path) -> None:

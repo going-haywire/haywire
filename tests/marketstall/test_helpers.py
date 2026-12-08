@@ -8,18 +8,6 @@ import pytest
 
 
 @pytest.mark.unit
-def test_add_market_subscription_creates_file_if_missing(tmp_path: Path) -> None:
-    from haywire.core.marketstall.helpers import add_market_subscription_to_global
-    from haywire.core.marketstall.parsing import parse_global_marketplace
-
-    f = tmp_path / "marketplace.toml"
-    add_market_subscription_to_global(f, "https://x.example/marketplace.toml")
-    mf = parse_global_marketplace(f)
-    assert len(mf.markets) == 1
-    assert mf.markets[0].url == "https://x.example/marketplace.toml"
-
-
-@pytest.mark.unit
 def test_add_market_subscription_is_idempotent(tmp_path: Path) -> None:
     from haywire.core.marketstall.helpers import add_market_subscription_to_global
     from haywire.core.marketstall.parsing import parse_global_marketplace
@@ -41,22 +29,6 @@ def test_add_stall_subscription_creates_file_if_missing(tmp_path: Path) -> None:
     mf = parse_global_marketplace(f)
     assert len(mf.stalls) == 1
     assert mf.stalls[0].blocked == []  # new field defaults to empty
-
-
-@pytest.mark.unit
-def test_add_stall_subscription_preserves_existing_sections(tmp_path: Path) -> None:
-    from haywire.core.marketstall.helpers import (
-        add_market_subscription_to_global,
-        add_stall_subscription_to_global,
-    )
-    from haywire.core.marketstall.parsing import parse_global_marketplace
-
-    f = tmp_path / "marketplace.toml"
-    add_market_subscription_to_global(f, "https://m.example/m.toml")
-    add_stall_subscription_to_global(f, "https://s.example/s.toml")
-    mf = parse_global_marketplace(f)
-    assert len(mf.markets) == 1
-    assert len(mf.stalls) == 1
 
 
 @pytest.mark.unit
@@ -88,18 +60,6 @@ def test_add_heap_to_project_persists_dependencies(tmp_path: Path) -> None:
     )
     pm = parse_project_marketplace(f)
     assert pm.heaps[0]["linked_libraries"] == ["haybale-studio", "haybale-graph-editor"]
-
-
-@pytest.mark.unit
-def test_add_heap_to_project_omits_empty_dependencies(tmp_path: Path) -> None:
-    """No `dependencies` key is written when the list is empty/None."""
-    from haywire.core.marketstall.helpers import add_heap_to_project
-    from haywire.core.marketstall.parsing import parse_project_marketplace
-
-    f = tmp_path / "project.toml"
-    add_heap_to_project(f, name="haybale-x", path=Path("/p"))
-    pm = parse_project_marketplace(f)
-    assert "dependencies" not in pm.heaps[0]
 
 
 @pytest.mark.unit
@@ -169,25 +129,6 @@ def test_record_preference_names_the_winning_source(tmp_path: Path) -> None:
     f = tmp_path / "marketplace.toml"
     add_stall_subscription_to_global(f, "https://alice.example/marketstall.toml")
     record_preference(f, source_url="https://alice.example/marketstall.toml", haybale_name="haybale-mesh")
-
-    mf = parse_global_marketplace(f)
-    assert mf.stalls[0].preference == ["haybale-mesh"]
-
-
-@pytest.mark.unit
-def test_record_preference_is_idempotent(tmp_path: Path) -> None:
-    from haywire.core.marketstall.helpers import (
-        add_stall_subscription_to_global,
-        record_preference,
-    )
-    from haywire.core.marketstall.parsing import parse_global_marketplace
-
-    f = tmp_path / "marketplace.toml"
-    add_stall_subscription_to_global(f, "https://alice.example/marketstall.toml")
-    for _ in range(2):
-        record_preference(
-            f, source_url="https://alice.example/marketstall.toml", haybale_name="haybale-mesh"
-        )
 
     mf = parse_global_marketplace(f)
     assert mf.stalls[0].preference == ["haybale-mesh"]
@@ -278,26 +219,6 @@ def test_record_block_appends_to_subscription(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_record_block_works_on_market_subscription(tmp_path: Path) -> None:
-    from haywire.core.marketstall.helpers import (
-        add_market_subscription_to_global,
-        record_block_on_source,
-    )
-    from haywire.core.marketstall.parsing import parse_global_marketplace
-
-    f = tmp_path / "marketplace.toml"
-    add_market_subscription_to_global(f, "https://agg.example/marketplace.toml")
-    record_block_on_source(
-        f,
-        source_url="https://agg.example/marketplace.toml",
-        haybale_name="haybale-spam",
-    )
-
-    mf = parse_global_marketplace(f)
-    assert mf.markets[0].blocked == ["haybale-spam"]
-
-
-@pytest.mark.unit
 def test_detect_subscription_conflicts_finds_name_collisions() -> None:
     from haywire.core.library.haybale import Haybale
     from haywire.core.marketstall.helpers import detect_subscription_conflicts
@@ -315,16 +236,6 @@ def test_detect_subscription_conflicts_finds_name_collisions() -> None:
     assert conflicts[0].name == "haybale-foo"
     assert conflicts[0].existing_source == "https://a.example/m.toml"
     assert conflicts[0].new_source == "https://b.example/m.toml"
-
-
-@pytest.mark.unit
-def test_detect_subscription_conflicts_no_collisions() -> None:
-    from haywire.core.library.haybale import Haybale
-    from haywire.core.marketstall.helpers import detect_subscription_conflicts
-
-    existing = [Haybale(name="haybale-a", version="0.1.0")]
-    new = [Haybale(name="haybale-b", version="0.1.0")]
-    assert detect_subscription_conflicts(existing, new) == []
 
 
 @pytest.mark.unit

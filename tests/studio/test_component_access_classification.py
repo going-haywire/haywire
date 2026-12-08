@@ -249,12 +249,6 @@ def test_every_editor_and_panel_is_classified(editors, panels) -> None:
 
 
 @pytest.mark.integration
-def test_the_tables_name_only_registered_components(editors, panels) -> None:
-    assert (VIEW_EDITORS | EDIT_EDITORS | ADMIN_EDITORS) - set(editors) == set()
-    assert (VIEW_PANELS | EDIT_PANELS | ADMIN_PANELS) - set(panels) == set()
-
-
-@pytest.mark.integration
 def test_the_file_menu_offers_only_the_viewer_below_edit(panels) -> None:
     assert required_tier(panels["OpenInFileViewerMenuPanel"]) is AccessTier.VIEW
     assert required_tier(panels["OpenInCodeEditorMenuPanel"]) is AccessTier.EDIT

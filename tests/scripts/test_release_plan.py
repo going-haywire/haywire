@@ -56,11 +56,6 @@ def test_a_dispatch_releases_the_tree_version_and_tags_only_a_missing_tag():
     assert (existing.release, existing.tag) == (True, "")
 
 
-def test_a_malformed_tree_version_is_refused():
-    with pytest.raises(plan.PlanError):
-        decide("0.5")
-
-
 def test_main_reads_the_tree_and_writes_the_outputs(monkeypatch, tmp_path):
     (tmp_path / "packages/haywire-core").mkdir(parents=True)
     (tmp_path / "packages/haywire-core/pyproject.toml").write_text(

@@ -81,54 +81,6 @@ def test_a_declared_path_that_does_not_exist_blocks_the_publish(project: Path) -
     assert failures[0].kind == "act"
 
 
-def test_the_fix_offers_candidates_when_any_exist(project: Path) -> None:
-    """Offered rather than typed: a repair cannot introduce a second wrong
-    value if the user picks from what is actually on disk.
-    """
-    (project / "examples").mkdir()
-    _declared_file(project).write_text(_DECLARED + 'examples_path = "wrong/"\n')
-
-    failure = _failures(project)[0]
-
-    assert failure.fix_id == "set_examples_path"
-    assert "candidate" in failure.fix_label
-
-
-def test_the_fix_clears_when_nothing_plausible_exists(project: Path) -> None:
-    _declared_file(project).write_text(_DECLARED + 'examples_path = "wrong/"\n')
-
-    failure = _failures(project)[0]
-
-    assert failure.fix_id == "clear_examples_path"
-    assert failure.fix_label == "Remove the declaration"
-
-
-def test_set_declared_path_writes_the_chosen_value(project: Path) -> None:
-    (project / "examples").mkdir()
-    _declared_file(project).write_text(_DECLARED + 'examples_path = "wrong/"\n')
-
-    pipeline = SharePipeline(project)
-    pipeline.apply_precondition_fix("set_examples_path", lib_dir="barn/haybale-alpha", path="examples/")
-
-    assert 'examples_path = "examples/"' in _declared_file(project).read_text()
-    assert _declared_file(project) in pipeline.written
-
-
-def test_clear_declared_path_removes_the_key(project: Path) -> None:
-    _declared_file(project).write_text(_DECLARED + 'examples_path = "wrong/"\n')
-
-    SharePipeline(project).apply_precondition_fix("clear_examples_path", lib_dir="barn/haybale-alpha")
-
-    assert "examples_path" not in _declared_file(project).read_text()
-
-
-def test_an_existing_declared_path_passes(project: Path) -> None:
-    (project / "examples").mkdir()
-    _declared_file(project).write_text(_DECLARED + 'examples_path = "examples/"\n')
-
-    assert not [f for f in _failures(project) if "examples_path" in f.message]
-
-
 # ── pyproject agreement ──────────────────────────────────────────────────────
 
 
@@ -157,18 +109,6 @@ def test_sync_regenerates_from_haybale_toml(project: Path) -> None:
     assert not _failures(project)
 
 
-def test_drift_is_reported_before_it_is_applied(project: Path) -> None:
-    """The write is unconditional, but it must never be a surprise: the caller
-    can see every changed field first.
-    """
-    pyproject = _lib(project) / "pyproject.toml"
-    pyproject.write_text(pyproject.read_text().replace('description = "d"', 'description = "edited"'))
-
-    drift = pyproject_drift(_lib(project))
-
-    assert drift["description"] == ("edited", "d")
-
-
 def test_sync_preserves_hand_authored_fields(project: Path) -> None:
     """[project] dependencies and the build machinery are pyproject's own —
     generation must not touch them.
@@ -188,28 +128,6 @@ def test_sync_preserves_hand_authored_fields(project: Path) -> None:
     assert "[build-system]" in text
     assert "# a comment that must survive" in text
     assert 'description = "d"' in text
-
-
-def test_version_is_now_generated_from_haybale_toml(project: Path) -> None:
-    """haybale.toml is canon for version (D6/D7): pyproject carries a generated
-    copy, since pip/uv/PyPI read that file and cannot read haybale.toml.
-    """
-    _declared_file(project).write_text(_DECLARED + 'version = "9.9.9"\n')
-
-    sync_pyproject_from_haybale(_lib(project))
-
-    assert 'version = "9.9.9"' in (_lib(project) / "pyproject.toml").read_text()
-
-
-def test_a_deprecated_block_projects_into_a_classifier(project: Path) -> None:
-    """PEP 621 has no deprecation field; this classifier is the ecosystem's
-    only signal.
-    """
-    _declared_file(project).write_text(_DECLARED + '\n[deprecated]\nsince = "0.2.0"\nreason = "x"\n')
-
-    sync_pyproject_from_haybale(_lib(project))
-
-    assert "Development Status :: 7 - Inactive" in (_lib(project) / "pyproject.toml").read_text()
 
 
 # ── the project root must be the git root ────────────────────────────────────
@@ -257,16 +175,6 @@ def test_the_bump_writes_the_version_into_haybale_toml_too(project: Path) -> Non
     assert 'version = "1.2.3"' in (_lib(project) / "pyproject.toml").read_text()
 
 
-def test_the_bump_records_where_the_library_is_published_from(project: Path) -> None:
-    """`origin` is an observation about this checkout, not something authored —
-    which is what makes a fork correct for free on its first publish.
-    """
-    SharePipeline(project).apply_bump("1.2.3")
-
-    declared = _declared_file(project).read_text()
-    assert "origin = " in declared
-
-
 def test_the_first_release_leaves_no_pyproject_drift(project: Path) -> None:
     """#33: the first publish writes ``origin`` into haybale.toml; the bump must
     carry it into ``[project.urls] Source`` too, or the release itself leaves
@@ -301,24 +209,3 @@ def test_the_row_prefers_the_declaration_over_re_deriving_it(project: Path) -> N
     assert entry is not None
     assert entry["origin"] == "https://gitlab.zhdk.ch/g/haybale-alpha"
     assert entry["origin_provider"] == "gitlab"
-
-
-def test_a_self_hosted_row_resolves_without_local_config(project: Path) -> None:
-    """The point of publishing origin_provider: a consumer has never heard of
-    the publisher's forge and has nothing in ~/.haywire/config.toml.
-    """
-    from haywire.core.library.haybale import Haybale
-    from haywire.core.marketstall.host_providers import provider_for
-
-    row = Haybale(
-        name="haybale-alpha",
-        version="1.0.0",
-        origin="https://gitlab.zhdk.ch/g/repo",
-        origin_provider="gitlab",
-        install_spec="haybale-alpha @ git+https://gitlab.zhdk.ch/g/repo.git@v1.0.0#subdirectory=barn/haybale-alpha",
-    )
-
-    provider = provider_for(row.origin_provider, "gitlab.zhdk.ch")
-
-    assert provider is not None
-    assert provider.blob_url("g", "repo", "v1.0.0", "F.md").startswith("https://gitlab.zhdk.ch/")

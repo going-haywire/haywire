@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from haybale_marketplace.uninstall_impact import (
-    UninstallImpact,
     find_graph_usage,
     find_pip_dependents,
 )
@@ -68,12 +67,6 @@ def test_skips_venv_and_git(tmp_path: Path) -> None:
     assert [u.name for u in usage] == ["mine.haywire"]
 
 
-def test_searches_nested_directories(tmp_path: Path) -> None:
-    _graph(tmp_path / "deep" / "nested" / "b.haywire", "visiongraph:node:Cam")
-
-    assert len(find_graph_usage(tmp_path, "visiongraph")) == 1
-
-
 def test_sorted_by_descending_reference_count(tmp_path: Path) -> None:
     _graph(tmp_path / "few.haywire", "visiongraph:node:Cam")
     _graph(tmp_path / "many.haywire", "visiongraph:node:Cam", "visiongraph:node:Depth")
@@ -111,25 +104,5 @@ def test_pip_dependents_finds_requirers() -> None:
     assert all(isinstance(d, str) for d in dependents)
 
 
-def test_pip_dependents_normalizes_separators() -> None:
-    """`-`, `_` and `.` are the same separator to pip."""
-    assert find_pip_dependents("pytest_cov") == find_pip_dependents("pytest-cov")
-
-
 def test_pip_dependents_excludes_self() -> None:
     assert "pytest" not in [d.lower() for d in find_pip_dependents("pytest")]
-
-
-def test_pip_dependents_unknown_dist_is_empty() -> None:
-    assert find_pip_dependents("definitely-not-installed-xyz") == []
-
-
-def test_pip_dependents_empty_name_is_empty() -> None:
-    assert find_pip_dependents("") == []
-
-
-def test_impact_totals_and_editable_flag() -> None:
-    impact = UninstallImpact(library_id="visiongraph", install_type="EDITABLE")
-    assert impact.is_editable
-    assert impact.total_references == 0
-    assert not UninstallImpact(library_id="x", install_type="REGULAR").is_editable

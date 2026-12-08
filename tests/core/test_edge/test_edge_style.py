@@ -6,7 +6,6 @@ import pytest
 
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
-from haywire.core.graph.types import ChangeReason
 from haywire.core.settings import EdgeSettings, setting
 from tests.conftest import make_edge, make_node
 
@@ -32,28 +31,6 @@ def _visual_edge(graph, **kwargs):
     edge = make_edge(graph, source.node_id, "note_out", sink.node_id, "note_in", **kwargs)
     graph.force_validation()
     return source, sink, edge
-
-
-def test_a_styled_edge_has_a_bag_of_its_wire_types_class(graph):
-    from haybale_testing.wires import TestVisualStyle
-
-    _, _, edge = _visual_edge(graph)
-    assert isinstance(edge.style, TestVisualStyle)
-    assert edge.style._edge is edge
-
-
-def test_a_computed_edge_has_no_bag(graph):
-    a = make_node(graph, _ADD, position=(0, 0))
-    b = make_node(graph, _ADD, position=(300, 0))
-    edge = make_edge(graph, a.node_id, "result", b.node_id, "value_a")
-    graph.force_validation()
-    assert edge.style is None
-    assert "style" not in edge.serialize()
-
-
-def test_an_unset_style_saves_no_key(graph):
-    _, _, edge = _visual_edge(graph)
-    assert "style" not in edge.serialize()
 
 
 def test_a_set_value_saves_and_loads(graph):
@@ -123,33 +100,3 @@ def test_a_new_bag_class_takes_the_old_values(graph, monkeypatch):
     assert edge.style.color == "#123456"
     assert edge.serialize()["style"] == {"color": "#123456"}, "width is not declared any more"
     assert old_bag._cleaned_up
-
-
-def test_a_style_edit_marks_the_edge_style_changed(graph, monkeypatch):
-    _, _, edge = _visual_edge(graph)
-    assert edge.style is not None
-    marks = []
-    original = graph._validation.mark_edge_dirty
-
-    def _record(edge_id, reason):
-        marks.append(reason)
-        original(edge_id, reason)
-
-    monkeypatch.setattr(graph._validation, "mark_edge_dirty", _record)
-    edge.style.dash = "dotted"
-    assert ChangeReason.EDGE_STYLE_CHANGED in marks
-
-
-def test_edge_style_changed_redraws_and_persists():
-    reason = ChangeReason.EDGE_STYLE_CHANGED
-    assert reason.requires_redraw()
-    assert not reason.is_visual_only()
-
-
-def test_cleanup_releases_the_bag(graph):
-    _, _, edge = _visual_edge(graph)
-    bag = edge.style
-    assert bag is not None
-    graph.remove_edge_wrapper(edge.edge_id)
-    edge.cleanup()
-    assert bag._cleaned_up

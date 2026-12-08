@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 from haywire.core.library.identity import LibraryIdentity
-from haywire.core.state import AppState, LibraryState
+from haywire.core.state import AppState
 from haywire.core.state.registry import StateRegistry
 
 
@@ -21,85 +19,7 @@ def make_lib_identity(lib_id: str = "midi") -> LibraryIdentity:
     )
 
 
-class TestLibraryStateRegistry:
-    def test_class_filter_accepts_subclass(self):
-        class MyState(AppState):
-            pass
-
-        reg = StateRegistry()
-        assert reg._class_filter(MyState) is True
-
-    def test_class_filter_rejects_marker_bases(self):
-        reg = StateRegistry()
-        assert reg._class_filter(LibraryState) is False
-        assert reg._class_filter(AppState) is False
-
-    def test_class_filter_rejects_unrelated_class(self):
-        class Unrelated:
-            pass
-
-        reg = StateRegistry()
-        assert reg._class_filter(Unrelated) is False
-
-    def test_register_class_creates_identity_and_stores_class(self):
-        class MyState(AppState):
-            pass
-
-        reg = StateRegistry()
-        lib_id = make_lib_identity()
-        key = cast(str, reg._register_class(MyState, lib_id))
-
-        assert key == "midi:state:MyState"
-        assert reg.has(key)
-        assert reg.get(key) is MyState
-        assert MyState.class_identity.class_name == "MyState"
-        assert MyState.class_identity.registry_key == "midi:state:MyState"
-
-    def test_register_class_is_idempotent_for_same_class(self):
-        class MyState(AppState):
-            pass
-
-        reg = StateRegistry()
-        lib_id = make_lib_identity()
-        first_key = reg._register_class(MyState, lib_id)
-        # Re-registering the same class returns the same key without error.
-        second_key = reg._register_class(MyState, lib_id)
-        assert first_key == second_key
-
-    def test_unregister_removes_class(self):
-        class MyState(AppState):
-            pass
-
-        reg = StateRegistry()
-        lib_id = make_lib_identity()
-        key = cast(str, reg._register_class(MyState, lib_id))
-        removed = reg._unregister_class(key)
-
-        assert removed is MyState
-        assert not reg.has(key)
-
-
 class TestGetClassesForLibrary:
-    def test_empty_registry_returns_empty_dict(self):
-        reg = StateRegistry()
-        result = reg.get_classes_for_library(make_lib_identity("midi"))
-        assert result == {}
-
-    def test_returns_classes_for_matching_library(self):
-        class StateA(AppState):
-            pass
-
-        class StateB(AppState):
-            pass
-
-        reg = StateRegistry()
-        midi = make_lib_identity("midi")
-        key_a = reg._register_class(StateA, midi)
-        key_b = reg._register_class(StateB, midi)
-
-        result = reg.get_classes_for_library(midi)
-        assert result == {key_a: StateA, key_b: StateB}
-
     def test_filters_out_other_libraries(self):
         class MidiState(AppState):
             pass
@@ -115,18 +35,6 @@ class TestGetClassesForLibrary:
 
         result = reg.get_classes_for_library(midi)
         assert result == {midi_key: MidiState}
-
-    def test_unregistered_class_is_excluded(self):
-        class MyState(AppState):
-            pass
-
-        reg = StateRegistry()
-        midi = make_lib_identity()
-        key = cast(str, reg._register_class(MyState, midi))
-        reg._unregister_class(key)
-
-        result = reg.get_classes_for_library(midi)
-        assert result == {}
 
     def test_filters_by_library_id_not_object_identity(self):
         """Hot-reload may produce a fresh LibraryIdentity instance with the

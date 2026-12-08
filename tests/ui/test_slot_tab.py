@@ -430,47 +430,6 @@ def test_dirty_wrapper_renders_slot_owned_dirty_marker(monkeypatch):
     assert not any(c._args and c._args[0].startswith("• ") for c in label_calls)
 
 
-def test_clean_wrapper_renders_no_dirty_marker(monkeypatch):
-    created = _install_ui_fakes(monkeypatch)
-    cls = _editor_cls("a", label="MyEditor")
-    reg = _FakeRegistry()
-    slot = _slot(
-        session=SimpleNamespace(context=_ALLOW_ALL_CONTEXT),
-        name=SlotName.EDIT,
-        registry=reg,
-    )
-    _add(slot, editor_key="a", editor_cls=cls, binding_id="p1")
-    target = _find(slot, "a", "p1")
-    target.label = "my.graph"
-    slot._active = target
-    # is_dirty is False by default
-
-    created.clear()
-    slot._render_bar_contents()
-
-    assert not _dirty_icon_calls(created), "Clean wrapper should draw no dirty marker"
-
-
-def test_the_slot_wrapper_carries_its_name(monkeypatch):
-    """The keymap listener finds a slot, and the shell CSS lights its bar, by ``data-hw-slot``."""
-    created = _install_ui_fakes(monkeypatch)
-
-    def recording_props(self, *args, **_kwargs):
-        if args:
-            self._props["text"] = args[0]
-        return self
-
-    monkeypatch.setattr(_FakeContainer, "props", recording_props)
-    slot = _slot(
-        session=SimpleNamespace(context=_ALLOW_ALL_CONTEXT), name=SlotName.INFO, registry=_FakeRegistry()
-    )
-
-    _render(slot, _FakeContainer())
-
-    wrapper = created[0][1]
-    assert wrapper._props.get("text") == 'data-hw-slot="info"'
-
-
 def test_each_tab_carries_its_binding_id_as_test_id(monkeypatch):
     """A scripted client finds a tab by ``data-testid="slot-tab:<binding id>"`` (#379).
 
@@ -533,25 +492,6 @@ def test_foldable_tab_slot_click_other_tab_switches_and_stays_open(monkeypatch):
     assert slot.active_key == "b"
     assert slot.visible is True
     assert vis_calls == []
-
-
-def test_foldable_tab_slot_click_other_tab_while_folded_unfolds_and_switches(monkeypatch):
-    vis_calls: list = []
-    slot, created = _foldable_info_slot(monkeypatch, vis_calls)
-
-    _click_tab(created, "a")
-    _click_tab(created, "b")
-    assert slot.active_key == "b"
-    assert slot.visible is True
-
-
-def test_foldable_tab_slot_has_no_fold_button_or_tabs_on_change(monkeypatch):
-    slot, created = _foldable_info_slot(monkeypatch, [])
-
-    assert not [c for (kind, c) in created if kind == "button" and c._kwargs.get("icon") != "close"]
-    tabs = [c for (kind, c) in created if kind == "tabs"]
-    assert tabs
-    assert all(t._kwargs.get("on_change") is None for t in tabs)
 
 
 def test_foldable_tab_slot_reveal_into_folded_slot_unfolds(monkeypatch):

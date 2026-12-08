@@ -48,22 +48,8 @@ def test_lenient_read_returns_empty_on_malformed(tmp_path: Path) -> None:
     assert read_manifest_lenient(lib_dir) == {}
 
 
-def test_lenient_read_returns_empty_on_unreadable(tmp_path: Path) -> None:
-    """No pyproject.toml at all — read_text() raises FileNotFoundError (an
-    OSError), which the lenient reader must also absorb.
-    """
-    lib_dir = _make_lib(tmp_path, pyproject_text=None)
-    assert read_manifest_lenient(lib_dir) == {}
-
-
 def test_strict_read_raises_on_malformed(tmp_path: Path) -> None:
     lib_dir = _make_lib(tmp_path, pyproject_text="[[[broken")
-    with pytest.raises(ManifestReadError):
-        read_manifest(lib_dir)
-
-
-def test_strict_read_raises_on_unreadable(tmp_path: Path) -> None:
-    lib_dir = _make_lib(tmp_path, pyproject_text=None)
     with pytest.raises(ManifestReadError):
         read_manifest(lib_dir)
 

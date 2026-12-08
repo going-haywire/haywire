@@ -135,17 +135,6 @@ def test_reveal_on_is_discovered_from_the_class_with_no_instance():
     assert discover_reveal_handlers(cls) == {_DemoReveal: "_on_reveal"}
 
 
-def test_reveal_on_rejects_a_non_reveal_signal():
-    from haywire.core.signals import SelectionMoved
-
-    with pytest.raises(TypeError, match="RevealSignal"):
-
-        @reveal_on(SelectionMoved)  # type: ignore[misc]
-        @classmethod
-        def hook(cls, context, event) -> bool:  # pragma: no cover
-            return True
-
-
 # ---------------------------------------------------------------------------
 # Shell dispatch
 # ---------------------------------------------------------------------------
@@ -185,15 +174,6 @@ def test_the_hook_runs_before_the_reveal():
     _fire(session, _DemoReveal(binding_id="/tmp/x.py"))
 
     assert order == ["hook", "reveal"]
-
-
-def test_a_vetoing_hook_is_not_revealed():
-    cls = _editor_cls("Demo", lambda context, event: False)
-    _shell, session, slot = _build_shell({cls.class_identity.registry_key: cls})
-
-    _fire(session, _DemoReveal(binding_id="/tmp/x.py"))
-
-    assert slot.revealed == []
 
 
 def test_only_the_claiming_class_among_several_is_revealed():

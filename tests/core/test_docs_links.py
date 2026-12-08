@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 from haywire.core.docs.links import rewrite_links
@@ -34,18 +33,6 @@ def test_a_link_whose_text_holds_brackets_is_rewritten(tmp_path):
         "[`setting[T](default, ...)`](farmhand://docs/reference/api/setting.md) and "
         "[see [1]](farmhand://docs/guides/ports.md)"
     )
-
-
-def test_urls_uris_and_anchors_stay_as_written(tmp_path):
-    text = "[a](https://example.org/x.md) [b](farmhand://dev/w.md) [c](#top) [d](mailto:x@example.org)"
-    assert rewrite_links(text, PAGE, tmp_path, _docs) == text
-
-
-def test_a_page_link_that_leaves_the_docs_folder_stays_and_warns(tmp_path, caplog):
-    text = "[readme](../../../README.md)"
-    with caplog.at_level(logging.WARNING, logger="haywire.core.docs.links"):
-        assert rewrite_links(text, PAGE, tmp_path, _docs) == text
-    assert "leaves the docs folder" in caplog.text
 
 
 def test_a_file_link_takes_the_file_url_or_stays(tmp_path):

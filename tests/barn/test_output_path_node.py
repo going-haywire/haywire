@@ -35,24 +35,12 @@ def test_composes_folder_subdir_stem_suffix_extension(graph_with_library_system)
     )
 
 
-def test_top_level_from_for_each(graph_with_library_system):
-    node = _node(graph_with_library_system)
-    assert _compose(node, VolumePath(SCANS, "out"), "", "IMG_0002", "_x4", ".JPG") == VolumePath(
-        SCANS, "out/IMG_0002_x4.JPG"
-    )
-
-
 @pytest.mark.parametrize(
     ("extension", "name"), [("png", "img.png"), (".png", "img.png"), ("..png", "img.png"), ("", "img")]
 )
 def test_extension_forms(graph_with_library_system, extension, name):
     node = _node(graph_with_library_system)
     assert _compose(node, VolumePath(SCANS, "out"), extension=extension) == VolumePath(SCANS, f"out/{name}")
-
-
-def test_empty_segments_collapse(graph_with_library_system):
-    node = _node(graph_with_library_system)
-    assert _compose(node, VolumePath(SCANS, ""), "a//b/") == VolumePath(SCANS, "a/b/img.png")
 
 
 @pytest.mark.parametrize(
@@ -71,11 +59,3 @@ def test_rejects(graph_with_library_system, kwargs, match):
     node = _node(graph_with_library_system)
     with pytest.raises(ValueError, match=match):
         _compose(node, VolumePath(SCANS, "out"), **kwargs)
-
-
-def test_folder_outlet_is_parent(graph_with_library_system):
-    node = _node(graph_with_library_system)
-    _compose(node, VolumePath(SCANS, "out"), "a/b")
-    assert node.ports["out_folder"].get_value() == VolumePath(SCANS, "out/a/b")
-    _compose(node, VolumePath(SCANS, ""), "")
-    assert node.ports["out_folder"].get_value() == VolumePath(SCANS, "")

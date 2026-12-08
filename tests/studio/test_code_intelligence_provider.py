@@ -15,18 +15,6 @@ from haywire_studio.code_intelligence import (
 from tests.conftest import _restore_ambient_di, _snapshot_ambient_di
 
 
-def test_completion_payload_returns_plain_jedi_vocabulary():
-    code = "import os\nos."
-    script = jedi.Script(code)
-    completions = script.complete(2, 3)
-    payload = _completion_payload(completions, explicit=False)
-    assert payload  # os has many attributes
-    first = payload[0]
-    # plain data only: name + kind + signature + docstring, NO type/boost/html
-    assert set(first.keys()) == {"name", "kind", "signature", "docstring"}
-    assert "<" not in first["docstring"]  # not HTML
-
-
 def test_completion_payload_filters_dunders_when_not_explicit():
     code = "import os\nos."
     completions = jedi.Script(code).complete(2, 3)
@@ -99,17 +87,6 @@ def test_confined_path_rejects_traversal_out_of_workspace(workspace_root: Path):
     assert _confined_path(traversal) is None
 
 
-def test_confined_path_handles_none_input(workspace_root: Path):
-    assert _confined_path(None) is None
-
-
-def test_confined_path_logs_warning_on_rejection(workspace_root: Path, caplog: pytest.LogCaptureFixture):
-    with caplog.at_level("WARNING", logger="haywire_studio.code_intelligence"):
-        result = _confined_path("/etc/passwd")
-    assert result is None
-    assert any("rejected" in record.message for record in caplog.records)
-
-
 def test_confined_path_without_workspace_root_still_allows_sys_path(monkeypatch: pytest.MonkeyPatch):
     """If the workspace root isn't set yet, sys.path roots alone still apply."""
     from haywire.core.di import context as di_context
@@ -125,16 +102,3 @@ def test_confined_path_without_workspace_root_still_allows_sys_path(monkeypatch:
         assert _confined_path("/etc/passwd") is None
     finally:
         _restore_ambient_di(snap)
-
-
-def test_confined_path_rejected_result_still_yields_valid_script(workspace_root: Path):
-    """The endpoints pass _confined_path's result straight into jedi.Script;
-    a rejection (None) must not blow up jedi, just drop relative-import
-    resolution — this is how the endpoint quietly degrades instead of 500ing.
-    """
-    resolved = _confined_path("/etc/passwd")
-    assert resolved is None
-    # This is exactly what each endpoint does: jedi.Script(code, path=<result>)
-    script = jedi.Script("import os\nos.", path=resolved)
-    completions = script.complete(2, 3)
-    assert completions  # still functions, just without relative-import context

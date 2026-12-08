@@ -23,14 +23,3 @@ def empty_graph() -> BaseGraph:
     ``force_immediate_validation()`` to flush a background timer.
     """
     return BaseGraph(filestem="Test Graph", validation_scheduler=SyncScheduler())
-
-
-@pytest.fixture
-def sample_graph_with_nodes(empty_graph: BaseGraph, node_factory):
-    """Provide a graph with some test nodes.
-
-    Note: Implementation depends on available test nodes.
-    This is a placeholder that returns an empty graph.
-    Override in specific test modules as needed.
-    """
-    return empty_graph

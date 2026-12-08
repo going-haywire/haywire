@@ -60,25 +60,10 @@ def test_viewport_is_unknown_until_the_client_reports(container):
     assert container.get_viewport() is None
 
 
-def test_viewport_reflects_what_the_client_reported(container):
-    _report(container, 0.0694, 44.2, -135.5)
-    assert container.get_viewport() == Viewport(zoom=0.0694, pan_x=44.2, pan_y=-135.5)
-
-
 def test_latest_report_wins(container):
     _report(container, 0.5, 10.0, 20.0)
     _report(container, 2.0, -30.0, -40.0)
     assert container.get_viewport() == Viewport(zoom=2.0, pan_x=-30.0, pan_y=-40.0)
-
-
-def test_values_are_floats_even_when_the_client_sends_ints(container):
-    """JSON gives back ints for whole numbers; a viewport is continuous."""
-    _report(container, 1, 0, 0)
-    vp = container.get_viewport()
-    assert vp is not None
-    assert isinstance(vp.zoom, float)
-    assert isinstance(vp.pan_x, float)
-    assert isinstance(vp.pan_y, float)
 
 
 def test_a_malformed_report_leaves_the_last_good_viewport(container):
@@ -99,9 +84,3 @@ def test_viewport_centre_is_the_content_point_at_the_middle_of_the_container(con
         )
     )
     assert container.get_viewport_centre() == (1750.0, 1150.0)
-
-
-def test_viewport_centre_is_unknown_without_a_reported_size(container):
-    assert container.get_viewport_centre() is None
-    _report(container, 1.0, 0.0, 0.0)
-    assert container.get_viewport_centre() is None

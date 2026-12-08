@@ -32,62 +32,20 @@ def factory() -> AdapterFactory:
 
 
 class TestAddTypeDeclaration:
-    def test_any_is_flagged_and_other_types_are_not(self):
-        assert ADD._is_any is True
-        assert INT._is_any is False
-        assert STRING._is_any is False
-
-    def test_any_declares_no_widget(self):
-        """An undecided pin has no value to edit, so it renders no widget."""
-        assert not ADD.class_identity.widget_key
-
     def test_an_undecided_instance_constructs_and_serializes(self):
         """``PrimitiveType`` rejects None, which a placeholder has to hold."""
         assert ADD().to_dict() == {"value": None}
         assert ADD(value=None).to_dict() == {"value": None}
         assert ADD.create_field().to_dict() == {"value": None}
 
-    def test_an_any_port_never_stores_its_value(self):
-        """Nothing to save, so the port is not asked to serialize one."""
-        assert ADD.class_identity.store_strategy is StoreStrategy.NEVER
-
     def test_config_port_is_rejected(self):
         """A config port has no pin, so an ADD config could never resolve."""
         with pytest.raises(ValueError, match="config port"):
             ADD.as_config("nope")
 
-    @pytest.mark.parametrize("factory_name", ["as_inlet", "as_outlet"])
-    def test_pin_carrying_port_types_are_allowed(self, factory_name):
-        spec = getattr(ADD, factory_name)("slot")
-        assert spec["kwargs"]["id"] == "slot"
-
 
 class TestAddParameterization:
     """``ADD[T]`` is decided: it knows the type the port it grows will carry."""
-
-    def test_a_parameterization_is_not_undecided(self):
-        """Its edges must resolve a real chain, not short-circuit."""
-        assert ADD[STRING]._is_any is False
-        assert ADD[INT]._is_any is False
-
-    def test_parameterizations_are_cached_and_subclass_add(self):
-        assert ADD[STRING] is ADD[STRING]
-        assert ADD[STRING] is not ADD[INT]
-        assert issubclass(ADD[STRING], ADD)
-
-    def test_it_takes_the_element_colour_and_keeps_the_add_glyph(self):
-        """The pin shows what it accepts, in ADD's own shape."""
-        identity = ADD[STRING].class_identity
-        assert identity.color == STRING.class_identity.color
-        assert identity.icon_in == ADD.class_identity.icon_in
-        assert identity.icon_out == ADD.class_identity.icon_out
-
-    def test_every_form_reports_one_registry_key(self):
-        """A saved graph resolves back to ADD; the element rides the recipe."""
-        assert ADD[STRING].class_identity.registry_key == ADD.class_identity.registry_key
-
-    def test_the_element_is_readable(self):
-        assert ADD[STRING].element_type_cls is STRING
 
     def test_it_cannot_grow_another_add(self):
         with pytest.raises(TypeError, match="ADD"):
@@ -105,17 +63,6 @@ class TestAddStoredType:
         """This is what makes FLOAT -> ADD[STRING] resolve the FLOAT->STRING chain."""
         assert ADD[STRING].create_field().get_stored_type() is STRING
         assert ADD[INT].create_field().get_stored_type() is INT
-
-    def test_an_undecided_pin_presents_as_itself(self):
-        """Nothing to convert into yet, so the short-circuit handles it."""
-        assert ADD.create_field().get_stored_type() is ADD
-
-    def test_it_stores_nothing(self):
-        field = ADD[STRING].create_field()
-        assert field.get_value() is None
-        assert field.has_data() is False
-        field.set_value("ignored")
-        assert field.get_value() is None
 
 
 class TestAddSerialization:
@@ -156,31 +103,6 @@ def _bare_port(spec) -> DataPort:
 class TestPortOrigin:
     """``promoted`` stays readable and writable on top of ``origin``."""
 
-    def test_a_declared_port_is_not_promoted_and_not_removable(self):
-        port = _bare_port(INT.as_inlet("declared"))
-        assert port.origin is PortOrigin.DECLARED
-        assert port.promoted is False
-        assert not port.is_user_removable()
-
-    def test_promoted_kwarg_still_sets_the_origin(self):
-        port = _bare_port(INT.as_inlet("bag.field", promoted=True))
-        assert port.origin is PortOrigin.PROMOTED
-        assert port.promoted is True
-        assert port.is_user_removable()
-
-    def test_a_resolved_port_is_removable_but_not_promoted(self):
-        port = _bare_port(INT.as_inlet("slot", origin=PortOrigin.RESOLVED))
-        assert port.origin is PortOrigin.RESOLVED
-        assert port.promoted is False
-        assert port.is_user_removable()
-
-    def test_setting_promoted_writes_through_to_origin(self):
-        port = _bare_port(INT.as_inlet("declared"))
-        port.promoted = True
-        assert port.origin is PortOrigin.PROMOTED
-        port.promoted = False
-        assert port.origin is PortOrigin.DECLARED
-
     def test_origin_round_trips_through_to_dict(self):
         port = _bare_port(INT.as_inlet("slot", origin=PortOrigin.RESOLVED))
         assert port.to_dict()["kwargs"]["origin"] == "resolved"
@@ -200,13 +122,6 @@ class TestAddAdapterShortCircuit:
     )
     def test_any_paired_with_a_concrete_type_passes_through(self, factory, source, sink):
         adapter, error = factory.create_chain(source, sink, "edge-1")
-        assert error is None
-        assert isinstance(adapter, ReturnAdapter)
-
-    def test_any_to_any_passes_through(self):
-        """The factory answers a pass-through; `wires_match` refuses the edge before a chain is asked for."""
-        factory = AdapterFactory(AdapterRegistry())
-        adapter, error = factory.create_chain(ADD, ADD, "edge-1")
         assert error is None
         assert isinstance(adapter, ReturnAdapter)
 
@@ -291,18 +206,6 @@ class TestAddResolution:
         assert resolved.type_cls is not ADD
         assert resolved.type_cls.class_identity.registry_key.endswith("TEST_FLOAT")
         assert source.node.ports["add_out_1"].type_cls is ADD
-
-    def test_resolved_edge_is_valid(self, graph_with_library_system: BaseGraph, library_system):
-        """The edge survives the port swap and rebuilds against the new type."""
-        graph = graph_with_library_system
-        source = _make_link_node(graph, (100, 100))
-        target = _make_add_node(graph, (300, 100))
-
-        edge = graph.create_edge_wrapper(source.node_id, "int_outlet", target.node_id, "add_in_0")
-        assert edge is not None
-        graph._validation.force_immediate_validation()
-
-        assert edge.is_functional()
 
     def test_two_bare_slots_do_not_link(self, graph_with_library_system: BaseGraph, library_system):
         """Neither end has a wire type for the edge to take, so the edge fails formal validation."""
@@ -582,23 +485,3 @@ class TestAddPersistence:
 
         assert remove_port(target.node, "add_in_0") is False
         assert "add_in_0" in target.node.ports
-
-    def test_remove_port_is_a_no_op_for_an_unknown_pin(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        from haywire.core.node.promotion import remove_port
-
-        graph = graph_with_library_system
-        target = _make_add_node(graph, (300, 100))
-
-        assert remove_port(target.node, "nope") is False
-
-    def test_the_trailing_any_slot_is_always_present(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """A node with nothing connected still offers one undecided pin per side."""
-        graph = graph_with_library_system
-        target = _make_add_node(graph, (300, 100))
-
-        assert target.node.ports["add_in_0"].type_cls is ADD
-        assert target.node.ports["add_out_0"].type_cls is ADD

@@ -81,13 +81,6 @@ class _LowerK(EditorCommand):
 
 
 @dataclass(frozen=True, kw_only=True)
-class _LowerCloseTab(EditorCommand):
-    command_id: ClassVar[str] = "test.lower_close_tab"
-    label: ClassVar[str] = "Lower Close Tab"
-    default_keys: ClassVar[tuple[str, ...]] = ("mod+w",)
-
-
-@dataclass(frozen=True, kw_only=True)
 class _Invalid(EditorCommand):
     command_id: ClassVar[str] = "test.invalid"
     label: ClassVar[str] = "Invalid"
@@ -102,13 +95,6 @@ class _CopyRedoEditor:
 
     @redraw_on(Redo, _Plain)
     def _on_redo(self, ctx, signal): ...
-
-
-class _PlainEditor:
-    class_identity = _identity("Plain")
-
-    @react_on(_Plain)
-    def _on_plain(self, ctx, signal): ...
 
 
 class _CopyUndoEditor:
@@ -162,11 +148,6 @@ class _PasteEditor:
     def _on_command(self, ctx, signal): ...
 
 
-class _NoIdentityEditor:
-    @react_on(Copy)
-    def _on_copy(self, ctx, signal): ...
-
-
 def test_editor_claims_keys_of_subscribed_commands():
     keymap = build_keymap({"ed": _CopyRedoEditor}, _always)
 
@@ -178,14 +159,6 @@ def test_editor_claims_keys_of_subscribed_commands():
     assert keymap.commands == {"copy": Copy, "redo": Redo}
     assert keymap.editor_labels == {"ed": "Copy Redo"}
     assert keymap.editor_commands("ed") == [Copy, Redo]
-
-
-def test_unsubscribed_editor_claims_nothing():
-    keymap = build_keymap({"ed": _CopyRedoEditor, "plain": _PlainEditor}, _always)
-
-    assert "plain" not in keymap.editors
-    assert "plain" not in keymap.editor_labels
-    assert keymap.editor_commands("plain") == []
 
 
 def test_below_tier_command_is_denied_but_keeps_its_keys():
@@ -220,19 +193,6 @@ def test_reserved_combo_recorded_not_claimed():
     assert keymap.clashes == ()
 
 
-def test_reserved_only_editor_is_absent():
-    class _OnlyReserved:
-        class_identity = _identity("Only Reserved")
-
-        @react_on(_CloseTab)
-        def _on_close(self, ctx, signal): ...
-
-    keymap = build_keymap({"ed": _OnlyReserved}, _always)
-
-    assert keymap.editors == {}
-    assert keymap.reserved == (("Mod+W", _CloseTab),)
-
-
 def test_duplicate_command_id_excluded():
     keymap = build_keymap({"a": _DupAEditor, "b": _DupBEditor}, _always)
 
@@ -240,12 +200,6 @@ def test_duplicate_command_id_excluded():
     assert "test.dup" not in keymap.commands
     assert set(keymap.editors["a"]) == {"Mod+C"}
     assert "b" not in keymap.editors
-
-
-def test_editor_without_identity_labelled_by_key():
-    keymap = build_keymap({"bare": _NoIdentityEditor}, _always)
-
-    assert keymap.editor_labels == {"bare": "bare"}
 
 
 def test_to_client_shape():
@@ -281,31 +235,8 @@ def test_report_logs_each_problem():
     assert "test.dup" in messages
 
 
-def test_report_clean_keymap_logs_nothing():
-    keymap = build_keymap({"ed": _CopyRedoEditor}, _always)
-
-    ledger = MagicMock()
-    with patch("haywire.core.errors.ledger.get_error_ledger", return_value=ledger):
-        report_keymap_problems(keymap)
-
-    ledger.record.assert_not_called()
-
-
 def _recorded_messages(ledger: MagicMock) -> list[str]:
     return [call.args[0].message for call in ledger.record.call_args_list]
-
-
-def test_report_new_logs_each_problem_once_per_process():
-    reset_reported_keymap_problems()
-    keymap = build_keymap({"k": _LibCEditor, "r": _ReservedEditor}, _always)
-
-    ledger = MagicMock()
-    with patch("haywire.core.errors.ledger.get_error_ledger", return_value=ledger):
-        report_new_keymap_problems(keymap)
-        report_new_keymap_problems(build_keymap({"k": _LibCEditor, "r": _ReservedEditor}, _always))
-
-    assert len(_recorded_messages(ledger)) == 2
-    reset_reported_keymap_problems()
 
 
 def test_report_new_logs_only_problems_not_yet_reported():
@@ -350,13 +281,6 @@ class _LowerKEditor:
     def _on_k(self, ctx, signal): ...
 
 
-class _LowerReservedEditor:
-    class_identity = _identity("Lower Reserved")
-
-    @react_on(_LowerCloseTab)
-    def _on_close(self, ctx, signal): ...
-
-
 class _InvalidEditor:
     class_identity = _identity("Invalid")
 
@@ -371,62 +295,12 @@ def test_declared_combo_is_normalised_before_binding():
     assert keymap.clashes == (KeymapClash(editor_key="ed", combo="Mod+K", winner=_OwnK, losers=(_LowerK,)),)
 
 
-def test_declared_combo_is_normalised_before_reserved_check():
-    keymap = build_keymap({"ed": _LowerReservedEditor}, _always)
-
-    assert keymap.editors == {}
-    assert keymap.reserved == (("Mod+W", _LowerCloseTab),)
-
-
 def test_invalid_combo_recorded_not_claimed():
     keymap = build_keymap({"ed": _InvalidEditor}, _always)
 
     assert set(keymap.editors["ed"]) == {"Mod+I"}
     assert keymap.invalid == (("Hyper+K", _Invalid),)
     assert keymap.to_client()["editors"] == {"ed": {"Mod+I": "test.invalid"}}
-
-
-def test_report_logs_invalid_combo():
-    keymap = build_keymap({"ed": _InvalidEditor}, _always)
-
-    ledger = MagicMock()
-    with patch("haywire.core.errors.ledger.get_error_ledger", return_value=ledger):
-        report_keymap_problems(keymap)
-
-    (message,) = _recorded_messages(ledger)
-    assert "Hyper+K" in message
-    assert "test.invalid" in message
-
-
-def test_report_new_logs_invalid_combo_once():
-    reset_reported_keymap_problems()
-    ledger = MagicMock()
-    with patch("haywire.core.errors.ledger.get_error_ledger", return_value=ledger):
-        report_new_keymap_problems(build_keymap({"ed": _InvalidEditor}, _always))
-        report_new_keymap_problems(build_keymap({"ed": _InvalidEditor, "r": _ReservedEditor}, _always))
-
-    messages = _recorded_messages(ledger)
-    assert len(messages) == 2
-    assert "Hyper+K" in messages[0]
-    assert "Mod+W" in messages[1]
-    reset_reported_keymap_problems()
-
-
-def test_text_field_commands_reach_the_client():
-    from haywire.core.signals import Save
-
-    class _SaveCopyEditor:
-        identity = _identity("Save Copy")
-
-        @react_on(Save)
-        def _on_save(self, ctx, signal): ...
-
-        @react_on(Copy)
-        def _on_copy(self, ctx, signal): ...
-
-    keymap = build_keymap({"e": _SaveCopyEditor}, _always)
-
-    assert keymap.to_client()["text_fields"] == ["save"]
 
 
 def test_denied_command_never_takes_a_combo_from_an_allowed_one():

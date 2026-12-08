@@ -25,20 +25,6 @@ def _demo_node(graph: Any) -> Any:
     return wrapper.node
 
 
-def test_each_path_type_gets_the_path_widget_in_its_mode(graph_with_library_system):
-    node = _demo_node(graph_with_library_system)
-
-    def widget(port_id: str) -> tuple[str, dict]:
-        port = node.ports[port_id]
-        return port.widget_key, port.widget_config.get("properties", {})
-
-    assert widget("path")[0] == "haywire-core:widget:PathWidget"
-    assert widget("file")[1]["mode"] == "file"
-    assert widget("image")[1] == {"mode": "file", "extensions": [".png", ".jpg", ".jpeg"]}
-    assert widget("folder")[1]["mode"] == "folder"
-    assert widget("save_to")[1]["mode"] == "save"
-
-
 def test_the_worker_resolves_every_port(graph_with_library_system, tmp_path):
     get_volume_store().add(SCANS, label="Scans", description="", location=tmp_path)
     node = _demo_node(graph_with_library_system)

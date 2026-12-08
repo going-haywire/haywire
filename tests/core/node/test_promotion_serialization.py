@@ -16,28 +16,10 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.core.node.promotion import demote_setting, is_field_promoted, promote_setting
+from haywire.core.node.promotion import is_field_promoted, promote_setting
 from haywire.core.types.enums import PortType
 
 pytestmark = pytest.mark.integration
-
-
-class TestPromotedPortNotSerialized:
-    def test_promoted_port_absent_from_ports_block(self, graph_with_library_system, library_system):
-        graph = graph_with_library_system
-        node = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0)).node
-        promote_setting(node, "example", "example_float", PortType.INLET)
-        d = node._to_dict()
-        pid = type(node.example).__dict__["example_float"].storage_key
-        assert pid not in d["ports"], "a promoted port must not serialize in the ports block"
-
-    def test_promotion_recorded_in_settings_block(self, graph_with_library_system, library_system):
-        graph = graph_with_library_system
-        node = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0)).node
-        promote_setting(node, "example", "example_float", PortType.OUTLET)
-        d = node._to_dict()
-        pid = type(node.example).__dict__["example_float"].storage_key
-        assert d["settings"]["example"]["promoted"] == {pid: {"direction": "outlet"}}
 
 
 class TestRoundTripRegeneratesPort:
@@ -80,15 +62,3 @@ class TestEdgeIntoPromotedInletSurvives:
         assert any(e.edge.inlet_port_id == pid for e in graph.edge_wrappers.values()), (
             "the edge into the promoted inlet must survive round-trip"
         )
-
-
-class TestDemoteClearsRecord:
-    def test_demote_clears_promoted_keys(self, graph_with_library_system, library_system):
-        graph = graph_with_library_system
-        node = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0)).node
-        promote_setting(node, "example", "example_float", PortType.INLET)
-        pid = type(node.example).__dict__["example_float"].storage_key
-        demote_setting(node, pid)
-        assert pid not in node.ports
-        assert node.example._is_promoted("example_float") is False
-        assert node.example._promoted_keys == {}

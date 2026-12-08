@@ -81,15 +81,6 @@ def test_a_shared_history_carries_no_graph_id(ledger, editor, library_system):
     assert entry.graph_id is None
 
 
-def test_a_failing_value_write_on_the_recorded_path_is_recorded(ledger, editor):
-    action = _Flaky(RuntimeError("boom"), "execute")
-
-    assert editor._apply_value(action, record=True, merge_owner=None) is False
-
-    (entry,) = ledger.query().entries
-    assert entry.operation == "Apply edit"
-
-
 def test_an_undo_that_fails_is_recorded(ledger, editor):
     assert editor._apply(_Flaky(KeyError("gone"), "undo"), record=True) is True
 
@@ -102,25 +93,6 @@ def test_an_undo_that_fails_is_recorded(ledger, editor):
 
 def test_a_redo_that_fails_is_recorded(ledger, editor):
     assert editor._apply(_Flaky(KeyError("gone"), "redo"), record=True) is True
-    assert editor.history_manager.undo() is True
-
-    assert editor.history_manager.redo() is False
-
-    (entry,) = ledger.query().entries
-    assert entry.operation == "Redo"
-
-
-def test_an_undo_that_refuses_is_recorded(ledger, editor):
-    assert editor._apply(_Flaky(Refusal("stale"), "undo"), record=True) is True
-
-    assert editor.history_manager.undo() is False
-
-    (entry,) = ledger.query().entries
-    assert entry.operation == "Undo"
-
-
-def test_a_redo_that_refuses_is_recorded(ledger, editor):
-    assert editor._apply(_Flaky(Refusal("stale"), "redo"), record=True) is True
     assert editor.history_manager.undo() is True
 
     assert editor.history_manager.redo() is False

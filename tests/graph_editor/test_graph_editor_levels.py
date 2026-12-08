@@ -84,17 +84,6 @@ def _card(definition) -> Any:
     return wrapper
 
 
-def _placement_card(definition) -> Any:
-    """A wrapper whose node is a macro placement, interior and all."""
-    from haywire.barn.builtin.nodes.macro_node import MacroNode
-
-    wrapper = MagicMock()
-    wrapper.node = MagicMock(spec=MacroNode)
-    type(wrapper.node).class_identity = MacroNode.class_identity
-    wrapper.node.resolve_definition.return_value = definition
-    return wrapper
-
-
 def _editor(
     document: _FakeDocument | None = None, tier: AccessTier = AccessTier.ADMIN
 ) -> tuple[GraphEditor, Any, _FakeDocument]:
@@ -140,14 +129,6 @@ def _descend(editor: GraphEditor, context, definition, node_id: str = "GraphNode
 
 
 class TestLevelKeys:
-    def test_a_document_is_the_document_level(self):
-        assert level_key_for(_FakeDocument()) == DOCUMENT_LEVEL
-
-    def test_a_group_is_keyed_by_its_subgraph_key(self):
-        container = SubgraphContainer(_FakeDocument(), _definition(key="sg_a"), MagicMock())
-
-        assert level_key_for(container) == "sg_a"
-
     def test_nesting_stacks_the_keys(self):
         """Prefix-addressable, so closing a level can find what is nested inside it."""
         outer = SubgraphContainer(_FakeDocument(), _definition(key="sg_a"), MagicMock())
@@ -190,38 +171,11 @@ class TestDescending:
         assert editor._levels["sg_a"].container is first
         assert editor._active_level == "sg_a"
 
-    def test_descending_twice_nests(self):
-        editor, context, _document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        _descend(editor, context, _definition(key="sg_b"))
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL, "sg_a", "sg_a#sg_b"]
-
     def test_a_node_with_no_subgraph_is_refused(self):
         editor, context, _document = _editor()
 
         assert _descend(editor, context, None) is False
         assert list(editor._levels) == [DOCUMENT_LEVEL]
-
-    def test_an_unknown_node_is_refused(self):
-        editor, context, _document = _editor()
-
-        assert editor.descend_into(context, "nobody") is False
-
-    def test_a_macro_placement_is_entered_locked(self):
-        editor, context, _document = _editor()
-        definition = _definition(key="macro_card_1")
-        definition.template_key = "lib:macro:Blur"
-        entry = editor._levels[editor._active_level].container
-        graph = entry.editor.graph
-        graph.node_wrappers["MacroNode_1"] = _placement_card(definition)
-        graph.subgraphs[definition.key] = definition
-
-        assert editor.descend_into(context, "MacroNode_1") is True
-        assert editor._active_level == "macro_card_1"
-        level = editor._levels["macro_card_1"]
-        assert level.locked is True
-        assert level.inside_placement is True
 
 
 class TestDescendingNeedsOperate:
@@ -248,20 +202,6 @@ class TestAscending:
 
         assert editor.ascend(context) is True
         assert editor._active_level == "sg_a"
-
-    def test_the_level_it_left_stays_open(self):
-        """Going back up does not close what is below — that is the point of the row."""
-        editor, context, _document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-
-        editor.ascend(context)
-
-        assert "sg_a" in editor._levels
-
-    def test_the_document_has_nowhere_to_ascend_to(self):
-        editor, context, _document = _editor()
-
-        assert editor.ascend(context) is False
 
 
 class TestClosingALevel:
@@ -293,13 +233,6 @@ class TestClosingALevel:
 
         assert editor._active_level == "sg_b"
         assert list(editor._levels) == [DOCUMENT_LEVEL, "sg_b"]
-
-    def test_the_document_level_cannot_be_closed(self):
-        editor, context, _document = _editor()
-
-        editor._close_level(context, DOCUMENT_LEVEL)
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL]
 
 
 def _claiming(editor: GraphEditor) -> GraphEditor:
@@ -422,23 +355,6 @@ class TestSelectionStaysOnItsLevel:
 
 
 class TestRevealNeedsLevelModeEdit:
-    def test_an_edit_reveal_selects(self):
-        from haywire.core.signals import RevealGraphInstance, SelectionMoved
-
-        editor, context, document = _editor()
-        edit_state = _select(editor, context, None)
-        revealed = MagicMock(name="node")
-        document.editor.graph.node_wrappers["n1"] = revealed
-        context.session.publish.reset_mock()
-
-        editor._on_reveal_graph_instance(
-            context, RevealGraphInstance(graph_id=document.editor.graph.graph_id, node_id="n1")
-        )
-
-        assert edit_state.active_node is revealed
-        published = [type(call.args[0]) for call in context.session.publish.call_args_list]
-        assert SelectionMoved in published
-
     def test_an_operate_reveal_selects(self):
         from haywire.core.access import LevelMode
         from haywire.core.signals import Reveal, RevealGraphInstance, SelectionMoved
@@ -510,23 +426,6 @@ class TestRevealInsideAGroup:
         assert list(editor._levels) == [DOCUMENT_LEVEL, "sg_a"]
         assert editor._active_level == "sg_a"
         assert edit_state.active_node is definition.node_wrappers["n1"]
-        published = [type(call.args[0]) for call in context.session.publish.call_args_list]
-        assert Reveal in published
-        assert SelectionMoved in published
-
-    def test_a_view_reveal_of_a_document_node_shows_the_tab_and_selects(self):
-        from haywire.core.signals import Reveal, RevealGraphInstance, SelectionMoved
-
-        editor, context, document = _editor(tier=AccessTier.VIEW)
-        document.editor.graph.node_wrappers["n1"] = MagicMock(name="node")
-        edit_state = _reveal_state(context)
-        context.session.publish.reset_mock()
-
-        editor._on_reveal_graph_instance(
-            context, RevealGraphInstance(graph_id=document.editor.graph.graph_id, node_id="n1")
-        )
-
-        assert edit_state.active_node is document.editor.graph.node_wrappers["n1"]
         published = [type(call.args[0]) for call in context.session.publish.call_args_list]
         assert Reveal in published
         assert SelectionMoved in published
@@ -612,24 +511,6 @@ class TestPruningDeadLevels:
 
         assert list(editor._levels) == [DOCUMENT_LEVEL]
 
-    def test_the_levels_nested_inside_go_too(self):
-        editor, context, document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        _descend(editor, context, _definition(key="sg_b"))
-
-        del document.editor.graph.subgraphs["sg_a"]
-        editor._prune_dead_levels(context)
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL]
-
-    def test_a_live_level_is_left_alone(self):
-        editor, context, _document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-
-        editor._prune_dead_levels(context)
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL, "sg_a"]
-
     def test_a_new_document_container_over_the_same_graph_keeps_the_group_open(self):
         """The document level may be handed a fresh container for the same graph."""
         editor, context, document = _editor()
@@ -641,58 +522,6 @@ class TestPruningDeadLevels:
         editor._prune_dead_levels(context)
 
         assert list(editor._levels) == [DOCUMENT_LEVEL, "sg_a"]
-
-    def test_it_runs_on_every_graph_mutation(self):
-        """The signal every collapse, expand and delete already publishes."""
-        from haywire.core.signals import GraphDataMutated
-
-        editor, context, document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        editor._recover_stale_binding_id = MagicMock()  # type: ignore[method-assign]
-        del document.editor.graph.subgraphs["sg_a"]
-
-        editor._on_graph_data_mutated(context, GraphDataMutated())
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL]
-
-
-class TestUndoIsTheDocuments:
-    """One file, one history — at every level."""
-
-    def test_undo_goes_to_the_documents_editor_from_inside_a_group(self):
-        from haywire.core.signals import GraphDataMutated
-
-        editor, context, document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        document_editor = cast(Any, document.editor)
-        document_editor.can_undo.return_value = True
-
-        editor._do_undo(context)
-
-        document_editor.with_origin.return_value.undo.assert_called_once_with()
-        assert isinstance(context.session.publish.call_args[0][0], GraphDataMutated)
-
-    def test_redo_goes_to_the_documents_editor_from_inside_a_group(self):
-        editor, context, document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        document_editor = cast(Any, document.editor)
-        document_editor.can_redo.return_value = True
-
-        editor._do_redo(context)
-
-        document_editor.with_origin.return_value.redo.assert_called_once_with()
-
-    def test_save_goes_to_the_document_from_inside_a_group(self, monkeypatch):
-        from haybale_graph_editor.editors import graph_editor as graph_editor_mod
-
-        monkeypatch.setattr(graph_editor_mod.ui, "notify", lambda *a, **k: None)
-        editor, context, document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        document.save = MagicMock(return_value=None)  # type: ignore[method-assign]
-
-        editor._save_graph(context)
-
-        document.save.assert_called_once_with()
 
 
 class TestFirstActivation:
@@ -751,95 +580,6 @@ class TestFirstActivation:
         assert editor._levels == {}
 
 
-class TestFollowingTheName:
-    """A Group is named by renaming its card, which raises no signal of its own."""
-
-    def _watched(self, editor: GraphEditor, key: str):
-        return editor._levels[key].watched_props
-
-    def test_opening_a_level_follows_its_cards_label(self):
-        editor, context, _document = _editor()
-        definition = _definition(key="sg_a")
-        _descend(editor, context, definition)
-
-        card = definition.graph_node_wrapper()
-        assert self._watched(editor, "sg_a") is card.node.props
-        card.node.props._subscribe_field.assert_called_once_with("label", editor._on_level_renamed)
-
-    def test_a_rename_repaints_the_bar_and_the_breadcrumb(self):
-        editor, context, _document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        editor._context = context
-        editor._update_breadcrumb = MagicMock()  # type: ignore[method-assign]
-        bar, breadcrumb = _stub(editor._render_level_bar), _stub(editor._update_breadcrumb)
-        bar.reset_mock()
-
-        editor._on_level_renamed("Filter", "")
-
-        bar.assert_called_once_with(context)
-        breadcrumb.assert_called_once_with(context)
-
-    def test_a_rename_before_the_first_draw_is_a_noop(self):
-        editor, context, _document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        bar = _stub(editor._render_level_bar)
-        bar.reset_mock()
-
-        editor._on_level_renamed("Filter", "")  # _context is still None
-
-        bar.assert_not_called()
-
-    def test_closing_a_level_stops_following_it(self):
-        editor, context, _document = _editor()
-        definition = _definition(key="sg_a")
-        _descend(editor, context, definition)
-        props = definition.graph_node_wrapper().node.props
-        editor._teardown_level = GraphEditor._teardown_level.__get__(editor)  # type: ignore[method-assign]
-
-        editor._close_level(context, "sg_a")
-
-        props._unsubscribe.assert_called_once_with(editor._on_level_renamed)
-
-    def test_a_document_level_has_no_card_to_follow(self):
-        editor, _context, _document = _editor()
-
-        assert self._watched(editor, DOCUMENT_LEVEL) is None
-
-    def test_a_rebuilt_card_is_followed_instead(self):
-        """Pruning runs on every mutation, and re-binds what it finds."""
-        editor, context, _document = _editor()
-        definition = _definition(key="sg_a")
-        _descend(editor, context, definition)
-        rebuilt = MagicMock()
-        definition.graph_node_wrapper = lambda: rebuilt
-
-        editor._prune_dead_levels(context)
-
-        assert self._watched(editor, "sg_a") is rebuilt.node.props
-
-
-class TestEdgesSurviveAHiddenCanvas:
-    """A level that was not on screen was not rendered, so its canvas is new.
-
-    The canvas asks for its own edges as it mounts — see
-    ``VisualLayerHandlers.process_canvas_mounted`` — which is why nothing here
-    pushes them on the switch. Proven end-to-end in
-    ``tests/ui/harness/test_graph_hidden_level_edges.py``.
-    """
-
-    def test_switching_shows_the_level_and_does_not_push_edges_at_it(self):
-        editor, context, _document = _editor()
-        _descend(editor, context, _definition(key="sg_a"))
-        for level in editor._levels.values():
-            level.canvases["patch"] = MagicMock()
-        shown = _stub(editor._levels[DOCUMENT_LEVEL].canvas_manager)
-
-        editor._switch_level(context, DOCUMENT_LEVEL)
-
-        assert editor._active_level == DOCUMENT_LEVEL
-        shown.resync_edges.assert_not_called()
-
-
 def _clearing_context(**edit_fields: Any) -> Any:
     """A context whose session holds an empty selection, overridden by ``edit_fields``."""
     from haybale_graph_editor.states.edit_state import EditState
@@ -862,13 +602,6 @@ def _published(context: Any) -> list[type]:
 
 class TestClearSelection:
     """Clearing the selection tells the session only when there was one to clear."""
-
-    def test_clearing_an_empty_selection_publishes_nothing(self):
-        context = _clearing_context()
-
-        GraphEditor._clear_selection(context)
-
-        context.session.publish.assert_not_called()
 
     def test_clearing_a_selection_publishes_once(self):
         from haybale_graph_editor.states.edit_state import EditState

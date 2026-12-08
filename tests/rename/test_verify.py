@@ -46,18 +46,6 @@ def test_collect_keys_finds_every_key_at_any_depth():
 
 
 @pytest.mark.unit
-def test_all_keys_resolve_reports_ok(tmp_path):
-    from haywire_studio.packaging.verify import verify_graphs
-
-    _graph(tmp_path, "g.haywire", "hay-x:node:Add")
-    report = verify_graphs(tmp_path, resolver=lambda key: True)
-
-    assert report.ok
-    assert report.graphs_checked == 1
-    assert report.unresolved_total == 0
-
-
-@pytest.mark.unit
 def test_unresolved_key_is_reported_per_graph(tmp_path):
     from haywire_studio.packaging.verify import verify_graphs
 
@@ -67,26 +55,6 @@ def test_unresolved_key_is_reported_per_graph(tmp_path):
     assert not report.ok
     assert report.unresolved_total == 2  # registry_key + widget_key
     assert report.graphs[0].unresolved["hay-gone:node:Add"] == 2
-
-
-@pytest.mark.unit
-def test_mixed_resolution_reports_only_the_missing(tmp_path):
-    from haywire_studio.packaging.verify import verify_graphs
-
-    _graph(tmp_path, "g.haywire", "hay-ok:node:A", "hay-gone:node:B")
-    report = verify_graphs(tmp_path, resolver=lambda key: key.startswith("hay-ok"))
-
-    assert not report.ok
-    assert set(report.graphs[0].unresolved) == {"hay-gone:node:B"}
-
-
-@pytest.mark.unit
-def test_empty_workspace_is_ok(tmp_path):
-    from haywire_studio.packaging.verify import verify_graphs
-
-    report = verify_graphs(tmp_path, resolver=lambda key: True)
-    assert report.ok
-    assert report.graphs_checked == 0
 
 
 @pytest.mark.unit

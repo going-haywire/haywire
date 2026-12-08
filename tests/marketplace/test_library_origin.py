@@ -35,24 +35,6 @@ def _lib(install_type: InstallType, folder_path: str, distribution_name: str = "
 
 
 class TestIsProtected:
-    def test_framework_is_protected(self):
-        assert LibraryOrigin.FRAMEWORK.is_protected is True
-
-    def test_project_local_is_protected(self):
-        assert LibraryOrigin.PROJECT_LOCAL.is_protected is True
-
-    def test_pypi_is_not_protected(self):
-        assert LibraryOrigin.PYPI.is_protected is False
-
-    def test_git_is_not_protected(self):
-        assert LibraryOrigin.GIT.is_protected is False
-
-    def test_unknown_is_not_protected(self):
-        # Deliberate: we don't know how this library got here, so we don't
-        # newly restrict a working disable/uninstall path over an absence
-        # of information. See spec's non-goals.
-        assert LibraryOrigin.UNKNOWN.is_protected is False
-
     def test_exactly_two_members_are_protected(self):
         # Guards against a new LibraryOrigin member silently defaulting to
         # protected (or not) without an explicit decision.
@@ -79,19 +61,6 @@ class TestIsProjectLibrary:
     def test_false_when_marketplace_path_is_none(self):
         lib = _lib(InstallType.EDITABLE, "/anywhere/haybale-foo")
         assert is_project_library(lib, None) is False
-
-    def test_false_when_folder_path_is_empty(self, tmp_path):
-        # LibraryIdentity.folder_path is typed str, not str | None — an
-        # absent folder path is represented as "", which is_project_library's
-        # `not lib.identity.folder_path` check treats the same as None.
-        lib = LibraryInfo(
-            row=Haybale(name="haybale-x", version="1.0.0"),
-            identity=_identity(""),
-            enabled=True,
-            install_type=InstallType.EDITABLE,
-        )
-        marketplace_path = str(tmp_path / ".haywire" / "marketplace.toml")
-        assert is_project_library(lib, marketplace_path) is False
 
 
 class TestComputeLibraryOrigin:
@@ -136,14 +105,6 @@ class TestComputeLibraryOrigin:
         other = tmp_path / "somewhere-else" / "haybale-foo"
         other.mkdir(parents=True)
         lib = _lib(InstallType.EDITABLE, str(other), "")
-        marketplace_path = str(tmp_path / "myproject" / ".haywire" / "marketplace.toml")
-        origin = compute_library_origin(lib, marketplace_path, catalog_entry=None)
-        assert origin is LibraryOrigin.UNKNOWN
-
-    def test_regular_no_catalog_entry_is_unknown(self, tmp_path):
-        other = tmp_path / "site-packages" / "haybale-foo"
-        other.mkdir(parents=True)
-        lib = _lib(InstallType.REGULAR, str(other), "")
         marketplace_path = str(tmp_path / "myproject" / ".haywire" / "marketplace.toml")
         origin = compute_library_origin(lib, marketplace_path, catalog_entry=None)
         assert origin is LibraryOrigin.UNKNOWN

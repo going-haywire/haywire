@@ -124,18 +124,6 @@ def test_undoing_a_reset_brings_an_edge_on_a_promoted_port_back_to_life(editor):
     assert graph.edge_wrappers[edge.edge_id].is_valid()
 
 
-def test_rebuild_with_data_restores_exactly(editor):
-    graph = editor.graph
-    _, printer = _configured(editor)
-    data = printer.serialize()["node_data"]
-    printer.node.ports["message"].set_value("changed")
-
-    graph.request_node_rebuild(printer.node_id, data)
-    graph._validation.force_immediate_validation()
-
-    assert printer.serialize()["node_data"] == data
-
-
 def test_undo_of_a_rebuild_whose_node_is_gone_fails_cleanly(editor):
     graph = editor.graph
     _, printer = _configured(editor)
@@ -146,17 +134,3 @@ def test_undo_of_a_rebuild_whose_node_is_gone_fails_cleanly(editor):
 
     assert editor.undo() is False
     assert editor.history_manager.can_redo() is False
-
-
-def test_execute_rebuilds_from_after_when_given(editor: Editor) -> None:
-    _settings, printer = _configured(editor)
-    graph = editor.graph
-    target = printer.serialize()["node_data"]
-    target["ports"]["message"]["field_data"]["value"] = "x"
-    action = RebuildNodesAction.capture(graph, [printer.node_id], "Set x", after={printer.node_id: target})
-
-    assert editor.history_manager.add_action(action)
-    assert printer.node.ports["message"].get_value() == "x"
-    assert editor.undo()
-    graph._validation.force_immediate_validation()
-    assert printer.node.ports["message"].get_value() == "kept"

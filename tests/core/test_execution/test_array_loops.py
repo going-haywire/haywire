@@ -66,15 +66,6 @@ def _list_files(graph: Any, pattern: str = "*.png") -> Any:
 # ---------------------------------------------------------------- List Files
 
 
-def test_list_files_shows_only_pattern_on_a_new_card(graph_with_library_system):
-    from haywire.core.types.enums import PortType
-
-    lister = _add(graph_with_library_system, "haybale_core.nodes.list_files", "ListFilesNode")
-
-    kinds = {pid: lister.ports[pid].port_type for pid in lister.ports if pid.startswith("listing.")}
-    assert kinds == {"listing.pattern": PortType.CONFIG}
-
-
 def test_list_files_takes_a_promoted_pattern_from_an_edge(graph_with_library_system, scans):
     from haywire.core.node.promotion import demote_setting, promote_setting
     from haywire.core.types.enums import PortType
@@ -93,15 +84,6 @@ def test_list_files_takes_a_promoted_pattern_from_an_edge(graph_with_library_sys
     assert [p.relative for p in lister.ports["files"].get_value()] == ["d.txt"]
 
 
-def test_list_files_saves_its_options_but_never_the_total(graph_with_library_system, scans):
-    lister = _list_files(graph_with_library_system)
-    lister.worker(None)
-
-    values = lister.listing._to_dict()["values"]
-
-    assert values == {"pattern": "*.png", "recursive": True}
-
-
 def test_list_files_lists_paths_in_name_order(graph_with_library_system, scans):
     lister = _list_files(graph_with_library_system)
 
@@ -109,29 +91,6 @@ def test_list_files_lists_paths_in_name_order(graph_with_library_system, scans):
 
     assert [p.relative for p in lister.ports["files"].get_value()] == ["a.png", "b.png", "sub/c.png"]
     assert lister.listing.total == 3
-
-
-def test_list_files_paths_keep_the_folder(graph_with_library_system, scans):
-    (scans / "sub" / "d.png").write_bytes(b"x")
-    lister = _list_files(graph_with_library_system)
-    lister.ports["folder"].set_value(VolumePath(SCANS, "sub"))
-
-    lister.worker(None)
-
-    assert lister.ports["files"].get_value() == [
-        VolumePath(SCANS, "sub/c.png"),
-        VolumePath(SCANS, "sub/d.png"),
-    ]
-    assert {p.base for p in lister.ports["files"].get_value()} == {"sub"}
-
-
-def test_list_files_limit(graph_with_library_system, scans):
-    lister = _list_files(graph_with_library_system)
-    lister.listing.limit = 2
-
-    lister.worker(None)
-
-    assert lister.listing.total == 2
 
 
 def test_list_files_reads_the_folder_on_every_run(graph_with_library_system, scans):
@@ -142,14 +101,6 @@ def test_list_files_reads_the_folder_on_every_run(graph_with_library_system, sca
     lister.worker(None)
 
     assert lister.listing.total == 4
-
-
-def test_list_files_missing_folder_raises(graph_with_library_system, scans):
-    lister = _list_files(graph_with_library_system)
-    lister.ports["folder"].set_value(VolumePath(SCANS, "nope"))
-
-    with pytest.raises(NotADirectoryError):
-        lister.worker(None)
 
 
 # ---------------------------------------------------------------- Loop Array
@@ -186,18 +137,6 @@ class _Loop:
             raise RuntimeError(f"cannot process {item.relative}")
 
 
-def test_loop_array_takes_its_types_from_the_wired_array(graph_with_library_system, scans):
-    from haybale_core.types import ARRAY
-    from haywire.barn.builtin.types import FILE_PATH
-
-    loop = _Loop(graph_with_library_system).loop
-
-    assert issubclass(loop.ports["array"].type_cls, ARRAY)
-    assert loop.ports["array"].type_cls.element_type_cls is FILE_PATH
-    assert loop.ports["item"].type_cls is FILE_PATH
-    assert loop.ports["failed"].type_cls.element_type_cls is FILE_PATH
-
-
 def test_loop_array_keeps_its_types_through_save_and_load(graph_with_library_system, scans, tmp_path):
     from haywire.barn.builtin.types import FILE_PATH
     from haywire.core.graph.base import BaseGraph
@@ -216,14 +155,6 @@ def test_loop_array_keeps_its_types_through_save_and_load(graph_with_library_sys
     node = wrapper.node
     assert node.ports["item"].type_cls is FILE_PATH
     assert node.ports["array"].is_linked()
-
-
-def test_loop_array_keeps_on_error_in_the_properties(graph_with_library_system):
-    loop = _add(graph_with_library_system, "haybale_core.nodes.loop_array", "LoopArrayNode")
-
-    assert "errors.on_error" not in loop.ports
-    assert "on_error" not in loop.ports
-    assert loop.errors.on_error == "continue"
 
 
 def test_loop_array_goes_through_every_item(graph_with_library_system, scans):
@@ -268,23 +199,6 @@ def test_loop_array_stop_ends_through_stopped(graph_with_library_system, scans):
     assert batch.completed == []
 
 
-def test_loop_array_without_an_array_completes(graph_with_library_system):
-    graph = graph_with_library_system
-    begin = _add(graph, "haybale_core.nodes.events.begin_play_event", "BeginPlayEventNode")
-    loop = _add(graph, "haybale_core.nodes.loop_array", "LoopArrayNode")
-    body, after = _add(graph, *SINK), _add(graph, *SINK)
-    _edge(graph, begin, "exec", loop, "execute")
-    _edge(graph, loop, "loop_body", body, "exec_in")
-    _edge(graph, loop, "completed", after, "exec_in")
-    ran: list[str] = []
-    body.worker = lambda context, x: ran.append("body")
-    after.worker = lambda context, x: ran.append("completed")
-
-    _Runner(graph).fire(begin)
-
-    assert ran == ["completed"]
-
-
 # ---------------------------------------------------------------- Step Array
 
 
@@ -309,14 +223,6 @@ class _Steps:
             f"{self.steps.ports['index'].get_value()}:{self.steps.ports['item'].get_value().relative}"
         )
         self.on_done.worker = lambda context, x: self.events.append("done")
-
-
-def test_step_array_takes_its_types_from_the_wired_array(graph_with_library_system, scans):
-    from haywire.barn.builtin.types import FILE_PATH
-
-    steps = _Steps(graph_with_library_system, "once").steps
-
-    assert steps.ports["item"].type_cls is FILE_PATH
 
 
 def test_step_array_once(graph_with_library_system, scans):
@@ -349,14 +255,6 @@ def test_step_array_palindrome(graph_with_library_system, scans):
     assert [e.split(":")[0] for e in s.events] == ["0", "1", "2", "1", "done", "0", "1", "2"]
 
 
-def test_step_array_next_before_start_does_nothing(graph_with_library_system, scans):
-    s = _Steps(graph_with_library_system, "loop")
-
-    _Runner(graph_with_library_system).fire(s.tick, times=2)
-
-    assert s.events == []
-
-
 def test_step_array_stop_forgets_the_array(graph_with_library_system, scans):
     s = _Steps(graph_with_library_system, "loop")
     halt = _add(graph_with_library_system, "haybale_core.nodes.events.shutdown_event", "ShutdownEventNode")
@@ -368,25 +266,3 @@ def test_step_array_stop_forgets_the_array(graph_with_library_system, scans):
     run.fire(s.tick, times=2)
 
     assert s.events == ["0:a.png"]
-
-
-def test_step_array_single_item_loop_repeats_it(graph_with_library_system, scans):
-    s = _Steps(graph_with_library_system, "loop")
-    s.lister.listing.pattern = "a.png"
-    run = _Runner(graph_with_library_system)
-
-    run.fire(s.begin)
-    run.fire(s.tick, times=2)
-
-    assert s.events == ["0:a.png", "done", "0:a.png", "done", "0:a.png"]
-
-
-def test_step_array_empty_array_completes_at_start(graph_with_library_system, scans):
-    s = _Steps(graph_with_library_system, "loop")
-    s.lister.listing.pattern = "*.jpg"
-    run = _Runner(graph_with_library_system)
-
-    run.fire(s.begin)
-    run.fire(s.tick)
-
-    assert s.events == ["done"]

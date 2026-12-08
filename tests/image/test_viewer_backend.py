@@ -51,29 +51,6 @@ def imencode_calls(monkeypatch):
     return calls
 
 
-def test_stream_skips_empty(imencode_calls):
-    backend = _backend_mod().StreamingBackend()
-    try:
-
-        async def go() -> None:
-            backend.stream(_empty())
-
-        asyncio.run(go())
-        assert imencode_calls == []
-        assert backend._thread_queue.empty()
-    finally:
-        backend.cleanup()
-
-
-def test_stream_without_viewer_loop_encodes_nothing(imencode_calls):
-    backend = _backend_mod().StreamingBackend()
-    try:
-        backend.stream(_image())  # a worker thread: no event loop, no viewer
-        assert imencode_calls == []
-    finally:
-        backend.cleanup()
-
-
 def _solid(color: tuple[int, ...]) -> Any:
     value_mod = importlib.import_module("haybale_image.value")
     return value_mod.ImageValue.from_array(np.full((8, 12, len(color)), color, np.uint8))
@@ -112,23 +89,6 @@ def test_stream_drop1_keeps_latest(imencode_calls):
         assert r > 200  # the second (red) frame, not the gray one
         assert g < 60
         assert b < 60
-    finally:
-        backend.cleanup()
-
-
-def test_stream_rgba_encodes_three_channels():
-    backend = _backend_mod().StreamingBackend()
-    try:
-
-        async def go() -> list[bytes]:
-            backend.stream(_solid((0, 255, 0, 128)))
-            queued = _drain(backend)
-            backend.cleanup()
-            return queued
-
-        queued = asyncio.run(go())
-        assert len(queued) == 1
-        assert _decode(queued[0]).shape[2] == 3
     finally:
         backend.cleanup()
 

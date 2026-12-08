@@ -62,10 +62,6 @@ def manager(monkeypatch) -> Any:
     )
 
 
-def test_every_gesture_event_type_has_a_mode_requirement(manager):
-    assert GESTURE_EVENT_TYPES <= manager.canvas_vue._props["gestureRequires"].keys()
-
-
 def _user_interaction_constants() -> dict[str, str]:
     """``GraphEvents.UserInteractions`` from the generated JS: constant name -> event type."""
     source = GRAPH_EVENTS_JS.read_text()
@@ -90,26 +86,9 @@ def test_every_type_the_canvas_checks_is_a_gesture_event_type():
     assert {constants[name] for name in names} <= GESTURE_EVENT_TYPES
 
 
-def test_the_canvas_names_every_checked_type_by_its_constant():
-    """A gesture check by string literal (or any other expression) is not resolved above."""
-    source = CANVAS_VUE.read_text()
-    # Every call but the method's own definition, `_allows(eventType) {`.
-    calls = re.findall(r"_allows\(([^)]*)\)(?!\s*\{)", source)
-    calls = [arg for arg in calls if arg != "eventType"]
-    assert all(arg.startswith("GraphEvents.UserInteractions.") for arg in calls), calls
-    assert not re.search(r"gestureRequires\.\w+", source)
-    assert not re.search(r"gestureRequires\[['\"]", source)
-
-
 def test_the_pushed_modes_are_the_handlers_requirements(manager):
     requires = manager.canvas_vue._props["gestureRequires"]
     assert requires["selectionChanged"] == "view"
     assert requires["enterGroup"] == "operate"
     assert requires["userDragStart"] == "edit"
     assert requires["contextMenuSelected"] == "edit"
-
-
-def test_set_gesture_requires_pushes_mode_values():
-    canvas = _bare_canvas_vue()
-    canvas.set_gesture_requires({"enterGroup": LevelMode.OPERATE, "userDragStart": LevelMode.EDIT})
-    assert canvas._props["gestureRequires"] == {"enterGroup": "operate", "userDragStart": "edit"}

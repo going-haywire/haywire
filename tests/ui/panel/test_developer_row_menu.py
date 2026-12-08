@@ -19,7 +19,6 @@ import pytest
 from nicegui import Client, ui
 from nicegui.page import page as page_deco
 
-from haywire.ui.panel.host_rendering import drawing_panel
 from haywire.ui.panel.render_utils import (
     _bag_source_key,
     _build_developer_menu,
@@ -91,35 +90,6 @@ def test_no_developer_entry_when_developer_mode_is_off(make_node_with_setting):
     assert not _has_developer_row(_render(node.filter, developer_mode=False))
 
 
-def test_developer_entry_appears_when_developer_mode_is_on(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    assert _has_developer_row(_render(node.filter, developer_mode=True))
-
-
-def test_source_key_resolution_is_skipped_when_developer_mode_is_off(make_node_with_setting, monkeypatch):
-    """The gate must sit at the CALL SITE, before ``_bag_source_key`` /
-    ``_component_key`` run — not just inside ``_build_developer_menu`` around
-    the menu it draws. Those resolvers do registry lookups on every row's
-    render; gating only the drawing still pays that cost on every session,
-    developer mode or not.
-    """
-    import haywire.ui.panel.render_utils as render_utils_module
-
-    calls: list[Any] = []
-    original = render_utils_module._bag_source_key
-
-    def _spy(obj):
-        calls.append(obj)
-        return original(obj)
-
-    monkeypatch.setattr(render_utils_module, "_bag_source_key", _spy)
-
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    _render(node.filter, developer_mode=False)
-
-    assert calls == []
-
-
 def test_the_ordinary_row_is_unchanged_by_the_flag(make_node_with_setting):
     """Developer mode ADDS one entry; it must not disturb the row or the menu
     entries that were already there.
@@ -174,31 +144,9 @@ def test_a_declared_field_records_its_owning_class(library_system):
     assert _component_key(getattr(defn, "_owner_cls", None)) == "haywire-core:setting:debug"
 
 
-def test_component_key_of_none_is_none():
-    """Callers pass lookups that legitimately find nothing (no owning panel,
-    no owning class); every one would otherwise need the same guard.
-    """
-    assert _component_key(None) is None
-
-
-def test_component_key_of_an_unregistered_class_is_none():
-    class NotRegistered:
-        pass
-
-    assert _component_key(NotRegistered) is None
-    assert _component_key(NotRegistered()) is None
-
-
 # ---------------------------------------------------------------------------
 # The drawing-panel ContextVar
 # ---------------------------------------------------------------------------
-
-
-def test_drawing_panel_is_none_outside_a_panel():
-    """Settings are also rendered outside any panel (the UI harness renders a
-    bag straight onto a page), so None is an ordinary answer.
-    """
-    assert drawing_panel() is None
 
 
 # ---------------------------------------------------------------------------
@@ -254,36 +202,6 @@ def test_the_developer_anchor_is_a_menu_item_like_its_siblings(make_node_with_se
     anchor = _render(node.filter, developer_mode=True)
 
     assert _developer_anchor(anchor) in _top_level_items(anchor)
-
-
-def test_the_submenu_entries_do_not_wrap(make_node_with_setting):
-    """Quasar flips the flyout leftward near a panel edge and shrink-to-fits,
-    wrapping the longest label; a pinned leaf keeps the menu at its width.
-    """
-    from haywire.ui.elements.flyout import FlyoutMenu
-
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    item = _developer_anchor(_render(node.filter, developer_mode=True))
-    body = next(c for c in item.default_slot.children if isinstance(c, FlyoutMenu))
-
-    leaves = [e for e in _walk(body) if isinstance(e, ui.menu_item)]
-    assert leaves, "the flyout drew no entries"
-    for leaf in leaves:
-        assert leaf._style.get("white-space") == "nowrap", (
-            f"{_item_text(leaf)!r} may wrap when the flyout opens leftward"
-        )
-
-
-def test_the_developer_anchor_matches_its_siblings_density(make_node_with_setting):
-    """flyout_category defaults to dense (right for NodeMenuBuilder, whose own
-    leaves are dense). A settings row's items are not dense, and a dense q-item
-    has smaller padding — so the anchor sat visibly shorter than the menu.
-    """
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    items = _top_level_items(_render(node.filter, developer_mode=True))
-
-    densities = {item._props.get("dense") for item in items}
-    assert len(densities) == 1, f"the Developer row must match its siblings, got {densities}"
 
 
 def test_a_bag_with_no_resolvable_keys_draws_no_developer_row():

@@ -69,14 +69,6 @@ def test_an_array_setting_round_trips_with_the_node(graph_with_library_system):
     assert all(type(item) is int for item in fresh.example.example_int_list)
 
 
-def test_a_default_list_saves_no_value(graph_with_library_system):
-    node = _node(graph_with_library_system).node
-    values = node._to_dict()["settings"]["example"]["values"]
-    for field in ("example_string_list", "example_int_list", "example_float_list"):
-        assert _desc(node, field).storage_key not in values
-        assert field not in values
-
-
 def test_a_promoted_list_port_carries_the_array_type(graph_with_library_system):
     from haybale_core.types import ARRAY
 
@@ -136,10 +128,3 @@ def test_demoting_a_list_keeps_its_value(graph_with_library_system):
 
     assert pid not in node.ports
     assert node.example.example_string_list == ["A"]
-
-
-def test_a_list_promotes_to_config(graph_with_library_system):
-    node = _node(graph_with_library_system).node
-    pid = _promote(node, "example_int_list", PortType.CONFIG)
-    assert node.ports[pid].is_config()
-    assert node.ports[pid].get_value() == [1, 2, 3]

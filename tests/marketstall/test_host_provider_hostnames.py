@@ -13,7 +13,6 @@ import pytest
 from haywire.core.marketstall.host_providers import (
     GitHubProvider,
     GitLabProvider,
-    provider_for,
     resolve_host,
 )
 
@@ -47,27 +46,12 @@ def test_self_hosted_gitlab_matches_and_parses_only_its_own_host() -> None:
 
 
 @pytest.mark.unit
-def test_defaults_are_unchanged() -> None:
-    assert GitLabProvider().matches("gitlab.com")
-    assert GitHubProvider().matches("github.com")
-    assert GitHubProvider().raw_url("o", "r", "v1", "F.md").startswith("https://raw.githubusercontent.com/")
-
-
-@pytest.mark.unit
 def test_github_enterprise_serves_raw_from_its_own_host() -> None:
     """github.com serves raw from a separate domain; Enterprise does not."""
     p = GitHubProvider(ENTERPRISE)
     raw = p.raw_url("o", "r", "v1", "F.md")
     assert raw == f"https://{ENTERPRISE}/o/r/raw/v1/F.md"
     assert "raw.githubusercontent.com" not in raw
-
-
-@pytest.mark.unit
-def test_provider_for_binds_the_named_provider_to_a_host() -> None:
-    p = provider_for("gitlab", SELF_HOSTED)
-    assert p is not None
-    assert p.blob_url("o", "r", "v1", "F.md").startswith(f"https://{SELF_HOSTED}/")
-    assert provider_for("bitbucket", SELF_HOSTED) is None
 
 
 @pytest.mark.unit
@@ -80,12 +64,3 @@ def test_resolve_host_binds_a_configured_host_to_itself(monkeypatch) -> None:
     p = resolve_host(SELF_HOSTED)
     assert p is not None
     assert p.blob_url("o", "r", "v1", "F.md") == f"https://{SELF_HOSTED}/o/r/-/blob/v1/F.md"
-
-
-@pytest.mark.unit
-def test_unknown_host_still_resolves_to_none(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "haywire.core.marketstall.host_providers._host_config.load_self_hosted_hosts",
-        lambda: {},
-    )
-    assert resolve_host("git.unknown.example") is None

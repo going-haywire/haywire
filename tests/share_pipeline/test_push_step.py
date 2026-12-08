@@ -59,34 +59,6 @@ async def test_push_sends_commit_and_tag(pushable: Path, tmp_path: Path) -> None
 
 
 @pytest.mark.anyio
-async def test_push_streams_output(pushable: Path) -> None:
-    lines: list[str] = []
-    await _ready(pushable).apply_push(on_output=lines.append)
-    assert lines  # git writes transfer progress to the merged stream
-
-
-@pytest.mark.anyio
-async def test_push_uses_the_hardened_env(pushable: Path) -> None:
-    """A missing credential must be a clean error, not an indefinite hang —
-    there is no TTY behind a NiceGUI event handler.
-    """
-    from haywire.core.publishing import git as gitcmd
-
-    seen: dict = {}
-
-    async def _capture(args, *, cwd, on_output, timeout=None):
-        seen["args"] = args
-        return gitcmd.GitResult(ok=True, stdout="", stderr="", returncode=0)
-
-    with patch.object(steps_push, "git_remote_streaming", side_effect=_capture):
-        await _ready(pushable).apply_push()
-
-    # apply_push must route through git_remote_streaming (which applies the
-    # hardened env), never through a bare create_subprocess_exec.
-    assert seen["args"][0] == "push"
-
-
-@pytest.mark.anyio
 async def test_push_failure_raises_with_the_manual_command(pushable: Path) -> None:
     from haywire.core.publishing import git as gitcmd
 

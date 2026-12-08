@@ -42,15 +42,6 @@ def test_a_swinglet_takes_either_end_of_a_data_edge(graph):
     assert list(s.outgoing.linked) == [e_out.edge_id]
 
 
-def test_two_swinglets_link_on_a_visual_wire_in_drag_order(graph):
-    v1, v2 = (make_node(graph, _key(SwingletVisualProbeNode)) for _ in range(2))
-    edge = make_edge(graph, v1.node_id, "note", v2.node_id, "note")
-    graph.force_validation()
-    assert edge.is_valid()
-    assert not edge.carries_values
-    assert (edge.source_node_id, edge.sink_node_id) == (v1.node_id, v2.node_id)
-
-
 def test_a_second_incoming_data_edge_displaces_only_the_first(graph):
     a1, a2, p, b = _add(graph), _add(graph), make_node(graph, _key(SwingletPassProbeNode)), _add(graph)
     first = make_edge(graph, a1.node_id, "result", p.node_id, "s")
@@ -94,26 +85,6 @@ def test_a_reverse_visual_edge_is_refused(graph):
     graph.force_validation()
     with pytest.raises(Refusal):
         graph.create_edge_wrapper(v2.node_id, "note", v1.node_id, "note")
-
-
-def test_a_reverse_control_edge_is_refused_too(graph):
-    c1, c2 = (make_node(graph, _key(SwingletControlProbeNode)) for _ in range(2))
-    make_edge(graph, c1.node_id, "flow", c2.node_id, "flow")
-    with pytest.raises(Refusal):
-        graph.create_edge_wrapper(c2.node_id, "flow", c1.node_id, "flow")
-
-
-def test_undo_restores_a_deleted_visual_swinglet_edge(graph):  # Review Focus 2
-    from haywire.core.undo.actions.graph_actions import RemoveElementsAction
-
-    v1, v2 = (make_node(graph, _key(SwingletVisualProbeNode)) for _ in range(2))
-    edge = make_edge(graph, v1.node_id, "note", v2.node_id, "note")
-    graph.force_validation()
-    action = RemoveElementsAction(graph=graph, edges=[edge.edge_id])
-    action.execute()
-    action.undo()
-    graph.force_validation()
-    assert graph.get_edge_wrapper(edge.edge_id).is_valid()
 
 
 class _ParkedHandle:

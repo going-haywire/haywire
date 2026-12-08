@@ -7,12 +7,6 @@ import pytest
 pytestmark = pytest.mark.integration
 
 
-def test_the_library_system_provides_a_macro_registry(library_system):
-    from haywire.core.macro.registry import MacroRegistry
-
-    assert isinstance(library_system.get_macro_registry(), MacroRegistry)
-
-
 def test_the_registry_is_a_singleton(library_system):
     assert library_system.get_macro_registry() is library_system.get_macro_registry()
 

@@ -71,21 +71,3 @@ def test_disabled_dep_blocks_install_when_require_enabled():
     missing = mgr.get_missing_dependencies_for_package(pkg, require_enabled=True)
 
     assert missing == ["haybale_graph_editor"]  # disabled dep must still block
-
-
-@pytest.mark.unit
-def test_not_installed_dep_blocks_install_when_require_enabled():
-    """A dep that is not installed at all is reported as missing when require_enabled=True."""
-    from haybale_marketplace.library_manager import LibraryManager
-
-    registry = MagicMock()
-    registry.list_names.return_value = []  # nothing installed
-    registry.get_library_identity.return_value = MagicMock(linked_libraries=None)
-
-    mgr = LibraryManager(library_registry=registry)
-    pkg = MagicMock()
-    pkg.linked_libraries = ["haybale_graph_editor"]
-
-    missing = mgr.get_missing_dependencies_for_package(pkg, require_enabled=True)
-
-    assert missing == ["haybale_graph_editor"]

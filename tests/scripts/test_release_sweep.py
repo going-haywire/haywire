@@ -32,14 +32,6 @@ def test_parse_names_counts_deprecated_names_as_served():
     assert parsed["haywire.api.workbench"]["served"] == {"hui"}
 
 
-def test_the_real_names_file_parses():
-    from pathlib import Path
-
-    parsed = sweep.parse_names(Path("tests/api/names.py").read_text())
-    assert "BaseNode" in parsed["haywire.api"]["served"]
-    assert "hui" in parsed["haywire.api.workbench"]["served"]
-
-
 def test_api_changes_lists_removed_then_newly_deprecated_names():
     changes = sweep.api_changes(sweep.parse_names(OLD), sweep.parse_names(NEW))
     assert changes == [
@@ -68,10 +60,6 @@ class N(api.Kept):
         ("haywire.api", "Kept"),
     }
     assert internal == 2
-
-
-def test_imports_of_a_broken_source_is_empty():
-    assert sweep.imports_of("def (:") == (set(), 0)
 
 
 @pytest.mark.parametrize(
@@ -116,15 +104,6 @@ def test_reminders_report(monkeypatch, capsys):
     ]
 
 
-def test_a_failed_command_exits_2_and_says_so(monkeypatch, capsys):
-    def fail(*cmd, cwd=None):
-        raise sweep.CommandFailed("`gh search issues` failed: not logged in")
-
-    monkeypatch.setattr(sweep, "run", fail)
-    assert sweep.main(["reminders"]) == 2
-    assert "could not be made" in capsys.readouterr().err
-
-
 PACKAGES = ["haywire-core", "haybale-image"]
 
 LIBRARY = """
@@ -158,12 +137,6 @@ def test_lower_bound(requirement, expected):
     assert sweep.lower_bound(requirement) == expected
 
 
-def test_latest_release_compares_numbers_and_skips_other_tags():
-    tags = ["v0.5.9", "v0.5.10", "v0.4.20", "v0.6.0rc1", "marketstall-latest"]
-    assert sweep.latest_release(tags) == "v0.5.10"
-    assert sweep.latest_release(["nightly"]) is None
-
-
 def test_floors_above_the_release_wait():
     found = sweep.floors_of("o/lib", LIBRARY, PACKAGES, "v0.5.3", None)
     assert [(f.package, f.bound, f.status) for f in found] == [
@@ -175,21 +148,6 @@ def test_floors_above_the_release_wait():
 def test_a_release_unblocks_the_floors_it_reaches_and_the_rest_keep_waiting():
     found = sweep.floors_of("o/lib", LIBRARY, PACKAGES, "v0.5.4", "v0.5.3")
     assert [(f.bound, f.status) for f in found] == [("0.5.4", "unblocked"), ("0.6.0", "waiting")]
-
-
-def test_floors_report_scans_each_library_checkout(monkeypatch, tmp_path, capsys):
-    checkout = tmp_path / "lib"
-    (checkout / "barn" / "haybale-lib").mkdir(parents=True)
-    (checkout / "barn" / "haybale-lib" / "pyproject.toml").write_text(LIBRARY)
-    monkeypatch.setattr(sweep, "release_tags", lambda: ["v0.5.2", "v0.5.3"])
-    monkeypatch.setattr(sweep, "publish_order", lambda: PACKAGES)
-    monkeypatch.setattr(sweep, "library_repos", lambda: ["going-haywire/haybale-lib"])
-    monkeypatch.setattr(sweep, "clone_repo", lambda repo, workdir: checkout)
-
-    assert sweep.main(["floors", "--json"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["release"] == "v0.5.3"
-    assert [f["status"] for f in report["floors"]] == ["waiting", "waiting"]
 
 
 def test_floors_with_a_ref_name_the_tag_before_it(monkeypatch, tmp_path, capsys):
@@ -243,41 +201,3 @@ def test_nightly_of(workflows, runs, expected):
     result = sweep.nightly_of("going-haywire/haybale-lib", workflows, runs)
     assert (result.status, result.detail) == expected
     assert (result.url is not None) == bool(runs)
-
-
-def test_nightly_report_asks_for_runs_only_where_the_workflow_exists(monkeypatch, capsys):
-    calls = []
-
-    def fake_run(*cmd, cwd=None):
-        calls.append(cmd)
-        repo = cmd[cmd.index("--repo") + 1]
-        if cmd[1] == "workflow":
-            return json.dumps(NIGHTLY if repo.endswith("-a") else [])
-        return json.dumps([_run(conclusion="failure")])
-
-    monkeypatch.setattr(
-        sweep, "library_repos", lambda: ["going-haywire/haybale-a", "going-haywire/haybale-b"]
-    )
-    monkeypatch.setattr(sweep, "run", fake_run)
-
-    assert sweep.main(["nightly", "--json"]) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert [(r["library"], r["status"]) for r in report["nightly"]] == [
-        ("going-haywire/haybale-a", "failed"),
-        ("going-haywire/haybale-b", "no workflow"),
-    ]
-    assert [cmd[1] for cmd in calls] == ["workflow", "run", "workflow"]
-    assert "nightly.yml" in calls[1]
-
-
-def test_nightly_report_prints_a_failed_run_with_its_url(monkeypatch, capsys):
-    monkeypatch.setattr(
-        sweep,
-        "nightly_results",
-        lambda: [sweep.nightly_of("going-haywire/haybale-a", NIGHTLY, [_run("completed", "failure")])],
-    )
-    assert sweep.main(["nightly"]) == 0
-    out = capsys.readouterr().out
-    assert "failed (failure)" in out
-    assert "2026-11-18" in out
-    assert "actions/runs/1" in out

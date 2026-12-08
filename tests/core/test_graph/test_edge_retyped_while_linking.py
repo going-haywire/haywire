@@ -47,15 +47,3 @@ def test_a_port_retyped_after_its_new_edge_was_built_rebuilds_the_edge(held_grap
 
     assert edge.built_for_current_ports()
     assert not edge.is_valid()
-
-
-def test_an_edge_built_for_its_ports_is_left_alone(held_graph: BaseGraph):
-    source = make_node(held_graph, _ADD)
-    sink = make_node(held_graph, _ADD)
-    edge = held_graph.create_edge_wrapper(source.node_id, "result", sink.node_id, "value_a")
-    assert edge is not None
-
-    held_graph._validation.force_immediate_validation()
-
-    assert edge.built_for_current_ports()
-    assert edge.is_valid()

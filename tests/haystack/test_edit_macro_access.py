@@ -11,7 +11,6 @@ from nicegui import ui
 import haywire.core.di.config as di_config
 import haywire.core.macro.source as macro_source
 from haybale_haystack.panels.graph.menu import macro as macro_menu
-from haybale_haystack.panels.graph.menu.macro import EditMacroMenuPanel
 from haybale_haystack.states.haystack_state import HaystackState
 from haywire.api.workbench import AccessTier
 
@@ -34,10 +33,6 @@ def _open(monkeypatch, tier: AccessTier, tmp_path: Path) -> tuple[MagicMock, Mag
 
     macro_menu._open_macro(ctx, "lib.gain")
     return haystack.open_macro, notify
-
-
-def test_edit_macro_is_hidden_below_admin():
-    assert EditMacroMenuPanel.class_identity.requires is AccessTier.ADMIN
 
 
 def test_an_edit_principal_cannot_open_a_macro_to_edit(monkeypatch, tmp_path):

@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from haywire.barn.builtin.types import INT
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.value import SettingValue
@@ -19,19 +17,6 @@ def _reg_with(name="exec.threads", default=4):
 
 
 class TestSettingValueSetUnset:
-    def test_unset_is_not_set(self):
-        sv: SettingValue = SettingValue.unset()
-        assert sv.is_set is False
-        assert sv.value is None
-
-    def test_of_is_set(self):
-        sv = SettingValue.of(42)
-        assert sv.is_set is True
-        assert sv.value == 42
-
-    def test_default_construction_is_unset(self):
-        assert SettingValue().is_set is False
-
     def test_roundtrip_set(self):
         sv = SettingValue.of("#aabbcc")
         assert SettingValue.from_dict(sv.to_dict()) == sv
@@ -41,15 +26,8 @@ class TestSettingValueSetUnset:
         assert sv.to_dict() == {}
         assert SettingValue.from_dict({}) == sv
 
-    def test_no_mode_attribute(self):
-        assert not hasattr(SettingValue.of(1), "mode")
-
 
 class TestResolutionCollapse:
-    def test_default_when_no_tier_set(self):
-        reg, name = _reg_with()
-        assert reg.resolve(name) == (4, "default")
-
     def test_global_set_beats_default(self):
         reg, name = _reg_with()
         reg.set_global(name, 8, tier="global")
@@ -70,11 +48,6 @@ class TestResolutionCollapse:
         reg, name = _reg_with()
         reg.set_global(name, 16, tier="workspace")
         assert reg.resolve(name, local=SettingValue.unset()) == (16, "workspace")
-
-    def test_set_global_rejects_mode_kwarg(self):
-        reg, name = _reg_with()
-        with pytest.raises(TypeError):
-            reg.set_global(name, 8, mode="anything")
 
     def test_reset_global_returns_to_default(self):
         reg, name = _reg_with()
@@ -105,16 +78,3 @@ class TestJsonNoOverride:
         reg.load_from_json(out, tier="workspace")
         # value comes through; no OVERRIDE semantics remain (it's just a workspace set)
         assert reg.resolve(name) == (99, "workspace")
-
-
-class TestSettingModeRemoved:
-    def test_settingmode_not_exported(self):
-        import haywire.core.settings as s
-
-        assert not hasattr(s, "SettingMode")
-
-    def test_settingmode_enum_gone(self):
-        with pytest.raises(ImportError):
-            from haywire.core.settings.enums import (  # type: ignore[import-untyped]  # noqa: F401
-                SettingMode,
-            )

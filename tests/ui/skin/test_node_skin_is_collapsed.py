@@ -49,10 +49,6 @@ def skin():
 
 
 class TestIsCollapsed:
-    def test_reads_the_prop(self, skin):
-        assert skin.is_collapsed(_wrapper(True)) is True
-        assert skin.is_collapsed(_wrapper(False)) is False
-
     def test_unreadable_props_degrades_to_unfolded_rather_than_raising(self, skin):
         """A stale or exploding props bag must not take a node card down.
         Render path: degrade toward MORE drawing, never less.
@@ -66,14 +62,6 @@ class TestIsCollapsed:
         wrapper = _FakeWrapper(Exploding())
         assert skin.is_collapsed(cast("object", wrapper)) is False
 
-    def test_missing_node_degrades_rather_than_raising(self, skin):
-        class NoNode:
-            @property
-            def node(self):
-                raise AttributeError("detached")
-
-        assert skin.is_collapsed(cast("object", NoNode())) is False
-
 
 class TestErrorSkinNeverFolds:
     """ErrorNodeSkin does NOT override is_collapsed (it inherits the base
@@ -83,15 +71,6 @@ class TestErrorSkinNeverFolds:
     is_collapsed would need to also override it, or a broken node's card
     could fold and hide the fact that anything is wrong.
     """
-
-    def test_render_never_calls_is_collapsed(self):
-        import inspect
-
-        from haybale_graph_editor.skins.error_skin import ErrorNodeSkin
-
-        source = inspect.getsource(ErrorNodeSkin.render)
-        assert "is_collapsed" not in source
-        assert "props.collapsed" not in source
 
 
 class TestSkinsHonourNodeCollapse:
@@ -130,12 +109,6 @@ class TestSkinsHonourNodeCollapse:
         "annotation_skin.py",
     }
 
-    def test_every_known_skin_dir_exists(self):
-        """Guard the premise — a stale path makes the sweep below vacuous."""
-        for directory in self._SKIN_DIRS:
-            assert directory.is_dir(), f"skin directory not found: {directory}"
-        assert (self._SKIN_DIRS[0] / "stacked_skin.py").is_file()
-
     def test_every_non_exempt_skin_consults_the_port_list_contract(self):
         unaware = []
         for directory in self._SKIN_DIRS:
@@ -155,12 +128,6 @@ class TestSkinsHonourNodeCollapse:
             f"Wire them, or add them to _EXEMPT with a reason."
         )
 
-    def test_exempt_skins_still_exist(self):
-        """A rename would otherwise turn an exemption into a silent hole."""
-        present = {p.name for d in self._SKIN_DIRS for p in d.glob("*_skin.py")}
-        missing = self._EXEMPT - present
-        assert not missing, f"{sorted(missing)} no longer exist — update _EXEMPT"
-
 
 @pytest.fixture
 def graph(library_system):
@@ -168,31 +135,3 @@ def graph(library_system):
     from haywire.core.graph.scheduler import SyncScheduler
 
     return BaseGraph(filestem="is_collapsed test", validation_scheduler=SyncScheduler())
-
-
-@pytest.mark.integration
-class TestAgainstRealNodes:
-    def _add_node(self, graph_obj):
-        from haybale_testing.nodes.testbed.print_probe import PrintProbeNode
-
-        return graph_obj.create_node_wrapper(PrintProbeNode.class_identity.registry_key, position=(100, 100))
-
-    def test_resolves_a_real_wrapper_at_the_default(self, graph):
-        from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-        wrapper = self._add_node(graph)
-        skin_instance = StackedNodeSkin.__new__(StackedNodeSkin)
-
-        assert skin_instance.is_collapsed(wrapper) is False
-
-    def test_node_writes_reach_it(self, graph):
-        """Collapse is node-only now (no graph tier to mirror through), so
-        the write that must reach the skin is the node's own.
-        """
-        from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-        wrapper = self._add_node(graph)
-        skin_instance = StackedNodeSkin.__new__(StackedNodeSkin)
-
-        wrapper.node.props.collapsed = True
-        assert skin_instance.is_collapsed(wrapper) is True

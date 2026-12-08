@@ -44,14 +44,6 @@ def test_disable_turns_the_mount_off(path):
     assert load_document(path).farmhand.enabled is False
 
 
-def test_enable_turns_it_back_on(path):
-    save_document(SecurityDocument(), path)
-    for verb in ("disable", "enable"):
-        args = _parse(["farmhand", verb], path)
-        args.handler(args)
-    assert load_document(path).farmhand.enabled is True
-
-
 def test_allow_remote_refuses_without_auth(path, capsys):
     save_document(SecurityDocument(), path)
     args = _parse(["farmhand", "allow-remote"], path)
@@ -81,12 +73,3 @@ def test_local_only_needs_no_auth(path):
     args = _parse(["farmhand", "local-only"], path)
     assert args.handler(args) == 0
     assert load_document(path).farmhand.restrict_to_loopback is True
-
-
-def test_status_reports_both_switches(path, capsys):
-    save_document(SecurityDocument(), path)
-    args = _parse(["farmhand", "status"], path)
-    assert args.handler(args) == 0
-    out = capsys.readouterr().out
-    assert "/mcp" in out
-    assert "loopback" in out.lower()

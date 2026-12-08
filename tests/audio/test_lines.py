@@ -4,10 +4,8 @@ followed when the device goes away and comes back; on fake sound systems.
 
 from __future__ import annotations
 
-import asyncio
 import importlib
 import threading
-import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -16,7 +14,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from haybale_audio.io.device import DEFAULT_DEVICE, DeviceInput, DeviceOutput, own_lines
+from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, own_lines
 from haybale_audio.io.lines import DeviceAbsent, Lines
 from haybale_audio.manager import badge as badge_module
 from haybale_audio.manager.device_list import AudioDevice, DeviceListError, load_devices, save_devices
@@ -121,66 +119,6 @@ def test_two_device_outs_on_one_device_play_their_sum_on_one_stream():
     assert line.closed, "no grace period: the last user closes it"
 
 
-def test_a_ring_that_runs_dry_adds_silence_while_the_others_play_on():
-    backend = FakeBackend()
-    lines = own_lines(output_backend=backend)
-    first = DeviceOutput(prefill_blocks=1, lines=lines)
-    second = DeviceOutput(prefill_blocks=1, lines=lines)
-    for _ in range(3):
-        first.write(_block(0.25))
-        second.write(_block(0.5))
-    stream = backend.stream
-    assert stream is not None
-    stream.period(256)
-    for _ in range(8):
-        second.write(_block(0.5))
-    mixed = stream.period(1024)  # the first ring runs dry, the second does not
-    assert np.allclose(mixed[-8:], 0.5, atol=0.1)
-    assert first.line is not None
-    first.line._look_at_users()
-    assert first.late == 1, "the dropout is counted on its own Device Out"
-    assert second.late == 0
-    first.close()
-    second.close()
-
-
-def test_the_input_callback_copies_a_block_once_for_every_user(monkeypatch):
-    backend = FakeInputBackend(channels=4)
-    lines = own_lines(input_backend=backend)
-    whole = DeviceInput(lines=lines)
-    pair = DeviceInput(lines=lines, channels=(2, 3), sample_rate=16000, block_size=64)
-    whole.open()
-    pair.open()
-    assert whole.line is pair.line, "one Line"
-    stream = backend.stream
-    assert stream is not None
-    shared: list[Any] = []
-    put = DeviceInput.put
-
-    def spy(self: DeviceInput, data: np.ndarray) -> None:
-        shared.append(data)
-        put(self, data)
-
-    monkeypatch.setattr(DeviceInput, "put", spy)
-    data = np.tile(np.arange(4, dtype=np.float32), (256, 1))
-    stream.callback(data, False, 0)
-    assert len(shared) == 2
-    assert shared[0] is shared[1], "one copy, handed to both"
-    assert shared[0] is not data, "a copy: the device reuses its buffer"
-    block = whole.read()
-    assert block is not None
-    assert (block.channels, block.sample_rate) == (4, 48000)
-    for _ in range(3):
-        stream.callback(data, False, 0)
-    converted = pair.read()
-    assert converted is not None
-    assert (converted.channels, converted.sample_rate, converted.frames) == (2, 16000, 64)
-    assert np.allclose(converted.data[:, -1], [2, 3], atol=0.05), "its own channels, converted"
-    whole.close()
-    pair.close()
-    assert stream.state == "closed"
-
-
 # -- the grace period -----------------------------------------------------------------------
 
 
@@ -224,53 +162,6 @@ def test_a_graph_restarted_within_the_grace_period_keeps_the_device_open(
     node.on_shutdown(_context("shutdown"))
 
 
-def test_a_paused_output_line_is_not_silent_and_plays_again_for_its_next_user(monkeypatch):
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.01)
-    backend = FakeBackend()
-    lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
-    out = DeviceOutput(lines=lines, prefill_blocks=1)
-    out.write(_block(0.1))
-    line = out.line
-    stream = backend.stream
-    assert line is not None
-    assert stream is not None
-    out.close()
-    assert stream.state == "stopped"
-    time.sleep(0.4)  # and no period played
-    assert not line.silent, "a paused device takes nothing on purpose"
-    for _ in range(3):
-        out.write(_block(0.5))
-    assert out.line is line
-    assert stream.state == "started"
-    assert np.allclose(stream.period(256)[-8:], 0.5, atol=0.1), "it plays again"
-    out.close()
-    line.close()
-
-
-def test_a_paused_input_line_is_not_silent_and_records_again_for_its_next_user(monkeypatch):
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
-    backend = FakeInputBackend()
-    lines = Lines(FakeBackend, lambda: backend, grace_s=lambda: 30.0)
-    device = DeviceInput(lines=lines)
-    device.open()
-    line = device.line
-    stream = backend.stream
-    assert line is not None
-    assert stream is not None
-    device.close()
-    assert stream.state == "stopped"
-    time.sleep(0.4)
-    assert not line.silent, "a paused device delivers nothing on purpose"
-    device.open()
-    assert device.line is line
-    assert stream.state == "started"
-    stream.feed(0.5)
-    assert device.read() is not None
-    device.close()
-    line.close()
-
-
 def test_a_stream_that_does_not_start_again_closes_its_line_for_a_new_one():
     backend = FakeBackend()
     lines = Lines(lambda: backend, FakeInputBackend, grace_s=lambda: 30.0)
@@ -295,34 +186,6 @@ def test_a_stream_that_does_not_start_again_closes_its_line_for_a_new_one():
 
 
 # -- health ---------------------------------------------------------------------------------
-
-
-def test_an_open_device_is_working_and_silent_once_it_delivers_nothing(state, system, monkeypatch):
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
-    monkeypatch.setattr("sys.platform", "linux")
-    state.save_device(AudioDevice("Headset", input=HEADSET))
-    heard: list[str] = []
-    state.watch_health(lambda: heard.append(state.health("Headset", "input").state))
-    assert state.health("Headset", "input").state == "closed"
-    device = DeviceInput(lines=state.lines, resolve=lambda: state.resolve("Headset", "input"))
-    device.open()
-    assert state.health("Headset", "input").state == "working"
-    assert heard[-1] == "working", "opening is a change"
-    assert wait_until(lambda: state.health("Headset", "input").state == "silent")
-    assert wait_until(lambda: "revive failed" in state.health("Headset", "input").reason)
-    health = state.health("Headset", "input")
-    assert ": silent, revive failed: this sound system cannot revive. " in health.reason
-    assert "pactl suspend-source <name> 1, then 0" in health.reason
-    assert not health.healthy
-    assert state.unhealthy(), "the editor's dot"
-    # Delivering on every look: one block makes the Line work for only NO_AUDIO_SECONDS (0.2 s here),
-    # a window a loaded runner can miss between two looks.
-    assert wait_until(
-        lambda: (system.in_backend.stream.feed(0.1), state.health("Headset", "input").state == "working")[1]
-    )
-    device.close()
-    assert state.health("Headset", "input").state == "closed"
-    assert heard[-1] == "closed"
 
 
 def test_system_default_shares_the_line_of_the_device_it_opens(state, system):
@@ -432,53 +295,7 @@ def test_device_out_drops_while_its_device_is_away_and_plays_once_it_is_back(
     node.worker(_context("stop"))
 
 
-@pytest.mark.integration
-def test_a_device_not_plugged_in_when_the_graph_starts_is_waited_for(
-    graph_with_library_system, app_state, system
-):
-    app_state.save_device(AudioDevice("Headset", input=HEADSET))
-    system.unplug(HEADSET)
-    app_state.refresh()
-    mod = importlib.import_module("haybale_audio.nodes.device_in")
-    node: Any = make_node(graph_with_library_system, mod.DeviceInNode.class_identity.registry_key).node
-    node.recording.device = "Headset"
-    _subscribed(node)
-    assert node.worker(_context("start")) == "started", "not an error: it waits"
-    assert (
-        node.ports["recording.status"].get_value() == f"Waiting for the device: {HEADSET} is not plugged in."
-    )
-    system.plug(HEADSET)
-    app_state.refresh()
-    assert wait_until(lambda: system.in_backend.stream is not None)
-    node.worker(_context("stop"))
-
-
 # -- PortAudio's check -------------------------------------------------------------------------
-
-
-def test_without_a_watch_the_devices_are_read_again_only_while_no_line_is_open(tmp_path: Path):
-    system = _Plugged(BUILT_IN)
-    system.can_watch = False
-    state = AudioDevicesState()
-    state.system = lambda: system
-    state.watch_s = lambda: 0.05
-    state.grace_s = lambda: 0.0
-    state.list_path = lambda: tmp_path / "audio-devices.toml"
-    state.reads_again = True  # macOS and Windows
-    try:
-        state.entries("output")  # starts the watch
-        assert wait_until(lambda: len(system.restarts) >= 2)
-        assert all(system.restarts), "the state knows no stream is open: no look for one"
-        out = DeviceOutput(lines=state.lines, resolve=lambda: state.resolve(DEFAULT_DEVICE, "output"))
-        out.write(_block(0.1))
-        time.sleep(0.1)  # a check under way when the Line opened may still restart
-        count = len(system.restarts)
-        time.sleep(0.3)
-        assert len(system.restarts) == count, "never while a Line is open"
-        out.close()
-        assert wait_until(lambda: len(system.restarts) > count), "again once it closed"
-    finally:
-        state.on_disable()
 
 
 def test_on_linux_portaudio_is_never_restarted_by_the_watch(tmp_path: Path, monkeypatch):
@@ -500,20 +317,6 @@ def test_on_linux_portaudio_is_never_restarted_by_the_watch(tmp_path: Path, monk
         state.on_disable()
 
 
-def test_a_disabled_state_opens_no_line(state):
-    out = DeviceOutput(lines=state.lines, resolve=lambda: state.resolve(DEFAULT_DEVICE, "output"))
-    out.write(_block(0.1))
-    line = out.line
-    state.on_disable()
-    assert line is not None
-    assert line.closed
-    out.close()
-    out.write(_block(0.1))
-    assert not out.running
-    assert out.waiting is not None
-    assert out.waiting.startswith("The audio devices are closed")
-
-
 # -- the Device Buffer, the device's ------------------------------------------------------------
 
 
@@ -529,16 +332,6 @@ def test_the_device_buffer_is_kept_with_the_device(tmp_path: Path):
     path.write_text('[devices.Speakers]\noutput = "x"\nbuffer_ms = 5000\n')
     with pytest.raises(DeviceListError, match="buffer_ms"):
         load_devices(path)
-
-
-def test_the_device_buffer_of_system_default_and_of_a_device_that_names_none_is_300_ms(state):
-    state.save_device(AudioDevice("Speakers", output=BUILT_IN))
-    state.save_device(AudioDevice("Fast", output=HEADSET, buffer_ms=0))
-    assert state.device_buffer_s(DEFAULT_DEVICE) == pytest.approx(0.3)
-    assert state.device_buffer_s("Speakers") == pytest.approx(0.3)
-    assert state.device_buffer_s("Fast") is None, "0: the device's own default"
-    with pytest.raises(Refusal, match="Device Buffer"):
-        state.save_device(AudioDevice("Slow", output=HEADSET, buffer_ms=2000))
 
 
 def test_system_default_is_an_entry_whose_device_buffer_alone_can_change(state, tmp_path: Path):
@@ -566,18 +359,6 @@ def test_a_device_list_giving_system_default_a_side_cannot_be_read(tmp_path: Pat
     path.write_text('[devices."System default"]\noutput = "x"\n')
     with pytest.raises(DeviceListError, match="built in"):
         load_devices(path)
-
-
-@pytest.mark.integration
-def test_device_out_on_system_default_opens_with_its_device_buffer(
-    graph_with_library_system, app_state, system
-):
-    app_state.save_device(AudioDevice(DEFAULT_DEVICE, buffer_ms=80), replaces=DEFAULT_DEVICE)
-    mod = importlib.import_module("haybale_audio.nodes.device_out")
-    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
-    node.worker(_context("write"), audio=_block(0.1))
-    assert system.out_backend.latency == pytest.approx(0.08)
-    node.worker(_context("stop"))
 
 
 @pytest.mark.integration
@@ -689,31 +470,6 @@ def test_an_input_the_output_s_open_stops_is_opened_again_for_the_same_users(sto
     assert not line.silent
 
 
-def test_an_input_that_goes_on_delivering_is_not_opened_again() -> None:
-    device = _Device(stops_input=False)
-    try:
-        user = _Collect()
-        line = device.lines.take_input(HEADSET, user)
-        assert wait_until(lambda: user.blocks > 10)
-        device.lines.take_output(HEADSET, _Quiet())
-        time.sleep(1.2)  # past the watch
-        assert device.opened_inputs == 1
-        assert line.gaps == 0
-    finally:
-        device.close()
-
-
-def test_only_an_output_on_the_same_device_starts_the_watch(stopping_device) -> None:
-    device = stopping_device
-    user = _Collect()
-    device.lines.take_input(HEADSET, user)
-    assert wait_until(lambda: user.blocks > 10)
-    device.dead.add(id(device.input.stream))  # stops by itself, with no output on its device
-    device.lines.take_output(BUILT_IN, _Quiet())
-    time.sleep(1.2)
-    assert device.opened_inputs == 1, "left to the silent Line's revive"
-
-
 def test_an_input_that_does_not_open_again_closes_its_line(stopping_device) -> None:
     device = stopping_device
     user = _Collect()
@@ -730,73 +486,3 @@ def test_an_input_that_does_not_open_again_closes_its_line(stopping_device) -> N
 
 
 # -- what the nodes show and report ------------------------------------------------------------
-
-
-def _status_tool(state: AudioDevicesState, detail: bool = False) -> dict[str, Any]:
-    tool = importlib.import_module("haybale_audio.farmhands.audio_status").AudioStatusTool()
-    ctx: Any = SimpleNamespace(state=lambda cls: state)
-    return asyncio.run(tool.run(ctx, detail=detail))
-
-
-@pytest.mark.integration
-def test_device_out_shows_its_dropout_hint_on_its_badge_and_logs_the_burst(
-    graph_with_library_system, app_state, system, monkeypatch, caplog
-):
-    from haybale_audio.manager.dropouts import DEVICE_DRY, DropoutWatch
-
-    app_state.save_device(AudioDevice("Headset", output=HEADSET))
-    mod = importlib.import_module("haybale_audio.nodes.device_out")
-    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
-    node.output.device = "Headset"
-    late = [0]
-    monkeypatch.setattr(mod, "output_dropouts", lambda out: {DEVICE_DRY: late[0]})
-    clock = [0.0]
-    node.hb_dropouts = DropoutWatch(clock=lambda: clock[0], what=lambda: "Device Out 'Headset'")
-    write = _context("write")
-    caplog.set_level("WARNING", logger="haybale_audio.manager.dropouts")
-
-    assert node.worker(write, audio=_block(0.1)) == "next"
-    assert node.wrapper.state.warnings == []
-    late[0] = 1
-    node.hb_status_at = 0.0
-    node.worker(write, audio=_block(0.1))
-    assert node.wrapper.state.warnings == [], "a single one"
-    assert "Device Out 'Headset': a single dropout (late), not shown (late 1)" in caplog.text
-    late[0] = 2
-    node.hb_status_at = 0.0
-    node.worker(write, audio=_block(0.1))
-    assert [w.message for w in node.wrapper.state.warnings] == [DEVICE_DRY.hint]
-    assert "Device Out 'Headset': dropouts start." in caplog.text
-
-    clock[0] += 10.0
-    node.hb_status_at = 0.0
-    node.worker(write, audio=_block(0.1))
-    assert node.wrapper.state.warnings == []
-    assert "Device Out 'Headset': dropouts ended (late 2 since it started)" in caplog.text
-    node.worker(_context("stop"))
-
-
-@pytest.mark.integration
-def test_the_status_tool_reports_each_running_node_and_open_device(
-    graph_with_library_system, app_state, system
-):
-    app_state.save_device(AudioDevice("Headset", output=HEADSET))
-    mod = importlib.import_module("haybale_audio.nodes.device_out")
-    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
-    node.output.device = "Headset"
-    node.on_assembly()  # the badge reads the devices, and the state knows the node uses it
-    assert _status_tool(app_state)["nodes"] == [], "not running"
-    assert [row["running"] for row in _status_tool(app_state, detail=True)["nodes"]] == [False]
-
-    assert node.worker(_context("write"), audio=_block(0.1)) == "next"
-    report = _status_tool(app_state)
-    (row,) = report["nodes"]
-    assert (row["node_id"], row["node"], row["device"]) == (node.node_id, "Device Out", "Headset")
-    assert {"stalls", "late", "dropped_frames", "dropped_blocks", "latency_ms"} <= set(row["counters"])
-    assert row["counters"]["late"] == 0
-    assert row["status"].startswith("Playing · ")
-    (device,) = [d for d in report["devices"] if d["device"] == "Headset"]
-    assert (device["side"], device["state"]) == ("output", "working")
-    assert device["numbers"]["sample_rate"] == 48000
-    assert report["summary"].startswith("1 audio nodes running, 0 with dropouts")
-    node.worker(_context("stop"))

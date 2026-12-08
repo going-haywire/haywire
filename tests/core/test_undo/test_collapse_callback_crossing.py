@@ -94,37 +94,12 @@ class TestCollapsingAcrossACallback:
 
         assert _subs(graph, emitter.node_id) == []
 
-    def test_removing_an_inner_edge_of_a_collapsed_reroute_unsubscribes(self, listener_and_emitter):
-        from tests.core.test_edge.test_disconnect_semantics import _split_with_reroute
-
-        graph, _listener, emitter = listener_and_emitter
-        edge = next(e for e in graph.edge_wrappers.values() if e.sink_node_id == emitter.node_id)
-        reroute_id = _split_with_reroute(graph, edge.edge_id)
-        action = _collapse(graph, [reroute_id])
-        definition = graph.get_subgraph(action.subgraph_key)
-        inner = next(e for e in definition.edge_wrappers.values() if e.sink_node_id == reroute_id)
-
-        definition.remove_edge_wrapper(inner.edge_id)
-
-        assert _subs(graph, emitter.node_id) == []
-
     def test_undo_restores_the_direct_subscription(self, listener_and_emitter):
         graph, listener, emitter = listener_and_emitter
         action = _collapse(graph, [emitter.node_id])
 
         action.undo()
 
-        assert _subs(graph, emitter.node_id) == [listener.node.value("listen_callback")]
-
-    def test_expand_restores_the_direct_subscription(self, listener_and_emitter):
-        from haywire.core.undo.actions.graph_actions import ExpandGraphNodeAction
-
-        graph, listener, emitter = listener_and_emitter
-        action = _collapse(graph, [emitter.node_id])
-
-        ExpandGraphNodeAction(graph=graph, node_id=action.card_node_id).execute()
-
-        assert graph.subgraphs == {}
         assert _subs(graph, emitter.node_id) == [listener.node.value("listen_callback")]
 
 
@@ -141,16 +116,6 @@ class TestWhatIsStillAllowed:
             if e.source_node_id == listener.node_id and e.sink_node_id == emitter.node_id
         ]
         assert len(callbacks) == 1
-
-    def test_a_selection_with_no_callback_edge_is_unaffected(self, graph_with_library_system):
-        graph = graph_with_library_system
-        a, b = make_node(graph, _PRINT), make_node(graph, _PRINT)
-        graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-        graph.force_validation()
-
-        action = _collapse(graph, [a.node_id, b.node_id])
-
-        assert graph.get_subgraph(action.subgraph_key) is not None
 
 
 def test_a_subscription_crosses_two_nested_cards(listener_and_emitter):

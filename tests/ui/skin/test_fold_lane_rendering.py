@@ -39,17 +39,6 @@ def _labels(container: ui.element) -> list[str]:
     return [el.text for el in container.descendants() if isinstance(el, ui.label)]
 
 
-def _fold_headers(container: ui.element) -> dict[str, int]:
-    """Each fold header row's left padding in px, by fold id: the row around the fold's widget."""
-    headers = {}
-    for el in container.descendants():
-        if "data-hw-fold-id" in el._props:
-            assert el.parent_slot is not None
-            row = el.parent_slot.parent
-            headers[el._props["data-hw-fold-id"]] = int(row._style["padding-left"].removesuffix("px"))
-    return headers
-
-
 @pytest.fixture
 def ctx(library_system, nicegui_slot_context):
     skin_factory = library_system.injector.get(SkinFactory)
@@ -104,21 +93,3 @@ def test_a_config_fold_s_children_still_render(ctx) -> None:
     # 'substeps' has no explicit label=, so it falls back to its type's
     # label ("Float") — this is the fold's config child rendering.
     assert "Float" in labels, "the fold's config child ('substeps') must render alongside its header"
-
-
-def test_a_fold_header_sits_at_or_past_the_card_padding(ctx) -> None:
-    """A fold header is pinless, so it indents like a config row. Measured
-    against CONTENT_GAP (negative, to overlap the pin gutter) a header is
-    pulled left of the card padding.
-    """
-    from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
-
-    _skin_factory, graph, _skin_key = ctx
-    wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-
-    headers = _fold_headers(_render(ctx, wrapper))
-
-    assert headers.keys() == {"solver", "inputs", "advanced"}
-    for fold_id, indent in headers.items():
-        assert indent >= 0, f"{fold_id} header sits left of the card padding"

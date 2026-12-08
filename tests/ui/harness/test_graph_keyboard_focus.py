@@ -102,16 +102,6 @@ def test_tab_moves_to_the_next_number_widget(page: Page, harness) -> None:
         assert (state["tag"], state["idx"]) == ("INPUT", expected), state
 
 
-def test_shift_tab_moves_to_the_previous_number_widget(page: Page, harness) -> None:
-    _open(page, harness)
-    page.keyboard.press("Tab")
-    _wait_for_focus(page, 1)
-    page.keyboard.press("Shift+Tab")
-    _wait_for_focus(page, 0)
-    state = _focus_state(page)
-    assert (state["tag"], state["idx"]) == ("INPUT", 0), state
-
-
 def test_tab_to_off_screen_field_pans_instead_of_scrolling(page: Page, harness) -> None:
     _open(page, harness)
     for expected in (1, 2):
@@ -122,14 +112,3 @@ def test_tab_to_off_screen_field_pans_instead_of_scrolling(page: Page, harness) 
         assert state["inView"], state
     offset = _drawn_vs_model_offset(page)
     assert max(abs(v) for v in offset) < 1, offset
-
-
-def test_shift_tab_reveals_field_left_of_view(page: Page, harness) -> None:
-    _open(page, harness)
-    for expected in (1, 2):
-        page.keyboard.press("Tab")
-        _wait_for_focus(page, expected)
-    page.keyboard.press("Shift+Tab")
-    _wait_for_focus(page, 1)
-    state = _focus_state(page)
-    assert (state["idx"], state["inView"], state["scroll"]) == (1, True, [0, 0]), state

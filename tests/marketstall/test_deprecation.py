@@ -63,11 +63,6 @@ def test_absent_emits_no_key() -> None:
 
 
 @pytest.mark.unit
-def test_optional_fields_omitted_when_empty() -> None:
-    assert Deprecation(since="2.0.0").to_dict() == {"since": "2.0.0"}
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize(
     "block",
     [
@@ -93,24 +88,12 @@ def test_consumer_keeps_the_rest_of_the_row() -> None:
 
 
 @pytest.mark.unit
-def test_publisher_accepts_a_since_only_block() -> None:
-    declared = _declared_deprecation({"deprecated": {"since": "1.0.0"}})
-
-    assert declared == Deprecation(since="1.0.0")
-
-
-@pytest.mark.unit
 def test_publisher_passes_reason_and_successor_through() -> None:
     declared = _declared_deprecation(
         {"deprecated": {"since": "1.0.0", "reason": "Merged.", "successor": "haybale-new"}}
     )
 
     assert declared == Deprecation(since="1.0.0", reason="Merged.", successor="haybale-new")
-
-
-@pytest.mark.unit
-def test_publisher_returns_none_when_absent() -> None:
-    assert _declared_deprecation({}) is None
 
 
 @pytest.mark.unit

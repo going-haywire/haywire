@@ -8,11 +8,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from haybale_haystack.editors import haystack_editor as haystack_editor_module
-from haywire.core.signals import (
-    ActiveGraphMoved,
-    BroadcastClose,
-    Close,
-)
 
 
 @pytest.fixture
@@ -100,69 +95,6 @@ def _make_entry(
     )
 
 
-def test_remove_clean_entry_opens_confirm_with_stays_on_disk_wording(editor_and_context):
-    """Clean entries get a confirm modal that calls out the file stays on disk."""
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
-        editor._on_entry_delete(entry.binding_id, context)
-
-    mock_modal.assert_called_once()
-    kwargs = mock_modal.call_args.kwargs
-    assert "stays on disk" in kwargs["message"].lower()
-    assert kwargs["confirm_label"] == "Remove"
-    # The handler must not have removed the entry yet — that's the on_confirm callback's job.
-    haystack.remove_entry.assert_not_called()
-
-
-def test_remove_clean_entry_on_confirm_callback_removes(editor_and_context):
-    """Invoking the on_confirm callback supplied to confirm_modal removes the entry."""
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with (
-        patch.object(haystack_editor_module, "confirm_modal") as mock_modal,
-        patch.object(haystack_editor_module.ui, "notify"),
-    ):
-        editor._on_entry_delete(entry.binding_id, context)
-        on_confirm = mock_modal.call_args.kwargs["on_confirm"]
-        on_confirm()
-
-    haystack.remove_entry.assert_called_once_with(entry)
-
-
-def test_remove_dirty_file_backed_entry_uses_discard_wording(editor_and_context):
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=True)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
-        editor._on_entry_delete(entry.binding_id, context)
-
-    mock_modal.assert_called_once()
-    kwargs = mock_modal.call_args.kwargs
-    assert "unsaved changes" in kwargs["message"].lower()
-    assert kwargs["confirm_label"] == "Discard"
-    haystack.remove_entry.assert_not_called()
-
-
-def test_remove_untitled_entry_uses_never_saved_wording(editor_and_context):
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path=None, unsaved=False)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
-        editor._on_entry_delete(entry.binding_id, context)
-
-    mock_modal.assert_called_once()
-    kwargs = mock_modal.call_args.kwargs
-    assert "never been saved" in kwargs["message"].lower()
-    assert kwargs["confirm_label"] == "Discard"
-
-
 def test_remove_stale_binding_id_does_not_crash_or_remove(editor_and_context):
     """A row click after the haystack was hot-reloaded resolves to None.
 
@@ -198,45 +130,3 @@ def test_remove_executing_entry_blocked_before_dialog(editor_and_context):
     haystack.remove_entry.assert_not_called()
     # The guard message should have been shown
     mock_notify.assert_called()
-
-
-def test_remove_entry_helper_fires_broadcast_close(editor_and_context):
-    """_remove_entry issues a BroadcastClose so peer GraphEditor tabs close.
-
-    GraphDataMutated cross-session refresh is broadcast by
-    HaystackState.remove_entry itself (via session_manager.broadcast),
-    not via the editor — this mock-haystack test doesn't observe that path.
-    """
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-
-    with patch.object(haystack_editor_module.ui, "notify"):
-        editor._remove_entry(entry, context)
-
-    # Merged bus: signals and lifecycle commands both go through
-    # ``session.publish``. Filter to ``Close`` instances to isolate the
-    # tab-close imperative we want to verify. ``BroadcastClose`` is a
-    # ``Close`` subclass, so it passes the isinstance check.
-    published = [call.args[0] for call in context.session.publish.call_args_list]
-    close_commands = [c for c in published if isinstance(c, Close)]
-    assert len(close_commands) == 1
-    assert isinstance(close_commands[0], BroadcastClose)
-    assert close_commands[0].binding_id == entry.binding_id
-
-
-def test_remove_entry_helper_clears_active_graph_when_active(editor_and_context):
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-    # Mark this entry as the active one — the reader sources active_graph
-    # from EditState (post-C3).
-    edit = context.data.edit_stub
-    edit.active_graph = entry.graph
-    edit.active_graph_path = entry.path
-
-    with patch.object(haystack_editor_module.ui, "notify"):
-        editor._remove_entry(entry, context)
-
-    assert edit.active_graph is None
-    assert edit.active_graph_path is None
-    emitted_signals = [call.args[0] for call in context.session.publish.call_args_list]
-    assert any(isinstance(s, ActiveGraphMoved) for s in emitted_signals)

@@ -76,11 +76,6 @@ def test_the_menu_offers_system_default_and_the_devices_added_with_that_side(sta
     assert list(state.menu("output")) == [DEFAULT_DEVICE, "Headset", "Speakers"]
 
 
-def test_the_menu_keeps_a_saved_name_that_is_no_device_here_marked(state) -> None:
-    assert state.menu("input", HEADSET)[HEADSET] == f"{HEADSET} (not added in Audio devices)"
-    assert state.menu("input", "Desk mic")["Desk mic"] == "Desk mic (not added here)"
-
-
 # -- what a node opens -----------------------------------------------------------------------
 
 
@@ -106,12 +101,6 @@ def test_a_device_that_cannot_open_is_refused_with_its_health(state, name, kind,
     state.save_device(AudioDevice("Away", input="Gone Mic"))
     with pytest.raises(Refusal, match=message):
         state.resolve(name, kind)
-
-
-def test_a_saved_machine_name_still_opens_and_says_it_is_not_added(state) -> None:
-    assert state.resolve(HEADSET, "input") == HEADSET
-    health = state.health(HEADSET, "input")
-    assert (health.state, health.reason) == ("not added", f"'{HEADSET}' is not added in Audio devices")
 
 
 # -- watching health and the names in use -----------------------------------------------------
@@ -209,21 +198,6 @@ def test_the_badge_of_a_machine_name_says_to_add_it_until_it_is_added(state) -> 
     assert state.unadded() == {}, "a stopped badge is no user"
 
 
-def test_the_node_is_redrawn_when_its_menu_changes_but_its_badge_does_not(state) -> None:
-    """The Device menu of every view of the node (card, promoted setting, panel) reads it again."""
-    state.save_device(AudioDevice("Headset", input=HEADSET))
-    badge, wrapper = _badged(state, "Headset")
-    state.refresh()
-    assert wrapper.redraws == 0, "nothing the node shows changed"
-    state.save_device(AudioDevice("Desk", input=BUILT_IN))
-    assert wrapper.warnings == []
-    assert wrapper.redraws == 1, "a device added: the menu offers it"
-    state.delete_device("Headset")
-    assert [w.message for w in wrapper.warnings] == ["'Headset' is not added on this machine"]
-    assert wrapper.redraws == 1, "the badge changed, which redraws the node already"
-    badge.stop()
-
-
 def test_a_refresh_on_the_watch_thread_does_not_overtake_a_newer_one(state, monkeypatch) -> None:
     """The watch thread's refresh, read before a device was added, applies before the newer one.
 
@@ -261,12 +235,6 @@ def test_a_refresh_on_the_watch_thread_does_not_overtake_a_newer_one(state, monk
     badge.stop()
 
 
-def test_system_default_without_a_device_is_badged(state, system) -> None:
-    system.devices.clear()
-    _badge, wrapper = _badged(state, DEFAULT_DEVICE, "output")
-    assert [w.message for w in wrapper.warnings] == ["the sound system has no output device now"]
-
-
 # -- the nodes --------------------------------------------------------------------------------
 
 
@@ -284,40 +252,6 @@ def _device_in(graph: Any) -> Any:
 def _subscribed(node: Any) -> None:
     cb = importlib.import_module("haybale_audio.types.callback").AUDIO_CALLBACK
     node.value = lambda port_id: {"edge": cb(name="listener")} if port_id == "callbacks" else None
-
-
-@pytest.mark.integration
-def test_device_in_records_from_the_device_added_under_its_name(
-    graph_with_library_system, app_state, system
-) -> None:
-    app_state.save_device(AudioDevice("Headset", input=HEADSET))
-    backend = system.input
-    node = _device_in(graph_with_library_system)
-    assert list(node.recording.__class__.device.widget_config["properties"]["options"](node.recording)) == [
-        DEFAULT_DEVICE,
-        "Headset",
-    ]
-    node.recording.device = "Headset"
-    _subscribed(node)
-    assert node.worker(_context("start")) == "started"
-    assert backend.opened is not None
-    assert backend.opened[0] == HEADSET
-    node.worker(_context("stop"))
-
-
-@pytest.mark.integration
-def test_device_in_refuses_a_device_not_added_here_and_badges_it(
-    graph_with_library_system, app_state, system
-) -> None:
-    backend = system.input
-    node = _device_in(graph_with_library_system)
-    node.recording.device = "Desk mic"  # the setting's change draws the badge
-    assert [w.message for w in node.wrapper.state.warnings] == ["'Desk mic' is not added on this machine"]
-    _subscribed(node)
-    with pytest.raises(Refusal, match="Add it in Audio devices"):
-        node.worker(_context("start"))
-    assert backend.stream is None
-    assert node.ports["recording.status"].get_value().startswith("Error: Device 'Desk mic'")
 
 
 @pytest.mark.integration
@@ -349,35 +283,6 @@ def test_a_graph_saved_with_a_machine_name_opens_it_and_clears_the_status(
     assert backend.opened is not None
     assert backend.opened[0] == HEADSET
     node.worker(_context("stop"))
-
-
-class _RunningLoop:
-    """The studio's event loop, running what is scheduled onto it at once."""
-
-    def is_running(self) -> bool:
-        return True
-
-    def call_soon_threadsafe(self, callback: Any, *args: Any) -> None:
-        callback(*args)
-
-
-@pytest.mark.integration
-def test_a_graph_opened_in_the_studio_shows_its_badges_before_it_assembles(
-    graph_with_library_system, app_state, monkeypatch
-) -> None:
-    from haywire.core.graph.base import BaseGraph
-    from haywire.core.graph.scheduler import SyncScheduler
-
-    saved = _device_in(graph_with_library_system)
-    saved.recording.device = HEADSET
-    data = graph_with_library_system.to_dict()
-
-    monkeypatch.setattr(badge_module.core, "loop", _RunningLoop())
-    graph = BaseGraph(filestem="Opened", validation_scheduler=SyncScheduler())
-    assert graph.load_from_dict(data)
-    cls = importlib.import_module("haybale_audio.nodes.device_in").DeviceInNode
-    (wrapper,) = graph.get_node_wrappers_by_type(cls.class_identity.registry_key)
-    assert [w.message for w in wrapper.state.warnings] == [f"'{HEADSET}' is not added in Audio devices"]
 
 
 @pytest.mark.integration

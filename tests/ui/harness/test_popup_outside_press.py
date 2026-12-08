@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page
 
 from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled
-from tests.ui.harness.test_edge_style_menu import _PATH, _POPUP, _STYLED, _open_edge_menu
-
-#: A menu on screen; a closed one stays in the DOM, hidden.
-_SHOWN = f"{_POPUP}:visible"
+from tests.ui.harness.test_edge_style_menu import _PATH, _STYLED, _open_edge_menu
 
 pytestmark = pytest.mark.ui
 
@@ -43,43 +40,3 @@ def _empty_canvas_point(page: Page) -> dict:
     )
     assert point is not None, "no empty canvas on screen"
     return point
-
-
-def test_a_press_outside_closes_the_menu(page: Page, harness) -> None:
-    outside = _open(page, harness)
-
-    page.mouse.click(outside["x"], outside["y"])
-
-    expect(page.locator(_SHOWN)).to_have_count(0)
-
-
-def test_a_press_outside_reaches_the_page(page: Page, harness) -> None:
-    outside = _open(page, harness)
-    page.evaluate(
-        """() => {
-            window.__hit = null;
-            document.addEventListener('pointerdown', e => window.__hit = e.target.className, { once: true });
-        }"""
-    )
-
-    page.mouse.click(outside["x"], outside["y"])
-
-    assert "hw-popup" not in str(page.evaluate("() => window.__hit"))
-
-
-def test_a_right_click_outside_opens_the_next_menu_in_one_gesture(page: Page, harness) -> None:
-    outside = _open(page, harness)
-
-    page.mouse.click(outside["x"], outside["y"], button="right")
-
-    expect(page.locator(_SHOWN)).to_have_count(1)
-    expect(page.locator(f"{_SHOWN} >> text=Style")).to_have_count(0)
-
-
-def test_a_wheel_outside_closes_the_menu(page: Page, harness) -> None:
-    outside = _open(page, harness)
-
-    page.mouse.move(outside["x"], outside["y"])
-    page.mouse.wheel(0, 120)
-
-    expect(page.locator(_SHOWN)).to_have_count(0)

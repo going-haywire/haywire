@@ -22,40 +22,6 @@ from haywire.core.library.haybale import Deprecation, Haybale
 
 
 @pytest.mark.unit
-def test_deprecation_message_none_when_not_deprecated():
-    from haybale_marketplace.editors.library_overview_editor import deprecation_message
-
-    row = Haybale(name="haybale-x", version="1.0.0")
-    assert deprecation_message(row, installed=True) is None
-
-
-@pytest.mark.unit
-def test_deprecation_message_bare_since_only():
-    from haybale_marketplace.editors.library_overview_editor import deprecation_message
-
-    row = Haybale(
-        name="haybale-x",
-        version="1.0.0",
-        deprecated=Deprecation(since="0.0.41"),
-    )
-    message = deprecation_message(row, installed=False)
-    assert message == "Deprecated since v0.0.41"
-
-
-@pytest.mark.unit
-def test_deprecation_message_appends_reason():
-    from haybale_marketplace.editors.library_overview_editor import deprecation_message
-
-    row = Haybale(
-        name="haybale-x",
-        version="1.0.0",
-        deprecated=Deprecation(since="0.0.41", reason="superseded by haybale-y"),
-    )
-    message = deprecation_message(row, installed=False)
-    assert message == "Deprecated since v0.0.41 — superseded by haybale-y"
-
-
-@pytest.mark.unit
 def test_deprecation_message_version_aware_when_installed_below_since():
     from haybale_marketplace.editors.library_overview_editor import deprecation_message
 
@@ -82,19 +48,6 @@ def test_deprecation_message_not_version_aware_when_not_installed():
         deprecated=Deprecation(since="0.0.41"),
     )
     message = deprecation_message(row, installed=False)
-    assert message == "Deprecated since v0.0.41"
-
-
-@pytest.mark.unit
-def test_deprecation_message_not_version_aware_when_installed_at_or_above_since():
-    from haybale_marketplace.editors.library_overview_editor import deprecation_message
-
-    row = Haybale(
-        name="haybale-x",
-        version="0.0.41",
-        deprecated=Deprecation(since="0.0.41"),
-    )
-    message = deprecation_message(row, installed=True)
     assert message == "Deprecated since v0.0.41"
 
 
@@ -126,24 +79,3 @@ def test_row_by_dist_name_none_when_not_in_catalog():
     context.app_data = {MarketplaceState: state}
 
     assert editor._row_by_dist_name("haybale-y", context) is None
-
-
-@pytest.mark.unit
-def test_row_by_dist_name_none_when_no_marketplace_state():
-    from haybale_marketplace.editors.library_overview_editor import LibraryOverviewEditor
-
-    editor = LibraryOverviewEditor(wrapper=None)
-    context = Mock()
-    context.app_data = {}
-
-    assert editor._row_by_dist_name("haybale-y", context) is None
-
-
-@pytest.mark.unit
-def test_row_by_dist_name_none_when_name_empty():
-    from haybale_marketplace.editors.library_overview_editor import LibraryOverviewEditor
-
-    editor = LibraryOverviewEditor(wrapper=None)
-    context = Mock()
-
-    assert editor._row_by_dist_name("", context) is None

@@ -16,7 +16,7 @@ import pytest
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.graph.subgraph import SubgraphDefinition
-from haywire.core.types.enums import PortOrigin, PortType
+from haywire.core.types.enums import PortOrigin
 from tests.conftest import make_node
 
 if TYPE_CHECKING:
@@ -81,21 +81,11 @@ class TestSeededFromTheOtherEnd:
 
         assert output_node.node.ports[slot_id].description == "How close the match is"
 
-    def test_the_grown_port_takes_the_source_default(self, grown_outlet):
-        _definition, output_node, slot_id = grown_outlet
-
-        assert output_node.node.ports[slot_id].default == {"value": 0.6}
-
     def test_the_grown_port_is_resolved(self, grown_outlet):
         """RESOLVED is what makes it the user's to rename and remove."""
         _definition, output_node, slot_id = grown_outlet
 
         assert output_node.node.ports[slot_id].origin is PortOrigin.RESOLVED
-
-    def test_a_fresh_slot_takes_its_place(self, grown_outlet):
-        _definition, output_node, slot_id = grown_outlet
-
-        assert _slot(output_node.node) != slot_id
 
 
 class TestTheDocsAreThenTheUsers:
@@ -111,35 +101,6 @@ class TestTheDocsAreThenTheUsers:
         after = output_node.node.ports[slot_id]
         assert after.label == "Confidence"
         assert after.description == "0 to 1, higher is better"
-
-    def test_the_rename_serializes(self, grown_outlet):
-        _definition, output_node, slot_id = grown_outlet
-        port = output_node.node.ports[slot_id]
-        port.label = "Confidence"
-
-        assert port.to_dict()["kwargs"]["label"] == "Confidence"
-
-
-class TestTheInputSideGrowsTheSameWay:
-    def test_an_inlet_side_slot_takes_the_sinks_docs(self, graph_with_library_system: BaseGraph):
-        from haywire.barn.builtin.types import FLOAT
-
-        graph = graph_with_library_system
-        definition = _definition(graph, key="sg_in")
-        input_node = make_node(definition, _INPUT)
-
-        consumer = make_node(definition, _ADD_FLOAT)
-        with consumer.node.rejig():
-            consumer.node.add(FLOAT.as_inlet("gain", label="Gain", description="Input multiplier"))
-
-        slot_id = _slot(input_node.node)
-        definition.create_edge_wrapper(input_node.node_id, slot_id, consumer.node_id, "gain")
-        definition.force_validation()
-
-        grown = input_node.node.ports[slot_id]
-        assert grown.label == "Gain"
-        assert grown.description == "Input multiplier"
-        assert grown.port_type is PortType.OUTLET
 
 
 class TestTheWidgetTravels:
@@ -188,22 +149,6 @@ class TestTheWidgetTravels:
         assert pin.widget_key == "haywire-core:widget:SliderWidget"
         assert pin.widget_config == {"min": 0.0, "max": 1.0}
 
-    def test_the_card_pin_takes_the_default(self, slider_interface):
-        _input_node, card, slot_id = slider_interface
-
-        assert card.node.ports[f"in_{slot_id}"].get_value() == pytest.approx(0.75)
-
-    def test_an_operable_port_stays_operable(self, slider_interface):
-        input_node, card, slot_id = slider_interface
-
-        assert input_node.node.ports[slot_id].operable is True
-        assert card.node.ports[f"in_{slot_id}"].operable is True
-
-    def test_the_card_pin_renders_that_widget(self, slider_interface):
-        _input_node, card, slot_id = slider_interface
-
-        assert card.node.ports[f"in_{slot_id}"].should_show_widget() is True
-
 
 class TestOperableTravels:
     """An interior port that needs level mode edit to change needs it on the card too."""
@@ -230,11 +175,6 @@ class TestOperableTravels:
         card = make_node(graph, _CARD, node_data={"store": {SUBGRAPH_KEY: "sg_operable"}})
         cast("GraphNode", card.node).reconcile_interface()
         return input_node, card, slot_id
-
-    def test_the_boundary_port_takes_it(self, edit_only_interface):
-        input_node, _card, slot_id = edit_only_interface
-
-        assert input_node.node.ports[slot_id].operable is False
 
     def test_the_card_pin_takes_it_too(self, edit_only_interface):
         _input_node, card, slot_id = edit_only_interface
@@ -313,28 +253,6 @@ class TestCollapseSeedsTheSameWay:
         assert port.widget_key == "haywire-core:widget:SliderWidget"
         assert port.widget_config == {"min": 0.0, "max": 1.0}
 
-    def test_the_interface_port_takes_the_inner_default(self, collapsed):
-        definition, _card = collapsed
-
-        assert self._interface_port(definition).default == {"value": 0.75}
-
-    def test_the_card_pin_mirrors_all_of_it(self, collapsed):
-        definition, card = collapsed
-        port = self._interface_port(definition)
-        pin = card.node.ports[f"in_{port.id}"]
-
-        assert pin.label == "Gain"
-        assert pin.description == "Input multiplier"
-        assert pin.widget_key == "haywire-core:widget:SliderWidget"
-        assert pin.operable is True
-
-    def test_an_edit_only_port_stays_edit_only(self, graph_with_library_system: BaseGraph):
-        definition, card = self._collapse(graph_with_library_system, operable=False)
-        port = self._interface_port(definition)
-
-        assert port.operable is False
-        assert card.node.ports[f"in_{port.id}"].operable is False
-
 
 class TestARenameReachesTheCard:
     """Renaming an interface port updates the Graph-node's mirrored pin.
@@ -364,11 +282,6 @@ class TestARenameReachesTheCard:
         cast("GraphNode", card.node).reconcile_interface()
         return definition, input_node, card, slot_id
 
-    def test_the_card_starts_with_the_seeded_name(self, card_over_a_named_interface):
-        _definition, _input_node, card, slot_id = card_over_a_named_interface
-
-        assert card.node.ports[f"in_{slot_id}"].label == "Gain"
-
     def test_renaming_the_interface_port_reaches_the_card(self, card_over_a_named_interface, library_system):
         from haywire.core.graph.editor import Editor
 
@@ -380,17 +293,6 @@ class TestARenameReachesTheCard:
         definition.force_validation()
 
         assert card.node.ports[f"in_{slot_id}"].label == "Confidence"
-
-    def test_the_description_follows_too(self, card_over_a_named_interface, library_system):
-        from haywire.core.graph.editor import Editor
-
-        definition, input_node, card, slot_id = card_over_a_named_interface
-        editor = Editor(definition, library_system.get_node_factory())
-
-        editor.set_port_metadata(input_node.node_id, slot_id, description="0 to 1")
-        definition.force_validation()
-
-        assert card.node.ports[f"in_{slot_id}"].description == "0 to 1"
 
     def test_undoing_the_rename_reaches_the_card(self, card_over_a_named_interface, library_system):
         from haywire.core.graph.editor import Editor

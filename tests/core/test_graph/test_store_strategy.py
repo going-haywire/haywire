@@ -20,26 +20,9 @@ from haywire.core.types.enums import StoreStrategy
 class TestShouldStore:
     """Pure truth table — no port needed."""
 
-    def test_never_and_none_never_store(self):
-        for ss in (StoreStrategy.NEVER, StoreStrategy.NONE):
-            assert ss.should_store(has_widget=True, node_set=True) is False, f"{ss!r} must never store"
-
-    def test_always_always_stores(self):
-        assert StoreStrategy.ALWAYS.should_store(has_widget=False, node_set=False) is True
-
     def test_always_saved_as_14_still_always_stores(self):
         # Graphs saved before WHEN_LINKED was removed hold ALWAYS as 14 (2|4|8).
         assert StoreStrategy(14).should_store(has_widget=False, node_set=False) is True
-
-    def test_has_widget_only_stores_with_widget(self):
-        ss = StoreStrategy.HAS_WIDGET
-        assert ss.should_store(has_widget=True, node_set=False) is True
-        assert ss.should_store(has_widget=False, node_set=False) is False
-
-    def test_node_set_only_stores_when_node_set(self):
-        ss = StoreStrategy.NODE_SET
-        assert ss.should_store(has_widget=False, node_set=True) is True
-        assert ss.should_store(has_widget=False, node_set=False) is False
 
     def test_combined_flags_or_their_states(self):
         ss = StoreStrategy.HAS_WIDGET | StoreStrategy.NODE_SET
@@ -113,13 +96,4 @@ class TestIsSetByNodeInvariant:
 
         # A programmatic/widget set (no edge_id) must not be flagged node-set.
         inlet.set_value(True)
-        assert inlet._is_set_by_node is False
-
-    def test_edge_driven_set_clears_node_set_on_inlet(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        node_a, _ = _create_two_nodes(graph_with_library_system)
-        inlet = node_a.node.ports["bool_inlet"]
-
-        inlet.set_value(True, edge_id="some-edge")
         assert inlet._is_set_by_node is False

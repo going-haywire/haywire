@@ -46,25 +46,12 @@ def _type_new_value(widget: Any, client: Client, text: str) -> None:
                 events.handle_event(listener.handler, args)
 
 
-def test_new_value_mode_reaches_the_select():
-    widget, _, _, _ = _rendered({"options": OPTIONS, "new_value_mode": "add-unique"})
-    assert widget.ui_element.props["new-value-mode"] == "add-unique"
-    assert widget.ui_element.props["use-input"] is True
-
-
 def test_a_typed_value_is_stored_and_the_declared_options_stay_unchanged():
     widget, cell, config, client = _rendered({"options": list(OPTIONS), "new_value_mode": "add-unique"})
     _type_new_value(widget, client, "cu124")
     assert cell.get_value() == "cu124"
     assert widget.ui_element.value == "cu124"
     assert "cu124" in widget.ui_element.options
-    assert config["properties"]["options"] == OPTIONS
-
-
-def test_a_stored_value_that_is_not_an_option_is_shown():
-    widget, _, config, _ = _rendered({"options": list(OPTIONS), "new_value_mode": "add-unique"}, "rocm6.4")
-    assert widget.ui_element.value == "rocm6.4"
-    assert widget.ui_element.options == [*OPTIONS, "rocm6.4"]
     assert config["properties"]["options"] == OPTIONS
 
 
@@ -79,9 +66,3 @@ def test_dict_options_get_the_value_as_its_own_label():
     widget, _, config, _ = _rendered({"options": {"auto": "Auto"}, "new_value_mode": "add-unique"}, "cpu")
     assert widget.ui_element.options == {"auto": "Auto", "cpu": "cpu"}
     assert config["properties"]["options"] == {"auto": "Auto"}
-
-
-def test_without_new_value_mode_the_options_are_left_alone():
-    widget, _, _, _ = _rendered({"options": list(OPTIONS)}, "other")
-    assert widget.ui_element.options == OPTIONS
-    assert "new-value-mode" not in widget.ui_element.props

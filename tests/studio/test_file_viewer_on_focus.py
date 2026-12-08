@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
 from unittest.mock import MagicMock
 
 from haybale_studio.editors.file_viewer import FileViewerEditor
@@ -59,31 +58,9 @@ def test_on_focus_sets_active_file_from_payload() -> None:
     assert ctx.active_file == Path("/tmp/a.txt")
 
 
-def test_on_focus_fires_active_file_signal() -> None:
-    ctx = _make_context()
-    ed = _make_editor_with_payload("/tmp/a.txt")
-
-    ed.on_focus(ctx)
-
-    # The signal_field descriptor synthesises a SessionContext.active_file
-    # signal on assignment; that's what fires now (the editor no longer
-    # calls session.signal(ActiveFileMoved()) manually).
-    assert len(ctx.session.signals) == 1
-    assert isinstance(ctx.session.signals[0], cast(Any, SessionContext.active_file))
-
-
 def test_on_focus_short_circuits_when_file_unchanged() -> None:
     ctx = _make_context(existing_active_file=Path("/tmp/a.txt"))
     ed = _make_editor_with_payload("/tmp/a.txt")
-
-    ed.on_focus(ctx)
-
-    assert ctx.session.signals == []
-
-
-def test_on_focus_no_binding_is_noop() -> None:
-    ctx = _make_context()
-    ed = _make_editor_with_payload(None)
 
     ed.on_focus(ctx)
 

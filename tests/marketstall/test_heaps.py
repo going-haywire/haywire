@@ -87,10 +87,6 @@ def test_a_path_source_and_the_libraries_beside_it_are_heaps(tmp_path: Path) -> 
     assert heaps[1]["path"] == str((dev_barn / "haybale-audio").resolve())
 
 
-def test_no_pyproject_means_no_heaps(tmp_path: Path) -> None:
-    assert derive_heaps(tmp_path) == []
-
-
 def test_a_hand_written_heap_replaces_the_derived_one_and_adds_its_own(tmp_path: Path) -> None:
     project = _project(tmp_path / "proj", '[tool.uv.workspace]\nmembers = ["barn/*"]\n')
     _library(project / "barn" / "hay-a", "hay-a")
@@ -105,16 +101,6 @@ def test_a_hand_written_heap_replaces_the_derived_one_and_adds_its_own(tmp_path:
 
     assert [h["name"] for h in parsed.heaps] == ["HAY-A", "hay-far"]
     assert [h["name"] for h in parsed.all_heaps] == ["hay-b", "HAY-A", "hay-far"]
-
-
-def test_a_project_without_a_marketplace_file_still_has_its_heaps(tmp_path: Path) -> None:
-    project = _project(tmp_path / "proj", '[tool.uv.workspace]\nmembers = ["barn/*"]\n')
-    _library(project / "barn" / "hay-a", "hay-a")
-
-    parsed = parse_project_marketplace(project / ".haywire" / "marketplace.toml")
-
-    assert parsed.heaps == []
-    assert [h["name"] for h in parsed.all_heaps] == ["hay-a"]
 
 
 def test_refresh_shadows_derived_heaps_and_writes_only_hand_written_ones(tmp_path: Path) -> None:

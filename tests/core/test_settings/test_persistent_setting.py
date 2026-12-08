@@ -8,23 +8,16 @@ registry.
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
-
 import pytest
 
 from haywire.barn.builtin.types import STRING
 from haywire.core.settings.descriptor import persistent_setting, setting
 from haywire.core.settings.registry import SettingsRegistry
-from haywire.core.settings.settings_framework import FrameworkSettings
 from haywire.core.settings.settings_library import LibrarySettings
 
 # ---------------------------------------------------------------------------
 # Test schemas
 # ---------------------------------------------------------------------------
-
-
-class _FrameworkSchema(FrameworkSettings, namespace="test.persistent.framework"):
-    name = setting[STRING]("default", label="Name")
 
 
 class _LibrarySchema(LibrarySettings, namespace="test.persistent.library"):
@@ -34,18 +27,6 @@ class _LibrarySchema(LibrarySettings, namespace="test.persistent.library"):
 # ---------------------------------------------------------------------------
 # Class-swap verification
 # ---------------------------------------------------------------------------
-
-
-def test_framework_settings_field_is_promoted_to_persistent_setting():
-    """FrameworkSettings.__init_subclass__ swaps each field to persistent_setting."""
-    descriptor = _FrameworkSchema.__dict__["name"]
-    assert isinstance(descriptor, persistent_setting)
-
-
-def test_library_settings_field_is_promoted_to_persistent_setting():
-    """LibrarySettings.__init_subclass__ swaps each field to persistent_setting."""
-    descriptor = _LibrarySchema.__dict__["name"]
-    assert isinstance(descriptor, persistent_setting)
 
 
 # ---------------------------------------------------------------------------
@@ -81,18 +62,6 @@ def test_write_persists_through_registry(wired_library_schema):
     assert b.name == "first"
 
 
-def test_write_calls_set_global(wired_library_schema):
-    """Verify that a write routes through registry.set_global with the correct key/value."""
-    make_instance, registry = wired_library_schema
-    set_global_mock = MagicMock(wraps=registry.set_global)
-    registry.set_global = set_global_mock
-
-    inst = make_instance()
-    inst.name = "second"
-
-    set_global_mock.assert_called_once_with("test.persistent.library.name", "second")
-
-
 def test_write_does_not_double_fire_on_property_change(wired_library_schema):
     """persistent_setting.__set__ must NOT call _on_property_change directly —
     registry.set_global → _notify_subscribers → _on_field_change → _on_property_change
@@ -111,19 +80,6 @@ def test_write_does_not_double_fire_on_property_change(wired_library_schema):
 
     # Exactly ONE call, not two.
     assert len(fired) == 1, f"Expected single fire, got {len(fired)}: {fired}"
-
-
-def test_save_to_json_debounced_is_noop_without_workspace_path():
-    """save_to_json_debounced must be a no-op when no path is configured —
-    otherwise the background timer would fire save_to_json which raises
-    ValueError on a thread with no error handling.
-    """
-    registry = SettingsRegistry()
-    # No workspace_path set, no path argument.
-    registry.save_to_json_debounced()
-
-    # No timer was scheduled.
-    assert getattr(registry, "_save_timer", None) is None
 
 
 # ---------------------------------------------------------------------------

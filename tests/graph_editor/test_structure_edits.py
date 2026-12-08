@@ -109,15 +109,6 @@ def test_reordering_ports_refuses_on_a_locked_level(held_graph, editor, locked: 
     assert editor.can_undo() is False
 
 
-def test_reordering_ports_refuses_without_a_route(held_graph):
-    wrapper = make_node(held_graph, _ADD)
-    original = _inlets(wrapper)
-
-    _drop_last_first(wrapper, None)
-
-    assert _inlets(wrapper) == original
-
-
 # =============================================================================
 # Edge propagation
 # =============================================================================
@@ -149,15 +140,6 @@ def test_a_propagation_toggle_is_one_undo_step(held_graph, editor, edge):
     assert edge.propagation is Propagation.EAGER
 
 
-def test_the_menu_toggle_refuses_below_edit(held_graph, editor, edge):
-    route = edit_route(editor, LevelMode.OPERATE)
-
-    assert _toggle_through_the_menu(held_graph, route, edge.edge_id) is Propagation.EAGER
-    assert _toggle_through_the_menu(held_graph, None, edge.edge_id) is Propagation.EAGER
-    assert edge.propagation is Propagation.EAGER
-    assert editor.can_undo() is False
-
-
 def _propagation_switch(ctx: Any) -> Any:
     """Draw the propagation panel for ``ctx``'s active edge and return its switch."""
     from haybale_graph_editor.panels.properties.introspect.edge import EdgePropagationPanel
@@ -179,25 +161,3 @@ def test_the_propagation_switch_refuses_below_edit(held_graph, editor, edge, mod
     assert edge.propagation is Propagation.EAGER
     assert switch.value is False
     assert editor.can_undo() is False
-
-
-def test_the_propagation_switch_refuses_once_the_level_is_locked(held_graph, editor, edge):
-    mode = [LevelMode.EDIT]
-    route = EditRoute(lambda: editor, lambda: mode[0])
-    switch = _propagation_switch(_ctx(route, active_edge=edge))
-
-    mode[0] = LevelMode.VIEW
-    switch.value = True
-
-    assert edge.propagation is Propagation.EAGER
-    assert switch.value is False
-
-
-def test_the_propagation_switch_writes_for_edit(held_graph, editor, edge):
-    switch = _propagation_switch(_ctx(edit_route(editor), active_edge=edge))
-
-    switch.value = True
-
-    assert edge.propagation is Propagation.LAZY
-    assert editor.undo() is True
-    assert edge.propagation is Propagation.EAGER

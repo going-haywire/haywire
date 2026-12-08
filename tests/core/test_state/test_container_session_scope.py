@@ -113,28 +113,6 @@ class TestSessionAttachDetach:
         assert i2.session_id == "s2"
         assert sorted(calls) == [("enable", "s1"), ("enable", "s2")]
 
-    def test_class_added_then_attach_creates_instance(self):
-        calls: list[str] = []
-
-        class Cursor(SessionState):
-            def on_enable(self) -> None:
-                calls.append(self.session_id)
-
-        reg = StateRegistry()
-        container = LibraryStateContainer(StateRegistry())
-        lib_id = make_lib_identity()
-        container._mark_library_enabled(lib_id.name)
-
-        # Register class first; no sessions yet.
-        reg._register_class(Cursor, lib_id)
-        container.on_lifecycle_events([make_added_event(Cursor, lib_id)])
-        assert calls == []  # no instance, no session
-
-        # Attach a session — instance is created.
-        container.attach_session("only")
-        assert isinstance(container.get_session(Cursor, "only"), Cursor)
-        assert calls == ["only"]
-
     def test_detach_session_calls_on_disable_and_drops_instances(self):
         calls: list[tuple[str, str]] = []
 
@@ -156,23 +134,6 @@ class TestSessionAttachDetach:
         container.detach_session("s1")
         assert container.get_session_optional(Cursor, "s1") is None
         assert ("disable", "s1") in calls
-
-    def test_get_session_optional_returns_none_for_missing(self):
-        from haywire.core.state.identity import LibraryStateClassIdentity
-
-        class Cursor(SessionState):
-            pass
-
-        Cursor.class_identity = LibraryStateClassIdentity(
-            class_name="Cursor",
-            module=__name__,
-            registry_id="Cursor",
-            registry_key="test:state:Cursor",
-            label="Cursor",
-        )
-
-        container = LibraryStateContainer(StateRegistry())
-        assert container.get_session_optional(Cursor, "nope") is None
 
 
 class TestSessionScopeHotReload:

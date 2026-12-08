@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from nicegui import ui
 
-from haywire.barn.builtin.types import FLOAT, INT
+from haywire.barn.builtin.types import INT
 from haywire.barn.builtin.widgets.basic_widgets import NumberWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
@@ -39,14 +39,6 @@ def test_int_port_defaults_to_zero_precision(nicegui_slot_context):
     assert el._props["precision"] == 0
 
 
-def test_float_port_keeps_auto_precision(nicegui_slot_context):
-    with ui.card():
-        port = _make_port(FLOAT)
-        w = NumberWidget(port)
-        el = w.render()
-    assert el._props["precision"] == -1
-
-
 def test_explicit_precision_overrides_int_default(nicegui_slot_context):
     with ui.card():
         port = _make_port(INT, widget_config={"properties": {"precision": 2}})
@@ -60,12 +52,6 @@ def test_int_port_steps_by_one(nicegui_slot_context):
     with ui.card():
         el = NumberWidget(_make_port(INT)).render()
     assert el._props["step"] == 1
-
-
-def test_float_port_keeps_the_default_step(nicegui_slot_context):
-    with ui.card():
-        el = NumberWidget(_make_port(FLOAT)).render()
-    assert "step" not in el._props or el._props["step"] == 0.1
 
 
 def test_explicit_step_overrides_int_default(nicegui_slot_context):

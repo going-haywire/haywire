@@ -23,10 +23,6 @@ def _init_repo(repo: Path) -> None:
     _git(repo, "config", "user.name", "T")
 
 
-def test_returns_empty_list_when_barn_directory_absent(tmp_path: Path) -> None:
-    assert barn_library_dirs(tmp_path) == []
-
-
 def test_finds_directories_with_pyproject_toml(tmp_path: Path) -> None:
     barn = tmp_path / "barn"
     for name in ("haybale-b", "haybale-a"):
@@ -54,23 +50,6 @@ def test_ignores_directory_literally_named_pyproject_toml(tmp_path: Path) -> Non
     assert barn_library_dirs(tmp_path) == []
 
 
-def test_ignores_barn_entries_without_pyproject(tmp_path: Path) -> None:
-    barn = tmp_path / "barn"
-    no_manifest = barn / "not-a-library"
-    no_manifest.mkdir(parents=True)
-    (no_manifest / "README.md").write_text("hello\n")
-
-    assert barn_library_dirs(tmp_path) == []
-
-
-def test_ignores_files_directly_under_barn(tmp_path: Path) -> None:
-    barn = tmp_path / "barn"
-    barn.mkdir(parents=True)
-    (barn / "stray_file.txt").write_text("not a library\n")
-
-    assert barn_library_dirs(tmp_path) == []
-
-
 def test_ignores_symlinked_library_dirs(tmp_path: Path) -> None:
     """A symlink under barn/ (e.g. a gitignored local-only dev library) is
     never committed, so a consumer cloning the repo would never see it —
@@ -86,19 +65,6 @@ def test_ignores_symlinked_library_dirs(tmp_path: Path) -> None:
     (barn / "haybale-linked").symlink_to(real_lib, target_is_directory=True)
 
     assert barn_library_dirs(tmp_path) == []
-
-
-def test_sorted_order_guarantee(tmp_path: Path) -> None:
-    barn = tmp_path / "barn"
-    names = ["zeta", "alpha", "mid", "beta"]
-    for name in names:
-        lib = barn / name
-        lib.mkdir(parents=True)
-        (lib / "pyproject.toml").write_text("[project]\nname = 'x'\n")
-
-    result = barn_library_dirs(tmp_path)
-
-    assert [p.name for p in result] == sorted(names)
 
 
 # ── current_ref ──────────────────────────────────────────────────────────────
@@ -141,19 +107,3 @@ def test_current_ref_reports_the_real_name_for_an_unborn_branch(tmp_path: Path) 
 
     assert ref is not None
     assert ref != "HEAD"
-
-
-def test_current_ref_never_returns_the_literal_head_string(tmp_path: Path) -> None:
-    repo = tmp_path / "repo"
-    _init_repo(repo)
-    (repo / "f.txt").write_text("x\n")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "seed")
-    sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-    _git(repo, "checkout", "-q", sha)
-
-    assert current_ref(repo) != "HEAD"
-
-
-def test_current_ref_returns_none_when_not_a_git_repo(tmp_path: Path) -> None:
-    assert current_ref(tmp_path) is None

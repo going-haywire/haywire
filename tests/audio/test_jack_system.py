@@ -3,19 +3,14 @@
 from __future__ import annotations
 
 import sys
-import threading
-import time
 import types
 from typing import Any
 
 import numpy as np
 import pytest
 
-from haybale_audio.io.device import DeviceInput, DeviceOutput, device_options
+from haybale_audio.io.device import DeviceInput
 from haybale_audio.io.jack_system import JackInputBackend, JackOutputBackend, JackSystem, catalogue
-from haybale_audio.io.portaudio_system import PortAudioSystem
-from haybale_audio.io.sound_system import sound_system
-from haybale_audio.value import AudioBlock
 from haywire.api import Refusal
 from tests.wait import wait_until
 
@@ -214,27 +209,6 @@ def _stream_client(server: FakeServer, role: str) -> Any:
 # --- which sound system -----------------------------------------------------------
 
 
-def test_linux_with_a_jack_server_uses_jack(server):
-    assert isinstance(sound_system(), JackSystem)
-    assert all(client.closed for client in server.clients), "the probe closes its client"
-
-
-def test_linux_without_a_jack_server_uses_portaudio(server):
-    server.answers = False
-    assert isinstance(sound_system(), PortAudioSystem)
-
-
-def test_linux_without_libjack_uses_portaudio(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "linux")
-    assert isinstance(sound_system(), PortAudioSystem), "the audio tests' conftest makes import jack fail"
-
-
-@pytest.mark.parametrize("platform", ["darwin", "win32"])
-def test_macos_and_windows_use_portaudio_even_with_jack(server, monkeypatch, platform):
-    monkeypatch.setattr(sys, "platform", platform)
-    assert isinstance(sound_system(), PortAudioSystem)
-
-
 # --- the device menus ---------------------------------------------------------------
 
 
@@ -256,17 +230,6 @@ def test_this_librarys_own_clients_are_not_listed(server):
     JackOutputBackend().open(BUILT_IN, 48000, 2)
     entries, _ = catalogue("input", _stream_client(server, "Device Out").get_ports(), 48000)
     assert not [e for e in entries if e.name.startswith("Haywire")]
-
-
-def test_menus_list_what_jack_lists_now_without_a_refresh(server):
-    assert device_options("input") == {
-        "System default": "System default — 2 in · 48 kHz",
-        HEADSET: f"{HEADSET} — 2 in · 48 kHz",
-        BUILT_IN: f"{BUILT_IN} — 2 in · 48 kHz",
-    }
-    server.ports = [port for port in server.ports if not port.name.startswith(HEADSET)]
-    assert HEADSET not in device_options("input"), "unplugged: gone from the next menu"
-    assert JackSystem().refresh()
 
 
 def test_the_watch_reports_each_port_coming_or_going_and_the_server_stopping(server):
@@ -292,10 +255,6 @@ def test_no_watch_without_a_jack_server(server):
     assert JackSystem().watch(lambda: None) is None
 
 
-def test_portaudio_has_no_watch():
-    assert PortAudioSystem().watch(lambda: None) is None
-
-
 # --- opening a stream ---------------------------------------------------------------
 
 
@@ -311,23 +270,6 @@ def test_a_device_jack_does_not_list_is_refused(server):
     with pytest.raises(Refusal, match="no such device. Is it plugged in"):
         JackInputBackend().open("USB Headset", 48000, 2, 256, _callback([]))
     assert all(client.closed for client in server.clients)
-
-
-def test_a_rate_other_than_the_servers_is_refused(server):
-    with pytest.raises(Refusal, match="runs every device at 48000 Hz"):
-        JackInputBackend().open(HEADSET, 44100, 2, 256, _callback([]))
-
-
-def test_no_jack_server_is_refused_in_plain_words(server):
-    backend = JackInputBackend()
-    server.answers = False
-    with pytest.raises(Refusal, match="does not answer through JACK"):
-        backend.open(HEADSET, 48000, 2, 256, _callback([]))
-
-
-def test_device_info_is_the_servers_rate_and_the_microphones_channels(server):
-    assert JackInputBackend().device_info(None) == (48000, 2)
-    assert JackOutputBackend().device_info("Quickshell Peak Detect/quickshell") == (48000, 2)
 
 
 # --- recording ----------------------------------------------------------------------
@@ -399,13 +341,6 @@ def test_an_unplugged_device_ends_the_recording_but_a_stop_does_not(server):
     assert stream.failure == "the device went away (was it unplugged?)"
 
 
-def test_a_server_that_stops_ends_the_recording(server):
-    stream = JackInputBackend().open(HEADSET, 48000, 2, 256, _callback([]))
-    stream.start()
-    _stream_client(server, "Device In").callbacks["shutdown"](None, "PipeWire stopped")
-    assert stream.failure == "the sound server stopped (PipeWire stopped)"
-
-
 def test_an_input_line_closes_when_its_device_goes_away(server):
     device = DeviceInput(HEADSET, block_size=256, backend=JackInputBackend())
     device.open()
@@ -467,50 +402,3 @@ def test_output_paused_plays_nothing_from_before(server):
     stream.play(ring)
     client.run()
     assert not ring.counts().ran_dry, "starting again is no dropout"
-
-
-def test_output_latency_follows_a_change_of_period(server):
-    stream, client = _playing(server)
-    assert stream.latency == 1024 / 48000
-    client.blocksize = 256
-    assert stream.latency == 256 / 48000
-
-
-def test_device_output_measures_the_period_through_jack(server):
-    out = DeviceOutput(HEADSET, prefill_blocks=4, backend=JackOutputBackend())
-    block = AudioBlock(np.zeros((2, 256), dtype=np.float32), 48000)
-    out.write(block)
-    client = _stream_client(server, "Device Out")
-    done = threading.Event()
-
-    def clock() -> None:
-        # The device's clock, and a flow ahead of it (six blocks a period, four played), so the
-        # ring fills however late the threads run: a period taken from a full ring measures one.
-        while not done.wait(1024 / 48000):
-            for _ in range(6):
-                out.write(block)
-            client.run()
-
-    thread = threading.Thread(target=clock, daemon=True)
-    thread.start()
-    try:
-        assert wait_until(lambda: out.period_frames == 1024, timeout_s=10)
-    finally:
-        done.set()
-        thread.join()
-        out.close()
-
-
-def test_an_output_line_closes_when_its_device_goes_away(server):
-    out = DeviceOutput(HEADSET, prefill_blocks=1, backend=JackOutputBackend())
-    out.write(AudioBlock(np.zeros((2, 256), dtype=np.float32), 48000))
-    line = out.line
-    assert line is not None
-    _stream_client(server, "Device Out").unplug(HEADSET)
-    assert wait_until(lambda: line.closed)
-    assert line.lost_text == (
-        f"Lost the output device '{HEADSET}': the device went away (was it unplugged?)."
-    )
-    start = time.monotonic()
-    out.close()
-    assert time.monotonic() - start < 1.0

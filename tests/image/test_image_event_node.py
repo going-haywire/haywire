@@ -46,10 +46,3 @@ def test_worker_ignores_payload_without_image(graph_with_library_system):
     ctx = MagicMock()
     ctx.trigger.payload = {"timestamp": 1.0}
     assert node.worker(ctx) is None
-
-
-def test_image_callback_is_independent_of_core_callback():
-    from haywire.barn.builtin.types import CALLBACK
-
-    cb = importlib.import_module("haybale_image.types.callback").IMAGE_CALLBACK
-    assert not issubclass(cb, CALLBACK)

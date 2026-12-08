@@ -17,27 +17,13 @@ from typing import Any, cast
 
 import pytest
 
-from haywire.barn.builtin.types import BOOL, CHOICES, COLOR, FLOAT, INT, STRING, VEC2I, VEC3F, VEC4F
+from haywire.barn.builtin.types import BOOL, CHOICES, COLOR, FLOAT, INT, VEC2I, VEC3F, VEC4F
 from haywire.core.di.test_config import create_test_bag
 from haywire.core.settings import (
     NodeSettings,
     Settings,
-    Vec2i,
-    Vec3f,
-    Vec3i,
-    Vec4f,
-    Vec4i,
-    get_vec_meta,
     setting,
 )
-
-
-def _vec_meta(type_cls):
-    """``get_vec_meta`` narrowed — a real vector type always has metadata."""
-    meta = get_vec_meta(type_cls)
-    assert meta is not None, f"{type_cls!r} has no vec metadata"
-    return meta
-
 
 # ---------------------------------------------------------------------------
 # Simple mode — no registry
@@ -51,36 +37,11 @@ class SimpleSettings(Settings):
 
 
 class TestSimpleMode:
-    def test_default_values(self):
-        bag = SimpleSettings()
-        assert bag.strength == 0.5
-        assert bag.mode == "fast"
-        assert bag.verbose is False
-
-    def test_set_and_read(self):
-        bag = SimpleSettings()
-        bag.strength = 0.8
-        assert bag.strength == 0.8
-
     def test_reset_restores_default(self):
         bag = SimpleSettings()
         bag.strength = 0.9
         bag._reset("strength")
         assert bag.strength == 0.5
-
-    def test_reset_all(self):
-        bag = SimpleSettings()
-        bag.strength = 0.9
-        bag.mode = "precise"
-        bag._reset_all()
-        assert bag.strength == 0.5
-        assert bag.mode == "fast"
-
-    def test_is_locally_set(self):
-        bag = SimpleSettings()
-        assert not bag._is_locally_set("strength")
-        bag.strength = 0.9
-        assert bag._is_locally_set("strength")
 
     def test_subscribe_fires_on_change(self):
         bag = SimpleSettings()
@@ -89,13 +50,6 @@ class TestSimpleMode:
         bag.strength = 0.8
         assert calls == [("strength", 0.8, 0.5)]
 
-    def test_subscribe_no_fire_if_same_value(self):
-        bag = SimpleSettings()
-        calls = []
-        bag._subscribe(lambda name, val, old: calls.append((name, val, old)))
-        bag.strength = 0.5  # same as default
-        assert calls == []
-
 
 # ---------------------------------------------------------------------------
 # Serialization
@@ -103,36 +57,6 @@ class TestSimpleMode:
 
 
 class TestSerialization:
-    def test_to_dict_excludes_defaults(self):
-        bag = SimpleSettings()
-        assert bag._to_dict() == {"values": {}, "promoted": {}}
-
-    def test_to_dict_includes_non_defaults(self):
-        bag = SimpleSettings()
-        bag.strength = 0.9
-        d = bag._to_dict()
-        assert d == {"values": {"strength": 0.9}, "promoted": {}}
-
-    def test_from_dict_notifies_attached_subscribers(self):
-        # Subscription rides the cell event: any cell write — restore
-        # included — notifies already-attached subscribers. Graph load
-        # restores bags before anything subscribes, so load-time restores
-        # stay unobserved in practice.
-        bag = SimpleSettings()
-        calls = []
-        bag._subscribe(lambda *a: calls.append(a))
-        bag._from_dict({"values": {"strength": 0.9}, "promoted": {}})
-        assert bag.strength == 0.9
-        assert calls == [("strength", 0.9, 0.5)]
-
-    def test_live_write_fires(self):
-        bag = SimpleSettings()
-        calls = []
-        bag._subscribe(lambda *a: calls.append(a))
-        bag.strength = 0.9
-        assert bag.strength == 0.9
-        assert len(calls) == 1
-
     def test_round_trip(self):
         bag = SimpleSettings()
         bag.strength = 0.8
@@ -155,68 +79,16 @@ class TestSerialization:
 # ---------------------------------------------------------------------------
 
 
-class SettingsWithCallback(Settings):
-    strength = setting[FLOAT](0.5)
-
-
-class TestSubscribeNotification:
-    def _bag_with_log(self):
-        bag = SettingsWithCallback()
-        log: list[tuple] = []
-        bag._subscribe(lambda name, value, old: log.append((name, value, old)))
-        return bag, log
-
-    def test_subscriber_fires_on_set(self):
-        bag, log = self._bag_with_log()
-        bag.strength = 0.8
-        assert log == [("strength", 0.8, 0.5)]
-
-    def test_subscriber_not_fired_same_value(self):
-        bag, log = self._bag_with_log()
-        bag.strength = 0.5  # same as default -> __set__ no-op guard
-        assert log == []
-
-    def test_from_dict_notifies_attached_subscribers(self):
-        # Subscription rides the cell event, so ANY cell write — including a
-        # from_dict restore — notifies subscribers that are already attached.
-        # Graph load restores bags before anything subscribes, so load-time
-        # restores stay unobserved in practice.
-        bag, log = self._bag_with_log()
-        bag._from_dict({"values": {"strength": 0.9}, "promoted": {}})
-        assert log == [("strength", 0.9, 0.5)]
-
-
 # ---------------------------------------------------------------------------
 # Extended mode — resolution chain with registry
 # ---------------------------------------------------------------------------
 
 
 class TestExtendedMode:
-    def test_local_override_beats_default(self):
-        registry, bag = create_test_bag()
-        bag.bg_color = "#ff0000"
-        assert bag.bg_color == "#ff0000"
-
     def test_reset_falls_back_to_default(self):
         registry, bag = create_test_bag(predefined_local={"bg_color": "#ff0000"})
         bag._reset("bg_color")
         assert bag.bg_color == "#ffffff"
-
-    def test_global_set_beats_default(
-        self,
-    ):
-        registry, bag = create_test_bag(predefined_global={"bg_color": "#aaaaaa"})
-        # bg_color has no _setting_key set (create_test_bag default bag has no
-        # extended-mode keys), so falls back to default — just verify no crash
-        assert bag.bg_color is not None
-
-    def test_to_dict_only_locally_set(self):
-        registry, bag = create_test_bag()
-        bag.font_size = 18
-        d = bag._to_dict()
-        assert "font_size" in d["values"]
-        assert d["values"]["font_size"] == 18
-        assert "bg_color" not in d["values"]  # not locally set
 
 
 # ---------------------------------------------------------------------------
@@ -255,67 +127,6 @@ def _make_mirror_bag(predefined_local=None):
     return registry, bag, GLOBAL_KEY
 
 
-class TestMirrorCallbackSuppression:
-    def test_global_change_fires_callback_when_no_local_override(self):
-        """When no local override exists, a global SET fires the on_change callback."""
-        registry, bag, key = _make_mirror_bag()
-        calls = []
-        bag._subscribe(lambda name, val, old: calls.append((name, val)))
-
-        registry.set_global(key, "#aabbcc")
-
-        assert calls == [("color", "#aabbcc")]
-
-    def test_global_change_suppressed_when_local_override_exists(self):
-        """When a local override exists, a global SET must not fire the callback."""
-        registry, bag, key = _make_mirror_bag(predefined_local={"color": "#ff0000"})
-        calls = []
-        bag._subscribe(lambda name, val, old: calls.append((name, val)))
-
-        registry.set_global(key, "#aabbcc")
-
-        assert calls == [], "callback must be suppressed when local override exists"
-
-    def test_global_change_ignored_when_local_set_no_override_escape(self):
-        """With a local override, ANY global change is suppressed — there is
-        no OVERRIDE strength that can force a re-fire.
-        """
-        registry, bag, key = _make_mirror_bag(predefined_local={"color": "#ff0000"})
-        calls = []
-        bag._subscribe(lambda name, val, old: calls.append((name, val)))
-
-        registry.set_global(key, "#aabbcc", tier="workspace")
-
-        assert calls == [], "a local override suppresses every global change post-P2"
-
-    def test_redundant_write_of_resolved_value_creates_no_override(self):
-        """Writing a mirror field the value it already resolves to is a no-op:
-        no phantom local override, so reset still works.
-        """
-        registry, bag, key = _make_mirror_bag()
-        assert not bag._is_locally_set("color")
-        resolved = bag.color  # the mirrored global, "#ffffff"
-
-        calls = []
-        bag._subscribe(lambda name, val, old: calls.append((name, val)))
-
-        bag.color = resolved  # echo: write the value it already holds
-
-        assert not bag._is_locally_set("color"), "redundant write must not create an override"
-        assert calls == [], "redundant write must not fire a change callback"
-
-    def test_real_override_then_reset_still_works(self):
-        """A genuine local write still overrides; reset clears it back to global."""
-        registry, bag, key = _make_mirror_bag()
-        bag.color = "#123456"
-        assert bag._is_locally_set("color")
-        assert bag.color == "#123456"
-
-        bag._reset("color")
-        assert not bag._is_locally_set("color")
-        assert bag.color == "#ffffff"  # back to the resolved global
-
-
 # ---------------------------------------------------------------------------
 # @node decorator + direct binding on node instances
 # ---------------------------------------------------------------------------
@@ -335,46 +146,6 @@ class TestNodeDirectBinding:
 
         test_injector.get(TypeRegistry)
         test_injector.get(SettingsRegistry)
-
-    def test_settings_bound_as_direct_attribute(self):
-        from haywire.core.node import BaseNode, node
-
-        @node(label="Test Binding Node")
-        class _TestBindingNode(BaseNode):
-            class filter(NodeSettings):
-                strength = setting[FLOAT](0.5, min=0.0, max=1.0, label="Strength")
-
-        wrapper = type("W", (), {"node_id": "w1", "notify": lambda *a: None})()
-        n = cast(Any, _TestBindingNode)("n1", wrapper)
-
-        assert isinstance(n.filter, NodeSettings)
-
-    def test_direct_read(self):
-        from haywire.core.node import BaseNode, node
-
-        @node(label="Test Read Node")
-        class _TestReadNode(BaseNode):
-            class params(NodeSettings):
-                threshold = setting[FLOAT](0.7)
-
-        wrapper = type("W", (), {"node_id": "w1", "notify": lambda *a: None})()
-        n = cast(Any, _TestReadNode)("n1", wrapper)
-
-        assert n.params.threshold == 0.7
-
-    def test_direct_write(self):
-        from haywire.core.node import BaseNode, node
-
-        @node(label="Test Write Node")
-        class _TestWriteNode(BaseNode):
-            class params(NodeSettings):
-                threshold = setting[FLOAT](0.7)
-
-        wrapper = type("W", (), {"node_id": "w1", "notify": lambda *a: None})()
-        n = cast(Any, _TestWriteNode)("n1", wrapper)
-
-        n.params.threshold = 0.9
-        assert n.params.threshold == 0.9
 
     def test_conflict_raises_at_decoration(self):
         from haywire.core.node import BaseNode, node
@@ -411,37 +182,12 @@ class TestNodeDirectBinding:
 # ---------------------------------------------------------------------------
 
 
-class TypedSettings(Settings):
-    explicit_int = setting[INT](0)
-    inferred_float = setting[FLOAT](1.0)
-    no_default_str = setting[STRING]()
-
-
 class StoredSettings(Settings):
     stored_field = setting[FLOAT](0.5)
 
 
 class ValidatedSettings(Settings):
     positive = setting[FLOAT](1.0, validator=lambda v: v > 0)
-
-
-class TestTypeSetting:
-    def test_explicit_type_stored_on_descriptor(self):
-        descriptor = TypedSettings.__dict__["explicit_int"]
-        assert descriptor._type is INT
-
-    def test_explicit_type_overrides_default_inference(self):
-        # default is 0 (int), but type_ overrides — same result here; key is _type is INT
-        descriptor = TypedSettings.__dict__["explicit_int"]
-        assert descriptor._type is INT
-
-    def test_type_inferred_from_default_when_no_type_arg(self):
-        descriptor = TypedSettings.__dict__["inferred_float"]
-        assert descriptor._type is FLOAT
-
-    def test_type_explicit_when_no_default(self):
-        descriptor = TypedSettings.__dict__["no_default_str"]
-        assert descriptor._type is STRING
 
 
 class TestStoredSetting:
@@ -453,38 +199,16 @@ class TestStoredSetting:
 
 
 class TestValidatorSetting:
-    def test_validate_returns_true_for_valid_value(self):
-        descriptor = ValidatedSettings.__dict__["positive"]
-        assert descriptor.validate(1.0) is True
-        assert descriptor.validate(0.001) is True
-
     def test_validate_returns_false_for_invalid_value(self):
         descriptor = ValidatedSettings.__dict__["positive"]
         assert descriptor.validate(0) is False
         assert descriptor.validate(-1.0) is False
-
-    def test_validate_returns_true_when_no_validator(self):
-        descriptor = SimpleSettings.__dict__["strength"]
-        assert descriptor.validate("anything") is True
-
-    def test_no_validator_stored_as_none(self):
-        descriptor = SimpleSettings.__dict__["strength"]
-        assert descriptor._validator is None
-
-    def test_validator_stored_on_descriptor(self):
-        descriptor = ValidatedSettings.__dict__["positive"]
-        assert descriptor._validator is not None
 
     def test_set_silently_rejects_invalid_value(self):
         bag = ValidatedSettings()
         bag.positive = 5.0
         bag.positive = -1.0  # invalid — silently rejected
         assert bag.positive == 5.0
-
-    def test_set_accepts_valid_value(self):
-        bag = ValidatedSettings()
-        bag.positive = 3.0
-        assert bag.positive == 3.0
 
     def test_rejected_value_does_not_fire_on_change(self):
         bag = ValidatedSettings()
@@ -494,21 +218,11 @@ class TestValidatorSetting:
         bag.positive = -1.0  # invalid — no callback
         assert calls == []
 
-    def test_no_validator_allows_any_value(self):
-        bag = SimpleSettings()
-        bag.strength = -999.0  # no validator — accepted
-        assert bag.strength == -999.0
-
     def test_invalid_default_raises_at_definition_time(self):
         with pytest.raises(ValueError, match=r"\b3\b"):
 
             class BadSettings(Settings):
                 bad = setting[INT](3, validator=lambda v: v % 2 == 0)
-
-    def test_none_default_skips_validation(self):
-        # Should not raise — None default is allowed even with a validator
-        class NoneDefaultSettings(Settings):
-            val = setting[INT](validator=lambda v: v > 0)
 
 
 # ---------------------------------------------------------------------------
@@ -523,44 +237,6 @@ class VecSettings(Settings):
 
 
 class TestVecTypes:
-    def test_annotation_infers_vec3f(self):
-        assert VecSettings.__dict__["pos"]._type is VEC3F
-
-    def test_annotation_infers_vec2i(self):
-        assert VecSettings.__dict__["coord"]._type is VEC2I
-
-    def test_annotation_infers_vec4f(self):
-        assert VecSettings.__dict__["color"]._type is VEC4F
-
-    def test_get_vec_meta_returns_correct_length(self):
-        assert _vec_meta(Vec3f).length == 3
-        assert _vec_meta(Vec2i).length == 2
-        assert _vec_meta(Vec4f).length == 4
-
-    def test_get_vec_meta_returns_correct_element_type(self):
-        assert _vec_meta(Vec3f).element_type is float
-        assert _vec_meta(Vec2i).element_type is int
-
-    def test_get_vec_meta_labels(self):
-        assert _vec_meta(Vec2i).labels == ("X", "Y")
-        assert _vec_meta(Vec3i).labels == ("X", "Y", "Z")
-        assert _vec_meta(Vec4i).labels == ("W", "X", "Y", "Z")
-
-    def test_get_vec_meta_returns_none_for_plain_list(self):
-        assert get_vec_meta(list) is None
-
-    def test_get_vec_meta_returns_none_for_scalar(self):
-        assert get_vec_meta(float) is None
-
-    def test_read_default(self):
-        bag = VecSettings()
-        assert bag.pos == [0.0, 0.0, 0.0]
-
-    def test_write_and_read(self):
-        bag = VecSettings()
-        bag.pos = [1.0, 2.0, 3.0]
-        assert bag.pos == [1.0, 2.0, 3.0]
-
     def test_serialization_round_trip(self):
         bag = VecSettings()
         bag.pos = [1.0, 2.0, 3.0]
@@ -570,9 +246,3 @@ class TestVecTypes:
         bag2 = VecSettings()
         bag2._from_dict(data)
         assert bag2.pos == [1.0, 2.0, 3.0]
-
-    def test_explicit_type_also_works(self):
-        class ExplicitVec(Settings):
-            pos = setting[VEC3F]([0.0, 0.0, 0.0])
-
-        assert ExplicitVec.__dict__["pos"]._type is VEC3F

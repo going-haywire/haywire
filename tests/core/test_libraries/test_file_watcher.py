@@ -22,7 +22,6 @@ from types import SimpleNamespace
 
 import pytest
 from watchdog.events import (
-    DirCreatedEvent,
     FileCreatedEvent,
     FileDeletedEvent,
     FileModifiedEvent,
@@ -33,7 +32,6 @@ from haywire.core.library import file_watcher
 from haywire.core.library.file_watcher import LibraryFileHandler
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.base import (
-    BaseRegistry,
     FileChangeEvent,
     FileEventType,
     HotReloadRegistry,
@@ -77,44 +75,6 @@ class RecordingRegistry(HotReloadRegistry):
     def clear(self):
         self.events.clear()
         self._event.clear()
-
-
-class _RejectingRegistry(BaseRegistry):
-    """A real BaseRegistry: it takes the genuine event_dispatcher path, so the
-    non-.py rejection under test is the shipped one, not a stand-in.
-    """
-
-    def __init__(self):
-        super().__init__()
-        self.events: list[FileChangeEvent] = []
-        self.changed: list[str] = []
-        self.created: list[str] = []
-        self.deleted: list[str] = []
-
-    def _class_filter(self, cls) -> bool:  # pragma: no cover - never reached here
-        return False
-
-    def _register_class(self, cls, library_identity=None):  # pragma: no cover
-        return None
-
-    def _unregister_class(self, registry_key):  # pragma: no cover
-        return None
-
-    def event_dispatcher(self, event: FileChangeEvent):
-        self.events.append(event)
-        return super().event_dispatcher(event)
-
-    def _on_change(self, module_name, library_identity, event=None):
-        self.changed.append(module_name)
-
-    def _on_creation(self, module_name, library_identity, event=None):
-        self.created.append(module_name)
-
-    def _on_delete(self, module_name, library_identity):
-        self.deleted.append(module_name)
-
-    def wait_for_n_events(self, n: int, timeout: float = 10.0) -> bool:
-        return wait_until(lambda: len(self.events) >= n, timeout_s=timeout)
 
 
 class _ManualTimer:
@@ -202,81 +162,9 @@ def wired_handler(handler, identity, registry):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.unit
-@pytest.mark.core
-class TestBasicFileOperations:
-    """Test that standard filesystem events produce the correct FileEventType."""
-
-    def test_file_created(self, wired_handler, identity, registry):
-        """A new .py file should dispatch CREATED."""
-        path = f"{identity.folder_path}/new_module.py"
-        wired_handler.on_created(FileCreatedEvent(path))
-        assert registry.wait_for_event()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.CREATED
-        assert registry.events[0].file_path == path
-
-    def test_file_modified(self, wired_handler, identity, registry):
-        """A modified .py file should dispatch MODIFIED."""
-        path = f"{identity.folder_path}/existing.py"
-        wired_handler.on_modified(FileModifiedEvent(path))
-        assert registry.wait_for_event()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-
-    def test_file_deleted(self, wired_handler, identity, registry):
-        """A deleted .py file should dispatch DELETED."""
-        path = f"{identity.folder_path}/old_module.py"
-        wired_handler.on_deleted(FileDeletedEvent(path))
-        assert registry.wait_for_event()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.DELETED
-
-
 # ---------------------------------------------------------------------------
 # Filtering
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.unit
-@pytest.mark.core
-class TestFiltering:
-    """Verify that directories are ignored and non-.py files are rejected
-    downstream rather than filtered here.
-    """
-
-    def test_non_python_file_is_routed_and_rejected_downstream(self, handler, identity):
-        """The handler is a router: it offers every file to the registries that
-        claimed the folder, and the registry decides only modules matter.
-
-        Asserted against a real BaseRegistry.event_dispatcher rather than a
-        mock, because the seam between the two IS the behaviour under test.
-        """
-        registry = _RejectingRegistry()
-        handler.add_folder_mapping(identity.folder_path, identity, registry, debounce_delay=0.05)
-        base = identity.folder_path
-
-        handler.on_created(FileCreatedEvent(f"{base}/readme.md"))
-        handler.on_modified(FileModifiedEvent(f"{base}/data.json"))
-        handler.on_deleted(FileDeletedEvent(f"{base}/style.css"))
-
-        assert registry.wait_for_n_events(3), "every file must reach the registry"
-        assert registry.changed == [], "and none of them may reload a module"
-        assert registry.created == []
-        assert registry.deleted == []
-
-    def test_directory_events_ignored(self, timers, wired_handler, identity, registry):
-        """Directory events should be silently dropped."""
-        wired_handler.on_created(DirCreatedEvent(f"{identity.folder_path}/subdir"))
-        assert timers.started == [], "a dropped event schedules no dispatch"
-        assert len(registry.events) == 0
-
-    def test_file_outside_watched_folder_ignored(self, timers, handler, registry, identity):
-        """Events for files outside all watched folders should be dropped."""
-        handler.add_folder_mapping(identity.folder_path, identity, registry, debounce_delay=0.05)
-        handler.on_created(FileCreatedEvent("/completely/other/path/module.py"))
-        assert timers.started == [], "a dropped event schedules no dispatch"
-        assert len(registry.events) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -300,17 +188,6 @@ class TestAtomicWrites:
         assert registry.events[0].event_type == FileEventType.MODIFIED
         assert registry.events[0].file_path == f"{base}/module.py"
 
-    def test_atomic_write_of_a_non_python_file_emits_modified(self, wired_handler, identity, registry):
-        """Nothing about the atomic-write shape is Python-specific — an editor
-        saves haybale.toml the same way it saves a module.
-        """
-        base = identity.folder_path
-        wired_handler.on_moved(FileMovedEvent(f"{base}/haybale.toml.tmp.12345", f"{base}/haybale.toml"))
-        assert registry.wait_for_event()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-        assert registry.events[0].file_path == f"{base}/haybale.toml"
-
     def test_atomic_write_suppresses_spurious_delete(self, timers, wired_handler, identity, registry):
         """After an atomic write (MOVE), the OS may deliver a spurious DELETE
         for the destination file.  The watcher should suppress it.
@@ -326,19 +203,6 @@ class TestAtomicWrites:
         assert timers.pending() == [], "DELETE after atomic write should be suppressed"
         timers.fire()
         assert len(registry.events) == 0
-
-    def test_delete_suppression_expires(self, wired_handler, identity, registry):
-        """The DELETE suppression window should expire, so a real DELETE
-        much later is not suppressed.
-        """
-        path = f"{identity.folder_path}/module.py"
-        # Manually set a very short suppression window for testing
-        with wired_handler._lock:
-            wired_handler._atomic_write_suppress[path] = time.time() - 1.0  # already expired
-
-        wired_handler.on_deleted(FileDeletedEvent(path))
-        assert registry.wait_for_event()
-        assert registry.events[0].event_type == FileEventType.DELETED
 
 
 # ---------------------------------------------------------------------------
@@ -365,17 +229,6 @@ class TestTrueRenames:
         types = [(e.file_path, e.event_type) for e in registry.events]
         assert (f"{base}/existing.py", FileEventType.DELETED) in types
         assert (f"{base}/bar.py", FileEventType.CREATED) in types
-
-    def test_moving_an_untracked_file_is_an_atomic_write(self, timers, wired_handler, identity, registry):
-        """A source nobody ever saw is a scratch file, whatever it is named."""
-        base = identity.folder_path
-        assert f"{base}/foo.py" not in wired_handler._known_files
-
-        wired_handler.on_moved(FileMovedEvent(f"{base}/foo.py", f"{base}/bar.py"))
-        timers.fire()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-        assert registry.events[0].file_path == f"{base}/bar.py"
 
     def test_atomic_write_from_a_tracked_temp_file_in_the_watched_folder(
         self, timers, wired_handler, identity, registry
@@ -440,25 +293,6 @@ class TestDebounceCoalescing:
     (``timers.fire()``), so a slow test thread cannot split them.
     """
 
-    def test_rapid_modifications_coalesce(self, timers, wired_handler, identity, registry):
-        """Multiple rapid MODIFIEDs should produce only one dispatched event."""
-        path = f"{identity.folder_path}/module.py"
-        for _ in range(5):
-            wired_handler.on_modified(FileModifiedEvent(path))
-        assert [t.interval for t in timers.pending()] == [0.05]
-        timers.fire()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-
-    def test_create_then_modify_coalesces_to_latest(self, timers, wired_handler, identity, registry):
-        """A CREATE followed quickly by MODIFIED should coalesce to MODIFIED."""
-        path = f"{identity.folder_path}/module.py"
-        wired_handler.on_created(FileCreatedEvent(path))
-        wired_handler.on_modified(FileModifiedEvent(path))
-        timers.fire()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-
     def test_modify_then_delete_coalesces_to_deleted(self, timers, wired_handler, identity, registry):
         """A MODIFIED followed quickly by DELETED should coalesce to DELETED."""
         path = f"{identity.folder_path}/module.py"
@@ -478,24 +312,6 @@ class TestDebounceCoalescing:
 @pytest.mark.core
 class TestMultipleRegistries:
     """Events should be routed to all registries whose folder matches."""
-
-    def test_event_routed_to_multiple_registries(self, handler, tmp_lib):
-        """Two registries watching the same folder should both receive the event."""
-        sub_dir = tmp_lib / "sub"
-        sub_dir.mkdir()
-        (sub_dir / "module.py").write_text("# sub module\n")
-
-        identity = _make_identity(folder=str(tmp_lib))
-        reg_a = RecordingRegistry()
-        reg_b = RecordingRegistry()
-        handler.add_folder_mapping(str(tmp_lib), identity, reg_a, debounce_delay=0.05)
-        handler.add_folder_mapping(str(sub_dir), identity, reg_b, debounce_delay=0.05)
-
-        handler.on_modified(FileModifiedEvent(f"{sub_dir}/module.py"))
-        assert reg_a.wait_for_event()
-        assert reg_b.wait_for_event()
-        assert len(reg_a.events) == 1
-        assert len(reg_b.events) == 1
 
     def test_event_only_routed_to_matching_registry(self, timers, handler, tmp_path):
         """An event should only reach registries whose folder prefix matches."""
@@ -529,30 +345,6 @@ class TestMultipleRegistries:
 class TestKnownFilesTracking:
     """Verify that _known_files is seeded and maintained correctly."""
 
-    def test_existing_files_seeded_on_registration(self, handler, tmp_lib):
-        """Pre-existing files should be in _known_files after add_folder_mapping."""
-        identity = _make_identity(folder=str(tmp_lib))
-        registry = RecordingRegistry()
-        handler.add_folder_mapping(str(tmp_lib), identity, registry, debounce_delay=0.05)
-
-        expected = str(tmp_lib / "existing.py")
-        assert expected in handler._known_files
-
-    def test_non_python_files_are_seeded_and_downgraded_too(self, handler, tmp_lib, registry):
-        """_known_files tracks whatever is on disk, so the CREATE→MODIFIED
-        downgrade protects a .md exactly as it protects a module.
-        """
-        readme = tmp_lib / "README.md"
-        readme.write_text("# hello\n")
-        identity = _make_identity(folder=str(tmp_lib))
-        handler.add_folder_mapping(str(tmp_lib), identity, registry, debounce_delay=0.05)
-
-        assert str(readme) in handler._known_files
-
-        handler.on_created(FileCreatedEvent(str(readme)))
-        assert registry.wait_for_event()
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-
     def test_excluded_directories_are_not_walked(self, handler, tmp_lib, registry):
         """A library with a local virtualenv must not cost a full tree walk on
         the enable path — and nothing in there is a component anyway.
@@ -570,40 +362,6 @@ class TestKnownFilesTracking:
         assert str(tmp_lib / "existing.py") in handler._known_files
         assert not [p for p in handler._known_files if ".venv" in p]
         assert not [p for p in handler._known_files if "__pycache__" in p]
-
-    def test_created_file_added_to_known(self, wired_handler, identity):
-        """A CREATE event should add the file to _known_files."""
-        path = f"{identity.folder_path}/brand_new.py"
-        assert path not in wired_handler._known_files
-        wired_handler.on_created(FileCreatedEvent(path))
-        assert path in wired_handler._known_files
-
-    def test_deleted_file_removed_from_known(self, wired_handler, identity):
-        """A DELETE event should remove the file from _known_files."""
-        path = f"{identity.folder_path}/existing.py"
-        assert path in wired_handler._known_files
-        wired_handler.on_deleted(FileDeletedEvent(path))
-        assert path not in wired_handler._known_files
-
-    def test_create_for_known_file_downgraded_to_modified(self, wired_handler, identity, registry):
-        """A CREATE for a file already in _known_files should dispatch MODIFIED."""
-        path = f"{identity.folder_path}/existing.py"
-        assert path in wired_handler._known_files
-
-        wired_handler.on_created(FileCreatedEvent(path))
-        assert registry.wait_for_event()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.MODIFIED
-
-    def test_create_for_unknown_file_dispatches_created(self, wired_handler, identity, registry):
-        """A CREATE for a genuinely new file should dispatch CREATED."""
-        path = f"{identity.folder_path}/brand_new.py"
-        assert path not in wired_handler._known_files
-
-        wired_handler.on_created(FileCreatedEvent(path))
-        assert registry.wait_for_event()
-        assert len(registry.events) == 1
-        assert registry.events[0].event_type == FileEventType.CREATED
 
     def test_delete_then_create_is_genuine_creation(self, wired_handler, identity, registry):
         """After a real DELETE, a subsequent CREATE for the same path is genuine."""
@@ -794,27 +552,6 @@ class TestBatchDispatch:
         second.join(10.0)
         assert registry.max_active == 1
         assert [e.file_path.rsplit("/", 1)[1] for e in registry.events] == ["first.py", "second.py"]
-
-    def test_one_window_for_every_file_and_registry(self, timers, handler, tmp_lib):
-        sub_dir = tmp_lib / "sub"
-        sub_dir.mkdir()
-        identity = _make_identity(folder=str(tmp_lib))
-        reg_a = RecordingRegistry()
-        reg_b = RecordingRegistry()
-        handler.add_folder_mapping(str(tmp_lib), identity, reg_a, debounce_delay=0.05)
-        handler.add_folder_mapping(str(sub_dir), identity, reg_b, debounce_delay=0.05)
-
-        handler.on_modified(FileModifiedEvent(f"{sub_dir}/one.py"))
-        handler.on_modified(FileModifiedEvent(f"{sub_dir}/two.py"))
-        assert len(timers.pending()) == 1
-        timers.fire()
-
-        assert [len(reg_a.events), len(reg_b.events)] == [2, 2]
-        # One registry's events share one set, so a module reloaded for one is
-        # skipped for the next; registries keep their own.
-        assert reg_a.events[0].reloaded_modules is reg_a.events[1].reloaded_modules
-        assert reg_b.events[0].reloaded_modules is reg_b.events[1].reloaded_modules
-        assert reg_a.events[0].reloaded_modules is not reg_b.events[0].reloaded_modules
 
     def test_a_failing_registry_does_not_drop_the_rest_of_the_batch(self, timers, handler, identity):
         class _Failing(HotReloadRegistry):

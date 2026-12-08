@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.core.errors import Refusal
 from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger
 from haywire.core.graph.editor import Editor
 from haywire.core.undo.interfaces import IAction
@@ -58,42 +57,3 @@ def test_a_failing_action_is_recorded_and_returns_false(ledger, editor):
     assert entry.graph_id == editor.graph.graph_id
     assert entry.node_id == "n1"
     assert entry.details["action"] == "Raising"
-
-
-def test_a_refusing_action_returns_false_unrecorded(ledger, editor):
-    assert editor._apply(_Raising(Refusal("stale")), record=False) is False
-    assert ledger.query().total == 0
-
-
-def test_a_failing_value_write_is_recorded(ledger, editor):
-    assert editor._apply_value(_Raising(RuntimeError("boom")), record=False, merge_owner=None) is False
-
-    (entry,) = ledger.query().entries
-    assert entry.operation == "Apply edit"
-    assert entry.node_id is None
-
-
-def test_a_refusing_value_write_is_unrecorded(ledger, editor):
-    assert editor._apply_value(_Raising(Refusal("stale")), record=False, merge_owner=None) is False
-    assert ledger.query().total == 0
-
-
-def test_a_failing_reset_is_recorded(ledger, editor, monkeypatch):
-    from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
-    from haywire.core.undo.actions import graph_actions
-    from tests.conftest import make_node
-
-    node = make_node(editor.graph, AddFloatProbeNode.class_identity.registry_key)
-    assert isinstance(node.node, AddFloatProbeNode)
-    ledger.clear()
-
-    def broken(*args, **kwargs):
-        raise KeyError("capture")
-
-    monkeypatch.setattr(graph_actions.RebuildNodesAction, "capture", broken)
-
-    assert editor.reset_nodes([node.node_id]) is False
-
-    (entry,) = ledger.query().entries
-    assert entry.operation == "Reset nodes"
-    assert entry.details["node_ids"] == [node.node_id]

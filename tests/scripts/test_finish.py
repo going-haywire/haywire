@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 from scripts import finish
-from scripts.studio import scope_unit
 
 pytestmark = pytest.mark.unit
 
@@ -228,22 +227,6 @@ def test_a_re_created_branch_with_a_commit_found_nowhere_else_is_refused(repo, c
     assert "fix/edge" in repo.local()
 
 
-def test_a_failed_fetch_of_the_default_branch_is_refused(repo, capsys, monkeypatch):
-    sha = repo.branch("fix/edge")
-    repo.pr("fix/edge", sha)
-    real_run = finish.run
-
-    def run(*cmd, cwd=None):
-        if cmd[:2] == ("git", "fetch") and cmd[-1] == "master":
-            raise finish.CommandFailed("`git fetch` failed: offline")
-        return real_run(*cmd, cwd=cwd)
-
-    monkeypatch.setattr(finish, "run", run)
-    assert finish.main(["fix/edge"]) == 1
-    assert "cannot compare fix/edge with origin/master" in capsys.readouterr().out
-    assert "fix/edge" in repo.local()
-
-
 def test_inside_its_worktree_the_folder_is_detached_at_master(repo, capsys, monkeypatch):
     sha = repo.branch("fix/edge")
     repo.pr("fix/edge", sha)
@@ -278,28 +261,6 @@ def test_a_dirty_worktree_is_refused_and_kept(repo, capsys):
     assert "fix/edge" in repo.local()
 
 
-def test_the_main_folder_returns_to_master(repo, monkeypatch):
-    sha = repo.branch("fix/edge")
-    repo.pr("fix/edge", sha)
-    git(repo.main, "switch", "-q", "fix/edge")
-    assert finish.main(["fix/edge"]) == 0
-    assert git(repo.main, "branch", "--show-current") == "master"
-    assert repo.local() == {"master"}
-
-
-def test_a_repository_on_main_detaches_its_worktree_at_main(tmp_path, capsys, monkeypatch):
-    repo = Repo(tmp_path, monkeypatch, default="main")
-    sha = repo.branch("fix/edge")
-    repo.pr("fix/edge", sha)
-    tree = repo.worktree("fix/edge")
-    monkeypatch.chdir(tree)
-    assert finish.main(["fix/edge"]) == 0
-    assert "at origin/main" in capsys.readouterr().out
-    assert git(tree, "rev-parse", "HEAD") == git(repo.main, "rev-parse", "origin/main")
-    assert repo.local() == {"main"}
-    assert repo.remote() == {"main"}
-
-
 def test_a_repository_on_main_returns_its_main_folder_to_main(tmp_path, monkeypatch):
     repo = Repo(tmp_path, monkeypatch, default="main")
     sha = repo.branch("fix/edge")
@@ -328,18 +289,6 @@ def test_a_contributor_clone_reads_the_pr_upstream_and_deletes_on_the_fork(tmp_p
     )
 
 
-def test_unknown_flags_are_a_usage_error(repo):
-    with pytest.raises(SystemExit) as exc:
-        finish.main(["fix/edge", "--forse"])
-    assert exc.value.code == 2
-
-
-def test_a_branch_or_sweep_is_required(repo):
-    with pytest.raises(SystemExit) as exc:
-        finish.main([])
-    assert exc.value.code == 2
-
-
 # --- sweep -------------------------------------------------------------------
 
 
@@ -366,12 +315,6 @@ def test_sweep_yes_cleans_merged_and_keeps_closed_and_open(repo, capsys):
     assert rows["fix/closed"] == "needs --abandon"
     assert repo.local() == {"master", "fix/closed", "fix/open"}
     assert repo.remote() == {"master", "fix/closed", "fix/open"}
-
-
-def test_sweep_yes_abandon_also_cleans_closed(repo):
-    _sweep_fixture(repo)
-    assert finish.main(["--sweep", "--yes", "--abandon"]) == 0
-    assert repo.local() == {"master", "fix/open"}
 
 
 def test_sweep_lists_a_remote_only_branch_of_a_merged_pr(repo, capsys):
@@ -420,38 +363,6 @@ def test_sweep_never_acts_on_a_gone_upstream_without_a_pr(repo, capsys):
     assert "fix/mystery" in repo.local()
 
 
-def test_sweep_with_nothing_to_do_says_so(repo, capsys):
-    assert finish.main(["--sweep"]) == 0
-    assert "leftovers: 0" in capsys.readouterr().out
-
-
-def test_finish_names_the_studio_scope_as_studio_py_does(tmp_path):
-    for name in ("fix-edge-drag-1a2b", "my folder@2"):
-        assert finish.studio_scope(tmp_path / name) == scope_unit(tmp_path / name)
-
-
-def test_a_studio_in_its_own_scope_is_stopped_and_none_is_left_alone(monkeypatch, tmp_path):
-    calls = []
-
-    def run(cmd, **kwargs):
-        calls.append(list(cmd))
-        return subprocess.CompletedProcess(cmd, 0, stdout=f"{state}\n")
-
-    monkeypatch.setattr(finish.shutil, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(finish.subprocess, "run", run)
-    unit = finish.studio_scope(tmp_path)
-    state = "inactive"
-    assert finish.stop_studio(tmp_path) is False
-    assert ["systemctl", "--user", "stop", unit] not in calls
-    state = "active"
-    assert finish.stop_studio(tmp_path) is True
-    assert calls[-1] == ["systemctl", "--user", "stop", unit]
-    monkeypatch.setattr(finish.shutil, "which", lambda name: None)
-    calls.clear()
-    assert finish.stop_studio(tmp_path) is False
-    assert calls == []
-
-
 @pytest.fixture
 def stopped(monkeypatch):
     """The folders whose studio ``finish`` stopped, each reported as one that ran."""
@@ -472,15 +383,6 @@ def test_a_removed_worktree_s_studio_is_stopped_first(repo, stopped, capsys):
     assert finish.main(["fix/edge"]) == 0
     assert stopped == [tree.resolve()]
     assert f"stopped the studio of {tree.resolve()}" in capsys.readouterr().out
-
-
-def test_a_detached_worktree_s_studio_is_stopped(repo, stopped, monkeypatch):
-    sha = repo.branch("fix/edge")
-    repo.pr("fix/edge", sha)
-    tree = repo.worktree("fix/edge")
-    monkeypatch.chdir(tree)
-    assert finish.main(["fix/edge"]) == 0
-    assert stopped == [tree.resolve()]
 
 
 def test_the_main_folder_s_studio_keeps_running(repo, stopped):

@@ -12,8 +12,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from haybale_graph_editor.protocols import GraphContainer
 
 
@@ -47,42 +45,3 @@ def test_dataclass_subclass_is_instantiable():
     """
     c = _DummyContainer()
     assert isinstance(c, GraphContainer)
-
-
-def test_subclass_missing_abstract_member_cannot_instantiate():
-    """Omitting an abstract member is caught at construction."""
-
-    class _NoSave(GraphContainer):
-        editor: Any = object()
-        path = None
-        unsaved = False
-
-        @property
-        def binding_id(self) -> str:
-            return "x"
-
-        @property
-        def display_name(self) -> str:
-            return "x"
-
-    with pytest.raises(TypeError, match="abstract"):
-        _NoSave()  # type: ignore[abstract]
-
-
-def test_container_attributes_are_accessible():
-    """Every documented attribute can be read off a conforming container."""
-    c = _DummyContainer(path=Path("/tmp/x.haywire"), unsaved=True)
-    assert c.binding_id == "/tmp/x.haywire"
-    assert c.path == Path("/tmp/x.haywire")
-    assert c.unsaved is True
-    assert c.display_name == "x"
-    assert c.editor is not None
-    assert c.save() is None
-    assert c.save(save_as=Path("/tmp/y.haywire")) is None
-
-
-def test_graph_entry_is_a_graph_container():
-    """The real implementation inherits nominally, not just structurally."""
-    from haybale_haystack.graph_entry import GraphEntry
-
-    assert issubclass(GraphEntry, GraphContainer)

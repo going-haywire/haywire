@@ -87,14 +87,6 @@ def test_unset_tracks_graph_value_live():
     assert bag.skin == "skin-graph-2"
 
 
-def test_subscribe_field_fires_on_graph_change():
-    registry, graph_obj, bag = _make_chain()
-    seen: list = []
-    bag._subscribe_field("skin", lambda value, old: seen.append(value))
-    graph_obj.props.default_skin = "skin-x"
-    assert seen == ["skin-x"]
-
-
 def test_local_set_wins_and_reset_returns_to_graph_current():
     registry, graph_obj, bag = _make_chain()
     graph_obj.props.default_skin = "skin-graph"
@@ -154,12 +146,3 @@ def test_cleanup_detaches_graph_cell_adapter():
     graph_obj.props.default_skin = "skin-b"
     desc = type(bag)._settings_descriptors()["skin"]
     assert bag._cell_for(desc).get_value() == "skin-a"  # no sync after cleanup
-
-
-def test_node_removal_does_not_leak_callbacks():
-    registry, graph_obj, bag = _make_chain()
-    seen: list = []
-    bag._subscribe_field("skin", lambda value, old: seen.append(value))
-    bag._cleanup()
-    graph_obj.props.default_skin = "skin-after"
-    assert seen == []

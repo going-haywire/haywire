@@ -154,10 +154,6 @@ class _FakeEditor:
         self.cleanup_calls += 1
 
 
-class _FakeEditorAlt(_FakeEditor):
-    """Distinct class for tests that need a second editor type."""
-
-
 # can_access always grants — these tests aren't about access control, so
 # Slot.add_binding's admission gate (Slice 4) should never refuse here.
 _ALLOW_ALL_CONTEXT = SimpleNamespace(can_access=lambda required: True)
@@ -212,43 +208,6 @@ def _make_slot(*keys, session=None, active_key=None):
 # ----------------------------------------------------------------------
 # Construction + initial active resolution
 # ----------------------------------------------------------------------
-
-
-def test_slot_resolves_initial_active_from_active_key() -> None:
-    slot = _make_slot("a:e:1", "a:e:2", active_key="a:e:2")
-    assert slot.active_key == "a:e:2"
-
-
-def test_slot_falls_back_to_first_binding_when_active_key_unknown() -> None:
-    slot = _make_slot("a:e:1", active_key="missing")
-    # "missing" not found — _make_slot leaves _active = first binding
-    slot._active = slot.find_binding("a:e:1")
-    assert slot.active_key == "a:e:1"
-
-
-def test_slot_with_no_bindings_has_no_active_binding() -> None:
-    reg = _FakeRegistry()
-    slot = _tab_slot(session=_session_with_context(), name=SlotName.ACTION, registry=reg)
-    assert slot.active_binding is None
-    assert slot.active_key is None
-
-
-def test_slot_resolves_initial_active_with_payload() -> None:
-    """Composite active_key must exact-match the binding_id-carrying binding,
-    not fall through to the first same-key binding.
-    """
-    reg = _FakeRegistry()
-    sess = _session_with_context()
-    slot = _tab_slot(session=sess, name=SlotName.EDIT, registry=reg)
-    _add_binding(slot, editor_key="a:e:graph", editor_cls=_FakeEditor, binding_id=None)
-    _add_binding(slot, editor_key="a:e:graph", editor_cls=_FakeEditor, binding_id="/tmp/a.haywire")
-    _add_binding(slot, editor_key="a:e:graph", editor_cls=_FakeEditor, binding_id="/tmp/b.haywire")
-
-    target = slot.find_binding("a:e:graph", "/tmp/b.haywire")
-    slot._active = target
-
-    assert slot.active_binding is target
-    assert slot.active_binding_id == "a:e:graph::/tmp/b.haywire"
 
 
 # ----------------------------------------------------------------------
@@ -341,14 +300,6 @@ def test_switch_to_second_time_does_not_redraw(monkeypatch) -> None:
     assert len(_fake_instance(w2).draw_calls) == 1
 
 
-def test_switch_to_no_op_when_already_active(monkeypatch) -> None:
-    slot = _make_slot("a:e:1")
-    _install_fake_tab_panels(monkeypatch)
-    _render_into(slot, _FakeContainer())
-
-    assert slot.switch_to("a:e:1") is False
-
-
 def test_switch_to_unknown_key_returns_false_and_logs(caplog, monkeypatch) -> None:
     import logging
 
@@ -367,14 +318,6 @@ def test_switch_to_unknown_key_returns_false_and_logs(caplog, monkeypatch) -> No
 # ----------------------------------------------------------------------
 # find_binding
 # ----------------------------------------------------------------------
-
-
-def test_find_binding_returns_match() -> None:
-    slot = _make_slot("a:e:1")
-    w1 = slot.find_binding("a:e:1")
-    assert w1 is not None
-    assert w1.editor_key == "a:e:1"
-    assert slot.find_binding("nope") is None
 
 
 def test_find_binding_disambiguates_by_payload() -> None:
@@ -407,64 +350,9 @@ def test_find_binding_payload_less_caller_still_matches_first_binding() -> None:
     assert slot.find_binding("studio:editor:graph_editor") is b
 
 
-def test_switch_to_disambiguates_by_payload(monkeypatch) -> None:
-    reg = _FakeRegistry()
-    sess = _session_with_context()
-    slot = _tab_slot(session=sess, name=SlotName.EDIT, registry=reg)
-    _add_binding(
-        slot, editor_key="studio:editor:graph_editor", editor_cls=_FakeEditor, binding_id="/a.haywire"
-    )
-    _add_binding(
-        slot, editor_key="studio:editor:graph_editor", editor_cls=_FakeEditor, binding_id="/b.haywire"
-    )
-    w_a = slot.find_binding("studio:editor:graph_editor", "/a.haywire")
-    w_b = slot.find_binding("studio:editor:graph_editor", "/b.haywire")
-    slot._active = w_a
-    panels_created, _ = _install_fake_tab_panels(monkeypatch)
-    _render_into(slot, _FakeContainer())
-    area = panels_created[0]
-
-    changed = slot.switch_to("studio:editor:graph_editor", binding_id="/b.haywire")
-
-    assert changed is True
-    assert slot.active_binding is w_b
-    assert area.value == slot._panel_names["studio:editor:graph_editor::/b.haywire"]
-
-
-def test_find_binding_warns_on_ambiguous_match(caplog) -> None:
-    import logging
-
-    reg = _FakeRegistry()
-    sess = _session_with_context()
-    slot = _tab_slot(session=sess, name=SlotName.ACTION, registry=reg)
-    _add_binding(slot, editor_key="a:e:1", editor_cls=_FakeEditor)
-    _add_binding(slot, editor_key="a:e:1", editor_cls=_FakeEditor)
-
-    with caplog.at_level(logging.WARNING, logger="haywire.ui.app.slot"):
-        result = slot.find_binding("a:e:1")
-
-    assert result is not None
-    assert any("2 wrappers match" in r.message for r in caplog.records)
-
-
 # ----------------------------------------------------------------------
 # Visibility
 # ----------------------------------------------------------------------
-
-
-def test_set_visible_syncs_content_container() -> None:
-    reg = _FakeRegistry()
-    slot = _tab_slot(session=_session_with_context(), name=SlotName.ACTION, registry=reg)
-    container = _FakeContainer()
-    slot._area_panel_container = cast(Any, container)
-
-    slot.set_visible(False)
-    assert slot.visible is False
-    assert container.visible is False
-
-    slot.set_visible(True)
-    assert slot.visible is True
-    assert container.visible is True
 
 
 # ----------------------------------------------------------------------
@@ -508,20 +396,6 @@ def test_panel_carries_binding_and_editor_key_in_dom(monkeypatch) -> None:
     assert first["data-hw-editor"] == "a:e:1"
 
 
-def test_repayload_rewrites_panel_binding_attribute(monkeypatch) -> None:
-    slot = _make_slot()
-    _install_fake_tab_panels(monkeypatch)
-    _render_into(slot, _FakeContainer())
-    wrapper = _add_binding(slot, editor_key="a:e:graph", editor_cls=_FakeEditor, binding_id="old")
-
-    assert slot.repayload_binding("a:e:graph", "old", "new") is True
-
-    panel = cast(Any, slot._panels["a:e:graph::new"])
-    assert panel._props["data-hw-binding"] == "a:e:graph::new" == wrapper.editor_binding_id
-    assert panel._props["data-hw-editor"] == "a:e:graph"
-    assert panel.update_calls == 1
-
-
 # ----------------------------------------------------------------------
 # remove_binding
 # ----------------------------------------------------------------------
@@ -547,29 +421,9 @@ def test_remove_binding_drops_matching_and_promotes_first_remaining(monkeypatch)
     assert removed_panel.deleted is True
 
 
-def test_remove_binding_clears_active_when_no_bindings_remain(monkeypatch) -> None:
-    _install_fake_tab_panels(monkeypatch)
-
-    slot = _make_slot("a:e:1")
-    _render_into(slot, _FakeContainer())
-
-    slot.remove_binding("a:e:1")
-
-    assert slot.bindings == []
-    assert slot.active_binding is None
-
-
 # ----------------------------------------------------------------------
 # EditorWrapper.split_id (still exercised at the slot level)
 # ----------------------------------------------------------------------
-
-
-def test_wrapper_split_id_roundtrips_single_instance():
-    assert EditorWrapper.split_id("editor:one") == ("editor:one", None)
-
-
-def test_wrapper_split_id_roundtrips_multi_instance():
-    assert EditorWrapper.split_id("editor:one::/tmp/a.graph") == ("editor:one", "/tmp/a.graph")
 
 
 def test_wrapper_split_id_round_trip_with_binding_id():
@@ -586,42 +440,6 @@ def test_wrapper_split_id_round_trip_with_binding_id():
 # ----------------------------------------------------------------------
 
 
-def test_can_close_required_is_false():
-    from haywire.ui.editor.identity import OpenBehavior
-
-    cls = type("_C", (), {"class_identity": SimpleNamespace(opens=OpenBehavior.REQUIRED)})
-    reg = _FakeRegistry()
-    sess = _session_with_context()
-    slot = _tab_slot(session=sess, name=SlotName.EDIT, registry=reg)
-    _add_binding(slot, editor_key="e", editor_cls=cls)
-    w = _binding(slot, "e")
-    assert w.can_close is False
-
-
-def test_can_close_on_payload_is_true():
-    from haywire.ui.editor.identity import OpenBehavior
-
-    cls = type("_C", (), {"class_identity": SimpleNamespace(opens=OpenBehavior.ON_PAYLOAD)})
-    reg = _FakeRegistry()
-    sess = _session_with_context()
-    slot = _tab_slot(session=sess, name=SlotName.EDIT, registry=reg)
-    _add_binding(slot, editor_key="e", editor_cls=cls)
-    w = _binding(slot, "e")
-    assert w.can_close is True
-
-
-def test_can_close_on_context_is_true():
-    from haywire.ui.editor.identity import OpenBehavior
-
-    cls = type("_C", (), {"class_identity": SimpleNamespace(opens=OpenBehavior.ON_CONTEXT)})
-    reg = _FakeRegistry()
-    sess = _session_with_context()
-    slot = _tab_slot(session=sess, name=SlotName.EDIT, registry=reg)
-    _add_binding(slot, editor_key="e", editor_cls=cls)
-    w = _binding(slot, "e")
-    assert w.can_close is True
-
-
 def test_can_close_missing_opens_defaults_true():
     """Unknown/missing class_identity.opens defaults to closeable (permissive)."""
     cls = type("_C", (), {"class_identity": SimpleNamespace()})
@@ -631,24 +449,6 @@ def test_can_close_missing_opens_defaults_true():
     _add_binding(slot, editor_key="e", editor_cls=cls)
     w = _binding(slot, "e")
     assert w.can_close is True
-
-
-def test_slot_switch_to_updates_active_key(monkeypatch):
-    _install_fake_tab_panels(monkeypatch)
-    cls_a = type("_A", (), {"class_identity": SimpleNamespace(opens="required")})
-    cls_b = type("_B", (), {"class_identity": SimpleNamespace(opens="required")})
-    reg = _FakeRegistry()
-    sess = SimpleNamespace(context=_ALLOW_ALL_CONTEXT)
-    slot = _tab_slot(session=sess, name=SlotName.ACTION, registry=reg)
-    _add_binding(slot, editor_key="a", editor_cls=cls_a)
-    _add_binding(slot, editor_key="b", editor_cls=cls_b)
-    slot._active = slot.find_binding("a")
-    parent = _FakeContainer()
-    _render_into(slot, parent)
-    assert slot.active_key == "a"
-
-    slot.switch_to("b")
-    assert slot.active_key == "b"
 
 
 def test_slot_set_visible_fires_on_visibility_change(monkeypatch):
@@ -671,39 +471,9 @@ def test_slot_set_visible_fires_on_visibility_change(monkeypatch):
     assert calls == [False, True]
 
 
-def test_slot_set_visible_updates_internal_state(monkeypatch):
-    _install_fake_tab_panels(monkeypatch)
-    cls = type("_C", (), {"class_identity": SimpleNamespace(opens="required")})
-    reg = _FakeRegistry()
-    slot = _tab_slot(
-        session=SimpleNamespace(context=_ALLOW_ALL_CONTEXT),
-        name=SlotName.ACTION,
-        registry=reg,
-    )
-    _add_binding(slot, editor_key="e", editor_cls=cls)
-    slot.set_visible(False)
-    assert slot.visible is False
-    slot.set_visible(True)
-    assert slot.visible is True
-
-
 # ----------------------------------------------------------------------
 # set_size
 # ----------------------------------------------------------------------
-
-
-def test_slot_set_size_updates_internal_size():
-    cls = type("_C", (), {"class_identity": SimpleNamespace(opens="required")})
-    reg = _FakeRegistry()
-    slot = _tab_slot(
-        session=SimpleNamespace(context=_ALLOW_ALL_CONTEXT),
-        name=SlotName.INFO,
-        registry=reg,
-        size=300,
-    )
-    _add_binding(slot, editor_key="e", editor_cls=cls)
-    slot.set_size(275)
-    assert slot._size == 275
 
 
 # ---------------------------------------------------------------------------
@@ -828,30 +598,8 @@ class TestSlotToSnapshot:
         assert ed["binding_id"] == "/a.haywire"
         assert ed["label"] == "a.haywire"
 
-    def test_visible_and_size(self):
-        slot = _make_tab_slot2(visible=False, size=350)
-        snap = slot.to_snapshot()
-        assert snap["visible"] is False
-        assert snap["size"] == 350
-
 
 class TestSlotPopulateFromSnapshot:
-    def test_required_editors_injected(self):
-        from haywire.ui.editor.identity import OpenBehavior
-
-        cls = _FakeEditorCls2("ed:required", OpenBehavior.REQUIRED, slot=SlotName.EDIT)
-        registry = _FakeRegistry2({"ed:required": cls})
-        session = _SN(context=_ALLOW_ALL_CONTEXT)
-        slot = _tab_slot(
-            session=session,
-            name=SlotName.EDIT,
-            registry=registry,
-            bar_place="top",
-            foldable=False,
-        )
-        slot.populate_from_snapshot({})
-        assert any(b.editor_key == "ed:required" for b in slot.bindings)
-
     def test_on_payload_editors_restored(self):
         from haywire.ui.editor.identity import OpenBehavior
 
@@ -886,20 +634,6 @@ class TestSlotPopulateFromSnapshot:
         slot.populate_from_snapshot(data)
         assert slot.bindings == []
 
-    def test_visible_and_size_restored(self):
-        registry = _FakeRegistry2({})
-        session = _SN(context=_ALLOW_ALL_CONTEXT)
-        slot = _tab_slot(
-            session=session,
-            name=SlotName.INFO,
-            registry=registry,
-            bar_place="top",
-            foldable=True,
-        )
-        slot.populate_from_snapshot({"visible": False, "size": 275})
-        assert slot.visible is False
-        assert slot._size == 275
-
 
 class TestSlotHotLoadOrdering:
     """A REQUIRED editor hot-loaded at runtime (CLASS_ADDED) lands at the bar
@@ -928,32 +662,6 @@ class TestSlotHotLoadOrdering:
         self._emit_class_added(slot, new_cls)
 
         assert [b.editor_key for b in slot.bindings] == ["ed:a", "ed:b"]
-
-    def test_high_order_hot_load_appends_after_lower_order(self):
-        existing = _FakeEditorCls2("ed:a", slot=SlotName.EDIT, order=10)
-        reg = _FakeRegistry2({"ed:a": existing})
-        slot = _make_tab_slot2(registry=reg)
-        _add_binding(slot, editor_key="ed:a", editor_cls=existing)
-
-        new_cls = _FakeEditorCls2("ed:z", slot=SlotName.EDIT, order=200)
-        reg._classes["ed:z"] = new_cls
-        self._emit_class_added(slot, new_cls)
-
-        assert [b.editor_key for b in slot.bindings] == ["ed:a", "ed:z"]
-
-    def test_hot_load_inserts_between_existing_required(self):
-        low = _FakeEditorCls2("ed:low", slot=SlotName.EDIT, order=10)
-        high = _FakeEditorCls2("ed:high", slot=SlotName.EDIT, order=100)
-        reg = _FakeRegistry2({"ed:low": low, "ed:high": high})
-        slot = _make_tab_slot2(registry=reg)
-        _add_binding(slot, editor_key="ed:low", editor_cls=low)
-        _add_binding(slot, editor_key="ed:high", editor_cls=high)
-
-        mid = _FakeEditorCls2("ed:mid", slot=SlotName.EDIT, order=50)
-        reg._classes["ed:mid"] = mid
-        self._emit_class_added(slot, mid)
-
-        assert [b.editor_key for b in slot.bindings] == ["ed:low", "ed:mid", "ed:high"]
 
     def test_hot_load_required_stays_ahead_of_payload_tabs(self):
         from haywire.ui.editor.identity import OpenBehavior

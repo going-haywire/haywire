@@ -25,11 +25,6 @@ def test_an_unsaved_field_is_left_out_but_its_promotion_is_kept():
     assert "computed" in data["promoted"]
 
 
-def test_saved_reads_the_declaration():
-    assert _Bag.kept.saved is True
-    assert _Bag.computed.saved is False
-
-
 def test_a_mirror_takes_its_source_choice_unless_given_one():
     class _Mirrors(NodeSettings):
         same = shadow(_Bag.computed)

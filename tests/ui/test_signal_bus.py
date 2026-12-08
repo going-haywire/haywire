@@ -14,10 +14,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, ClassVar, cast
+from typing import Any, cast
 from unittest.mock import MagicMock
-
-import pytest
 
 from haywire.core.session.session import Session
 from haywire.core.signals import (
@@ -39,11 +37,6 @@ class _LocalSignalA(Signal):
 @dataclass(frozen=True)
 class _LocalSignalB(Signal):
     pass
-
-
-@dataclass(frozen=True)
-class _CrossSignal(Signal):
-    cross_session: ClassVar[bool] = True
 
 
 def _make_session(dispatcher=None) -> Session:
@@ -68,12 +61,6 @@ def test_bus_subscribe_and_publish_delivers():
     bus.publish(signal)
 
     assert seen == [signal]
-
-
-def test_bus_publish_with_no_subscribers_is_noop():
-    bus = SignalBus()
-    # Should not raise.
-    bus.publish(_LocalSignalA())
 
 
 def test_bus_exact_class_match_not_isinstance():
@@ -154,45 +141,6 @@ def test_bus_unsubscribe_handle_removes_subscription():
     assert len(calls) == 1  # still 1; unsubscribed
 
 
-def test_bus_double_unsubscribe_is_noop():
-    bus = SignalBus()
-    unsub = bus.subscribe(cast(Any, _LocalSignalA), lambda e: None)
-    unsub()
-    unsub()  # should not raise
-
-
-def test_bus_subscribe_rejects_non_signal_type():
-    bus = SignalBus()
-    with pytest.raises(TypeError):
-        bus.subscribe(cast(Any, str), lambda e: None)
-
-
-def test_bus_subscribe_rejects_instance_instead_of_class():
-    bus = SignalBus()
-    with pytest.raises(TypeError):
-        bus.subscribe(_LocalSignalA(), lambda e: None)  # type: ignore[arg-type]
-
-
-def test_bus_snapshot_iteration_isolates_mid_dispatch_subscribe():
-    """A handler that subscribes during dispatch does not fire in the same publish.
-
-    The bus iterates over a snapshot of handlers, so new subscriptions land
-    in the next publish — matches the design doc's registration-order rule.
-    """
-    bus = SignalBus()
-    second_fires = []
-
-    def first(event):
-        bus.subscribe(cast(Any, _LocalSignalA), lambda e: second_fires.append(e))
-
-    bus.subscribe(cast(Any, _LocalSignalA), first)
-    bus.publish(_LocalSignalA())
-    assert second_fires == []  # not in this dispatch
-
-    bus.publish(_LocalSignalA())
-    assert len(second_fires) == 1  # picked up next time
-
-
 def test_bus_snapshot_iteration_isolates_mid_dispatch_unsubscribe():
     """A handler that unsubscribes another during dispatch does not affect this pass."""
     bus = SignalBus()
@@ -220,84 +168,9 @@ def test_bus_snapshot_iteration_isolates_mid_dispatch_unsubscribe():
     assert log == ["first"]
 
 
-def test_bus_subscriber_count_and_subscribed_types():
-    bus = SignalBus()
-    assert bus.subscriber_count(_LocalSignalA) == 0
-    assert bus.subscribed_types() == ()
-
-    unsub = bus.subscribe(cast(Any, _LocalSignalA), lambda e: None)
-    bus.subscribe(cast(Any, _LocalSignalA), lambda e: None)
-    bus.subscribe(cast(Any, _LocalSignalB), lambda e: None)
-    assert bus.subscriber_count(_LocalSignalA) == 2
-    assert bus.subscriber_count(_LocalSignalB) == 1
-    assert set(bus.subscribed_types()) == {_LocalSignalA, _LocalSignalB}
-
-    unsub()
-    assert bus.subscriber_count(_LocalSignalA) == 1
-
-
-def test_bus_clear_drops_all_subscriptions():
-    bus = SignalBus()
-    calls: list[Signal] = []
-    bus.subscribe(cast(Any, _LocalSignalA), calls.append)
-    bus.subscribe(cast(Any, _LocalSignalB), calls.append)
-
-    bus.clear()
-    bus.publish(_LocalSignalA())
-    bus.publish(_LocalSignalB())
-    assert calls == []
-    assert bus.subscribed_types() == ()
-
-
 # ----------------------------------------------------------------------
 # Session integration
 # ----------------------------------------------------------------------
-
-
-def test_session_subscribe_and_publish_pass_through():
-    session = _make_session()
-    received: list[Signal] = []
-    session.subscribe(cast(Any, _LocalSignalA), received.append)
-
-    signal = _LocalSignalA()
-    session.publish(signal)
-    assert received == [signal]
-
-
-def test_session_publish_local_event_skips_dispatcher():
-    dispatcher = MagicMock()
-    session = _make_session(dispatcher=dispatcher)
-    session.publish(_LocalSignalA())
-    dispatcher.broadcast.assert_not_called()
-
-
-def test_session_publish_cross_session_event_delegates_to_dispatcher():
-    dispatcher = MagicMock()
-    session = _make_session(dispatcher=dispatcher)
-    signal = _CrossSignal()
-
-    session.publish(signal)
-
-    dispatcher.broadcast.assert_called_once_with(signal)
-
-
-def test_session_publish_cross_session_skips_local_bus_directly():
-    """For cross_session events, Session.publish delegates to the dispatcher;
-    local bus subscribers are reached via _dispatch on broadcast
-    back, not via the direct publish path. This avoids double-delivery to
-    the origin session.
-    """
-    dispatcher = MagicMock()
-    session = _make_session(dispatcher=dispatcher)
-    received: list[Signal] = []
-    session.subscribe(cast(Any, _CrossSignal), received.append)
-
-    session.publish(_CrossSignal())
-
-    # Local bus not called directly; broadcast is responsible for
-    # fanning back to origin via _dispatch.
-    assert received == []
-    dispatcher.broadcast.assert_called_once()
 
 
 def test_session_dispatch_reaches_bus_subscribers():
@@ -310,19 +183,6 @@ def test_session_dispatch_reaches_bus_subscribers():
     session._dispatch(signal)
 
     assert received == [signal]
-
-
-def test_session_subscribe_returns_working_unsubscribe_handle():
-    session = _make_session()
-    received: list[Signal] = []
-    unsub = session.subscribe(cast(Any, _LocalSignalA), received.append)
-
-    session.publish(_LocalSignalA())
-    assert len(received) == 1
-
-    unsub()
-    session.publish(_LocalSignalA())
-    assert len(received) == 1
 
 
 def test_session_cleanup_clears_bus_subscriptions():

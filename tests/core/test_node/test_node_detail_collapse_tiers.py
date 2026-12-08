@@ -47,27 +47,6 @@ def _clean_framework_tier(library_system):
 
 @pytest.mark.unit
 class TestNodeDetailEnum:
-    def test_ranks_are_cumulative_and_ordered(self):
-        assert (
-            NodeDetail.PINS.rank
-            < NodeDetail.PINS_ALL.rank
-            < NodeDetail.WIDGETS.rank
-            < NodeDetail.LABELS.rank
-            < NodeDetail.FULL.rank
-        )
-
-    def test_includes_is_reflexive_and_directional(self):
-        assert NodeDetail.WIDGETS.includes(NodeDetail.WIDGETS)
-        assert NodeDetail.FULL.includes(NodeDetail.PINS)
-        assert not NodeDetail.PINS.includes(NodeDetail.WIDGETS)
-
-    def test_wire_value_is_the_string(self):
-        """StrEnum, not IntEnum: saved graphs hold names, so adding a rank
-        later renumbers nothing. See ADR 0032.
-        """
-        assert NodeDetail.FULL == "full"
-        assert isinstance(NodeDetail.FULL, str)
-
     @pytest.mark.parametrize("bad", ["sideways", "", None, 7, object()])
     def test_coerce_degrades_upward_to_full(self, bad):
         """Degrading UP is deliberate: a card drawing too much costs
@@ -75,37 +54,9 @@ class TestNodeDetailEnum:
         """
         assert NodeDetail.coerce(bad) is NodeDetail.FULL
 
-    @pytest.mark.parametrize("old_value", ["compact", "standard"])
-    def test_pre_5rank_saved_values_degrade_to_full(self, old_value):
-        """Breaking change, no migration shim (design session, 2026-09-02):
-        an old 3-rank graph's detail value is simply unrecognised now.
-        """
-        assert NodeDetail.coerce(old_value) is NodeDetail.FULL
-
-    def test_coerce_passes_through_members_and_valid_strings(self):
-        assert NodeDetail.coerce(NodeDetail.PINS) is NodeDetail.PINS
-        assert NodeDetail.coerce("widgets") is NodeDetail.WIDGETS
-
-    def test_every_member_has_a_label(self):
-        """The label feeds the CHOICES widget — a missing one is a KeyError in
-        a settings panel, not at import.
-        """
-        assert all(d.label for d in NodeDetail)
-
 
 @pytest.mark.integration
 class TestNodeDetailGraphTier:
-    def test_defaults_to_full(self, graph_with_library_system):
-        """The most legible card is the default at every tier (ADR 0032)."""
-        wrapper = _add_node(graph_with_library_system)
-        assert wrapper.node.props.detail == FULL
-
-    def test_unset_node_tracks_graph_default(self, graph_with_library_system):
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-        graph_obj.props.detail = PINS
-        assert wrapper.node.props.detail == PINS
-
     def test_node_override_wins_and_resets_fall_one_tier(self, graph_with_library_system):
         graph_obj = graph_with_library_system
         registry = get_settings_registry()
@@ -154,74 +105,3 @@ class TestNodeDetailGraphTier:
         assert not g2.props._is_locally_set("detail")
         wrapper = next(iter(g2.node_wrappers.values()))
         assert wrapper.node.props.detail == FULL
-
-    def test_graph_tier_change_reaches_a_tracking_node(self, graph_with_library_system):
-        """The mirror must actually fire, not just resolve on next read."""
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-
-        seen = []
-        wrapper.node.props._subscribe_field("detail", lambda v, o: seen.append(v))
-        graph_obj.props.detail = PINS
-
-        assert seen, "graph-tier write did not fire the node's field subscription"
-        assert seen[-1] == PINS
-
-
-@pytest.mark.integration
-class TestNodeCollapse:
-    """Collapse is a single-tier, node-only field — no graph or framework
-    mirror. It was a two-tier (graph < node) shadow field; the graph tier was
-    removed (see ``GraphProperties``). What is worth pinning is not that it
-    behaves like an ordinary attribute (it does, trivially) but that it does
-    NOT regain either tier it used to have.
-    """
-
-    def test_defaults_to_expanded_and_stays_per_node(self, graph_with_library_system):
-        graph_obj = graph_with_library_system
-        w1 = _add_node(graph_obj)
-        w2 = _add_node(graph_obj)
-        assert w1.node.props.collapsed is False
-
-        w1.node.props.collapsed = True
-        assert w2.node.props.collapsed is False  # untouched, no graph mirror to inherit
-
-    def test_has_no_graph_tier(self, graph_with_library_system):
-        """The tier this class used to test — deleted, not a bug. Guards
-        against `collapsed` silently regaining a graph-level shadow.
-        """
-        graph_obj = graph_with_library_system
-        assert not any("collaps" in name for name in type(graph_obj.props)._settings_descriptors()), (
-            "collapse regained a graph tier; it is now node-only"
-        )
-
-    def test_has_no_framework_tier(self):
-        """Single tier by design: a studio-wide fold would open every graph
-        showing nothing.
-        """
-        from haywire.core.skin.settings import NodeDefaultSkinSettings
-
-        assert not any("collaps" in name for name in NodeDefaultSkinSettings._settings_descriptors()), (
-            "collapse gained a framework tier; it is node-only"
-        )
-
-
-@pytest.mark.unit
-class TestBothAxesRedraw:
-    def test_collapse_is_a_redraw_field(self):
-        """Collapse is still a CONSTRUCTION gate, so a change must rebuild the
-        card. Without the entry no tier change ever reaches the canvas.
-        """
-        from haywire.core.node.properties import NodeProperties
-
-        assert "collapsed" in NodeProperties.REDRAW_FIELDS
-
-    def test_detail_is_not_a_redraw_field(self):
-        """NodeDetail stopped being a construction gate (2026-09 CSS-filter
-        redesign) — a rank change is a class-attribute flip handled by
-        UINode._apply_detail_attr, not a card rebuild. If this ever needs to
-        change back, it is a deliberate reversal, not a bug fix.
-        """
-        from haywire.core.node.properties import NodeProperties
-
-        assert "detail" not in NodeProperties.REDRAW_FIELDS

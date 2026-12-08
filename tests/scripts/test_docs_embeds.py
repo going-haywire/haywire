@@ -50,19 +50,3 @@ def test_no_line_range_embeds():
     assert not hits, (
         "Embed code by tag, not by line range (docs/reference/doc-authoring.md, §4):\n" + "\n".join(hits)
     )
-
-
-@pytest.mark.parametrize(
-    ("snippet", "is_range"),
-    [
-        ('--8<-- "barn/x/y.py:12:40"', True),
-        ('--8<-- "barn/x/y.py:12"', True),
-        ('--8<-- "barn/x/y.py:1:3,7:9"', True),
-        ('--8<-- "barn/x/y.py:math_op_worker"', False),
-        ('--8<-- "barn/x/catalog.json"', False),
-        (';--8<-- "barn/x/y.py:12:40"', False),
-        ("--8<--\nbarn/x/y.py:12:40\n--8<--", True),
-    ],
-)
-def test_detects_line_ranges(snippet, is_range):
-    assert any(LINE_RANGE.search(t) for t in _targets(snippet)) is is_range

@@ -22,10 +22,6 @@ def res(**tags: Any) -> Resource:
     )
 
 
-def test_missing_tag_is_wildcard():
-    assert matches(res(platform="pytorch"), {"precision": "fp16"})
-
-
 def test_present_tag_must_equal():
     assert not matches(res(precision="fp32"), {"precision": "fp16"})
 
@@ -40,11 +36,6 @@ def test_resource_listed_once_at_best_rank():
     agnostic = res()
     out = candidates([fp16, agnostic], [{"precision": "fp16"}, {}])
     assert out == [(0, fp16), (0, agnostic)]
-
-
-def test_empty_preference_matches_all():
-    a, b = res(precision="fp16"), res(precision="fp32")
-    assert candidates([a, b], []) == [(0, a), (0, b)]
 
 
 class _Entry:

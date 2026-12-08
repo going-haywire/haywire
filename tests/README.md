@@ -122,9 +122,8 @@ For parallelism it is the one genuine shared-resource hazard: workers
 regenerating and `git checkout`-ing the same directory. The
 `clean_haybale_testing` fixture serializes its users across workers with an
 `fcntl` lock in the shared xdist basetemp. Any new test that writes into
-`barn/` must take that fixture, or a version-specific assertion
-(`test_generate_renders_explicit_version_over_declared`) reads another
-worker's QUICKREF.
+`barn/` must take that fixture, or an assertion on a generated file reads
+another worker's output.
 
 ## Reading a long run
 

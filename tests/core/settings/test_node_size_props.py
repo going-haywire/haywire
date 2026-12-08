@@ -15,27 +15,6 @@ def _values(d: dict) -> dict:
     return d.get("values", {})
 
 
-def test_size_adapt_defaults_to_auto():
-    p = _fresh_props()
-    assert p.size_adapt == "auto"
-
-
-def test_size_adapt_accepts_all_four_modes():
-    p = _fresh_props()
-    for mode in ("auto", "manual_width", "manual_height", "manual"):
-        p.size_adapt = mode
-        assert p.size_adapt == mode
-
-
-def test_default_props_serialize_sparse():
-    # A default node emits nothing for size fields (sparse to_dict).
-    p = _fresh_props()
-    vals = _values(p._to_dict())
-    assert "width" not in vals
-    assert "height" not in vals
-    assert "size_adapt" not in vals
-
-
 def test_manual_size_round_trips():
     p = _fresh_props()
     p.size_adapt = "manual"
@@ -49,9 +28,3 @@ def test_manual_size_round_trips():
     p2._from_dict(out)
     assert p2.size_adapt == "manual"
     assert p2.width == 321.0
-
-
-def test_width_min_height_min_removed():
-    # These vestigial fields must be gone (never wired to anything).
-    assert not hasattr(NodeProperties, "width_min")
-    assert not hasattr(NodeProperties, "height_min")

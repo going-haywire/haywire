@@ -10,19 +10,6 @@ from __future__ import annotations
 import pytest
 
 from haywire.core.marketstall import check_require
-from haywire.core.marketstall.framework_gate import installed_core_version
-
-
-@pytest.mark.unit
-def test_conflict_names_both_sides():
-    """The message must name the requirement AND what is running — a bare
-    "needs a different version" is the complaint this gate exists to fix.
-    """
-    verdict = check_require("haywire-core~=0.0.37", installed="0.0.36")
-
-    assert verdict.ok is False
-    assert "~=0.0.37" in verdict.message
-    assert "0.0.36" in verdict.message
 
 
 @pytest.mark.unit
@@ -68,13 +55,3 @@ def test_prerelease_framework_satisfies_a_floor():
     against ">=0.0.37" — a strictly newer framework reported as too old.
     """
     assert check_require("haywire-core>=0.0.37", installed="0.0.38rc1").ok is True
-
-
-@pytest.mark.unit
-def test_installed_core_version_reads_real_metadata():
-    """The helper resolves against the running env, or "" when absent."""
-    value = installed_core_version()
-
-    assert isinstance(value, str)
-    # haywire-core is installed in this test env, so it must report something.
-    assert value

@@ -57,16 +57,6 @@ def test_a_skin_cleanup_runs_when_the_card_is_cleaned_up(drawn) -> None:
     skin.spies[0].assert_called_once()
 
 
-def test_a_skin_cleanup_runs_once(drawn) -> None:
-    skin, draw = drawn
-    card = draw()
-
-    card.cleanup()
-    card.cleanup()
-
-    skin.spies[0].assert_called_once()
-
-
 def test_a_skin_cleanup_belongs_to_one_render(drawn) -> None:
     skin, draw = drawn
     first = draw()

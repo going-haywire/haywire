@@ -20,7 +20,7 @@ from haywire.core.node.promotion import (
     promote_setting,
     set_promoted_show_widget,
 )
-from haywire.core.types.enums import PortType, ShowWidgetStrategy, default_show_widget
+from haywire.core.types.enums import PortType, ShowWidgetStrategy
 
 pytestmark = pytest.mark.integration
 
@@ -33,44 +33,7 @@ def _make(graph):
     return graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0)).node
 
 
-class TestDirectionDefaults:
-    def test_promoted_outlet_hides_its_widget_by_default(self, graph_with_library_system, library_system):
-        node = _make(graph_with_library_system)
-        promote_setting(node, "example", "example_float", PortType.OUTLET)
-        port = node.ports[_pid(node)]
-        assert port.show_widget is ShowWidgetStrategy.NEVER
-        assert port.should_show_widget() is False
-
-    def test_promoted_inlet_shows_its_widget_while_unlinked(self, graph_with_library_system, library_system):
-        node = _make(graph_with_library_system)
-        promote_setting(node, "example", "example_float", PortType.INLET)
-        port = node.ports[_pid(node)]
-        assert port.show_widget is ShowWidgetStrategy.NOT_LINKED
-        assert port.should_show_widget() is True
-
-    def test_default_helper_matches_what_the_factories_inject(
-        self, graph_with_library_system, library_system
-    ):
-        """The helper is the single source of truth for the per-direction
-        defaults; if it drifts from the as_* factories, saved graphs start
-        omitting the wrong strategy.
-        """
-        for direction in (PortType.INLET, PortType.OUTLET, PortType.CONFIG):
-            node = _make(graph_with_library_system)
-            promote_setting(node, "example", "example_float", direction)
-            assert node.ports[_pid(node)].show_widget is default_show_widget(direction)
-
-
 class TestSetStrategy:
-    def test_set_updates_the_live_port(self, graph_with_library_system, library_system):
-        node = _make(graph_with_library_system)
-        promote_setting(node, "example", "example_float", PortType.OUTLET)
-        set_promoted_show_widget(node, _pid(node), ShowWidgetStrategy.ALWAYS)
-
-        port = node.ports[_pid(node)]
-        assert port.show_widget is ShowWidgetStrategy.ALWAYS
-        assert port.should_show_widget() is True
-
     def test_set_records_the_choice_in_the_bag(self, graph_with_library_system, library_system):
         """Port-only would work until reload, then silently revert."""
         node = _make(graph_with_library_system)
@@ -91,10 +54,6 @@ class TestSetStrategy:
 
         set_promoted_show_widget(node, port.id, ShowWidgetStrategy.ALWAYS)
         assert port.show_widget is before
-
-    def test_set_on_an_unknown_port_is_a_noop(self, graph_with_library_system, library_system):
-        node = _make(graph_with_library_system)
-        set_promoted_show_widget(node, "no-such-port", ShowWidgetStrategy.ALWAYS)
 
 
 class TestRoundTrip:

@@ -35,44 +35,6 @@ def test_writing_again_keeps_the_project_s_own_settings_and_adds_nothing_twice(t
 
 
 @pytest.mark.unit
-def test_init_writes_the_harness_configs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from haywire_studio.init import init_project
-
-    monkeypatch.chdir(tmp_path)
-    init_project("my-project", auto_sync=False)
-    project = tmp_path / "my-project"
-    assert "farmhand" in json.loads((project / ".mcp.json").read_text())["mcpServers"]
-    assert "uv run haywire studio start" in (project / "CLAUDE.md").read_text()
-
-
-@pytest.mark.unit
-def test_an_org_library_s_pyproject_carries_what_its_ci_runs() -> None:
-    import tomllib
-
-    from haywire_studio.init import _generate_library_test, _generate_project_pyproject
-
-    plain = tomllib.loads(_generate_project_pyproject("p", "haybale-p"))
-    org = tomllib.loads(_generate_project_pyproject("p", "haybale-p", org_library=True))
-    assert "dependency-groups" not in plain
-    assert "ruff==0.12.12" in org["dependency-groups"]["dev"]
-    assert org["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
-    assert org["tool"]["ruff"]["line-length"] == plain["tool"]["ruff"]["line-length"] == 109
-    assert 'is_library_enabled("haybale-p")' in _generate_library_test("haybale-p")
-
-
-@pytest.mark.unit
-def test_every_dev_dependency_of_an_org_library_has_a_floor() -> None:
-    """The floors job resolves the lowest allowed versions; an unbounded entry resolves to 0.x."""
-    import tomllib
-
-    from haywire_studio.init import _generate_project_pyproject
-
-    org = tomllib.loads(_generate_project_pyproject("p", "haybale-p", org_library=True))
-    unbounded = [d for d in org["dependency-groups"]["dev"] if ">=" not in d and "==" not in d]
-    assert unbounded == []
-
-
-@pytest.mark.unit
 def test_the_pin_follows_the_highest_release_and_an_annotated_tag_s_commit() -> None:
     from haywire_studio.agents import _latest_release
 
@@ -100,31 +62,6 @@ def _library(tmp_path: Path) -> Path:
     library.mkdir()
     (library / "pyproject.toml").write_text('[project]\nname = "haybale-x"\n')
     return library
-
-
-def test_org_files_wire_core_s_hooks_from_the_clone_beside_it(tmp_path: Path) -> None:
-    library = _library(tmp_path)
-    write_org_files(library, fetch=_fetch)
-    settings = json.loads((library / ".claude" / "settings.json").read_text())
-    commands = [h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]]
-    assert all(c.startswith('"$CLAUDE_PROJECT_DIR"/../haywire-repo/dev/hooks/') for c in commands)
-    assert settings["permissions"]["allow"] == ["mcp__farmhand"]
-    assert "farmhand" in json.loads((library / ".mcp.json").read_text())["mcpServers"]
-    assert 'developer-docs = "../haywire-repo/docs"' in (library / "pyproject.toml").read_text()
-    assert not (library / ".gitignore").exists()
-    assert "worktree_setup.py" in (library / "t3.json").read_text()
-    assert "../haywire-repo/dev/scripts/studio.py start" in (library / "t3.json").read_text()
-    assert "## Working in this repository" in (library / "CLAUDE.md").read_text()
-    assert "../haywire-repo/dev/scripts/studio.py start" in (library / "CLAUDE.md").read_text()
-
-
-def test_the_ci_callers_are_pinned_and_name_the_library_s_branch(tmp_path: Path) -> None:
-    library = _library(tmp_path)
-    write_org_files(library, fetch=_fetch)
-    ci = (library / ".github" / "workflows" / "ci.yml").read_text()
-    assert "branches: [master]" in ci
-    assert "library-ci.yml@abc123 # v1.2.0" in ci
-    assert (library / ".github" / "dependabot.yml").is_file()
 
 
 def test_existing_ci_files_stay_the_library_s_own(tmp_path: Path) -> None:

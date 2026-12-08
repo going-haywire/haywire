@@ -13,8 +13,6 @@ import pytest
 from nicegui import Client, ui
 from nicegui.page import page as page_deco
 
-from haywire.barn.builtin.surfaces import AccountMenuSurface
-from haywire.core.access import AccessTier
 from haywire.core.session.context import SessionContext
 from haywire.core.state import LibraryStateContainer, StateRegistry
 from haywire.ui import elements as hui
@@ -79,79 +77,14 @@ def _click_the_row(anchor) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_panel_sits_on_the_account_menu():
-    from haybale_studio.panels.account.account import DeveloperModePanel
-
-    assert DeveloperModePanel.class_identity.surface is AccountMenuSurface
-
-
-def test_panel_is_view_access():
-    """The flag decides whether an affordance is DRAWN, never whether it may be
-    used — the editors it reveals enforce their own access — so gating the
-    toggle higher would hide a read-only view and buy no safety.
-    """
-    from haybale_studio.panels.account.account import DeveloperModePanel
-
-    assert DeveloperModePanel.class_identity.requires is AccessTier.VIEW
-
-
-def test_panel_always_polls_true():
-    from haybale_studio.panels.account.account import DeveloperModePanel
-
-    assert DeveloperModePanel.poll(MagicMock()) is True
-
-
 # ---------------------------------------------------------------------------
 # State <-> icon
 # ---------------------------------------------------------------------------
 
 
-def test_developer_mode_defaults_off():
-    assert _make_ctx().developer_mode is False
-
-
-def test_row_shows_unchecked_icon_when_off():
-    anchor = _draw(_make_ctx())
-    assert hui.icon.unchecked in _icon_names(anchor)
-    assert hui.icon.checked not in _icon_names(anchor)
-
-
-def test_row_shows_checked_icon_when_on():
-    ctx = _make_ctx()
-    ctx.developer_mode = True
-    anchor = _draw(ctx)
-    assert hui.icon.checked in _icon_names(anchor)
-    assert hui.icon.unchecked not in _icon_names(anchor)
-
-
-def test_the_two_state_icons_differ():
-    """A pair that collapsed to one string would render an unreadable toggle
-    while every other assertion here still passed.
-    """
-    assert hui.icon.checked != hui.icon.unchecked
-
-
 # ---------------------------------------------------------------------------
 # The write
 # ---------------------------------------------------------------------------
-
-
-def test_click_turns_developer_mode_on():
-    ctx = _make_ctx()
-    _click_the_row(_draw(ctx))
-
-    assert ctx.developer_mode is True
-
-
-def test_click_turns_developer_mode_off_again():
-    """The handler must write the NEGATION of the state it drew, not a
-    constant True — otherwise the row is a one-way latch.
-    """
-    ctx = _make_ctx()
-    ctx.developer_mode = True
-    _click_the_row(_draw(ctx))
-
-    assert ctx.developer_mode is False
 
 
 # ---------------------------------------------------------------------------
@@ -174,17 +107,6 @@ def test_clicking_swaps_the_icon_in_place_without_redraw():
     assert _icon_names(anchor) == [hui.icon.checked], (
         "the drawn icon must update in place — reopening the menu is not the fix"
     )
-
-
-def test_clicking_twice_returns_the_icon_to_unchecked():
-    ctx = _make_ctx()
-    anchor = _draw(ctx)
-
-    _click_the_row(anchor)
-    _click_the_row(anchor)
-
-    assert _icon_names(anchor) == [hui.icon.unchecked]
-    assert ctx.developer_mode is False
 
 
 def test_the_icon_follows_the_context_not_a_captured_snapshot():

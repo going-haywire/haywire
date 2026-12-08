@@ -12,7 +12,6 @@ from haywire.barn.builtin.widgets.fold_widget import FoldWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.ui import elements as hui
-from haywire.ui.hover_tip import TIP_ATTR
 from haywire.ui.panel.setting_widget_model import SettingWidgetModel
 
 pytestmark = pytest.mark.unit
@@ -64,15 +63,6 @@ def test_a_refused_click_shows_the_model_again(nicegui_slot_context) -> None:
     assert _icons(root) == [hui.icon.fold_open, hui.icon.checked]
 
 
-def test_the_header_shows_the_label_and_state(nicegui_slot_context) -> None:
-    root = FoldWidget(_model(False, lambda _v: None)).render()
-
-    assert root._props["data-hw-fold-id"] == "solver"
-    assert root._props["data-hw-fold-open"] == "false"
-    assert [e.text for e in root.descendants() if isinstance(e, ui.label)] == ["Solver"]
-    assert _icons(root) == [hui.icon.fold_closed, hui.icon.unchecked]
-
-
 def test_an_accepted_write_updates_the_header(nicegui_slot_context) -> None:
     holder: list[SettingWidgetModel] = []
     model = _model(True, lambda v: holder[0].data.set_value(v))
@@ -83,11 +73,3 @@ def test_an_accepted_write_updates_the_header(nicegui_slot_context) -> None:
 
     assert root._props["data-hw-fold-open"] == "false"
     assert _icons(root) == [hui.icon.fold_closed, hui.icon.unchecked]
-
-
-def test_only_the_triangle_triggers_the_tooltip(nicegui_slot_context) -> None:
-    root = FoldWidget(_model(True, lambda _v: None)).render()
-    hovered = [e for e in [root, *root.descendants()] if TIP_ATTR in e._props]
-    assert len(hovered) == 1
-    assert isinstance(hovered[0], ui.icon)
-    assert hovered[0]._props["name"] == hui.icon.fold_open

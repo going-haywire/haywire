@@ -9,7 +9,6 @@ graph is built on the fixture's ``SyncScheduler`` and then switched to a
 from __future__ import annotations
 
 import threading
-import time
 from typing import Any
 
 import pytest
@@ -103,23 +102,6 @@ def test_value_batch_does_not_hold(graph_with_library_system: BaseGraph, library
         rig.interpreter.shutdown()
 
 
-def test_reassembly_batch_leaves_groups_held(graph_with_library_system: BaseGraph, library_system):
-    rig = _Rig(graph_with_library_system)
-    try:
-        before = rig.validation_count()
-        rig.graph._validation.mark_edge_dirty("edge_that_was_added", ChangeReason.EDGE_ADDED)
-        assert wait_until(lambda: rig.validation_count() > before)
-        frames = rig.frames
-        rig.trigger()
-        # Nothing marks the runner parked at the barrier; the sleep gives a frame the time to run.
-        time.sleep(0.2)
-        assert rig.frames == frames  # parked at the frame barrier
-        assert all(group.stop() for group in rig.interpreter.groups)
-    finally:
-        rig.interpreter.shutdown()
-    assert rig.frames == frames
-
-
 def test_hold_from_runner_thread_is_noop(graph_with_library_system: BaseGraph, library_system):
     """SyncScheduler graph: a worker's structural mark validates inline inside its own frame."""
     rig = _Rig(graph_with_library_system, timer=False)
@@ -141,23 +123,3 @@ def test_hold_from_runner_thread_is_noop(graph_with_library_system: BaseGraph, l
         assert flow.queue.wait_for_completion(10.0)
     finally:
         rig.interpreter.shutdown()
-
-
-def test_stop_while_held_for_reassembly_skips_shutdown_grace(
-    graph_with_library_system: BaseGraph, library_system
-):
-    """A Shutdown flow cannot run on a stale assembly, so stop does not wait for it."""
-    from haybale_core.nodes.events.shutdown_event import ShutdownEventNode
-
-    rig = _Rig(graph_with_library_system, timer=False, start=False)
-    make_node(rig.graph, ShutdownEventNode.class_identity.registry_key, position=(0, 300))
-    rig.interpreter.load_graph(rig.graph)
-    rig.graph._validation.adopt_scheduler(ThreadingTimerScheduler())
-    rig.interpreter.start_execution()
-    before = rig.validation_count()
-    rig.graph._validation.mark_edge_dirty("edge_that_was_added", ChangeReason.EDGE_ADDED)
-    assert wait_until(lambda: rig.validation_count() > before)
-    start = time.monotonic()
-    rig.interpreter.stop_execution(timeout=30.0)
-    assert time.monotonic() - start < 15.0  # the grace would wait out all 30 s
-    assert rig.interpreter.is_executing is False

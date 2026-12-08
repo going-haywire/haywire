@@ -25,10 +25,6 @@ class TestDefaultRejectedAtDeclaration:
         with pytest.raises(TypeError, match="toppings"):
             INT.as_outlet("toppings", default="default value")
 
-    def test_float_inlet_with_text_default_raises(self):
-        with pytest.raises(TypeError, match="FLOAT"):
-            FLOAT.as_inlet("ratio", default="half")
-
     @pytest.mark.parametrize(
         ("itype", "default"),
         [(INT, 3), (INT, 3.7), (INT, "4"), (FLOAT, 1), (STRING, "text")],

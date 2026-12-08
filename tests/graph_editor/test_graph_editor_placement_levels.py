@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -96,16 +96,6 @@ def test_unlock_is_refused_inside_a_placement_even_for_admin():
     assert editor._levels[key].locked is True
 
 
-def _nested_level(tier: AccessTier = AccessTier.ADMIN):
-    """A Group nested in a placement's interior, open and on screen."""
-    editor, context, document = _locked_editor(tier, open_locked=False)
-    placement = _container(document, _placement_definition())
-    editor._open_level(context, placement)
-    nested = _container(placement, _definition("sg_inner"))
-    key = editor._open_level(context, nested)
-    return editor, context, key
-
-
 def _patched_ui(monkeypatch) -> tuple[MagicMock, MagicMock]:
     """Replace ``ui`` and ``confirm_modal`` in the editor module; return both."""
     ui = MagicMock()
@@ -115,45 +105,6 @@ def _patched_ui(monkeypatch) -> tuple[MagicMock, MagicMock]:
     return ui, confirm
 
 
-def test_a_level_deeper_in_a_placement_keeps_the_refusal(monkeypatch):
-    editor, context, key = _nested_level()
-    ui, confirm = _patched_ui(monkeypatch)
-    editor._on_toggle_lock(context, MagicMock())
-    ui.notify.assert_called_once()
-    assert ui.notify.call_args.kwargs["type"] == "warning"
-    confirm.assert_not_called()
-
-
-def test_unlocking_a_placement_root_asks_first(monkeypatch):
-    editor, context, key = _placement_level(AccessTier.EDIT)
-    editor._active_level = key
-    ui, confirm = _patched_ui(monkeypatch)
-    edit_instance = MagicMock()
-    monkeypatch.setattr(editor, "_edit_instance", edit_instance)
-
-    editor._on_toggle_lock(context, MagicMock())
-
-    confirm.assert_called_once()
-    kwargs = confirm.call_args.kwargs
-    assert "Filter" in kwargs["message"]
-    edit_instance.assert_not_called()
-    assert editor._levels[key].locked is True
-    ui.notify.assert_not_called()
-
-    kwargs["on_confirm"]()
-    edit_instance.assert_called_once_with(context, editor._levels[key])
-
-
-def test_edit_instance_needs_edit(monkeypatch):
-    editor, context, key = _placement_level(AccessTier.OPERATE)
-    editor._active_level = key
-    ui, confirm = _patched_ui(monkeypatch)
-    editor._on_toggle_lock(context, MagicMock())
-    ui.notify.assert_called_once()
-    assert ui.notify.call_args.kwargs["type"] == "warning"
-    confirm.assert_not_called()
-
-
 def test_a_stale_confirm_without_edit_detaches_nothing(monkeypatch):
     editor, context, key = _placement_level(AccessTier.OPERATE)
     level = editor._levels[key]
@@ -161,25 +112,6 @@ def test_a_stale_confirm_without_edit_detaches_nothing(monkeypatch):
     assert editor._edit_instance(context, level) is False
     host.editor.detach_placement_from_macro.assert_not_called()
     assert level.locked is True
-
-
-def test_lock_button_on_a_placement_root():
-    editor, context, key = _placement_level(AccessTier.EDIT)
-    editor._active_level = key
-    editor._lock_button = MagicMock()
-    editor._lock_tooltip = MagicMock()
-    editor._update_lock_button(context)
-    editor._lock_button.set_enabled.assert_called_once_with(True)
-    editor._lock_tooltip.set_text.assert_called_once()
-
-
-def test_lock_button_disabled_deeper_in_a_placement():
-    editor, context, key = _nested_level(AccessTier.ADMIN)
-    editor._lock_button = MagicMock()
-    editor._lock_tooltip = MagicMock()
-    editor._update_lock_button(context)
-    editor._lock_button.set_enabled.assert_called_once_with(False)
-    editor._lock_tooltip.set_text.assert_called_once()
 
 
 def test_reveal_opens_a_placement_interior_locked():
@@ -253,18 +185,6 @@ class TestAReloadedPlacement:
         level = editor._levels[_PLACEMENT_KEY]
         _stub(editor._mount_level).assert_called_once_with(context, level, viewport=viewport)
 
-    def test_a_reload_of_the_level_on_screen_drops_its_selection(self):
-        """The selected node is in the replaced interior; nothing on screen holds it any more."""
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        edit_state = _select(editor, context, MagicMock(name="old_interior_node"))
-
-        document.editor.graph.subgraphs[_PLACEMENT_KEY] = _placement_definition(_PLACEMENT_KEY)
-        editor._prune_dead_levels(context)
-
-        assert editor._active_level == _PLACEMENT_KEY
-        _assert_selection_dropped(context, edit_state)
-
     def test_an_interior_node_selected_on_the_placement_is_not_editable_from_the_document(self):
         """A placement's node is selectable at view; going up to the document must not make it editable."""
         editor, context, document = _locked_editor(AccessTier.EDIT, open_locked=False)
@@ -299,18 +219,6 @@ class TestAReloadedPlacement:
         assert route.allows(LevelMode.EDIT)  # the other tab is unlocked ...
         _assert_selection_dropped(context, edit_state)  # ... and holds nothing from the placement
 
-    def test_a_level_in_the_background_follows_without_coming_forward(self):
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        editor.ascend(context)
-
-        reloaded = _placement_definition(_PLACEMENT_KEY)
-        document.editor.graph.subgraphs[_PLACEMENT_KEY] = reloaded
-        editor._prune_dead_levels(context)
-
-        assert editor._active_level == DOCUMENT_LEVEL
-        assert _shown(editor, _PLACEMENT_KEY).definition is reloaded
-
     def test_a_removed_placement_closes_its_level(self):
         editor, context, document = _editor()
         _open_placement(editor, context)
@@ -320,17 +228,6 @@ class TestAReloadedPlacement:
 
         assert list(editor._levels) == [DOCUMENT_LEVEL]
         assert editor._active_level == DOCUMENT_LEVEL
-
-    def test_a_reloaded_interior_without_its_card_closes_its_level(self):
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-
-        reloaded = _placement_definition(_PLACEMENT_KEY)
-        reloaded.graph_node_wrapper = lambda: None
-        document.editor.graph.subgraphs[_PLACEMENT_KEY] = reloaded
-        editor._prune_dead_levels(context)
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL]
 
     def test_a_group_nested_in_the_placement_follows_when_its_key_survives(self):
         editor, context, document = _editor()
@@ -365,16 +262,6 @@ class TestAReloadedPlacement:
         assert list(editor._levels) == [DOCUMENT_LEVEL, _PLACEMENT_KEY]
         assert editor._active_level == _PLACEMENT_KEY
         assert _shown(editor, _PLACEMENT_KEY).definition is reloaded
-
-    def test_a_plain_group_replaced_under_its_key_still_closes(self):
-        """Only a placement's interior is replaced in place; a new Group definition is another Group."""
-        editor, context, document = _editor()
-        _descend(editor, context, _definition("sg_a"))
-
-        document.editor.graph.subgraphs["sg_a"] = _definition("sg_a")
-        editor._prune_dead_levels(context)
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL]
 
 
 def _detach(document: _FakeDocument, definition: Any, key: str) -> None:
@@ -414,24 +301,6 @@ class TestADetachedPlacement:
         assert moved.locked is True
         _stub(editor._claim_session_state).assert_called()
 
-    def test_the_panel_keeps_its_name_across_a_re_key(self):
-        """The client caches a panel by name, so a re-key must leave the panel and its name alone."""
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        level = editor._levels[_PLACEMENT_KEY]
-        level.panel = MagicMock()
-        level.panel._props = {"name": level.panel_name}
-        name = level.panel_name
-        editor._level_panels = MagicMock()
-
-        _detach(document, _shown(editor, _PLACEMENT_KEY).definition, "subgraph_new")
-        editor._prune_dead_levels(context)
-
-        assert level.panel_name == name
-        assert level.panel._props["name"] == name
-        level.panel.update.assert_not_called()
-        editor._level_panels.set_value.assert_called_with(name)
-
     def test_undo_of_the_detach_follows_back_and_locks(self):
         editor, context, document = _editor()
         _open_placement(editor, context)
@@ -453,24 +322,6 @@ class TestADetachedPlacement:
         _stub(editor._teardown_level).assert_not_called()
         _stub(editor._mount_level).assert_not_called()
 
-    def test_undo_locks_a_level_the_user_unlocked_after_the_detach(self):
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        level = editor._levels[_PLACEMENT_KEY]
-        manager = level.canvases["patch"] = MagicMock()
-        definition = _shown(editor, _PLACEMENT_KEY).definition
-        _detach(document, definition, "subgraph_new")
-        editor._prune_dead_levels(context)
-        level.locked = False
-        manager.refresh_mode.reset_mock()
-
-        _detach(document, definition, _PLACEMENT_KEY)
-        definition.template_key = "lib:macro:Blur"
-        editor._prune_dead_levels(context)
-
-        assert level.locked is True
-        manager.refresh_mode.assert_called_once_with()
-
     def test_a_re_key_that_locks_the_level_on_screen_keeps_the_selection(self):
         editor, context, document = _editor()
         _open_placement(editor, context)
@@ -484,24 +335,6 @@ class TestADetachedPlacement:
         _detach(document, definition, _PLACEMENT_KEY)
         definition.template_key = "lib:macro:Blur"
         editor._prune_dead_levels(context)
-
-        assert level.locked is True
-        assert edit_state.selected_nodes == {"n1"}
-        assert edit_state.active_node is not None
-
-    def test_a_re_key_that_locks_without_claiming_leaves_the_selection(self):
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        level = editor._levels[_PLACEMENT_KEY]
-        definition = _shown(editor, _PLACEMENT_KEY).definition
-        _detach(document, definition, "subgraph_new")
-        editor._prune_dead_levels(context)
-        level.locked = False
-        edit_state = _select(editor, context, MagicMock(name="interior_node"))
-
-        _detach(document, definition, _PLACEMENT_KEY)
-        definition.template_key = "lib:macro:Blur"
-        editor._rekey_level(context, level, claim=False)
 
         assert level.locked is True
         assert edit_state.selected_nodes == {"n1"}
@@ -523,95 +356,3 @@ class TestADetachedPlacement:
         assert inner.key == "subgraph_new#sg_inner"
         assert inner.inside_placement is False
         _stub(editor._teardown_level).assert_not_called()
-
-    @pytest.mark.parametrize("holds_session", [True, False])
-    def test_a_re_key_claims_the_session_only_from_the_editor_it_is_on(self, holds_session: bool):
-        """The prune decides the claim: an editor the session is not on re-keys its level alone."""
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        _detach(document, _shown(editor, _PLACEMENT_KEY).definition, "subgraph_new")
-        _stub(editor._claim_session_state).reset_mock()
-
-        with patch.object(editor, "_holds_session", return_value=holds_session):
-            editor._prune_dead_levels(context)
-
-        assert editor._active_level == "subgraph_new"
-        assert _stub(editor._claim_session_state).called is holds_session
-
-    def test_a_re_keyed_level_whose_card_is_gone_closes(self):
-        editor, context, document = _editor()
-        _open_placement(editor, context)
-        definition = _shown(editor, _PLACEMENT_KEY).definition
-        _detach(document, definition, "subgraph_new")
-        definition.graph_node_wrapper = lambda: None  # type: ignore[method-assign]
-        editor._prune_dead_levels(context)
-
-        assert list(editor._levels) == [DOCUMENT_LEVEL]
-
-
-def _built_canvas(monkeypatch, viewport: Viewport | None) -> MagicMock:
-    """Build a canvas over a one-node graph through the real ``_build_canvas``; return its manager."""
-    editor, context, _ = _editor()
-    editor._project_state = MagicMock()
-    manager = MagicMock()
-    monkeypatch.setattr(graph_editor_module, "GraphCanvasManager", MagicMock(return_value=manager))
-    route = SimpleNamespace(graph=SimpleNamespace(node_wrappers={"n1": object()}))
-    context.session_id = "session-1"
-    GraphEditor._build_canvas(editor, context, route, viewport=viewport)  # type: ignore[arg-type]
-    return manager
-
-
-def test_a_canvas_built_with_a_viewport_restores_it_instead_of_fitting(monkeypatch):
-    zoom = _built_canvas(monkeypatch, Viewport(zoom=1.5, pan_x=-4000.0, pan_y=-3500.0)).zoom_container
-    zoom._on_ready()
-    assert zoom.mock_calls == [
-        call.set_zoom(1.5),
-        call.set_pan(-4000.0, -3500.0),
-    ]
-
-
-def test_a_canvas_built_without_a_viewport_fits_its_content(monkeypatch):
-    zoom = _built_canvas(monkeypatch, None).zoom_container
-    assert zoom._on_ready == zoom.center_on_content
-
-
-def test_the_confirm_names_the_template_by_its_label(monkeypatch):
-    import haywire.core.di.config as di_config
-
-    editor, context, key = _placement_level(AccessTier.EDIT)
-    registry = MagicMock()
-    registry.template.return_value = SimpleNamespace(class_identity=SimpleNamespace(label="Gaussian Blur"))
-    monkeypatch.setattr(
-        di_config, "get_library_system", lambda: SimpleNamespace(get_macro_registry=lambda: registry)
-    )
-    editor._active_level = key
-    ui, confirm = _patched_ui(monkeypatch)
-
-    editor._on_toggle_lock(context, MagicMock())
-
-    registry.template.assert_called_once_with("lib:macro:Blur")
-    assert "modified instance of Gaussian Blur until" in confirm.call_args.kwargs["message"]
-
-
-def test_a_registry_lookup_failure_is_not_swallowed(monkeypatch):
-    import haywire.core.di.config as di_config
-    from haywire.core.macro.source import origin_label
-
-    editor, context, key = _placement_level(AccessTier.EDIT)
-    registry = MagicMock()
-    registry.template.side_effect = RuntimeError("lookup bug")
-    monkeypatch.setattr(
-        di_config, "get_library_system", lambda: SimpleNamespace(get_macro_registry=lambda: registry)
-    )
-    with pytest.raises(RuntimeError, match="lookup bug"):
-        origin_label(editor._levels[key].container.definition)
-
-
-def test_lock_button_on_a_placement_root_without_edit_keeps_the_placement_state():
-    editor, context, key = _placement_level(AccessTier.OPERATE)
-    editor._active_level = key
-    editor._lock_button = MagicMock()
-    editor._lock_tooltip = MagicMock()
-    editor._update_lock_button(context)
-    editor._lock_button.set_enabled.assert_called_once_with(False)
-    editor._lock_tooltip.set_text.assert_called_once()

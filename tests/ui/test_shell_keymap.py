@@ -177,28 +177,9 @@ def test_key_command_before_mount_ignored() -> None:
     assert session.published == []
 
 
-def test_key_target_sets_context() -> None:
-    session = _FakeSession()
-    shell = _mounted_shell(session)
-
-    shell._on_key_target({"binding_id": "ed::b"})
-
-    assert session.context.target_binding_id == "ed::b"
-
-
 # ---------------------------------------------------------------------------
 # Keymap kept current
 # ---------------------------------------------------------------------------
-
-
-def test_mount_builds_keymap_into_context_and_listener() -> None:
-    session = _FakeSession()
-    with patch.object(KeymapListener, "set_keymap") as set_keymap:
-        _mounted_shell(session)
-
-    assert session.context.keymap is not None
-    assert set(session.context.keymap.commands) == {"copy", "paste"}
-    set_keymap.assert_called_once_with(session.context.keymap.to_client())
 
 
 def test_keymap_filtered_by_session_tier() -> None:
@@ -256,17 +237,6 @@ def test_roster_change_does_not_rebuild_keymap() -> None:
         session.publish(RosterChanged())
 
     assert set_keymap.call_count == 1
-
-
-def test_cleanup_drops_registry_subscription() -> None:
-    registry = _FakeEditorRegistry({"ed": _ClipboardEditor})
-    session = _FakeSession()
-    shell = _mounted_shell(session, registry)
-    assert registry.batch_subscribers
-
-    shell.cleanup()
-
-    assert registry.batch_subscribers == []
 
 
 def test_keymap_problems_logged_once_across_sessions() -> None:

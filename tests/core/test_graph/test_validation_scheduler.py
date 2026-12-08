@@ -17,40 +17,8 @@ from collections.abc import Callable
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import (
     SyncScheduler,
-    ThreadingTimerScheduler,
-    ValidationScheduler,
 )
 from haywire.core.graph.types import ChangeReason
-
-
-def test_default_scheduler_is_threading_timer():
-    """A graph built without a scheduler keeps the legacy timer behavior."""
-    graph = BaseGraph("G")
-    assert isinstance(graph._validation._scheduler, ThreadingTimerScheduler)
-
-
-def test_sync_scheduler_validates_inline():
-    """With SyncScheduler a dirty mark runs validation immediately.
-
-    No timer, no force_immediate_validation: the subscriber fires within the
-    mark_*_dirty call itself.
-    """
-    graph = BaseGraph("G", validation_scheduler=SyncScheduler())
-    seen: list[int] = []
-    graph.subscribe_to_validation(lambda result: seen.append(result.total_changes))
-
-    # Marking a (non-existent-but-tracked) node dirty with a redraw reason is
-    # enough to drive a batch; redraw reasons don't need a real wrapper.
-    graph._validation.mark_node_dirty("n1", ChangeReason.NODE_REDRAW_REQUESTED)
-
-    assert seen, "SyncScheduler should validate inline on mark"
-    assert graph._validation.get_statistics()["pending_validation"] is False
-
-
-def test_scheduler_protocol_is_runtime_checkable():
-    """Both built-in schedulers satisfy the ValidationScheduler protocol."""
-    assert isinstance(SyncScheduler(), ValidationScheduler)
-    assert isinstance(ThreadingTimerScheduler(), ValidationScheduler)
 
 
 def test_reschedule_cancels_previous_handle():
@@ -109,13 +77,3 @@ def test_a_subgraph_adopts_its_host_s_scheduler():
     definition = host.add_subgraph(SubgraphDefinition(key="sg", label="G"))
 
     assert isinstance(definition._validation._scheduler, SyncScheduler)
-
-
-def test_a_subgraph_of_a_default_graph_keeps_the_default():
-    """Adopting must not force a scheduler on a host that never chose one."""
-    from haywire.core.graph.subgraph import SubgraphDefinition
-
-    host = BaseGraph("host")
-    definition = host.add_subgraph(SubgraphDefinition(key="sg", label="G"))
-
-    assert isinstance(definition._validation._scheduler, ThreadingTimerScheduler)

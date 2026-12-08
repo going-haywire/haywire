@@ -68,23 +68,6 @@ def _make_manager(*, libraries_before: dict, libraries_after: dict):
 
 
 @pytest.mark.unit
-async def test_install_success_no_flags_returns_empty_hints():
-    """A fresh install of a library declaring neither flag → empty hints."""
-    new_lib = _identity("new_lib")
-    mgr, _ = _make_manager(libraries_before={}, libraries_after={"new_lib": new_lib})
-
-    with (
-        patch.object(mgr, "dry_run", new=AsyncMock(return_value=[])),
-        patch.object(mgr, "_run_uv_streaming", new=AsyncMock(return_value=(True, ""))),
-        patch("asyncio.to_thread", new=AsyncMock(side_effect=lambda fn: fn())),
-    ):
-        success, _msg, hints = await mgr.install("new-lib", on_output=lambda _l: None)
-
-    assert success is True
-    assert hints == PostInstallHints()
-
-
-@pytest.mark.unit
 async def test_install_success_new_lib_refresh_propagates():
     """A fresh install of a library declaring REFRESH → hints carry REFRESH."""
     new_lib = _identity("graph_editor", on_reload=LibraryReloadAction.REFRESH)

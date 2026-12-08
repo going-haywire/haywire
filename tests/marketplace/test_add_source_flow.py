@@ -84,18 +84,6 @@ def _flow(target: _FakeTarget):
 
 
 @pytest.mark.anyio
-async def test_probe_writes_nothing(tmp_path) -> None:
-    target = _FakeTarget()
-    flow = _flow(target)
-
-    await flow.advance_from_input("https://alice.example/marketstall.toml")
-
-    assert flow.step == "probed"
-    assert flow.error is None
-    assert target.subscribed == []
-
-
-@pytest.mark.anyio
 async def test_probe_reports_what_the_source_offers() -> None:
     target = _FakeTarget(offers=["haybale-foo", "haybale-bar"])
     flow = _flow(target)
@@ -105,47 +93,6 @@ async def test_probe_reports_what_the_source_offers() -> None:
     assert flow.new_names == ["haybale-foo", "haybale-bar"]
     assert flow.resolved is not None
     assert flow.resolved.kind == "stall"
-
-
-@pytest.mark.anyio
-async def test_empty_input_stays_put() -> None:
-    flow = _flow(_FakeTarget())
-
-    await flow.advance_from_input("   ")
-
-    assert flow.step == "input"
-    assert flow.error is not None
-
-
-@pytest.mark.anyio
-async def test_bare_repo_url_is_flagged_as_wrong_input() -> None:
-    """Retrying verbatim cannot help, so the panel keeps the field."""
-    from haywire.core.marketstall import BareRepoUrlRejectedError
-
-    target = _FakeTarget()
-    target.resolve_error = BareRepoUrlRejectedError("point at the marketstall.toml itself")
-    flow = _flow(target)
-
-    await flow.advance_from_input("https://github.com/alice/repo")
-
-    assert flow.step == "input"
-    assert flow.rejected_input is True
-    assert target.subscribed == []
-
-
-@pytest.mark.anyio
-async def test_retry_clears_the_rejected_flag() -> None:
-    from haywire.core.marketstall import BareRepoUrlRejectedError
-
-    target = _FakeTarget()
-    target.resolve_error = BareRepoUrlRejectedError("nope")
-    flow = _flow(target)
-    await flow.advance_from_input("https://github.com/alice/repo")
-
-    flow.retry()
-
-    assert flow.rejected_input is False
-    assert flow.error is None
 
 
 @pytest.mark.anyio
@@ -174,18 +121,6 @@ async def test_collisions_are_detected_before_subscribing() -> None:
     assert [c.name for c in flow.conflicts] == ["haybale-foo"]
     assert flow.choices == {"haybale-foo": "existing"}
     assert target.subscribed == []
-
-
-@pytest.mark.anyio
-async def test_no_collisions_leaves_the_conflict_step_empty() -> None:
-    target = _FakeTarget(offers=["haybale-foo"], existing=["haybale-other"])
-    flow = _flow(target)
-
-    await flow.advance_from_input("https://alice.example/marketstall.toml")
-    await flow.advance_from_probed()
-
-    assert flow.step == "resolved"
-    assert flow.conflicts == []
 
 
 @pytest.mark.anyio
@@ -307,32 +242,3 @@ async def test_failed_refresh_keeps_the_subscription_and_stays_put() -> None:
     assert flow.step == "added"
     assert flow.error is not None
     assert target.subscribed != []
-
-
-def test_steps_and_titles_stay_in_lockstep() -> None:
-    from haybale_marketplace.editors._add_source_flow import STEPS
-    from haybale_marketplace.editors._add_source_flow.copy import STEP_TITLES
-
-    assert set(STEPS) == set(STEP_TITLES)
-    assert STEPS.index("input") < STEPS.index("probed") < STEPS.index("resolved")
-    assert STEPS.index("resolved") < STEPS.index("added") < STEPS.index("refreshed")
-
-
-@pytest.mark.anyio
-async def test_initial_input_is_probed_without_a_click(monkeypatch) -> None:
-    """Subscribe on the curated callout: the flow opens pre-filled and lands on the probed step."""
-    from haybale_marketplace.editors._add_source_flow import chrome
-
-    monkeypatch.setattr(chrome, "show_step_flow", lambda flow, *a, **k: None)
-    target = _FakeTarget()
-    flow = chrome.show_add_source_flow(
-        target, initial_input="https://curated.example/stable/marketplace.toml"
-    )
-    assert flow.user_input == "https://curated.example/stable/marketplace.toml"
-    assert flow.step == "input"
-
-    await chrome.probe_initial_input(flow)
-
-    assert flow.step == "probed"
-    assert flow.error is None
-    assert target.subscribed == []

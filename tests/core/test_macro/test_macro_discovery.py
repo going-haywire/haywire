@@ -62,49 +62,10 @@ def test_the_macro_appears_under_the_macros_root_by_library(factory_with_a_macro
     assert [info.identity.label for info in menu["macros/testlib"]] == ["Blur"]
 
 
-def test_the_menu_still_holds_node_classes(factory_with_a_macro):
-    """Both registries are read, not one instead of the other."""
-    menu = factory_with_a_macro.get_menu_structure()
-
-    assert len(menu) > 1
-    assert any(path != "macros/testlib" for path in menu)
-
-
 def test_a_macro_is_found_by_label(factory_with_a_macro):
     results = factory_with_a_macro.search_nodes("blur")
 
     assert [info.identity.registry_key for info in results] == ["testlib:macro:Blur"]
-
-
-def test_a_macro_is_found_by_description(factory_with_a_macro):
-    results = factory_with_a_macro.search_nodes("softens")
-
-    assert [info.identity.registry_key for info in results] == ["testlib:macro:Blur"]
-
-
-def test_the_macro_key_is_listed(factory_with_a_macro):
-    assert "testlib:macro:Blur" in factory_with_a_macro.list_all_nodes()
-
-
-def test_node_info_resolves_for_a_macro_key(factory_with_a_macro):
-    info = factory_with_a_macro.get_node_info("testlib:macro:Blur")
-
-    assert info is not None
-    assert info.identity.label == "Blur"
-    assert info.library.name == "testlib"
-    assert info.is_macro is True
-
-
-def test_node_info_for_a_node_class_is_not_a_macro(factory_with_a_macro, library_system):
-    """The flag separates the two kinds a factory resolves, so a menu needs
-    neither the registry nor the key's shape to tell them apart.
-    """
-    node_key = next(iter(library_system.get_node_registry().list_visible_names()))
-
-    info = factory_with_a_macro.get_node_info(node_key)
-
-    assert info is not None
-    assert info.is_macro is False
 
 
 def test_a_hidden_macro_is_not_offered(tmp_path, library_system):

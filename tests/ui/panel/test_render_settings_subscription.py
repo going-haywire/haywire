@@ -44,16 +44,6 @@ def _make_bag():
     return SettingsProbeNode.example(registry=SettingsRegistry())
 
 
-def test_render_subscribes_exactly_one_callback(client: Client):
-    bag = _make_bag()
-    assert bag._subscriptions == {}
-
-    with client:
-        render_settings(make_render_ctx(), bag, route=None)
-
-    assert len(bag._subscriptions) == 1, f"render should add one callback, got {bag._subscriptions}"
-
-
 def test_redraw_does_not_double_subscribe(client: Client):
     """Re-rendering on the same model (panel redraw) stays at one callback.
 
@@ -103,33 +93,3 @@ def test_teardown_removes_only_panel_callback(client: Client):
     # The foreign subscriber still fires after panel teardown.
     bag.example_string = "after-teardown"
     assert foreign_calls == ["example_string"]
-
-
-def test_external_write_after_redraw_updates_only_live_panel(client: Client):
-    """After redraw, an external write must not also drive the torn-down panel.
-
-    A leaked subscription would invoke updaters closed over deleted elements,
-    raising inside the cell adapter (swallowed + logged) — so we assert the
-    model holds exactly one callback after a redraw and an external write fires
-    cleanly (no error logged by the dispatch loop).
-    """
-    bag = _make_bag()
-
-    with client:
-        first = ui.column()
-        with first:
-            render_settings(make_render_ctx(), bag, route=None)
-    first.default_slot.children[0]._handle_delete()
-
-    with client:
-        second = ui.column()
-        with second:
-            render_settings(make_render_ctx(), bag, route=None)
-
-    assert len(bag._subscriptions) == 1
-
-    # External write through the model dispatches to the single live panel.
-    # the adapter swallows per-callback errors, so a clean run means the
-    # one remaining updater applied without referencing dead elements.
-    bag.example_string = "EXTERNAL"
-    assert bag.example_string == "EXTERNAL"

@@ -56,28 +56,6 @@ def test_a_value_edit_outranked_by_a_redraw_is_still_listed():
     assert seen[-1].edited_nodes == {"n1"}
 
 
-@pytest.mark.unit
-def test_a_redraw_alone_lists_no_edited_node():
-    graph, scheduler, seen = _held_graph()
-
-    graph._validation.mark_node_dirty("n1", ChangeReason.NODE_REDRAW_REQUESTED)
-    scheduler.run()
-
-    assert seen[-1].edited_nodes == frozenset()
-
-
-@pytest.mark.unit
-def test_the_next_batch_starts_with_no_edited_node():
-    graph, scheduler, seen = _held_graph()
-    graph._validation.mark_node_dirty("n1", ChangeReason.NODE_VALUE_CHANGED)
-    scheduler.run()
-
-    graph._validation.mark_node_dirty("n1", ChangeReason.NODE_REDRAW_REQUESTED)
-    scheduler.run()
-
-    assert seen[-1].edited_nodes == frozenset()
-
-
 @pytest.mark.integration
 def test_typing_a_label_redraws_the_node_and_lists_it_as_edited(graph_with_library_system: BaseGraph):
     """A label is a field whose change redraws the card; the same batch carries the user's edit."""

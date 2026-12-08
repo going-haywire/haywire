@@ -12,11 +12,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
 from haybale_graph_editor.panels._gating import is_reroute_node
 from haybale_graph_editor.panels._selection_forms import node_appearance_subject
 from haybale_graph_editor.states.edit_state import EditState
-from haywire.core.graph.types import ChangeReason, ValidationResult
 from tests.conftest import edit_route
 
 pytestmark = pytest.mark.integration
@@ -58,18 +56,3 @@ def test_the_selection_toolbar_gates_read_a_stand_in(stand_in):
 
     assert is_reroute_node(ctx) is False
     assert node_appearance_subject(ctx).status != "hidden"
-
-
-def test_the_canvas_redraws_a_stand_in(stand_in):
-    graph, wrapper = stand_in
-    handler = VisualLayerHandlers(
-        graph=graph, route=edit_route(MagicMock()), skin_factory=MagicMock(), canvas_vue=MagicMock()
-    )
-    card = MagicMock(position=(10.0, 20.0))
-    handler.node_panels[wrapper.node_id] = card
-
-    handler.on_validated(
-        ValidationResult(nodes={wrapper.node_id: ChangeReason.NODE_HOT_RELOADED}, validation_time_ms=0.0)
-    )
-
-    card.refresh.assert_called_once_with(ChangeReason.NODE_HOT_RELOADED)

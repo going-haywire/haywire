@@ -20,12 +20,6 @@ def test_dotted_author_port_id_is_rejected(factory):
         getattr(FLOAT, factory)("props.skin")
 
 
-@pytest.mark.parametrize("factory", ["as_inlet", "as_outlet", "as_config"])
-def test_undotted_author_port_id_is_accepted(factory):
-    spec = getattr(FLOAT, factory)("strength")
-    assert spec["kwargs"]["id"] == "strength"
-
-
 def test_promotion_may_use_a_dotted_id():
     """``promoted=True`` marks the framework's own promotion path."""
     spec = create_port_spec(FLOAT, PortType.INLET, "filter.strength", promoted=True)

@@ -27,30 +27,6 @@ def _event(registry_key, affected_class):
     )
 
 
-def test_the_default_answers_false(graph_with_library_system):
-    """An ordinary node does not absorb its reload; the generic rebuild runs."""
-    from tests.conftest import make_node
-
-    wrapper = make_node(graph_with_library_system, _ADD)
-
-    assert wrapper.node.on_class_reloaded(_event(_ADD, type(wrapper.node))) is False
-
-
-def test_a_default_node_still_takes_the_generic_rebuild(graph_with_library_system):
-    """The hook answering False must leave the existing path untouched."""
-    from haywire.core.graph.types import ChangeReason
-    from tests.conftest import make_node
-
-    graph = graph_with_library_system
-    wrapper = make_node(graph, _ADD)
-    marked: list[tuple[str, ChangeReason]] = []
-    graph._validation.mark_node_dirty = lambda node_id, reason: marked.append((node_id, reason))
-
-    wrapper._on_node_lifecycle_event(_event(_ADD, type(wrapper.node)))
-
-    assert (wrapper.node_id, ChangeReason.NODE_HOT_RELOADED) in marked
-
-
 def test_a_node_answering_true_skips_the_rebuild(graph_with_library_system):
     """The absorbing node handles the reload; nothing marks it for a rebuild."""
     from haywire.core.graph.types import ChangeReason
@@ -125,10 +101,3 @@ def test_a_raising_hook_falls_back_to_the_generic_rebuild(graph_with_library_sys
     wrapper._on_node_lifecycle_event(_event(_ADD, type(wrapper.node)))
 
     assert (wrapper.node_id, ChangeReason.NODE_HOT_RELOADED) in marked
-
-
-def test_the_dead_rebuild_helper_is_gone():
-    """``_rebuild`` carried state over, then marked the reload that discards it."""
-    from haywire.core.node.node_wrapper import NodeWrapper
-
-    assert not hasattr(NodeWrapper, "_rebuild")

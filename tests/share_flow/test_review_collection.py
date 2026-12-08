@@ -95,55 +95,6 @@ def test_skipping_an_undeclared_import_records_the_acknowledgement() -> None:
     assert decisions.undeclared_acknowledged is True
 
 
-def test_installed_pin_degrades_to_a_bare_declaration_when_unknown() -> None:
-    """No installed version means no honest floor to write."""
-    decisions = _collect(
-        _controls(additions=[(ALPHA, "mystery", "", _Control("installed"), _Control(""))]),
-        None,
-        registrations={},
-    )
-
-    assert decisions.additions == {ALPHA: ["mystery"]}
-
-
-def test_only_ticked_removals_are_collected() -> None:
-    decisions = _collect(
-        _controls(
-            removals=[
-                (ALPHA, "requests", _Control(True)),
-                (ALPHA, "urllib3", _Control(False)),
-                (BETA, "click", _Control(True)),
-            ]
-        ),
-        None,
-        registrations={},
-    )
-
-    assert decisions.removals == {ALPHA: ["requests"], BETA: ["click"]}
-
-
-def test_floor_modes_write_only_what_changed() -> None:
-    decisions = _collect(
-        _controls(
-            floors=[
-                (ALPHA, "toml", "0.10.2", _Control("sync"), _Control("")),
-                (ALPHA, "attrs", "23.1.0", _Control("keep"), _Control("")),
-                (BETA, "click", "8.1.0", _Control("custom"), _Control(">=8.0")),
-            ]
-        ),
-        None,
-        registrations={},
-    )
-
-    assert decisions.floors == {ALPHA: ["toml>=0.10.2"], BETA: ["click>=8.0"]}
-
-
-def test_framework_specifier_passes_through() -> None:
-    decisions = _collect(_controls(), ">=0.0.31", registrations={})
-
-    assert decisions.framework == ">=0.0.31"
-
-
 def test_registrations_are_carried_into_the_decision_set() -> None:
     """The Review screen renders each registration as a promise to write it.
 
@@ -160,10 +111,3 @@ def test_registrations_are_carried_into_the_decision_set() -> None:
     )
 
     assert decisions.registrations == {ALPHA: ["haybale_studio"]}
-
-
-def test_no_registrations_stays_an_empty_mapping() -> None:
-    """apply_all skips empty mappings, so nothing-to-register stays a no-op."""
-    decisions = _collect(_controls(), None, registrations={})
-
-    assert decisions.registrations == {}

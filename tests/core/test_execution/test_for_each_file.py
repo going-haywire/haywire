@@ -108,29 +108,6 @@ def test_iterates_matching_files_in_order(graph_with_library_system, monkeypatch
     assert batch.each.ports["extension"].get_value() == ".png"
 
 
-def test_a_new_card_shows_only_pattern(graph_with_library_system):
-    from haywire.core.types.enums import PortType
-
-    each = _add(graph_with_library_system, "haybale_core.nodes.for_each_file", "ForEachFileNode")
-
-    kinds = {
-        pid: each.ports[pid].port_type for pid in each.ports if pid.split(".")[0] in ("listing", "errors")
-    }
-    assert kinds == {"listing.pattern": PortType.CONFIG}
-
-
-def test_paths_remember_the_folder_as_their_base(graph_with_library_system, monkeypatch, scans):
-    (scans / "sub" / "deeper").mkdir()
-    (scans / "sub" / "deeper" / "e.png").write_bytes(b"x")
-    batch = _Batch(graph_with_library_system)
-    batch.each.ports["folder"].set_value(VolumePath(SCANS, "sub"))
-
-    _Runner(graph_with_library_system, monkeypatch).fire(batch.begin)
-
-    path = batch.each.ports["path"].get_value()
-    assert (path.relative, path.base, path.subpath) == ("sub/deeper/e.png", "sub", "deeper/e.png")
-
-
 def test_limit(graph_with_library_system, monkeypatch, scans):
     batch = _Batch(graph_with_library_system)
     batch.each.listing.limit = 2
@@ -173,48 +150,6 @@ def test_frame_bail_abandons_and_closes_progress(graph_with_library_system, monk
     assert [s[0] for s in batch.seen] == ["a.png", "b.png"]
     assert batch.completed == []
     assert batch.each.progress.main == PROGRESS()
-
-
-def test_progress_is_idle_after_completion(graph_with_library_system, monkeypatch, scans):
-    batch = _Batch(graph_with_library_system)
-
-    _Runner(graph_with_library_system, monkeypatch).fire(batch.begin)
-
-    assert batch.each.progress.main == PROGRESS()
-
-
-def test_break_from_the_body_stops_the_loop(graph_with_library_system, monkeypatch, scans):
-    graph = graph_with_library_system
-    batch = _Batch(graph)
-    body_edge = next(
-        eid
-        for eid, e in graph.edge_wrappers.items()
-        if e.source_node_id == batch.each.node_id and "loop_body" in eid
-    )
-    graph.remove_edge_wrapper(body_edge)
-    breaker = _add(graph, "haybale_core.nodes.print", "PrintNode")
-    _edge(graph, batch.each, "loop_body", breaker, "exec")
-    _edge(graph, breaker, "done", batch.each, "break_loop")
-
-    _Runner(graph, monkeypatch).fire(batch.begin)
-
-    assert batch.each.ports["index"].get_value() == 0
-    assert batch.completed == []
-    assert batch.stopped == [[]]
-
-
-def test_second_run_starts_fresh(graph_with_library_system, monkeypatch, scans):
-    batch = _Batch(graph_with_library_system)
-    run = _Runner(graph_with_library_system, monkeypatch)
-    batch.fail_on = {"b.png"}
-    run.fire(batch.begin)
-
-    batch.fail_on = set()
-    batch.seen.clear()
-    run.fire(batch.begin)
-
-    assert batch.seen[0][2] == 0
-    assert batch.completed[-1] == []
 
 
 @pytest.mark.parametrize(

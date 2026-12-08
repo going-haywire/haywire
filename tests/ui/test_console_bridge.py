@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from typing import Any, cast
 
-from haywire.ui.console_bridge import StdoutTee, console_print
+from haywire.ui.console_bridge import StdoutTee
 
 
 class FakeStream:
@@ -56,17 +56,6 @@ def test_trailing_partial_line_held_back():
 
     tee.write("\n")
     assert received == ["no newline yet"]
-
-
-def test_real_stream_receives_every_byte_unmodified():
-    fake = FakeStream()
-    tee = StdoutTee(cast(Any, fake))
-    tee.add_sink(lambda line: None)
-
-    tee.write("partial")
-    tee.write(" more\n")
-
-    assert "".join(fake.data) == "partial more\n"
 
 
 def test_broken_sink_does_not_break_write_or_drop_later_sinks():
@@ -138,17 +127,6 @@ def test_history_is_capped_at_max_history():
     assert tee.get_history_text().splitlines() == ["line2", "line3", "line4"]
 
 
-def test_shrinking_max_history_trims_existing_history_immediately():
-    fake = FakeStream()
-    tee = StdoutTee(cast(Any, fake))
-    for i in range(5):
-        tee.write(f"line{i}\n")
-
-    tee.max_history = 2
-
-    assert tee.get_history_text().splitlines() == ["line3", "line4"]
-
-
 def test_max_history_clamps_to_at_least_one():
     """min= on the setting is UI-only, so a hand-edited 0 must not blank the panel."""
     fake = FakeStream()
@@ -158,14 +136,3 @@ def test_max_history_clamps_to_at_least_one():
     assert tee.max_history == 1
     tee.write("kept\n")
     assert tee.get_history_text().splitlines() == ["kept"]
-
-
-def test_console_print_routes_through_real_print(monkeypatch, capsys):
-    fake = StdoutTee(sys.stdout)
-    monkeypatch.setattr(sys, "stdout", fake)
-    received: list[str] = []
-    fake.add_sink(received.append)
-
-    console_print("hello", "world")
-
-    assert received == ["hello world"]

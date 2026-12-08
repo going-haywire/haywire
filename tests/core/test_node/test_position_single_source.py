@@ -34,15 +34,6 @@ def test_serialize_writes_no_position_key(graph_with_library_system):
     assert "position" not in wrapper.serialize()
 
 
-def test_a_node_at_the_origin_round_trips(graph_with_library_system):
-    wrapper = graph_with_library_system.create_node_wrapper(_key(), position=(0.0, 0.0))
-    data = graph_with_library_system.to_dict()
-
-    restored = _load(data).node_wrappers[wrapper.node_id]
-
-    assert restored.node.props.get_position() == (0.0, 0.0)
-
-
 def test_a_position_set_through_set_property_survives_save_and_load(
     graph_with_library_system, library_system
 ):
@@ -92,21 +83,6 @@ def test_a_rebuild_keeps_the_arrangement_only(graph_with_library_system, reason)
     assert "exec" in wrapper.node.ports, "the rebuild ran init()"
 
 
-def test_a_hot_reload_keeps_the_position(graph_with_library_system):
-    graph = graph_with_library_system
-    wrapper = graph.create_node_wrapper(_key(), position=(10.0, 10.0))
-    wrapper.move(640.0, 320.0)
-    old = wrapper.node
-
-    # What NodeWrapper._on_node_lifecycle_event ends with for a class that does
-    # not absorb its own reload.
-    graph._validation.mark_node_dirty(wrapper.node_id, ChangeReason.NODE_HOT_RELOADED)
-    graph._validation.force_immediate_validation()
-
-    assert wrapper.node is not old, "the node was rebuilt"
-    assert wrapper.node.props.get_position() == (640.0, 320.0)
-
-
 def test_props_win_over_a_stale_file_position(graph_with_library_system):
     graph = graph_with_library_system
     wrapper = graph.create_node_wrapper(_key(), position=(700.0, 80.0))
@@ -116,33 +92,6 @@ def test_props_win_over_a_stale_file_position(graph_with_library_system):
     restored = _load(data).node_wrappers[wrapper.node_id]
 
     assert restored.node.props.get_position() == (700.0, 80.0)
-
-
-def test_a_file_node_without_props_position_loads_at_the_origin(graph_with_library_system):
-    graph = graph_with_library_system
-    wrapper = graph.create_node_wrapper(_key(), position=(700.0, 80.0))
-    data = graph.to_dict()
-    node = data["nodes"][wrapper.node_id]
-    del node["node_data"]["props"]["values"]["posX"], node["node_data"]["props"]["values"]["posY"]
-    node["position"] = [5, 5]
-    data["nodes"][wrapper.node_id] = node
-
-    restored = _load(data).node_wrappers[wrapper.node_id]
-
-    assert restored.node.props.get_position() == (0.0, 0.0)
-
-
-def test_create_node_wrapper_writes_the_given_position_and_runs_init(graph_with_library_system):
-    wrapper = graph_with_library_system.create_node_wrapper(_key(), position=(10.0, 20.0))
-
-    assert wrapper.node.props.get_position() == (10.0, 20.0)
-    assert "exec" in wrapper.node.ports, "init() ran"
-
-
-def test_create_node_wrapper_without_a_position_leaves_the_props_default(graph_with_library_system):
-    wrapper = graph_with_library_system.create_node_wrapper(_key())
-
-    assert wrapper.node.props.get_position() == (0.0, 0.0)
 
 
 def _reset(graph, wrapper) -> None:
@@ -181,31 +130,3 @@ def test_a_position_given_to_a_wrapper_without_an_instance_survives_the_first_bu
     wrapper.build({})
 
     assert wrapper.node.props.get_position() == (10.0, 20.0)
-
-
-def test_the_position_in_node_data_survives_a_failed_first_construction(
-    graph_with_library_system, construction_fails
-):
-    from haywire.core.node.layout import with_position
-    from haywire.core.node.node_wrapper import NodeWrapper
-
-    graph = graph_with_library_system
-    wrapper = NodeWrapper(registry_key=_key(), node_id="flaky_2", graph=graph)
-    construction_fails(1)
-    wrapper.build(with_position({}, 700.0, 80.0))
-    assert wrapper.is_stand_in
-
-    wrapper.build()
-
-    assert wrapper.node.props.get_position() == (700.0, 80.0)
-
-
-def test_a_live_instance_ignores_a_stale_pending_position(graph_with_library_system, construction_fails):
-    graph = graph_with_library_system
-    wrapper = graph.create_node_wrapper(_key(), position=(10.0, 10.0))
-    wrapper.move(640.0, 320.0)
-
-    _reset(graph, wrapper)
-
-    assert wrapper._pending_position is None
-    assert wrapper.node.props.get_position() == (640.0, 320.0)

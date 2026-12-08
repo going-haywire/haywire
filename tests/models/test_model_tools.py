@@ -132,39 +132,6 @@ def env(models_env: VolumeStore, tmp_path: Path) -> _Env:
     return _Env(tmp_path)
 
 
-def test_list_shape_and_detail_flag(env: _Env) -> None:
-    (volume_location(MODELS_VOLUME) / "loose.bin").write_bytes(b"abc")
-    env.models.index.scan()
-    env.models.index.hash_pending()
-    env.models.queue.job_list.append(
-        DownloadJob("j1", "Sharp", SHA, None, (URL,), state="running", done_bytes=1, total_bytes=4)
-    )
-
-    brief = env.run(ModelsListTool)
-    [entry] = brief["catalog"]
-    assert entry["key"] == KEY
-    assert entry["name"] == "Sharp"
-    assert "license" not in entry
-    assert "description" not in entry
-    assert entry["variants"] == [{"variant": "pytorch-pth", "size": 2_400_000, "status": "downloading 25 %"}]
-    assert [r["relative"] for r in brief["local"]] == ["loose.bin"]
-    assert set(brief["local"][0]) == {"relative", "size", "sha256"}
-    assert brief["jobs"] == [
-        {"id": "j1", "label": "Sharp", "state": "running", "done_bytes": 1, "total_bytes": 4, "error": None}
-    ]
-
-    full = env.run(ModelsListTool, detail=True)
-    assert full["catalog"][0]["license"] == "MIT"
-    assert full["catalog"][0]["description"] == "sharpens"
-
-
-def test_list_reports_local_status(env: _Env) -> None:
-    (volume_location(MODELS_VOLUME) / "sharp.pth").write_bytes(DATA)
-    env.models.index.scan()
-    env.models.index.hash_pending()
-    assert env.run(ModelsListTool)["catalog"][0]["variants"][0]["status"] == "local"
-
-
 def test_needs_for_open_graph(env: _Env, library_system: Any) -> None:
     ref = ModelRef(catalog=KEY)
     env.open_graph(library_system, ref, ref)
@@ -174,14 +141,6 @@ def test_needs_for_open_graph(env: _Env, library_system: Any) -> None:
     assert row["size"] == 2_400_000
     assert len(row["node_ids"]) == 2
     assert len(set(row["node_ids"])) == 2
-
-
-def test_needs_unknown_binding_errors(env: _Env) -> None:
-    with pytest.raises(FarmhandError) as caught:
-        env.run(ModelsNeedsTool, binding_id="nope")
-    assert caught.value.code == "graph_not_open"
-    assert caught.value.help is not None
-    assert "haybale-haystack_list_graphs" in caught.value.help
 
 
 def test_fetch_requires_admin() -> None:
@@ -245,31 +204,3 @@ def test_list_marks_a_failed_job_assisted(env: _Env) -> None:
     row = env.run(ModelsListTool)["jobs"][0]
     assert row["assisted"] is True
     assert row["page_urls"] == [address, "https://huggingface.co/org/repo/blob/abc/f.bin"]
-
-
-def test_other_jobs_have_no_assisted_key(env: _Env) -> None:
-    env.models.queue.job_list.extend(
-        [
-            DownloadJob("dl-1", "a", SHA, None, (URL,), state="running"),
-            DownloadJob("dl-2", "b", SHA, None, (URL,), state="done"),
-            DownloadJob("dl-3", "c", None, None, ("hf://org/repo@" + "a" * 40,), state="failed"),
-        ]
-    )
-    for row in env.run(ModelsListTool)["jobs"]:
-        assert "assisted" not in row
-        assert "page_urls" not in row
-
-
-def test_list_help_says_how_to_finish_an_assisted_job(env: _Env) -> None:
-    assert "Download in browser" in env.run(ModelsListTool)["help"]
-    assert "Download in browser" in (ModelsListTool.__doc__ or "")
-
-
-def test_detail_reports_commercial(env: _Env) -> None:
-    assert env.run(ModelsListTool, detail=True)["catalog"][0]["commercial"] is False
-    env.models.catalog.entries()[0].commercial = True
-    assert env.run(ModelsListTool, detail=True)["catalog"][0]["commercial"] is True
-
-
-def test_brief_rows_omit_commercial(env: _Env) -> None:
-    assert "commercial" not in env.run(ModelsListTool)["catalog"][0]

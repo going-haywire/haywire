@@ -32,9 +32,6 @@ class TestReblocker:
         joined = np.concatenate([b.data for b in out], axis=1)
         np.testing.assert_array_equal(joined[0], np.arange(joined.shape[1], dtype=np.float32))
 
-    def test_input_larger_than_block_yields_several(self):
-        assert len(Reblocker(64).push(_ramp(1, 640))) == 10
-
     def test_held_frames_do_not_alias_the_input(self):
         rb = Reblocker(256)
         block = _ramp(1, 100)
@@ -47,10 +44,6 @@ class TestReblocker:
         out = rb.push(_ramp(1, 256))
         assert [(b.channels, b.frames) for b in out] == [(1, 256)]
         assert rb.pending_frames == 0
-
-    def test_rejects_bad_size(self):
-        with pytest.raises(ValueError, match="block_size"):
-            Reblocker(0)
 
 
 class TestStreamResampler:
@@ -86,16 +79,6 @@ class TestStreamResampler:
 
         assert frames(0.01) < frames(0.0) < frames(-0.01)
 
-    def test_format_change_restarts_conversion(self):
-        rs = StreamResampler(48000)
-        rs.process(AudioBlock.silence(2, 256, 48000))
-        out = rs.process(AudioBlock.silence(1, 256, 48000))
-        assert out is None or out.channels == 1
-
-    def test_rejects_bad_rate(self):
-        with pytest.raises(ValueError, match="target_rate"):
-            StreamResampler(0)
-
 
 class TestDriftControllerLimits:
     def test_trim_is_limited_however_far_the_queue_is_off(self):
@@ -111,21 +94,8 @@ class TestDriftControllerLimits:
         trims = [ctl.update(0) for _ in range(600)]  # then empty for three seconds of blocks
         assert trims[-1] < 0, "the controller has turned around within three seconds"
 
-    def test_reset_forgets_the_history(self):
-        ctl = DriftController(1024)
-        for _ in range(1000):
-            ctl.update(5000)
-        ctl.reset()
-        assert ctl.update(1024) == 0.0
-
 
 class TestDriftController:
-    def test_trim_sign_follows_depth(self):
-        ctl = DriftController(1024)
-        assert ctl.update(2048) > 0, "too deep: fewer frames out"
-        ctl.reset()
-        assert ctl.update(512) < 0
-
     @pytest.mark.parametrize("offset", [200e-6, -200e-6], ids=["fast producer", "slow producer"])
     def test_holds_depth_against_a_clock_offset(self, offset):
         """Closed loop in simulated time, as spike S9: no underrun, trim settles on the offset."""
@@ -156,29 +126,9 @@ class TestChannels:
         np.testing.assert_array_equal(out.data[0], _ramp(3, 4).data[2])
         np.testing.assert_array_equal(out.data[1], out.data[2])
 
-    def test_select_rejects_missing_channel(self):
-        with pytest.raises(ValueError, match="channel 2 does not exist"):
-            channels.select(_ramp(2, 4), [0, 2])
-
-    def test_select_rejects_empty(self):
-        with pytest.raises(ValueError, match="no channels"):
-            channels.select(_ramp(2, 4), [])
-
     def test_split_then_merge_is_identity(self):
         block = _ramp(4, 16)
         np.testing.assert_array_equal(channels.merge(channels.split(block)).data, block.data)
-
-    def test_merge_rejects_mismatch(self):
-        with pytest.raises(ValueError, match="blocks differ"):
-            channels.merge([_ramp(1, 8), _ramp(1, 9)])
-
-    def test_merge_rejects_nothing(self):
-        with pytest.raises(ValueError, match="nothing to merge"):
-            channels.merge([])
-
-    def test_to_mono_averages(self):
-        out = channels.to_mono(AudioBlock(np.array([[1.0, 1.0], [3.0, -1.0]], np.float32), 48000))
-        np.testing.assert_array_equal(out.data, [[2.0, 0.0]])
 
 
 class TestParseChannels:

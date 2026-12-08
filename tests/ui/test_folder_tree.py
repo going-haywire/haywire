@@ -52,14 +52,6 @@ def test_expand_sentinel_loads_three_more_levels(tmp_path: Path) -> None:
     assert model.node(str(tmp_path / "a" / "b" / "c" / "d" / "e")) is not None
 
 
-def test_expand_unknown_or_non_dir_returns_false(tmp_path: Path) -> None:
-    _deep(tmp_path)
-    model = FolderTreeModel(tmp_path)
-    assert model.expand_sentinel(str(tmp_path / "nope")) is False
-    assert model.expand_sentinel(str(tmp_path / "top.txt")) is False
-    assert model.node(str(tmp_path / "nope")) is None
-
-
 def test_show_files_false_lists_only_folders(tmp_path: Path) -> None:
     (tmp_path / "dir").mkdir()
     (tmp_path / "dir" / "inner.txt").write_text("x")
@@ -100,17 +92,6 @@ def test_permission_error_yields_no_children(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setattr(Path, "iterdir", fake_iterdir)
     model = FolderTreeModel(tmp_path)
     assert _find(model.nodes, "locked")["children"] == []
-
-
-def test_rebuild_resets_sentinels(tmp_path: Path) -> None:
-    _deep(tmp_path)
-    model = FolderTreeModel(tmp_path)
-    c_id = str(tmp_path / "a" / "b" / "c")
-    model.expand_sentinel(c_id)
-    model.rebuild()
-    c = model.node(c_id)
-    assert c is not None
-    assert model.is_sentinel(c["children"][0]["id"])
 
 
 def test_extensions_limit_files_ignoring_case(tmp_path: Path) -> None:

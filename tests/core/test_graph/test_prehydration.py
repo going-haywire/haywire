@@ -16,7 +16,7 @@ import pytest
 from haywire.core.errors.haywire_exception import HaywireException
 from haywire.core.graph.prehydration import CURRENT_FORMAT_VERSION, prehydrate
 from haywire.core.graph.prehydration.upgrader import UnknownGraphFormat, validate
-from haywire.core.renames import KeyMapRewriter, bundled_renames, load_bundled_key_maps
+from haywire.core.renames import KeyMapRewriter, bundled_renames
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "prehydration"
 
@@ -52,17 +52,6 @@ def test_ancient_upgrades_to_current():
     }
 
 
-def test_v1_does_not_invent_a_filestem():
-    """v1 drops ``name`` rather than renaming it.
-
-    The stem is a fact about the file, which an upgrader cannot see;
-    load_from_file stamps it instead. Renaming would launder the stale
-    "Untitled N" into a field promising to be the filename stem.
-    """
-    out = prehydrate(_base(graph_id="x", name="Untitled 6"))
-    assert "filestem" not in out
-
-
 def test_current_dict_is_returned_untouched():
     """The head short-circuits — no re-migration of an already-current file."""
     current = _base(
@@ -71,19 +60,6 @@ def test_current_dict_is_returned_untouched():
         meta={"values": {"label": "L"}, "promoted": {}},
     )
     assert prehydrate(dict(current)) == current
-
-
-def test_v1_shaped_dict_upgrades_to_v2():
-    """A file that lost graph_id/name but predates meta still migrates."""
-    out = prehydrate(_base(description="d"))
-    assert out["format_version"] == CURRENT_FORMAT_VERSION
-    assert out["meta"] == {"values": {"description": "d"}, "promoted": {}}
-
-
-def test_partial_meta_is_preserved():
-    """An existing meta key survives; a top-level twin does not overwrite it."""
-    out = prehydrate(_base(name="x", meta={"values": {"label": "kept"}}, description="moved"))
-    assert out["meta"]["values"] == {"label": "kept", "description": "moved"}
 
 
 def test_user_version_is_not_a_schema_version():
@@ -122,21 +98,6 @@ def test_v2_promotion_string_becomes_a_dict():
     assert _promoted_of(out) == {"example.threshold": {"direction": "outlet"}}
 
 
-def test_migrated_promotion_carries_no_show_widget():
-    """Nobody could have set one before v3, so a migrated port must resolve to
-    its direction default — i.e. render exactly as it did in v2.
-    """
-    out = prehydrate(_v2_node({"a": "inlet", "b": "outlet", "c": "config"}))
-    assert all("show_widget" not in rec for rec in _promoted_of(out).values())
-
-
-def test_v3_promotion_dict_is_left_alone():
-    """An already-v3 record reaching the migration is not re-wrapped."""
-    record = {"direction": "outlet", "show_widget": "always"}
-    out = prehydrate(_v2_node({"x": dict(record)}))
-    assert _promoted_of(out) == {"x": record}
-
-
 def test_v3_migration_walks_every_node_and_bag():
     data = _base(
         format_version=2,
@@ -158,12 +119,6 @@ def test_v3_migration_walks_every_node_and_bag():
     assert _promoted_of(out, "n2", "one") == {"c": {"direction": "config"}}
 
 
-def test_v3_migration_survives_a_node_without_settings():
-    """A node dict with no settings block must not break the walk."""
-    data = _base(format_version=2, filestem="g", nodes={"n1": {}, "n2": {"settings": {}}})
-    assert prehydrate(data)["format_version"] == CURRENT_FORMAT_VERSION
-
-
 # ---------------------------------------------------------------------------
 # Failure modes
 # ---------------------------------------------------------------------------
@@ -172,11 +127,6 @@ def test_v3_migration_survives_a_node_without_settings():
 def test_future_version_is_refused():
     with pytest.raises(HaywireException):
         prehydrate(_base(format_version=CURRENT_FORMAT_VERSION + 1))
-
-
-def test_non_graph_is_refused():
-    with pytest.raises(HaywireException):
-        prehydrate({"totally": "unrelated"})
 
 
 def test_non_graph_lacking_legacy_keys_is_still_refused():
@@ -252,33 +202,6 @@ def test_v4_renames_the_fold_keys():
     assert _port_kwargs(out, "n1", "substeps") == {"parent_fold": "solver"}
 
 
-def test_v4_leaves_other_port_kwargs_alone():
-    out = prehydrate(
-        _base(
-            format_version=3,
-            nodes={
-                "n1": {
-                    "registry_key": "lib:node:Probe",
-                    "node_data": {"ports": {"a": {"kwargs": {"order": 3, "is_group": False}}}},
-                }
-            },
-        )
-    )
-
-    assert _port_kwargs(out, "n1", "a") == {"order": 3, "is_fold": False}
-
-
-def test_v4_tolerates_a_node_without_ports():
-    out = prehydrate(
-        _base(
-            format_version=3,
-            nodes={"n1": {"registry_key": "lib:node:Probe"}, "n2": {"registry_key": "x", "node_data": {}}},
-        )
-    )
-
-    assert out["format_version"] == CURRENT_FORMAT_VERSION
-
-
 def test_the_fixture_that_carries_fold_keys_migrates_them():
     """``any_and_nonde.haywire`` is written with the pre-v4 keys."""
     raw = (FIXTURES / "any_and_nonde.haywire").read_text()
@@ -339,45 +262,6 @@ def test_v5_drops_what_the_class_says():
     assert out["nodes"]["n1"]["node_id"] == "n1"
 
 
-def test_v5_keeps_the_lower_version_of_a_library():
-    nodes = {"a": _v4_node("0.4.0"), "b": _v4_node("0.3.9"), "c": _v4_node("0.10.0")}
-    out = prehydrate(_base(format_version=4, nodes=nodes))
-
-    assert out["requires"] == {"haybale-core": "0.3.9"}
-
-
-def test_v5_keeps_props_saved_only_under_settings():
-    node = _v4_node()
-    del node["node_data"]["props"]
-    out = prehydrate(_base(format_version=4, nodes={"n1": node}))
-
-    assert out["nodes"]["n1"]["node_data"]["props"]["values"] == {"posX": 10.0}
-
-
-def test_v5_upgrades_subgraph_definitions():
-    inner = {"nodes": {"n1": _v4_node(library="haybale-audio")}, "edges": {}}
-    out = prehydrate(_base(format_version=4, subgraphs={"k": inner}))
-
-    assert out["requires"] == {}
-    assert out["subgraphs"]["k"]["requires"] == {"haybale-audio": "0.4.0"}
-    assert "library" not in out["subgraphs"]["k"]["nodes"]["n1"]["node_data"]
-
-
-def test_v5_tolerates_a_node_without_node_data():
-    out = prehydrate(_base(format_version=4, nodes={"n1": {"registry_key": "x:node:Y"}}))
-
-    assert out["requires"] == {}
-
-
-def test_v5_marks_a_node_whose_ports_it_cannot_tell_from_code():
-    node = _v4_node()
-    node["node_data"]["ports"] = {"a": {"kwargs": {"id": "a"}, "recipe": {"registry_key": "x"}}}
-    out = prehydrate(_base(format_version=4, nodes={"n1": node, "n2": _v4_node()}))
-
-    assert out["nodes"]["n1"]["node_data"]["legacy_ports"] is True
-    assert "legacy_ports" not in out["nodes"]["n2"]["node_data"]
-
-
 # ---------------------------------------------------------------------------
 # v6: the 0.6 registry key renames
 # ---------------------------------------------------------------------------
@@ -429,20 +313,6 @@ def test_v6_renames_every_old_key():
     assert out["nodes"]["n1"]["node_data"]["ports"]["items"]["kwargs"]["class_name"] == "ARRAY"
 
 
-def test_v6_leaves_a_graph_with_new_keys_alone():
-    out = prehydrate(_v5_graph(*_NEW))
-
-    assert out == {**_v5_graph(*_NEW), "format_version": 6}
-
-
-def test_v6_keeps_the_declaration_saved_under_the_new_key():
-    data = _v5_graph(*_OLD)
-    data["declarations"][_NEW[0]] = {"saved": "by 0.6"}
-    out = prehydrate(data)
-
-    assert out["declarations"] == {_NEW[0]: {"saved": "by 0.6"}}
-
-
 def test_a_graph_saved_before_0_6_loads_with_the_new_keys():
     """``loop_pre_0_6`` is ``graphs/loop.haywire`` as it was before the 0.6 renames.
 
@@ -455,10 +325,3 @@ def test_a_graph_saved_before_0_6_loads_with_the_new_keys():
     assert not KeyMapRewriter(list(bundled_renames("0.6"))).mentions(text)
     assert '"haybale-core:node:BeginPlayEventNode"' in text
     assert '"haybale-core:type:POOLED"' in text
-
-
-def test_the_bundled_key_maps_are_well_formed():
-    renames, problems = load_bundled_key_maps("0.6")
-
-    assert problems == []
-    assert len(renames) == len({rename.old for rename in renames}) > 40

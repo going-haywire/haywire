@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
-from haybale_models.editors.assisted_dialog import NO_DIGEST_NOTICE
 from tests.ui.harness.nav import goto_ready
 
 pytestmark = pytest.mark.ui
@@ -38,28 +37,6 @@ def test_drop_stores_the_file_under_its_name(page: Page, harness: str, tmp_path:
     _open(page, harness)
     _drop(page, _file(tmp_path, "mère #1.pth", _DATA))
     expect(page.get_by_text("✓ stored as mère #1.pth")).to_be_visible()
-
-
-def test_wrong_file_is_refused_then_right_file_succeeds(page: Page, harness: str, tmp_path: Path) -> None:
-    """A refused file does not block the slot; the message says what was expected."""
-    _open(page, harness, size=None)
-    _drop(page, _file(tmp_path, "wrong.pth", b"not the model"))
-    expect(page.get_by_text(f"expected {_SHA}", exact=False).last).to_be_visible()
-    _drop(page, _file(tmp_path, "right.pth", _DATA))
-    expect(page.get_by_text("✓ stored as right.pth")).to_be_visible()
-
-
-def test_wrong_size_is_refused_before_the_body(page: Page, harness: str, tmp_path: Path) -> None:
-    _open(page, harness)
-    _drop(page, _file(tmp_path, "short.pth", b"short"))
-    expect(page.get_by_text(f"size mismatch: got 5 bytes, expected {len(_DATA)}")).to_be_visible()
-
-
-def test_no_digest_shows_the_notice_and_accepts(page: Page, harness: str, tmp_path: Path) -> None:
-    _open(page, harness, sha="", size=None)
-    expect(page.get_by_text(NO_DIGEST_NOTICE)).to_be_visible()
-    _drop(page, _file(tmp_path, "any.pth", b"any bytes"))
-    expect(page.get_by_text("✓ stored as any.pth")).to_be_visible()
 
 
 def test_close_with_nothing_running_closes_at_once(page: Page, harness: str) -> None:

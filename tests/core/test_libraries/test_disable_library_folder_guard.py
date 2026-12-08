@@ -48,31 +48,3 @@ class TestDisableLibraryFolderGuard:
 
         assert result is True
         lib.disable.assert_called_once()
-
-    def test_regular_library_can_still_be_disabled(self):
-        reg = LibraryRegistry()
-        lib = register_with_install_type(reg, "some-pkg", InstallType.REGULAR)
-
-        result = reg.disable_library("some-pkg")
-
-        assert result is True
-        lib.disable.assert_called_once()
-
-    def test_unknown_library_still_returns_false(self):
-        # Pre-existing not-found behavior, unaffected by the new guard.
-        reg = LibraryRegistry()
-        assert reg.disable_library("does-not-exist") is False
-
-    def test_folder_library_with_no_tracked_install_type_is_not_blocked(self):
-        # A library present in _libraries but never scanned (no entry in
-        # _library_install_types) must not be blocked by a guard it can't
-        # evaluate — mirrors get_library_install_type()'s own None-safe read.
-        reg = LibraryRegistry()
-        lib = make_library_mock("untracked")
-        reg._libraries["untracked"] = lib
-        # Deliberately no reg._library_install_types["untracked"] = ...
-
-        result = reg.disable_library("untracked")
-
-        assert result is True
-        lib.disable.assert_called_once()

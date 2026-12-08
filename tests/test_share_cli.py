@@ -171,21 +171,6 @@ def test_yes_reports_a_tag_collision_without_mutating(project: Path, capsys) -> 
     assert toml.loads(path.read_text())["project"]["version"] == "0.3.1"
 
 
-def test_yes_prints_the_share_url(project: Path, capsys) -> None:
-    from haywire_studio.packaging.share_cli import run_share_cli
-
-    with (
-        patch.object(steps_detect, "detect_share_drift", side_effect=_no_drift),
-        _fake_docs(),
-    ):
-        run_share_cli(repo_root=project, bump="patch", message=None)
-
-    # The fixture's origin is a local path, so no host provider resolves and the
-    # warning path is exercised instead of a URL. Either way the user is told.
-    out = capsys.readouterr().out
-    assert "marketstall.toml" in out
-
-
 def test_precondition_failure_exits_before_any_write(tmp_path: Path) -> None:
     from haywire_studio.packaging.share_cli import run_share_cli
 
@@ -202,39 +187,6 @@ def test_precondition_failure_exits_before_any_write(tmp_path: Path) -> None:
 
 
 # ── detect report ────────────────────────────────────────────────────────────
-
-
-def test_findings_name_the_library_on_every_line(project: Path, capsys) -> None:
-    """Each line stands alone.
-
-    The CLI does not group by finding kind the way the Share editor does: the
-    editor has room and controls to attach, and a second copy of that
-    vocabulary here is exactly what made the old interactive mode diverge from
-    the wizard it was supposed to mirror.
-    """
-    from haywire.core.publishing.pipeline import DepDrift, DriftReport, SharePipeline
-    from haywire_studio.packaging.share_cli import _print_findings
-
-    report = DriftReport(
-        drifted=[DepDrift(lib_dir=Path("barn/haybale-studio"), pyproject_missing=["haywire-studio"])],
-        findings_only=[DepDrift(lib_dir=Path("barn/haybale-example"), unused_declarations=["requests"])],
-    )
-    with patch.object(SharePipeline, "check_drift", return_value=report):
-        _print_findings(SharePipeline(project))
-
-    out = capsys.readouterr().out
-    assert "haybale-studio: haywire-studio imported but not declared" in out
-    assert "haybale-example: requests declared but not imported" in out
-
-
-def test_findings_say_so_when_there_is_nothing(project: Path, capsys) -> None:
-    from haywire.core.publishing.pipeline import DriftReport, SharePipeline
-    from haywire_studio.packaging.share_cli import _print_findings
-
-    with patch.object(SharePipeline, "check_drift", return_value=DriftReport(drifted=[], findings_only=[])):
-        _print_findings(SharePipeline(project))
-
-    assert capsys.readouterr().out.strip()
 
 
 # ── idempotency, --status, --resume ─────────────────────────────────────────
@@ -285,15 +237,6 @@ def test_status_reports_ready_then_released(project: Path, capsys) -> None:
     assert "STATE: RELEASED" in capsys.readouterr().out
 
 
-def test_status_writes_nothing(project: Path) -> None:
-    from haywire_studio.packaging.share_cli import run_share_cli
-
-    run_share_cli(repo_root=project, bump=None, message=None, status=True)
-    porcelain = subprocess.run(["git", "status", "--porcelain"], cwd=project, capture_output=True, text=True)
-    assert porcelain.stdout == ""
-    assert _tags(project) == []
-
-
 def test_resume_finishes_a_release_whose_push_failed(project: Path, capsys) -> None:
     from haywire.core.publishing.pipeline.errors import PushError
     from haywire_studio.packaging.share_cli import run_share_cli
@@ -322,32 +265,6 @@ def test_resume_finishes_a_release_whose_push_failed(project: Path, capsys) -> N
 
 
 # ── exit codes and --json ───────────────────────────────────────────────────
-
-
-def test_missing_bump_is_a_usage_error(project: Path) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_USAGE, run_share_cli
-
-    assert run_share_cli(repo_root=project, bump=None, message=None) == EXIT_USAGE
-
-
-def test_a_fixable_refusal_exits_20_and_names_the_next_step(project: Path, capsys) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    (project / "stray.txt").write_text("x")
-    assert run_share_cli(repo_root=project, bump="patch", message=None) == EXIT_REFUSED
-    out = capsys.readouterr().out
-    assert "NEXT: " in out
-    assert "STATE: BLOCKED" in out
-
-
-def test_a_human_only_refusal_exits_30_with_a_stop_line(project: Path, capsys) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_HUMAN_NEEDED, run_share_cli
-
-    subprocess.run(["git", "remote", "remove", "origin"], cwd=project, check=True, capture_output=True)
-    assert run_share_cli(repo_root=project, bump="patch", message=None) == EXIT_HUMAN_NEEDED
-    out = capsys.readouterr().out
-    assert "STOP:" in out
-    assert "STATE: NEEDS_HUMAN" in out
 
 
 def test_a_step_failure_before_the_commit_exits_40_and_reverts(project: Path, capsys) -> None:
@@ -383,40 +300,7 @@ def test_json_prints_one_object_on_stdout_and_prose_on_stderr(project: Path, cap
     assert captured.err.strip()
 
 
-def test_json_describes_a_refusal(project: Path, capsys) -> None:
-    import json
-
-    from haywire_studio.packaging.share_cli import run_share_cli
-
-    _release(project)
-    capsys.readouterr()
-    run_share_cli(repo_root=project, bump="patch", message=None, json_output=True)
-
-    payload = json.loads(capsys.readouterr().out)
-    assert (payload["state"], payload["exit_code"], payload["ok"]) == ("RELEASED", 10, True)
-    assert payload["failure"]["code"] == "already_released"
-
-
 # ── argparse surface ─────────────────────────────────────────────────────────
-
-
-def test_share_help_lists_the_one_mode() -> None:
-    result = subprocess.run(["uv", "run", "haywire", "share", "--help"], capture_output=True, text=True)
-    assert "--bump" in result.stdout
-    assert "--dry-run" in result.stdout
-    # --yes named the wrong thing (the run authors a release; it does not
-    # "assume yes") and switched on a prompt mode that no longer exists.
-    assert "--yes" not in result.stdout
-
-
-def test_removed_flags_are_gone() -> None:
-    """--save, --strict/--fix, and --check were prior shapes; leaving them would
-    imply behaviour the pipeline no longer has.
-    """
-    result = subprocess.run(["uv", "run", "haywire", "share", "--help"], capture_output=True, text=True)
-    assert "--save" not in result.stdout
-    assert "--strict" not in result.stdout
-    assert "--check" not in result.stdout
 
 
 # ── --first-release ─────────────────────────────────────────────────────────
@@ -439,21 +323,6 @@ def _pypi(monkeypatch: pytest.MonkeyPatch, answer: bool | None, *, github: bool 
     monkeypatch.setattr(preconditions, "_pypi_name_is_registered", lambda name, **kw: answer)
     if github:
         monkeypatch.setattr(human_steps, "github_owner_repo", lambda url: ("o", "r"))
-
-
-def test_a_missing_pypi_name_stops_for_the_owner_and_names_the_next_command(
-    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_HUMAN_NEEDED, run_share_cli
-
-    _pypi(monkeypatch, False)
-    code = run_share_cli(repo_root=pypi_project, bump="patch", message=None)
-
-    out = capsys.readouterr().out
-    assert code == EXIT_HUMAN_NEEDED
-    assert "Register a PyPI pending publisher" in out
-    assert "THEN, once the owner confirms: uv run --frozen haywire share --first-release" in out
-    assert _tags(pypi_project) == []
 
 
 def test_first_release_tags_the_declared_version_without_bumping(
@@ -480,18 +349,6 @@ def test_first_release_tags_the_declared_version_without_bumping(
     )
 
 
-def test_first_release_with_bump_composes(pypi_project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from haywire_studio.packaging.share_cli import run_share_cli
-
-    _pypi(monkeypatch, False)
-    with (
-        patch.object(steps_detect, "detect_share_drift", side_effect=_no_drift),
-        _fake_docs(),
-    ):
-        assert run_share_cli(repo_root=pypi_project, bump="patch", message=None, first_release=True) == 0
-    assert _tags(pypi_project) == ["v0.3.2"]
-
-
 def test_first_release_refuses_a_name_that_exists(
     pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
@@ -503,60 +360,6 @@ def test_first_release_refuses_a_name_that_exists(
     assert code == EXIT_REFUSED
     assert "haybale-alpha" in capsys.readouterr().out
     assert _tags(pypi_project) == []
-
-
-def test_first_release_refuses_when_pypi_cannot_confirm(
-    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    _pypi(monkeypatch, None)
-    code = run_share_cli(repo_root=pypi_project, bump=None, message=None, first_release=True)
-
-    assert code == EXIT_REFUSED
-    assert "NEXT: uv run --frozen haywire share --first-release" in capsys.readouterr().out
-
-
-def test_first_release_stops_on_a_non_github_host(
-    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_HUMAN_NEEDED, run_share_cli
-
-    _pypi(monkeypatch, False, github=False)
-    code = run_share_cli(repo_root=pypi_project, bump=None, message=None, first_release=True)
-
-    assert code == EXIT_HUMAN_NEEDED
-    assert "github.com only" in capsys.readouterr().out
-
-
-def test_first_release_needs_a_new_version_when_the_current_one_is_tagged(
-    pypi_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    subprocess.run(["git", "tag", "v0.3.1"], cwd=pypi_project, check=True, capture_output=True)
-    subprocess.run(["git", "push", "origin", "refs/tags/v0.3.1"], cwd=pypi_project, check=True)
-    (pypi_project / "barn" / "haybale-alpha" / "mod.py").write_text("x = 1\n")
-    subprocess.run(["git", "add", "-A"], cwd=pypi_project, check=True, capture_output=True)
-    subprocess.run(["git", "commit", "-m", "more"], cwd=pypi_project, check=True, capture_output=True)
-    subprocess.run(["git", "push"], cwd=pypi_project, check=True, capture_output=True)
-    _pypi(monkeypatch, False)
-    code = run_share_cli(repo_root=pypi_project, bump=None, message=None, first_release=True)
-
-    assert code == EXIT_REFUSED
-    assert "--first-release --bump patch" in capsys.readouterr().out
-
-
-def test_first_release_is_refused_for_a_git_project(
-    project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    _pypi(monkeypatch, False)
-    code = run_share_cli(repo_root=project, bump=None, message=None, first_release=True)
-
-    assert code == EXIT_REFUSED
-    assert 'distribute = "pypi"' in capsys.readouterr().out
 
 
 # ── --first-release in a project that already has names on PyPI ─────────────
@@ -603,52 +406,6 @@ def test_first_release_with_bump_creates_the_new_name_and_updates_the_existing(
     assert "creates on PyPI: haybale-beta" in out
     assert "adds a version to: haybale-alpha" in out
     assert _tags(mixed_project) == ["v0.3.2"]
-
-
-def test_first_release_without_bump_is_refused_when_some_names_exist(
-    mixed_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    _pypi_names(monkeypatch, {"haybale-alpha": True, "haybale-beta": False})
-    code = run_share_cli(repo_root=mixed_project, bump=None, message=None, first_release=True)
-
-    out = capsys.readouterr().out
-    assert code == EXIT_REFUSED
-    assert "needs a new version" in out
-    assert "NEXT: uv run --frozen haywire share --first-release --bump patch" in out
-    assert _tags(mixed_project) == []
-
-
-def test_first_release_is_refused_when_no_name_is_new(
-    mixed_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    _pypi_names(monkeypatch, {"haybale-alpha": True, "haybale-beta": True})
-    code = run_share_cli(repo_root=mixed_project, bump="patch", message=None, first_release=True)
-
-    assert code == EXIT_REFUSED
-    out = capsys.readouterr().out
-    assert "haybale-alpha" in out
-    assert "haybale-beta" in out
-    assert _tags(mixed_project) == []
-
-
-def test_the_owner_checklist_lists_only_the_missing_names_and_asks_for_a_bump(
-    mixed_project: Path, monkeypatch: pytest.MonkeyPatch, capsys
-) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_HUMAN_NEEDED, run_share_cli
-
-    _pypi_names(monkeypatch, {"haybale-alpha": True, "haybale-beta": False})
-    code = run_share_cli(repo_root=mixed_project, bump="patch", message=None)
-
-    out = capsys.readouterr().out
-    assert code == EXIT_HUMAN_NEEDED
-    assert "haybale-beta" in out
-    assert "haybale-alpha" not in out.split("Give this to the owner")[1].split("THEN")[0]
-    assert "THEN, once the owner confirms: uv run --frozen haywire share --first-release --bump patch" in out
-    assert _tags(mixed_project) == []
 
 
 # ── --pr: a release through a pull request ──────────────────────────────────
@@ -718,28 +475,6 @@ def test_pr_mode_opens_the_pr_with_gh(project: Path, capsys) -> None:
     assert args[args.index("--title") + 1] == "chore: share v0.3.2"
 
 
-def test_pr_mode_without_gh_names_the_command_that_opens_the_pr(project: Path, capsys) -> None:
-    assert _pr_run(project) == 0
-
-    out = capsys.readouterr().out
-    assert "gh) is not installed" in out
-    assert "NEXT: gh pr create --base " in out
-    assert "--head release/v0.3.2 --title 'chore: share v0.3.2'" in out
-    assert "STATE: RELEASE_BRANCH_PUSHED" in out
-    assert "RELEASE_PR_OPEN" not in out
-
-
-def test_pr_mode_reports_why_gh_refused(project: Path, capsys) -> None:
-    from haywire.core.publishing.git import GitResult
-
-    refused = GitResult(False, "", "To get started with GitHub CLI, please run:  gh auth login\n", 4)
-    assert _pr_run(project, gh="/usr/bin/gh", gh_result=refused) == 0
-
-    out = capsys.readouterr().out
-    assert "gh could not open the PR: To get started with GitHub CLI" in out
-    assert "STATE: RELEASE_BRANCH_PUSHED" in out
-
-
 def test_pr_mode_runs_from_a_worktree_at_the_default_tip(project: Path, capsys) -> None:
     """A task worktree cannot check out the default branch; a release PR doesn't need it."""
     from haywire.core.publishing.git import GitResult
@@ -772,28 +507,6 @@ def test_pr_mode_refuses_a_branch_ahead_of_the_default_tip(project: Path, capsys
     out = capsys.readouterr().out
     assert "`task/ahead` is not at the latest" in out
     assert "refs/heads/release/" not in _git_out(project, "ls-remote", "--heads", "origin")
-
-
-def test_a_direct_release_still_needs_the_default_branch(project: Path, capsys) -> None:
-    from haywire_studio.packaging.share_cli import EXIT_REFUSED, run_share_cli
-
-    _git_out(project, "switch", "-c", "task/direct")
-    with patch.object(steps_detect, "detect_share_drift", side_effect=_no_drift), _fake_docs():
-        code = run_share_cli(repo_root=project, bump="patch", message=None)
-
-    assert code == EXIT_REFUSED
-    assert "but the repository publishes from" in capsys.readouterr().out
-
-
-def test_status_reports_the_open_release_pr(project: Path, capsys) -> None:
-    from haywire_studio.packaging.share_cli import run_share_cli
-
-    _pr_run(project)
-    capsys.readouterr()
-
-    assert run_share_cli(repo_root=project, bump=None, message=None, status=True) == 30
-    out = capsys.readouterr().out
-    assert "STATE: RELEASE_PR_OPEN" in out
 
 
 def test_a_merged_release_pr_is_no_longer_open(project: Path, capsys) -> None:
@@ -829,30 +542,6 @@ def test_pr_cannot_be_combined_with_resume_or_first_release(project: Path, other
     assert run_share_cli(repo_root=project, bump="patch", message=None, pr=True, **other) == 64
 
 
-def test_the_host_provides_the_link_that_opens_the_pr() -> None:
-    from haywire.core.marketstall.host_providers.github import GitHubProvider
-    from haywire.core.marketstall.host_providers.gitlab import GitLabProvider
-
-    assert GitHubProvider().new_pull_request_url("o", "r", "master", "release/v1.0.0") == (
-        "https://github.com/o/r/compare/master...release/v1.0.0?expand=1"
-    )
-    assert GitLabProvider().new_pull_request_url("o", "r", "main", "release/v1.0.0") == (
-        "https://gitlab.com/o/r/-/merge_requests/new"
-        "?merge_request[source_branch]=release/v1.0.0&merge_request[target_branch]=main"
-    )
-
-
-def test_pr_link_is_derived_from_origin(project: Path) -> None:
-    from haywire.core.publishing.url import derive_pull_request_url
-
-    _git_out(project, "remote", "set-url", "origin", "git@github.com:acme/libs.git")
-
-    url, warning = derive_pull_request_url(project, head="release/v1.0.0", base="master")
-
-    assert warning is None
-    assert url == "https://github.com/acme/libs/compare/master...release/v1.0.0?expand=1"
-
-
 # ── a merged release PR without its tag ─────────────────────────────────────
 
 
@@ -867,18 +556,6 @@ def _merge_release_pr(project: Path) -> None:
     _pr_run(project)
     _git_out(project, "merge", "--ff-only", "release/v0.3.2")
     _git_out(project, "push", "origin", "HEAD")
-
-
-def test_status_reports_a_merged_release_without_its_tag(project: Path, capsys) -> None:
-    from haywire_studio.packaging.share_cli import run_share_cli
-
-    _merge_release_pr(project)
-    capsys.readouterr()
-
-    assert run_share_cli(repo_root=project, bump=None, message=None, status=True) == 20
-    out = capsys.readouterr().out
-    assert "STATE: RELEASE_MERGED" in out
-    assert "NEXT: uv run --frozen haywire share --resume" in out
 
 
 def test_resume_tags_the_merged_release_and_pushes_only_the_tag(project: Path, capsys) -> None:

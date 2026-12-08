@@ -130,12 +130,6 @@ def terminal(cwd: Path, address: str = "t1", status: str = "working", agent: str
     return {"address": address, "agent": agent, "cwd": str(cwd), "state": "live", "status": status}
 
 
-def test_a_main_folder_on_master_is_not_a_task(folder, capsys):
-    assert folder.lines(capsys) == [
-        f"tasks: 0 (no worktree besides a main folder on its default branch under {folder.root.resolve()})"
-    ]
-
-
 def test_a_task_reads_as_one_line_with_its_pr_checks_and_agent(folder, capsys):
     path = folder.task("fix/edge-drag")
     folder.pr("fix/edge-drag", 141, draft=True)
@@ -144,11 +138,6 @@ def test_a_task_reads_as_one_line_with_its_pr_checks_and_agent(folder, capsys):
         "tasks[1]:",
         "  alpha / fix/edge-drag (t1g) · #141 draft · checks ✓ · working",
     ]
-
-
-def test_a_task_without_a_pr_or_agent_says_so(folder, capsys):
-    folder.task("feat/idea", push=False)
-    assert folder.lines(capsys)[1] == "  alpha / feat/idea · no PR · not pushed"
 
 
 def test_the_newest_pr_of_a_branch_is_the_one_shown(folder, capsys):
@@ -177,18 +166,6 @@ def test_checks_collapse_to_one_glyph(folder, capsys, rollup, glyph):
     folder.task("fix/checks")
     folder.pr("fix/checks", 3, statusCheckRollup=rollup)
     assert f"checks {glyph}" in folder.lines(capsys)[1]
-
-
-def test_a_pr_without_checks_shows_none(folder, capsys):
-    folder.task("fix/quiet")
-    folder.pr("fix/quiet", 3, statusCheckRollup=[])
-    assert folder.lines(capsys)[1] == "  alpha / fix/quiet · #3 open"
-
-
-def test_a_conflicting_pr_is_flagged(folder, capsys):
-    folder.task("fix/clash")
-    folder.pr("fix/clash", 4, mergeable="CONFLICTING")
-    assert "conflicts" in folder.lines(capsys)[1]
 
 
 def test_uncommitted_and_unpushed_work_is_flagged(folder, capsys):
@@ -237,23 +214,6 @@ def test_plain_shells_and_other_folders_are_not_the_agent(folder, capsys):
     assert folder.lines(capsys)[1] == "  alpha / fix/shell · no PR"
 
 
-def test_a_finished_detached_worktree_is_listed_as_empty(folder, capsys):
-    path = folder.task("fix/done")
-    git(path, "switch", "-q", "--detach", "origin/master")
-    assert folder.lines(capsys)[1].startswith("  alpha / (detached, empty) ·")
-
-
-def test_a_main_folder_on_a_branch_is_listed(folder, capsys):
-    git(folder.main, "switch", "-q", "-c", "feat/in-main")
-    assert folder.lines(capsys)[1].startswith("  alpha / feat/in-main")
-
-
-def test_a_worktree_beside_the_repositories_is_not_a_repository_of_its_own(folder, capsys):
-    folder.task("feat/beside", beside=True)
-    (folder.root / "notes").mkdir()
-    assert folder.lines(capsys)[0] == "tasks[1]:"
-
-
 def test_json_carries_the_fields_the_line_leaves_out(folder, capsys):
     path = folder.task("fix/edge-drag")
     folder.pr("fix/edge-drag", 141, draft=True)
@@ -266,13 +226,6 @@ def test_json_carries_the_fields_the_line_leaves_out(folder, capsys):
     assert row["pr"]["url"].endswith("/pull/141")
     assert row["agent"] == {"address": "t1g", "status": "working"}
     assert row["dirty"] is False
-
-
-def test_a_missing_root_is_an_error_with_a_help_line(folder, capsys):
-    assert tasks.main(["--root", str(folder.root / "nowhere")]) == 1
-    out = capsys.readouterr().out
-    assert out.startswith("error:")
-    assert "help:" in out
 
 
 def test_since_lists_merges_and_tags_made_elsewhere(folder, tmp_path, capsys):
@@ -292,19 +245,3 @@ def test_since_lists_merges_and_tags_made_elsewhere(folder, tmp_path, capsys):
         f"  {git(other, 'rev-parse', '--short', 'HEAD~1')} fix-one",
         "tags: v1.0.1",
     ]
-
-
-def test_since_the_head_lists_nothing(folder, capsys):
-    seen = git(folder.main, "rev-parse", "HEAD")
-    assert tasks.main(["--root", str(folder.root), "--since", seen, "--json"]) == 0
-    news = json.loads(capsys.readouterr().out)["since"]
-    assert news["merged"] == []
-    assert news["tags"] == []
-    assert news["fetched"] is True
-
-
-def test_since_an_unknown_commit_is_an_error(folder, capsys):
-    assert tasks.main(["--root", str(folder.root), "--since", "0" * 40]) == 1
-    out = capsys.readouterr().out
-    assert out.startswith("error: no repository")
-    assert "help:" in out

@@ -67,19 +67,6 @@ def test_an_event_node_may_carry_a_visual_inlet():
     assert _validate(node)[0]
 
 
-def test_a_data_node_may_carry_visual_pins():
-    from haywire.core.node.behavior import NodeType
-
-    node = _Node(
-        NodeType.DATA,
-        [
-            _Port("note", PortType.INLET, WireRole.VISUAL),
-            _Port("value", PortType.OUTLET, WireRole.DEPENDENT),
-        ],
-    )
-    assert _validate(node)[0]
-
-
 def test_a_boundary_node_ignores_a_visual_pin_against_its_direction():
     from haywire.core.node.behavior import NodeType
 

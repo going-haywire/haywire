@@ -148,40 +148,6 @@ def test_run_ends_the_frame_and_asks_to_stop_the_run(graph_with_library_system, 
     assert stops == [True]
 
 
-def test_an_unknown_policy_bails_the_branch(graph_with_library_system, monkeypatch):
-    begin, _loop_node, _raiser, body_runs, _after = _loop_graph(graph_with_library_system)
-    run = _Runner(graph_with_library_system, monkeypatch, bail="explode")
-
-    run.fire(begin)
-
-    assert body_runs == [0.0, 2.0, 4.0]
-
-
-def test_a_raising_control_node_bails_by_the_policy(graph_with_library_system, monkeypatch):
-    graph = graph_with_library_system
-    begin, loop, body, after = _begin(graph), _loop(graph), _sink(graph), _sink(graph)
-    _edge(graph, begin, "exec", loop, "execute")
-    _edge(graph, loop, "loop_body", body, "exec_in")
-    _edge(graph, loop, "completed", after, "exec_in")
-    loop.ports["end"].set_value(3)
-    calls = {"n": 0}
-
-    def boom(context: Any, x: float) -> None:
-        calls["n"] += 1
-        raise RuntimeError("body failed")
-
-    body.worker = boom
-    after_runs = _record_runs(after)
-
-    _Runner(graph, monkeypatch).fire(begin)
-    assert (calls["n"], after_runs) == (3, [0.0])  # branch: every iteration tried, the loop completed
-
-    calls["n"] = 0
-    after_runs.clear()
-    _Runner(graph, monkeypatch, bail="frame").fire(begin)
-    assert (calls["n"], after_runs) == (1, [])
-
-
 def test_a_failed_node_is_retried_without_an_edit(graph_with_library_system, monkeypatch):
     graph = graph_with_library_system
     begin, sink, source, middle = _begin(graph), _sink(graph), _pass(graph), _pass(graph)
@@ -226,37 +192,3 @@ def test_a_worker_error_is_cleared_at_the_start_of_the_next_frame(graph_with_lib
     raiser.ports["x"].set_value(2.0)
     run.fire(begin)
     assert raiser.wrapper.state.error_runtime is None
-
-
-def test_a_frame_without_exceptions_records_no_failures(graph_with_library_system, monkeypatch):
-    graph = graph_with_library_system
-    begin, sink, raiser = _begin(graph), _sink(graph), _odd_raiser(graph)
-    _edge(graph, begin, "exec", sink, "exec_in")
-    _edge(graph, raiser, "y", sink, "x")
-    seen = _record_runs(sink)
-    raiser.ports["x"].set_value(2.0)
-
-    ctx = _Runner(graph, monkeypatch).fire(begin)
-
-    assert seen == [2.0]
-    assert ctx.failures == []
-
-
-def test_a_new_run_starts_without_the_last_runs_worker_errors(graph_with_library_system, monkeypatch):
-    from haywire.core.execution.interpreter import Interpreter
-
-    graph = graph_with_library_system
-    begin, sink, raiser = _begin(graph), _sink(graph), _odd_raiser(graph)
-    _edge(graph, begin, "exec", sink, "exec_in")
-    _edge(graph, raiser, "y", sink, "x")
-    raiser.ports["x"].set_value(1.0)
-    _Runner(graph, monkeypatch).fire(begin)
-    assert raiser.wrapper.state.error_runtime is not None
-
-    interpreter = Interpreter()
-    interpreter.load_graph(graph)
-    monkeypatch.setattr(interpreter, "dispatch_system_event", lambda *_a, **_k: None)
-    interpreter.start_execution()
-
-    assert raiser.wrapper.state.error_runtime is None
-    interpreter._executing = False

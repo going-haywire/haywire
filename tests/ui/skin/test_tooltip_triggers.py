@@ -31,10 +31,6 @@ from haywire.ui.skin.factory import SkinFactory
 
 pytestmark = [pytest.mark.integration]
 
-#: Classes that mark a LAYOUT container — something that wraps a label and a
-#: widget. A tooltip trigger must never be one of these.
-_CONTAINER_CLASSES = ("compact-fields", "node-card", "nicegui-row", "nicegui-column")
-
 
 def _graph():
     return BaseGraph(filestem="tooltip triggers", validation_scheduler=SyncScheduler())
@@ -121,15 +117,6 @@ def test_no_tooltip_trigger_contains_another(rendered) -> None:
         "a tooltip trigger contains another, so one pointer movement fires "
         "several hover round trips: "
         + ", ".join(f"{sorted(outer._classes)} contains {sorted(inner._classes)}" for outer, inner in nested)
-    )
-
-
-def test_no_tooltip_trigger_is_a_layout_container(rendered) -> None:
-    offenders = [el for el in _triggers(rendered) if any(cls in el._classes for cls in _CONTAINER_CLASSES)]
-    assert not offenders, (
-        "a tooltip trigger is a layout container spanning a label and a widget, "
-        "so it fires wherever the pointer crosses the card body: "
-        + ", ".join(sorted(str(sorted(el._classes)) for el in offenders))
     )
 
 

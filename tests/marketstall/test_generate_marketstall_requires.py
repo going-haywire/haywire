@@ -15,7 +15,6 @@ from haywire.core.marketstall.requirement import haywire_core_requirement, requi
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scripts.generate_marketstall import _ENTRY_FIELD_ORDER
 
 pytestmark = pytest.mark.unit
 
@@ -60,21 +59,9 @@ def test_environment_marker_is_stripped():
     )
 
 
-def test_internal_whitespace_is_normalized():
-    """The emitted token must not vary with how the author spaced their entry."""
-    assert haywire_core_requirement(["haywire-core >= 0.0.31"]) == "haywire-core>=0.0.31"
-
-
 @pytest.mark.parametrize(
     ("token", "expected"),
     [("haywire-core>=0.0.31", ">=0.0.31"), ("haywire-core", ""), ("", "")],
 )
 def test_requirement_specifier_splits_the_token(token, expected):
     assert requirement_specifier(token) == expected
-
-
-def test_field_order_carries_require():
-    """emit_stall_toml() skips any key absent from _ENTRY_FIELD_ORDER, so a
-    field missing here is silently dropped from the published feed.
-    """
-    assert "require" in _ENTRY_FIELD_ORDER

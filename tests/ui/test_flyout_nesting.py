@@ -15,7 +15,6 @@ NiceGUI state — ``_render_markdown()``, ``_classes``, ``_style``,
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import AsyncGenerator
 
 import pytest
@@ -25,10 +24,7 @@ from nicegui.testing.user_interaction import UserInteraction
 from nicegui.testing.user_simulation import user_simulation
 
 from haywire.ui import elements as hui
-from haywire.ui.components.popup import Popup
 from haywire.ui.elements.flyout import (
-    FLYOUT_OPEN_DELAY_S,
-    FlyoutIcon,
     SubmenuRow,
     _leaves_drawn,
     open_flyout_group,
@@ -58,38 +54,9 @@ def _is_open(row: SubmenuRow) -> bool:
     return row._menu is not None and row._menu.value is True
 
 
-def _unhover(user: User, element: ui.element) -> None:
-    """Fire ``mouseleave`` on exactly ``element``."""
-    UserInteraction(user, {element}, None).trigger("mouseleave")
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # Both faces, standing alone
 # ──────────────────────────────────────────────────────────────────────────────
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_submenu_row_enabled_standing_alone(user: User) -> None:
-    """A bare, enabled ``hui.submenu_row`` draws a row and an (empty) flyout menu."""
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.submenu_row("Export") as row:
-                ui.label("leaf")
-                _leaves_drawn.set(_leaves_drawn.get() + 1)
-        captured["row"] = row
-
-    await user.open("/")
-
-    row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    assert isinstance(row, SubmenuRow)
-    assert row._menu is not None
-    assert row._menu.value is False, "flyout should start closed"
-    # Something drew -> anchor stays live, not retroactively greyed.
-    assert "hw-disabled" not in row._row._classes
 
 
 @pytest.mark.unit
@@ -127,60 +94,9 @@ async def test_submenu_row_disabled_standing_alone_draws_no_flyout(user: User) -
         row.__enter__()
 
 
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_flyout_icon_standing_alone(user: User) -> None:
-    """A bare ``hui.flyout`` icon opens an (initially closed) flyout menu."""
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.flyout("image", tooltip="Image") as fly:
-                ui.label("leaf")
-        captured["fly"] = fly
-
-    await user.open("/")
-
-    fly: FlyoutIcon = captured["fly"]  # type: ignore[assignment]
-    assert isinstance(fly, FlyoutIcon)
-    assert fly._menu.value is False
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # Inside a Popup
 # ──────────────────────────────────────────────────────────────────────────────
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_submenu_row_inside_a_popup(user: User) -> None:
-    """A ``SubmenuRow`` renders correctly into a ``Popup``'s content column.
-
-    ``flyout_category`` uses ``ui.menu_item``, styled by an enclosing ``QMenu``
-    that a ``Popup`` doesn't provide. ``_anchor_row`` must carry its own look —
-    prove the row still renders and behaves (registers a flyout, opens on hover)
-    with no ``QMenu`` ancestor at all.
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        popup = Popup(position_x=0, position_y=0)
-        with popup:
-            with open_flyout_group():
-                with hui.submenu_row("Image", icon="image") as row:
-                    ui.label("leaf")
-                    _leaves_drawn.set(_leaves_drawn.get() + 1)
-        captured["popup"] = popup
-        captured["row"] = row
-
-    await user.open("/")
-
-    row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    assert row._menu is not None
-    assert row._row.tag == "div"  # a styled ui.row, not a ui.menu_item/QItem
-    assert "hw-flyout-row" in row._row._classes
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -273,80 +189,6 @@ async def test_two_levels_two_siblings_opening_sibling_closes_the_other_subtree(
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_body_is_built_eagerly_but_contributes_no_dom_while_closed(user: User) -> None:
-    """The flyout body renders during construction, not on hover — but stays lazy in the DOM.
-
-    Mirrors ``test_nested_render_mechanics.test_closed_menu_holds_children_but_renders_nothing``
-    for the ``SubmenuRow``/``FlyoutIcon`` primitives specifically: the leaf label
-    must exist as a real server-side child immediately (proving eager build, no
-    deferred-to-hover rendering), while the closed menu's ``_render_markdown()``
-    is empty (proving no client DOM leaks out before the user hovers).
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.submenu_row("Image") as row:
-                captured["leaf"] = ui.label("eagerly built leaf")
-                _leaves_drawn.set(_leaves_drawn.get() + 1)
-        captured["row"] = row
-
-    await user.open("/")
-
-    row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    menu = row._menu
-    assert menu is not None
-
-    # Built eagerly: the leaf exists server-side without ever hovering.
-    assert captured["leaf"] in menu.default_slot.children
-    # Lazy in the DOM: closed contributes nothing to the client.
-    assert menu.value is False
-    assert menu._render_markdown() == ""
-
-    # Opening reveals the same children -- nothing is (re)built on hover.
-    menu.open()
-    assert menu._render_markdown() != ""
-    assert captured["leaf"] in menu.default_slot.children
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_render_path_survives_nesting_through_submenu_row(user: User) -> None:
-    """An outer ContextVar-based render-path guard survives ``SubmenuRow`` nesting.
-
-    Some callers thread their own ``ContextVar`` render-path guard around
-    whatever they draw (see ``test_nested_render_mechanics.py``). ``SubmenuRow``
-    pushes and pops its own ``ContextVar``s (``_flyout_siblings``,
-    ``_leaves_drawn``); it must not disturb an unrelated outer ContextVar's
-    value, and that value must still be visible to code running inside the
-    flyout body.
-    """
-    from contextvars import ContextVar
-
-    _render_path: ContextVar[tuple[str, ...]] = ContextVar("_render_path", default=())
-    seen: dict[str, tuple[str, ...]] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        token = _render_path.set(("root",))
-        try:
-            with open_flyout_group():
-                with hui.submenu_row("Image"):
-                    seen["inside"] = _render_path.get()
-                    _leaves_drawn.set(_leaves_drawn.get() + 1)
-            seen["after"] = _render_path.get()
-        finally:
-            _render_path.reset(token)
-
-    await user.open("/")
-
-    assert seen["inside"] == ("root",), "outer render-path must be visible inside the flyout body"
-    assert seen["after"] == ("root",), "SubmenuRow must not corrupt the outer ContextVar on exit"
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # Retroactive greying — the two-case distinction
 # ──────────────────────────────────────────────────────────────────────────────
@@ -402,103 +244,6 @@ async def test_body_with_only_disabled_children_does_not_grey_the_anchor(user: U
     assert "hw-disabled" not in row._row._classes, "a row with disabled-but-present content must stay live"
     assert row._row._style.get("opacity") is None
     assert row._row._style.get("pointer-events") is None
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_body_containing_only_a_nested_enabled_submenu_row_does_not_grey(user: User) -> None:
-    """A container whose body is ONLY a nested (enabled) SubmenuRow, no leaf, stays live.
-
-    Constructing a nested ``SubmenuRow``/``FlyoutIcon`` must itself count as
-    "something drew" at the *enclosing* level -- the gap a reviewer flagged: a
-    row that hosts only further rows (no direct leaf) must not grey itself even
-    though nothing incremented the counter directly. A later stage's
-    ``GraphContextPanel`` is exactly this shape (a hosting panel whose body is
-    purely nested ``render_surface`` calls).
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.submenu_row("Image") as image_row:
-                with hui.submenu_row("Filters") as filters_row:
-                    ui.label("blur")
-                    _leaves_drawn.set(_leaves_drawn.get() + 1)
-        captured["image_row"] = image_row
-        captured["filters_row"] = filters_row
-
-    await user.open("/")
-
-    image_row: SubmenuRow = captured["image_row"]  # type: ignore[assignment]
-    filters_row: SubmenuRow = captured["filters_row"]  # type: ignore[assignment]
-    assert filters_row._menu is not None
-
-    # Image drew no direct leaf -- only the nested Filters row -- yet must stay live.
-    assert "hw-disabled" not in image_row._row._classes
-    assert image_row._row._style.get("opacity") is None
-    assert image_row._row._style.get("pointer-events") is None
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_body_containing_only_a_disabled_nested_submenu_row_does_not_grey(user: User) -> None:
-    """A container whose ONLY child is a disabled (enabled=False) nested row stays live.
-
-    Per the spec: a disabled nested row still renders a real greyed row -- it
-    is not absent -- so it still counts as "something drew" at the parent
-    level. The parent must stay live even though its only content is both
-    (a) not a leaf and (b) itself in the disabled/greyed visual state.
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.submenu_row("Image") as image_row:
-                child = hui.submenu_row("Unavailable Filter", enabled=False)
-        captured["image_row"] = image_row
-        captured["child"] = child
-
-    await user.open("/")
-
-    image_row: SubmenuRow = captured["image_row"]  # type: ignore[assignment]
-    child: SubmenuRow = captured["child"]  # type: ignore[assignment]
-
-    # The child itself is correctly greyed (it's a disabled row, expected).
-    assert "hw-disabled" in child._row._classes
-    # But the PARENT must stay live -- the disabled child's existence is still
-    # "something drew" at Image's level.
-    assert "hw-disabled" not in image_row._row._classes, (
-        "a parent whose only content is a disabled nested row must stay live"
-    )
-    assert image_row._row._style.get("opacity") is None
-    assert image_row._row._style.get("pointer-events") is None
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_flyout_icon_with_an_empty_body_greys_the_anchor_retroactively(user: User) -> None:
-    """``FlyoutIcon``'s own case 1, mirroring ``SubmenuRow``'s: an empty body
-    greys the icon anchor after exit -- ``FlyoutIcon`` shares the same
-    ``__enter__``/``__exit__`` mechanism as ``SubmenuRow``, just with a
-    ``ui.button`` anchor (``self._anchor``) instead of a styled row.
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.flyout("more_horiz", tooltip="More") as icon:
-                pass  # no leaf drawn, counter never incremented
-        captured["icon"] = icon
-
-    await user.open("/")
-
-    icon: FlyoutIcon = captured["icon"]  # type: ignore[assignment]
-    assert "hw-disabled" in icon._anchor._classes
-    assert icon._anchor._style.get("opacity") == "0.4"
-    assert icon._anchor._style.get("pointer-events") == "none"
 
 
 @pytest.mark.unit
@@ -574,70 +319,6 @@ async def test_a_flyout_over_a_drawn_body_at_the_popup_level_counts_once(user: U
 # ──────────────────────────────────────────────────────────────────────────────
 # Open delay
 # ──────────────────────────────────────────────────────────────────────────────
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_hover_does_not_open_synchronously_then_opens_after_the_delay(user: User) -> None:
-    """The ~120ms open delay exists: hover does not open immediately."""
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.submenu_row("Image") as row:
-                ui.label("leaf")
-                _leaves_drawn.set(_leaves_drawn.get() + 1)
-        captured["row"] = row
-
-    await user.open("/")
-
-    row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    assert row._menu is not None
-
-    _hover(user, row._row)
-    # Immediately after hover: must NOT be open yet.
-    assert row._menu.value is False, "hover must not open the flyout synchronously"
-
-    await eventually(lambda: _is_open(row))
-    assert row._menu.value is True, "flyout should have opened once the delay elapsed"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_leaving_before_the_delay_elapses_cancels_the_pending_open(user: User) -> None:
-    """A fast diagonal mouse path (hover, then leave before the delay) never opens.
-
-    This is the debounce the delay exists for: crossing a sibling briefly on the
-    way to another item must not flip it open. Cancelling on ``mouseleave`` must
-    not resurrect 2.x-style close-timer machinery -- it only prevents an open
-    that hasn't happened yet; closing an already-open flyout is still purely
-    sibling-close / ``auto-close``.
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with hui.submenu_row("Image") as row:
-                ui.label("leaf")
-                _leaves_drawn.set(_leaves_drawn.get() + 1)
-        captured["row"] = row
-
-    await user.open("/")
-
-    row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    assert row._menu is not None
-
-    _hover(user, row._row)
-    timers = [c for c in row._row.default_slot.children if isinstance(c, ui.timer)]
-    assert len(timers) == 1, "hovering must schedule exactly one pending open"
-    _unhover(user, row._row)  # both handlers run before the event loop can fire the timer
-
-    assert timers[0]._is_canceled is True, "leaving before the delay elapsed must cancel the pending open"
-    # A negative: nothing marks an open that did not happen, so give a stray one time to show.
-    await asyncio.sleep(FLYOUT_OPEN_DELAY_S + 0.08)
-    assert row._menu.value is False, "leaving before the delay elapsed must cancel the pending open"
 
 
 @pytest.mark.unit

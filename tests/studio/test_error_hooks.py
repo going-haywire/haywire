@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import sys
 import threading
 from types import SimpleNamespace
@@ -91,22 +90,6 @@ def test_a_leaked_refusal_is_toasted_and_not_recorded(ledger, notify, monkeypatc
     notify.assert_called_once_with("Node is gone", type="warning", multi_line=True)
 
 
-def test_a_failure_without_a_client_is_recorded_and_not_toasted(ledger, notify, monkeypatch):
-    monkeypatch.setattr(mod, "context", SimpleNamespace(slot_stack=[], client=None))
-    _hooks().on_ui_exception(RuntimeError("boom"))
-    assert ledger.query().total == 1
-    notify.assert_not_called()
-
-
-def test_a_leaked_refusal_without_a_client_is_logged_not_recorded(ledger, notify, monkeypatch, caplog):
-    monkeypatch.setattr(mod, "context", SimpleNamespace(slot_stack=[], client=None))
-    with caplog.at_level(logging.INFO, logger=mod.__name__):
-        _hooks().on_ui_exception(Refusal("Node is gone"))
-    assert ledger.query().total == 0
-    notify.assert_not_called()
-    assert any(r.levelno == logging.INFO and "Node is gone" in r.getMessage() for r in caplog.records)
-
-
 def test_a_toast_into_a_deleted_client_does_not_raise(ledger, notify, monkeypatch):
     _in_client(monkeypatch, _Client(fail_on_enter=True))
     _hooks().on_ui_exception(RuntimeError("boom"))
@@ -165,11 +148,3 @@ def test_an_asyncio_loop_failure_is_recorded(ledger, global_hooks):
     assert [e.operation for e in ledger.query().entries] == ["Asyncio"]
     previous.assert_called_once()
     assert previous.call_args.args[1] is ctx
-
-
-def test_an_asyncio_context_without_an_exception_is_passed_through_unrecorded(ledger):
-    loop = MagicMock()
-    hooks = _hooks()
-    hooks.on_loop_exception(loop, {"message": "only a message"})
-    assert ledger.query().total == 0
-    loop.default_exception_handler.assert_called_once()

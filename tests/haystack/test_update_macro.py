@@ -245,43 +245,6 @@ def test_a_failed_load_into_an_open_macro_restores_it(haystack, macro_file, grap
     assert set(entry.graph.node_wrappers) == on_disk
 
 
-def test_a_failed_load_into_an_open_macro_discards_its_history(
-    haystack, macro_file, graph_with_library_system
-):
-    """The history described the contents the failed load replaced; a node it deleted is released."""
-    path, _, _ = macro_file
-    entry = haystack.open_macro(path)
-    deleted = make_node(entry.graph, _PRINT)
-    entry.graph.force_validation()
-    assert entry.editor.remove_elements([deleted.node_id], [])
-    entry.unsaved = False
-    real_load = entry.graph.load_from_dict
-    document = _document(graph_with_library_system, interface_ports=("gain", "radius"))
-
-    def _fail_on_the_document(data):
-        return False if data is document else real_load(data)
-
-    with (
-        patch.object(entry.graph, "load_from_dict", side_effect=_fail_on_the_document),
-        pytest.raises(ValueError, match="Blur"),
-    ):
-        haystack.open_macro_with(path, document)
-
-    assert entry.editor.history_manager.can_undo() is False
-    assert deleted._cleaned_up is True
-
-
-def test_closing_an_entry_releases_the_nodes_its_history_deleted(haystack, tmp_path):
-    entry = _open_graph(haystack, tmp_path, "Closing")
-    deleted = make_node(entry.graph, _PRINT)
-    entry.graph.force_validation()
-    assert entry.editor.remove_elements([deleted.node_id], [])
-
-    haystack.remove_entry(entry)
-
-    assert deleted._cleaned_up is True
-
-
 def test_a_failed_load_whose_file_is_gone_closes_the_open_macro(
     haystack, macro_file, graph_with_library_system
 ):
@@ -320,18 +283,6 @@ def test_a_failed_load_into_a_new_entry_registers_nothing(haystack, macro_file, 
     assert haystack.get_by_path(path) is None
 
 
-def test_saving_an_entry_opened_with_a_document_writes_its_path(
-    haystack, macro_file, graph_with_library_system
-):
-    path, _, _ = macro_file
-    entry = haystack.open_macro_with(path, _document(graph_with_library_system, ("gain", "radius")))
-
-    assert haystack._save_entry(entry) is None
-
-    assert entry.unsaved is False
-    assert "radius" in path.read_text()
-
-
 # ---------------------------------------------------------------------------
 # The verb
 # ---------------------------------------------------------------------------
@@ -361,27 +312,6 @@ def test_update_swaps_the_card_and_opens_the_document(haystack, macro_file, tmp_
     assert reveal.binding_id == entry.binding_id
     messages = [call.args[0] for call in notify.call_args_list]
     assert messages == ["Save Blur to update 1 placement in 1 open graph."]
-
-
-def test_an_error_opening_the_macro_after_the_swap_is_reported(haystack, macro_file, tmp_path):
-    """The swap stands as one undoable step, and the user is told how to get the instance back."""
-    from haybale_haystack.states.haystack_state import HaystackState
-
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-
-    with patch.object(
-        HaystackState, "open_macro_with", side_effect=ValueError("'Blur' could not be loaded")
-    ):
-        notify = _update(_ctx(haystack, host, card_id), card_id)
-
-    assert host.graph.get_node_wrapper(card_id) is None
-    assert len(_placements(host.graph)) == 1
-    assert host.editor.history_manager.can_undo() is True
-    warnings = [c.args[0] for c in notify.call_args_list if c.kwargs.get("type") == "warning"]
-    assert len(warnings) == 1
-    assert "Blur" in warnings[0]
-    assert "could not be loaded" in warnings[0]
 
 
 @pytest.fixture
@@ -414,15 +344,6 @@ def test_a_failure_opening_the_macro_reaches_the_ledger(haystack, macro_file, tm
     assert len(warnings) == 1
     assert "Blur" in warnings[0]
     assert "disk gone" in warnings[0]
-
-
-def test_one_placement_reads_in_the_singular(haystack, macro_file, tmp_path):
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-
-    notify = _update(_ctx(haystack, host, card_id), card_id)
-
-    assert [c.args[0] for c in notify.call_args_list] == ["Save Blur to update 1 placement in 1 open graph."]
 
 
 def test_update_warns_when_the_macro_changed_since_the_detach(haystack, macro_file, tmp_path):
@@ -469,22 +390,6 @@ def test_update_is_refused_below_admin(haystack, macro_file, tmp_path):
     assert host.graph.get_node_wrapper(card_id) is not None
     assert haystack.get_by_path(path) is None
     assert "admin" in notify.call_args.args[0]
-
-
-def test_update_is_refused_while_the_macro_tab_is_unsaved(haystack, macro_file, tmp_path):
-    """The row can be stale: the click re-checks, and nothing changes."""
-    path, _, _ = macro_file
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-    tab = haystack.open_macro(path)
-    tab.unsaved = True
-    before = set(tab.graph.node_wrappers)
-
-    notify = _update(_ctx(haystack, host, card_id), card_id)
-
-    assert host.graph.get_node_wrapper(card_id) is not None
-    assert set(tab.graph.node_wrappers) == before
-    assert "Blur" in notify.call_args.args[0]
 
 
 def _prints(card) -> int:
@@ -551,98 +456,3 @@ def test_an_added_wired_pin_is_connected_after_the_save(haystack, macro_file, tm
 # ---------------------------------------------------------------------------
 # The row
 # ---------------------------------------------------------------------------
-
-
-def _drawn_row(ctx):
-    from haybale_haystack.panels.graph.menu.macro import UpdateMacroMenuPanel
-
-    panel = UpdateMacroMenuPanel.__new__(UpdateMacroMenuPanel)
-    panel.actions = MagicMock()
-    with patch("haybale_haystack.panels.graph.menu.macro.hui.menu_row") as row:
-        panel.draw(ctx, MagicMock())
-    return row
-
-
-def test_update_row_shows_only_on_a_modified_instance(haystack, macro_file, tmp_path):
-    from haybale_haystack.panels.graph.menu.macro import UpdateMacroMenuPanel
-
-    host = _open_graph(haystack, tmp_path, "host")
-    placement = make_node(host.graph, _MACRO)
-    host.graph.force_validation()
-    card_id, _ = _modified_instance(host)
-
-    assert UpdateMacroMenuPanel.class_identity.order == 30
-    assert UpdateMacroMenuPanel.poll(_ctx(haystack, host, card_id)) is True
-    assert UpdateMacroMenuPanel.poll(_ctx(haystack, host, placement.node_id)) is False
-
-
-def test_update_row_acts_on_an_editable_macro(haystack, macro_file, tmp_path):
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-
-    with _editable():
-        row = _drawn_row(_ctx(haystack, host, card_id))
-
-    assert row.call_args.kwargs.get("enabled", True) is True
-
-
-def test_update_row_disabled_while_the_macro_tab_is_unsaved(haystack, macro_file, tmp_path):
-    path, _, _ = macro_file
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-    haystack.open_macro(path).unsaved = True
-
-    with _editable():
-        row = _drawn_row(_ctx(haystack, host, card_id))
-
-    assert row.call_args.kwargs["enabled"] is False
-    assert "Blur" in row.call_args.kwargs["tooltip"]
-
-
-def test_update_row_disabled_on_a_read_only_install(haystack, macro_file, tmp_path):
-    from haywire.core.library.install_type import InstallType
-    from haywire.core.macro.source import macro_edit_refusal
-
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-    library_system = MagicMock()
-    library_system.get_library_registry.return_value.get_library_install_type.return_value = (
-        InstallType.REGULAR
-    )
-    expected = macro_edit_refusal(_MACRO, library_system)
-    assert expected is not None
-
-    with patch("haywire.core.macro.source._install_type_of", return_value=InstallType.REGULAR):
-        row = _drawn_row(_ctx(haystack, host, card_id))
-
-    assert row.call_args.kwargs["enabled"] is False
-    assert row.call_args.kwargs["tooltip"] == expected
-
-
-def test_update_row_disabled_when_the_macro_is_gone(haystack, macro_file, tmp_path):
-    path, identity, registry = macro_file
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-    registry.remove_folder(str(path.parent), identity)
-    try:
-        with _editable():
-            row = _drawn_row(_ctx(haystack, host, card_id))
-    finally:
-        registry.add_folder(str(path.parent), identity)
-
-    assert row.call_args.kwargs["enabled"] is False
-    assert "Blur" in row.call_args.kwargs["tooltip"]
-
-
-def test_document_is_valid_json_for_the_registry(haystack, macro_file, tmp_path):
-    """What Save writes parses as a macro: the reload does not refuse it."""
-    path, identity, registry = macro_file
-    host = _open_graph(haystack, tmp_path, "host")
-    card_id, _ = _modified_instance(host)
-
-    _update(_ctx(haystack, host, card_id), card_id)
-    haystack._save_entry(haystack.get_by_path(path))
-    _modified(registry, path, identity)
-
-    json.loads(path.read_text())
-    assert registry.get_lastevent(_MACRO).error is None

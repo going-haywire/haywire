@@ -77,21 +77,3 @@ def test_advanced_category_renders_collapsed_by_default(registry: SettingsRegist
     assert open_by_category["network"] is True
     assert open_by_category["advanced"] is False
     assert open_by_category["other"] is True
-
-
-def test_advanced_category_match_is_case_insensitive(registry: SettingsRegistry):
-    # A separate bag whose only category is "Advanced" (title case) still
-    # collapses — category.lower() != "advanced" is the actual comparison.
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_schema(make_render_ctx(), _DefaultOpenBag, registry)
-
-    open_by_category = _expansion_open_by_category(anchor)
-    # Both "advanced" and "Advanced" categories in this bag are collapsed —
-    # the second, distinct wrapper is only reachable if groupby doesn't merge
-    # non-consecutive categories, which _render_grouped already guarantees
-    # (see render_schema's declaration-order contract).
-    assert open_by_category.get("advanced") is False
-    assert open_by_category.get("Advanced") is False

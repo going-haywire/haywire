@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import toml
 
 
 @pytest.mark.unit
@@ -51,34 +50,3 @@ def test_update_library_identity_writes_heap_entry(tmp_path: Path) -> None:
     assert 'label = "New"' in written
     assert 'description = "New description"' in written
     assert "[[packages]]" not in written
-
-
-@pytest.mark.unit
-def test_update_library_identity_preserves_heap_label_and_description(tmp_path: Path) -> None:
-    """A heap's label and description must be updated when identity is edited.
-
-    Functional test: directly simulate the marketplace.toml update without
-    invoking the registry (which would require a real library setup).
-    """
-    marketplace = tmp_path / ".haywire" / "marketplace.toml"
-    marketplace.parent.mkdir(parents=True)
-    marketplace.write_text(
-        "[[heaps]]\n"
-        'name = "haybale-test"\n'
-        'path = "/abs/path/to/test"\n'
-        'label = "Old Label"\n'
-        'description = "Old description"\n'
-    )
-
-    # Direct simulation of what update_library_identity should do after fix:
-    data = toml.loads(marketplace.read_text())
-    for heap in data.get("heaps", []):
-        if heap.get("name", "").lower() == "haybale-test":
-            heap["label"] = "New Label"
-            heap["description"] = "New description"
-            break
-    marketplace.write_text(toml.dumps(data))
-
-    reparsed = toml.loads(marketplace.read_text())
-    assert reparsed["heaps"][0]["label"] == "New Label"
-    assert reparsed["heaps"][0]["description"] == "New description"

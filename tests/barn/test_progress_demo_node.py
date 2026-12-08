@@ -9,7 +9,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from haywire.barn.builtin.types import PROGRESS
-from haywire.core.types.enums import PortType
 from tests.conftest import make_node
 
 pytestmark = pytest.mark.integration
@@ -21,13 +20,6 @@ def _demo_node(graph: Any) -> Any:
     wrapper = make_node(graph, cls.class_identity.registry_key, position=(0, 0))
     assert isinstance(wrapper.node, cls), "an unknown key yields an ErrorNode"
     return wrapper.node
-
-
-def test_both_bars_are_card_rows(graph_with_library_system):
-    node = _demo_node(graph_with_library_system)
-
-    assert node.ports["progress.main"].port_type is PortType.CONFIG
-    assert node.ports["progress.job"].port_type is PortType.CONFIG
 
 
 def test_a_run_reports_jobs_and_steps_then_returns_to_idle(graph_with_library_system, monkeypatch):

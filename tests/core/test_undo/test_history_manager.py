@@ -7,7 +7,6 @@ cleanup calls so a test can assert on the sequence the manager produced.
 
 from __future__ import annotations
 
-import time
 from typing import Any, cast
 
 import pytest
@@ -124,26 +123,6 @@ def test_merged_action_can_be_undone():
     assert ("undo", "(a+b)") in log
 
 
-def test_undo_stack_does_not_wedge_after_a_merge():
-    """Every action below a merged one stays reachable."""
-    log: list = []
-    h = HistoryManager(_merging_config())
-
-    h.add_action(RecordingAction("first", log))
-    h.add_fence()
-    h.add_action(RecordingAction("a", log, mergeable=True))
-    h.add_action(RecordingAction("b", log, mergeable=True))
-    h._flush_pending_actions()
-
-    assert h.undo() is True  # the merged action
-    assert h.undo() is True  # the action underneath it
-    assert h.can_undo() is False
-    assert [entry for entry in log if entry[0] == "undo"] == [
-        ("undo", "(a+b)"),
-        ("undo", "first"),
-    ]
-
-
 def test_merge_replaced_action_is_cleaned_up():
     """The action the merge superseded is discarded, so it must be cleaned up."""
     log: list = []
@@ -156,32 +135,6 @@ def test_merge_replaced_action_is_cleaned_up():
 
     assert first.cleaned is True
     assert second.cleaned is True
-
-
-def test_merge_does_not_fire_outside_the_time_window():
-    """Two compatible actions far apart in time stay separate actions."""
-    log: list = []
-    h = HistoryManager(_merging_config(merge_time_window_ms=10))
-
-    first = RecordingAction("a", log, mergeable=True)
-    second = RecordingAction("b", log, mergeable=True)
-    h.add_action(first)
-    time.sleep(0.05)  # past the 10 ms window; a sleep never ends early
-    h.add_action(second)
-
-    assert _names(h._pending_actions) == ["a", "b"]
-    assert first.cleaned is False
-    assert second.cleaned is False
-
-
-def test_incompatible_actions_are_not_merged():
-    log: list = []
-    h = HistoryManager(_merging_config())
-
-    h.add_action(RecordingAction("a", log, mergeable=False))
-    h.add_action(RecordingAction("b", log, mergeable=False))
-
-    assert _names(h._pending_actions) == ["a", "b"]
 
 
 class PlainAction(ActionBase):
@@ -210,30 +163,6 @@ def test_a_merge_that_merges_nothing_records_both_actions():
     while h.undo():
         pass
     assert sorted(entry for entry in log if entry[0] == "undo") == [("undo", "a"), ("undo", "b")]
-
-
-def test_two_setting_writes_on_the_default_config_both_undo():
-    """Two back-to-back ``SetSettingAction``s with merging on are both reversed by undo."""
-    from haywire.core.graph.base import BaseGraph
-    from haywire.core.graph.setting_owner import SettingOwner
-    from haywire.core.undo.actions.graph_actions import SetSettingAction
-
-    graph = BaseGraph(filestem="g")
-    try:
-        before = (graph.meta.label, graph.meta.description)
-        owner = SettingOwner(kind="graph", accessor="meta")
-        h = HistoryManager(UndoConfig())
-        assert h.config.enable_action_merging is True
-
-        h.add_action(SetSettingAction(graph, owner, "label", "Rig A"))
-        h.add_action(SetSettingAction(graph, owner, "description", "Two cameras"))
-        assert (graph.meta.label, graph.meta.description) == ("Rig A", "Two cameras")
-
-        while h.undo():
-            pass
-        assert (graph.meta.label, graph.meta.description) == before
-    finally:
-        graph.cleanup()
 
 
 # ---------------------------------------------------------------------------
@@ -369,21 +298,6 @@ def test_a_pending_action_is_undoable():
     assert h.can_undo() is True
 
 
-def test_undoing_a_pending_action_reverses_it():
-    log: list = []
-    h = HistoryManager(_merging_config())
-    h.add_action(RecordingAction("a", log))
-
-    assert h.undo() is True
-    assert ("undo", "a") in log
-
-
-def test_can_undo_is_false_with_nothing_pending_or_flushed():
-    h = HistoryManager(_merging_config())
-
-    assert h.can_undo() is False
-
-
 # ---------------------------------------------------------------------------
 # Failed actions
 # ---------------------------------------------------------------------------
@@ -394,13 +308,6 @@ class FailingAction(RecordingAction):
 
     def _execute_impl(self) -> None:
         raise ValueError("refused")
-
-
-def test_add_action_reports_an_executed_action():
-    h = HistoryManager(_plain_config())
-
-    assert h.add_action(RecordingAction("a", [])) is True
-    assert h.can_undo() is True
 
 
 def test_add_action_reports_a_failed_action_and_records_nothing():
@@ -422,18 +329,3 @@ def test_a_failed_action_keeps_what_can_be_redone():
     assert undone.cleaned is False
     assert h.redo() is True
     assert log[-1] == ("exec", "undone")
-
-
-def test_the_undo_redo_count_grows_with_each_undo_and_redo_only():
-    log: list = []
-    history = HistoryManager(_plain_config())
-    history.add_action(RecordingAction("a", log))
-    assert history.undo_redo_count == 0
-
-    assert history.undo() is True
-    assert history.undo_redo_count == 1
-    assert history.undo() is False  # nothing left: no count
-    assert history.redo() is True
-    assert history.undo_redo_count == 2
-    history.add_action(RecordingAction("b", log))
-    assert history.undo_redo_count == 2

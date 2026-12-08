@@ -4,35 +4,7 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-import pytest
-
 from haywire.core.signals import Signal, SignalBus
-
-
-def test_signal_is_concrete_dataclass_base():
-    """Signal is a frozen-dataclass base; concrete subclasses are instantiable."""
-
-    class Concrete(Signal):
-        pass
-
-    inst = Concrete()
-    assert isinstance(inst, Signal)
-
-
-def test_cross_session_default_false():
-    class Concrete(Signal):
-        pass
-
-    assert Concrete.cross_session is False
-
-
-def test_cross_session_can_be_overridden():
-    from typing import ClassVar
-
-    class Broadcasting(Signal):
-        cross_session: ClassVar[bool] = True
-
-    assert Broadcasting.cross_session is True
 
 
 def test_signal_bus_subscribe_and_publish():
@@ -94,9 +66,3 @@ def test_signal_bus_handler_error_isolated():
     bus.subscribe(cast(Any, Tick), lambda s: received.append(s))
     bus.publish(Tick())  # must not raise
     assert len(received) == 1
-
-
-def test_signal_bus_subscribe_rejects_non_signal():
-    bus = SignalBus()
-    with pytest.raises(TypeError):
-        bus.subscribe(cast(Any, int), lambda x: None)

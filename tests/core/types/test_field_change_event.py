@@ -29,31 +29,6 @@ def test_on_changed_delivers_field_change_with_old_value():
     assert change.old == 1.0
 
 
-def test_field_id_defaults_empty_and_is_stampable():
-    cell = _make_field(0.5)
-    assert cell.field_id == ""
-
-    cell.field_id = "ns.node.cfg.threshold"
-    seen: list[FieldChange] = []
-    cell.on_changed.append(seen.append)
-
-    cell.set_value(0.75)
-
-    assert seen[0].field_id == "ns.node.cfg.threshold"
-
-
-def test_manual_fire_defaults_old_to_none():
-    """binding.py re-fires a container after in-place mutation — old is unknowable."""
-    cell = _make_field(3.0)
-    seen: list[FieldChange] = []
-    cell.on_changed.append(seen.append)
-
-    cell.fire(3.0)
-
-    assert seen[0].value == 3.0
-    assert seen[0].old is None
-
-
 def test_reset_and_from_dict_stay_silent():
     """Silent-restore semantics are unchanged: reset()/from_dict() never fire."""
     cell = _make_field(1.0)

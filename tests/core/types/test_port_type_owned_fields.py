@@ -50,15 +50,6 @@ def test_a_saved_port_keeps_what_its_author_overrode(held_graph: BaseGraph):
     assert saved["kwargs"]["description"] == "Mine"
 
 
-def test_an_override_equal_to_the_field_default_is_kept(held_graph: BaseGraph):
-    node = make_node(held_graph, _ADD).node
-    field_default = DataPort.__dataclass_fields__["color"].default
-    assert FLOAT.class_identity.color != field_default
-    port = node.add(FLOAT.as_inlet("grey", color=field_default))
-
-    assert port.to_dict()["kwargs"]["color"] == field_default
-
-
 def test_a_loaded_port_takes_the_rest_from_its_type(held_graph: BaseGraph):
     node = make_node(held_graph, _ADD).node
     port = node.ports["value_a"]

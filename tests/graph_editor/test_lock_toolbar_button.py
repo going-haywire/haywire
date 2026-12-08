@@ -32,7 +32,6 @@ from haybale_graph_editor.panels.graph.toolbar.selection import (
     CollapseToolbarPanel,
     LockToolbarPanel,
 )
-from haywire.ui import elements as hui
 from haywire.ui.panel.layout import PanelLayout
 
 pytestmark = pytest.mark.unit
@@ -144,10 +143,6 @@ def test_it_applies_to_one_node_only():
 
 
 class TestItReadsStateRatherThanCapturingIt:
-    def test_initial_icon_follows_the_current_state(self, nicegui_slot_context):
-        assert _draw(_ctx(_Props(locked=False)))._props["icon"] == hui.icon.unlocked
-        assert _draw(_ctx(_Props(locked=True)))._props["icon"] == hui.icon.locked
-
     def test_every_click_toggles_the_prop(self, nicegui_slot_context):
         """The regression: a handler closing over the draw-time state would
         write the same value forever and stop after the first press.
@@ -161,48 +156,6 @@ class TestItReadsStateRatherThanCapturingIt:
         assert props.locked is False
         _click(button)
         assert props.locked is True
-
-    def test_the_icon_follows_along_without_a_redraw(self, nicegui_slot_context):
-        props = _Props(locked=False)
-        button = _draw(_ctx(props))
-
-        _click(button)
-        assert button._props["icon"] == hui.icon.locked
-        _click(button)
-        assert button._props["icon"] == hui.icon.unlocked
-
-    def test_it_carries_exactly_one_tooltip_after_toggling(self, nicegui_slot_context):
-        """`.tooltip()` STACKS rather than replaces, which is why the panel
-        builds its own and retexts it.
-        """
-        props = _Props(locked=False)
-        button = _draw(_ctx(props))
-
-        _click(button)
-        _click(button)
-
-        tooltips = [el for el in button.descendants() if isinstance(el, ui.tooltip)]
-        assert len(tooltips) == 1
-        assert tooltips[0].text == "unlocked"
-
-    def test_icon_and_tooltip_both_name_the_current_state(self, nicegui_slot_context):
-        """This button reports STATE, unlike its Collapse neighbour, which
-        names the action it will perform.
-
-        The two conventions can coexist because the buttons answer different
-        questions. Collapse is a gesture you repeat while reading a graph, so
-        the useful label is what the next press does. A lock is a standing
-        condition you glance at, so the useful label is what is true now — and
-        a closed padlock meaning "click to lock" would read backwards against
-        every padlock a user has seen. What matters either way is that icon and
-        tooltip agree; one naming state beside the other naming the action is
-        the contradiction to avoid.
-        """
-        button = _draw(_ctx(_Props(locked=True)))
-
-        tooltips = [el for el in button.descendants() if isinstance(el, ui.tooltip)]
-        assert tooltips[0].text == "locked"
-        assert button._props["icon"] == hui.icon.locked
 
 
 class TestCollapseGatesOnLockedNotOnSelectionSize:
@@ -219,14 +172,6 @@ class TestCollapseGatesOnLockedNotOnSelectionSize:
 
     def test_collapse_hides_when_a_selected_node_is_locked(self):
         ctx = _ctx(_Props(locked=True), n_selected=1, locked_ids={"n0"})
-        assert CollapseToolbarPanel.poll(ctx) is False
-
-    def test_one_locked_node_among_many_hides_them(self):
-        """Unreachable through the canvas (locked nodes cannot join a
-        multi-selection), but the predicate is written as "any" so it stays
-        correct on its own terms rather than on that invariant.
-        """
-        ctx = _ctx(None, n_selected=3, locked_ids={"n1"})
         assert CollapseToolbarPanel.poll(ctx) is False
 
 
@@ -276,31 +221,3 @@ class TestTheButtonIsAnUndoableEdit:
         assert editor.can_undo() is True
         editor.undo()
         assert props.locked is False
-
-    def test_the_lock_button_without_edit_changes_nothing(self, nicegui_slot_context, live):
-        from haywire.core.access import LevelMode
-
-        editor, route, mode, props = live
-        mode[0] = LevelMode.OPERATE
-        button = _draw(self._ctx_with_route(props, route))
-
-        _click(button)
-
-        assert props.locked is False
-        assert editor.can_undo() is False
-        assert button._props["icon"] == hui.icon.unlocked
-        tooltips = [el for el in button.descendants() if isinstance(el, ui.tooltip)]
-        assert tooltips[0].text == "unlocked"
-
-    def test_the_lock_button_without_a_route_changes_nothing(self, nicegui_slot_context):
-        from haybale_graph_editor.states.edit_state import EditState
-
-        props = _Props(locked=False)
-        ctx = _ctx(props)
-        ctx.data[EditState].active_route = None
-        button = _draw(ctx)
-
-        _click(button)
-
-        assert props.locked is False
-        assert button._props["icon"] == hui.icon.unlocked

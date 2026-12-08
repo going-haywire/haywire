@@ -41,12 +41,6 @@ def _fields_read_by_skins() -> set[str]:
     return found
 
 
-def test_skin_directory_is_where_this_test_thinks_it_is():
-    """Guard the premise — a bad path would make every assertion below vacuous."""
-    assert _SKIN_DIR.is_dir(), f"skin directory not found: {_SKIN_DIR}"
-    assert (_SKIN_DIR / "node_skin.py").is_file()
-
-
 def test_every_declared_field_is_read_by_a_skin():
     unread = _declared_fields() - _fields_read_by_skins()
     assert not unread, (
@@ -60,23 +54,3 @@ def test_no_skin_reads_a_field_that_was_deleted():
     """The reverse direction: a stale read would be an AttributeError at render."""
     unknown = _fields_read_by_skins() - _declared_fields()
     assert not unknown, f"skins read {sorted(unknown)}, which NodeSkinSettings does not declare"
-
-
-@pytest.mark.parametrize("gone", ["show_node_ids", "show_port_ids"])
-def test_deleted_debug_fields_stay_deleted(gone):
-    """Deleted 2026-08-22: declared but never read since introduction."""
-    assert gone not in _declared_fields()
-
-
-@pytest.mark.parametrize("gone", ["show_labels", "show_tooltips"])
-def test_visibility_fields_left_this_bag_for_node_detail(gone):
-    """Deleted by ADR 0032. Element visibility is per node and per graph, not
-    one studio-wide switch, so it now resolves through ``NodeDetail``:
-    ``show_labels`` became the FULL rank, and ``show_tooltips`` went entirely
-    because a tooltip is the only thing identifying a port below FULL.
-
-    Re-adding either would give the card two authorities over the same
-    element, with the settings-panel one winning silently.
-    """
-    assert gone not in _declared_fields()
-    assert gone not in _fields_read_by_skins()

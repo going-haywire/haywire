@@ -3,33 +3,13 @@
 from __future__ import annotations
 
 import copy
-from types import SimpleNamespace
 
 import pytest
 
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
-from haywire.core.node.layout import CHANNELS, PATCH, STAGE
-from haywire.core.node.properties import NodeProperties
+from haywire.core.node.layout import PATCH, STAGE
 from tests.conftest import make_edge, make_node
-
-
-def test_stage_channel_names_the_stage_fields():
-    props = NodeProperties()
-    props.set_position((10.0, 20.0), STAGE)
-    assert (props.stage_x, props.stage_y) == (10.0, 20.0)
-    assert (props.posX, props.posY) == (0.0, 0.0)
-    assert CHANNELS == (PATCH, STAGE)
-    assert (STAGE.member, STAGE.origin, STAGE.stage) == ("on_stage", 200.0, True)
-
-
-def test_patch_includes_every_node_and_stage_only_on_stage_nodes():
-    props = NodeProperties()
-    assert PATCH.includes(props) is True
-    assert STAGE.includes(props) is False
-    props.on_stage = True
-    assert STAGE.includes(props) is True
-    assert PATCH.includes(SimpleNamespace()) is True
 
 
 def test_origin_translation():
@@ -37,19 +17,6 @@ def test_origin_translation():
     assert STAGE.from_canvas(200, 260) == (0.0, 60.0)
     assert PATCH.to_canvas(5, 6) == (5.0, 6.0)
     assert PATCH.from_canvas(5, 6) == (5.0, 6.0)
-
-
-def test_stage_props_defaults():
-    props = NodeProperties()
-    assert props.on_stage is False
-    assert (props.stage_x, props.stage_y) == (0.0, 0.0)
-    assert props.stage_size_adapt == "auto"
-
-
-def test_open_view_defaults_to_patch(library_system):
-    from haywire.core.graph.properties import GraphProperties
-
-    assert GraphProperties().open_view == "patch"
 
 
 def _key() -> str:

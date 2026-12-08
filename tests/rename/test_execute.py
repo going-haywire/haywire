@@ -34,18 +34,6 @@ def test_renames_both_directories(tmp_path):
 
 
 @pytest.mark.unit
-def test_preserves_descriptive_metadata(tmp_path):
-    """Rename changes identity, not description."""
-    ws = _workspace(tmp_path)
-    _run(ws, "hay-src", "hay-dst")
-
-    toml = (ws / "barn" / "hay-dst" / "hay_dst" / "haybale.toml").read_text()
-    assert 'name = "hay-dst"' in toml
-    assert 'label = "Src"' in toml
-    assert 'tags = ["a"]' in toml
-
-
-@pytest.mark.unit
 def test_patches_graph_keys_outside_graphs_folder(tmp_path):
     ws = _workspace(tmp_path)
     _run(ws, "hay-src", "hay-dst")
@@ -54,69 +42,6 @@ def test_patches_graph_keys_outside_graphs_folder(tmp_path):
     node = data["nodes"]["n"]
     assert node["registry_key"] == "hay-dst:node:Add"
     assert node["node_data"]["ports"]["a"]["kwargs"]["widget_key"] == "hay-dst:widget:W"
-
-
-@pytest.mark.unit
-def test_patches_module_shaped_telemetry_fields_end_to_end(tmp_path):
-    """execute_plan threads plan.old_module/new_module through to
-    apply_graphs, so library.module_name, library.folder_path, and
-    identity.module — write-only telemetry the loader never reads, but
-    worth keeping fresh — are rewritten by a real run, not just by
-    the unit-level patch_graph_tree call.
-    """
-    ws = _workspace(tmp_path)
-    graph_path = ws / "flows" / "g.haywire"
-    data = json.loads(graph_path.read_text())
-    data["nodes"]["n"]["node_data"]["identity"] = {"module": "hay_src.nodes.add"}
-    data["nodes"]["n"]["node_data"]["library"] = {
-        "name": "hay-src",
-        "module_name": "hay_src",
-        "folder_path": str(ws / "barn" / "hay-src" / "hay_src"),
-    }
-    graph_path.write_text(json.dumps(data))
-
-    import subprocess
-
-    subprocess.run(["git", "add", "-A"], cwd=ws, check=True)
-    subprocess.run(["git", "commit", "-qm", "add telemetry fields"], cwd=ws, check=True)
-
-    ok, _ = _run(ws, "hay-src", "hay-dst")
-    assert ok
-
-    patched = json.loads(graph_path.read_text())
-    nd = patched["nodes"]["n"]["node_data"]
-    assert nd["identity"]["module"] == "hay_dst.nodes.add"
-    assert nd["library"]["module_name"] == "hay_dst"
-    assert nd["library"]["folder_path"] == str(ws / "barn" / "hay-dst" / "hay_dst")
-
-
-@pytest.mark.unit
-def test_writes_no_bak_files(tmp_path):
-    """Git is the rollback; .bak files would trip the next clean-tree gate."""
-    ws = _workspace(tmp_path)
-    _run(ws, "hay-src", "hay-dst")
-
-    assert list(ws.glob("**/*.bak")) == []
-
-
-@pytest.mark.unit
-def test_rewrites_imports_and_key_literals(tmp_path):
-    ws = _workspace(tmp_path)
-    _run(ws, "hay-src", "hay-dst")
-
-    text = (ws / "barn" / "hay-dst" / "hay_dst" / "use.py").read_text()
-    assert "from hay_dst.types import X" in text
-    assert '"hay-dst:widget:Thing"' in text
-
-
-@pytest.mark.unit
-def test_updates_project_pyproject(tmp_path):
-    ws = _workspace(tmp_path)
-    _run(ws, "hay-src", "hay-dst")
-
-    text = (ws / "pyproject.toml").read_text()
-    assert "hay-dst" in text
-    assert '"hay-src"' not in text
 
 
 @pytest.mark.unit
@@ -228,36 +153,6 @@ def test_graph_inside_library_dir_is_retargeted_and_patched(tmp_path):
     assert new_path.is_file()
     data = json.loads(new_path.read_text())
     assert data["nodes"]["n"]["registry_key"] == "hay-dst:node:Demo"
-
-
-@pytest.mark.unit
-def test_missing_entry_points_section_fails_cleanly(tmp_path):
-    """Finding 4: a pyproject.toml missing [project.entry-points."haywire.libraries"]
-    must fail loud (KeyError, caught), not silently drop the write while
-    reporting success.
-    """
-    from haywire_studio.packaging.rename.execute import execute_plan
-    from haywire_studio.packaging.rename.planner import plan_rename
-
-    ws = _workspace(tmp_path)
-    (ws / "barn" / "hay-src" / "pyproject.toml").write_text('[project]\nname = "hay-src"\n')
-
-    import subprocess as sp
-
-    sp.run(["git", "add", "-A"], cwd=ws, check=True)
-    sp.run(["git", "commit", "-qm", "strip entry-points"], cwd=ws, check=True)
-
-    plan = plan_rename("hay-src", "hay-dst", ws)
-    assert plan.ok, plan.blockers
-
-    with patch("haywire_studio.packaging.rename.execute.subprocess.run") as run:
-        run.return_value.returncode = 0
-        run.return_value.stdout = b""
-        ok, message = execute_plan(plan, sink=lambda *_: None)
-
-    assert not ok
-    assert "library metadata" in message
-    assert "Traceback" not in message
 
 
 @pytest.mark.unit

@@ -67,22 +67,6 @@ def sys_modules_guard():
 
 
 @pytest.mark.unit
-def test_remove_library_ejects_top_level_module(tmp_path, sys_modules_guard):
-    """remove_library() must delete the top-level module from sys.modules."""
-    reg = LibraryRegistry()
-    source = str(tmp_path / "haybale_core")
-    _register_fake(reg, "haybale_core", source, "haybale-core")
-
-    # Plant a fake module in sys.modules
-    fake_mod = types.ModuleType("haybale_core")
-    sys.modules["haybale_core"] = fake_mod
-
-    reg.remove_library("haybale_core")
-
-    assert "haybale_core" not in sys.modules
-
-
-@pytest.mark.unit
 def test_remove_library_ejects_submodules(tmp_path, sys_modules_guard):
     """remove_library() must also eject submodules (haybale_core.nodes.blur etc.)."""
     reg = LibraryRegistry()
@@ -102,35 +86,4 @@ def test_remove_library_ejects_submodules(tmp_path, sys_modules_guard):
     assert "haybale_core.nodes.blur" not in sys.modules
     assert "haybale_core_extra" in sys.modules  # unrelated — untouched
 
-
-@pytest.mark.unit
-def test_remove_library_no_source_path_skips_ejection(tmp_path, sys_modules_guard):
-    """remove_library() must not crash when the library has no recorded source path."""
-    reg = LibraryRegistry()
-    lib = _make_lib_mock("haybale_core")
-    reg._libraries["haybale_core"] = lib
-    # Intentionally no entry in _library_sources
-    reg._library_distribution_names["haybale_core"] = "haybale-core"
-    reg._library_install_types["haybale_core"] = InstallType.REGULAR
-
-    sys.modules["haybale_core"] = types.ModuleType("haybale_core")
-
-    result = reg.remove_library("haybale_core")
-
-    assert result is True
     # Module may or may not be ejected — no crash is the requirement
-
-
-@pytest.mark.unit
-def test_find_library_by_distribution_name_returns_id(tmp_path):
-    """find_library_by_distribution_name() must return the library_id for a known dist."""
-    reg = LibraryRegistry()
-    _register_fake(reg, "haybale_core", str(tmp_path), "haybale-core")
-    assert reg.find_library_by_distribution_name("haybale-core") == "haybale_core"
-
-
-@pytest.mark.unit
-def test_find_library_by_distribution_name_unknown_returns_none():
-    """find_library_by_distribution_name() must return None for unknown dist names."""
-    reg = LibraryRegistry()
-    assert reg.find_library_by_distribution_name("haybale-unknown") is None

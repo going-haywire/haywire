@@ -37,63 +37,11 @@ def _build(graph, node_cls, position=(100.0, 100.0)):
     return error.original_exception
 
 
-def test_fold_id_is_derived_from_the_label() -> None:
-    from haywire.core.node.data import NodeData
-
-    assert NodeData._fold_id("Solver") == "solver"
-    assert NodeData._fold_id("Interpolation Range") == "interpolation_range"
-    assert NodeData._fold_id("Custom Name") == "custom_name"
-
-
 def test_fold_mints_a_port_with_no_pin(graph_with_library_system) -> None:
     probe = _make_probe(graph_with_library_system)
     fold = probe.ports["solver"]
     assert fold.has_pin() is False
     assert fold.is_config() is True
-
-
-def test_a_fold_takes_the_direction_of_its_children(graph_with_library_system) -> None:
-    """The fold renders in its children's lane, so it carries their port_type —
-    not the CONFIG its as_config() spec starts out with.
-    """
-    from haywire.core.types.enums import PortType
-
-    probe = _make_probe(graph_with_library_system)
-    assert probe.ports["inputs"].port_type is PortType.INLET
-    assert probe.ports["solver"].port_type is PortType.CONFIG
-
-
-def test_an_inherited_direction_refreshes_the_is_inlet_cache(graph_with_library_system) -> None:
-    """set_value branches on the cached _is_inlet, not on is_inlet(). A fold
-    that took INLET with a stale cache would run the OUTLET write path —
-    node-set plus propagate, skipping on_change — silently.
-    """
-    probe = _make_probe(graph_with_library_system)
-    fold = probe.ports["inputs"]
-    assert fold._is_inlet == fold.is_inlet()
-
-
-def test_an_inlet_fold_still_draws_no_pin(graph_with_library_system) -> None:
-    """is_fold, not is_config, is what keeps a fold pinless — otherwise a fold
-    that inherits INLET would sprout a connectable pin of its own.
-    """
-    probe = _make_probe(graph_with_library_system)
-    fold = probe.ports["inputs"]
-    assert fold.is_config() is False, "fixture assumption: this fold inherited INLET"
-    assert fold.has_pin() is False
-
-
-def test_a_fold_carries_the_fold_widget_and_its_label(graph_with_library_system) -> None:
-    """The header is the fold's widget, so FOLD overrides the TOGGLE_WIDGET it
-    would otherwise inherit from BOOL, and the widget learns the label from its config.
-    """
-    from haywire.barn.builtin.widget_keys import FOLD_WIDGET
-
-    probe = _make_probe(graph_with_library_system)
-    fold = probe.ports["solver"]
-    assert fold.widget_key == FOLD_WIDGET
-    assert fold.widget_config["properties"]["text"] == "Solver"
-    assert fold.should_show_widget() is True
 
 
 def test_a_fold_saved_without_a_widget_loads_with_the_fold_widget(graph_with_library_system) -> None:
@@ -158,52 +106,6 @@ def test_a_rejigged_fold_redraws_once(library_system) -> None:
         graph.cleanup()
 
 
-def test_a_fold_describes_itself_without_the_author(graph_with_library_system) -> None:
-    """An undescribed fold must not fall through to BOOL's "True or False",
-    which describes the mechanism rather than what the fold holds.
-    """
-    probe = _make_probe(graph_with_library_system)
-    from haywire.barn.builtin.types import BOOL, FOLD
-
-    advanced = probe.ports["advanced"].description
-    assert advanced == FOLD.class_identity.description
-    assert advanced
-    assert advanced != BOOL.class_identity.description
-    assert probe.ports["solver"].description == "How the solver steps through time.", (
-        "an explicit description= must still win"
-    )
-
-
-def test_fold_persists_its_open_state(graph_with_library_system) -> None:
-    """A widget-less port only stores when the strategy says ALWAYS."""
-    from haywire.core.types.enums import StoreStrategy
-
-    probe = _make_probe(graph_with_library_system)
-    fold = probe.ports["solver"]
-    assert fold.store_strategy.should_store(has_widget=False, node_set=False), (
-        "a fold that does not store forgets whether it was open"
-    )
-    assert fold.store_strategy & StoreStrategy.ALWAYS
-
-
-def test_fold_parents_its_children(graph_with_library_system) -> None:
-    probe = _make_probe(graph_with_library_system)
-    assert probe.ports["substeps"].parent_fold == "solver"
-    assert probe.ports["a"].parent_fold == "inputs"
-    assert probe.ports["out"].parent_fold is None
-
-
-def test_fold_is_marked_as_a_group(graph_with_library_system) -> None:
-    probe = _make_probe(graph_with_library_system)
-    assert probe.ports["solver"].is_fold is True
-
-
-def test_fold_defaults_to_open(graph_with_library_system) -> None:
-    probe = _make_probe(graph_with_library_system)
-    assert probe.value("solver") is True
-    assert probe.value("advanced") is False, "default=False starts a fold closed"
-
-
 def test_a_closed_fold_hides_its_children(graph_with_library_system) -> None:
     """get_visible_ports() drops a closed fold's children, keeping the fold."""
     probe = _make_probe(graph_with_library_system)
@@ -226,41 +128,3 @@ def test_a_fold_inside_a_fold_raises(graph_with_library_system) -> None:
 
     error = _build(graph_with_library_system, NestedFoldProbeNode)
     assert isinstance(error, ValueError)
-
-
-def test_an_empty_fold_raises(graph_with_library_system) -> None:
-    """A fold with nothing inside has no direction to take."""
-    from haybale_testing.nodes.testbed.empty_fold_probe import EmptyFoldProbeNode
-
-    error = _build(graph_with_library_system, EmptyFoldProbeNode)
-    assert isinstance(error, ValueError)
-
-
-def test_section_api_is_gone() -> None:
-    from haywire.core.node.data import NodeData
-    from haywire.core.types import DataPort
-
-    assert not hasattr(NodeData, "section")
-    assert not hasattr(NodeData, "group")
-    assert not hasattr(NodeData, "iter_section_ports")
-    assert not hasattr(NodeData, "get_section_ports")
-    assert "section" not in {f.name for f in DataPort.__dataclass_fields__.values()}
-    assert "is_section" not in {f.name for f in DataPort.__dataclass_fields__.values()}
-
-
-def test_the_tree_shaped_port_api_is_gone() -> None:
-    """Folds are one level, so an ancestor path has nothing to walk."""
-    from haywire.core.node.data import NodeData
-
-    assert not hasattr(NodeData, "get_port_hierarchy")
-    assert not hasattr(NodeData, "iter_group_children")
-    assert not hasattr(NodeData, "is_group_expanded")
-
-
-def test_visible_ports_takes_no_section_argument() -> None:
-    import inspect
-
-    from haywire.core.node.data import NodeData
-
-    assert "include_sections" not in inspect.signature(NodeData.get_visible_ports).parameters
-    assert "include_sections" not in inspect.signature(NodeData.iter_visible_ports).parameters

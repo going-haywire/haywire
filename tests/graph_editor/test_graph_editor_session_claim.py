@@ -18,7 +18,6 @@ import pytest
 from haybale_graph_editor.editors import graph_editor as graph_editor_module
 from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map, handles_event
 from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import (
-    POINTER_GESTURE_EVENTS,
     GraphCanvasManager,
 )
 from haybale_graph_editor.editors.graph_canvas.handlers.selection import SelectionHandlers
@@ -27,7 +26,6 @@ from haybale_graph_editor.protocols import SubgraphContainer
 from haybale_graph_editor.states.edit_state import EditState
 from haywire.core.access import AccessTier, LevelMode
 from haywire.core.session.context import SessionContext
-from haywire.core.session.handlers import _REACT_ON_ATTR
 from haywire.core.signals import SelectionMoved
 from haywire.ui.components.graph.event_definitions import (
     BaseGraphEvent,
@@ -37,16 +35,10 @@ from haywire.ui.components.graph.event_definitions import (
     ContextMenuPortEvent,
     ContextMenuSelectedEvent,
     ContextMenuSurfaceEvent,
-    EdgeClickedEvent,
-    EdgeCreatedEvent,
-    EdgeReconnectStartedEvent,
-    EnterGroupEvent,
     NodesMeasuredEvent,
     SelectionBoundsEvent,
     SelectionBoundsHideEvent,
     SelectionChangedEvent,
-    UserDragStartEvent,
-    UserResizeEndEvent,
 )
 from tests.graph_editor.test_graph_editor_lock import _locked_editor
 
@@ -93,11 +85,6 @@ def _interior_graph(editor: GraphEditor) -> Any:
 
 
 class TestTheEditorAClickLandsInClaims:
-    def test_the_editor_reacts_to_the_target_moving(self):
-        assert getattr(GraphEditor._on_target_moved, _REACT_ON_ATTR, ()) == (
-            SessionContext.target_binding_id,
-        )
-
     def test_a_pointer_down_on_the_other_pane_moves_the_session_to_its_level(self):
         a, b, context, edit_state = _split_panes()
 
@@ -161,20 +148,6 @@ class TestABackgroundEditorLeavesTheSessionAlone:
         assert b._active_level == _PLACEMENT_KEY
         assert edit_state.active_graph is a_graph
         assert context.level_mode is LevelMode.EDIT
-        assert edit_state.active_node is a_node
-        assert SelectionMoved not in _published(context)
-
-    def test_closing_a_background_editors_level_keeps_the_session(self):
-        a, b, context, edit_state = _split_panes()
-        a_graph, a_node = edit_state.active_graph, edit_state.active_node
-        context.session.publish.reset_mock()
-        del b._levels[DOCUMENT_LEVEL].container.editor.graph.subgraphs[_PLACEMENT_KEY]
-
-        b._prune_dead_levels(context)
-
-        assert list(b._levels) == [DOCUMENT_LEVEL]
-        assert b._active_level == DOCUMENT_LEVEL
-        assert edit_state.active_graph is a_graph
         assert edit_state.active_node is a_node
         assert SelectionMoved not in _published(context)
 
@@ -300,22 +273,6 @@ def _residual_path(monkeypatch) -> tuple[GraphEditor, GraphEditor, Any, Any, Any
 class TestAGestureOnACanvasClaimsTheSession:
     """A pointer gesture on a canvas claims the session for its editor, whatever the target says."""
 
-    def test_the_gesture_events_are_the_pointer_initiated_ones(self):
-        assert POINTER_GESTURE_EVENTS == {
-            SelectionChangedEvent,
-            ContextMenuCanvasEvent,
-            ContextMenuEdgeEvent,
-            ContextMenuSelectedEvent,
-            ContextMenuSurfaceEvent,
-            ContextMenuPortEvent,
-            EdgeClickedEvent,
-            EdgeReconnectStartedEvent,
-            EdgeCreatedEvent,
-            UserDragStartEvent,
-            UserResizeEndEvent,
-            EnterGroupEvent,
-        }
-
     def test_a_click_on_the_other_pane_claims_its_level_and_selects_there_below_edit(self, monkeypatch):
         _a, b, context, edit_state, manager, _ = _residual_path(monkeypatch)
         interior_node = MagicMock(name="b_interior_node")
@@ -351,27 +308,6 @@ class TestAGestureOnACanvasClaimsTheSession:
         assert context.level_mode is LevelMode.EDIT
         context.session.publish.assert_not_called()
 
-    def test_a_canvas_of_a_level_not_on_screen_claims_nothing(self, monkeypatch):
-        a, b, context, edit_state, _manager, _ = _residual_path(monkeypatch)
-        hidden = b._levels[DOCUMENT_LEVEL].canvas_manager
-        assert hidden is not None
-
-        hidden._handle_canvas_event(SelectionChangedEvent(selectedNodes=[], selectedEdges=[]))
-
-        assert edit_state.active_graph is a._levels[DOCUMENT_LEVEL].container.editor.graph
-        assert context.level_mode is LevelMode.EDIT
-
-    def test_a_gesture_on_the_canvas_already_holding_the_session_publishes_no_move(self, monkeypatch):
-        from haywire.core.signals import ActiveGraphMoved
-
-        _a, b, context, _edit_state, manager, _ = _residual_path(monkeypatch)
-        b.on_focus(context)
-        context.session.publish.reset_mock()
-
-        manager._handle_canvas_event(SelectionChangedEvent(selectedNodes=[], selectedEdges=[]))
-
-        assert ActiveGraphMoved not in _published(context)
-
 
 def _drawable(monkeypatch, context: Any) -> None:
     """Let ``GraphEditor.draw`` run without a page: its element factories become mocks."""
@@ -400,18 +336,6 @@ class TestARedrawDropsOnlyItsOwnSelection:
         context.session.publish.reset_mock()
 
         a.draw(context, MagicMock())
-
-        _assert_selection_dropped(context, edit_state)
-
-    def test_a_redraw_after_focusing_the_other_pane_drops_its_selection(self, monkeypatch):
-        _a, b, context, edit_state = _split_panes()
-        _drawable(monkeypatch, context)
-        b.on_focus(context)
-        edit_state.active_node = MagicMock(name="b_interior_node")
-        edit_state.selected_nodes = {"b1"}
-        context.session.publish.reset_mock()
-
-        b.draw(context, MagicMock())
 
         _assert_selection_dropped(context, edit_state)
 

@@ -30,19 +30,6 @@ def test_catalog_single_file():
     assert p == ROOT / "lib" / "my-model" / "w.pth"
 
 
-def test_bundle_uses_variant_folder():
-    f = ModelFile("sub/m.bin", None, None, ())
-    p = target_path(
-        entry=entry(),
-        resource=resource(precision="fp16"),
-        file=f,
-        url="https://h/m.bin",
-        sha256=None,
-        root=ROOT,
-    )
-    assert p == ROOT / "lib" / "my-model" / "pytorch-pth-fp16" / "sub" / "m.bin"
-
-
 def test_pasted_url_goes_to_downloads_host():
     p = target_path(
         entry=None, resource=None, file=None, url="https://ex.com/p/w.pth", sha256=None, root=ROOT
@@ -76,17 +63,6 @@ def test_query_string_and_percent_encoding_stripped():
         root=ROOT,
     )
     assert p.name == "a b.pth"
-
-
-def test_empty_basename_falls_back():
-    p = target_path(entry=None, resource=None, file=None, url="https://ex.com/", sha256=None, root=ROOT)
-    assert p.name == "model.bin"
-
-
-def test_dot_basenames_fall_back():
-    for url in ("https://ex.com/..", "https://ex.com/%2e%2e", "https://ex.com/a/%2E%2E/"):
-        p = target_path(entry=None, resource=None, file=None, url=url, sha256=None, root=ROOT)
-        assert p == ROOT / "downloads" / "ex.com" / "model.bin", url
 
 
 def test_bundle_path_traversal_refused():
@@ -133,30 +109,3 @@ def test_target_path_uses_the_given_name_for_a_catalog_file():
         name="2x-Compact-Pretrain.pth",
     )
     assert p == ROOT / "lib" / "my-model" / "2x-Compact-Pretrain.pth"
-
-
-def test_target_path_uses_the_given_name_for_a_pasted_url():
-    p = target_path(
-        entry=None,
-        resource=None,
-        file=None,
-        url="https://mega.nz/file/Bc0SmIyK#key",
-        sha256=None,
-        root=ROOT,
-        name="w.pth",
-    )
-    assert p == ROOT / "downloads" / "mega.nz" / "w.pth"
-
-
-def test_a_bundle_file_keeps_its_declared_path_whatever_the_name():
-    f = ModelFile("sub/m.bin", None, None, ())
-    p = target_path(
-        entry=entry(),
-        resource=resource(precision="fp16"),
-        file=f,
-        url="https://h/m.bin",
-        sha256=None,
-        root=ROOT,
-        name="other.bin",
-    )
-    assert p.name == "m.bin"

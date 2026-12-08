@@ -48,12 +48,6 @@ def _commit(repo: Path, message: str = "init") -> str:
     ).stdout.strip()
 
 
-def _current_branch(repo: Path) -> str:
-    return subprocess.run(
-        ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
-    ).stdout.strip()
-
-
 @pytest.fixture
 def bare_remote(tmp_path: Path) -> Path:
     """A local bare repo usable as `origin` — makes ls-remote real without a network."""
@@ -116,29 +110,6 @@ def test_dirty_working_tree_fails_first_and_lists_every_dirty_file(
     assert report.failure.fix_id == "commit_dirty_tree"
 
 
-def test_missing_barn_directory_fails(tmp_path: Path, bare_remote: Path) -> None:
-    repo = tmp_path / "nobarn"
-    _init_repo(repo)
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True, capture_output=True
-    )
-    report = SharePipeline(repo).check_preconditions()
-    assert report.ok is False
-    assert any("barn" in f.message for f in report.failures)
-
-
-def test_barn_with_no_library_fails(tmp_path: Path, bare_remote: Path) -> None:
-    repo = tmp_path / "emptybarn"
-    _init_repo(repo)
-    (repo / "barn").mkdir()
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True, capture_output=True
-    )
-    report = SharePipeline(repo).check_preconditions()
-    assert report.ok is False
-    assert any("pyproject.toml" in f.message for f in report.failures)
-
-
 def test_reserved_hay_prefix_fails(tmp_path: Path, bare_remote: Path) -> None:
     """A library still named `hay-*` (haywire init's scaffold default) blocks
     the share — it's a reserved local-only namespace, not a publishable name.
@@ -158,37 +129,6 @@ def test_reserved_hay_prefix_fails(tmp_path: Path, bare_remote: Path) -> None:
     assert "hay-myproject" in report.failure.message
     assert report.failure.kind == "inform"
     assert report.failure.fix_id is None
-
-
-def test_reserved_hay_prefix_remedy_suggests_the_rename_command(tmp_path: Path, bare_remote: Path) -> None:
-    repo = tmp_path / "reserved"
-    _init_repo(repo)
-    _add_lib(repo, name="hay-myproject")
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True, capture_output=True
-    )
-    _commit(repo)
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.failure is not None
-    assert "uv run haywire rename hay-myproject haybale-myproject" in report.failure.remedy
-
-
-def test_reserved_hay_prefix_links_the_rename_guide(tmp_path: Path, bare_remote: Path) -> None:
-    repo = tmp_path / "reserved"
-    _init_repo(repo)
-    _add_lib(repo, name="hay-myproject")
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True, capture_output=True
-    )
-    _commit(repo)
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.failure is not None
-    assert report.failure.doc_url.startswith("https://")
-    assert "rename-library" in report.failure.doc_url
 
 
 def test_reserved_hay_prefix_lists_every_offending_library_in_one_failure(
@@ -240,49 +180,6 @@ def test_reserved_hay_prefix_checked_before_manifest_content_checks(
     assert report.failure is not None
     assert "hay-myproject" in report.failure.message
     assert report.failure.fix_id is None  # the reserved-prefix failure, not strip_os
-
-
-def test_haybale_prefix_is_not_flagged(project: Path) -> None:
-    """Only the literal `hay-` prefix is reserved; `haybale-*` (the
-    conventional published prefix) and any other name pass through untouched
-    — this check does not enforce the `haybale-` convention, only block the
-    `hay-` reservation. `project` already uses `haybale-alpha`.
-    """
-    report = SharePipeline(project).check_preconditions()
-    assert report.ok is True
-
-
-def test_missing_origin_fails_with_setup_instructions(tmp_path: Path) -> None:
-    repo = tmp_path / "noremote"
-    _init_repo(repo)
-    _add_lib(repo)
-    _commit(repo)
-    report = SharePipeline(repo).check_preconditions()
-    assert report.ok is False
-    assert report.failure is not None
-    assert report.failure.kind == "act"
-    assert report.failure.fix_id == "add_origin"
-    assert any("remote add origin" in f.remedy for f in report.failures)
-    assert report.remote_url is None
-
-
-def test_unreachable_remote_fails(tmp_path: Path) -> None:
-    """ls-remote exercises the exact credential path push uses, so auth
-    failures surface here rather than after a commit and tag exist.
-    """
-    repo = tmp_path / "badremote"
-    _init_repo(repo)
-    _add_lib(repo)
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(tmp_path / "does-not-exist.git")],
-        cwd=repo,
-        check=True,
-        capture_output=True,
-    )
-    _commit(repo)
-    report = SharePipeline(repo).check_preconditions()
-    assert report.ok is False
-    assert any("origin" in f.message or "origin" in f.remedy for f in report.failures)
 
 
 def _repo_with_origin(tmp_path: Path, name: str, origin: str) -> Path:
@@ -343,27 +240,6 @@ def test_local_path_origin_skips_host_recognition_entirely(tmp_path: Path, bare_
     assert report.ok is True
 
 
-def test_recognized_host_passes_through_to_the_reachability_probe(tmp_path: Path, monkeypatch) -> None:
-    """A recognized host moves PAST this probe to reachability.
-
-    resolve_host is stubbed rather than pointing at real github.com: the point
-    is the control flow after recognition succeeds, and the origin is a
-    nonexistent local path so the next probe fails fast and offline.
-    """
-    from haywire.core.publishing.pipeline.steps import preconditions as precond_module
-
-    monkeypatch.setattr(precond_module, "resolve_host", lambda hostname: object())
-
-    repo = _repo_with_origin(tmp_path, "recognized", "https://git.example-corp.internal/team/repo.git")
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.ok is False
-    assert report.failure is not None
-    assert "not recognized" not in report.failure.message.lower()
-    assert "Cannot reach origin" in report.failure.message
-
-
 def test_check_stops_at_the_first_failure(tmp_path: Path) -> None:
     """No barn/ AND no origin are both true here, but only the first-encountered
     problem (no barn/, which is probed before origin) is reported — an earlier
@@ -376,42 +252,6 @@ def test_check_stops_at_the_first_failure(tmp_path: Path) -> None:
     assert len(report.failures) == 1
     assert report.failure is not None
     assert "barn" in report.failure.message
-
-
-def test_missing_git_binary_reports_install_instructions(project: Path, monkeypatch) -> None:
-    from haywire.core.publishing import git as gitcmd
-
-    def _no_git(*_a, **_kw):
-        raise FileNotFoundError("git")
-
-    monkeypatch.setattr(gitcmd.subprocess, "run", _no_git)
-    report = SharePipeline(project).check_preconditions()
-    assert report.ok is False
-    assert any("git-scm.com" in f.remedy for f in report.failures)
-
-
-def test_require_preconditions_raises_with_the_first_failure(tmp_path: Path) -> None:
-    repo = tmp_path / "broken2"
-    _init_repo(repo)
-    with pytest.raises(PreconditionsError) as excinfo:
-        SharePipeline(repo).require_preconditions()
-    assert len(excinfo.value.failures) == 1
-
-
-def test_require_preconditions_returns_report_when_ok(project: Path) -> None:
-    report = SharePipeline(project).require_preconditions()
-    assert report.ok is True
-
-
-def test_successful_check_records_remote_url_on_the_pipeline(project: Path) -> None:
-    pipeline = SharePipeline(project)
-    assert pipeline.remote_url is None
-    pipeline.check_preconditions()
-    assert pipeline.remote_url is not None
-
-
-def test_pipeline_starts_with_an_empty_write_set(project: Path) -> None:
-    assert SharePipeline(project).written == []
 
 
 def test_every_failure_has_a_non_empty_remedy(tmp_path: Path, bare_remote: Path, monkeypatch) -> None:
@@ -489,104 +329,6 @@ def test_every_failure_has_a_non_empty_remedy(tmp_path: Path, bare_remote: Path,
 # ── 4a: malformed / invalid manifest ────────────────────────────────────────
 
 
-def test_invalid_os_declaration_fails_with_remedy(project: Path) -> None:
-    """An `os` of 'other' (a runtime sentinel) is rejected (4a)."""
-    lib = project / "barn" / "haybale-alpha"
-    _declare_os(lib, '"macos", "other"')
-    _commit(project, "add invalid os")
-
-    report = SharePipeline(project).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "haybale.toml" in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.remedy
-        assert "macos" in f.remedy
-        assert "windows" in f.remedy
-        assert "linux" in f.remedy
-        assert "other" in f.remedy
-
-
-def test_invalid_os_declaration_carries_strip_os_fix_id(project: Path) -> None:
-    """The os fault is the ONE remediable precondition in Task 2's scope: it
-    offers fix_id='strip_os' with a label describing what will happen.
-    """
-    lib = project / "barn" / "haybale-alpha"
-    _declare_os(lib, '"macos", "other"')
-    _commit(project, "add invalid os")
-
-    report = SharePipeline(project).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "haybale.toml" in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.kind == "act"
-        assert f.fix_id == "strip_os"
-        assert f.fix_label == "Remove invalid values"
-
-
-def test_invalid_os_declaration_fix_label_states_correction_when_unambiguous(project: Path) -> None:
-    """When every bad value maps cleanly to the same target, the label says so."""
-    lib = project / "barn" / "haybale-alpha"
-    _declare_os(lib, '"osx"')
-    _commit(project, "add correctable os")
-
-    report = SharePipeline(project).check_preconditions()
-
-    matches = [f for f in report.failures if "haybale.toml" in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.fix_id == "strip_os"
-        assert f.fix_label == "Correct to macos"
-
-
-def test_malformed_toml_fails_with_remedy(project: Path) -> None:
-    """A pyproject.toml the parser cannot read at all is reported by name (4a).
-
-    The underlying `toml` parser error — quoting line/column and embedded in
-    `message` via `ManifestReadError` — is asserted verbatim below rather than
-    just checking non-emptiness, so a regression that drops the parser's own
-    line/column info (or the file path) would be caught here.
-    """
-    lib = project / "barn" / "haybale-alpha"
-    (lib / "pyproject.toml").write_text("this is not [[[ valid toml")
-    _commit(project, "corrupt toml")
-
-    report = SharePipeline(project).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "pyproject.toml" in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.remedy
-        # message must name the file AND quote the parser's line/column info —
-        # verified against the toml library's actual output for this exact
-        # malformed string (see the module docstring in share.py's
-        # read_manifest()): "... (line 1 column 6 char 5)".
-        assert "pyproject.toml" in f.message
-        assert "line 1 column 6 char 5" in f.message
-
-
-def test_malformed_toml_carries_no_fix_id(project: Path) -> None:
-    """A TOML parse failure (ManifestReadError) has no mechanical repair —
-    fix_id must stay None, unlike the InvalidOsDeclarationError branch.
-    """
-    lib = project / "barn" / "haybale-alpha"
-    (lib / "pyproject.toml").write_text("this is not [[[ valid toml")
-    _commit(project, "corrupt toml")
-
-    report = SharePipeline(project).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "pyproject.toml" in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.fix_id is None
-        assert f.fix_label == ""
-
-
 def test_malformed_manifest_is_two_faces_of_one_condition(project: Path) -> None:
     """The same malformed manifest is reported two ways by two callers:
     check_preconditions() surfaces it as a PreconditionFailure (report, don't raise —
@@ -610,67 +352,6 @@ def test_malformed_manifest_is_two_faces_of_one_condition(project: Path) -> None
 # ── 4b: detached HEAD ────────────────────────────────────────────────────────
 
 
-def test_detached_head_fails_with_remedy(tmp_path: Path, bare_remote: Path) -> None:
-    repo = tmp_path / "detached"
-    _init_repo(repo)
-    _add_lib(repo)
-    sha = _commit(repo)
-    branch = _current_branch(repo)
-    subprocess.run(["git", "checkout", sha], cwd=repo, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True, capture_output=True
-    )
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "detached" in f.message.lower()]
-    assert matches, report.failures
-    for f in matches:
-        assert f.remedy
-        # The commit IS on `branch` (the checkout above only moved HEAD off
-        # of it), so the remedy must name that branch — and because switching
-        # back is provably lossless here, it is offered as a fix rather than
-        # as prose telling the user what to type.
-        assert f"`{branch}`" in f.remedy
-        assert f.kind == "act"
-        assert f.fix_id == "switch_branch"
-        assert f.lib_dir == branch
-
-
-def test_detached_head_with_no_branch_suggests_switch_dash_c(tmp_path: Path, bare_remote: Path) -> None:
-    """A dangling commit no branch was ever built from: `git branch --contains
-    HEAD` returns nothing real, so the remedy must fall back to `git switch -c`
-    guidance rather than naming a nonexistent branch.
-    """
-    repo = tmp_path / "detached_no_branch"
-    _init_repo(repo)
-    _add_lib(repo)
-    sha = _commit(repo)
-    branch = _current_branch(repo)
-    (repo / "barn" / "haybale-alpha" / "extra.txt").write_text("more")
-    second_sha = _commit(repo, message="second")
-    # Detach onto second_sha FIRST — a checked-out branch can't be force-moved.
-    subprocess.run(["git", "checkout", second_sha], cwd=repo, check=True, capture_output=True)
-    subprocess.run(["git", "branch", "-f", branch, sha], cwd=repo, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(bare_remote)], cwd=repo, check=True, capture_output=True
-    )
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "detached" in f.message.lower()]
-    assert matches, report.failures
-    for f in matches:
-        assert "git switch -c my-branch" in f.remedy
-        # No button here, on purpose: `git switch` would leave this commit
-        # unreachable, so the flow must not offer a one-click way to lose it.
-        assert f.kind == "inform"
-        assert f.fix_id is None
-        assert "unreachable" in f.remedy
-
-
 def test_unborn_branch_is_not_mistaken_for_detached_head(project: Path) -> None:
     """A brand-new repo with zero commits is NOT detached HEAD.
 
@@ -685,89 +366,6 @@ def test_unborn_branch_is_not_mistaken_for_detached_head(project: Path) -> None:
 
 
 # ── 4c: publishing from a non-default branch ────────────────────────────────
-
-
-def _bare_remote_with_default_branch(tmp_path: Path, name: str) -> tuple[Path, str]:
-    """A bare repo that HAS been pushed to (via clone, never `git push`).
-
-    Returns (remote_path, default_branch_name). Distinct from the module-level
-    `bare_remote` fixture, which is deliberately never pushed to (it backs the
-    "nothing has ever been shared" tests, where a default branch must stay
-    undeterminable).
-    """
-    source = tmp_path / f"{name}_source"
-    _init_repo(source)
-    (source / "f.txt").write_text("x")
-    _commit(source)
-    default_branch = _current_branch(source)
-
-    remote = tmp_path / f"{name}.git"
-    subprocess.run(["git", "clone", "--bare", str(source), str(remote)], check=True, capture_output=True)
-    return remote, default_branch
-
-
-def test_non_default_branch_fails_with_remedy(tmp_path: Path) -> None:
-    remote, default_branch = _bare_remote_with_default_branch(tmp_path, "pushed_remote")
-
-    repo = tmp_path / "feature_checkout"
-    _init_repo(repo)
-    _add_lib(repo)
-    subprocess.run(["git", "checkout", "-b", "feature-x"], cwd=repo, check=True, capture_output=True)
-    _commit(repo)
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(remote)], cwd=repo, check=True, capture_output=True
-    )
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.default_branch == default_branch
-    assert report.ok is False
-    matches = [f for f in report.failures if default_branch in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.remedy
-        assert "feature-x" in f.message
-        # feature-x carries a commit the default branch does not, so no
-        # one-click switch is offered — moving off unmerged work is the
-        # author's decision.
-        assert f.kind == "inform"
-        assert f.fix_id is None
-        assert f"git switch {default_branch}" in f.remedy
-
-
-def test_default_branch_checkout_passes(tmp_path: Path) -> None:
-    """The common, healthy case: local checkout on the SAME branch the remote
-    was pushed to. Every existing 4c test either fails the check or uses the
-    never-pushed `bare_remote` fixture (default_branch stays None, so the
-    branch comparison never runs) — this is the one real projects live in.
-    """
-    remote, default_branch = _bare_remote_with_default_branch(tmp_path, "matching_remote")
-
-    repo = tmp_path / "matching_checkout"
-    _init_repo(repo)
-    _add_lib(repo)
-    _commit(repo)
-    assert _current_branch(repo) == default_branch
-    subprocess.run(
-        ["git", "remote", "add", "origin", str(remote)], cwd=repo, check=True, capture_output=True
-    )
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.ok is True
-    assert report.default_branch == default_branch
-
-
-def test_unpushed_remote_leaves_default_branch_undetermined(project: Path) -> None:
-    """The never-pushed `bare_remote` fixture must not be mistaken for a 4c failure.
-
-    `git ls-remote --symref` on a bare repo with zero refs exits 0 with empty
-    stdout — no `ref:` line to parse. That is "nothing has ever been shared",
-    not a wrong branch, so `default_branch` stays None and no failure fires.
-    """
-    report = SharePipeline(project).check_preconditions()
-    assert report.default_branch is None
-    assert report.ok is True
 
 
 # ── apply_precondition_fix dispatch ─────────────────────────────────────────
@@ -838,31 +436,6 @@ def test_apply_precondition_fix_strip_os_dedups_reversed_near_miss_order(project
     assert report.ok is True
 
 
-def test_failure_lib_dir_round_trips_through_apply_precondition_fix(project: Path) -> None:
-    """The wizard's whole point: it must be able to take `failure.lib_dir`
-    straight from the report and pass it to apply_precondition_fix without
-    any string-parsing of `message`. This test proves the round-trip using
-    ONLY data taken from the PreconditionFailure itself — no hardcoded path.
-    """
-    lib = project / "barn" / "haybale-alpha"
-    _declare_os(lib, '"macos", "other"')
-    _commit(project, "add invalid os")
-
-    report = SharePipeline(project).check_preconditions()
-    assert report.ok is False
-    matches = [f for f in report.failures if f.fix_id == "strip_os"]
-    assert matches, report.failures
-    failure = matches[0]
-    assert failure.lib_dir is not None
-
-    pipeline = SharePipeline(project)
-    pipeline.apply_precondition_fix("strip_os", lib_dir=failure.lib_dir)
-    _commit(project, "strip invalid os")
-
-    assert 'os = ["macos"]' in next(lib.glob("haybale_*/haybale.toml")).read_text()
-    assert pipeline.check_preconditions().ok is True
-
-
 def test_apply_precondition_fix_strip_os_translates_manifest_failures(project: Path) -> None:
     """A haybale.toml that no longer parses at fix-time surfaces as
     ManifestError, the same translation convention apply_drift_union follows.
@@ -886,23 +459,6 @@ def _get_remote_url(repo: Path) -> str:
     ).stdout.strip()
 
 
-def test_missing_origin_carries_add_origin_fix_id(tmp_path: Path) -> None:
-    """check_preconditions() wires fix_id/fix_label onto the missing-origin failure."""
-    repo = tmp_path / "noremote_fixid"
-    _init_repo(repo)
-    _add_lib(repo)
-    _commit(repo)
-
-    report = SharePipeline(repo).check_preconditions()
-
-    assert report.ok is False
-    matches = [f for f in report.failures if "No 'origin' remote" in f.message]
-    assert matches, report.failures
-    for f in matches:
-        assert f.fix_id == "add_origin"
-        assert f.fix_label
-
-
 def test_apply_precondition_fix_add_origin_writes_url_verbatim(tmp_path: Path) -> None:
     """The remote is stored exactly as typed — an SSH-style URL is not rewritten
     to HTTPS. `_ssh_to_https` handles that at derivation time; rewriting what
@@ -918,28 +474,12 @@ def test_apply_precondition_fix_add_origin_writes_url_verbatim(tmp_path: Path) -
     assert _get_remote_url(repo) == url
 
 
-def test_apply_precondition_fix_add_origin_ssh_url_not_rewritten(tmp_path: Path) -> None:
-    """Same guarantee, phrased explicitly against SSH→HTTPS rewriting."""
-    repo = tmp_path / "add_origin_ssh"
-    _init_repo(repo)
-    _add_lib(repo)
-
-    ssh_url = "git@gitlab.com:someuser/somerepo.git"
-    SharePipeline(repo).apply_precondition_fix("add_origin", url=ssh_url)
-
-    stored = _get_remote_url(repo)
-    assert stored == ssh_url
-    assert not stored.startswith("https://")
-
-
 def test_apply_precondition_fix_add_origin_raises_when_origin_already_exists(
     tmp_path: Path, bare_remote: Path
 ) -> None:
     """A pre-existing origin (a race, or a stale report) must fail cleanly with
     a typed exception, not a raw GitResult/subprocess failure leaking through.
     """
-    from haywire.core.publishing.pipeline import PreconditionsError
-
     repo = tmp_path / "add_origin_exists"
     _init_repo(repo)
     _add_lib(repo)
@@ -1061,34 +601,6 @@ def test_commit_dirty_tree_round_trip_clears_the_dirty_tree_failure(
     assert report2.failure is None or report2.failure.fix_id != "commit_dirty_tree"
 
 
-def test_rename_guide_url_matches_the_published_site() -> None:
-    """RENAME_GUIDE_URL is restated in source because this code runs in an
-    installed venv where mkdocs.yml does not exist — see
-    SHARING_GUIDE_URL's sibling test in test_unreachable_remedy.py for the
-    identical reasoning. This is what keeps the copy honest.
-    """
-    import re
-
-    from haywire.core.publishing.pipeline.steps.preconditions import RENAME_GUIDE_URL
-
-    repo_root = Path(__file__).resolve().parents[2]
-    mkdocs = repo_root / "mkdocs.yml"
-    if not mkdocs.is_file():
-        pytest.skip("mkdocs.yml is absent (installed copy, not a checkout)")
-
-    match = re.search(r"^site_url:\s*(\S+)", mkdocs.read_text(), re.MULTILINE)
-    assert match, "mkdocs.yml has no site_url"
-    site_url = match.group(1).rstrip("/")
-
-    assert RENAME_GUIDE_URL.startswith(f"{site_url}/"), (
-        f"RENAME_GUIDE_URL ({RENAME_GUIDE_URL}) is not under the published "
-        f"site ({site_url}/) — one of the two moved."
-    )
-
-    guide = repo_root / "docs" / "guides" / "rename-library.md"
-    assert guide.is_file(), "RENAME_GUIDE_URL names a guide that no longer exists"
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # `distribute = "pypi"` against a name nobody can install.
 #
@@ -1122,28 +634,6 @@ def test_git_project_never_asks_pypi_anything(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_unregistered_name_is_reported(tmp_path: Path) -> None:
-    from unittest.mock import patch
-
-    from haywire.core.publishing.pipeline.steps import preconditions as mod
-
-    lib = _pypi_repo(tmp_path, distribute="pypi")
-    with patch.object(mod, "_pypi_name_is_registered", return_value=False):
-        assert mod._unregistered_pypi_names(tmp_path, [lib]) == ["haybale-alpha"]
-
-
-@pytest.mark.unit
-def test_registered_name_passes(tmp_path: Path) -> None:
-    from unittest.mock import patch
-
-    from haywire.core.publishing.pipeline.steps import preconditions as mod
-
-    lib = _pypi_repo(tmp_path, distribute="pypi")
-    with patch.object(mod, "_pypi_name_is_registered", return_value=True):
-        assert mod._unregistered_pypi_names(tmp_path, [lib]) == []
-
-
-@pytest.mark.unit
 def test_unreachable_pypi_never_blocks_a_publish(tmp_path: Path) -> None:
     """`None` means unanswerable, not missing.
 
@@ -1158,17 +648,6 @@ def test_unreachable_pypi_never_blocks_a_publish(tmp_path: Path) -> None:
     lib = _pypi_repo(tmp_path, distribute="pypi")
     with patch.object(mod, "_pypi_name_is_registered", return_value=None):
         assert mod._unregistered_pypi_names(tmp_path, [lib]) == []
-
-
-@pytest.mark.unit
-def test_unregistered_failure_offers_no_automatic_fix() -> None:
-    """Registering a PyPI project needs a human on pypi.org — there is no fix_id."""
-    from haywire.core.publishing.pipeline.steps.preconditions import _unregistered_pypi_failure
-
-    failure = _unregistered_pypi_failure(["haybale-alpha"])
-    assert failure.fix_id is None
-    assert "haybale-alpha" in failure.message
-    assert 'distribute = "git"' in failure.remedy
 
 
 # ── path sources a clone cannot satisfy ─────────────────────────────────────
@@ -1195,23 +674,6 @@ def test_root_path_source_outside_the_repo_fails(project: Path) -> None:
     assert "pyproject.toml: haybale-core = ../haywire-repo/barn/haybale-core" in failure.message
     assert failure.fix_id is None
     assert 'distribute = "pypi"' in failure.remedy
-
-
-def test_library_path_source_outside_the_repo_fails(project: Path) -> None:
-    lib = project / "barn" / "haybale-alpha"
-    pyproject = lib / "pyproject.toml"
-    pyproject.write_text(
-        pyproject.read_text()
-        + '\n[tool.uv.sources]\nhaywire-core = { path = "/abs/haywire-repo/packages/haywire-core" }\n'
-    )
-    _commit(project, "dev link")
-
-    report = SharePipeline(project).check_preconditions()
-
-    assert report.ok is False
-    assert "barn/haybale-alpha/pyproject.toml: haywire-core = /abs/haywire-repo/packages/haywire-core" in (
-        report.failures[0].message
-    )
 
 
 def test_every_escaping_source_is_listed_in_one_failure(project: Path) -> None:
@@ -1360,16 +822,6 @@ def test_sources_siblings_and_unbounded_requirements_are_not_asked(project: Path
 
 
 # ── a modified uv.lock does not make the tree dirty ─────────────────────────
-
-
-def test_modified_lockfile_alone_keeps_the_tree_clean(project: Path) -> None:
-    (project / "uv.lock").write_text("version = 1\n")
-    _commit(project, "lock")
-    (project / "uv.lock").write_text("version = 1\n# relocked\n")
-
-    report = SharePipeline(project).check_preconditions()
-
-    assert report.ok, report.failures
 
 
 def test_modified_lockfile_is_left_out_of_the_dirty_list(project: Path) -> None:

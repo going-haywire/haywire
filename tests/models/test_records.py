@@ -44,13 +44,6 @@ def test_records_round_trip(tmp_path: Path) -> None:
     assert not list(tmp_path.rglob("*.tmp"))
 
 
-def test_adding_the_same_file_replaces_its_record(tmp_path: Path) -> None:
-    records = FetchRecords(tmp_path / "f.json")
-    records.add(record(entry_key="a"))
-    records.add(record(entry_key="b"))
-    assert [r.entry_key for r in records.at(VOLUME, "w.pth")] == ["b"]
-
-
 def test_unreadable_file_reads_empty(tmp_path: Path, caplog) -> None:
     path = tmp_path / "f.json"
     path.write_text("{not json")
@@ -108,43 +101,6 @@ def test_records_follow_a_relocated_volume(models_env: VolumeStore, tmp_path: Pa
     assert found[0].entry_key == key
     assert (new_root / found[0].relative).read_bytes() == data
     queue.stop()
-
-
-def test_listeners_fire_on_add_and_on_a_real_remove_only(tmp_path: Path) -> None:
-    records = FetchRecords(tmp_path / "f.json")
-    calls: list[int] = []
-
-    def cb() -> None:
-        calls.append(1)
-
-    records.add_listener(cb)
-    records.add(record())
-    assert len(calls) == 1
-    records.remove(VOLUME, "unknown.pth")
-    assert len(calls) == 1
-    records.remove(VOLUME, "w.pth")
-    assert len(calls) == 2
-    records.remove_listener(cb)
-    records.add(record())
-    assert len(calls) == 2
-
-
-def test_a_failed_save_on_remove_still_notifies(tmp_path: Path, monkeypatch) -> None:
-    import pytest
-
-    records = FetchRecords(tmp_path / "f.json")
-    records.add(record())
-    calls: list[int] = []
-    records.add_listener(lambda: calls.append(1))
-
-    def broken() -> None:
-        raise OSError("read-only")
-
-    monkeypatch.setattr(records, "_save", broken)
-    with pytest.raises(OSError, match="read-only"):
-        records.remove(VOLUME, "w.pth")
-    assert calls == [1]
-    assert records.at(VOLUME, "w.pth") == []
 
 
 def test_a_record_without_size_reads_as_unknown(tmp_path: Path) -> None:

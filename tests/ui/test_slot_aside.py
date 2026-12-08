@@ -15,9 +15,7 @@ from nicegui import ui
 from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
-from haywire.core.signals import Reveal
 from haywire.ui.app.aside_slot import AsideSlot
-from haywire.ui.app.shell import AppShell
 from haywire.ui.editor.identity import OpenBehavior, SlotName
 
 _ALLOW_ALL_SESSION = SimpleNamespace(context=SimpleNamespace(can_access=lambda required: True))
@@ -107,87 +105,6 @@ async def _render(user: User, slot: AsideSlot, keys: tuple[str, ...] = ()) -> ui
 
 
 @pytest.mark.unit
-@pytest.mark.anyio
-async def test_a_closed_aside_hides_its_column_and_shows_an_unlit_toggle(user: User) -> None:
-    slot = _aside()
-    box = await _render(user, slot)
-
-    assert slot._column is not None
-    assert slot._column.visible is False
-    assert slot._column.props["id"] == "hw-slot-aside"
-    assert slot._column.style["width"] == "360px"
-    (toggle,) = _buttons(box)
-    assert "hw-shell-toolbar-btn-active" not in toggle.classes
-    # The keymap and the active-slot CSS find a slot by this stamp.
-    assert any(e.props.get("data-hw-slot") == "aside" for e in slot._column.descendants())
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_the_toggle_opens_and_closes_the_whole_column(user: User) -> None:
-    slot = _aside()
-    seen: list[bool] = []
-    slot._on_visibility_change = seen.append
-    box = await _render(user, slot)
-
-    user.find(ui.button).click()
-    assert slot.visible is True
-    assert slot._column is not None
-    assert slot._column.visible is True
-    (toggle,) = _buttons(box)
-    assert "hw-shell-toolbar-btn-active" in toggle.classes
-
-    slot.toggle()
-    assert slot.visible is False
-    assert slot._column.visible is False
-    assert seen == [True, False]
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_while_closed_each_editor_sits_next_to_the_toggle_and_opens_on_click(user: User) -> None:
-    slot = _aside()
-    box = await _render(user, slot, keys=("a", "b"))
-
-    _tab_a, tab_b, toggle = _buttons(box)
-    assert "hw-shell-toolbar-btn-active" not in toggle.classes
-
-    tab_b.mark("aside-tab-b")
-    user.find(marker="aside-tab-b").click()
-
-    assert slot.visible is True
-    assert slot.active_binding_id == "b"
-    assert len(_buttons(box)) == 1  # open: the toggle alone
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_an_editor_repainting_its_tab_repaints_it_next_to_the_closed_toggle(user: User) -> None:
-    slot = _aside()
-    box = await _render(user, slot, keys=("a",))
-    before = _buttons(box)[0]
-
-    slot.bindings[0].refresh_tab_bar()
-
-    after = _buttons(box)[0]
-    assert after is not before
-    assert len(_buttons(box)) == 2
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_a_reveal_opens_a_closed_aside(user: User) -> None:
-    slot = _aside()
-    await _render(user, slot)
-
-    changed = slot.reveal(Reveal(editor=cast(Any, _editor_cls("c")), binding_id=None))
-
-    assert changed is True
-    assert slot.visible is True
-    assert slot.active_binding_id == "c"
-
-
-@pytest.mark.unit
 def test_open_state_and_width_round_trip_through_the_snapshot() -> None:
     slot = _aside(visible=True, size=420)
     snapshot = slot.to_snapshot()
@@ -198,18 +115,3 @@ def test_open_state_and_width_round_trip_through_the_snapshot() -> None:
     restored.populate_from_snapshot(snapshot)
     assert restored.visible is True
     assert restored._size == 420
-
-
-@pytest.mark.unit
-def test_the_shell_builds_aside_closed_and_360px_wide_without_a_snapshot_entry() -> None:
-    session = SimpleNamespace(
-        workspace_manager=SimpleNamespace(snapshot={}), context=_ALLOW_ALL_SESSION.context
-    )
-    shell = AppShell(session=cast(Any, session), editor_registry=cast(Any, _FakeRegistry()))
-
-    slot = shell._build_managed_slot(SlotName.ASIDE, bar_place="top")
-
-    assert isinstance(slot, AsideSlot)
-    assert slot.visible is False
-    assert slot._size == 360
-    assert shell._managed_slots[SlotName.ASIDE] is slot

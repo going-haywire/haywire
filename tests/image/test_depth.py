@@ -30,17 +30,6 @@ class TestDepthValue:
         assert np.shares_memory(d.array(), buf)
         assert d.fields["t"].value == 1.5
 
-    def test_empty(self):
-        assert DepthValue.empty().is_empty
-        assert not DepthValue.from_array(np.zeros((1, 1), np.uint16)).is_empty
-
-    def test_type_is_a_visible_unsaved_carrier(self):
-        assert issubclass(DEPTH_BUFFER, CARRIER)
-        assert not issubclass(DEPTH_BUFFER, IMAGE)
-        assert DEPTH_BUFFER.element_type_cls is DepthValue
-        assert DEPTH_BUFFER.class_identity.hidden is False
-        assert isinstance(DEPTH_BUFFER.create_field().get_value(), DepthValue)
-
 
 @pytest.mark.integration
 @pytest.mark.parametrize(

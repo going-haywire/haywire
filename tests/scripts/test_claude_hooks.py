@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
-import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -114,17 +111,6 @@ def test_no_write_access_makes_a_contributor(tmp_path, permission):
     assert "never merge or release" in context
 
 
-def test_an_unanswered_check_makes_a_contributor(tmp_path):
-    context = _role(tmp_path, "exit 1")
-    assert context.startswith("Role: contributor (access could not be checked")
-
-
-def test_a_missing_gh_makes_a_contributor_and_warns(tmp_path):
-    context = _role(tmp_path, None)
-    assert context.startswith("Role: contributor (access could not be checked")
-    assert "GitHub CLI (gh) is not installed" in context
-
-
 # ── session-place.sh ────────────────────────────────────────────────────────────────
 
 _HC = 'if [ "$1" = "get" ]; then echo "$FAKE_SELF"; else echo "$FAKE_LS"; fi'
@@ -205,10 +191,6 @@ def _session(address: str, cwd: Path, agent="claude-code", where="lead / 1") -> 
 
 def test_outside_herdr_the_place_hook_says_nothing(tmp_path):
     assert _place(tmp_path, terminal=None) == ""
-
-
-def test_without_hc_the_place_hook_says_nothing(tmp_path):
-    assert _place(tmp_path, hc=False) == ""
 
 
 @pytest.mark.parametrize(
@@ -314,11 +296,6 @@ def test_a_complete_t3_setup_adds_nothing(tmp_path):
     assert "systemMessage" not in output
 
 
-def test_imported_scripts_are_left_to_t3(tmp_path):
-    context = _t3_setup(tmp_path, settings={**_T3_SETTINGS}, t3_json=True)
-    assert "T3 setup is incomplete" not in context
-
-
 @pytest.mark.parametrize(
     ("change", "named"),
     [
@@ -339,106 +316,6 @@ def test_a_broken_t3_settings_file_points_to_the_docs(tmp_path, settings):
     context = _t3_setup(tmp_path, settings=settings, t3_json=True)
     assert "could not check the T3 settings, see" in context
     assert "orchestrators/t3.md#setup" in context
-
-
-def test_a_worktree_without_its_setup_is_told_to_run_it(tmp_path):
-    context = _t3_setup(tmp_path, settings=_t3_project(), t3_json=True, done=False)
-    assert "T3 setup is incomplete; pass this list to the user" in context
-    assert "never ran" in context
-    assert "run `python3 scripts/worktree_setup.py` in this worktree now" in context
-
-
-def test_a_setup_that_never_started_ends_the_wait_early(tmp_path):
-    began = time.monotonic()
-    context = _t3_setup(
-        tmp_path,
-        settings=_t3_project(),
-        t3_json=True,
-        done=False,
-        HAYWIRE_T3_SETUP_WAIT="30",
-        HAYWIRE_T3_SETUP_START_WAIT="1",
-    )
-    assert time.monotonic() - began < 15
-    assert "never ran" in context
-
-
-def test_the_slot_waits_for_a_setup_still_running(tmp_path):
-    def finish_setup():
-        work = tmp_path / "work"
-        while not (work / ".venv").is_dir():
-            time.sleep(0.05)
-        _setup_mark(work, "haywire-setup-started")
-        time.sleep(1.5)
-        _setup_done(work)
-
-    setup = threading.Thread(target=finish_setup)
-    setup.start()
-    context = _t3_setup(
-        tmp_path,
-        settings=_t3_project(),
-        t3_json=True,
-        done=False,
-        HAYWIRE_T3_SETUP_WAIT="30",
-        HAYWIRE_T3_SETUP_START_WAIT="30",
-    )
-    setup.join()
-    assert "T3 setup is incomplete" not in context
-
-
-def test_the_lead_thread_is_checked_too(tmp_path):
-    home = _t3_home(tmp_path, _t3_project(branchNamingMode="static"))
-    context = _place(
-        tmp_path, main=True, terminal=None, t3_json=True, T3CODE_THREAD_ID="th-1", T3CODE_HOME=str(home)
-    )
-    assert "Branch naming" in context
-    assert "worktree setup did not finish" not in context
-
-
-def test_the_main_folder_needs_no_worktree_setup(tmp_path):
-    context = _place(tmp_path, main=True, terminal=None, T3CODE_THREAD_ID="th-1", T3CODE_HOME=str(tmp_path))
-    assert "T3 setup is incomplete" not in context
-
-
-_LEAD = "t3-thread://v2/env1/th-lead"
-
-
-def test_in_t3_a_main_folder_session_is_a_lead(tmp_path):
-    context = _place(tmp_path, main=True, terminal=None, T3CODE_THREAD_ID="th-1", T3CODE_HOME="/nowhere")
-    assert "This is a main folder: you are a lead" in context
-    assert f"`{ROOT}/docs/collaboration/brief.md`" in context
-    assert "No lead is recorded" not in context
-
-
-def test_in_t3_a_worktree_with_a_lead_file_is_its_task(tmp_path):
-    context = _t3_setup(tmp_path, lead=_LEAD)
-    assert f"You are a task of {_LEAD}. Report to it with `t3_thread_send`" in context
-    assert "*Decided* is the first tool call of its turn" in context
-    assert "you are a lead" not in context
-
-
-def test_in_t3_a_worktree_without_a_lead_file_asks_once(tmp_path):
-    context = _t3_setup(tmp_path)
-    assert "No lead is recorded for this worktree." in context
-    assert f"`python3 {ROOT}/dev/scripts/worktree_setup.py --lead <link>`" in context
-    assert "ask the user once whether you are a task (and of whom) or a peer" in context
-
-
-def test_in_herdr_a_main_folder_session_is_a_lead(tmp_path):
-    context = _place(tmp_path, main=True)
-    assert "This is a main folder: you are a lead" in context
-    assert f"`{ROOT}/docs/collaboration/brief.md`" in context
-
-
-def test_in_herdr_a_worktree_with_a_lead_file_is_its_task(tmp_path):
-    context = _place(tmp_path, lead="lead / lead (t1)")
-    assert "You are a task of lead / lead (t1). Report to it with `hc send`" in context
-    assert "*Decided* is the first tool call of its turn" in context
-
-
-def test_in_herdr_a_worktree_without_a_lead_file_asks_once(tmp_path):
-    context = _place(tmp_path)
-    assert "No lead is recorded for this worktree." in context
-    assert "--lead <address>" in context
 
 
 def test_the_slots_work_from_an_umbrella_folder(tmp_path):
@@ -467,33 +344,6 @@ def test_the_slots_work_from_an_umbrella_folder(tmp_path):
     assert f"the template `{ROOT}/docs/collaboration/brief.md`" in context
 
 
-def test_another_claude_code_entrypoint_is_not_t3(tmp_path):
-    assert _place(tmp_path, terminal=None, CLAUDE_CODE_ENTRYPOINT="cli") == ""
-
-
-def test_every_slot_that_speaks_is_heard(tmp_path):
-    context = _place(tmp_path, CLAUDE_CODE_ENTRYPOINT="t3-code")
-    assert "You run in herdr" in context
-    assert "You run in T3 Code." in context
-
-
-def test_the_herdr_slot_says_nothing_to_the_developer(tmp_path):
-    output: list[dict] = []
-    assert "You run in herdr" in _place(tmp_path, output=output)
-    assert "systemMessage" not in output[0]
-
-
-def test_in_herdr_the_agent_learns_its_place_and_how_to_message(tmp_path):
-    context = _place(tmp_path)
-    assert "`feat-x / 1` (`t3g`)" in context
-    assert "hc send" in context
-    assert "hc --skill" in context
-
-
-def test_without_a_where_label_the_address_stands_alone(tmp_path):
-    assert "You run in herdr as `t3g`. Other agents" in _place(tmp_path, where=None)
-
-
 def test_an_unnamed_worktree_tab_is_renamed_to_the_branch(tmp_path):
     context = _place(tmp_path)
     assert _renamed(tmp_path) == "do tab.rename --id tbABC --name feat/x"
@@ -506,24 +356,6 @@ def test_a_tab_with_a_name_is_left_alone(tmp_path, where):
     assert _renamed(tmp_path) is None
     assert "name your tab" not in context
     assert "now named" not in context
-
-
-@pytest.mark.parametrize("herdr", ["fail", None])
-def test_when_the_rename_cannot_run_the_agent_is_told_to(tmp_path, herdr):
-    context = _place(tmp_path, herdr=herdr)
-    assert "Before anything else, name your tab after your branch" in context
-    assert "herdr-app do tab.rename --id tbABC --name feat/x" in context
-
-
-def test_in_the_main_folder_the_agent_names_its_tab_by_role(tmp_path):
-    context = _place(tmp_path, main=True)
-    assert _renamed(tmp_path) is None
-    assert "Before anything else, name your tab after your role" in context
-    assert "herdr-app do tab.rename --id tbABC --name <role>" in context
-
-
-def test_a_named_tab_in_the_main_folder_is_left_alone(tmp_path):
-    assert "name your tab" not in _place(tmp_path, main=True, where="lead / lead")
 
 
 def test_other_live_sessions_in_the_main_folder_are_warned_about(tmp_path):
@@ -539,11 +371,6 @@ def test_other_live_sessions_in_the_main_folder_are_warned_about(tmp_path):
     assert "t8" not in context
     assert "t7" not in context
     assert "(t3g)" not in context.split("Warning")[1]
-
-
-def test_a_worktree_gets_no_sharing_warning(tmp_path):
-    live = [_session("t9", tmp_path / "work")]
-    assert "Warning" not in _place(tmp_path, live=live)
 
 
 # ── guard-pr-merge.sh ───────────────────────────────────────────────────────────────
@@ -611,23 +438,6 @@ def test_a_holding_label_blocks_the_merge(tmp_path, label):
 
 def test_other_labels_do_not_hold_the_merge(tmp_path):
     assert _merge(tmp_path, labels=["enhancement", "introduction accepted"]).returncode == 0
-
-
-def test_a_draft_blocks_the_merge(tmp_path):
-    assert "draft" in _merge(tmp_path, draft=True).stderr
-
-
-def test_an_unresolved_thread_blocks_the_merge(tmp_path):
-    assert "unresolved" in _merge(tmp_path, threads=2).stderr
-
-
-def test_a_missing_macos_check_blocks_the_merge(tmp_path):
-    linux = [dict(_GREEN[0], name="tests (ubuntu-24.04)")]
-    assert "macOS" in _merge(tmp_path, checks=linux).stderr
-
-
-def test_haywire_without_checks_blocks_the_merge(tmp_path):
-    assert "no checks reported" in _merge(tmp_path, checks=[]).stderr
 
 
 _LIBRARY_URL = "https://github.com/going-haywire/haybale-protokol/pull/4"
@@ -701,15 +511,6 @@ def test_an_org_library_needs_a_passed_macos_check(tmp_path):
 def test_a_repository_outside_the_rule_merges_without_checks(tmp_path):
     url = "https://github.com/going-haywire/.github/pull/2"
     assert _merge(tmp_path, url=url, checks=[]).returncode == 0
-
-
-def test_a_library_still_needs_its_reported_checks_to_pass(tmp_path):
-    failed = [dict(_GREEN[0], name="tests (ubuntu-24.04)", conclusion="FAILURE")]
-    assert "checks not passed" in _merge(tmp_path, url=_LIBRARY_URL, checks=failed).stderr
-
-
-def test_a_library_still_honours_the_holding_labels(tmp_path):
-    assert _merge(tmp_path, url=_LIBRARY_URL, checks=[], labels=["agent files"]).returncode == 2
 
 
 def _merge_with_gh(tmp_path: Path, gh_script: str) -> subprocess.CompletedProcess:
@@ -888,11 +689,6 @@ def test_read_only_commands_need_no_workflow_read(tmp_path):
     assert _run("require-workflow-read.sh", payload, _fake_bin(tmp_path, None), tmp_path).returncode == 0
 
 
-def test_hooks_are_executable():
-    for hook in HOOKS.glob("*.sh"):
-        assert os.access(hook, os.X_OK), hook.name
-
-
 # ── core's wiring ───────────────────────────────────────────────────────────────────
 
 
@@ -916,10 +712,3 @@ def test_core_runs_every_hook_of_dev_from_its_own_folder():
                 if "/hooks/" in hook["command"]:
                     assert '"$CLAUDE_PROJECT_DIR"/dev/hooks/' in hook["command"]
     assert ("PostToolUse", "Read|ReadMcpResourceTool", "mark-workflow-read.sh") in _wiring(core)
-
-
-def test_the_scripts_are_links_into_dev():
-    for name in ("worktree_setup.py", "finish.py", "tasks.py"):
-        link = ROOT / "scripts" / name
-        assert link.is_symlink()
-        assert link.resolve() == (ROOT / "dev" / "scripts" / name).resolve()

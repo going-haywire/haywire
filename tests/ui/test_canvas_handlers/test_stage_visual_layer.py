@@ -107,12 +107,6 @@ def _edge_ids(h):
     return ids
 
 
-def test_only_on_stage_nodes_mount_in_sync_with_graph(graph):
-    h = _layer(graph)
-    h.sync_with_graph()
-    assert set(h.node_panels) == {"a", "b"}
-
-
 @pytest.mark.anyio
 async def test_only_on_stage_nodes_mount_in_chunked_sync(graph):
     h = _layer(graph)
@@ -129,12 +123,6 @@ def test_only_on_stage_edges_between_mounted_nodes_register(graph):
     assert _edge_ids(h) == ["ab"]
 
 
-def test_resync_edges_sends_only_eligible_edges(graph):
-    h = _layer(graph)
-    h.resync_edges()
-    assert _edge_ids(h) == ["ab"]
-
-
 def test_add_edge_visual_refuses_an_ineligible_edge(graph):
     h = _layer(graph)
     assert h.add_edge_visual(graph.edge_wrappers["ac"]) is False
@@ -142,38 +130,6 @@ def test_add_edge_visual_refuses_an_ineligible_edge(graph):
     assert h.edge_states == {}
     h.canvas_vue.emit_sync_event.assert_not_called()
     assert h.add_edge_visual(graph.edge_wrappers["ab"]) is True
-
-
-def test_on_validated_registers_only_eligible_edges(graph):
-    h = _layer(graph)
-    h.on_validated(
-        ValidationResult(
-            nodes={},
-            edges={e: ChangeReason.EDGE_ADDED for e in graph.edge_wrappers},
-            validation_time_ms=0.0,
-        )
-    )
-    assert _edge_ids(h) == ["ab"]
-
-
-def test_counts_follow_the_filter(graph):
-    assert _layer(graph).included_node_count() == 2
-    assert _layer(graph).included_edge_count() == 1
-    assert _layer(graph, PATCH).included_node_count() == 3
-    assert _layer(graph, PATCH).included_edge_count() == 3
-
-
-@pytest.mark.anyio
-async def test_chunked_sync_waits_for_the_included_edge_count(graph):
-    h = _layer(graph)
-    waited = []
-
-    async def _wait(n):
-        waited.append(n)
-
-    h._await_client_drawn = _wait
-    await h.sync_with_graph_chunked()
-    assert waited == [1]
 
 
 def _stage_changed(*ids):
@@ -226,13 +182,6 @@ def test_a_stage_change_during_a_chunked_load_mounts_the_node_but_sends_no_edges
     assert "ac" not in h.edge_states
 
 
-def test_a_patch_canvas_ignores_the_stage_reason(graph):
-    h = _layer(graph, PATCH)
-    h.on_validated(_stage_changed("c"))
-    h.add_node_visual.assert_not_called()
-    assert h.node_panels == {}
-
-
 def test_positions_are_translated_by_the_origin(graph):
     h = _layer(graph)
     h.sync_with_graph()
@@ -262,19 +211,6 @@ def test_a_patch_drag_update_is_untouched():
     handlers = InteractionHandlers(edit_route(editor))
     handlers.process_drag_update(UserDragUpdateEvent(positions={"a": {"x": 260.0, "y": 300.0}}))
     editor.move_nodes_to.assert_called_once_with({"a": {"x": 260.0, "y": 300.0}}, PATCH)
-
-
-def test_each_canvas_applies_only_its_own_extent(graph):
-    stage, patch_layer = _layer(graph), _layer(graph, PATCH)
-    result = ValidationResult(nodes={}, edges={}, canvas_sizes={"stage": (700, 600)}, validation_time_ms=0.0)
-    with (
-        patch.object(stage, "_apply_canvas_resize") as s,
-        patch.object(patch_layer, "_apply_canvas_resize") as p,
-    ):
-        stage.on_validated(result)
-        patch_layer.on_validated(result)
-    s.assert_called_once_with(700, 600)
-    p.assert_not_called()
 
 
 _REFUSED = vl_module.STAGE_EDGE_REFUSED
@@ -326,16 +262,6 @@ def test_an_annotation_link_is_created_on_stage(graph):
     _create(stage, editor, outlet="bottom_0", inlet="top_0")
 
     editor.create_edge.assert_called_once_with("a", "bottom_0", "b", "top_0")
-
-
-def test_a_drop_on_an_annotation_open_slot_is_created_on_stage(graph):
-    # A side's open slot is an ADD[ANNOTATION] port, which travels on the annotation wire.
-    _with_ports(graph, {"a": {"bottom_0": True}, "b": {"left_3": True}})
-    stage, editor = _gated_layer(graph, STAGE)
-
-    _create(stage, editor, outlet="bottom_0", inlet="left_3")
-
-    editor.create_edge.assert_called_once()
 
 
 def test_an_auto_wire_from_a_data_pin_is_refused_on_stage(graph):

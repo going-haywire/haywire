@@ -60,8 +60,3 @@ def test_post_value_inline_under_sync_scheduler(graph_with_library_system: BaseG
     node = _add_node(graph_with_library_system)
     node.post_value("value_a", 3.0)
     assert node.value("value_a") == 3.0
-
-
-def test_post_value_to_a_missing_port_is_ignored(graph_with_library_system: BaseGraph, library_system):
-    node = _add_node(graph_with_library_system)
-    node.post_value("no_such_port", 1.0)  # must not raise

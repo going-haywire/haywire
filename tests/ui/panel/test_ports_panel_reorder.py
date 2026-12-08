@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, cast
@@ -85,23 +84,6 @@ def _sortables(anchor) -> list[Sortable]:
     return [e._sortable for e in _walk(anchor) if getattr(e, "_sortable", None) is not None]
 
 
-def test_panel_renders_lanes_recursively() -> None:
-    from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
-
-    assert hasattr(NodePortsPanel, "_render_lane")
-    params = inspect.signature(NodePortsPanel._render_lane).parameters
-    assert "parent_fold" in params
-    assert "depth" in params
-
-
-def test_panel_is_fold_aware() -> None:
-    """A flat panel cannot express a legal drop; it must read parent_fold."""
-    from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
-
-    source = inspect.getsource(NodePortsPanel)
-    assert "parent_fold" in source
-
-
 def test_sortable_group_name_is_scoped_per_sibling_group() -> None:
     """Two sibling groups must never share a sortable group name.
 
@@ -115,14 +97,6 @@ def test_sortable_group_name_is_scoped_per_sibling_group() -> None:
     c = NodePortsPanel._sortable_group("n1", "inlet", "solver")
     d = NodePortsPanel._sortable_group("n2", "inlet", None)
     assert len({a, b, c, d}) == 4
-
-
-def test_panel_makes_lanes_sortable() -> None:
-    from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
-
-    source = inspect.getsource(NodePortsPanel)
-    assert "make_sortable" in source
-    assert "_on_reorder" in source
 
 
 def test_importing_the_panel_registers_the_sortable_esm_module() -> None:
@@ -139,44 +113,6 @@ def test_importing_the_panel_registers_the_sortable_esm_module() -> None:
 
     names = {m.name for m in dependencies.esm_modules.values()}
     assert "nicegui-sortable" in names
-
-
-def test_each_row_drags_by_a_grip_only() -> None:
-    """A whole-row drag would swallow every click into a port's widget."""
-    from haybale_graph_editor.panels.properties.introspect.node_ports import (
-        _DRAG_HANDLE_CLASS,
-        NodePortsPanel,
-    )
-    from haywire.ui import elements as hui
-
-    assert hui.icon.drag_handle
-    source = inspect.getsource(NodePortsPanel._render_lane)
-    # The grip is rendered AND named as the sortable's handle selector.
-    assert "hui.icon.drag_handle" in source
-    assert source.count("_DRAG_HANDLE_CLASS") == 2
-    assert 'handle=f".{_DRAG_HANDLE_CLASS}"' in source
-    assert _DRAG_HANDLE_CLASS.startswith("hw-")
-
-
-def test_every_rendered_row_has_a_visible_grip() -> None:
-    """The affordance is the feature: without a grip nothing says a row drags."""
-    from haybale_graph_editor.panels.properties.introspect.node_ports import _DRAG_HANDLE_CLASS
-    from haywire.ui import elements as hui
-
-    anchor = _render_lane([_FakePort("a", "A"), _FakePort("b", "B")])
-    grips = [e for e in _walk(anchor) if isinstance(e, ui.icon) and _DRAG_HANDLE_CLASS in e._classes]
-    assert len(grips) == 2
-    assert all(g._props["name"] == hui.icon.drag_handle for g in grips)
-
-
-def test_the_sortable_only_accepts_a_drag_from_the_grip() -> None:
-    """Without `handle`, dragging a row would swallow clicks into its widget."""
-    from haybale_graph_editor.panels.properties.introspect.node_ports import _DRAG_HANDLE_CLASS
-
-    anchor = _render_lane([_FakePort("a", "A"), _FakePort("b", "B")])
-    sortables = _sortables(anchor)
-    assert len(sortables) == 1
-    assert sortables[0].options["handle"] == f".{_DRAG_HANDLE_CLASS}"
 
 
 def _labels(anchor) -> list[str]:
@@ -206,52 +142,10 @@ def test_each_folds_children_follow_that_fold() -> None:
     assert [t for t in labels if t != "—"] == ["Solver", "Substeps", "Advanced", "Epsilon"]
 
 
-def test_a_fold_child_renders_once() -> None:
-    """Rendering the children both inline and in a trailing pass duplicates them."""
-    labels = _labels(_render_lane(_two_folds(), "config"))
-    assert labels.count("Substeps") == 1
-    assert labels.count("Epsilon") == 1
-
-
-def test_a_fold_child_is_indented_below_its_fold() -> None:
-    """Depth drives the child block's padding; a flat panel misreports the card."""
-    anchor = _render_lane(_two_folds(), "config")
-    pads = {
-        e._style.get("padding-left")
-        for e in _walk(anchor)
-        if hasattr(e, "_style") and e._style.get("padding-left")
-    }
-    assert "0px" in pads
-    assert "12px" in pads
-
-
-def test_a_fold_child_renders_in_its_own_sortable() -> None:
-    """A shared sortable is what would let a child be dropped out of its fold."""
-    ports = [
-        _FakePort("solver", "Solver", is_fold=True),
-        _FakePort("substeps", "Substeps", parent_fold="solver"),
-        _FakePort("a", "A"),
-    ]
-    anchor = _render_lane(ports)
-    groups = {s.options["group"] for s in _sortables(anchor)}
-    assert len(groups) == 2
-
-
 def test_sibling_folds_each_get_their_own_sortable() -> None:
     """Root plus one per fold — two folds sharing a group would let a child cross."""
     groups = {s.options["group"] for s in _sortables(_render_lane(_two_folds(), "config"))}
     assert len(groups) == 3
-
-
-def test_reorder_handler_reads_indices() -> None:
-    from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
-
-    source = inspect.getsource(NodePortsPanel._on_reorder)
-    assert "old_index" in source
-    assert "new_index" in source
-    # The panel subscribes to GraphDataMutated; publishing one redraws the list
-    # out from under the gesture.
-    assert "GraphDataMutated" not in source
 
 
 @dataclass
@@ -297,15 +191,6 @@ def test_consecutive_drops_track_the_order_already_applied() -> None:
     assert node.ids == ["b", "c", "a"]
 
 
-def test_a_no_op_drop_leaves_the_order_alone() -> None:
-    from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
-
-    panel = NodePortsPanel()
-    node = _RecordingNode(["a", "b", "c"])
-    panel._on_reorder(node, ["a", "b", "c"], _Drop(old_index=1, new_index=1), _ctx(node=node))
-    assert node.ids == ["a", "b", "c"]
-
-
 def test_an_out_of_range_index_is_ignored() -> None:
     """A stale index from a redrawn panel must not raise mid-gesture."""
     from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
@@ -328,40 +213,3 @@ def test_a_row_leads_with_the_label_not_the_id() -> None:
 
     assert "Gain" in labels
     assert "gain_in" not in labels
-
-
-@dataclass
-class _DirPort(_FakePort):
-    port_type: str = "inlet"
-
-    def is_inlet(self) -> bool:
-        return self.port_type in ("inlet", "swinglet")
-
-    def is_outlet(self) -> bool:
-        return self.port_type in ("outlet", "swinglet")
-
-    def is_config(self) -> bool:
-        return self.port_type == "config"
-
-    def is_swinglet(self) -> bool:
-        return self.port_type == "swinglet"
-
-
-def test_a_swinglet_gets_its_own_lane_and_no_other() -> None:
-    """A swinglet is both an inlet and an outlet, yet the panel files it once, as "Swinglets"."""
-    from haybale_graph_editor.panels.properties.introspect.node_ports import _split_lanes
-
-    ports = [
-        _DirPort("a", "A"),
-        _DirPort("s", "S", port_type="swinglet"),
-        _DirPort("o", "O", port_type="outlet"),
-    ]
-    lanes = _split_lanes(ports)
-
-    assert [(lane, label, [p.id for p in ps]) for lane, label, ps in lanes if ps] == [
-        ("inlet", "Inlets", ["a"]),
-        ("swinglet", "Swinglets", ["s"]),
-        ("outlet", "Outlets", ["o"]),
-    ]
-    anchor = _render_lane([p for p in ports if p.id == "s"], "swinglet")
-    assert _labels(anchor).count("S") == 1

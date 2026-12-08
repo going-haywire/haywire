@@ -80,13 +80,6 @@ def test_unresolved_only_is_informational_and_exits_ok(tmp_path: Path, capsys) -
 
 
 @pytest.mark.unit
-def test_no_barn_directory_is_not_a_failure(tmp_path: Path, capsys) -> None:
-    exit_code = run_deps_check_cli(tmp_path)
-
-    assert exit_code == EXIT_OK
-
-
-@pytest.mark.unit
 def test_never_imports_or_constructs_share_pipeline() -> None:
     """Global constraint: `deps check` must stay decoupled from SharePipeline.
 

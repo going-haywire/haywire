@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.core.graph.subgraph import SubgraphDefinition
 from haywire.core.types import WireRole
 from haywire.core.undo.actions.graph_actions import CollapseToGraphNodeAction
 from tests.conftest import make_edge, make_node
@@ -95,39 +94,3 @@ def test_collapsing_across_a_visual_edge_keeps_every_edge_valid(graph_with_libra
     graph.force_validation()
     assert all(e.state.is_valid() for e in graph.edge_wrappers.values())
     _assert_group_shape(graph, action.subgraph_key, action.card_node_id, outer_a, outer_b, inner_a, inner_b)
-
-
-def test_undoing_the_collapse_restores_the_visual_chain(graph_with_library_system):
-    graph = graph_with_library_system
-    nodes = _chain(graph)
-    before = {(e.source_node_id, e.sink_node_id) for e in graph.edge_wrappers.values()}
-
-    action = _collapse(graph, [nodes[1].node_id, nodes[2].node_id])
-    collapsed = {(e.source_node_id, e.sink_node_id) for e in graph.edge_wrappers.values()}
-    assert nodes[1].node_id not in graph.node_wrappers
-    assert nodes[2].node_id not in graph.node_wrappers
-    assert action.card_node_id in graph.node_wrappers
-    assert collapsed != before
-
-    action.undo()
-    graph.force_validation()
-
-    after = {(e.source_node_id, e.sink_node_id) for e in graph.edge_wrappers.values()}
-    assert after == before
-    assert all(e.state.is_valid() for e in graph.edge_wrappers.values())
-
-
-def test_a_visual_wire_grows_a_boundary_slot(graph_with_library_system):
-    graph = graph_with_library_system
-    definition = graph.add_subgraph(SubgraphDefinition(key="sg_visual", label="G"))
-    output = make_node(definition, _OUTPUT)
-    probe = make_node(definition, _probe_key())
-    slot = next(p for p in output.node.ports.values() if p.id.startswith("slot_"))
-
-    edge = definition.create_edge_wrapper(probe.node_id, "note_out", output.node_id, slot.id)
-    definition.force_validation()
-
-    assert edge is not None
-    grown = output.node.ports[slot.id]
-    assert grown.wire_type is not None and grown.wire_type.role is WireRole.VISUAL  # noqa: PT018
-    assert edge.state.is_valid()

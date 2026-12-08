@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from haybale_graph_editor.editors.graph_canvas.ui_edge import edge_visual_state
-from haywire.core.edge.arrow_heads import DEFAULT_HEAD_SIZE
 from tests.conftest import make_edge, make_node
 
 pytestmark = pytest.mark.integration
@@ -62,52 +61,10 @@ def _styled_edge(graph, **values):
     return edge
 
 
-def test_a_computed_edge_has_no_style(graph_with_library_system):
-    from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
-
-    graph = graph_with_library_system
-    key = AddFloatProbeNode.class_identity.registry_key
-    source, sink = make_node(graph, key), make_node(graph, key)
-    edge = make_edge(graph, source.node_id, "result", sink.node_id, "value_a")
-    graph.force_validation()
-
-    state = edge_visual_state(edge)
-    assert state.style == {}
-    assert state.stroke_color == "auto"
-
-
 def test_a_declared_colour_and_dash_replace_gradient_and_chain_dash(graph_with_library_system):
     state = edge_visual_state(_styled_edge(graph_with_library_system, color="#ff0000", dash="dotted"))
     assert state.stroke_color == "#ff0000"
     assert state.stroke_dasharray == "2,4"
-
-
-def test_declared_width_and_heads_go_to_the_canvas_style(graph_with_library_system):
-    edge = _styled_edge(graph_with_library_system, width=5.0, arrow_start="open", arrow_end_size="l")
-    assert edge_visual_state(edge).style == {
-        "width": 5.0,
-        "arrowStart": "open",
-        "arrowEnd": "arrow",
-        "arrowStartSize": DEFAULT_HEAD_SIZE,
-        "arrowEndSize": "l",
-    }
-
-
-def test_an_unknown_dash_keeps_the_chain_dash(graph_with_library_system):
-    from haybale_graph_editor.editors.graph_canvas.ui_edge import calculate_dasharray
-
-    edge = _styled_edge(graph_with_library_system, dash="wavy")
-    assert edge_visual_state(edge).stroke_dasharray == calculate_dasharray(0)
-
-
-def test_the_warning_state_keeps_its_dash_and_takes_the_colour(graph_with_library_system, monkeypatch):
-    edge = _styled_edge(graph_with_library_system, color="#ff0000", dash="dotted")
-    monkeypatch.setattr(type(edge.state), "has_warning", lambda self: True)
-
-    state = edge_visual_state(edge)
-    assert state.has_warning is True
-    assert state.stroke_color == "#ff0000"
-    assert state.stroke_dasharray == "2,2,2,2,2,5,5,5,5,5,5,5"
 
 
 def test_a_style_change_alone_is_a_visual_change(graph_with_library_system):

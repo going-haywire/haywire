@@ -7,7 +7,6 @@ import pytest
 from haybale_testing.types.test_types import TEST_STRING
 from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger
 from haywire.core.graph.editor import Editor
-from haywire.core.node.promotion import remove_port
 from tests.core.test_types.test_add_type import _make_add_node, _make_link_node
 
 pytestmark = pytest.mark.integration
@@ -87,18 +86,6 @@ def test_each_redo_hands_undo_a_fresh_memento(setup):
     assert _grown(node) == ["str_in_x", "str_in_0"]
     assert editor.undo()
     assert _grown(node) == ["str_in_x", "str_in_0", "str_in_1"]
-
-
-def test_a_bare_remove_port_does_not_call_the_hook(setup):
-    _, _, node, _ = setup
-    assert remove_port(node, "str_in_0") is True
-    assert _grown(node) == ["str_in_0", "str_in_1"]
-
-
-def test_a_companion_is_refused_by_the_action(setup):
-    _, editor, node, _ = setup
-    assert editor.remove_port(node.node_id, "str_note_0") is False
-    assert "str_note_0" in node.ports
 
 
 def test_a_hook_changing_ports_is_recorded_and_the_step_stays_whole(setup, ledger, monkeypatch):

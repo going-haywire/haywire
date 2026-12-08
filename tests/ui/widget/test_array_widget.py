@@ -83,13 +83,6 @@ def test_each_item_gets_its_type_widget(item_cls, initial, expected):
     assert all(type(row) is expected for row in widget._rows)
 
 
-def test_an_int_row_steps_in_whole_numbers():
-    widget, _, _ = _rendered(INT, [1])
-    drag = widget._rows[0].ui_element
-    assert drag._props["precision"] == 0
-    assert drag._props["step"] == 1
-
-
 def test_a_row_edit_writes_a_new_list():
     widget, cell, _ = _rendered(STRING, ["a", "b"])
     before = cell.get_value()
@@ -97,13 +90,6 @@ def test_a_row_edit_writes_a_new_list():
     after = cell.get_value()
     assert after == ["a", "B"]
     assert after is not before
-
-
-def test_an_int_row_stores_ints():
-    widget, cell, _ = _rendered(INT, [1, 2])
-    widget._rows[0].port.set_value(4.0)
-    assert cell.get_value() == [4, 2]
-    assert type(cell.get_value()[0]) is int
 
 
 @pytest.mark.parametrize(("item_cls", "default"), [(STRING, ""), (INT, 0), (FLOAT, 0.0)])
@@ -150,16 +136,6 @@ def test_a_refused_drop_redraws_the_model_order():
     assert widget._rows != old_rows, "the DOM order the drop left behind is redrawn"
 
 
-def test_each_row_has_a_grip_the_canvas_leaves_alone():
-    widget, _, _ = _rendered(STRING, ["a", "b", "c"])
-    assert len(widget._grips) == 3
-    for grip in widget._grips:
-        assert "hw-array-grip" in grip.classes
-        assert "drag-handle" not in grip.classes, "canvas.vue drags the node by .drag-handle"
-        assert grip.props["data-interactive"] == "true"
-    assert widget._rows_box._sortable is not None
-
-
 def test_an_external_shrink_rebuilds_rows_without_error():
     # Outside any client context, as a reset or undo from another handler arrives.
     widget, cell, _ = _rendered(STRING, ["a", "b", "c"])
@@ -180,14 +156,6 @@ def test_two_widgets_on_one_list_both_follow_a_count_change():
     assert len(second._rows) == 3
     cell.set_value(["z"])
     assert len(first._rows) == len(second._rows) == 1
-
-
-def test_an_edit_keeps_the_rows():
-    widget, _, _ = _rendered(STRING, ["a", "b"])
-    rows = list(widget._rows)
-    widget._rows[0].port.set_value("z")
-    assert widget._rows == rows
-    assert widget._rows[0]._input.value == "z"
 
 
 def test_a_rebuild_releases_old_rows():

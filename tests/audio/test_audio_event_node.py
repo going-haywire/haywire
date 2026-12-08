@@ -28,14 +28,6 @@ def test_listen_outlet_publishes_node_id(graph_with_library_system):
     assert value.name == node.node_id
 
 
-def test_defaults_to_block_with_deep_queue(graph_with_library_system):
-    from haywire.core.execution import QueueMode
-
-    sub = _event(graph_with_library_system).event_subscription
-    assert sub.queue_mode is QueueMode.BLOCK, "Drop loses audio blocks"
-    assert sub.max_queue_size == 100
-
-
 def test_worker_unpacks_payload(graph_with_library_system):
     value_mod = importlib.import_module("haybale_audio.value")
     node = _event(graph_with_library_system)

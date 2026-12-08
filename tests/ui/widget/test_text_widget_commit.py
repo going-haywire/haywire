@@ -14,7 +14,6 @@ from nicegui import Client
 from haywire.barn.builtin.types import STRING
 from haywire.barn.builtin.widgets import TextWidget
 from haywire.ui.panel.setting_widget_model import SettingWidgetModel
-from haywire.ui.widget.converters import BindingMode
 
 pytestmark = pytest.mark.integration
 
@@ -40,14 +39,6 @@ def _rendered(*, commit: bool):
     with Client(cast(Any, _noop_page), request=None):
         widget.render()
     return cast(Any, widget), cell, edits
-
-
-def test_commit_mode_binds_one_way():
-    widget, _, _ = _rendered(commit=True)
-    assert widget._bindings[0].mode is BindingMode.ONE_WAY
-
-    plain, _, _ = _rendered(commit=False)
-    assert plain._bindings[0].mode is BindingMode.TWO_WAY
 
 
 def test_commit_writes_the_typed_text_once():

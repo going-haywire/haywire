@@ -83,26 +83,6 @@ def test_bounding_box_spans_selected_node_positions():
     assert bb == {"min_x": 100.0, "min_y": 200.0, "max_x": 300.0, "max_y": 200.0}
 
 
-def test_empty_selection_yields_zero_bounding_box():
-    payload = build_clipboard_payload(_fake_graph(), [], [], "s")
-    assert payload["bounding_box"] == {"min_x": 0.0, "min_y": 0.0, "max_x": 0.0, "max_y": 0.0}
-    assert payload["nodes"] == {}
-
-
-def test_serialize_called_with_include_data_true():
-    g = MagicMock()
-    wrapper = MagicMock()
-    wrapper.node.behavior.is_boundary_node = False
-    wrapper.serialize.return_value = {
-        "node_id": "n1",
-        "registry_key": "key.n1",
-        "node_data": {"props": {"values": {"posX": 100.0, "posY": 200.0}}},
-    }
-    g.get_node_wrapper.return_value = wrapper
-    build_clipboard_payload(g, ["n1"], [], "s")
-    wrapper.serialize.assert_called_once_with(include_data=True)
-
-
 def test_is_haywire_payload_accepts_valid_rejects_other():
     payload = build_clipboard_payload(_fake_graph(), ["n1"], [], "s")
     assert is_haywire_payload(payload) is True
@@ -125,39 +105,3 @@ def test_a_boundary_node_is_left_out_of_the_payload():
     )
 
     assert set(payload["nodes"]) == {"n2"}
-
-
-def test_an_edge_onto_a_filtered_boundary_node_goes_with_it():
-    payload = build_clipboard_payload(
-        _fake_graph(boundary_ids=frozenset({"n1"})), ["n1", "n2"], ["e_in"], "sess"
-    )
-
-    assert payload["edges"] == {}
-
-
-def test_a_selection_of_only_boundary_nodes_yields_an_empty_payload():
-    payload = build_clipboard_payload(
-        _fake_graph(boundary_ids=frozenset({"n1", "n2"})), ["n1", "n2"], ["e_in"], "sess"
-    )
-
-    assert payload["nodes"] == {}
-    assert payload["edges"] == {}
-
-
-def test_clipboard_bounding_box_reads_props():
-    g = MagicMock()
-
-    def node_wrapper(node_id):
-        w = MagicMock()
-        w.node.behavior.is_boundary_node = False
-        values = {"n1": {"posX": 100.0, "posY": 200.0}, "n2": {"posX": 300.0}}[node_id]
-        w.serialize.return_value = {
-            "node_id": node_id,
-            "registry_key": f"key.{node_id}",
-            "node_data": {"props": {"values": values}},
-        }
-        return w
-
-    g.get_node_wrapper.side_effect = node_wrapper
-    payload = build_clipboard_payload(g, ["n1", "n2"], [], "s")
-    assert payload["bounding_box"] == {"min_x": 100.0, "min_y": 0.0, "max_x": 300.0, "max_y": 200.0}

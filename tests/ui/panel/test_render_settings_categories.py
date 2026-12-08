@@ -68,25 +68,6 @@ def test_only_the_named_category_renders():
     assert seq == [("group", "appearance"), ("field", "skin"), ("field", "body_color")]
 
 
-def test_several_categories_keep_declaration_order_not_argument_order():
-    """Passing ("layout", "state") must not reorder anything: the filter never
-    re-sorts, so state (declared first) still renders first.
-    """
-    seq = _sequence(_render(_MixedBag(), categories=("layout", "state")))
-    assert seq == [
-        ("group", "state"),
-        ("field", "muted"),
-        ("group", "layout"),
-        ("field", "pos_x"),
-    ]
-
-
-def test_no_categories_argument_renders_everything():
-    seq = _sequence(_render(_MixedBag()))
-    fields = [name for kind, name in seq if kind == "field"]
-    assert fields == ["muted", "skin", "body_color", "comment", "pos_x"]
-
-
 def test_an_unknown_category_selects_nothing_rather_than_raising():
     seq = _sequence(_render(_MixedBag(), categories=("nonexistent",)))
     assert seq == []

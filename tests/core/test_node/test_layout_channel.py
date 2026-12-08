@@ -6,8 +6,7 @@ import copy
 
 import pytest
 
-from haywire.core.node.layout import PATCH, LayoutChannel, position_of, with_position
-from haywire.core.node.properties import NodeProperties
+from haywire.core.node.layout import LayoutChannel, position_of, with_position
 
 SWAPPED = LayoutChannel(
     "swapped", x="posY", y="posX", width="height", height="width", size_adapt="size_adapt", z="z"
@@ -19,10 +18,6 @@ def _node(values: dict | None = None) -> dict:
         "node_id": "n1",
         "node_data": {"props": {"values": dict(values or {}), "other": 1}, "store": {"k": "v"}},
     }
-
-
-def test_patch_names_the_pos_fields():
-    assert (PATCH.name, PATCH.x, PATCH.y) == ("patch", "posX", "posY")
 
 
 def test_position_of_reads_props_values():
@@ -44,19 +39,6 @@ def test_with_position_copies():
     assert result["props"]["values"] == {"width": 300, "posX": 1.0, "posY": 2.0}
     assert result["props"]["other"] == 1
     assert result["store"] == {"k": "v"}
-
-
-def test_with_position_accepts_none():
-    assert with_position(None, 1.0, 2.0) == {"props": {"values": {"posX": 1.0, "posY": 2.0}}}
-
-
-def test_a_channel_names_the_fields():
-    props = NodeProperties()
-    props.set_position((1.0, 2.0), SWAPPED)
-    assert props.posY == 1.0
-    assert props.posX == 2.0
-    assert props.get_position(SWAPPED) == (1.0, 2.0)
-    assert props.get_position() == (2.0, 1.0)
 
 
 @pytest.mark.integration

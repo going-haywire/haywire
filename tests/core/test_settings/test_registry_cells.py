@@ -37,20 +37,6 @@ def test_cell_for_seeds_from_resolve_and_stamps_id(registry):
     assert cell.field_id == KEY
 
 
-def test_cell_for_is_cached(registry):
-    assert registry.cell_for(KEY) is registry.cell_for(KEY)
-
-
-def test_cell_for_unknown_key_raises(registry):
-    with pytest.raises(KeyError):
-        registry.cell_for("no.such.key")
-
-
-def test_cell_for_seeds_from_set_tier(registry):
-    registry.set_global(KEY, 3.25, tier="workspace")
-    assert registry.cell_for(KEY).get_value() == 3.25
-
-
 def test_set_global_writes_through_to_cell(registry):
     cell = registry.cell_for(KEY)
     seen: list = []

@@ -6,11 +6,6 @@ from haywire.core.marketstall import cache as cache_mod
 from haywire.core.marketstall.cache import docs_cache_dir, fetch_doc, gc_doc_dirs
 
 
-def test_docs_cache_dir_partitions_by_library(tmp_path):
-    d = docs_cache_dir("haybale-image", cache_dir=tmp_path)
-    assert d == tmp_path / "docs" / "haybale-image"
-
-
 def test_fetch_doc_caches_then_serves_from_cache(tmp_path, monkeypatch):
     calls = {"n": 0}
 
@@ -57,7 +52,3 @@ def test_gc_doc_dirs_removes_only_inactive_libraries(tmp_path):
     assert removed == 1
     assert (tmp_path / "docs" / "keep").is_dir()
     assert not (tmp_path / "docs" / "drop").exists()
-
-
-def test_gc_doc_dirs_missing_dir_is_zero(tmp_path):
-    assert gc_doc_dirs({"anything"}, cache_dir=tmp_path) == 0

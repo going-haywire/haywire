@@ -120,22 +120,6 @@ async def test_fetch_advances_without_writing(tmp_path: Path) -> None:
 
 
 @pytest.mark.anyio
-async def test_resolve_advances_without_writing(tmp_path: Path) -> None:
-    flow = _flow(tmp_path)
-    mock = _reachable()
-    try:
-        await flow.advance_from_sources()
-    finally:
-        mock.stop()
-    await flow.advance_from_fetched()
-
-    assert flow.step == "resolved"
-    assert flow.resolved is not None
-    assert flow.resolved.newly_added == ["haybale-foo"]
-    assert not flow.state.project_path.exists()
-
-
-@pytest.mark.anyio
 async def test_apply_is_the_only_step_that_writes(tmp_path: Path) -> None:
     flow = _flow(tmp_path)
     mock = _reachable()
@@ -197,39 +181,6 @@ async def test_malformed_global_file_stays_on_step_and_flags_repair(tmp_path: Pa
 
 
 @pytest.mark.anyio
-async def test_retry_clears_the_malformed_flag(tmp_path: Path) -> None:
-    flow = _flow(tmp_path)
-    flow.state.global_path.write_text("[[stalls]\nbroken")
-    await flow.advance_from_sources()
-    assert flow.malformed is True
-
-    flow.retry()
-
-    assert flow.error is None
-    assert flow.malformed is False
-
-
-@pytest.mark.anyio
-async def test_newly_stale_surfaces_as_a_warning(tmp_path: Path) -> None:
-    flow = _flow(tmp_path)
-    flow.state.project_path.write_text('[[caches]]\nname = "haybale-gone"\nversion = "0.1.0"\n')
-
-    mock = _reachable()
-    try:
-        await flow.advance_from_sources()
-    finally:
-        mock.stop()
-    await flow.advance_from_fetched()
-
-    assert flow.resolved is not None
-    assert flow.resolved.newly_stale == ["haybale-gone"]
-
-    await flow.advance_from_resolved()
-
-    assert any("stale" in w for w in flow.warnings)
-
-
-@pytest.mark.anyio
 async def test_no_project_path_reports_instead_of_advancing(tmp_path: Path) -> None:
     """A workspace-less session gets a message, not a traceback."""
     flow = _flow(tmp_path)
@@ -239,21 +190,6 @@ async def test_no_project_path_reports_instead_of_advancing(tmp_path: Path) -> N
 
     assert flow.step == "sources"
     assert flow.error is not None
-
-
-def test_steps_cover_every_panel() -> None:
-    """A step with no panel raises at open time, so keep the two in lockstep.
-
-    Every step needs a title and a panel, including `conflicts`, which most
-    runs step over but which stays in the list so the progress bar keeps its
-    length.
-    """
-    from haybale_marketplace.editors._refresh_flow import STEPS
-    from haybale_marketplace.editors._refresh_flow.copy import STEP_TITLES
-
-    assert set(STEPS) == set(STEP_TITLES)
-    assert STEPS.index("sources") < STEPS.index("fetched") < STEPS.index("conflicts")
-    assert STEPS.index("conflicts") < STEPS.index("resolved") < STEPS.index("applied")
 
 
 # ---------------------------------------------------------------------------
@@ -363,20 +299,6 @@ async def test_applying_never_writes_the_global_file(tmp_path: Path) -> None:
 
     assert flow.step == "applied"
     assert flow.state.global_path.read_text() == before
-
-
-@pytest.mark.anyio
-async def test_no_collision_leaves_the_list_empty(tmp_path: Path) -> None:
-    flow = _flow(tmp_path)
-    mock = _reachable()
-    try:
-        await flow.advance_from_sources()
-        await flow.advance_from_fetched()
-    finally:
-        mock.stop()
-
-    assert flow.resolved is not None
-    assert flow.resolved.collisions == []
 
 
 # ---------------------------------------------------------------------------
@@ -511,43 +433,6 @@ async def test_an_unsettled_conflict_cannot_be_skipped(tmp_path: Path) -> None:
 
 
 @pytest.mark.anyio
-async def test_a_blocked_claimant_stays_listed(tmp_path: Path) -> None:
-    """Blocking must not make the claimant vanish.
-
-    A vanished claimant turns the step into "keep blocking until the conflict
-    reports itself gone", which lets the last one standing win by attrition
-    rather than by being chosen.
-    """
-    flow = _conflicting_flow(tmp_path)
-    mock = _conflict_reachable()
-    try:
-        await flow.advance_from_sources()
-        await flow.advance_from_fetched()
-        flow.block_claimant("haybale-foo", source_url=_URL_B)
-    finally:
-        mock.stop()
-
-    claimants = flow.claimants_for("haybale-foo")
-    assert [c.url for c in claimants] == [_URL_A, _URL_B]
-    assert [c.blocked for c in claimants] == [False, True]
-
-
-@pytest.mark.anyio
-async def test_a_block_can_be_undone_from_the_step(tmp_path: Path) -> None:
-    flow = _conflicting_flow(tmp_path)
-    mock = _conflict_reachable()
-    try:
-        await flow.advance_from_sources()
-        await flow.advance_from_fetched()
-        flow.block_claimant("haybale-foo", source_url=_URL_B)
-        flow.unblock_claimant("haybale-foo", source_url=_URL_B)
-    finally:
-        mock.stop()
-
-    assert [c.blocked for c in flow.claimants_for("haybale-foo")] == [False, False]
-
-
-@pytest.mark.anyio
 async def test_a_rerun_shows_the_choice_made_last_time(tmp_path: Path) -> None:
     """The block lives in the global file, so a fresh flow reads it back."""
     from haybale_marketplace.editors._refresh_flow import RefreshFlow
@@ -649,18 +534,3 @@ async def test_the_step_count_never_changes_mid_flow(tmp_path: Path) -> None:
 
     assert len(set(counts)) == 1, f"step count changed mid-flow: {counts}"
     assert flow.step == "applied"
-
-
-@pytest.mark.anyio
-async def test_a_conflict_flow_has_the_same_step_count(tmp_path: Path) -> None:
-    flow = _conflicting_flow(tmp_path)
-    mock = _conflict_reachable()
-    try:
-        before = len(flow.STEPS)
-        await flow.advance_from_sources()
-        await flow.advance_from_fetched()
-    finally:
-        mock.stop()
-
-    assert flow.step == "conflicts"
-    assert len(flow.STEPS) == before

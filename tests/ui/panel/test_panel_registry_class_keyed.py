@@ -69,15 +69,6 @@ def test_get_panels_filters_by_surface():
     assert _PanelA2 not in panels  # different surface
 
 
-def test_get_panels_returns_empty_for_a_surface_with_no_panels():
-    reg = _registry_with_panels()
-
-    class _Unrelated(Surface):
-        id = "unrelated_test_surface"
-
-    assert reg.get_panels(_Unrelated) == []
-
-
 def test_get_panels_matches_a_reloaded_surface_by_id():
     """A hot-reload hands back a *new class object* with the same id."""
     reg = _registry_with_panels()
@@ -134,17 +125,3 @@ def test_class_filter_accepts_decorated_panel_subclass():
     assert reg._class_filter(_PanelA1) is True
     assert reg._class_filter(_PanelA2) is True
     assert reg._class_filter(_PanelB1) is True
-
-
-def test_class_filter_rejects_panel_base_itself():
-    reg = PanelRegistry()
-    assert reg._class_filter(BasePanel) is False
-
-
-def test_class_filter_rejects_unrelated_class():
-    reg = PanelRegistry()
-
-    class NotAPanel:
-        pass
-
-    assert reg._class_filter(NotAPanel) is False

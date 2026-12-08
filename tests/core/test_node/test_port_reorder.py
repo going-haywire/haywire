@@ -41,25 +41,9 @@ def test_reorder_ignores_unknown_ids(graph_with_library_system) -> None:
     assert _inlet_ids(probe)[:3] == ["c", "a", "b"]
 
 
-def test_reorder_is_a_noop_for_an_empty_list(graph_with_library_system) -> None:
-    probe = _make_probe(graph_with_library_system)
-    before = {p.id: p.order for p in probe.ports.values()}
-    probe.reorder_ports([])
-    assert {p.id: p.order for p in probe.ports.values()} == before
-
-
 def test_order_survives_a_rejig(graph_with_library_system) -> None:
     """post_init runs rejig on every load; a re-added port must keep the user's order."""
     probe = _make_probe(graph_with_library_system)
     probe.reorder_ports(["dyn_c", "dyn_a", "dyn_b"])
     probe.rebuild()
     assert _inlet_ids(probe)[-3:] == ["dyn_c", "dyn_a", "dyn_b"]
-
-
-def test_promotion_record_carries_order() -> None:
-    from haywire.core.settings.settings import Promotion
-    from haywire.core.types.enums import PortType
-
-    record = Promotion(PortType.INLET)
-    assert record.order is None
-    assert record._replace(order=7).order == 7

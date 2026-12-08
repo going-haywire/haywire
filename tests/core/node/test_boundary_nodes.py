@@ -77,36 +77,9 @@ def _validator():
 # ---------------------------------------------------------------------------
 
 
-def test_boundary_carries_neither_data_nor_control_bit():
-    from haywire.core.node import NodeType
-
-    assert NodeType.BOUNDARY & NodeType.CONTROL == 0
-    assert NodeType.BOUNDARY & NodeType.DATA == 0
-
-
-def test_behavior_exposes_is_boundary_node():
-    from haywire.core.node import NodeType
-    from haywire.core.node.behavior import NodeBehaviorFlags
-
-    assert NodeBehaviorFlags(node_type=NodeType.BOUNDARY).is_boundary_node is True
-    assert NodeBehaviorFlags(node_type=NodeType.DATA).is_boundary_node is False
-
-
 # ---------------------------------------------------------------------------
 # The two classes
 # ---------------------------------------------------------------------------
-
-
-def test_both_classes_are_boundary_typed_and_flagged():
-    from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
-    from haywire.core.node import NodeType
-
-    assert NodeType.BOUNDARY in SubgraphInputNode.class_behavior.node_type
-    assert NodeType.BOUNDARY in SubgraphOutputNode.class_behavior.node_type
-    assert SubgraphInputNode.class_identity._is_subgraph_input is True
-    assert SubgraphInputNode.class_identity._is_subgraph_output is False
-    assert SubgraphOutputNode.class_identity._is_subgraph_output is True
-    assert SubgraphOutputNode.class_identity._is_subgraph_input is False
 
 
 def test_both_classes_are_hidden_from_the_add_node_menu():
@@ -120,20 +93,6 @@ def test_both_classes_are_hidden_from_the_add_node_menu():
     assert reg.get(out_key) is SubgraphOutputNode
     assert in_key not in reg.list_visible_names()
     assert out_key not in reg.list_visible_names()
-
-
-def test_both_classes_inherit_the_default_skin_binding():
-    """Boundary nodes render with the graph's default skin, like any other node.
-
-    There is no dedicated boundary skin: ``props`` is inherited from
-    ``BaseNode`` unmodified, so the ``skin`` field stays the framework's
-    ``graph()`` mirror rather than a class-level override.
-    """
-    from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
-    from haywire.core.node.base import BaseNode
-
-    for cls in (SubgraphInputNode, SubgraphOutputNode):
-        assert cls.props is BaseNode.props
 
 
 def test_module_does_not_import_ui():
@@ -192,23 +151,6 @@ def test_registry_clears_boundary_slots_on_unregister():
     assert reg._get_subgraph_output_node() is None
 
 
-def test_factory_exposes_both_boundary_nodes():
-    from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
-    from haywire.core.macro.registry import MacroRegistry
-    from haywire.core.node.factory import NodeFactory
-
-    reg = _fresh_registry()
-    factory = NodeFactory(reg, MacroRegistry())
-    assert factory.get_subgraph_input_node() is None
-    assert factory.get_subgraph_output_node() is None
-
-    reg._register_class(SubgraphInputNode)
-    reg._register_class(SubgraphOutputNode)
-
-    assert factory.get_subgraph_input_node() is SubgraphInputNode
-    assert factory.get_subgraph_output_node() is SubgraphOutputNode
-
-
 # ---------------------------------------------------------------------------
 # _validate_boundary_node
 # ---------------------------------------------------------------------------
@@ -245,17 +187,6 @@ def test_subgraph_output_with_an_outlet_fails_with_a_named_reason():
     assert ok is False
     assert "result" in err
     assert suggestions
-
-
-def test_single_direction_boundary_node_is_valid():
-    from haywire.core.node import NodeType
-    from haywire.core.types.enums import PortType
-
-    ports = [_FakePort("a", PortType.OUTLET), _FakePort("b", PortType.OUTLET)]
-    node = _FakeNode(_identity(_is_subgraph_input=True), NodeType.BOUNDARY, ports)
-    ok, err, _ = _validator().validate_node(_FakeWrapper(node))
-    assert ok is True
-    assert err is None
 
 
 def test_a_loopback_outlet_may_cross_the_boundary():

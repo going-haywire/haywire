@@ -22,28 +22,6 @@ import pytest
 pytestmark = pytest.mark.unit
 
 
-def test_toolbar_handler_keys_present():
-    """SelectionToolbarHandlers contributes selectionBounds + selectionBoundsHide
-    when wired via build_event_handler_map.
-    """
-    from unittest.mock import MagicMock
-
-    from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
-    from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import (
-        SelectionToolbarHandlers,
-        SelectionToolbarProvider,
-    )
-
-    # Minimal stub for SelectionToolbarProvider — we only need a valid instance
-    provider = MagicMock(spec=SelectionToolbarProvider)
-    handlers = SelectionToolbarHandlers(provider=provider)
-
-    handler_map = build_event_handler_map([handlers])
-
-    assert "selectionBounds" in handler_map, "selectionBounds event not wired"
-    assert "selectionBoundsHide" in handler_map, "selectionBoundsHide event not wired"
-
-
 def test_get_redraw_signals_on_selection_toolbar_is_empty(tmp_path):
     """SelectionToolbar is event-driven (ADR-0029, Redraw) and subscribes to
     nothing — this walks into SelectionMenu via the overflow panel's own

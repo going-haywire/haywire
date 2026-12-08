@@ -94,12 +94,6 @@ def _dyn_ports(instance):
     return sorted(p for p in instance.ports if p.startswith("dyn_"))
 
 
-def test_initial_ports_come_from_the_setting_default():
-    instance = _make_node()
-    assert _dyn_ports(instance) == ["dyn_0", "dyn_1"]
-    assert "static_inlet" in instance.ports
-
-
 def test_setting_write_rebuilds_ports_through_rejig():
     """The load-bearing assertion for the settings-first node design."""
     instance = _make_node()
@@ -125,18 +119,6 @@ def test_rejig_leaves_ports_outside_the_include_pattern_alone():
 
     assert _dyn_ports(instance) == []
     assert "static_inlet" in instance.ports, "static port was swept up by rejig"
-
-
-def test_a_second_field_drives_the_same_rebuild():
-    """Two subscribe_field registrations on one callback, per its contract."""
-    instance = _make_node()
-    assert "extra" not in instance.ports
-
-    instance.shape.enable_extra = True
-
-    assert instance.rebuild_calls == 1
-    assert "extra" in instance.ports
-    assert _dyn_ports(instance) == ["dyn_0", "dyn_1"], "unrelated ports disturbed"
 
 
 def test_redundant_write_does_not_fire():

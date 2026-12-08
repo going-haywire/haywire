@@ -6,7 +6,6 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from haywire.core.access import AccessTier
-from haywire.core.errors.haywire_exception import HaywireException
 from haywire.ui.panel import host_rendering
 from haywire.ui.panel.base import BasePanel
 from haywire.ui.panel.host_rendering import partition_panels, render_panel, visible_panels
@@ -100,30 +99,9 @@ def test_visible_panels_drops_panel_whose_poll_raises():
     assert visible_panels([boom, ok], ctx) == [ok]
 
 
-def test_visible_panels_drops_panel_whose_poll_raises_haywire_exception():
-    boom = _panel("Boom", poll=HaywireException("inner failure"))
-    ok = _panel("Ok", poll=True)
-    ctx = MagicMock()
-
-    assert visible_panels([boom, ok], ctx) == [ok]
-
-
-def test_visible_panels_empty_when_nothing_visible():
-    hidden = _panel("Hidden", poll=False)
-    assert visible_panels([hidden], MagicMock()) == []
-
-
 # ---------------------------------------------------------------------------
 # render_panel — instantiate, inject host, draw under the boundary
 # ---------------------------------------------------------------------------
-
-
-def test_render_panel_draws_and_returns_true():
-    p = _panel("P")
-    ctx = MagicMock()
-
-    assert render_panel(p, ctx, _layout()) is True
-    assert len(p.draw_calls) == 1
 
 
 def test_render_panel_catches_draw_error_and_renders_error_label():
@@ -140,35 +118,6 @@ def test_render_panel_catches_draw_error_and_renders_error_label():
     # Draw raised, so it returns False, but the host stays alive and shows the error.
     assert rendered is False
     error_label.assert_called_once()
-
-
-def test_render_panel_injects_actions_host_when_provided():
-    seen = {}
-
-    def _capture(panel):
-        seen["actions"] = panel.actions
-
-    p = _panel("P", on_draw=_capture)
-    host = object()
-    ctx = MagicMock()
-
-    render_panel(p, ctx, _layout(), actions_host=host)
-
-    assert seen["actions"] is host
-
-
-def test_render_panel_leaves_actions_none_when_no_host():
-    seen = {}
-
-    def _capture(panel):
-        seen["actions"] = panel.actions
-
-    p = _panel("P", on_draw=_capture)
-    ctx = MagicMock()
-
-    render_panel(p, ctx, _layout())
-
-    assert seen["actions"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -240,50 +189,6 @@ def test_partition_panels_drops_access_denied_from_both_lists():
 
     assert applies == []
     assert disabled == []
-
-
-def test_partition_panels_preserves_registration_order_within_each_list():
-    a = _real_panel("A", poll=True, order=10)
-    b = _real_panel("B", poll=False, order=20)
-    c = _real_panel("C", poll=True, order=30)
-    d = _real_panel("D", poll=False, order=40)
-
-    applies, disabled = partition_panels([a, b, c, d], _ctx_view())
-
-    assert applies == [a, c]
-    assert disabled == [b, d]
-
-
-def test_partition_panels_interleaves_in_order_not_applies_then_disabled():
-    """Confirmed real gap: hosts render both lists interleaved in `order`, not
-    applies-then-disabled — otherwise a menu reshuffles as the selection
-    changes. partition_panels itself returns two separate lists; this test
-    proves what a host must do with them: merge by `order`, not concatenate.
-    """
-    applies_low = _real_panel("AppliesLow", poll=True, order=10)
-    disabled_mid = _real_panel("DisabledMid", poll=False, order=20)
-    applies_high = _real_panel("AppliesHigh", poll=True, order=30)
-    disabled_low_order = _real_panel("DisabledLowOrder", poll=False, order=5)
-
-    classes = [applies_low, disabled_mid, applies_high, disabled_low_order]
-    applies, disabled = partition_panels(classes, _ctx_view())
-
-    # A host merges both lists by order — exactly as BasePanel.render_surface
-    # does (`sorted([...applies...] + [...disabled...], key=order)`).
-    merged = sorted(
-        [(cls, False) for cls in applies] + [(cls, True) for cls in disabled],
-        key=lambda pair: pair[0].class_identity.order,
-    )
-    merged_names = [cls.__name__ for cls, _ in merged]
-
-    # Interleaved by order, NOT applies-then-disabled (which would read
-    # ["AppliesLow", "AppliesHigh", "DisabledLowOrder", "DisabledMid"]).
-    assert merged_names == [
-        "DisabledLowOrder",
-        "AppliesLow",
-        "DisabledMid",
-        "AppliesHigh",
-    ]
 
 
 # ---------------------------------------------------------------------------

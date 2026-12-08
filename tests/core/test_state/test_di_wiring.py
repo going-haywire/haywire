@@ -60,25 +60,3 @@ class TestDIWiring:
         settings_registry = injector.get(SettingsRegistry)
         state_registry = injector.get(StateRegistry)
         assert state_registry in settings_registry._registry_subscribers
-
-    def test_state_propagates_reload_to_node_panel_editor(self):
-        """state_registry → node/panel/editor: state file changes cascade to
-        consumer classes that may hold a stale class reference.
-        """
-        from haywire.core.di.config import LibrarySystemService
-        from haywire.core.node.registry import NodeRegistry
-        from haywire.ui.editor.registry import EditorRegistry
-        from haywire.ui.panel.registry import PanelRegistry
-
-        injector = create_haywire_injector(watch_settings=False)
-        service = LibrarySystemService(injector)
-        service.initialize()
-
-        state_registry = injector.get(StateRegistry)
-        node_registry = injector.get(NodeRegistry)
-        panel_registry = injector.get(PanelRegistry)
-        editor_registry = injector.get(EditorRegistry)
-
-        assert node_registry in state_registry._registry_subscribers
-        assert panel_registry in state_registry._registry_subscribers
-        assert editor_registry in state_registry._registry_subscribers

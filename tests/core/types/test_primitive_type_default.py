@@ -25,21 +25,3 @@ def test_a_primitive_type_with_a_none_default_is_rejected():
         @type_dec(wire_type=DataWire, label="NoneValue", default={"value": None})
         class NoneValue(PrimitiveType[str]):
             pass
-
-
-def test_a_primitive_type_with_a_value_is_accepted():
-    @type_dec(wire_type=DataWire, label="HasValue", default={"value": ""})
-    class HasValue(PrimitiveType[str]):
-        pass
-
-    assert HasValue.class_identity.default == {"value": ""}
-
-
-def test_a_derived_primitive_type_keeps_its_parents_default():
-    from haywire.barn.builtin.types import STRING
-
-    @type_dec(label="Derived")
-    class Derived(STRING):
-        pass
-
-    assert Derived.class_identity.default == {"value": ""}

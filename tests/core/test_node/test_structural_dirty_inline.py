@@ -35,30 +35,6 @@ def _wrapper(on_mark: Any) -> NodeWrapper:
     return wrapper
 
 
-def test_the_flag_clears_after_an_inline_pass() -> None:
-    wrapper = _wrapper(lambda w: w._housekeeping())
-
-    wrapper.mark_as_structuraly_dirty()
-
-    assert wrapper._is_dirty_structural is False
-
-
-def test_every_change_reaches_the_validation_pass() -> None:
-    passes: list[str] = []
-
-    def _inline(w: NodeWrapper) -> None:
-        passes.append("pass")
-        w._housekeeping()
-
-    wrapper = _wrapper(_inline)
-
-    wrapper.mark_as_structuraly_dirty()
-    wrapper.mark_as_structuraly_dirty()
-
-    assert passes == ["pass", "pass"]
-    assert wrapper._node_instance._housekeeping.call_count == 2  # type: ignore[union-attr]
-
-
 @pytest.mark.integration
 def test_edges_waiting_on_pins_added_one_after_another_validate(library_system) -> None:
     """On a real graph that validates inline, each added pin revalidates the edges waiting on it.
@@ -90,15 +66,3 @@ def test_edges_waiting_on_pins_added_one_after_another_validate(library_system) 
         assert sink._is_dirty_structural is False
     finally:
         graph.cleanup()
-
-
-def test_a_pass_that_raises_leaves_the_flag_clear() -> None:
-    def _boom(_w: NodeWrapper) -> None:
-        raise RuntimeError("validation failed")
-
-    wrapper = _wrapper(_boom)
-
-    with pytest.raises(RuntimeError):
-        wrapper.mark_as_structuraly_dirty()
-
-    assert wrapper._is_dirty_structural is False

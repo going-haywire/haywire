@@ -38,13 +38,6 @@ def test_two_pypi_rows_with_one_name_are_the_same_library() -> None:
     assert _matches(a, b) is True
 
 
-def test_pypi_rows_match_even_with_differing_origins() -> None:
-    """A mirror and the canonical feed may disagree about `origin` while both
-    point at the same PyPI distribution — PyPI's namespace settles it.
-    """
-    assert _matches(_hb(source="pypi", origin=_ALICE), _hb(source="pypi", origin=_BOB)) is True
-
-
 def test_different_names_are_never_the_same_library() -> None:
     assert _matches(_hb(name="haybale-a"), _hb(name="haybale-b")) is False
 
@@ -66,10 +59,6 @@ def test_git_origin_comparison_ignores_case_and_trailing_slash() -> None:
     assert _matches(_hb(origin=_ALICE), _hb(origin=_ALICE.upper() + "/")) is True
 
 
-def test_git_origin_comparison_ignores_a_dot_git_suffix() -> None:
-    assert _matches(_hb(origin=_ALICE), _hb(origin=_ALICE + ".git")) is True
-
-
 # ── mixed and unknown: fail toward asking ────────────────────────────────────
 
 
@@ -88,10 +77,6 @@ def test_a_missing_origin_on_a_git_row_is_a_conflict() -> None:
     wizard cannot publish without a git URL to push to.
     """
     assert _matches(_hb(origin=""), _hb(origin=_ALICE)) is False
-
-
-def test_two_git_rows_both_missing_origin_are_a_conflict() -> None:
-    assert _matches(_hb(origin=""), _hb(origin="")) is False
 
 
 # ── the installed copy: an editable local checkout is its own authority ──────

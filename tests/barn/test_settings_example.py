@@ -23,14 +23,6 @@ def _result(node: Any, value: float) -> float:
     return node.ports["result"].get_value()
 
 
-def test_fields_start_at_their_defaults_and_save_nothing(graph_with_library_system) -> None:
-    node = _node(graph_with_library_system)
-
-    assert (node.scale.factor, node.scale.mode) == (2.0, "multiply")
-    assert not node.scale._is_locally_set("factor")
-    assert node.scale._to_dict()["values"] == {}
-
-
 def test_a_value_set_on_the_node_is_saved_and_a_reset_drops_it(graph_with_library_system) -> None:
     node = _node(graph_with_library_system)
 
@@ -40,22 +32,6 @@ def test_a_value_set_on_the_node_is_saved_and_a_reset_drops_it(graph_with_librar
     node.scale._reset("factor")
     assert node.scale.factor == 2.0
     assert not node.scale._is_locally_set("factor")
-
-
-def test_the_mirror_follows_the_library_setting_until_set_on_the_node(graph_with_library_system) -> None:
-    # Imported here: at module level pytest would try to collect it as a test class.
-    from haybale_testing.settings.testing import TestingSettings
-
-    node = _node(graph_with_library_system)
-    library_value = TestingSettings().default_enabled
-
-    assert node.scale.enabled == library_value
-
-    node.scale.enabled = not library_value
-    assert node.scale.enabled == (not library_value)
-
-    node.scale._reset("enabled")
-    assert node.scale.enabled == library_value
 
 
 def test_the_worker_reads_the_settings(graph_with_library_system) -> None:

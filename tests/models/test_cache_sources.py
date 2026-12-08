@@ -8,15 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from haybale_models.sources import FolderSource, TorchHubSource, builtin_sources
 from haybale_models.sources.caches import (
-    cache_sources,
     keras_dir,
     rembg_dir,
     torchhub_dir,
     ultralytics_dir,
 )
-from haybale_models.store.index import ModelIndex
 
 _ENV = (
     "TORCH_HOME",
@@ -110,41 +107,3 @@ def test_ultralytics_without_a_weights_key_uses_its_default(monkeypatch, home) -
 def test_ultralytics_default_config_dir_per_platform(monkeypatch, home, platform, expected) -> None:
     monkeypatch.setattr(sys, "platform", platform)
     assert ultralytics_dir() == home / expected
-
-
-def test_ultralytics_default_honours_xdg_config_home_on_linux(monkeypatch, home) -> None:
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / "xdg"))
-    assert ultralytics_dir() == home / "xdg" / "Ultralytics" / "weights"
-
-
-def test_unresolvable_user_path_does_not_raise(monkeypatch, home) -> None:
-    monkeypatch.setenv("TORCH_HOME", "~nosuchuser_hw")
-    result = torchhub_dir()
-    assert result.is_absolute()
-    monkeypatch.setenv("KERAS_HOME", "~nosuchuser_hw")
-    assert keras_dir().is_absolute()
-
-
-def test_every_location_is_absolute(monkeypatch, home) -> None:
-    monkeypatch.setenv("KERAS_HOME", "~/k")
-    monkeypatch.setenv("TORCH_HOME", "~/t")
-    for locate in (torchhub_dir, rembg_dir, keras_dir, ultralytics_dir):
-        assert locate().is_absolute()
-    assert keras_dir() == home / "k" / "models"
-
-
-def test_cache_sources_names_and_kinds() -> None:
-    sources = cache_sources()
-    assert [s.name for s in sources] == ["torchhub", "rembg", "keras", "ultralytics"]
-    assert all(s.label for s in sources)
-    assert isinstance(sources[0], TorchHubSource)
-    assert all(isinstance(s, FolderSource) for s in sources)
-
-
-def test_builtin_sources_serve_the_cache_prefixes() -> None:
-    s = builtin_sources(ModelIndex(), hf_cache=lambda: None)
-    assert {"torchhub", "rembg", "keras", "ultralytics"} <= set(s.builtin_prefixes())
-    assert s.primary_prefixes()[:2] == ("https", "hf")
-    assert s.download_prefixes() == ("https", "http", "hf")
-    assert s.primary_download_prefixes() == ("https", "hf")

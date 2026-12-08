@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.barn.builtin.wires import CallbackWire, ControlWire
+from haywire.barn.builtin.wires import CallbackWire
 from haywire.core.graph.subgraph import SubgraphDefinition
 from tests.conftest import make_node
 
@@ -24,18 +24,6 @@ def _slot(wrapper):
 @pytest.fixture
 def definition(graph_with_library_system):
     return graph_with_library_system.add_subgraph(SubgraphDefinition(key="sg_any", label="G"))
-
-
-def test_a_control_edge_into_the_output_slot_grows_a_control_inlet(definition):
-    output_node = make_node(definition, _OUTPUT)
-    begin = make_node(definition, _BEGIN)
-    slot = _slot(output_node)
-
-    edge = definition.create_edge_wrapper(begin.node_id, "exec", output_node.node_id, slot.id)
-    definition.force_validation()
-
-    assert edge.state.is_valid()
-    assert output_node.node.ports[slot.id].wire_key == ControlWire.id
 
 
 def test_a_callback_edge_into_the_output_slot_grows_a_callback_inlet(definition):

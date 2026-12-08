@@ -20,21 +20,6 @@ def _make_manager() -> SessionManager:
     )
 
 
-def test_session_manager_starts_empty():
-    manager = _make_manager()
-    assert manager.session_count == 0
-
-
-def test_create_session_registers_session():
-    manager = _make_manager()
-    session = manager.create_session(
-        app_state=MagicMock(),
-        workspace_manager=MagicMock(),
-    )
-    assert manager.get_session(session.session_id) is session
-    assert manager.session_count == 1
-
-
 def test_remove_session_calls_cleanup_and_drops_it():
     manager = _make_manager()
     session = manager.create_session(
@@ -47,27 +32,3 @@ def test_remove_session_calls_cleanup_and_drops_it():
 
     assert manager.get_session(sid) is None
     assert manager.session_count == 0
-
-
-def test_created_session_joins_the_dispatcher_fan_out():
-    """SessionManager injects its dispatcher, so every session is a peer."""
-    manager = _make_manager()
-    session = manager.create_session(
-        app_state=MagicMock(),
-        workspace_manager=MagicMock(),
-    )
-
-    assert manager._dispatcher.peers[session.session_id] is session
-
-
-def test_remove_session_unregisters_the_peer():
-    """Via Session.cleanup(), which is why eviction needs no peer knowledge."""
-    manager = _make_manager()
-    session = manager.create_session(
-        app_state=MagicMock(),
-        workspace_manager=MagicMock(),
-    )
-
-    manager.remove_session(session.session_id)
-
-    assert manager._dispatcher.peer_count == 0

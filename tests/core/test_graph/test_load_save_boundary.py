@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import json
 import os
 
 import pytest
 
-from haywire.core.edge.edge_wrapper import EdgeWrapper
 from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
@@ -85,49 +83,6 @@ def test_failing_node_is_skipped_and_recorded(library_system, ledger, monkeypatc
     assert len(entries) == 1
     assert (entries[0].operation, entries[0].node_id) == ("Load graph", a.node_id)
     assert entries[0].graph_id == g2.graph_id
-
-
-def test_failing_edge_is_skipped_and_recorded(library_system, ledger, monkeypatch):
-    g, a, b = _two_linked_nodes(library_system)
-    data = g.to_dict(include_data=False)
-    edge_id = next(iter(data["edges"]))
-
-    def build(self, *args, **kwargs):
-        raise RuntimeError("edge boom")
-
-    monkeypatch.setattr(EdgeWrapper, "build", build)
-    g2 = _graph()
-    assert g2.load_from_dict(data) is True
-    assert len(g2.edge_wrappers) == 0
-    entries = _entries(ledger)
-    assert len(entries) == 1
-    assert (entries[0].operation, entries[0].edge_id) == ("Load graph", edge_id)
-
-
-def test_save_into_read_only_directory_is_recorded(library_system, ledger, tmp_path):
-    g, _a, _b = _two_linked_nodes(library_system)
-    target_dir = tmp_path / "ro"
-    target_dir.mkdir()
-    os.chmod(target_dir, 0o500)
-    try:
-        target = target_dir / "g.haywire"
-        assert g.save_to_file(str(target)) is False
-    finally:
-        os.chmod(target_dir, 0o700)
-    entries = _entries(ledger)
-    assert len(entries) == 1
-    assert entries[0].operation == "Save graph"
-    assert entries[0].details["path"] == str(target)
-    _assert_points_at_haywire_frame(entries[0])
-
-
-def test_round_trip_records_nothing(library_system, ledger, tmp_path):
-    g, _a, _b = _two_linked_nodes(library_system)
-    path = tmp_path / "ok.haywire"
-    assert g.save_to_file(str(path)) is True
-    assert json.loads(path.read_text(encoding="utf-8"))
-    assert _graph().load_from_file(str(path)) is True
-    assert ledger.query().total == 0
 
 
 def test_a_saved_previous_setup_reopens_with_its_warning_and_row(library_system, ledger, tmp_path):

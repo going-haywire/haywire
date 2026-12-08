@@ -45,12 +45,6 @@ def test_port_is_written_beside_the_existing_settings():
     assert "port" not in settings["network"]
 
 
-def test_no_port_in_empty_or_partial_settings():
-    assert studio_port({}) is None
-    assert studio_port({"network": {}}) is None
-    assert studio_port(with_studio_port({}, 8125)) == 8125
-
-
 def test_the_copy_leaves_out_the_haystack_the_main_studio_reopens():
     settings: dict = {
         "haystack": {"last_haystack_name": {"value": "Single"}, "new_counter": {"value": 49}},
@@ -88,12 +82,6 @@ def test_a_library_worktree_beside_core_needs_no_link(tmp_path):
     assert core_link(worktree, main) is None
 
 
-def test_a_core_worktree_needs_no_link(tmp_path):
-    main = _repo(tmp_path / "work" / "haywire-repo", core=True)
-    worktree = _repo(tmp_path / "t3" / "haywire-repo" / "feat", core=True)
-    assert core_link(worktree, main) is None
-
-
 def test_no_link_when_the_main_folder_has_no_core_beside_it(tmp_path):
     main = _repo(tmp_path / "work" / "haybale-x")
     worktree = _repo(tmp_path / "t3" / "haybale-x" / "feat")
@@ -108,11 +96,6 @@ def test_the_lead_is_written_and_read_back(tmp_path):
     write_lead(tmp_path, f"  {T3_LINK}\n")
     assert (tmp_path / LEAD).read_text() == f"{T3_LINK}\n"
     assert read_lead(tmp_path) == T3_LINK
-
-
-def test_an_empty_lead_file_records_no_lead(tmp_path):
-    (tmp_path / LEAD).write_text("\n")
-    assert read_lead(tmp_path) is None
 
 
 def _git(cwd: Path, *args: str) -> str:

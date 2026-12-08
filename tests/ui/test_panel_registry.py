@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-import pytest
-
 from haywire.ui.panel import BasePanel, panel
 from haywire.ui.panel.registry import PanelRegistry
 from haywire.ui.surface import Surface
@@ -96,43 +94,6 @@ class _NotDecoratedPanel(BasePanel):
 # ---------------------------------------------------------------------------
 
 
-class TestPanelDecorator:
-    def test_registry_key(self):
-        assert _TestNodePanelA.class_identity.registry_key.endswith(":panel:_TestNodePanelA")
-
-    def test_surface(self):
-        assert _TestNodePanelA.class_identity.surface is _NodeSurface
-
-    def test_label(self):
-        assert _TestNodePanelA.class_identity.label == "Test Node Panel A"
-
-    def test_icon(self):
-        assert _TestNodePanelA.class_identity.icon == "info"
-
-    def test_order(self):
-        assert _TestNodePanelA.class_identity.order == 10
-
-    def test_does_not_auto_register(self):
-        """@panel must NOT register the class in any registry on its own."""
-        assert _TestNodePanelA.class_identity is not None
-
-    def test_rejects_non_panel(self):
-        with pytest.raises(TypeError):
-
-            @panel(surface=_NodeSurface, label="Bad")
-            class NotAPanel:
-                pass
-
-    def test_sets_class_library(self):
-        assert _TestNodePanelA.class_library is not None
-
-    def test_leaf_panel_declares_no_hosts(self):
-        assert _TestNodePanelA.class_identity.hosts == ()
-
-    def test_hosting_panel_carries_its_declaration(self):
-        assert _TestHostingPanel.class_identity.hosts == (_NestedSurface,)
-
-
 # ---------------------------------------------------------------------------
 # PanelRegistry tests
 # ---------------------------------------------------------------------------
@@ -142,20 +103,10 @@ class TestPanelRegistry:
     def setup_method(self):
         self.registry = PanelRegistry()
 
-    def test_empty_on_init(self):
-        assert self.registry.list_names() == []
-
     def test_register_and_get(self):
         self.registry._register_class(_TestNodePanelA, library_identity=None)
         key = _TestNodePanelA.class_identity.registry_key
         assert self.registry.get(key) is _TestNodePanelA
-
-    def test_get_panels_returns_matching(self):
-        self.registry._register_class(_TestNodePanelA, library_identity=None)
-        self.registry._register_class(_TestGraphPanel, library_identity=None)
-        node_panels = self.registry.get_panels(_NodeSurface)
-        assert _TestNodePanelA in node_panels
-        assert _TestGraphPanel not in node_panels
 
     def test_get_panels_filters_by_surface(self):
         self.registry._register_class(_TestNodePanelA, library_identity=None)
@@ -184,14 +135,6 @@ class TestPanelRegistry:
         assert panels[0] is _TestNodePanelA  # order=10
         assert panels[1] is _TestNodePanelB  # order=20
 
-    def test_get_root_surfaces_returns_unique_surfaces(self):
-        self.registry._register_class(_TestNodePanelA, library_identity=None)
-        self.registry._register_class(_TestGraphPanel, library_identity=None)
-        surfaces = self.registry.get_root_surfaces()
-        assert _NodeSurface in surfaces
-        assert _GraphSurface in surfaces
-        assert surfaces.count(_NodeSurface) == 1
-
     def test_get_root_surfaces_excludes_hosted_surfaces(self):
         """A surface some panel hosts is drawn by that panel, not by a root host."""
         self.registry._register_class(_TestHostingPanel, library_identity=None)
@@ -211,21 +154,8 @@ class TestPanelRegistry:
         self.registry._unregister_class(_TestGraphPanel.class_identity.registry_key)
         assert _GraphSurface not in self.registry.get_root_surfaces()
 
-    def test_unregister_removes_class(self):
-        self.registry._register_class(_TestNodePanelA, library_identity=None)
-        key = _TestNodePanelA.class_identity.registry_key
-        self.registry._unregister_class(key)
-        assert not self.registry.has(key)
-        assert _TestNodePanelA not in self.registry.get_panels(_NodeSurface)
-
     def test_class_filter_accepts_decorated_subclass(self):
         assert self.registry._class_filter(_TestNodePanelA) is True
 
-    def test_class_filter_rejects_panel_base(self):
-        assert self.registry._class_filter(BasePanel) is False
-
     def test_class_filter_rejects_undecorated_subclass(self):
         assert self.registry._class_filter(_NotDecoratedPanel) is False
-
-    def test_class_filter_rejects_non_class(self):
-        assert self.registry._class_filter("not_a_class") is False

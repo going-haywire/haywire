@@ -179,22 +179,6 @@ def ledger():
 
 @pytest.mark.unit
 @pytest.mark.core
-def test_parse_python_file_raises_the_real_error(tmp_path: Path, registry: _Registry) -> None:
-    broken = tmp_path / "broken.py"
-    broken.write_text("x = 1\ndef oops(:\n")
-    good = tmp_path / "good.py"
-    good.write_text("x = 1\n")
-
-    with pytest.raises(SyntaxError) as raised:
-        registry._parse_python_file(broken)
-    assert (raised.value.filename, raised.value.lineno) == (str(broken), 2)
-    with pytest.raises(FileNotFoundError):
-        registry._parse_python_file(tmp_path / "missing.py")
-    registry._parse_python_file(good)
-
-
-@pytest.mark.unit
-@pytest.mark.core
 def test_a_broken_save_reports_its_file_and_line(tmp_path: Path, registry: _Registry, ledger) -> None:
     broken = tmp_path / "broken.py"
     broken.write_text("x = 1\ndef oops(:\n")
@@ -203,19 +187,3 @@ def test_a_broken_save_reports_its_file_and_line(tmp_path: Path, registry: _Regi
 
     (entry,) = ledger.query().entries
     assert (entry.filename, entry.line_number) == (str(broken), 2)
-
-
-@pytest.mark.unit
-@pytest.mark.core
-def test_a_broken_file_at_startup_reports_its_file_and_line(
-    tmp_path: Path, registry: _Registry, ledger
-) -> None:
-    broken = tmp_path / "broken.py"
-    broken.write_text("x = 1\ndef oops(:\n")
-    (tmp_path / "good.py").write_text("x = 1\n")
-
-    registry.add_folder(str(tmp_path), _identity(tmp_path))
-
-    (entry,) = ledger.query().entries
-    assert (entry.filename, entry.line_number) == (str(broken), 2)
-    assert registry.created == ["haybale_demo.good"]

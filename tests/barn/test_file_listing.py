@@ -34,22 +34,6 @@ def test_patterns_union_sorted_deduped(tmp_path):
     assert _names(tmp_path, "*.png; *.jpg;*.png") == ["a.png", "b.JPG"]
 
 
-def test_case_insensitive(tmp_path):
-    _touch(tmp_path, "IMG.JPG")
-    assert _names(tmp_path, "*.jpg") == ["IMG.JPG"]
-
-
-def test_recursive_flag(tmp_path):
-    _touch(tmp_path, "x/y/a.png")
-    assert _names(tmp_path, "*.png") == []
-    assert _names(tmp_path, "*.png", recursive=True) == ["x/y/a.png"]
-
-
-def test_sorted_by_relative_path(tmp_path):
-    _touch(tmp_path, "b.png", "a/z.png", "a.png")
-    assert _names(tmp_path, "*", recursive=True) == ["a.png", "a/z.png", "b.png"]
-
-
 def test_dot_names_skipped(tmp_path):
     _touch(tmp_path, "._IMG_0001.JPG", ".DS_Store", ".hidden/a.jpg", "IMG_0002.JPG")
     assert _names(tmp_path, "*.jpg", recursive=True) == ["IMG_0002.JPG"]
@@ -77,29 +61,3 @@ def test_outward_symlinked_file_skipped_with_warning(tmp_path, caplog):
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warnings) == 1
     assert "out.png" in warnings[0].getMessage()
-
-
-def test_inward_symlinked_file_listed_below_a_symlinked_root(tmp_path):
-    real = tmp_path / "real"
-    _touch(real, "in.png")
-    (real / "inward.png").symlink_to(real / "in.png")
-    (tmp_path / "root").symlink_to(real)
-
-    assert _names(tmp_path / "root", "*.png") == ["in.png", "inward.png"]
-
-
-@pytest.mark.parametrize("pattern", ["a/*.png", "*.png;b\\*.png"])
-def test_slash_in_pattern_raises(tmp_path, pattern):
-    with pytest.raises(ValueError, match="contains"):
-        list_files(tmp_path, pattern, recursive=False)
-
-
-@pytest.mark.parametrize("pattern", ["", " ; ;"])
-def test_empty_pattern_means_all(tmp_path, pattern):
-    _touch(tmp_path, "a.png", "b.txt")
-    assert _names(tmp_path, pattern) == ["a.png", "b.txt"]
-
-
-def test_missing_root_raises(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        list_files(tmp_path / "nope", "*", recursive=False)

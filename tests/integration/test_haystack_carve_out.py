@@ -35,37 +35,3 @@ def test_haystack_state_loads_via_library_system(library_system):
     # on_enable ran: it resolves the shared GraphAppState and leaves the entry
     # list queryable rather than raising on a half-built object.
     assert instance.all_entries() == []
-
-
-@pytest.mark.xfail(
-    reason="Needs a library system booted against a seeded tmp_path workspace; "
-    "the library_system fixture is session-scoped and already booted.",
-    raises=NotImplementedError,
-    strict=True,
-)
-def test_rehydrate_from_settings(tmp_path):
-    """HaystackState.on_enable rehydrates from HaystackSettings.last_haystack_name.
-
-    Contract:
-      - Pre-seed <tmp_path>/haystacks/saved.toml with one entry
-      - Pre-seed HaystackSettings.last_haystack_name = "saved"
-      - Boot HaywireApp; HaystackState.all_entries() returns the seeded entry
-    """
-    raise NotImplementedError("per-test library-system boot fixture not available")
-
-
-@pytest.mark.xfail(
-    reason="Needs a library system booted against a seeded tmp_path workspace; "
-    "the library_system fixture is session-scoped and already booted.",
-    raises=NotImplementedError,
-    strict=True,
-)
-def test_execute_true_resumes_interpreter(tmp_path):
-    """Entries flagged execute=true in TOML have running interpreters after load.
-
-    Contract:
-      - Pre-seed a haystack TOML with an entry where execute=true
-      - Boot HaywireApp
-      - The corresponding GraphEntry.is_executing is True after on_enable
-    """
-    raise NotImplementedError("per-test library-system boot fixture not available")

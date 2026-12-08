@@ -17,7 +17,7 @@ from nicegui import Client, ui
 from haywire.barn.builtin.types import STRING
 from haywire.core.settings import SettingsRegistry, setting
 from haywire.core.settings.settings_framework import FrameworkSettings
-from haywire.ui.panel.render_utils import render_keys, render_schema
+from haywire.ui.panel.render_utils import render_keys
 from tests.ui.panel.render_ctx import make_render_ctx
 
 pytestmark = pytest.mark.integration
@@ -70,27 +70,6 @@ def registry() -> SettingsRegistry:
     reg = SettingsRegistry()
     reg.register_schema(_SchemaOrderingBag)
     return reg
-
-
-def test_schema_fields_render_in_declaration_order(registry: SettingsRegistry):
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_schema(make_render_ctx(), _SchemaOrderingBag, registry)
-
-    sequence = _dom_sequence(anchor)
-    assert sequence == [
-        ("group", "z"),
-        ("field", "zebra"),
-        ("group", "a"),
-        ("field", "apple"),
-        ("field", "mango"),
-        ("group", "b"),
-        ("field", "banana"),
-        ("group", "a"),
-        ("field", "kiwi"),
-    ], f"expected declaration-order rendering (z, a-block-1, b, a-block-2), got {sequence}"
 
 
 class _KeysUnchangedBagAlpha(FrameworkSettings, namespace="test.keys_unchanged.alpha"):

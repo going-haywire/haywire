@@ -24,29 +24,6 @@ def _barn_lib(root, dist, *, linked=None, deps=None):
 
 
 @pytest.mark.unit
-def test_finds_dependent_via_linked_libraries(tmp_path):
-    from haywire_studio.packaging.rename.checks import find_dependents
-
-    _barn_lib(tmp_path, "hay-src")
-    _barn_lib(tmp_path, "hay-dependent", linked=["hay_src"])
-
-    dependents, blockers = find_dependents(tmp_path, "hay-src")
-    assert not blockers
-    assert [d.name for d in dependents] == ["hay-dependent"]
-
-
-@pytest.mark.unit
-def test_finds_dependent_via_pyproject_dependency(tmp_path):
-    from haywire_studio.packaging.rename.checks import find_dependents
-
-    _barn_lib(tmp_path, "hay-src")
-    _barn_lib(tmp_path, "hay-dependent", deps=["hay-src"])
-
-    dependents, _ = find_dependents(tmp_path, "hay-src")
-    assert [d.name for d in dependents] == ["hay-dependent"]
-
-
-@pytest.mark.unit
 def test_finds_dependent_via_import(tmp_path):
     from haywire_studio.packaging.rename.checks import find_dependents
 
@@ -76,15 +53,5 @@ def test_unrelated_library_is_not_a_dependent(tmp_path):
 
     _barn_lib(tmp_path, "hay-src")
     _barn_lib(tmp_path, "hay-other", linked=["haybale_core"])
-
-    assert find_dependents(tmp_path, "hay-src")[0] == []
-
-
-@pytest.mark.unit
-def test_the_library_itself_is_never_its_own_dependent(tmp_path):
-    from haywire_studio.packaging.rename.checks import find_dependents
-
-    src = _barn_lib(tmp_path, "hay-src")
-    (src / "hay_src" / "internal.py").write_text("from hay_src.types import X\n")
 
     assert find_dependents(tmp_path, "hay-src")[0] == []

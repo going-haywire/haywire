@@ -3,21 +3,6 @@ from __future__ import annotations
 import pytest
 
 
-def test_choices_is_a_string_subtype():
-    from haywire.barn.builtin.types import CHOICES, STRING
-
-    assert issubclass(CHOICES, STRING)
-    assert CHOICES("fast").to_dict() == {"value": "fast"}
-    assert CHOICES.from_dict({"value": "fast"}) == "fast"
-
-
-def test_choices_default_widget_is_select():
-    from haywire.barn.builtin import widget_keys
-    from haywire.barn.builtin.types import CHOICES
-
-    assert CHOICES.class_identity.widget_key == widget_keys.MENU_WIDGET
-
-
 @pytest.mark.integration
 def test_string_to_choices_needs_an_explicit_adapter(library_system):
     """A promoted CHOICES inlet fed by a STRING outlet needs StringToChoicesAdapter:

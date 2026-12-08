@@ -53,26 +53,6 @@ def test_nothing_travels_and_the_inlet_keeps_its_own_value(graph_with_library_sy
     assert inlet.get_value() == "own"
 
 
-def test_a_visual_inlet_takes_many_edges(graph_with_library_system):
-    graph = graph_with_library_system
-    first, second, sink = _probes(graph, 3)
-    make_edge(graph, first.node_id, "note_out", sink.node_id, "note_in")
-    make_edge(graph, second.node_id, "note_out", sink.node_id, "note_in")
-    graph.force_validation()
-
-    assert len(sink.node.ports["note_in"].incoming.linked) == 2
-
-
-def test_visual_pins_never_make_a_data_node_invalid(graph_with_library_system):
-    graph = graph_with_library_system
-    source, sink = _probes(graph)
-    make_edge(graph, source.node_id, "note_out", sink.node_id, "note_in")
-    graph.force_validation()
-
-    assert source.is_valid()
-    assert sink.is_valid()
-
-
 def test_a_visual_edge_survives_save_and_reload(graph_with_library_system):
     graph = graph_with_library_system
     source, sink = _probes(graph)

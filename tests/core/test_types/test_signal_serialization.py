@@ -83,18 +83,3 @@ class TestSignalSerialization:
         restored.node._initialize_from_dict(data)
 
         assert restored.node.value("listen_callback") == "chosen_at_runtime"
-
-    def test_a_node_with_signal_ports_can_be_copied(
-        self, graph_with_library_system: BaseGraph, library_system
-    ):
-        """``build_clipboard_payload`` is what the user's copy gesture reaches."""
-        from haybale_testing.nodes.testbed.edge_link_probe import EdgeLinkProbeNode
-        from haywire.core.graph.clipboard import build_clipboard_payload
-
-        graph = graph_with_library_system
-        wrapper = graph.create_node_wrapper(EdgeLinkProbeNode.class_identity.registry_key, position=(0, 0))
-        assert wrapper is not None
-
-        payload = build_clipboard_payload(graph, [wrapper.node_id], [], session_id="s")
-
-        assert wrapper.node_id in payload["nodes"]

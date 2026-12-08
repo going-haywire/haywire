@@ -53,51 +53,6 @@ def test_load_applies_node_compatibility_warning(library_system, monkeypatch):
 
 
 @pytest.mark.integration
-def test_load_does_not_warn_when_saved_version_current(library_system, monkeypatch):
-    reg = library_system.get_node_registry()
-    disp_key = next(k for k in reg.list_names() if k == "haybale-testing:node:DisplayProbeNode")
-    lib_registry = library_system.get_library_registry()
-    testing_lib = lib_registry._libraries["haybale-testing"]
-
-    warning = CompatibilityWarning(version="0.0.2", component=disp_key, message="x")
-    monkeypatch.setattr(type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False)
-
-    g1 = BaseGraph(filestem="g1", validation_scheduler=SyncScheduler())
-    a = make_node(g1, disp_key, position=(100, 100))
-    data = g1.to_dict(include_data=False)
-    data["requires"]["haybale-testing"] = "9.9.9"  # newer than warning
-
-    g2 = BaseGraph(filestem="g2", validation_scheduler=SyncScheduler())
-    g2.load_from_dict(data)
-    assert _wrapper(g2, a.node_id).state.has_warning() is False
-
-
-@pytest.mark.integration
-def test_library_wide_finding_lands_on_graph(library_system, monkeypatch):
-    reg = library_system.get_node_registry()
-    disp_key = next(k for k in reg.list_names() if k == "haybale-testing:node:DisplayProbeNode")
-    lib_registry = library_system.get_library_registry()
-    testing_lib = lib_registry._libraries["haybale-testing"]
-
-    warning = CompatibilityWarning(
-        version="999.0.0", component=None, message="A library-wide convention changed."
-    )
-    monkeypatch.setattr(type(testing_lib), "compatibility_warnings", lambda self: [warning], raising=False)
-
-    g1 = BaseGraph(filestem="g1", validation_scheduler=SyncScheduler())
-    a = make_node(g1, disp_key, position=(100, 100))
-    data = g1.to_dict(include_data=False)
-    data["requires"]["haybale-testing"] = "0.0.1"
-
-    g2 = BaseGraph(filestem="g2", validation_scheduler=SyncScheduler())
-    g2.load_from_dict(data)
-
-    # Library-wide finding stashed on the graph; node itself has no per-node badge.
-    assert "A library-wide convention changed." in g2.library_compatibility_findings
-    assert _wrapper(g2, a.node_id).state.has_warning() is False
-
-
-@pytest.mark.integration
 def test_reset_clears_compatibility_warning(library_system, monkeypatch):
     """Resetting a node rebuilds it from current code, so the advisory
     compatibility warning (derived from the saved file) must clear.

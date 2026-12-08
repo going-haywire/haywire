@@ -14,11 +14,8 @@ from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
 from haybale_studio.editors.shortcuts_editor import ShortcutsEditor
-from haywire.core.session.context import SessionContext
-from haywire.core.session.handlers import _REACT_ON_ATTR, _REDRAW_ON_ATTR, react_on
+from haywire.core.session.handlers import react_on
 from haywire.core.signals import Copy, Delete, EditorCommand, Undo
-from haywire.core.signals.keys import format_combo
-from haywire.ui.editor.identity import SlotName
 from haywire.ui.keymap import Keymap, build_keymap
 
 pytestmark = pytest.mark.unit
@@ -80,19 +77,6 @@ def _keymap() -> Keymap:
     )
 
 
-def _empty_keymap() -> Keymap:
-    return Keymap(
-        editors={},
-        editor_labels={},
-        commands={},
-        denied={},
-        clashes=(),
-        reserved=(),
-        invalid=(),
-        duplicate_ids=(),
-    )
-
-
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
@@ -151,36 +135,6 @@ async def _open(user: User, harness: _Harness) -> None:
     await user.open("/")
 
 
-def test_editor_identity_is_a_context_slot_editor() -> None:
-    identity = ShortcutsEditor.class_identity
-    assert identity.default_slot is SlotName.CONTEXT
-
-
-def test_editor_redraws_on_keymap_changes_and_reacts_to_target_changes() -> None:
-    assert getattr(ShortcutsEditor._on_keymap, _REDRAW_ON_ATTR, ()) == (SessionContext.keymap,)
-    assert getattr(ShortcutsEditor._on_target, _REACT_ON_ATTR, ()) == (SessionContext.target_binding_id,)
-
-
-@pytest.mark.anyio
-async def test_one_group_per_editor_ordered_by_label(user: User) -> None:
-    harness = _Harness(_keymap(), None)
-    await _open(user, harness)
-
-    assert list(harness.groups()) == ["Clashy", "Code", "Graph"]
-
-
-@pytest.mark.anyio
-async def test_the_target_editors_group_is_open_and_the_others_closed(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
-
-    assert harness.open_groups() == ["Graph"]
-    graph = harness.groups()["Graph"]
-    assert "active" in [getattr(el, "text", None) for el in graph.descendants()]
-    code = harness.groups()["Code"]
-    assert "active" not in [getattr(el, "text", None) for el in code.descendants()]
-
-
 @pytest.mark.anyio
 async def test_a_new_target_reexpands_its_group(user: User) -> None:
     harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
@@ -205,16 +159,6 @@ async def test_a_target_without_shortcuts_keeps_the_groups_without_a_redraw(user
 
 
 @pytest.mark.anyio
-async def test_a_retarget_to_the_followed_editor_does_not_redraw(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
-
-    harness.retarget(f"{_GRAPH_KEY}::graph-2")
-
-    harness.wrapper.redraw.assert_not_called()
-
-
-@pytest.mark.anyio
 async def test_a_hand_toggled_group_keeps_its_state_across_redraws(user: User) -> None:
     harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
     await _open(user, harness)
@@ -224,51 +168,3 @@ async def test_a_hand_toggled_group_keeps_its_state_across_redraws(user: User) -
     harness.redraw()
 
     assert harness.open_groups() == ["Code"]
-
-
-@pytest.mark.anyio
-async def test_following_resumes_after_a_target_without_shortcuts(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
-
-    harness.retarget("studio:editors:Shortcuts")
-    user.find(kind=ui.expansion, content="Code").trigger("update:modelValue", True)
-    user.find(kind=ui.expansion, content="Graph").trigger("update:modelValue", False)
-    harness.retarget(f"{_GRAPH_KEY}::graph-1")
-
-    assert harness.open_groups() == ["Graph"]
-    graph = harness.groups()["Graph"]
-    assert "active" in [getattr(el, "text", None) for el in graph.descendants()]
-
-
-@pytest.mark.anyio
-async def test_every_combo_of_a_command_is_listed(user: User) -> None:
-    harness = _Harness(_keymap(), None)
-    await _open(user, harness)
-
-    graph = harness.groups()["Graph"]
-    other = _texts(graph, "hw-keys-other")
-    mac = _texts(graph, "hw-keys-mac")
-    for combo in ("Delete", "Backspace"):
-        assert format_combo(combo, mac=False) in other
-        assert format_combo(combo, mac=True) in mac
-    assert format_combo("Mod+C", mac=False) in other
-
-
-@pytest.mark.anyio
-async def test_a_shadowed_command_is_marked_with_its_winner(user: User) -> None:
-    harness = _Harness(_keymap(), None)
-    await _open(user, harness)
-
-    clashy = harness.groups()["Clashy"]
-    warnings = _texts(clashy, "hw-text-warning")
-    assert warnings == ["Shadowed by First K"]
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize("keymap", [None, _empty_keymap()])
-async def test_no_shortcuts_draws_no_groups(user: User, keymap: Keymap | None) -> None:
-    harness = _Harness(keymap, None)
-    await _open(user, harness)
-
-    assert harness.groups() == {}

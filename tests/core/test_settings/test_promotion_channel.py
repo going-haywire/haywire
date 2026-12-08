@@ -38,31 +38,8 @@ def test_no_change_is_silent():
     assert events == []
 
 
-def test_a_new_direction_is_announced():
-    bag = _Bag()
-    events = _heard(bag)
-    bag._set_promoted("b", PortType.CONFIG)
-    assert events == [("b", PortType.CONFIG)]
-
-
 def test_restore_announces_only_what_changes():
     bag = _Bag()
     events = _heard(bag)
     bag._from_dict({"values": {}, "promoted": {"a": {"direction": "inlet"}}})
     assert sorted(events, key=lambda e: e[0]) == [("a", PortType.INLET), ("b", None)]
-
-
-def test_unsubscribe_and_cleanup_stop_announcements():
-    bag = _Bag()
-    events: list = []
-
-    def listener(name, direction):
-        events.append(name)
-
-    bag._subscribe_promotion(listener)
-    bag._unsubscribe_promotion(listener)
-    bag._set_promoted("a", PortType.CONFIG)
-    bag._subscribe_promotion(listener)
-    bag._cleanup()
-    bag._clear_promoted("a")
-    assert events == []

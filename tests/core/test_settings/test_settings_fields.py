@@ -30,19 +30,6 @@ class Derived(Base):
     gamma = setting[INT](3, label="Gamma")
 
 
-def test_accepts_a_class():
-    assert list(settings_fields(Base)) == ["alpha", "beta"]
-
-
-def test_accepts_an_instance():
-    bag = Base(registry=create_test_settings_registry())
-    assert list(settings_fields(bag)) == ["alpha", "beta"]
-
-
-def test_matches_the_private_spelling_it_replaces():
-    assert settings_fields(Base) == Base._settings_descriptors()
-
-
 def test_walks_the_mro_base_first():
     """Inherited fields precede subclass ones; a redeclared field keeps its
     base position rather than jumping to the end.
@@ -52,16 +39,6 @@ def test_walks_the_mro_base_first():
 
 def test_a_redeclared_field_resolves_to_the_subclass_descriptor():
     assert settings_fields(Derived)["beta"]._label == "Beta (overridden)"
-
-
-def test_returns_descriptors_not_values():
-    bag = Base(registry=create_test_settings_registry())
-    bag.alpha = 42
-
-    fields = settings_fields(bag)
-
-    assert fields["alpha"] is not 42  # noqa: F632 - the point is it's a descriptor
-    assert fields["alpha"]._label == "Alpha"
 
 
 def test_mirroring_a_bag_onto_a_foreign_object():

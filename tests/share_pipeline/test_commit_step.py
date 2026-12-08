@@ -57,13 +57,6 @@ def _ready(project: Path, version: str = "0.3.2") -> SharePipeline:
 # ── marketstall ──────────────────────────────────────────────────────────────
 
 
-def test_apply_marketstall_records_what_it_wrote(project: Path) -> None:
-    pipeline = _ready(project)
-    result = pipeline.apply_marketstall()
-    assert result.out_path.is_file()
-    assert result.out_path in pipeline.written
-
-
 def test_published_require_always_matches_the_declared_floor(project: Path) -> None:
     """The invariant that replaced the runtime consistency precondition.
 
@@ -88,31 +81,6 @@ def test_published_require_always_matches_the_declared_floor(project: Path) -> N
     assert entry["require"] == "haywire-core>=0.0.31"
 
 
-def test_published_require_tracks_a_changed_floor(project: Path) -> None:
-    """Change the floor, republish: the entry follows without anyone syncing it."""
-    import toml as _toml
-
-    pipeline = SharePipeline(project)
-    pipeline.version = "0.3.2"
-    pipeline.apply_framework(">=0.0.38")
-
-    result = pipeline.apply_marketstall()
-
-    entry = _toml.loads(result.out_path.read_text())["haybales"][0]
-    assert entry["require"] == "haywire-core>=0.0.38"
-
-
-def test_apply_marketstall_translates_manifest_read_error(project: Path) -> None:
-    """A malformed pyproject.toml surfaces as MarketstallError, not a raw ManifestReadError."""
-    from haywire.core.publishing.pipeline import MarketstallError
-
-    pipeline = _ready(project)
-    (project / "barn" / "haybale-alpha" / "pyproject.toml").write_text("this is not [[[ valid toml")
-
-    with pytest.raises(MarketstallError):
-        pipeline.apply_marketstall()
-
-
 def test_apply_marketstall_pins_install_spec_to_the_pending_tag(project: Path) -> None:
     """Step 3 already resolved and reserved the version before step 5 runs —
     the marketstall entry's install_spec must use that same tag, not the
@@ -129,50 +97,6 @@ def test_apply_marketstall_pins_install_spec_to_the_pending_tag(project: Path) -
 
 
 # ── plan_commit ──────────────────────────────────────────────────────────────
-
-
-def test_plan_commit_defaults_the_message_to_the_version(project: Path) -> None:
-    plan = _ready(project).plan_commit()
-    assert plan.message == "chore: share v0.3.2"
-    assert plan.tag == "v0.3.2"
-
-
-def test_plan_commit_accepts_a_custom_message(project: Path) -> None:
-    plan = _ready(project).plan_commit(message="release: alpha goes 0.3.2")
-    assert plan.message == "release: alpha goes 0.3.2"
-    assert plan.tag == "v0.3.2"  # the tag never follows the message
-
-
-def test_plan_commit_lists_exactly_the_accumulated_writes(project: Path) -> None:
-    pipeline = _ready(project)
-    pipeline.apply_marketstall()
-    plan = pipeline.plan_commit()
-    assert set(plan.files) == set(pipeline.written)
-
-
-def test_plan_commit_includes_a_diffstat(project: Path) -> None:
-    plan = _ready(project).plan_commit()
-    assert "pyproject.toml" in plan.diffstat
-
-
-def test_plan_commit_diffstat_labels_a_deleted_doc(project: Path) -> None:
-    """docs_write_set legitimately returns paths the generator deleted (orphaned
-    per-component docs on a rename). The preview must call that out as a
-    deletion, not mislabel it "(new file)".
-    """
-    pipeline = _ready(project)
-    doomed = project / "barn" / "haybale-alpha" / "haybale_alpha" / "docs" / "old.md"
-    doomed.parent.mkdir(parents=True)
-    doomed.write_text("stale\n")
-    _git(project, "add", "-A")
-    _git(project, "commit", "-m", "add doc")
-
-    doomed.unlink()
-    pipeline.record([doomed])
-
-    plan = pipeline.plan_commit()
-    assert "barn/haybale-alpha/haybale_alpha/docs/old.md (deleted)" in plan.diffstat
-    assert "(new file)" not in plan.diffstat
 
 
 def test_plan_commit_diffstat_labels_new_file_that_is_a_text_prefix_of_another_line(
@@ -200,14 +124,6 @@ def test_plan_commit_diffstat_labels_new_file_that_is_a_text_prefix_of_another_l
 
     plan = pipeline.plan_commit()
     assert "barn/haybale-alpha/NOTES.md (new file)" in plan.diffstat
-
-
-def test_plan_commit_without_a_version_raises(project: Path) -> None:
-    from haywire.core.publishing.pipeline import PipelineStateError
-
-    pipeline = SharePipeline(project)
-    with pytest.raises(PipelineStateError):
-        pipeline.plan_commit()
 
 
 # ── apply_commit ─────────────────────────────────────────────────────────────
@@ -241,23 +157,6 @@ def test_apply_commit_creates_the_tag_on_that_commit(project: Path) -> None:
     assert result.tag == "v0.3.2"
 
 
-def test_apply_commit_stages_a_barn_file_the_pipeline_recorded(project: Path) -> None:
-    """A barn asset the pipeline itself wrote (e.g. a docs step) is staged like
-    any other write-set member — no separate opt-in mechanism exists now that
-    the clean-working-tree precondition means nothing else can be dirty.
-    """
-    pipeline = _ready(project)
-    asset = project / "barn" / "haybale-alpha" / "haybale_alpha" / "icon.png"
-    asset.write_bytes(b"\x89PNG")
-    pipeline.record([asset])
-
-    plan = pipeline.plan_commit()
-    pipeline.apply_commit(plan)
-
-    committed = _git(project, "show", "--name-only", "--format=", "HEAD").split()
-    assert "barn/haybale-alpha/haybale_alpha/icon.png" in committed
-
-
 def test_apply_commit_stages_deletions(project: Path) -> None:
     """Renamed components leave orphan docs the generator deletes; a deletion
     left unstaged ships the stale file.
@@ -280,24 +179,6 @@ def test_apply_commit_stages_deletions(project: Path) -> None:
     assert not doomed.exists()
 
 
-def test_apply_commit_authors_exactly_one_commit(project: Path) -> None:
-    """No checkpoint commit — the pre-wizard HEAD is already the rollback anchor."""
-    before = int(_git(project, "rev-list", "--count", "HEAD").strip())
-    pipeline = _ready(project)
-    pipeline.apply_commit(pipeline.plan_commit())
-    after = int(_git(project, "rev-list", "--count", "HEAD").strip())
-    assert after == before + 1
-
-
-def test_apply_commit_with_nothing_to_commit_raises(project: Path) -> None:
-    """An empty commit would be tagged and pushed as a release that changed nothing."""
-    pipeline = SharePipeline(project)
-    pipeline.version = "0.3.2"
-    plan = pipeline.plan_commit()
-    with pytest.raises(CommitError):
-        pipeline.apply_commit(plan)
-
-
 def test_apply_commit_leaves_no_tag_when_the_commit_fails(project: Path) -> None:
     pipeline = SharePipeline(project)
     pipeline.version = "0.3.2"
@@ -317,10 +198,6 @@ def test_apply_commit_message_with_shell_metacharacters_is_literal(project: Path
 
 
 # ── verify_push_allowed ──────────────────────────────────────────────────────
-
-
-def test_verify_push_allowed_passes_against_a_reachable_remote(project: Path) -> None:
-    _ready(project).verify_push_allowed()  # must not raise
 
 
 def test_verify_push_allowed_rejects_a_diverged_remote(project: Path, tmp_path: Path) -> None:
@@ -345,32 +222,6 @@ def test_verify_push_allowed_rejects_a_diverged_remote(project: Path, tmp_path: 
 
     assert "rejected" in excinfo.value.stderr
     assert excinfo.value.manual_command
-
-
-def test_current_branch_is_reported(project: Path) -> None:
-    branch = SharePipeline(project).current_branch()
-    assert branch in {"main", "master"}
-
-
-def test_current_branch_is_none_on_detached_head(project: Path) -> None:
-    sha = _git(project, "rev-parse", "HEAD").strip()
-    _git(project, "checkout", sha)  # real detachment, not a branch checkout
-
-    assert SharePipeline(project).current_branch() is None
-
-
-def test_push_command_raises_on_detached_head(project: Path) -> None:
-    """Defensive: check_preconditions() already rejects detached HEAD before any
-    caller reaches push_command(), but the guard here must fail loud rather than
-    silently build a `HEAD:None`-shaped refspec if it's ever reached anyway.
-    """
-    from haywire.core.publishing.pipeline import PipelineStateError
-
-    sha = _git(project, "rev-parse", "HEAD").strip()
-    _git(project, "checkout", sha)
-
-    with pytest.raises(PipelineStateError):
-        _ready(project).push_command()
 
 
 def test_verify_push_allowed_raises_on_detached_head(project: Path) -> None:

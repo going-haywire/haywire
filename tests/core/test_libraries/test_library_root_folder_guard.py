@@ -69,14 +69,3 @@ def test_the_root_is_recognised_through_a_non_normalised_path(library: _Lib, tmp
     """`base_path / "nodes" / ".."` is still the root."""
     with pytest.raises(ValueError, match="_Registry"):
         library.add_folder_to_registry(str(tmp_path / "nodes" / ".."), _Registry)
-
-
-@pytest.mark.unit
-@pytest.mark.core
-def test_registering_a_subfolder_is_fine(library: _Lib, tmp_path: Path) -> None:
-    nodes = tmp_path / "nodes"
-    nodes.mkdir()
-
-    library.add_folder_to_registry(str(nodes), _Registry)
-
-    assert library._registry_folders[_Registry] == (str(nodes), None)

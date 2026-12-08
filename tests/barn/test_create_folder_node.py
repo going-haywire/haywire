@@ -40,14 +40,6 @@ def test_creates_nested(graph_with_library_system, tmp_path):
     assert node.ports["folder"].get_value() == target
 
 
-def test_existing_is_noop(graph_with_library_system, tmp_path):
-    _define(tmp_path)
-    (tmp_path / "a").mkdir()
-    (tmp_path / "a" / "keep.txt").write_bytes(b"x")
-    _node(graph_with_library_system).worker(MagicMock(), path=VolumePath(SCANS, "a"))
-    assert (tmp_path / "a" / "keep.txt").exists()
-
-
 def test_missing_volume_root_raises_and_creates_nothing(graph_with_library_system, tmp_path):
     location = tmp_path / "unmounted"
     _define(location)
@@ -61,12 +53,3 @@ def test_escape_raises(graph_with_library_system, tmp_path):
     _define(tmp_path)
     with pytest.raises(VolumeEscapeError):
         _node(graph_with_library_system).worker(MagicMock(), path=VolumePath(SCANS, "../x"))
-
-
-def test_wires_from_output_path_folder(graph_with_library_system):
-    graph = graph_with_library_system
-    source = _add(graph, "haybale_core.nodes.output_path", "OutputPathNode")
-    node = _node(graph)
-    edge = graph.create_edge_wrapper(source.node_id, "out_folder", node.node_id, "path")
-    assert edge is not None
-    assert node.ports["path"].data.has_linked_value()

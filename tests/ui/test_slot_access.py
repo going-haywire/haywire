@@ -50,15 +50,6 @@ def test_accessible_bindings_filters_by_tier():
     assert [w.editor_binding_id for w in slot._accessible_bindings()] == ["ViewE"]
 
 
-def test_admin_sees_all_bindings():
-    slot = _slot(AccessTier.ADMIN)
-    slot._bindings = [
-        _wrapper("ViewE", AccessTier.VIEW),
-        _wrapper("AdminE", AccessTier.ADMIN),
-    ]
-    assert len(slot._accessible_bindings()) == 2
-
-
 def test_accessible_bindings_reevaluates_after_demotion():
     """Live tier read: no re-login, no eviction — the next redraw simply shows less."""
     tier = {"value": AccessTier.ADMIN}

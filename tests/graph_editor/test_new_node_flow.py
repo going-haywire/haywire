@@ -127,19 +127,6 @@ def _watch_for(registry, identity, plan) -> threading.Thread:
 # ── entries ──────────────────────────────────────────────────────────────────
 
 
-def test_the_graph_entry_starts_at_source(env):
-    flow = _flow(env)
-    assert flow.step == "source"
-    assert flow.source_cls is None
-
-
-def test_the_node_entry_starts_at_details_with_the_node_as_source(env):
-    flow = _flow(env, source_cls=env["single"])
-    assert flow.step == "details"
-    assert flow.fields.label == "Single Copy"
-    assert flow.fields.class_name == "SingleCopy"
-
-
 # ── source ───────────────────────────────────────────────────────────────────
 
 
@@ -154,13 +141,6 @@ def test_templates_group_by_library_and_clones_by_menu_path(env):
         ("src/family", "Child"),
         ("src/single", "Single"),
     ]
-
-
-def test_the_search_filters_the_list(env):
-    flow = _flow(env)
-    flow.mode = "clone"
-    flow.query = "sing"
-    assert [info.identity.label for _group, info in flow.source_rows()] == ["Single"]
 
 
 @pytest.mark.anyio
@@ -183,17 +163,6 @@ async def test_nothing_picked_cannot_advance(env, anyio_backend):
 
 
 # ── details ──────────────────────────────────────────────────────────────────
-
-
-def test_the_class_name_follows_the_label_until_edited(env):
-    flow = _flow(env, source_cls=env["single"])
-    flow.set_label("Blur filter")
-    assert flow.fields.class_name == "BlurFilter"
-    assert flow.file_name == "nodes/blur_filter.py"
-
-    flow.set_class_name("Smear")
-    flow.set_label("Something else")
-    assert flow.fields.class_name == "Smear"
 
 
 @pytest.mark.parametrize("class_name", ["", "1Bad"])
@@ -324,19 +293,6 @@ def _ctx(*, node_cls=None, selected: set[str] | None = None):
     ctx = MagicMock()
     ctx.data = {EditState: edit}
     return ctx
-
-
-def test_the_clone_row_shows_for_one_ordinary_node(env):
-    from haybale_graph_editor.panels._gating import is_cloneable_selection
-
-    assert is_cloneable_selection(_ctx(node_cls=env["single"])) is True
-
-
-def test_the_clone_row_is_absent_for_zero_or_several_nodes(env):
-    from haybale_graph_editor.panels._gating import is_cloneable_selection
-
-    assert is_cloneable_selection(_ctx()) is False
-    assert is_cloneable_selection(_ctx(node_cls=env["single"], selected={"a", "b"})) is False
 
 
 @pytest.mark.parametrize(

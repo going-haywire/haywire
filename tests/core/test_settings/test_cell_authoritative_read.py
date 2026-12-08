@@ -30,12 +30,6 @@ def registry() -> SettingsRegistry:
     return reg
 
 
-def test_wired_instance_borrows_registry_cell(registry):
-    bag = _ReadSchema()
-    desc = _ReadSchema.__dict__["threshold"]
-    assert bag._cell_for(desc) is registry.cell_for(KEY)
-
-
 def test_wired_read_is_live_through_registry_cell(registry):
     bag = _ReadSchema()
     assert bag.threshold == 1.5
@@ -55,15 +49,3 @@ def test_read_never_walks_the_resolution_chain(registry, monkeypatch):
 
     monkeypatch.setattr(Settings, "_resolve", _boom)
     assert bag.threshold == 2.5
-
-
-def test_unwired_instance_keeps_instance_cell():
-    """No registry (test-fixture/simple mode): instance-owned cell, local writes work."""
-
-    class _Plain(Settings):
-        threshold = setting[FLOAT](0.5)
-
-    bag = _Plain()
-    assert bag.threshold == 0.5
-    bag.threshold = 0.75
-    assert bag.threshold == 0.75

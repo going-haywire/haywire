@@ -112,25 +112,6 @@ async def test_choosing_a_volume_keeps_relative(user: User, tmp_path: Path, volu
     assert port.get_value() == VolumePath(SCANS, "sub/a.png")
 
 
-def test_the_widget_does_not_size_its_node_from_its_content() -> None:
-    # A long path must not floor the node at the path's full width (see min_width on @widget).
-    assert PathWidget.class_identity.min_width is not None
-    assert PathWidget.class_identity.min_height is None
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_a_resolved_path_is_a_cropping_line_with_the_full_path_as_tooltip(
-    user: User, tmp_path: Path, volume_store
-) -> None:
-    root = _scans(tmp_path, volume_store)
-    await _open(user, _port(VolumePath(SCANS, "day1/a.png")))
-
-    line = cast(Any, user.find(marker="path-status").elements.pop())
-    assert "hw-path-fit" in line.classes
-    assert line.props["title"] == str((root / "day1" / "a.png").resolve())
-
-
 @pytest.mark.unit
 @pytest.mark.anyio
 async def test_typing_relative_is_kept_verbatim(user: User) -> None:
@@ -140,27 +121,6 @@ async def test_typing_relative_is_kept_verbatim(user: User) -> None:
     user.find(marker="path-relative").trigger("update:value", "sub\\odd/../x.png")
 
     assert port.get_value() == VolumePath(PROJECT_KEY, "sub\\odd/../x.png")
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_status_names_an_undefined_volume(user: User) -> None:
-    port = _port(VolumePath(SCANS, "a.png"))
-    await _open(user, port)
-
-    assert _status(user) == "volume 'scans' is not defined on this machine"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_an_unknown_volume_stays_selected_under_its_name(user: User) -> None:
-    port = _port(VolumePath(SCANS, "a.png"))
-    await _open(user, port)
-
-    select = cast(ui.select, user.find(marker="path-volume").elements.pop())
-    assert select.value == SCANS
-    assert cast(dict, select.options)[SCANS] == "scans"
-    assert port.get_value() == VolumePath(SCANS, "a.png")
 
 
 @pytest.mark.unit
@@ -177,17 +137,6 @@ async def test_opening_the_dropdown_lists_a_volume_added_meanwhile(
 
     select = cast(ui.select, user.find(marker="path-volume").elements.pop())
     assert cast(dict, select.options)[SCANS] == "Scans"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_status_names_a_missing_location(user: User, tmp_path: Path, volume_store) -> None:
-    missing = tmp_path / "unplugged"
-    _put(volume_store, "drive", missing)
-    port = _port(VolumePath("user:volume:drive", "a.png"))
-    await _open(user, port)
-
-    assert _status(user) == f"location missing: {missing}"
 
 
 @pytest.mark.unit

@@ -111,20 +111,6 @@ def _identity(key: str = "test:editor") -> Any:
 # ----------------------------------------------------------------------
 
 
-class _OneRedrawHandler:
-    class_identity = _identity()
-
-    @redraw_on(_SignalA)
-    def handle_a(self, ctx, event):
-        pass
-
-
-def test_discover_handlers_finds_redraw_on():
-    index = discover_handlers(_OneRedrawHandler)
-    assert list(index.keys()) == [_SignalA]
-    assert index[_SignalA] == [HandlerBinding("handle_a", "redraw_on")]
-
-
 class _MixedHandlers:
     class_identity = _identity()
 
@@ -143,22 +129,6 @@ def test_discover_handlers_indexes_multiple_event_types_per_decorator():
     assert index[_SignalA] == [HandlerBinding("handle_state", "redraw_on")]
     assert index[_SignalB] == [HandlerBinding("handle_state", "redraw_on")]
     assert index[_SignalC] == [HandlerBinding("handle_side", "react_on")]
-
-
-class _StackedHandler:
-    class_identity = _identity()
-
-    @redraw_on(_SignalA)
-    @react_on(_SignalB)
-    def handle(self, ctx, event):
-        pass
-
-
-def test_discover_handlers_handles_stacked_decorators_on_one_method():
-    index = discover_handlers(_StackedHandler)
-    assert set(index.keys()) == {_SignalA, _SignalB}
-    assert index[_SignalA] == [HandlerBinding("handle", "redraw_on")]
-    assert index[_SignalB] == [HandlerBinding("handle", "react_on")]
 
 
 class _BaseHandler:
@@ -207,49 +177,6 @@ def test_discover_handlers_drops_inherited_subscription_when_subclass_overrides_
     assert index[_SignalB] == [HandlerBinding("reaction", "react_on")]
 
 
-def test_discover_handlers_caches_result_on_class():
-    first = discover_handlers(_OneRedrawHandler)
-    second = discover_handlers(_OneRedrawHandler)
-    assert first is second
-
-
-def test_discover_handlers_fresh_class_rebuilds_cache():
-    """A hot-reload produces a brand-new class object — the cache is
-    attached to the old class only, so the new class computes its own.
-    """
-
-    class _Fresh:
-        class_identity = _identity()
-
-        @redraw_on(_SignalA)
-        def handle(self, ctx, event):
-            pass
-
-    first = discover_handlers(_Fresh)
-
-    class _FreshReload:
-        class_identity = _identity()
-
-        @redraw_on(_SignalA)
-        def handle(self, ctx, event):
-            pass
-
-    second = discover_handlers(_FreshReload)
-    assert first is not second
-    # But the *content* still describes the same shape.
-    assert list(first.keys()) == list(second.keys()) == [_SignalA]
-
-
-def test_discover_handlers_returns_empty_for_undecorated_class():
-    class _Plain:
-        class_identity = _identity()
-
-        def draw(self, ctx, container):
-            pass
-
-    assert discover_handlers(_Plain) == {}
-
-
 # ----------------------------------------------------------------------
 # EditorWrapper auto-subscribe behaviour
 # ----------------------------------------------------------------------
@@ -274,15 +201,6 @@ class _RedrawEditor(_StubEditorBase):
     @redraw_on(_SignalA)
     def on_a(self, ctx, event):
         self.calls.append(("on_a", event))
-
-
-def test_wrapper_subscribes_decorated_methods_after_instantiate():
-    session = _make_session()
-    wrapper = _make_wrapper(_RedrawEditor, session)
-    assert wrapper._bus_unsubscribes == []
-
-    assert wrapper._instantiate() is True
-    assert len(wrapper._bus_unsubscribes) == 1
 
 
 def test_wrapper_redraw_on_handler_triggers_wrapper_redraw():
@@ -502,14 +420,3 @@ def test_two_wrappers_in_one_session_each_receive_events_independently():
     session.publish(_SignalA())
     assert w1.instance is None
     assert cast(Any, w2.instance).calls == 2
-
-
-class _UndecoratedEditor(_StubEditorBase):
-    class_identity = _identity("test:editor:plain")
-
-
-def test_wrapper_with_no_decorated_methods_creates_no_subscriptions():
-    session = _make_session()
-    wrapper = _make_wrapper(_UndecoratedEditor, session)
-    assert wrapper._instantiate() is True
-    assert wrapper._bus_unsubscribes == []

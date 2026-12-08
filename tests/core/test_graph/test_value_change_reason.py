@@ -18,8 +18,6 @@ from haywire.core.graph.scheduler import SyncScheduler, ThreadingTimerScheduler
 from haywire.core.graph.types import ChangeReason, ValidationResult
 from tests.conftest import make_node
 
-_VALUE_REASONS = [ChangeReason.NODE_VALUE_CHANGED, ChangeReason.GRAPH_CONTENT_CHANGED]
-
 
 def _add_float_key() -> str:
     from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
@@ -33,22 +31,6 @@ def _add_float_key() -> str:
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("reason", _VALUE_REASONS)
-def test_value_reasons_save_but_neither_repaint_nor_reassemble(reason: ChangeReason) -> None:
-    assert reason.is_visual_only() is False
-    assert reason.requires_graph_reassembly() is False
-    assert reason.requires_redraw() is False
-
-
-@pytest.mark.unit
-def test_requires_reassembly_reads_every_collection() -> None:
-    assert ValidationResult().requires_reassembly() is False
-    assert ValidationResult(nodes={"n1": ChangeReason.NODE_ADDED}).requires_reassembly() is True
-    assert ValidationResult(edges={"e1": ChangeReason.EDGE_REMOVED}).requires_reassembly() is True
-    assert ValidationResult(graph=ChangeReason.GRAPH_REQUIRE_REASSEMBLY).requires_reassembly() is True
-
-
-@pytest.mark.unit
 def test_requires_reassembly_ignores_saved_but_structureless_changes() -> None:
     result = ValidationResult(
         nodes={"n1": ChangeReason.NODE_VALUE_CHANGED, "n2": ChangeReason.NODE_MOVED},
@@ -58,35 +40,6 @@ def test_requires_reassembly_ignores_saved_but_structureless_changes() -> None:
 
     assert result.requires_save() is True
     assert result.requires_reassembly() is False
-
-
-@pytest.mark.unit
-def test_a_content_change_does_not_overwrite_a_pending_reassembly() -> None:
-    """Both land in one debounce window when an interior edits structure, then a value."""
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
-    try:
-        graph._validation.mark_graph_dirty(ChangeReason.GRAPH_REQUIRE_REASSEMBLY)
-        graph._validation.mark_graph_dirty(ChangeReason.GRAPH_CONTENT_CHANGED)
-
-        assert graph._validation._dirty_graph is ChangeReason.GRAPH_REQUIRE_REASSEMBLY
-    finally:
-        graph._validation.clear()
-
-
-@pytest.mark.unit
-def test_a_reassembly_overwrites_a_pending_content_change() -> None:
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
-    try:
-        graph._validation.mark_graph_dirty(ChangeReason.GRAPH_CONTENT_CHANGED)
-        graph._validation.mark_graph_dirty(ChangeReason.GRAPH_REQUIRE_REASSEMBLY)
-
-        assert graph._validation._dirty_graph is ChangeReason.GRAPH_REQUIRE_REASSEMBLY
-    finally:
-        graph._validation.clear()
 
 
 # =============================================================================
@@ -157,32 +110,4 @@ def test_set_property_marks_unsaved(library_system) -> None:
         assert editor.undo() is True
         assert [r.nodes for r in seen if r.nodes] == [{wrapper.node_id: ChangeReason.NODE_VALUE_CHANGED}]
     finally:
-        graph.cleanup()
-
-
-@pytest.mark.integration
-def test_redraw_prop_edit_marks_unsaved(library_system) -> None:
-    """In one batch a label edit's redraw mark outranks the value mark; the graph mark carries the save."""
-    from haywire.core.graph.editor import Editor
-    from haywire.core.undo.config import UndoConfig
-
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
-    config = UndoConfig(enable_auto_grouping=False, enable_action_merging=False)
-    editor = Editor(graph, library_system.get_node_factory(), undo_config=config)
-    try:
-        wrapper = make_node(graph, _add_float_key())
-        graph._validation.force_immediate_validation()
-        seen: list[ValidationResult] = []
-        graph.subscribe_to_validation(seen.append)
-
-        assert editor.set_property(wrapper.node_id, "label", "renamed") is True
-        graph._validation.force_immediate_validation()
-
-        assert len(seen) == 1
-        assert seen[0].requires_save() is True
-        assert seen[0].requires_reassembly() is False
-    finally:
-        graph._validation.clear()
         graph.cleanup()

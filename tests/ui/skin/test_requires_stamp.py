@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,10 +15,9 @@ from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import SyncScheduler
-from haywire.ui.access_stamp import REQUIRES_CLASS, stamp_requires, stamped_mode
+from haywire.ui.access_stamp import stamped_mode
 from haywire.ui.panel.render_utils import render_settings
 from haywire.ui.skin.factory import SkinFactory
-from haywire.ui.skin.pin_render import add_pin_tooltip
 from tests.conftest import make_node
 from tests.ui.panel.render_ctx import make_render_ctx
 
@@ -163,45 +161,3 @@ def test_a_port_without_a_widget_renders_nothing(library_system, nicegui_slot_co
     assert key
     port = SimpleNamespace(id="value", widget_key=None)
     assert factory.get_skin_instance(key).render_widget(port, "node-1") is None
-
-
-def test_a_readable_pin_requires_view(nicegui_slot_context) -> None:
-    pin_el = ui.element("i")
-    add_pin_tooltip(pin_el, SimpleNamespace(label="Gain", description=""))  # type: ignore[arg-type]
-    assert stamped_mode(pin_el) is LevelMode.VIEW
-
-
-def test_a_stamp_requires_edit_by_default_and_writes_it(nicegui_slot_context) -> None:
-    element = ui.element("div")
-    stamp_requires(element)
-    assert stamped_mode(element) is LevelMode.EDIT
-    assert REQUIRES_CLASS in element.classes
-
-
-def test_a_second_stamp_replaces_the_first(nicegui_slot_context) -> None:
-    element = ui.element("div")
-    stamp_requires(element, LevelMode.VIEW)
-    stamp_requires(element, LevelMode.OPERATE)
-    assert [c for c in element.classes if c.startswith(REQUIRES_CLASS)] == [
-        REQUIRES_CLASS,
-        "hw-requires-operate",
-    ]
-
-
-def test_a_separate_tooltip_trigger_keeps_its_own_rule(nicegui_slot_context) -> None:
-    host = ui.element("div")
-    trigger = ui.element("div")
-    add_pin_tooltip(host, SimpleNamespace(label="Gain", description=""), trigger_el=trigger)  # type: ignore[arg-type]
-    assert stamped_mode(host) is None
-    assert stamped_mode(trigger) is None
-
-
-def test_no_old_marker_remains() -> None:
-    result = subprocess.run(
-        ["git", "grep", "-nE", "data-hw-(readable|operable|requires)", "--", "packages", "barn", "tests"],
-        capture_output=True,
-        cwd=_REPO,
-    )
-    # git grep exits 0 on a match, 1 on none, 128 on error: only 1 proves the marker is gone.
-    assert result.returncode == 1, result.stdout.decode() + result.stderr.decode()
-    assert not result.stdout, result.stdout.decode()

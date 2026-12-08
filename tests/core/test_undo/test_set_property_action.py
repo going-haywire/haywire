@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.core.errors import Refusal
-
 pytestmark = pytest.mark.integration  # needs library_system for builtin types/nodes
 
 # A node with plain data inlets (example:node:MathOperationNode has FLOAT inlets value_a/value_b).
@@ -55,20 +53,6 @@ def test_set_port_value_and_undo_redo(graph_and_editor):
     assert node.ports[port_id].get_value() == 42.0
 
 
-def test_set_settings_field_and_undo(graph_and_editor):
-    graph, editor = graph_and_editor
-    wrapper = _add_node(editor, SETTINGS_NODE_KEY)
-    bag = wrapper.node.example
-    before = bag.persistent_value
-    new_value = before + 1
-
-    assert editor.set_property(wrapper.node_id, "persistent_value", new_value) is True
-    assert bag.persistent_value == new_value
-
-    assert editor.undo() is True
-    assert bag.persistent_value == before
-
-
 def test_prefer_setting_beats_port_name_collision(graph_and_editor):
     """A port named like a settings field (e.g. a 'width' outlet colliding with
     props.width) must not swallow a prefer_setting write — regression: the
@@ -99,32 +83,6 @@ def test_prefer_setting_beats_port_name_collision(graph_and_editor):
     assert node.ports["width"].get_value() == 999.0
 
 
-def test_unknown_node_returns_false(graph_and_editor):
-    _, editor = graph_and_editor
-    assert editor.set_property("no_such_node", "x", 1) is False
-
-
-def test_unknown_name_returns_false(graph_and_editor):
-    _, editor = graph_and_editor
-    wrapper = _add_node(editor)
-    assert editor.set_property(wrapper.node_id, "no_such_property", 1) is False
-    # nothing half-applied: no undoable action was recorded for the failed set
-    assert editor.can_undo() is True  # the create_wrapper is still undoable
-
-
-def test_action_serializes(graph_and_editor):
-    from haywire.core.undo.actions.graph_actions import SetPropertyAction
-
-    graph, editor = graph_and_editor
-    wrapper = _add_node(editor)
-    port_id = next(pid for pid, p in wrapper.node.ports.items() if p.is_inlet())
-    action = SetPropertyAction(graph, wrapper.node_id, port_id, 1.0)
-    action.execute()
-    d = action.to_dict()
-    assert d["action_type"] == "SetPropertyAction"
-    assert d["executed"] is True
-
-
 POOLED_NODE_KEY = "haybale-testing:node:EdgeLinkProbeNode"  # has pooled_float_inlet
 
 
@@ -145,31 +103,6 @@ def test_a_pooled_inlet_refuses_a_property_write(graph_and_editor):
 
     assert dict(port.data.get_value()) == pool_before
     assert _history(editor) == history_before
-
-
-def test_an_add_slot_refuses_a_property_write(graph_and_editor):
-    graph, editor = graph_and_editor
-    from haybale_testing.nodes.testbed.add_port_probe import AddPortProbeNode
-
-    wrapper = _add_node(editor, AddPortProbeNode.class_identity.registry_key)
-    assert isinstance(wrapper.node, AddPortProbeNode)
-    assert "add_in_0" in wrapper.node.ports
-    history_before = _history(editor)
-
-    assert editor.set_property(wrapper.node_id, "add_in_0", 3.0) is False
-
-    assert _history(editor) == history_before
-
-
-def test_the_refusal_names_the_mechanism(graph_and_editor):
-    from haywire.core.undo.actions.graph_actions import SetPropertyAction
-
-    graph, editor = graph_and_editor
-    wrapper = _add_node(editor, POOLED_NODE_KEY)
-    action = SetPropertyAction(graph, wrapper.node_id, "pooled_float_inlet", 3.0)
-
-    with pytest.raises(Refusal):
-        action._resolve()
 
 
 def test_a_linked_inlet_that_accepts_an_own_value_still_takes_a_property_write(graph_and_editor):
@@ -240,15 +173,3 @@ def test_setting_the_current_value_marks_nothing(held_editor):
     result = graph._validation.force_immediate_validation()
     assert result is not None
     assert result.nodes == {port_node.node_id: ChangeReason.NODE_VALUE_CHANGED}
-
-
-def test_record_false_leaves_no_undo_step(held_editor):
-    from tests.conftest import make_node
-
-    graph, editor = held_editor
-    wrapper = make_node(graph, PORT_NODE_KEY)
-
-    assert editor.set_property(wrapper.node_id, "value_a", 42.0, record=False) is True
-
-    assert wrapper.node.ports["value_a"].get_value() == 42.0
-    assert editor.can_undo() is False

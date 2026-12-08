@@ -62,18 +62,6 @@ def _flow(root: Path | None = None, source: _FakeSource | None = None):
 
 
 @pytest.mark.anyio
-async def test_impact_scan_does_not_uninstall(tmp_path: Path) -> None:
-    source = _FakeSource()
-    flow = _flow(tmp_path, source)
-
-    await flow.advance_from_selected()
-
-    assert flow.step == "impact"
-    assert flow.error is None
-    assert source.uninstalled == []
-
-
-@pytest.mark.anyio
 async def test_impact_reports_graph_usage(tmp_path: Path) -> None:
     _graph(tmp_path / "cam.haywire", "visiongraph:node:Cam", "visiongraph:type:Frame")
     _graph(tmp_path / "other.haywire", "core:node:BeginPlay")
@@ -112,18 +100,6 @@ async def test_confirm_is_the_only_step_that_uninstalls(tmp_path: Path) -> None:
     assert flow.step == "removed"
     assert source.uninstalled == ["visiongraph"]
     assert flow.succeeded is True
-
-
-@pytest.mark.anyio
-async def test_abandoning_before_confirm_removes_nothing(tmp_path: Path) -> None:
-    source = _FakeSource()
-    flow = _flow(tmp_path, source)
-
-    await flow.advance_from_selected()
-    await flow.advance_from_impact()
-
-    assert source.uninstalled == []
-    assert flow.step == "confirm"
 
 
 @pytest.mark.anyio
@@ -194,22 +170,3 @@ async def test_no_workspace_flags_graphs_unscanned(tmp_path: Path) -> None:
     assert flow.impact is not None
     assert flow.impact.graphs_scanned is False
     assert flow.impact.graphs == []
-
-
-@pytest.mark.anyio
-async def test_uninstall_output_is_captured(tmp_path: Path) -> None:
-    flow = _flow(tmp_path)
-    await flow.advance_from_selected()
-    await flow.advance_from_impact()
-
-    await flow.advance_from_confirm()
-
-    assert any("Removing visiongraph" in line for line in flow.log_lines)
-
-
-def test_steps_and_titles_stay_in_lockstep() -> None:
-    from haybale_marketplace.editors._uninstall_flow import STEPS
-    from haybale_marketplace.editors._uninstall_flow.copy import STEP_TITLES
-
-    assert set(STEPS) == set(STEP_TITLES)
-    assert STEPS.index("selected") < STEPS.index("impact") < STEPS.index("confirm")

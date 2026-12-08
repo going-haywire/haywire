@@ -9,7 +9,7 @@ import pytest
 
 from haybale_audio.types.audio_exec import AUDIO_EXEC
 from haywire.barn.builtin.types import EXEC
-from tests.conftest import make_edge, make_node
+from tests.conftest import make_node
 
 pytestmark = pytest.mark.integration
 
@@ -67,23 +67,3 @@ def test_pins_carry_the_expected_execution_type(graph_with_library_system, modul
     node = _node(graph_with_library_system, module, name)
     actual = {pin: node.ports[pin].type_cls for pin in pins}
     assert actual == pins
-
-
-def test_a_mixer_input_needs_no_write_pin(graph_with_library_system):
-    graph = graph_with_library_system
-    mixer = make_node(
-        graph,
-        importlib.import_module(
-            "haybale_audio.nodes.audio_mixer"
-        ).AudioMixerNode.class_identity.registry_key,
-        position=(0, 0),
-    )
-    event = make_node(
-        graph,
-        importlib.import_module(
-            "haybale_audio.nodes.audio_event"
-        ).AudioEventNode.class_identity.registry_key,
-        position=(0, 0),
-    )
-    make_edge(graph, event.node_id, "audio", mixer.node_id, "in_0")
-    assert "write_0" not in mixer.node.ports

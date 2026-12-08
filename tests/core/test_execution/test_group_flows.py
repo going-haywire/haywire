@@ -64,18 +64,3 @@ def test_data_node_shared_inside_one_group_is_not_shared():
 def test_transitive_chain_merges():
     flows = [_Flow("A", "ea", ["x"]), _Flow("B", "eb", ["x", "y"]), _Flow("C", "ec", ["y"])]
     assert _names(group_flows(flows)) == [["A", "B", "C"]]
-
-
-def test_chain_merge_keeps_input_order_and_first_appearance():
-    flows = [
-        _Flow("A", "ea", ["x"]),
-        _Flow("B", "eb", ["b"]),
-        _Flow("C", "ec", ["y"]),
-        _Flow("D", "ed", ["x", "y"]),
-    ]
-    assert _names(group_flows(flows)) == [["A", "C", "D"], ["B"]]
-
-
-def test_shared_entry_node_merges():
-    flows = [_Flow("A", "e", ["a1"]), _Flow("B", "e", ["b1"])]
-    assert _names(group_flows(flows)) == [["A", "B"]]

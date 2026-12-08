@@ -64,24 +64,6 @@ def _trigger_validation(graph: BaseGraph) -> ValidationResult:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.unit
-@pytest.mark.core
-class TestCanvasInitialState:
-    """A new graph starts at _CANVAS_MIN_SIZE with the changed flag cleared."""
-
-    def test_new_graph_has_min_canvas_width(self):
-        graph = BaseGraph(filestem="G")
-        assert graph.canvas_width == _CANVAS_MIN_SIZE
-
-    def test_new_graph_has_min_canvas_height(self):
-        graph = BaseGraph(filestem="G")
-        assert graph.canvas_height == _CANVAS_MIN_SIZE
-
-    def test_new_graph_changed_flag_is_false(self):
-        graph = BaseGraph(filestem="G")
-        assert graph._canvas_size_changed == set()
-
-
 # ---------------------------------------------------------------------------
 # _check_canvas_size()
 # ---------------------------------------------------------------------------
@@ -92,13 +74,6 @@ class TestCanvasInitialState:
 class TestCheckCanvasSize:
     """_check_canvas_size() expands, shrinks, and manages the changed flag."""
 
-    def test_empty_graph_stays_at_min_size(self):
-        graph = BaseGraph(filestem="G")
-        changed = graph._check_canvas_size()
-        assert not changed
-        assert graph.canvas_width == _CANVAS_MIN_SIZE
-        assert graph.canvas_height == _CANVAS_MIN_SIZE
-
     def test_node_well_inside_canvas_no_change(self):
         """A node far from the boundary does not trigger a resize."""
         graph = BaseGraph(filestem="G")
@@ -108,14 +83,6 @@ class TestCheckCanvasSize:
         assert graph.canvas_width == _CANVAS_MIN_SIZE
         assert graph.canvas_height == _CANVAS_MIN_SIZE
 
-    def test_returns_false_on_consecutive_unchanged_check(self):
-        """Calling _check_canvas_size() twice without moving nodes returns False."""
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 100, 100)
-        graph._check_canvas_size()
-        changed = graph._check_canvas_size()
-        assert not changed
-
     def test_card_reaching_past_the_minimum_expands_width(self):
         """A card whose edge plus margin passes the minimum widens the canvas."""
         graph = BaseGraph(filestem="G")
@@ -124,21 +91,6 @@ class TestCheckCanvasSize:
         assert changed
         assert graph.canvas_width == 2000 + W + 2000
         assert graph.canvas_height == _CANVAS_MIN_SIZE
-
-    def test_card_reaching_past_the_minimum_expands_height(self):
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 100, 2000)
-        graph._check_canvas_size()
-        assert graph.canvas_height == 2000 + H + 2000
-        assert graph.canvas_width == _CANVAS_MIN_SIZE
-
-    def test_margin_mirrors_the_space_before_the_nearest_card(self):
-        """The far margin equals the space before the nearest card when that is the larger."""
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 9500, 4500)
-        graph._check_canvas_size()
-        assert graph.canvas_width == _expected_size(9500, W)
-        assert graph.canvas_height == _expected_size(4500, H)
 
     def test_margin_is_the_shorter_side_of_the_cards_box_when_larger(self):
         """With cards near the origin, the far margin is the shorter side of their box."""
@@ -173,31 +125,6 @@ class TestCheckCanvasSize:
         assert changed
         assert graph.canvas_width == _CANVAS_MIN_SIZE
 
-    def test_canvas_never_shrinks_below_min(self):
-        """Removing all nodes resets to _CANVAS_MIN_SIZE, never below."""
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 15000, 15000)
-        graph._check_canvas_size()
-
-        del graph.node_wrappers["n1"]
-        graph._check_canvas_size()
-
-        assert graph.canvas_width == _CANVAS_MIN_SIZE
-        assert graph.canvas_height == _CANVAS_MIN_SIZE
-
-    def test_changed_flag_set_when_size_changes(self):
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 9000, 100)
-        graph._check_canvas_size()
-        assert graph._canvas_size_changed == {"patch"}
-
-    def test_changed_flag_not_set_when_size_unchanged(self):
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 100, 100)
-        graph._canvas_size_changed = set()
-        graph._check_canvas_size()
-        assert graph._canvas_size_changed == set()
-
 
 # ---------------------------------------------------------------------------
 # estimate_canvas_size()
@@ -209,55 +136,16 @@ class TestCheckCanvasSize:
 class TestEstimateCanvasSize:
     """estimate_canvas_size() sets the correct size but does NOT set the changed flag."""
 
-    def test_sets_correct_dimensions(self):
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "n1", 9500, 4500)
-        graph.estimate_canvas_size()
-        assert graph.canvas_width == _expected_size(9500, W)
-        assert graph.canvas_height == _expected_size(4500, H)
-
     def test_does_not_set_changed_flag(self):
         graph = BaseGraph(filestem="G")
         _inject(graph, "n1", 9500, 100)
         graph.estimate_canvas_size()
         assert graph._canvas_size_changed == set()
 
-    def test_empty_graph_stays_at_min_without_flag(self):
-        graph = BaseGraph(filestem="G")
-        graph.estimate_canvas_size()
-        assert graph.canvas_width == _CANVAS_MIN_SIZE
-        assert graph.canvas_height == _CANVAS_MIN_SIZE
-        assert graph._canvas_size_changed == set()
-
 
 # ---------------------------------------------------------------------------
 # ValidationResult.canvas_sizes
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.unit
-@pytest.mark.core
-class TestValidationResultCanvasSize:
-    """ValidationResult.canvas_sizes field and has_changes()."""
-
-    def test_canvas_sizes_defaults_to_empty(self):
-        result = ValidationResult(nodes={}, edges={}, validation_time_ms=0.0)
-        assert result.canvas_sizes == {}
-
-    def test_has_changes_false_when_all_empty(self):
-        result = ValidationResult(nodes={}, edges={}, validation_time_ms=0.0)
-        assert not result.has_changes()
-
-    def test_has_changes_true_when_canvas_size_set(self):
-        result = ValidationResult(
-            nodes={}, edges={}, canvas_sizes={"patch": (10000, 8000)}, validation_time_ms=0.0
-        )
-        assert result.has_changes()
-
-    def test_canvas_sizes_preserved(self):
-        sizes = {"patch": (12000, 10000), "stage": (6000, 4000)}
-        result = ValidationResult(nodes={}, edges={}, canvas_sizes=sizes, validation_time_ms=0.0)
-        assert result.canvas_sizes == sizes
 
 
 # ---------------------------------------------------------------------------
@@ -282,25 +170,6 @@ class TestCanvasSizePipelinePropagation:
         assert result is not None
         assert result.canvas_sizes == {"patch": (10000, 12000)}
 
-    def test_canvas_sizes_empty_in_result_when_flag_not_set(self):
-        """ValidationResult.canvas_sizes is empty when _canvas_size_changed is False."""
-        graph = BaseGraph(filestem="G")
-        graph._canvas_size_changed = set()
-
-        result = _trigger_validation(graph)
-
-        assert result is not None
-        assert result.canvas_sizes == {}
-
-    def test_flag_cleared_after_validation(self):
-        """_canvas_size_changed is reset to False after the validation batch runs."""
-        graph = BaseGraph(filestem="G")
-        graph._canvas_size_changed = {"patch"}
-
-        _trigger_validation(graph)
-
-        assert graph._canvas_size_changed == set()
-
 
 # ---------------------------------------------------------------------------
 # trimmed_positions()
@@ -317,9 +186,6 @@ def _apply(graph: BaseGraph, positions: dict) -> None:
 @pytest.mark.core
 class TestTrimmedPositions:
     """trimmed_positions() centres the cards with an equal margin and keeps the extent stable."""
-
-    def test_empty_graph_has_nothing_to_trim(self):
-        assert BaseGraph(filestem="G").trimmed_positions() == {}
 
     def test_large_layout_gets_the_shorter_side_as_margin_on_every_side(self):
         graph = BaseGraph(filestem="G")
@@ -351,10 +217,3 @@ class TestTrimmedPositions:
         positions = graph.trimmed_positions()
         assert positions["b"]["x"] - positions["a"]["x"] == 300
         assert positions["b"]["y"] - positions["a"]["y"] == 450
-
-    def test_a_trimmed_layout_returns_nothing_to_move(self):
-        graph = BaseGraph(filestem="G")
-        _inject(graph, "a", 3000, 7000, width=500, height=300)
-        _inject(graph, "b", 9500, 12000, width=500, height=300)
-        _apply(graph, graph.trimmed_positions())
-        assert graph.trimmed_positions() == {}

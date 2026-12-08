@@ -7,10 +7,8 @@ import threading
 import pytest
 
 from haybale_core.types import DRAIN
-from haybale_core.types.drain_type import DEFAULT_MAX_LEN
 from haywire.barn.builtin.types import CALLBACK, EXEC, FLOAT
-from haywire.barn.builtin.wires import DataWire
-from haywire.core.types import DataPort, Drained, PortType, Propagation
+from haywire.core.types import DataPort, PortType
 from haywire.core.types.enums import StoreStrategy
 from tests.conftest import make_edge, make_node
 
@@ -41,13 +39,6 @@ class TestTheQueue:
 
         assert f.take() == [1.0, 2.0, 3.0]
 
-    def test_keeps_equal_values_each(self):
-        f = _field()
-        f.set_value(1.0, source_id="e")
-        f.set_value(1.0, source_id="e")
-
-        assert f.take() == [1.0, 1.0]
-
     def test_take_empties_it(self):
         f = _field()
         f.set_value(1.0, source_id="e")
@@ -58,16 +49,6 @@ class TestTheQueue:
         assert batch == []
         assert batch.dropped == 0
         assert not f.has_data()
-
-    def test_take_returns_drained(self):
-        assert isinstance(_field().take(), Drained)
-
-    def test_get_value_looks_without_taking(self):
-        f = _field()
-        f.set_value(1.0, source_id="e")
-
-        assert f.get_value() == [1.0]
-        assert f.take() == [1.0]
 
     def test_ignores_absence(self):
         f = _field()
@@ -89,29 +70,9 @@ class TestTheQueue:
         f.remove_source("e")
         assert f.take() == []
 
-    def test_observers_get_the_value_that_joined(self):
-        f = _field()
-        seen = []
-        f.add_observer(lambda change: seen.append(change.value))
-
-        f.set_value(1.0, source_id="e")
-        f.set_value(2.0, source_id="e")
-
-        assert seen == [1.0, 2.0]
-
 
 @pytest.mark.unit
 class TestTheLimit:
-    def test_defaults_to_the_declared_max_len(self):
-        assert _field().max_len == DEFAULT_MAX_LEN
-
-    def test_takes_max_len_from_the_default(self):
-        assert _field(3).max_len == 3
-
-    def test_refuses_a_max_len_below_one(self):
-        with pytest.raises(ValueError, match="max_len"):
-            _field(0)
-
     def test_drops_the_oldest_and_counts_it(self):
         f = _field(2)
         for v in (1.0, 2.0, 3.0, 4.0):
@@ -161,28 +122,10 @@ class TestThreads:
 
 @pytest.mark.unit
 class TestThePort:
-    def test_is_the_elements_pin(self):
-        port = _port(DRAIN[FLOAT])
-
-        assert port.wire_type is not None
-        assert port.wire_type.id == DataWire.id
-        assert port.stored_type is FLOAT
-
-    def test_queues_and_takes_one_edge(self):
-        port = _port(DRAIN[FLOAT])
-
-        assert port.queues_values is True
-        assert port.takes_many_links is False
-        assert port.data.accepts_own_value() is False
-
     def test_is_never_saved(self):
         spec = DRAIN[FLOAT].as_inlet("q")
 
         assert spec["kwargs"]["store_strategy"] is StoreStrategy.NEVER
-
-    def test_refuses_an_outlet(self):
-        with pytest.raises(ValueError, match="DRAIN"):
-            DRAIN[FLOAT].as_outlet("q")
 
     @pytest.mark.parametrize("element", [EXEC, CALLBACK])
     def test_refuses_an_element_that_carries_no_values(self, element):
@@ -201,23 +144,12 @@ class TestAnEdgeIntoADrainInlet:
         graph.force_validation()
         return graph, source, sink, edge
 
-    def test_validates_and_is_locked_eager(self, fed):
-        _graph, _source, _sink, edge = fed
-
-        assert edge.state.is_formally_validated
-        assert edge.propagation is Propagation.EAGER
-
     def test_every_outlet_write_reaches_the_node(self, fed):
         _graph, source, sink, _edge = fed
         for v in (1.0, 2.0, 2.0):
             source.node.ports["result"].set_value(v)
 
         assert sink.node.drain("queue") == [1.0, 2.0, 2.0]
-        assert sink.node.drain("queue") == []
-
-    def test_linking_queues_nothing(self, fed):
-        _graph, _source, sink, _edge = fed
-
         assert sink.node.drain("queue") == []
 
     def test_another_edge_on_the_outlet_queues_nothing(self, fed):

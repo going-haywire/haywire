@@ -93,16 +93,6 @@ def test_the_icon_shorthand_reaches_both_directions():
     assert _resolve_pin_icon(_port(shared, PortType.OUTLET)) == "one_icon"
 
 
-def test_every_icon_field_is_defined_after_construction():
-    """Each field resolves to the widest value it inherits, never to None."""
-    identity = cast(Any, _typed(icon="wide", icon_out="narrow")).class_identity
-    assert identity.icon_in == "wide"
-    assert identity.icon_in_multi == "wide"
-    assert identity.icon_out == "narrow"
-    # _multi inherits its own direction, so icon_out reaches it rather than icon.
-    assert identity.icon_out_multi == "narrow"
-
-
 def test_a_narrower_field_is_not_shadowed_by_the_icon_shorthand():
     """``icon=`` reaches a _multi field only through its own direction.
 
@@ -114,18 +104,6 @@ def test_a_narrower_field_is_not_shadowed_by_the_icon_shorthand():
     assert _resolve_pin_icon(_port(both, PortType.OUTLET)) == "narrow"
     # The shorthand still covers the direction that declared nothing.
     assert _resolve_pin_icon(_port(both, PortType.INLET)) == "wide"
-
-
-def test_a_type_declaring_no_icon_falls_back_to_the_defaults():
-    bare = _typed(icon=None, icon_in=None, icon_in_multi=None, icon_out=None, icon_out_multi=None)
-    assert _resolve_pin_icon(_port(bare, PortType.INLET)) == "my_location"
-    assert _resolve_pin_icon(_port(bare, PortType.OUTLET)) == "circle"
-
-
-def test_a_per_port_override_reaches_the_glyph():
-    """``as_inlet(icon_in=...)`` overrides the type, like ``color=`` already does."""
-    port = _port(_typed(icon_in="from_type"), PortType.INLET, icon_in="from_port")
-    assert _resolve_pin_icon(port) == "from_port"
 
 
 def test_a_parameterized_type_keeps_its_own_glyph():

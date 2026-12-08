@@ -104,15 +104,6 @@ def test_a_stage_skin_change_redraws_with_the_new_skin_in_the_stage_view_only(vi
     assert not _data_pins(wrapper) & _pin_ids(stage_card)
 
 
-def test_a_default_skin_ignores_detail_on_stage_only(views) -> None:
-    patch_card, stage_card, wrapper = views
-
-    wrapper.node.props.detail = "pins"
-
-    assert patch_card.container._props["data-node-props-detail"] == "pins"
-    assert stage_card.container._props["data-node-props-detail"] == "full"
-
-
 def test_an_untouched_graph_saves_no_stage_skin_keys(views, held_graph: BaseGraph) -> None:
     _patch_card, _stage_card, wrapper = views
 

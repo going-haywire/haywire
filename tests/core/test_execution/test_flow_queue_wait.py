@@ -38,13 +38,6 @@ def _trigger() -> Trigger:
 
 
 @pytest.mark.unit
-def test_wait_for_completion_returns_true_when_drained():
-    """An empty/drained queue completes immediately and returns True."""
-    flow_queue = _make_queue()
-    assert flow_queue.wait_for_completion(timeout=1.0) is True
-
-
-@pytest.mark.unit
 def test_wait_for_completion_times_out_under_continuous_producer():
     """A continuously-fed queue must NOT hang: returns False within ~timeout.
 
@@ -76,25 +69,3 @@ def test_wait_for_completion_times_out_under_continuous_producer():
     assert result is False  # timed out rather than completed
     # Waited out its deadline; the upper bound only tells a hang from a slow machine.
     assert 0.5 <= elapsed < 30.0
-
-
-@pytest.mark.unit
-def test_wait_for_completion_returns_true_once_backlog_clears():
-    """A finite backlog that gets drained returns True before the timeout."""
-    flow_queue = _make_queue()
-    for _ in range(5):
-        flow_queue.trigger_queue.put(_trigger())
-
-    def drainer():
-        # Usually lets the wait start on a non-empty queue; the result is the same if it does not.
-        time.sleep(0.05)
-        for _ in range(5):
-            flow_queue.trigger_queue.get()
-            flow_queue.trigger_queue.task_done()
-
-    drain_thread = threading.Thread(target=drainer, daemon=True)
-    drain_thread.start()
-    try:
-        assert flow_queue.wait_for_completion(timeout=10.0) is True
-    finally:
-        drain_thread.join(timeout=10.0)

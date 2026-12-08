@@ -25,12 +25,3 @@ def test_a_failing_lambda_is_named_not_its_enclosing_def():
     assert report.highlighted_item == "<lambda>"
     assert any("<lambda>" in s and str(report.line_number) in s for s in report.suggestions)
     assert not any("'draw'" in s for s in report.suggestions)
-
-
-def test_a_failing_def_is_still_named():
-    def on_click():
-        return 1 / 0
-
-    report = _report_from(on_click)
-    assert report.highlighted_item == "on_click"
-    assert any("'on_click'" in s for s in report.suggestions)

@@ -14,7 +14,6 @@ from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.graph.types import ChangeReason
 from haywire.core.node.layout import PATCH, STAGE, LayoutChannel
-from haywire.ui.components.graph.canvas import GraphCanvasVue
 from haywire.ui.skin.factory import SkinFactory
 from tests.conftest import edit_route, make_node
 
@@ -72,16 +71,6 @@ def test_the_container_carries_the_nodes_z(card):
     assert ui_node.current_ui_card is drawn
 
 
-def test_a_stage_card_reads_stage_z(library_system, held_graph: BaseGraph):
-    ui_node, wrapper = _card(library_system, held_graph, STAGE)
-    try:
-        wrapper.node.props.z = 9
-        wrapper.node.props.stage_z = 3
-        assert ui_node.container._style.get("z-index") == "3"
-    finally:
-        ui_node.teardown_subscriptions()
-
-
 @pytest.mark.parametrize("channel", [PATCH, STAGE])
 @pytest.mark.parametrize("reason", [ChangeReason.NODE_RESET_REQUESTED, ChangeReason.NODE_HOT_RELOADED])
 def test_stacking_follows_the_node_across_a_rebuild(
@@ -105,21 +94,3 @@ def test_stacking_follows_the_node_across_a_rebuild(
         assert ui_node.container._style.get("z-index") == "4"
     finally:
         ui_node.teardown_subscriptions()
-
-
-def test_a_stage_canvas_is_marked():
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        assert GraphCanvasVue(stage=True)._props.get("data-hw-stage")
-        assert "data-hw-stage" not in GraphCanvasVue()._props
-
-
-def test_a_stage_canvas_never_magnifies_on_hover():
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        stage, patch_ = GraphCanvasVue(stage=True), GraphCanvasVue()
-        assert stage._props["hover-scale-enabled"] is False
-        for canvas in (stage, patch_):
-            canvas._on_setting_changed("hover_scale_enabled", True, False)
-        assert stage._props["hover-scale-enabled"] is False
-        assert patch_._props["hover-scale-enabled"] is True

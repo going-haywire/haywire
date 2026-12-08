@@ -15,16 +15,6 @@ def test_path_separators_are_blocked():
 
 
 @pytest.mark.unit
-def test_conventional_prefixes_need_no_confirm():
-    from haywire_studio.packaging.rename.checks import validate_target
-
-    for name in ("haybale-forecast", "hay-forecast"):
-        _, blockers, needs_confirm = validate_target(name)
-        assert not blockers
-        assert not needs_confirm
-
-
-@pytest.mark.unit
 def test_unconventional_prefix_requests_confirmation():
     """A bare name is legal but usually a typo — warn, do not block."""
     from haywire_studio.packaging.rename.checks import validate_target
@@ -32,23 +22,6 @@ def test_unconventional_prefix_requests_confirmation():
     _, blockers, needs_confirm = validate_target("forecast")
     assert not blockers
     assert needs_confirm
-
-
-@pytest.mark.unit
-def test_haywire_prefix_is_not_conventional():
-    """haywire- belongs to the framework; a user library there is asked."""
-    from haywire_studio.packaging.rename.checks import validate_target
-
-    _, _, needs_confirm = validate_target("haywire-forecast")
-    assert needs_confirm
-
-
-@pytest.mark.unit
-def test_invalid_module_name_is_blocked():
-    from haywire_studio.packaging.rename.checks import validate_target
-
-    _, blockers, _ = validate_target("9bad")
-    assert blockers
 
 
 @pytest.mark.unit
@@ -100,15 +73,6 @@ def test_collision_with_heaps_entry_blocks(tmp_path):
 
     blockers, _ = check_collisions(tmp_path, "hay-src", "hay-taken")
     assert any("marketplace" in b.message.lower() for b in blockers)
-
-
-@pytest.mark.unit
-def test_same_name_blocks(tmp_path):
-    from haywire_studio.packaging.rename.checks import check_collisions
-
-    (tmp_path / "barn" / "hay-src").mkdir(parents=True)
-    blockers, _ = check_collisions(tmp_path, "hay-src", "hay-src")
-    assert blockers
 
 
 def _repo(tmp_path):

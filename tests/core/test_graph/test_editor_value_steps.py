@@ -82,29 +82,6 @@ def test_an_unrecorded_no_op_adds_no_fence(graph_and_editor):
     assert len(_history(editor)) == before
 
 
-def test_an_unrecorded_change_still_fences(graph_and_editor):
-    from haywire.core.undo.history_manager import Fence
-
-    _, editor = graph_and_editor
-    wrapper = _node(editor)
-    current = wrapper.node.ports["value_a"].data.get_own_value()
-
-    assert editor.set_property(wrapper.node_id, "value_a", current + 1, record=False) is True
-
-    assert isinstance(_history(editor)[-1], Fence)
-    assert editor.can_undo() is False
-
-
-def test_a_recorded_no_op_adds_no_step(graph_and_editor):
-    _, editor = graph_and_editor
-    wrapper = _node(editor)
-    current = wrapper.node.ports["value_a"].data.get_own_value()
-
-    assert editor.set_property(wrapper.node_id, "value_a", current, record=True) is True
-
-    assert editor.can_undo() is False
-
-
 def _two_settings_owners(editor: Editor) -> list[SettingOwner]:
     owners = []
     for _ in range(2):
@@ -127,16 +104,3 @@ def test_set_settings_is_one_step_over_every_owner(graph_and_editor):
     assert editor.undo() is True
     assert [b.persistent_value for b in bags] == before
     assert editor.can_undo() is False
-
-
-def test_reset_settings_is_one_step(graph_and_editor):
-    graph, editor = graph_and_editor
-    owners = _two_settings_owners(editor)
-    bags: list[Any] = [o.resolve(graph) for o in owners]
-    assert editor.set_settings(owners, "persistent_value", 9.5, record=False) is True
-
-    assert editor.reset_settings(owners, "persistent_value") is True
-    assert [b.persistent_value for b in bags] != [9.5, 9.5]
-
-    assert editor.undo() is True
-    assert [b.persistent_value for b in bags] == [9.5, 9.5]

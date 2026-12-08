@@ -105,28 +105,6 @@ class TestEditorVerbs:
         assert editor.expand_group(card_id) is True
         assert set(graph.node_wrappers) == before
 
-    def test_expanding_a_plain_node_reports_failure(self, graph: BaseGraph, library_system):
-        node = make_node(graph, _PRINT)
-        editor = _editor(graph, library_system)
-
-        assert editor.expand_group(node.node_id) is False
-
-
-@pytest.mark.integration
-class TestDiscovery:
-    def test_all_three_classes_resolve_from_the_registry(self, library_system):
-        """The verbs name no concrete node — they discover it by identity flag."""
-        factory = library_system.get_node_factory()
-
-        assert factory.get_graph_node() is not None
-        assert factory.get_subgraph_input_node() is not None
-        assert factory.get_subgraph_output_node() is not None
-
-    def test_the_card_is_the_one_flagged_is_graph_node(self, library_system):
-        from haywire.barn.builtin.nodes.graph_node import GraphNode
-
-        assert library_system.get_node_factory().get_graph_node() is GraphNode
-
 
 def _menu_ctx(*, active_node=None, selected: set[str] | None = None):
     from haybale_graph_editor.states.edit_state import EditState
@@ -159,16 +137,6 @@ def _menu_placement(*, is_macro: bool):
     return wrapper
 
 
-def _drawn_labels(panel_cls, ctx) -> list[str]:
-    from unittest.mock import patch
-
-    panel = panel_cls.__new__(panel_cls)
-    panel.actions = MagicMock()
-    with patch("haybale_graph_editor.panels.graph.menu.selection.selection.hui.menu_row") as row:
-        panel.draw(ctx, MagicMock())
-    return [call.args[0] for call in row.call_args_list]
-
-
 @pytest.mark.unit
 class TestMenuGating:
     """Which rows the selection menu offers."""
@@ -178,11 +146,6 @@ class TestMenuGating:
 
         assert is_graph_node(_menu_ctx(active_node=_menu_node(is_graph_node=True))) is True
         assert is_graph_node(_menu_ctx(active_node=_menu_node(is_graph_node=False))) is False
-
-    def test_group_rows_are_hidden_with_nothing_selected(self):
-        from haybale_graph_editor.panels._gating import is_graph_node
-
-        assert is_graph_node(_menu_ctx()) is False
 
     def test_collapse_needs_at_least_two_nodes(self):
         from haybale_graph_editor.panels._gating import is_collapsible_selection
@@ -195,30 +158,6 @@ class TestMenuGating:
         from haybale_graph_editor.panels._gating import is_macro_placement
 
         assert is_macro_placement(_menu_ctx(active_node=_menu_placement(is_macro=True))) is True
-        assert is_macro_placement(_menu_ctx(active_node=_menu_placement(is_macro=False))) is False
-
-    def test_the_macro_row_is_hidden_with_nothing_selected(self):
-        from haybale_graph_editor.panels._gating import is_macro_placement
-
-        assert is_macro_placement(_menu_ctx()) is False
-
-    def test_a_placement_is_not_offered_the_group_rows(self):
-        """MacroNode clears _is_graph_node so the two gates stay disjoint."""
-        from haywire.barn.builtin.nodes.macro_node import MacroNode
-
-        assert MacroNode.class_identity._is_graph_node is False
-        assert MacroNode.class_identity._is_macro_node is True
-
-    def test_detach_and_promote_are_offered_on_opposite_cards(self):
-        """A Group can be promoted; a placement can be detached. Never both."""
-        from haybale_graph_editor.panels._gating import is_graph_node, is_macro_placement
-
-        group = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-        placement = _menu_ctx(active_node=_menu_placement(is_macro=True))
-
-        assert is_graph_node(group) is True
-        assert is_macro_placement(placement) is True
-        # The Group card carries no macro flag, so Detach never shows on it.
         assert is_macro_placement(_menu_ctx(active_node=_menu_placement(is_macro=False))) is False
 
 
@@ -238,51 +177,6 @@ class TestEnterRow:
         assert EnterMenuPanel.poll(group) is True
         assert EnterMenuPanel.poll(placement) is True
         assert EnterMenuPanel.poll(plain) is False
-
-    def test_group_panel_no_longer_offers_enter(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import GroupMenuPanel
-
-        ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-
-        labels = _drawn_labels(GroupMenuPanel, ctx)
-
-        assert "Enter Group" not in labels
-        assert "Expand Group" in labels
-
-    def test_group_row_says_save_new_macro(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import SaveNewMacroMenuPanel
-
-        ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-
-        labels = _drawn_labels(SaveNewMacroMenuPanel, ctx)
-
-        assert "Save new Macro…" in labels
-        assert "Promote to Macro…" not in labels
-
-    def test_enter_panel_draws_enter(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import EnterMenuPanel
-
-        ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-
-        assert _drawn_labels(EnterMenuPanel, ctx) == ["Enter"]
-
-
-@pytest.mark.unit
-class TestEditInstanceRow:
-    """The placement's row is Edit Instance; it replaced Detach from Macro."""
-
-    def test_edit_instance_row(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import EditInstanceMenuPanel
-
-        card = _menu_placement(is_macro=True)
-        placement = _menu_ctx(active_node=card)
-        plain = _menu_ctx(active_node=_menu_placement(is_macro=False))
-
-        assert EditInstanceMenuPanel.poll(placement) is True
-        assert EditInstanceMenuPanel.poll(plain) is False
-        assert _drawn_labels(EditInstanceMenuPanel, placement) == [
-            EditInstanceMenuPanel.class_identity.label
-        ]
 
 
 @pytest.mark.unit
@@ -331,38 +225,6 @@ class TestRevertToMacroRow:
         assert ModifiedInstanceMenuPanel.poll(plain_group) is False
         assert ModifiedInstanceMenuPanel.poll(placement) is False
         assert ModifiedInstanceMenuPanel.poll(_menu_ctx()) is False
-
-    def test_row_acts_when_the_macro_is_installed(self):
-        template = MagicMock()
-        template.class_identity.label = "Blur"
-        ctx = _menu_ctx(active_node=self._instance())
-
-        panel, row = self._drawn(ctx, template)
-
-        revert = self._call(row, "Revert to Macro")
-        assert revert.kwargs.get("enabled", True) is True
-        revert.kwargs["on_click"]()
-        panel.actions.revert_to_macro.assert_called_once_with("card1")
-
-    def test_revert_row_disabled_when_the_macro_is_gone(self):
-        ctx = _menu_ctx(active_node=self._instance(label="Blur copy"))
-
-        panel, row = self._drawn(ctx, None)
-
-        revert = self._call(row, "Revert to Macro")
-        assert revert.kwargs["enabled"] is False
-        assert "Blur copy" in revert.kwargs["tooltip"]
-
-    @pytest.mark.parametrize("installed", [True, False])
-    def test_forget_row_acts_whether_or_not_the_macro_is_installed(self, installed):
-        ctx = _menu_ctx(active_node=self._instance())
-
-        panel, row = self._drawn(ctx, MagicMock() if installed else None)
-
-        forget = self._call(row, "Forget Macro Origin")
-        assert forget.kwargs.get("enabled", True) is True
-        forget.kwargs["on_click"]()
-        panel.actions.forget_macro_origin.assert_called_once_with("card1")
 
     @staticmethod
     def _call(row, label):

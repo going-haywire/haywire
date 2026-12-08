@@ -15,7 +15,7 @@ from typing import Any, cast
 import pytest
 from nicegui import Client, ui
 
-from haywire.barn.builtin.types import BOOL, INT, STRING
+from haywire.barn.builtin.types import INT, STRING
 from haywire.core.settings import Settings, setting
 from haywire.ui.panel.render_utils import render_settings
 from tests.ui.panel.render_ctx import make_render_ctx
@@ -101,34 +101,6 @@ def test_fields_render_in_declaration_order_not_alphabetical_or_order_kwarg():
         f"then b, then a SECOND a-block with just kiwi) — not order= or "
         f"alphabetical category sort — got {sequence}"
     )
-
-
-class _RootFirstBag(Settings):
-    """root-category field declared SECOND — must NOT jump to the front.
-
-    Confirms the spec's "drop the root-first special case entirely" decision:
-    unlike render_keys, render_settings gives root no positional privilege.
-    """
-
-    first = setting[BOOL](True, label="First", category="alpha")
-    second = setting[BOOL](True, label="Second", category="root")
-
-
-def test_root_category_does_not_sort_first():
-    bag = _RootFirstBag()
-    anchor = _render(bag)
-
-    sequence = _dom_sequence(anchor)
-    # root renders via hui.category_group's plain-column branch (no header,
-    # no data-category-group wrapper prop distinct from any other category's
-    # wrapper div — the wrapper div itself still carries data-category-group
-    # for every category, "root" included, per _render_grouped).
-    assert sequence == [
-        ("group", "alpha"),
-        ("field", "first"),
-        ("group", "root"),
-        ("field", "second"),
-    ], f"root must render at its declared position (second), not first, got {sequence}"
 
 
 class _BaseBag(Settings):

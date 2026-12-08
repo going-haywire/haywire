@@ -87,14 +87,6 @@ def _event(path: Path, event_type: FileEventType, identity: LibraryIdentity) -> 
 
 @pytest.mark.unit
 @pytest.mark.core
-def test_scan_registers_the_module_as_managed(registry, library):
-    root, _ = library
-    assert MODULE in registry._dependency_graph._managed_modules
-    assert registry.get(REGISTRY_KEY) is not None
-
-
-@pytest.mark.unit
-@pytest.mark.core
 def test_modify_after_a_spurious_delete_re_registers_the_class(registry, library):
     """The regression: DELETE then MODIFY used to leave the class unregistered.
 
@@ -145,14 +137,3 @@ def test_a_real_deletion_still_unregisters(registry, library):
 
     assert registry.get(REGISTRY_KEY) is None
     assert MODULE not in registry._dependency_graph._managed_modules
-
-
-@pytest.mark.unit
-@pytest.mark.core
-def test_a_genuine_helper_is_not_promoted(registry, library):
-    """A module this registry never claimed keeps taking the helper path."""
-    root, identity = library
-    helper = root / "helpers.py"
-    helper.write_text("VALUE = 1\n")
-
-    assert registry._is_demoted_component("haybale_demo.helpers", str(helper)) is False

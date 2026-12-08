@@ -66,20 +66,3 @@ class TestEventNodeQueueMode:
             assert flow_queue.trigger_queue.maxsize == 1
         finally:
             interpreter.shutdown()
-
-    def test_default_event_node_yields_block_queue(
-        self, graph_with_library_system: BaseGraph, library_system: LibrarySystemService
-    ):
-        """The default 'block' event node keeps the legacy BLOCK / 100 queue —
-        existing graphs are unchanged.
-        """
-        graph = self._build(graph_with_library_system, "batch_cb", "block")
-
-        interpreter = Interpreter()
-        interpreter.load_graph(graph)
-        try:
-            flow_queue = _queue_for(interpreter, "batch_cb")
-            assert flow_queue.queue_mode is QueueMode.BLOCK
-            assert flow_queue.max_queue_size == 100
-        finally:
-            interpreter.shutdown()

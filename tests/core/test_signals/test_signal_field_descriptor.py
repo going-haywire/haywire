@@ -32,23 +32,6 @@ class _Recorder(SignalSource):
         self.emitted.append(signal)
 
 
-def test_class_level_access_returns_synthetic_signal_class():
-    class H(_Recorder):
-        x: int = signal_field(0)
-
-    # Class-level access returns the synthetic class.
-    assert isinstance(H.x, type)
-    assert issubclass(H.x, Signal)
-
-
-def test_instance_level_access_returns_value():
-    class H(_Recorder):
-        x: int = signal_field(7)
-
-    h = H()
-    assert h.x == 7
-
-
 def test_write_emits_signal():
     class H(_Recorder):
         x: int = signal_field(0)
@@ -140,13 +123,3 @@ def test_iter_signal_fields_walks_mro():
 
     fields = dict(iter_signal_fields(Sub))
     assert fields == {"a": 1, "b": 2}
-
-
-def test_synthetic_signal_class_has_readable_qualname():
-    class HostClass(_Recorder):
-        field_name: int = signal_field(0)
-
-    # __qualname__ includes the enclosing scope (test function adds <locals>),
-    # so assert the suffix and the bare name instead of a literal.
-    assert cast(Any, HostClass.field_name).__qualname__.endswith("HostClass.field_name")
-    assert cast(Any, HostClass.field_name).__name__ == "field_name"

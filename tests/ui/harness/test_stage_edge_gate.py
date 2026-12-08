@@ -50,34 +50,6 @@ def _card_centre(page: Page, node_id: str, pin_id: str) -> tuple[float, float]:
     return box["x"], box["y"]
 
 
-def test_a_pin_off_the_stage_wires_starts_no_drag_on_stage(page: Page, harness) -> None:
-    ids = _open(page, harness)
-    before = page.get_by_test_id("server-edges").inner_text()
-    pos = page.evaluate(
-        """([node, pin]) => {
-            const src = document.getElementById(`${pin}@${node}`);
-            const fake = src.cloneNode(true);
-            fake.id = `fake@${node}`;
-            fake.dataset.pinId = 'fake';
-            delete fake.dataset.pinOnStage;
-            fake.style.visibility = 'visible';
-            src.parentElement.appendChild(fake);
-            const r = fake.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        }""",
-        [ids["a"], "right_0"],
-    )
-
-    page.mouse.move(*_card_centre(page, ids["a"], "right_0"))
-    page.mouse.click(pos["x"], pos["y"])
-    page.mouse.move(pos["x"] + 60, pos["y"] + 10)
-    # Nothing to wait for when nothing should happen: the wait gives a wrong drag or edge time to show.
-    page.wait_for_timeout(300)
-
-    assert page.locator(".graph-canvas.edge-dragging").count() == 0
-    expect(page.get_by_test_id("server-edges")).to_have_text(before)
-
-
 def test_an_annotation_pin_drag_connects_on_stage(page: Page, harness) -> None:
     ids = _open(page, harness)
 

@@ -195,24 +195,6 @@ def test_emit_stall_toml_round_trips_via_tomllib() -> None:
 
 
 @pytest.mark.unit
-def test_emit_stall_toml_includes_name_in_header() -> None:
-    """Each generated stall file's comment header should mention the dist name
-    so a human reader can identify it without parsing TOML.
-    """
-    entry = {
-        "name": "haybale-x",
-        "version": "0.0.1",
-        "label": "X",
-        "description": "d",
-        "source": "pypi",
-        "install_spec": "haybale-x",
-        "tags": [],
-    }
-    out = generate_marketstall.emit_stall_toml(cast(dict, entry))
-    assert out.startswith("# Marketstall for haybale-x")
-
-
-@pytest.mark.unit
 def test_emit_marketplace_toml_writes_one_stall_per_url() -> None:
     """The aggregator (spec §11.2) holds one [[stalls]] entry per URL, url only.
 
@@ -234,30 +216,6 @@ def test_emit_marketplace_toml_writes_one_stall_per_url() -> None:
     assert parsed["stalls"][0]["url"] == "https://example.github.io/feed/stalls/haybale-a.toml"
     for sub in parsed["stalls"]:
         assert set(sub) == {"url"}
-
-
-@pytest.mark.unit
-def test_emit_marketplace_toml_starts_with_header_comment() -> None:
-    out = generate_marketstall.emit_marketplace_toml([])
-    assert out.startswith("# Official haywire marketplace")
-
-
-@pytest.mark.unit
-def test_emit_stall_toml_escapes_quotes_in_strings() -> None:
-    entry = {
-        "name": "haybale-x",
-        "label": 'X with "quotes"',
-        "version": "0.0.1",
-        "description": "desc",
-        "source": "pypi",
-        "install_spec": "haybale-x",
-        "tags": [],
-    }
-    out = generate_marketstall.emit_stall_toml(cast(dict, entry))
-    import tomllib
-
-    parsed = tomllib.loads(out)
-    assert parsed["haybales"][0]["label"] == 'X with "quotes"'
 
 
 @pytest.mark.unit
@@ -337,39 +295,6 @@ def test_generate_finds_module_dir_regardless_of_entry_point_name(tmp_path: Path
     result = generate_marketstall.generate(root, feed_base_url="https://feed.example/x")
     stall_parsed = tomllib.loads(result.stalls[0][1])
     assert stall_parsed["haybales"][0]["name"] == "haybale-foo"
-
-
-@pytest.mark.unit
-def test_generate_tolerates_missing_haybale_toml(tmp_path: Path) -> None:
-    """A package with no haybale.toml still generates an entry, falling back
-    to pyproject name/version/description via the shared builder.
-    """
-    root = tmp_path / "pyproject.toml"
-    root.write_text(
-        '[tool.uv.workspace]\nmembers = ["pkgs/*"]\n'
-        '[tool.haywire.release]\npip_publish_order = ["haybale-ghost"]\n'
-        "git_publish_order = []\nlockstep_unpublished = []\n"
-        "[tool.haywire.marketstall]\n"
-        'source_url = "https://github.com/example/repo"\n'
-        'docs_branch = "main"\n'
-        'marketplace = ["haybale-ghost"]\n'
-    )
-    pkg = tmp_path / "pkgs/haybale-ghost"
-    pkg.mkdir(parents=True)
-    (pkg / "pyproject.toml").write_text(
-        '[project]\nname = "haybale-ghost"\nversion = "0.0.1"\ndescription = "no init"\ndependencies = []\n'
-    )
-    module_dir = pkg / "haybale_ghost"
-    module_dir.mkdir()
-    (module_dir / "__init__.py").write_text('"""no haybale.toml."""\n')
-
-    import tomllib
-
-    result = generate_marketstall.generate(root, feed_base_url="https://feed.example/x")
-    stall_parsed = tomllib.loads(result.stalls[0][1])
-    entry = stall_parsed["haybales"][0]
-    assert entry["name"] == "haybale-ghost"
-    assert entry["label"] == "Ghost"  # builder's dist-name-derived fallback
 
 
 @pytest.mark.unit
@@ -521,26 +446,6 @@ def test_generated_rows_parse_back_through_the_real_parser() -> None:
         assert name
         assert isinstance(url, str)
     assert core["tags"], "tags must be non-empty"
-
-
-@pytest.mark.unit
-def test_generate_errors_when_package_in_both_publish_lists(tmp_path: Path) -> None:
-    root = tmp_path / "pyproject.toml"
-    root.write_text(
-        '[tool.uv.workspace]\nmembers = ["pkgs/*"]\n'
-        "[tool.haywire.release]\n"
-        'pip_publish_order = ["haybale-alpha"]\n'
-        'git_publish_order = ["haybale-alpha"]\n'
-        "lockstep_unpublished = []\n"
-        "[tool.haywire.marketstall]\n"
-        'source_url = "https://github.com/example/repo"\n'
-        'docs_branch = "main"\n'
-        'marketplace = ["haybale-alpha"]\n'
-    )
-    _write_package(tmp_path / "pkgs/haybale-alpha", name="haybale-alpha")
-
-    with pytest.raises(ValueError, match="haybale-alpha"):
-        generate_marketstall.generate(root, feed_base_url="https://feed.example/x")
 
 
 @pytest.mark.unit

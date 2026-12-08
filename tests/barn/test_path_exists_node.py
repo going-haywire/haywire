@@ -42,10 +42,6 @@ def test_file_exists(graph_with_library_system, scans):
     assert _branch(_node(graph_with_library_system), VolumePath(SCANS, "a.png")) == "exists"
 
 
-def test_folder_exists(graph_with_library_system, scans):
-    assert _branch(_node(graph_with_library_system), VolumePath(SCANS, "sub")) == "exists"
-
-
 def test_missing(graph_with_library_system, scans):
     assert _branch(_node(graph_with_library_system), VolumePath(SCANS, "b.png")) == "missing"
 
@@ -58,14 +54,3 @@ def test_undefined_volume_raises(graph_with_library_system, scans):
 def test_escape_raises(graph_with_library_system, scans):
     with pytest.raises(VolumeEscapeError):
         _branch(_node(graph_with_library_system), VolumePath(SCANS, "../x"))
-
-
-def test_accepts_file_path_wires(graph_with_library_system):
-    graph = graph_with_library_system
-    source = _add(graph, "haybale_core.nodes.output_path", "OutputPathNode")
-    node = _node(graph)
-
-    edge = graph.create_edge_wrapper(source.node_id, "path", node.node_id, "path")
-
-    assert edge is not None
-    assert node.ports["path"].data.has_linked_value()

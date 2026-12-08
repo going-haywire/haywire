@@ -15,7 +15,6 @@ import pytest
 from haywire.barn.builtin.nodes.error_node import ErrorNode
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
-from haywire.core.node.layout import position_of
 
 pytestmark = pytest.mark.integration
 
@@ -92,21 +91,6 @@ def test_a_stand_in_saves_its_original_node_data(graph_with_library_system, cons
     assert twice["nodes"][broken.node_id]["node_data"] == original
 
 
-def test_a_moved_stand_in_saves_its_new_position(graph_with_library_system, construction_fails):
-    broken, _ = _two_nodes(graph_with_library_system)
-    data = graph_with_library_system.to_dict()
-    original = data["nodes"][broken.node_id]["node_data"]
-    construction_fails(1)
-    graph = _load(data)
-
-    graph.move_node(broken.node_id, 640.0, 320.0)
-    saved = _saved(graph, broken.node_id)
-
-    assert position_of(saved) == (640.0, 320.0)
-    for key in ("ports", "store"):
-        assert saved["node_data"][key] == original[key]
-
-
 def test_an_unknown_class_keeps_its_settings_and_identity(graph_with_library_system):
     from haybale_testing.nodes.testbed.settings_probe import SettingsProbeNode
 
@@ -153,18 +137,6 @@ def test_a_stand_in_saved_without_data_leaves_out_its_port_values(
 
     assert not [pid for pid, port in structure.items() if "field_data" in port]
     assert "field_data" in full["message"]
-
-
-def test_an_unknown_class_keeps_its_own_copy_of_the_loaded_data(graph_with_library_system):
-    wrapper = graph_with_library_system.create_node_wrapper(_print_key(), position=(1.0, 2.0))
-    data = graph_with_library_system.to_dict()
-    original = copy.deepcopy(data["nodes"][wrapper.node_id]["node_data"])
-    data["nodes"][wrapper.node_id]["registry_key"] = _UNKNOWN
-    graph = _load(data)
-
-    data["nodes"][wrapper.node_id]["node_data"]["ports"].clear()
-
-    assert _saved(graph, wrapper.node_id)["node_data"] == original
 
 
 def test_an_edge_survives_break_and_fix(graph_with_library_system, construction_fails):

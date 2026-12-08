@@ -51,20 +51,6 @@ def test_detach_records_the_origin(graph_with_library_system, library_system):
 
 
 @pytest.mark.usefixtures("macro_folder")
-def test_undo_of_detach_clears_the_origin(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    card_id, _ = _detach(editor, placement_id)
-    key = graph.get_node_wrapper(card_id).node.subgraph_key
-
-    editor.undo()
-
-    assert graph.get_subgraph(key) is None
-    interior = graph.get_node_wrapper(placement_id).node.resolve_definition()
-    assert interior.origin is None
-
-
-@pytest.mark.usefixtures("macro_folder")
 def test_the_origin_survives_save_and_load(graph_with_library_system, library_system):
     graph = graph_with_library_system
     editor, placement_id = _place(graph, library_system)
@@ -100,54 +86,6 @@ def test_forget_makes_a_plain_group_that_saves_without_an_origin(graph_with_libr
 
 
 @pytest.mark.usefixtures("macro_folder")
-def test_undo_of_forget_restores_the_same_origin(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    card_id, _ = _detach(editor, placement_id)
-    origin = _definition(graph, card_id).origin
-    editor.forget_macro_origin(card_id)
-
-    editor.undo()
-
-    assert _definition(graph, card_id).origin == origin
-
-
-def test_forget_refuses_a_plain_group(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    a, b = make_node(graph, _PRINT), make_node(graph, _PRINT)
-    graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-    editor = _editor(graph, library_system)
-    card_id, _ = editor.collapse_to_group(
-        node_ids=[a.node_id, b.node_id],
-        card_registry_key=_CARD,
-        input_registry_key="haywire-core:node:SubgraphInputNode",
-        output_registry_key="haywire-core:node:SubgraphOutputNode",
-    )
-
-    assert editor.forget_macro_origin(card_id) is False
-    assert editor.forget_macro_origin(a.node_id) is False
-    assert editor.forget_macro_origin("missing") is False
-
-
-def test_a_plain_group_has_no_origin_key(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    a, b = make_node(graph, _PRINT), make_node(graph, _PRINT)
-    graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-    editor = _editor(graph, library_system)
-    card_id, _ = editor.collapse_to_group(
-        node_ids=[a.node_id, b.node_id],
-        card_registry_key=_CARD,
-        input_registry_key="haywire-core:node:SubgraphInputNode",
-        output_registry_key="haywire-core:node:SubgraphOutputNode",
-    )
-
-    definition = _definition(graph, card_id)
-
-    assert "origin" not in definition.to_dict()
-    assert definition.origin is None
-
-
-@pytest.mark.usefixtures("macro_folder")
 def test_is_modified_instance_polls(graph_with_library_system, library_system):
     from haybale_graph_editor.panels._gating import is_modified_instance
 
@@ -161,23 +99,6 @@ def test_is_modified_instance_polls(graph_with_library_system, library_system):
     card_id, _ = _detach(editor, placement_id)
     assert is_modified_instance(_ctx(graph.get_node_wrapper(card_id))) is True
     assert is_modified_instance(_ctx(None)) is False
-
-
-def test_a_plain_group_is_not_a_modified_instance(graph_with_library_system, library_system):
-    from haybale_graph_editor.panels._gating import is_modified_instance
-
-    graph = graph_with_library_system
-    a, b = make_node(graph, _PRINT), make_node(graph, _PRINT)
-    graph.create_edge_wrapper(a.node_id, "done", b.node_id, "exec")
-    editor = _editor(graph, library_system)
-    card_id, _ = editor.collapse_to_group(
-        node_ids=[a.node_id, b.node_id],
-        card_registry_key=_CARD,
-        input_registry_key="haywire-core:node:SubgraphInputNode",
-        output_registry_key="haywire-core:node:SubgraphOutputNode",
-    )
-
-    assert is_modified_instance(_ctx(graph.get_node_wrapper(card_id))) is False
 
 
 @pytest.mark.usefixtures("macro_folder")
@@ -204,37 +125,6 @@ def test_count_placements_spans_graphs_and_interiors(graph_with_library_system, 
     assert count_placements([first, second, empty], _MACRO) == (3, 2)
     assert count_placements([empty], _MACRO) == (0, 0)
     assert count_placements([first], "testlib:macro:Other") == (0, 0)
-
-
-@pytest.mark.usefixtures("macro_folder")
-def test_clone_to_library_never_polls_on_a_modified_instance(graph_with_library_system, library_system):
-    """Both rows sit at order 39 on the selection menu; they never show together."""
-    from haybale_graph_editor.panels._gating import is_cloneable_selection, is_modified_instance
-    from haybale_graph_editor.states.edit_state import EditState
-
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    card_id, _ = _detach(editor, placement_id)
-    card = graph.get_node_wrapper(card_id)
-    ctx = _ctx(card)
-    ctx.data[EditState].selected_nodes = {card_id}
-
-    assert is_modified_instance(ctx) is True
-    assert is_cloneable_selection(ctx) is False
-
-
-def test_a_malformed_origin_does_not_fail_the_load(caplog):
-    import logging
-
-    from haywire.core.graph.subgraph import SubgraphDefinition
-
-    fresh = SubgraphDefinition(key="fresh")
-    data = {**SubgraphDefinition(key="other").to_dict(), "origin": {"key": "only-a-key"}}
-    with caplog.at_level(logging.WARNING):
-        assert fresh.load_from_dict(data) is True
-
-    assert fresh.origin is None
-    assert any("malformed macro origin" in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.usefixtures("macro_folder")

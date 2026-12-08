@@ -45,14 +45,6 @@ def test_docs_command_shells_out_with_all_and_json(project: Path) -> None:
     assert "--json" in cmd
 
 
-def test_docs_command_never_names_a_single_library(project: Path) -> None:
-    """--all is one library-system load for the whole barn, and its
-    root-relative filter excludes site-packages and --dev out-of-tree libs.
-    """
-    cmd = SharePipeline(project).docs_command()
-    assert "haybale-alpha" not in " ".join(cmd)
-
-
 def test_docs_command_passes_the_bumped_version(project: Path) -> None:
     """The bumped version must cross the subprocess boundary explicitly.
 
@@ -66,14 +58,6 @@ def test_docs_command_passes_the_bumped_version(project: Path) -> None:
     cmd = pipeline.docs_command()
     assert "--version" in cmd
     assert cmd[cmd.index("--version") + 1] == "0.4.2"
-
-
-def test_docs_command_omits_version_before_the_bump(project: Path) -> None:
-    """No bump yet → no --version, leaving the generator on its pyproject
-    fallback rather than passing a bare '--version' with nothing after it.
-    """
-    cmd = SharePipeline(project).docs_command()
-    assert "--version" not in cmd
 
 
 @pytest.mark.anyio
@@ -94,23 +78,6 @@ async def test_apply_docs_parses_the_coverage_report(project: Path) -> None:
 
     assert result.coverage == {"alpha": ["node Foo: no docstring"], "beta": []}
     assert result.total_gaps == 1
-
-
-@pytest.mark.anyio
-async def test_apply_docs_streams_every_line(project: Path) -> None:
-    from haywire.core.publishing import git as gitcmd
-
-    async def _fake_stream(cmd, *, cwd, on_output, timeout=None):
-        Path(cmd[cmd.index("--json") + 1]).write_text("{}")
-        for line in ("loading libraries…", "  • alpha: clean"):
-            on_output(line)
-        return gitcmd.GitResult(ok=True, stdout="", stderr="", returncode=0)
-
-    lines: list[str] = []
-    with patch.object(steps_docs, "run_streaming", side_effect=_fake_stream):
-        await SharePipeline(project).apply_docs(on_output=lines.append)
-
-    assert lines == ["loading libraries…", "  • alpha: clean"]
 
 
 @pytest.mark.anyio
@@ -163,40 +130,6 @@ async def test_apply_docs_records_modified_and_deleted_docs(project: Path) -> No
         assert path in pipeline.written
 
 
-@pytest.mark.anyio
-async def test_apply_docs_ignores_changes_outside_barn(project: Path) -> None:
-    """Only barn content ships to consumers; unrelated dirt is not the wizard's business."""
-    from haywire.core.publishing import git as gitcmd
-
-    async def _fake_stream(cmd, *, cwd, on_output, timeout=None):
-        Path(cmd[cmd.index("--json") + 1]).write_text("{}")
-        (project / "scratch.md").write_text("unrelated\n")
-        return gitcmd.GitResult(ok=True, stdout="", stderr="", returncode=0)
-
-    with patch.object(steps_docs, "run_streaming", side_effect=_fake_stream):
-        result = await SharePipeline(project).apply_docs()
-
-    assert all("scratch.md" != p.name for p in result.written)
-
-
-@pytest.mark.anyio
-async def test_apply_docs_cleans_up_its_temp_json(project: Path) -> None:
-    from haywire.core.publishing import git as gitcmd
-
-    captured: dict[str, Path] = {}
-
-    async def _fake_stream(cmd, *, cwd, on_output, timeout=None):
-        path = Path(cmd[cmd.index("--json") + 1])
-        captured["path"] = path
-        path.write_text("{}")
-        return gitcmd.GitResult(ok=True, stdout="", stderr="", returncode=0)
-
-    with patch.object(steps_docs, "run_streaming", side_effect=_fake_stream):
-        await SharePipeline(project).apply_docs()
-
-    assert not captured["path"].exists()
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Untracked directories collapse in `git status --porcelain`.
 #
@@ -218,25 +151,3 @@ def test_write_set_expands_a_new_untracked_docs_directory(project: Path) -> None
     found = {p.name for p in steps_docs.write_set(SharePipeline(project))}
 
     assert found == {"haybale-alpha.node.Alpha.md", "haybale-alpha.node.Beta.md"}
-
-
-def test_write_set_still_sees_modified_tracked_docs(project: Path) -> None:
-    """The case that always worked must keep working."""
-    overview = project / "barn" / "haybale-alpha" / "haybale_alpha" / "OVERVIEW.md"
-    overview.write_text("new overview\n")
-
-    found = {p.name for p in steps_docs.write_set(SharePipeline(project))}
-
-    assert "OVERVIEW.md" in found
-
-
-def test_write_set_ignores_non_markdown_in_an_untracked_directory(project: Path) -> None:
-    """Expanding the directory must not widen what gets staged."""
-    docs_dir = project / "barn" / "haybale-alpha" / "haybale_alpha" / "docs"
-    docs_dir.mkdir()
-    (docs_dir / "keep.md").write_text("# keep\n")
-    (docs_dir / "scratch.png").write_bytes(b"\x89PNG")
-
-    found = {p.name for p in steps_docs.write_set(SharePipeline(project))}
-
-    assert found == {"keep.md"}

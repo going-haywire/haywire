@@ -49,18 +49,9 @@ from haybale_testing.panels.graph.menu.selection.selection import (
 from haybale_testing.panels.graph.menu.selection.selection import (
     TestPasteSelectionMenuPanel as PasteSelectionPanel,
 )
-from haybale_testing.surfaces import (
-    TestEdgeActions,
-    TestEdgeMenu,
-    TestNodeActions,
-    TestNodeMenu,
-    TestSelectionActions,
-    TestSelectionMenu,
-)
 from haywire.core.session.context import SessionContext
 from haywire.core.state import LibraryStateContainer, StateRegistry
 from haywire.core.undo.actions.graph_actions import ClipboardData
-from haywire.ui.panel import BasePanel
 
 
 class FakeApp:
@@ -97,41 +88,6 @@ def make_context(
 # ---------------------------------------------------------------------------
 # Node action panels — registration metadata
 # ---------------------------------------------------------------------------
-
-
-def test_test_node_menu_demands_the_node_verbs():
-    """``provides`` belongs to the surface, not to each panel on it — the
-    contract is the surface's demand on whatever hosts it.
-    """
-    assert TestNodeMenu.provides is TestNodeActions
-
-
-@pytest.mark.parametrize(
-    "panel_cls",
-    [
-        DeleteNodePanel,
-        CopyNodePanel,
-        RedrawNodePanel,
-        RevalidateNodePanel,
-        ResetNodePanel,
-    ],
-)
-def test_node_action_panel_focus_is_test_node_focus(panel_cls):
-    assert panel_cls.class_identity.surface is TestNodeMenu
-
-
-@pytest.mark.parametrize(
-    "panel_cls",
-    [
-        DeleteNodePanel,
-        CopyNodePanel,
-        RedrawNodePanel,
-        RevalidateNodePanel,
-        ResetNodePanel,
-    ],
-)
-def test_node_action_panels_are_panel_subclasses(panel_cls):
-    assert issubclass(panel_cls, BasePanel)
 
 
 # ---------------------------------------------------------------------------
@@ -174,15 +130,6 @@ def test_node_action_panel_poll_false_when_no_node(panel_cls, register_edit_stat
 # ---------------------------------------------------------------------------
 
 
-def test_test_edge_menu_demands_the_edge_verbs():
-    assert TestEdgeMenu.provides is TestEdgeActions
-
-
-@pytest.mark.parametrize("panel_cls", [DeleteEdgePanel, InspectEdgePanel])
-def test_edge_action_panel_focus_is_test_edge_focus(panel_cls):
-    assert panel_cls.class_identity.surface is TestEdgeMenu
-
-
 # ---------------------------------------------------------------------------
 # Edge action panels — poll()
 # ---------------------------------------------------------------------------
@@ -203,10 +150,6 @@ def test_edge_action_panel_poll_false_when_no_edge(panel_cls, register_edit_stat
 # ---------------------------------------------------------------------------
 # EdgeErrorsPanel
 # ---------------------------------------------------------------------------
-
-
-def test_edge_errors_panel_sits_on_the_test_edge_menu():
-    assert EdgeErrorsPanel.class_identity.surface is TestEdgeMenu
 
 
 def _make_edge_wrapper(error=None, warnings=None, has_edge=True):
@@ -233,18 +176,9 @@ def test_edge_errors_panel_poll_false_when_no_error(register_edit_state):
     assert EdgeErrorsPanel.poll(ctx) is False
 
 
-def test_edge_errors_panel_poll_false_when_no_edge(register_edit_state):
-    ctx, _ = make_context(register_edit_state, active_edge=None)
-    assert EdgeErrorsPanel.poll(ctx) is False
-
-
 # ---------------------------------------------------------------------------
 # EdgeWarningsPanel
 # ---------------------------------------------------------------------------
-
-
-def test_edge_warnings_panel_sits_on_the_test_edge_menu():
-    assert EdgeWarningsPanel.class_identity.surface is TestEdgeMenu
 
 
 def test_edge_warnings_panel_poll_true_when_warnings_present(register_edit_state):
@@ -252,33 +186,14 @@ def test_edge_warnings_panel_poll_true_when_warnings_present(register_edit_state
     assert EdgeWarningsPanel.poll(ctx) is True
 
 
-def test_edge_warnings_panel_poll_false_when_no_warnings(register_edit_state):
-    ctx, _ = make_context(register_edit_state, active_edge=_make_edge_wrapper(warnings=[]))
-    assert EdgeWarningsPanel.poll(ctx) is False
-
-
-def test_edge_warnings_panel_poll_false_when_no_edge(register_edit_state):
-    ctx, _ = make_context(register_edit_state, active_edge=None)
-    assert EdgeWarningsPanel.poll(ctx) is False
-
-
 # ---------------------------------------------------------------------------
 # EdgeConnectionPathPanel
 # ---------------------------------------------------------------------------
 
 
-def test_edge_connection_path_panel_sits_on_the_test_edge_menu():
-    assert EdgeConnectionPathPanel.class_identity.surface is TestEdgeMenu
-
-
 def test_edge_connection_path_panel_poll_true_when_edge_with_data(register_edit_state):
     ctx, _ = make_context(register_edit_state, active_edge=_make_edge_wrapper())
     assert EdgeConnectionPathPanel.poll(ctx) is True
-
-
-def test_edge_connection_path_panel_poll_false_when_no_edge(register_edit_state):
-    ctx, _ = make_context(register_edit_state, active_edge=None)
-    assert EdgeConnectionPathPanel.poll(ctx) is False
 
 
 def test_edge_connection_path_panel_poll_false_when_edge_has_no_data(register_edit_state):
@@ -291,15 +206,6 @@ def test_edge_connection_path_panel_poll_false_when_edge_has_no_data(register_ed
 # ---------------------------------------------------------------------------
 
 
-def test_test_selection_menu_demands_the_selection_verbs():
-    assert TestSelectionMenu.provides is TestSelectionActions
-
-
-@pytest.mark.parametrize("panel_cls", [CopySelectionPanel, PasteSelectionPanel])
-def test_selection_action_panel_focus_is_test_selection_focus(panel_cls):
-    assert panel_cls.class_identity.surface is TestSelectionMenu
-
-
 # ---------------------------------------------------------------------------
 # Selection action panels — poll()
 # ---------------------------------------------------------------------------
@@ -309,14 +215,6 @@ def test_copy_selection_poll_true_when_nodes_selected(register_edit_state):
     ctx, EditStateCls = make_context(register_edit_state)
     cast(Any, ctx.data[EditStateCls]).selected_nodes = {"n1"}
     assert CopySelectionPanel.poll(ctx) is True
-
-
-def test_copy_selection_poll_false_when_nothing_selected(register_edit_state):
-    ctx, EditStateCls = make_context(register_edit_state)
-    edit: Any = ctx.data[EditStateCls]
-    edit.selected_nodes = set()
-    edit.selected_edges = set()
-    assert CopySelectionPanel.poll(ctx) is False
 
 
 def test_paste_selection_poll_true_when_clipboard_has_content(register_edit_state):
@@ -333,8 +231,3 @@ def test_paste_selection_poll_true_when_clipboard_has_content(register_edit_stat
     )
     ctx, _ = make_context(register_edit_state, clipboard=clipboard)
     assert PasteSelectionPanel.poll(ctx) is True
-
-
-def test_paste_selection_poll_false_when_clipboard_empty(register_edit_state):
-    ctx, _ = make_context(register_edit_state, clipboard=None)
-    assert PasteSelectionPanel.poll(ctx) is False

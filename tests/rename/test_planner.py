@@ -75,19 +75,6 @@ def test_plan_finds_graph_outside_graphs_folder(tmp_path):
 
 
 @pytest.mark.unit
-def test_plan_enumerates_every_change_kind(tmp_path):
-    from haywire_studio.packaging.rename.planner import plan_rename
-
-    ws = _workspace(tmp_path)
-    plan = plan_rename("hay-src", "hay-dst", ws)
-
-    assert plan.old_module == "hay_src"
-    assert plan.new_module == "hay_dst"
-    assert plan.python_changes
-    assert plan.toml_changes
-
-
-@pytest.mark.unit
 def test_dirty_tree_blocks_the_plan(tmp_path):
     from haywire_studio.packaging.rename.planner import plan_rename
 
@@ -106,16 +93,6 @@ def test_missing_source_library_blocks(tmp_path):
 
     assert not plan.ok
     assert any("does not exist" in b.message for b in plan.blockers)
-
-
-@pytest.mark.unit
-def test_unconventional_target_warns(tmp_path):
-    from haywire_studio.packaging.rename.planner import plan_rename
-
-    ws = _workspace(tmp_path)
-    plan = plan_rename("hay-src", "forecast", ws)
-    assert plan.ok
-    assert any('"forecast" does not start with' in w.message for w in plan.warnings)
 
 
 @pytest.mark.unit

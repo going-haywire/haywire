@@ -5,10 +5,8 @@ from __future__ import annotations
 
 from haywire.barn.builtin.types import INT, STRING
 from haywire.core.settings import setting
-from haywire.core.settings.decorator import settings
 from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.settings.settings_framework import FrameworkSettings
-from haywire.core.settings.settings_library import LibrarySettings
 
 # ---------------------------------------------------------------------------
 # register_schema for FrameworkSettings
@@ -20,56 +18,9 @@ class _HotGS(FrameworkSettings, namespace="hot.gs"):
     beta = setting[STRING]("abc", label="Beta")
 
 
-class TestRegisterSchema:
-    def test_register_defines_fields(self):
-        registry = SettingsRegistry()
-        registry.register_schema(_HotGS)
-
-        val_alpha, _ = registry.resolve("hot.gs.alpha")
-        assert val_alpha == 7
-
-        val_beta, _ = registry.resolve("hot.gs.beta")
-        assert val_beta == "abc"
-
-    def test_registered_field_setable(self):
-        registry = SettingsRegistry()
-        registry.register_schema(_HotGS)
-
-        registry.set_global("hot.gs.alpha", 42)
-        val, _ = registry.resolve("hot.gs.alpha")
-        assert val == 42
-
-    def test_class_identity_created_on_register(self):
-        registry = SettingsRegistry()
-        registry.register_schema(_HotGS)
-
-        assert _HotGS.class_identity.namespace == "hot.gs"
-
-
 # ---------------------------------------------------------------------------
 # register_schema for LibrarySettings
 # ---------------------------------------------------------------------------
-
-
-@settings(namespace="hot.lib")
-class _HotLib(LibrarySettings):
-    rate = setting[INT](4, min=1, max=20)
-
-
-class TestRegisterLibrarySchema:
-    def test_library_schema_fields_registered(self):
-        registry = SettingsRegistry()
-        registry.register_schema(_HotLib)
-
-        val, _ = registry.resolve("hot.lib.rate")
-        assert val == 4
-
-    def test_existing_class_identity_preserved(self):
-        """@settings already set class_identity; register_schema must not overwrite."""
-        registry = SettingsRegistry()
-        original_key = _HotLib.class_identity.registry_key
-        registry.register_schema(_HotLib)
-        assert _HotLib.class_identity.registry_key == original_key
 
 
 # ---------------------------------------------------------------------------

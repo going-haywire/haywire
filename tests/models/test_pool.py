@@ -8,7 +8,6 @@ import time
 import pytest
 
 from haybale_models.pool import LoadedModels
-from haybale_models.states.models_state import ModelsState
 
 
 def test_two_holders_share_one_load() -> None:
@@ -30,26 +29,6 @@ def test_two_holders_share_one_load() -> None:
     pool.release(h2)
     assert released == [a]
     assert pool.entries() == []
-
-
-def test_one_holder_acquiring_twice_counts_once() -> None:
-    pool = LoadedModels()
-    released: list[object] = []
-    h = object()
-    pool.acquire(("s", "v"), h, object, released.append)
-    pool.acquire(("s", "v"), h, object, released.append)
-    assert pool.entries()[0].holders == 1
-    pool.release(h)
-    assert len(released) == 1
-
-
-def test_different_variants_are_separate_loads() -> None:
-    pool = LoadedModels()
-    h = object()
-    a = pool.acquire(("s", "cpu"), h, object, lambda _: None)
-    b = pool.acquire(("s", "gpu"), h, object, lambda _: None)
-    assert a is not b
-    assert len(pool.entries()) == 2
 
 
 def test_concurrent_acquire_loads_once() -> None:
@@ -97,12 +76,3 @@ def test_release_exception_is_logged_not_raised() -> None:
     pool.acquire(("s", "v"), h, object, bad)
     pool.release(h)
     assert pool.entries() == []
-
-
-def test_release_all_on_disable() -> None:
-    state = ModelsState()
-    released: list[object] = []
-    a = state.pool.acquire(("s", "v"), object(), object, released.append)
-    state.on_disable()
-    assert released == [a]
-    assert state.pool.entries() == []

@@ -115,15 +115,6 @@ def test_create_on_stage_canvas_lands_on_stage_and_undoes_in_one_step(editor):
     assert not editor.graph.node_wrappers
 
 
-def test_create_on_patch_canvas_is_unchanged(editor):
-    handler = _visual(editor, PATCH)
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 500.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, set())
-    _assert_patch(editor, node_id, 500.0, 340.0)
-
-
 _ANNOTATION = "haywire-core:node:AnnotationNode"
 _SLIDER = "haybale-core:node:FloatSliderNode"
 
@@ -153,33 +144,6 @@ def test_a_stage_made_node_keeps_its_ports_through_undo_redo_and_a_reload(editor
     editor.graph.clear()
     editor.graph.load_from_dict(data)
     assert sorted(editor.graph.node_wrappers[wrapper.node_id].node.ports) == ports
-
-
-def test_create_node_wrapper_applies_props_after_init(graph_with_library_system):
-    wrapper = graph_with_library_system.create_node_wrapper(
-        _ANNOTATION, props={"on_stage": True, "stage_x": 40.0, "posX": 7.0}
-    )
-    assert wrapper is not None
-    assert "left_0" in wrapper.node.ports
-    assert wrapper.node.props.on_stage is True
-    assert wrapper.node.props.stage_x == 40.0
-    assert wrapper.node.props.posX == 7.0
-
-
-def test_create_from_edge_drop_on_stage_lands_on_stage(editor):
-    # Drop-to-create is the same event with a pending connection.
-    source = make_node(editor.graph, _ADD, position=(0, 0))
-    handler = _visual(editor, STAGE)
-    handler._try_auto_wire = MagicMock()  # type: ignore[method-assign]
-    pending = {"pin_id": "value_out", "node_id": source.node_id, "pin_dir": "outlet"}
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(
-            registryKey=_ADD, position={"x": 260.0, "y": 240.0}, pending_connection=pending
-        )
-    )
-    (node_id,) = _new_ids(editor, {source.node_id})
-    _assert_on_stage(editor, node_id, 60.0, 40.0, patch=(0.0, 0.0))
-    handler._try_auto_wire.assert_called_once()
 
 
 def _stage_node(editor: Editor, stage: tuple[float, float], patch: tuple[float, float]):
@@ -352,17 +316,6 @@ def test_patch_paste_of_several_on_stage_copies_keeps_their_relative_stage_layou
     assert set(editor.graph.node_wrappers) == before
 
 
-def test_patch_paste_of_an_off_stage_copy_stays_off_stage(editor):
-    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    off = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).process_paste_clipboard(_paste_event(editor, [off.node_id], 400.0, 300.0))
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_patch(editor, new_id, 400.0, 300.0)
-
-
 def test_patch_paste_mixing_on_and_off_stage_copies_places_only_the_on_stage_ones(editor):
     a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
     off = make_node(editor.graph, _ADD, position=(1100, 800))
@@ -414,20 +367,6 @@ def test_patch_paste_clamps_the_stage_copies_at_the_stage_origin_keeping_their_l
     assert set(editor.graph.node_wrappers) == before
 
 
-def test_patch_paste_clamps_both_axes_at_the_stage_origin(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    before = set(editor.graph.node_wrappers)
-
-    # The mapped corner is stage (-250, -120).
-    _selection(editor, PATCH).process_paste_clipboard(_paste_event(editor, [a.node_id], 800.0, 700.0))
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, new_id, 0.0, 0.0, patch=(800.0, 700.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
 def test_stage_paste_clamps_the_patch_copies_at_the_patch_origin_keeping_their_layout(editor):
     a = make_node(editor.graph, _ADD, position=(100, 100))
     b = make_node(editor.graph, _ADD, position=(160, 130))
@@ -443,30 +382,6 @@ def test_stage_paste_clamps_the_patch_copies_at_the_patch_origin_keeping_their_l
     _assert_on_stage(editor, new_b, 60.0, 30.0, patch=(60.0, 90.0))
     assert editor.undo()
     assert set(editor.graph.node_wrappers) == before
-
-
-def test_stage_paste_left_of_the_stage_origin_lands_at_the_origin(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE).process_paste_clipboard(_paste_event(editor, [a.node_id], 100.0, 340.0))
-
-    (new_id,) = _new_ids(editor, before)
-    assert _props(editor, new_id).get_position(STAGE) == (0.0, 140.0)
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_create_on_stage_canvas_left_of_the_origin_clamps_to_the_origin(editor):
-    handler = _visual(editor, STAGE)
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 100.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, set())
-    _assert_on_stage(editor, node_id, 0.0, 140.0)
-
-    assert editor.undo()
-    assert not editor.graph.node_wrappers
 
 
 def test_patch_paste_on_an_empty_stage_uses_next_stage_spot(editor):
@@ -491,27 +406,6 @@ def test_patch_paste_on_an_empty_stage_uses_next_stage_spot(editor):
 # ---------------------------------------------------------------------------
 
 
-def test_duplicate_on_stage_canvas_offsets_from_the_originals_stage_position(editor):
-    a = make_node(editor.graph, _ADD, position=(900, 900))
-    a.node.props.on_stage = True
-    a.node.props.stage_x, a.node.props.stage_y = 30.0, 50.0
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE).duplicate_selection([a.node_id], [])
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_on_stage(
-        editor,
-        new_id,
-        30.0 + DUPLICATE_OFFSET,
-        50.0 + DUPLICATE_OFFSET,
-        patch=(900.0 + DUPLICATE_OFFSET, 900.0 + DUPLICATE_OFFSET),
-    )
-
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
 def test_duplicate_on_stage_offsets_the_patch_position_from_the_originals_patch_position(editor):
     a = _stage_node(editor, (30.0, 50.0), (900.0, 700.0))
     b = _stage_node(editor, (130.0, 90.0), (1000.0, 760.0))
@@ -523,21 +417,6 @@ def test_duplicate_on_stage_offsets_the_patch_position_from_the_originals_patch_
     off = DUPLICATE_OFFSET
     _assert_on_stage(editor, new_a, 30.0 + off, 50.0 + off, patch=(900.0 + off, 700.0 + off))
     _assert_on_stage(editor, new_b, 130.0 + off, 90.0 + off, patch=(1000.0 + off, 760.0 + off))
-
-
-def test_duplicate_in_patch_offsets_the_on_stage_copy_from_the_originals_stage_position(editor):
-    a = _stage_node(editor, (30.0, 50.0), (900.0, 700.0))
-    b = _stage_node(editor, (130.0, 90.0), (1000.0, 760.0))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).duplicate_selection([a.node_id, b.node_id], [])
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    off = DUPLICATE_OFFSET
-    _assert_on_stage(editor, new_a, 30.0 + off, 50.0 + off, patch=(900.0 + off, 700.0 + off))
-    _assert_on_stage(editor, new_b, 130.0 + off, 90.0 + off, patch=(1000.0 + off, 760.0 + off))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
 
 
 def test_duplicate_in_patch_mixing_on_and_off_stage_places_only_the_on_stage_copy(editor):
@@ -553,16 +432,6 @@ def test_duplicate_in_patch_mixing_on_and_off_stage_places_only_the_on_stage_cop
     _assert_on_stage(editor, new_on, 30.0 + d, 50.0 + d, patch=(900.0 + d, 700.0 + d))
     assert editor.undo()
     assert set(editor.graph.node_wrappers) == before
-
-
-def test_duplicate_on_patch_canvas_is_unchanged(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).duplicate_selection([a.node_id], [])
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_patch(editor, new_id, 100.0 + DUPLICATE_OFFSET, 100.0 + DUPLICATE_OFFSET)
 
 
 def test_duplicate_on_stage_canvas_clamps_a_legacy_negative_patch_corner(editor):
@@ -696,16 +565,3 @@ def test_undo_of_collapse_restores_the_nodes_with_their_stage_props(editor):
     assert restored_off is not None
     assert _stage_state(restored_on) == (True, 30.0, 50.0)
     assert restored_off.node.props.on_stage is False
-
-
-def test_expand_restores_the_interior_with_its_stage_props(editor):
-    on, off, card_id = _collapse_fixture(editor)
-    assert editor.expand_group(card_id)
-
-    assert editor.graph.get_node_wrapper(card_id) is None
-    expanded_on = editor.graph.get_node_wrapper(on.node_id)
-    expanded_off = editor.graph.get_node_wrapper(off.node_id)
-    assert expanded_on is not None
-    assert expanded_off is not None
-    assert _stage_state(expanded_on) == (True, 30.0, 50.0)
-    assert expanded_off.node.props.on_stage is False

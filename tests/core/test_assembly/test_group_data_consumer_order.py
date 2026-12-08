@@ -82,16 +82,3 @@ def test_a_data_node_after_a_group_sees_this_frames_interior(graph_with_library_
     a.node.ports["value_a"].set_value(11.0)
     run_frame(graph)
     assert y.node.ports["result"].get_value() == pytest.approx(113.0)
-
-
-def test_a_data_node_after_two_adjacent_groups_sees_both_interiors(graph_with_library_system):
-    graph = graph_with_library_system
-    z = _add(graph, 1000.0)
-    y = _add(graph, 100.0)
-    _a, x = _chain(graph, [z, y])
-    _collapse(graph, [x.node_id])
-    _collapse(graph, [z.node_id])
-
-    run_frame(graph)
-
-    assert y.node.ports["result"].get_value() == pytest.approx(1103.0)

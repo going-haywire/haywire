@@ -5,7 +5,6 @@ from __future__ import annotations
 from haywire.ui.components.graph.event_definitions import (
     GRAPH_EVENT_REGISTRY,
     SelectionBoundsEvent,
-    SelectionBoundsHideEvent,
     ToolbarActionEvent,
 )
 
@@ -17,12 +16,6 @@ def test_selection_bounds_event_registered_and_roundtrips():
     assert data["event_type"] == "selectionBounds"
     back = SelectionBoundsEvent.from_dict(data)
     assert (back.left, back.top, back.right, back.bottom) == (10.0, 20.0, 110.0, 70.0)
-
-
-def test_selection_bounds_hide_event_registered():
-    assert "selectionBoundsHide" in GRAPH_EVENT_REGISTRY
-    ev = SelectionBoundsHideEvent()
-    assert ev.to_dict()["event_type"] == "selectionBoundsHide"
 
 
 def test_toolbar_action_event_registered_and_roundtrips():

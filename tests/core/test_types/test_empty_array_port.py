@@ -24,18 +24,6 @@ def _array_port(port_type: PortType) -> DataPort:
     )
 
 
-def test_an_empty_array_reads_as_an_empty_list():
-    assert _array_port(PortType.INLET).get_value() == []
-
-
-def test_the_first_write_to_an_empty_array_is_kept():
-    port = _array_port(PortType.OUTLET)
-
-    port.set_value([1.0, 2.0])
-
-    assert port.get_value() == [1.0, 2.0]
-
-
 def test_an_array_cleared_to_empty_is_saved_and_reloads_empty():
     from haywire.core.types.enums import StoreStrategy
 

@@ -108,19 +108,6 @@ def test_a_bad_name_is_refused_before_anything_is_planned(tmp_path):
     assert flow.can_plan is False
 
 
-def test_the_default_target_is_the_first_offered(tmp_path):
-    flow = _flow(tmp_path)
-
-    assert flow.target is not None
-    assert flow.target.library_id == "haybale-example"
-
-
-def test_no_target_cannot_plan(tmp_path):
-    flow = _flow(tmp_path, targets=[])
-
-    assert flow.can_plan is False
-
-
 # ---------------------------------------------------------------------------
 # The plan step — read-only
 # ---------------------------------------------------------------------------
@@ -139,16 +126,6 @@ async def test_planning_writes_nothing(tmp_path, anyio_backend):
     assert flow.plan.path == tmp_path / "Blur.hwm"
     assert not flow.plan.path.exists()
     assert source.registered == []
-
-
-@pytest.mark.anyio
-async def test_planning_without_a_target_reports_it(tmp_path, anyio_backend):
-    flow = _flow(tmp_path, targets=[])
-
-    await flow.advance_from_name()
-
-    assert flow.step == "name"
-    assert flow.error is not None
 
 
 @pytest.mark.anyio

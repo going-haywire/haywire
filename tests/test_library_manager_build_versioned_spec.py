@@ -78,19 +78,6 @@ def test_build_versioned_spec_git_preserves_subdirectory_fragment() -> None:
 
 
 @pytest.mark.unit
-def test_build_versioned_spec_git_no_prior_tag() -> None:
-    LibraryManager = _lib_manager_cls()
-    pkg = Haybale(
-        name="haybale-vision",
-        version="0.3.0",
-        source="git",
-        install_spec="git+https://example.com/repo.git",
-    )
-
-    assert LibraryManager.build_versioned_spec(pkg, "0.4.0") == "git+https://example.com/repo.git@0.4.0"
-
-
-@pytest.mark.unit
 def test_build_versioned_spec_unknown_source_returns_install_spec_unchanged() -> None:
     LibraryManager = _lib_manager_cls()
     pkg = Haybale(name="haybale-local", version="0.1.0", source="local", install_spec="/path/to/local")

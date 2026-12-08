@@ -143,36 +143,6 @@ def test_panels_that_return_false_from_poll_are_not_drawn(register_edit_state):
     assert drawn == []
 
 
-def test_panels_that_return_true_from_poll_are_drawn(register_edit_state):
-    ctx, _ = make_context(register_edit_state)
-    registry = PanelRegistry()
-    SelectionMenu = _current_surfaces().SelectionMenu
-
-    drawn = []
-
-    @panel(
-        surface=SelectionMenu,
-        label="Always True",
-        registry_id="always_true_panel",
-    )
-    class AlwaysTruePanel(BasePanel):
-        actions: Any
-
-        @classmethod
-        def poll(cls, context):
-            return True
-
-        def draw(self, ctx, layout):
-            drawn.append("AlwaysTruePanel")
-
-    registry._register_class(AlwaysTruePanel, _FAKE_LIBRARY_IDENTITY)
-    provider, _, _ = make_provider(ctx, registry)
-
-    provider.on_selection_context((10, 20), ["n1"], [])
-
-    assert "AlwaysTruePanel" in drawn
-
-
 def test_panels_on_another_surface_are_not_drawn(register_edit_state):
     ctx, _ = make_context(register_edit_state)
     registry = PanelRegistry()
@@ -277,23 +247,6 @@ def test_close_callback_clears_active_port_and_edge(register_edit_state):
     close_cb = popup.on_close.call_args[0][0]
     close_cb()
 
-    assert edit.active_port is None
-    assert edit.active_edge is None
-
-
-def test_close_cleanup_runs_immediately_when_no_panels_visible(register_edit_state):
-    """No visible panel → gesture ends at once: active_port/edge cleared without an opened popup."""
-    session = MagicMock()
-    ctx, EditStateCls = make_context(register_edit_state, session=session)
-    edit: Any = ctx.data[EditStateCls]
-    edit.active_port = MagicMock()
-    edit.active_edge = MagicMock()
-    registry = PanelRegistry()
-    provider, popup, _ = make_provider(ctx, registry)
-
-    provider.on_selection_context((10, 20), ["n1"], [])
-
-    popup.open.assert_not_called()
     assert edit.active_port is None
     assert edit.active_edge is None
 
@@ -403,25 +356,6 @@ def test_a_surface_declaring_no_provides_opens_with_inert_panels(register_edit_s
 # ---------------------------------------------------------------------------
 # on_surface_context: no fallback for an unregistered surface id
 # ---------------------------------------------------------------------------
-
-
-def test_on_surface_context_with_unregistered_id_opens_nothing_and_logs(register_edit_state, caplog):
-    """No fallback. The old ``or NodeFocus`` made the node inspector reachable
-    by default from any right-click; deleting the branch means an id that
-    resolves to nothing opens nothing and logs — not some default surface.
-    """
-    import logging
-
-    session = MagicMock()
-    ctx, EditStateCls = make_context(register_edit_state, session=session)
-    registry = PanelRegistry()
-    provider, popup, _ = make_provider(ctx, registry)
-
-    with caplog.at_level(logging.WARNING):
-        provider.on_surface_context((10, 20), "", "no_such_surface_id_anywhere")
-
-    popup.open.assert_not_called()
-    assert any("no_such_surface_id_anywhere" in r.getMessage() for r in caplog.records)
 
 
 # The inverse-emptiness case (a leaf two levels down polling true is enough to

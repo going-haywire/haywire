@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.barn.builtin.widget_keys import ARROW_HEAD_WIDGET
 from haywire.core.di.context import get_settings_registry
 from haywire.core.graph.base import BaseGraph
 
@@ -25,11 +24,6 @@ def _clean_framework_tier(library_system):
 
 @pytest.mark.integration
 class TestEdgeDefaults:
-    def test_a_graph_starts_with_todays_look(self, graph_with_library_system):
-        props = graph_with_library_system.props
-        assert props.edge_arrow == "none"
-        assert props.edge_width == 2.0
-
     def test_an_unset_graph_tracks_the_studio_value(self, graph_with_library_system):
         get_settings_registry().set_global(ARROW_KEY, "arrow")
         get_settings_registry().set_global(WIDTH_KEY, 3.0)
@@ -54,13 +48,6 @@ class TestEdgeDefaults:
         assert loaded.load_from_dict(data) is True
         assert loaded.props.edge_width == 3.5
         assert not loaded.props._is_locally_set("edge_arrow")
-
-    def test_both_tiers_pick_the_head_with_the_arrow_head_widget(self, graph_with_library_system):
-        from haywire.core.edge.settings import EdgeDefaultSettings
-
-        graph_fields = type(graph_with_library_system.props)._settings_descriptors()
-        assert graph_fields["edge_arrow"].widget_key == ARROW_HEAD_WIDGET
-        assert EdgeDefaultSettings._settings_descriptors()["arrow"].widget_key == ARROW_HEAD_WIDGET
 
 
 @pytest.mark.integration

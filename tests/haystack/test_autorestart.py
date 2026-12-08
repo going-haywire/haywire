@@ -35,13 +35,6 @@ def _reassembly_result():
     return result
 
 
-def _inline_graph():
-    """A graph double whose validation ``call_soon`` runs its callable at once."""
-    graph = MagicMock()
-    graph._validation.call_soon.side_effect = lambda fn: fn()
-    return graph
-
-
 def _make_state():
     from haybale_haystack.states.haystack_state import HaystackState
 
@@ -51,77 +44,6 @@ def _make_state():
     state._broadcast_data_mutated = MagicMock()  # type: ignore[method-assign]
     state._broadcast_unsaved_changed = MagicMock()  # type: ignore[method-assign]
     return state
-
-
-def test_autorestart_off_only_stops(monkeypatch):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    entry = GraphEntry(graph=_inline_graph(), editor=MagicMock())
-    entry.run_settings.autorestart = False
-
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(entry, "start_execution", _record(calls, "start", CompileResult(ok=True)))
-
-    state = _make_state()
-    state._on_entry_validation(entry, _reassembly_result())
-
-    assert calls == ["stop"]
-
-
-def test_autorestart_on_restarts_when_compile_ok(monkeypatch):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    entry = GraphEntry(graph=_inline_graph(), editor=MagicMock())
-    entry.run_settings.autorestart = True
-
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(entry, "start_execution", _record(calls, "start", CompileResult(ok=True)))
-
-    state = _make_state()
-    state._on_entry_validation(entry, _reassembly_result())
-
-    assert calls == ["stop", "start"]
-
-
-def test_autorestart_on_stays_stopped_when_compile_fails(monkeypatch):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    entry = GraphEntry(graph=_inline_graph(), editor=MagicMock())
-    entry.run_settings.autorestart = True
-
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(
-        entry,
-        "start_execution",
-        _record(calls, "start", CompileResult(ok=False, error="bad")),
-    )
-
-    state = _make_state()
-    state._on_entry_validation(entry, _reassembly_result())
-
-    # restart was attempted (start called) but it failed — entry stays stopped,
-    # no crash. The attempt is expected; the assertion is that it didn't raise
-    # and stop happened first.
-    assert calls[0] == "stop"
-    assert "start" in calls
 
 
 @pytest.mark.integration

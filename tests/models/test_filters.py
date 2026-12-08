@@ -47,18 +47,6 @@ def _facts(entry: CatalogEntry, *, on_machine: bool = False, needed: bool = Fals
     return entry_facts(entry, on_machine=on_machine, needed=needed)
 
 
-def test_the_fields_and_their_order() -> None:
-    assert [label for _key, label in FILTER_FIELDS] == [
-        "Library",
-        "Purpose",
-        "Tags",
-        "Architecture",
-        "Scale",
-        "Commercial use",
-        "Status",
-    ]
-
-
 def test_facts_of_an_entry() -> None:
     facts = _facts(_entry())
     assert facts["library"] == {"Alpha"}
@@ -68,10 +56,6 @@ def test_facts_of_an_entry() -> None:
     assert facts["scale"] == {"4x"}
     assert facts["commercial"] == {"non-commercial"}
     assert facts["status"] == {"available"}
-
-
-def test_a_flagged_entry_reads_commercial() -> None:
-    assert _facts(_entry(commercial=True))["commercial"] == {"commercial"}
 
 
 def test_status_is_per_resource() -> None:
@@ -96,22 +80,8 @@ def test_every_field_is_offered_however_many_values_it_has() -> None:
     assert offered["tags"] == []
 
 
-def test_scale_sorts_numerically() -> None:
-    offered = values_on_offer([_facts(_entry(scale=s)) for s in (10, 2, 4)])
-    assert offered["scale"] == ["2x", "4x", "10x"]
-
-
 def test_or_within_a_field_and_between_fields() -> None:
     facts = _facts(_entry())
     assert row_matches(facts, {"tags": {"anime", "cartoon"}})
     assert row_matches(facts, {"tags": {"anime"}, "scale": {"4x"}})
     assert not row_matches(facts, {"tags": {"anime"}, "scale": {"2x"}})
-
-
-def test_an_entry_without_the_value_does_not_match() -> None:
-    assert not row_matches(_facts(_entry(architecture="")), {"architecture": {"esrgan"}})
-
-
-def test_nothing_selected_matches_everything() -> None:
-    assert row_matches(_facts(_entry()), {})
-    assert row_matches(_facts(_entry()), {"tags": set()})

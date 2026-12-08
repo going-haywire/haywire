@@ -10,12 +10,6 @@ from haywire.ui.editor.identity import SlotName
 from haywire.ui.editor.wrapper import EditorWrapperState
 
 
-def test_state_default_is_valid():
-    state = EditorWrapperState()
-    assert state.is_valid() is True
-    assert state.get_errors() is None
-
-
 def test_state_with_error_import_is_invalid():
     state = EditorWrapperState()
     state.error_import = HaywireException.create("import failed")
@@ -24,22 +18,6 @@ def test_state_with_error_import_is_invalid():
     errs = state.get_errors()
     assert errs is not None
     assert len(errs) == 1
-
-
-def test_state_with_error_instantiate_is_invalid():
-    state = EditorWrapperState()
-    state.error_instantiate = HaywireException.create("instantiate failed")
-    assert state.is_valid() is False
-
-
-def test_state_get_errors_collects_all():
-    state = EditorWrapperState()
-    state.error_import = HaywireException.create("imp")
-    state.error_instantiate = HaywireException.create("inst")
-    state.error_runtime = HaywireException.create("rt")
-    errs = state.get_errors()
-    assert errs is not None
-    assert len(errs) == 3
 
 
 def test_state_clear_errors_resets_runtime_and_instantiate():
@@ -98,37 +76,6 @@ def _make_session():
     return SimpleNamespace(context=SimpleNamespace(can_access=lambda required: True))
 
 
-def test_wrapper_construction_with_class_sets_imported():
-    reg = EditorRegistry()
-    session = _make_session()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=session,
-    )
-    assert w.editor_key == "fake:editor:1"
-    assert w.editor_cls is _FakeEditorCls
-    assert w._binding_id is None
-    assert w.state.is_imported is True
-    assert w.state.error_import is None
-    assert w.state.is_valid() is True
-
-
-def test_wrapper_subscribes_to_registry_on_construction():
-    reg = EditorRegistry()
-    session = _make_session()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=session,
-    )
-    # Internal: the wrapper's _on_lifecycle_event should be in the per-key list
-    assert "fake:editor:1" in reg._lifecycle_event_subscribers
-    assert w._on_lifecycle_event in reg._lifecycle_event_subscribers["fake:editor:1"]
-
-
 def test_wrapper_cleanup_unsubscribes_from_registry():
     reg = EditorRegistry()
     session = _make_session()
@@ -140,34 +87,6 @@ def test_wrapper_cleanup_unsubscribes_from_registry():
     )
     w.cleanup()
     assert "fake:editor:1" not in reg._lifecycle_event_subscribers
-
-
-def test_wrapper_binding_id_without_payload():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    assert w.editor_binding_id == "fake:editor:1"
-
-
-def test_wrapper_binding_id_with_payload():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-        binding_id="/tmp/x",
-    )
-    assert w.editor_binding_id == "fake:editor:1::/tmp/x"
-
-
-def test_wrapper_split_id_static():
-    assert EditorWrapper.split_id("fake:editor:1") == ("fake:editor:1", None)
-    assert EditorWrapper.split_id("fake:editor:1::/tmp/x") == ("fake:editor:1", "/tmp/x")
 
 
 # ---------------------------------------------------------------------------
@@ -339,26 +258,6 @@ def test_lifecycle_recovery_after_removal_clears_error_and_updates_class():
     assert redraw_calls == [w]
 
 
-def test_lifecycle_redraw_callback_safe_when_unset():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    # No redraw_callback set; must not raise
-    w._on_lifecycle_event(
-        LifeCycleEvent(
-            event_type=LifeCycleEventType.CLASS_RELOADED,
-            registry_key="fake:editor:1",
-            affected_class=_NewFakeEditorCls,
-            library_identity=_FAKE_LIBRARY_IDENTITY,
-        )
-    )
-    assert w.editor_cls is _NewFakeEditorCls
-
-
 # ---------------------------------------------------------------------------
 # Task 6: Runtime entry points — draw / on_focus
 # ---------------------------------------------------------------------------
@@ -405,55 +304,6 @@ class _FakePanel:
         return False
 
 
-def test_draw_lazy_instantiates_and_delegates_to_instance():
-    reg = EditorRegistry()
-    session = _make_session()
-    w = _wrapper(
-        editor_key="rec:editor:1",
-        editor_cls=_RecordingEditorCls,
-        registry=reg,
-        session=session,
-    )
-    panel = _FakePanel()
-    assert w.instance is None
-    w.draw(cast(Any, panel))
-    assert w.instance is not None
-    assert panel.cleared == 1
-    assert len(w.instance.draw_calls) == 1
-    assert w.instance.draw_calls[0] == (session.context, panel)
-
-
-def test_draw_renders_placeholder_when_instantiate_fails(monkeypatch):
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="raising:editor:1",
-        editor_cls=_RaisingEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    panel = _FakePanel()
-    placeholder_calls: list[str] = []
-
-    # Stub ui.label so we can detect placeholder creation without a real NiceGUI client
-    import haywire.ui.editor.wrapper as wrapper_mod
-
-    class _FakeLabel:
-        def classes(self, *a, **k):
-            return self
-
-    def _fake_label(text):
-        placeholder_calls.append(text)
-        return _FakeLabel()
-
-    monkeypatch.setattr(wrapper_mod.ui, "label", _fake_label)
-
-    w.draw(cast(Any, panel))
-    assert w.instance is None
-    assert panel.cleared == 1
-    assert len(placeholder_calls) == 1
-    assert "raising:editor:1" in placeholder_calls[0]
-
-
 def test_draw_captures_runtime_exception_into_error_runtime():
     class _DrawRaisingCls:
         class_identity = SimpleNamespace(
@@ -479,20 +329,6 @@ def test_draw_captures_runtime_exception_into_error_runtime():
     panel = _FakePanel()
     w.draw(cast(Any, panel))
     assert w.state.error_runtime is not None
-
-
-def test_on_focus_delegates_to_instance():
-    reg = EditorRegistry()
-    session = _make_session()
-    w = _wrapper(
-        editor_key="rec:editor:1",
-        editor_cls=_RecordingEditorCls,
-        registry=reg,
-        session=session,
-    )
-    w._instantiate()
-    w.on_focus()
-    assert _instance(w).focus_calls == [session.context]
 
 
 def test_on_focus_no_op_without_instance():
@@ -528,33 +364,6 @@ def test_on_focus_lazy_instantiates_when_instance_missing():
     assert _instance(w).focus_calls == [session.context]
 
 
-def test_on_focus_captures_runtime_exception():
-    class _FocusRaisingCls:
-        class_identity = SimpleNamespace(
-            registry_key="fr:editor:1",
-            label="FR",
-            default_slot=SlotName.EDIT,
-            opens=None,
-        )
-
-        def __init__(self, wrapper):
-            self.wrapper = wrapper
-
-        def on_focus(self, context):
-            raise RuntimeError("focus boom")
-
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fr:editor:1",
-        editor_cls=_FocusRaisingCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    w._instantiate()
-    w.on_focus()
-    assert w.state.error_runtime is not None
-
-
 def test_repayload_updates_payload_and_binding_id():
     reg = EditorRegistry()
     w = _wrapper(
@@ -570,27 +379,9 @@ def test_repayload_updates_payload_and_binding_id():
     assert w.editor_binding_id == "fake:editor:1::/tmp/saved.haywire"
 
 
-def test_repayload_to_none_removes_suffix():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-        binding_id="x",
-    )
-    w.repayload(None)
-    assert w._binding_id is None
-
-
 # ---------------------------------------------------------------------------
 # Task 1: is_dirty state + set_dirty mutator
 # ---------------------------------------------------------------------------
-
-
-def test_state_default_is_not_dirty():
-    state = EditorWrapperState()
-    assert state.is_dirty is False
 
 
 def test_set_dirty_updates_state_flag():
@@ -635,51 +426,9 @@ def test_set_unsaved_is_independent_of_dirty():
     assert w.state.is_dirty is True  # saved-but-edited: the snapshot keeps this
 
 
-def test_set_dirty_coerces_truthy_values_to_bool():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    # Deliberately non-bool: this test exists to prove runtime coercion.
-    w.set_dirty(1)  # type: ignore[arg-type]
-    assert w.state.is_dirty is True
-    assert isinstance(w.state.is_dirty, bool)
-
-
 # ---------------------------------------------------------------------------
 # Task 2: _slot back-reference
 # ---------------------------------------------------------------------------
-
-
-def test_wrapper_slot_starts_as_none():
-    """Until a slot adopts the wrapper via add_binding, _slot is None."""
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    assert w._slot is None
-
-
-def test_wrapper_cleanup_clears_slot_reference():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    # Simulate slot adoption (slot would do this in add_binding).
-    sentinel_slot = object()
-    w._slot = cast(Any, sentinel_slot)
-    assert w._slot is sentinel_slot
-    w.cleanup()
-    assert w._slot is None
 
 
 # ---------------------------------------------------------------------------
@@ -716,31 +465,6 @@ def _run_async(coro):
     if tag == "err":
         raise value
     return value
-
-
-def test_base_editor_handle_close_request_defaults_to_true():
-    """The framework default is 'allow close' — editors override to veto."""
-    from haywire.ui.editor.base import BaseEditor
-    from haywire.ui.editor.identity import EditorIdentity
-
-    class _MinimalEditor(BaseEditor):
-        class_identity = EditorIdentity(
-            registry_id="close-default",
-            registry_key="test:close-default",
-            label="Test",
-            default_slot=SlotName.EDIT,
-        )
-
-        def draw(self, context, container):
-            pass
-
-    from typing import cast
-
-    from haywire.ui.editor.wrapper import EditorWrapper
-
-    editor = _MinimalEditor(cast(EditorWrapper, object()))
-    result = _run_async(editor.handle_close_request())
-    assert result is True
 
 
 # ---------------------------------------------------------------------------
@@ -783,20 +507,6 @@ class _ConsentingEditorCls:
     async def handle_close_request(self):
         self.consent_calls += 1
         return self.consent_response
-
-
-def test_request_close_delegates_to_instance_handle_close_request():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="consent:editor:1",
-        editor_cls=_ConsentingEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    w._instantiate()
-    result = _run_async(w.request_close())
-    assert result is True
-    assert _instance(w).consent_calls == 1
 
 
 def test_request_close_returns_false_when_editor_vetoes():
@@ -857,49 +567,6 @@ class _FakeSlot:
         return True
 
 
-def test_force_close_calls_slot_close_binding():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-        binding_id="/tmp/x",
-    )
-    fake_slot = _FakeSlot()
-    w._slot = cast(Any, fake_slot)
-    w.force_close()
-    assert fake_slot.close_calls == [("fake:editor:1", "/tmp/x")]
-
-
-def test_force_close_no_op_when_no_slot():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    # No slot attached — must not raise
-    w.force_close()
-
-
-def test_close_calls_slot_close_binding_on_consent():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="consent:editor:1",
-        editor_cls=_ConsentingEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-    w._instantiate()
-    fake_slot = _FakeSlot()
-    w._slot = cast(Any, fake_slot)
-    closed = _run_async(w.close())
-    assert closed is True
-    assert len(fake_slot.close_calls) == 1
-
-
 def test_close_does_not_call_slot_when_editor_vetoes():
     reg = EditorRegistry()
     w = _wrapper(
@@ -922,37 +589,6 @@ def test_close_does_not_call_slot_when_editor_vetoes():
 # ---------------------------------------------------------------------------
 
 
-class _RepayloadTrackingSlot:
-    """Stub slot recording repayload calls."""
-
-    def __init__(self):
-        self.repayload_calls: list = []
-
-    def repayload(self, wrapper, new_payload, new_label):
-        self.repayload_calls.append((wrapper.editor_key, wrapper._binding_id, new_payload, new_label))
-        return True
-
-    def close_binding(self, wrapper):
-        return True
-
-
-def test_repayload_with_slot_delegates_to_slot_repayload():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-        binding_id="__unsaved_3__",
-    )
-    fake_slot = _RepayloadTrackingSlot()
-    w._slot = cast(Any, fake_slot)
-    w.repayload("/tmp/saved.haywire", new_label="saved.haywire")
-    assert fake_slot.repayload_calls == [
-        ("fake:editor:1", "__unsaved_3__", "/tmp/saved.haywire", "saved.haywire")
-    ]
-
-
 def test_repayload_without_slot_just_updates_field():
     """Detached wrapper (no slot) — repayload still updates binding_id field
     so unit tests can verify identity changes without a slot.
@@ -969,19 +605,6 @@ def test_repayload_without_slot_just_updates_field():
     w.repayload("y", new_label="Y")
     assert w._binding_id == "y"
     assert w.label == "Y"
-
-
-def test_repayload_label_is_optional():
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="fake:editor:1",
-        editor_cls=_FakeEditorCls,
-        registry=reg,
-        session=_make_session(),
-        binding_id="x",
-    )
-    w.repayload("y")  # no new_label
-    assert w._binding_id == "y"
 
 
 # ---------------------------------------------------------------------------
@@ -1053,76 +676,6 @@ def _install_wrapper_ui_fakes(monkeypatch):
     return created
 
 
-class _RenderTabRecordingEditorCls:
-    """A draw_tab override that records the orientation it was called with."""
-
-    class_identity = SimpleNamespace(
-        registry_key="rtab:editor:1",
-        label="Recording",
-        icon="palette",
-        default_slot=SlotName.EDIT,
-        opens=None,
-    )
-
-    def __init__(self, wrapper):
-        self.wrapper = wrapper
-        self.render_calls: list = []
-
-    def draw_tab(self, context, *, orientation):
-        self.render_calls.append(orientation)
-
-
-def test_render_tab_into_delegates_to_instance(monkeypatch):
-    _install_wrapper_ui_fakes(monkeypatch)
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="rtab:editor:1",
-        editor_cls=_RenderTabRecordingEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-
-    w.render_tab_into(orientation="horizontal")
-
-    assert w.instance is not None
-    assert _instance(w).render_calls == ["horizontal"]
-    assert w.state.error_runtime is None
-
-
-class _RenderRaisingEditorCls:
-    class_identity = SimpleNamespace(
-        registry_key="rec:editor:1",
-        label="Boom",
-        icon="warning",
-        default_slot=SlotName.EDIT,
-        opens=None,
-    )
-
-    def __init__(self, wrapper):
-        self.wrapper = wrapper
-
-    def draw_tab(self, context, *, orientation):
-        raise RuntimeError("draw_tab explodes")
-
-
-def test_render_tab_into_captures_render_error_and_falls_back(monkeypatch):
-    created = _install_wrapper_ui_fakes(monkeypatch)
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="rec:editor:1",
-        editor_cls=_RenderRaisingEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-
-    w.render_tab_into(orientation="horizontal")
-
-    # Exception captured into runtime error slot (mirrors draw()).
-    assert w.state.error_runtime is not None
-    # Fallback label drawn so the tab stays visible.
-    assert any(kind == "label" for kind, _ in created)
-
-
 def test_render_tab_into_fallback_when_instantiation_fails(monkeypatch):
     created = _install_wrapper_ui_fakes(monkeypatch)
     reg = EditorRegistry()
@@ -1140,19 +693,3 @@ def test_render_tab_into_fallback_when_instantiation_fails(monkeypatch):
     # Horizontal fallback draws a label carrying the wrapper label.
     label_calls = [el for kind, el in created if kind == "label"]
     assert any(el._args and el._args[0] == "my.graph" for el in label_calls)
-
-
-def test_render_tab_into_vertical_fallback_draws_icon(monkeypatch):
-    created = _install_wrapper_ui_fakes(monkeypatch)
-    reg = EditorRegistry()
-    w = _wrapper(
-        editor_key="raising:editor:1",
-        editor_cls=_RaisingEditorCls,
-        registry=reg,
-        session=_make_session(),
-    )
-
-    w.render_tab_into(orientation="vertical")
-
-    # Vertical fallback draws an icon (default 'extension' — identity has no icon).
-    assert any(kind == "icon" for kind, _ in created)

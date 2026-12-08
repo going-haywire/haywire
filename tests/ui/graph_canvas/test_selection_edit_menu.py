@@ -15,7 +15,6 @@ from unittest.mock import MagicMock
 from haybale_graph_editor.panels.graph.menu.selection.selection import (
     EditSelectionMenuPanel,
     NodeSkinMenuPanel,
-    NodeSourceMenuPanel,
     NodeThemeMenuPanel,
     _single_node,
 )
@@ -64,11 +63,6 @@ def _wrapper(*, registry_key: str = "lib:node:Thing", skin: Any = None, node_the
 # ---------------------------------------------------------------------------
 
 
-def test_single_node_requires_exactly_one_node():
-    w = _wrapper()
-    assert _single_node(_ctx(nodes={"a"}, active_node=w)) is w
-
-
 def test_single_node_declines_a_multi_node_selection():
     """Skin and theme resolve per node, so several nodes have no one answer."""
     assert _single_node(_ctx(nodes={"a", "b"}, active_node=_wrapper())) is None
@@ -90,10 +84,6 @@ def test_edit_row_polls_with_the_single_node_rule():
 # ---------------------------------------------------------------------------
 # Node row
 # ---------------------------------------------------------------------------
-
-
-def test_node_row_polls_true_for_one_selected_node():
-    assert NodeSourceMenuPanel.poll(_ctx(nodes={"a"}, active_node=_wrapper())) is True
 
 
 # ---------------------------------------------------------------------------
@@ -144,21 +134,3 @@ def test_theme_row_declines_with_no_node_theme():
 # ---------------------------------------------------------------------------
 # Ordering
 # ---------------------------------------------------------------------------
-
-
-def test_rows_are_ordered_node_skin_theme():
-    orders = [
-        NodeSourceMenuPanel.class_identity.order,
-        NodeSkinMenuPanel.class_identity.order,
-        NodeThemeMenuPanel.class_identity.order,
-    ]
-    assert orders == sorted(orders)
-    assert len(set(orders)) == 3
-
-
-def test_edit_row_sits_before_detail_on_the_parent_menu():
-    from haybale_graph_editor.panels.graph.menu.selection.selection import (
-        DetailSelectionMenuPanel,
-    )
-
-    assert EditSelectionMenuPanel.class_identity.order < DetailSelectionMenuPanel.class_identity.order

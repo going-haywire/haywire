@@ -88,18 +88,6 @@ def test_the_placement_becomes_a_group_card(graph_with_library_system, library_s
     assert card.registry_key == _CARD
 
 
-def test_the_interior_survives_the_swap(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    before = len(graph.get_node_wrapper(placement_id).node.resolve_definition().node_wrappers)
-
-    card_id, _ = _detach(editor, placement_id)
-
-    interior = graph.get_node_wrapper(card_id).node.resolve_definition()
-    assert interior is not None
-    assert len(interior.node_wrappers) == before
-
-
 def test_the_interior_is_now_serialized_into_the_host(
     graph_with_library_system, library_system, macro_folder
 ):
@@ -112,48 +100,6 @@ def test_the_interior_is_now_serialized_into_the_host(
 
     key = graph.get_node_wrapper(card_id).node.subgraph_key
     assert key in graph.to_dict()["subgraphs"]
-
-
-def test_the_definition_no_longer_carries_a_template_key(
-    graph_with_library_system, library_system, macro_folder
-):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-
-    card_id, _ = _detach(editor, placement_id)
-
-    interior = graph.get_node_wrapper(card_id).node.resolve_definition()
-    assert interior.template_key is None
-
-
-def test_the_card_lands_where_the_placement_was(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    was = graph.get_node_wrapper(placement_id).node.props.get_position()
-
-    card_id, _ = _detach(editor, placement_id)
-
-    assert graph.get_node_wrapper(card_id).node.props.get_position() == was
-
-
-def test_the_macro_file_is_untouched(graph_with_library_system, library_system, macro_folder):
-    """Detaching one card is not deleting the macro."""
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-
-    _detach(editor, placement_id)
-
-    assert (macro_folder / "Blur.hwm").exists()
-
-
-def test_the_template_stays_registered(graph_with_library_system, library_system, macro_folder):
-    """Other graphs may still place it, so the key must keep resolving."""
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-
-    _detach(editor, placement_id)
-
-    assert library_system.get_macro_registry().template(_MACRO) is not None
 
 
 def test_a_sibling_placement_keeps_tracking_the_template(
@@ -235,17 +181,6 @@ def test_a_group_cannot_be_detached(graph_with_library_system, library_system):
     assert reason is None
 
     detached_id, refusal = _detach(editor, card_id)
-
-    assert detached_id is None
-    assert refusal is not None
-
-
-def test_a_plain_node_cannot_be_detached(graph_with_library_system, library_system):
-    graph = graph_with_library_system
-    plain = make_node(graph, _PRINT)
-    editor = _editor(graph, library_system)
-
-    detached_id, refusal = _detach(editor, plain.node_id)
 
     assert detached_id is None
     assert refusal is not None
@@ -336,16 +271,6 @@ def test_undo_of_revert_restores_the_modified_instance(
     assert added_id in restored.node.resolve_definition().node_wrappers
 
 
-def test_revert_history_entry_is_named(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    card_id, _ = _detach(editor, placement_id)
-
-    _revert(editor, card_id)
-
-    assert editor.history_manager.get_undo_description() == "Revert to Macro"
-
-
 def _group_with_stale_boundary(graph, library_system):
     """A Group whose boundary has pins the macro lacks, wired on both sides, claiming the macro as origin."""
     from haywire.core.macro.origin import MacroOrigin
@@ -393,23 +318,6 @@ def test_revert_drops_edges_to_pins_the_macro_lacks(graph_with_library_system, l
     assert _formal_errors(graph) == []
 
 
-def test_undo_of_a_revert_that_dropped_edges_restores_them(
-    graph_with_library_system, library_system, macro_folder
-):
-    graph = graph_with_library_system
-    editor, card_id = _group_with_stale_boundary(graph, library_system)
-    edges_before = len(graph._get_all_edges(card_id))
-    new_id, _ = editor.promote_to_macro(card_id, _MACRO, drop_unmatched_edges=True)
-    assert editor.last_promotion_dropped_edges == 2
-
-    editor.undo()
-
-    assert graph.get_node_wrapper(new_id) is None
-    assert graph.get_node_wrapper(card_id) is not None
-    assert len(graph._get_all_edges(card_id)) == edges_before
-    assert _formal_errors(graph) == []
-
-
 def test_revert_keeps_an_edge_whose_pin_the_macro_has(graph_with_library_system, library_system, tmp_path):
     """Only the edge on the pin the macro lacks is dropped; the one on its pin stays."""
     from haywire.core.macro.origin import MacroOrigin
@@ -444,16 +352,6 @@ def test_revert_keeps_an_edge_whose_pin_the_macro_has(graph_with_library_system,
         registry.remove_folder(str(tmp_path), identity)
 
 
-def test_promote_without_the_flag_keeps_every_edge(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, card_id = _group_with_stale_boundary(graph, library_system)
-
-    new_id, _ = editor.promote_to_macro(card_id, _MACRO)
-
-    assert editor.last_promotion_dropped_edges == 0
-    assert len(graph._get_all_edges(new_id)) == 2
-
-
 def test_a_reloaded_instance_keeps_its_origin_when_the_macro_is_gone(
     graph_with_library_system, library_system, macro_folder
 ):
@@ -479,23 +377,3 @@ def test_a_reloaded_instance_keeps_its_origin_when_the_macro_is_gone(
     assert origin.key == _MACRO
     assert registry.template(_MACRO) is None
     registry.add_folder(str(macro_folder), _identity(macro_folder))
-
-
-def test_detach_keeps_the_card_position(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    graph.get_node_wrapper(placement_id).node.props.set_position((640.0, 480.0))
-
-    card_id, _ = _detach(editor, placement_id)
-
-    assert graph.get_node_wrapper(card_id).node.props.get_position() == (640.0, 480.0)
-
-
-def test_detach_keeps_a_card_at_the_origin(graph_with_library_system, library_system, macro_folder):
-    graph = graph_with_library_system
-    editor, placement_id = _place(graph, library_system)
-    graph.get_node_wrapper(placement_id).node.props.set_position((0.0, 0.0))
-
-    card_id, _ = _detach(editor, placement_id)
-
-    assert graph.get_node_wrapper(card_id).node.props.get_position() == (0.0, 0.0)

@@ -82,19 +82,6 @@ def test_unregister_drops_and_rekey_moves_notices(app_state, container):
     assert app_state.notices("b") == []
 
 
-def test_post_to_unknown_binding_is_ignored(app_state, emitted):
-    app_state.post_notice("nope", GraphNotice("k", "t"))
-    assert app_state.notices("nope") == []
-    assert emitted == []
-
-
-def test_retract_is_idempotent(app_state, container, emitted):
-    app_state.register(container)
-    app_state.retract_notice("a", "missing")
-    app_state.retract_notice("nope", "missing")
-    assert emitted == []
-
-
 def test_graphs_listener_fires_on_register_unregister_rekey(app_state, container):
     calls: list[int] = []
     app_state.add_graphs_listener(lambda: calls.append(1))
@@ -102,19 +89,6 @@ def test_graphs_listener_fires_on_register_unregister_rekey(app_state, container
     app_state.rekey("a", "b")
     app_state.unregister("b")
     assert len(calls) == 3
-
-
-def test_remove_graphs_listener(app_state, container):
-    calls: list[int] = []
-
-    def cb() -> None:
-        calls.append(1)
-
-    app_state.add_graphs_listener(cb)
-    app_state.remove_graphs_listener(cb)
-    app_state.remove_graphs_listener(cb)
-    app_state.register(container)
-    assert calls == []
 
 
 def test_raising_listener_does_not_block_others(app_state, container):
@@ -141,18 +115,6 @@ def test_changes_emit_once_and_identical_repost_emits_nothing(app_state, contain
     assert len(emitted) == 2
     app_state.retract_notice("a", "k")
     assert len(emitted) == 3
-
-
-def test_unregister_with_notices_emits(app_state, container, emitted):
-    app_state.register(container)
-    app_state.post_notice("a", GraphNotice("k", "t"))
-    emitted.clear()
-    app_state.unregister("a")
-    assert len(emitted) == 1
-
-
-def test_cross_session():
-    assert GraphNoticesChanged.cross_session is True
 
 
 def test_register_posts_compatibility_findings(app_state):

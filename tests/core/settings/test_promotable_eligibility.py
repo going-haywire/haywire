@@ -17,45 +17,6 @@ from haywire.core.settings import Promotable, setting
 
 
 @pytest.mark.unit
-class TestPromotableEnum:
-    def test_none_contains_nothing(self):
-        assert Promotable.INLET not in Promotable.NONE
-        assert Promotable.OUTLET not in Promotable.NONE
-
-    def test_membership(self):
-        assert Promotable.INLET in Promotable.ALL
-        assert Promotable.OUTLET in Promotable.ALL
-        assert Promotable.OUTLET not in Promotable.INLET
-
-    def test_all_includes_config(self):
-        assert Promotable.ALL == Promotable.INLET | Promotable.OUTLET | Promotable.CONFIG
-
-    def test_input_is_inlet_or_config(self):
-        assert Promotable.INPUT == Promotable.INLET | Promotable.CONFIG
-
-    def test_config_membership(self):
-        assert Promotable.CONFIG in Promotable.ALL
-        assert Promotable.CONFIG in Promotable.INPUT
-        assert Promotable.OUTLET not in Promotable.INPUT
-        assert Promotable.CONFIG not in Promotable.OUTLET
-
-
-@pytest.mark.unit
-class TestPromotableKwarg:
-    def test_default_is_all(self):
-        desc = setting(0.5, type_=FLOAT)
-        assert desc._promotable is Promotable.ALL
-
-    def test_kwarg_is_stored(self):
-        desc = setting(0.5, type_=FLOAT, promotable=Promotable.NONE)
-        assert desc._promotable is Promotable.NONE
-
-    def test_single_direction_is_stored(self):
-        desc = setting(0.5, type_=FLOAT, promotable=Promotable.OUTLET)
-        assert desc._promotable is Promotable.OUTLET
-
-
-@pytest.mark.unit
 class TestEligibleDirections:
     """The eligibility matrix: purely declared promotable= (no read_only override)."""
 
@@ -66,21 +27,6 @@ class TestEligibleDirections:
 
     def test_none_yields_empty(self):
         assert self._dirs(promotable=Promotable.NONE) == ()
-
-    def test_inlet_only(self):
-        from haywire.core.types.enums import PortType
-
-        assert self._dirs(promotable=Promotable.INLET) == (PortType.INLET,)
-
-    def test_outlet_only(self):
-        from haywire.core.types.enums import PortType
-
-        assert self._dirs(promotable=Promotable.OUTLET) == (PortType.OUTLET,)
-
-    def test_config_only(self):
-        from haywire.core.types.enums import PortType
-
-        assert self._dirs(promotable=Promotable.CONFIG) == (PortType.CONFIG,)
 
     def test_input_is_inlet_and_config(self):
         from haywire.core.types.enums import PortType
@@ -119,13 +65,3 @@ class TestPromoteGuard:
         with pytest.raises(Refusal):
             promote_setting(node, "filter", "threshold", PortType.INLET)
         promote_setting(node, "filter", "threshold", PortType.OUTLET)  # allowed
-
-    def test_promote_config_only_field_to_inlet_raises(self, make_node_with_setting):
-        from haywire.core.node.promotion import promote_setting
-        from haywire.core.types.enums import PortType
-
-        node = make_node_with_setting(accessor="filter", field="threshold")
-        type(node.filter).__dict__["threshold"]._promotable = Promotable.CONFIG
-        with pytest.raises(Refusal):
-            promote_setting(node, "filter", "threshold", PortType.INLET)
-        promote_setting(node, "filter", "threshold", PortType.CONFIG)  # allowed

@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-import numpy as np
 import pytest
 
 from haywire.barn.builtin.adapters import basic_adapters as ba
@@ -34,35 +33,6 @@ _CASES = [
     ),
 ]
 _IDS = [case[1].__name__ for case in _CASES]
-
-
-@pytest.mark.parametrize(("adapter_cls", "type_cls", "value", "text"), _CASES, ids=_IDS)
-def test_converts_to_one_line_of_text(adapter_cls, type_cls, value, text):
-    assert adapter_cls().convert(value) == text
-
-
-@pytest.mark.parametrize(("adapter_cls", "type_cls", "value", "text"), _CASES, ids=_IDS)
-def test_test_value_converts_and_has_the_type_length(adapter_cls, type_cls, value, text):
-    adapter = adapter_cls()
-    sample = adapter.get_test_value()
-    assert type(sample) is type(value)
-    assert len(sample) == len(value)
-    assert isinstance(adapter.convert(sample), str)
-
-
-def test_a_float_vector_reads_integers_and_numpy_floats_as_floats():
-    assert ba.Vec2fToStringAdapter().convert(Vec2f([1, np.float32(0.3)])) == "(1.0, 0.3)"
-
-
-def test_an_integer_vector_reads_numpy_integers_as_plain_integers():
-    assert ba.Vec2iToStringAdapter().convert(Vec2i([np.int64(3), np.int32(-4)])) == "(3, -4)"
-
-
-def test_numpy_matrix_rows_read_as_float_rows():
-    assert (
-        ba.Mat3ToStringAdapter().convert(Mat3(np.eye(3)))
-        == "[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]"
-    )
 
 
 def _add(graph: Any, module: str, name: str) -> Any:

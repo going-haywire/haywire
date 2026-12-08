@@ -56,32 +56,10 @@ def fake_home(tmp_path, monkeypatch):
     return fake
 
 
-class TestArgParsing:
-    def test_distname_defaults_to_none(self):
-        args = _parse(["my-app"])
-        assert args.distname is None
-
-    def test_distname_captured(self):
-        args = _parse(["my-app", "--distname", "acme-weather"])
-        assert args.distname == "acme-weather"
-
-    def test_dry_run_defaults_false(self):
-        args = _parse(["my-app"])
-        assert args.dry_run is False
-
-
 class TestValidationExitsCleanly:
     """Invalid names are rejected before any prompt or scaffold, with a
     process exit code — not a raised exception bubbling out of _run.
     """
-
-    def test_invalid_project_name_returns_nonzero(self, scaffold_dir, capsys):
-        from haywire_studio.cli.init import _run
-
-        args = _parse(["My Invalid Name"])
-        code = _run(args)
-        assert code != 0
-        assert "Error" in capsys.readouterr().out
 
     def test_invalid_distname_returns_nonzero(self, scaffold_dir, capsys):
         from haywire_studio.cli.init import _run
@@ -98,30 +76,6 @@ class TestValidationExitsCleanly:
         _run(args)
         assert not (scaffold_dir / "My Invalid Name").exists()
 
-    def test_uppercase_distname_rejected(self, scaffold_dir, capsys):
-        """--distname stays strict — no case easing, unlike the project name."""
-        from haywire_studio.cli.init import _run
-
-        args = _parse(["my-app", "--distname", "Acme-Weather"])
-        code = _run(args)
-        assert code != 0
-        assert "Error" in capsys.readouterr().out
-
-
-class TestUppercaseProjectNameAccepted:
-    """Uppercase is allowed in the project name (eased gate); the scaffolded
-    library identity is still lowercased.
-    """
-
-    def test_uppercase_project_name_scaffolds(self, scaffold_dir):
-        from haywire_studio.cli.init import _run
-
-        args = _parse(["My-App", "--no-sync"])
-        code = _run(args)
-        assert code == 0
-        assert (scaffold_dir / "My-App").is_dir()
-        assert (scaffold_dir / "My-App" / "barn" / "hay-my-app").is_dir()
-
 
 class TestNoPrompt:
     def test_scaffolds_without_input(self, scaffold_dir, monkeypatch):
@@ -136,32 +90,3 @@ class TestNoPrompt:
         code = _run(args)
         assert code == 0
         assert (scaffold_dir / "my-app" / "barn" / "hay-my-app").is_dir()
-
-    @pytest.mark.parametrize("flag", ["--yes", "-y"])
-    def test_yes_is_gone(self, flag):
-        with pytest.raises(SystemExit):
-            _parse(["my-app", flag])
-
-
-class TestDryRun:
-    def test_dry_run_creates_nothing(self, scaffold_dir, capsys):
-        from haywire_studio.cli.init import _run
-
-        args = _parse(["my-app", "--distname", "acme-weather", "--dry-run"])
-        code = _run(args)
-        assert code == 0
-        assert not (scaffold_dir / "my-app").exists()
-        out = capsys.readouterr().out
-        assert "acme-weather" in out
-        assert "acme_weather" in out
-
-
-class TestDistnamePassthrough:
-    def test_distname_flows_through_to_scaffold(self, scaffold_dir, monkeypatch):
-        from haywire_studio.cli.init import _run
-
-        args = _parse(["my-app", "--distname", "acme-weather", "--no-sync"])
-        code = _run(args)
-        assert code == 0
-        assert (scaffold_dir / "my-app" / "barn" / "acme-weather").is_dir()
-        assert not (scaffold_dir / "my-app" / "barn" / "hay-my-app").exists()

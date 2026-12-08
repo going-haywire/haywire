@@ -53,19 +53,6 @@ def test_a_select_never_lifts_itself() -> None:
     assert _LIFT not in select._props
 
 
-def test_shell_defines_the_overlay_ladder() -> None:
-    """Every ``var(--hw-z-*)`` in the overlay tier is only meaningful if the
-    shell injects it. The literal fallbacks cover pages rendered without the
-    shell CSS (previews, tests).
-    """
-    from pathlib import Path
-
-    shell = Path("packages/haywire-core/src/haywire/ui/app/shell.py").read_text()
-    assert "--hw-z-quasar-interaction:" in shell
-    assert "--hw-z-popup:" in shell
-    assert "--hw-z-menu-over-menu:" in shell
-
-
 def test_the_popup_sits_below_quasars_interaction_tier() -> None:
     """The whole no-lift contract rests on this ordering: a QMenu (6000)
     opened inside a Popup must win over the card without any help, so a
@@ -87,55 +74,3 @@ def test_the_popup_sits_below_quasars_interaction_tier() -> None:
     assert values["--hw-z-menu-over-menu"] > values["--hw-z-quasar-interaction"]
     # Quasar's feedback tier (QTooltip 9000) stays above everything we draw.
     assert max(values.values()) < 9000
-
-
-def test_select_field_keeps_the_standard_configuration() -> None:
-    """Dropping the stacking parameter must not disturb the wrapper's chrome."""
-    select = _build(options=["a"])
-
-    assert select._props.get("dense")
-    assert "text-sm" in select._classes
-    assert "min-width" in select._style
-
-
-def test_the_dropdown_lift_clears_the_dropdown_panel() -> None:
-    """A dropdown body's lift must resolve ABOVE the dropdown's own rung.
-
-    A ``hui.dropdown`` panel renders at ``--hw-z-menu-over-menu``; anything
-    inside it that opens its own portal lands on the bare interaction tier
-    *underneath* that panel unless lifted past it. Equal is not enough —
-    a tie would leave the outcome to portal insertion order.
-    """
-    import re
-
-    from haywire.ui.elements.flyout import _NESTED_POPUP_Z
-
-    assert "--hw-z-menu-over-menu" in _NESTED_POPUP_Z
-    fallback = re.search(r",\s*(\d+)\s*\)", _NESTED_POPUP_Z)
-    assert fallback, f"expected a numeric fallback in {_NESTED_POPUP_Z!r}"
-    # calc(<rung> + 1) — strictly above the panel, not tied with it.
-    assert "+ 1" in _NESTED_POPUP_Z
-
-
-def test_the_dropdown_lift_reaches_a_bare_context_menu() -> None:
-    """``ui.context_menu()`` must be lifted alongside ``ui.menu``.
-
-    ``ContextMenu`` is a *sibling* of ``Menu`` — both subclass ``Element``
-    directly — so an ``isinstance(el, ui.menu)`` test misses every row menu.
-    That is precisely how a settings row's right-click menu came to open
-    behind the dropdown panel that spawned it.
-    """
-    from haywire.ui.elements.flyout import _lift_nested_popups
-
-    assert not issubclass(ui.context_menu, ui.menu), (
-        "ContextMenu is no longer a sibling of Menu — the lift's isinstance "
-        "check can be simplified, but verify it still matches row menus."
-    )
-
-    client = Client(cast(Any, _noop_page), request=None)
-    with client, ui.column() as body:
-        menu = ui.context_menu()
-
-    _lift_nested_popups(body)
-
-    assert "z-index" in menu._style

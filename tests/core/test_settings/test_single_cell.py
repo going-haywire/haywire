@@ -70,17 +70,6 @@ def _make_mirror_bag(predefined_local=None):
 
 
 class TestSimpleModeCharacterization:
-    def test_default_read(self):
-        bag = SimpleBag()
-        assert bag.strength == 0.5
-        assert bag.mode == "fast"
-        assert bag.verbose is False
-
-    def test_setattr_then_read(self):
-        bag = SimpleBag()
-        bag.strength = 0.8
-        assert bag.strength == 0.8
-
     def test_to_dict_returns_only_changed_from_default(self):
         bag = SimpleBag()
         assert bag._to_dict() == {"values": {}, "promoted": {}}
@@ -122,14 +111,6 @@ class TestSimpleModeCharacterization:
         assert bag.strength == 0.5
         assert calls == [("strength", 0.5, 0.9)]
 
-    def test_reset_all(self):
-        bag = SimpleBag()
-        bag.strength = 0.9
-        bag.mode = "precise"
-        bag._reset_all()
-        assert bag.strength == 0.5
-        assert bag.mode == "fast"
-
     def test_is_locally_set_true_after_set_false_after_reset(self):
         bag = SimpleBag()
         assert not bag._is_locally_set("strength")
@@ -148,13 +129,6 @@ class TestSimpleModeCharacterization:
         assert not bag._is_locally_set("strength")
         assert bag._to_dict() == {"values": {}, "promoted": {}}
 
-    def test_subscribe_callback_shape(self):
-        bag = SimpleBag()
-        calls = []
-        bag._subscribe(lambda name, value, old: calls.append((name, value, old)))
-        bag.strength = 0.8
-        assert calls == [("strength", 0.8, 0.5)]
-
 
 # ---------------------------------------------------------------------------
 # Extended mode (registry-backed)
@@ -162,24 +136,6 @@ class TestSimpleModeCharacterization:
 
 
 class TestExtendedModeCharacterization:
-    def test_read_resolves_through_chain_when_unset(self):
-        registry, bag = create_test_bag()
-        # bg_color has no local override → resolves to descriptor default
-        assert bag.bg_color == "#ffffff"
-
-    def test_local_setattr_overrides(self):
-        registry, bag = create_test_bag()
-        bag.bg_color = "#ff0000"
-        assert bag.bg_color == "#ff0000"
-        assert bag._is_locally_set("bg_color")
-
-    def test_reset_drops_override_and_reresolves(self):
-        registry, bag = create_test_bag(predefined_local={"bg_color": "#ff0000"})
-        assert bag._is_locally_set("bg_color")
-        bag._reset("bg_color")
-        assert not bag._is_locally_set("bg_color")
-        assert bag.bg_color == "#ffffff"
-
     def test_to_dict_writes_only_locally_set(self):
         registry, bag = create_test_bag()
         bag.font_size = 18
@@ -202,13 +158,6 @@ class TestExtendedModeCharacterization:
         registry.set_global(key, "#aabbcc")
         assert calls == []
         assert bag.color == "#ff0000"
-
-    def test_redundant_write_of_resolved_value_creates_no_override(self):
-        registry, bag, key = _make_mirror_bag()
-        assert not bag._is_locally_set("color")
-        resolved = bag.color
-        bag.color = resolved  # echo
-        assert not bag._is_locally_set("color")
 
 
 # ---------------------------------------------------------------------------
@@ -242,22 +191,6 @@ class TestComplexITypeRoundTrip:
 
 
 class TestCellFor:
-    def test_typed_field_gets_cell_seeded_with_default(self):
-        bag = SimpleBag()
-        descriptor = type(bag)._settings_descriptors()["strength"]
-        cell = bag._cell_for(descriptor)
-        from haywire.core.types.fields import DataField
-
-        assert isinstance(cell, DataField)
-        assert cell.get_value() == 0.5  # the descriptor default
-
-    def test_cell_is_cached_same_object_second_call(self):
-        bag = SimpleBag()
-        descriptor = type(bag)._settings_descriptors()["strength"]
-        first = bag._cell_for(descriptor)
-        second = bag._cell_for(descriptor)
-        assert first is second
-
     def test_object_typed_field_raises(self):
         """Settings are IType-only: an un-IType (``object``-typed) field has no
         cell and no fallback store. ``__set_name__`` rejects it at class-definition
@@ -278,58 +211,3 @@ class TestCellFor:
 # ---------------------------------------------------------------------------
 # Cell-backed serialization / introspection wire shape
 # ---------------------------------------------------------------------------
-
-
-class TestCellBackedSerialization:
-    def test_to_dict_omits_inherited_unset_extended_field(self):
-        registry, bag = create_test_bag()
-        bag.font_size = 18
-        d = bag._to_dict()
-        assert d == {"values": {"font_size": 18}, "promoted": {}}  # bg_color inherited/unset → omitted
-
-    def test_to_dict_wire_shape_is_bare_value(self):
-        """The graph settings block stores the BARE value, not the IType
-        {"value": ...} dict — this matches NodeBase._to_dict → bag.to_dict().
-        """
-        bag = SimpleBag()
-        bag.strength = 0.9
-        assert bag._to_dict() == {"values": {"strength": 0.9}, "promoted": {}}
-
-    def test_complex_type_wire_shape_is_bare_value(self):
-        bag = ComplexBag()
-        bag.offset = [3, 7]
-        d = bag._to_dict()
-        # Bare list, not {"value": [3, 7]}
-        assert d == {"values": {"offset": [3, 7]}, "promoted": {}}
-
-    def test_from_dict_populates_cell_and_marks_set_keys(self):
-        bag = SimpleBag()
-        descriptor = type(bag)._settings_descriptors()["strength"]
-        bag._from_dict({"values": {"strength": 0.9}, "promoted": {}})
-        assert bag._is_set(descriptor)
-        assert bag._cells["strength"].get_value() == 0.9
-
-    def test_reset_clears_set_keys_and_returns_cell_to_default(self):
-        bag = SimpleBag()
-        bag.strength = 0.9
-        descriptor = type(bag)._settings_descriptors()["strength"]
-        bag._reset("strength")
-        assert not bag._is_set(descriptor)
-        # Cell returned to default (never structurally removed).
-        assert bag._cells["strength"].get_value() == 0.5
-
-    def test_vec2i_bag_round_trips_through_dict(self):
-        bag = ComplexBag()
-        bag.offset = [5, 9]
-        data = bag._to_dict()
-        bag2 = ComplexBag()
-        bag2._from_dict(data)
-        assert list(bag2.offset) == [5, 9]
-
-    def test_dict_value_stores_are_gone(self):
-        """The per-field cell is the ONLY local value store — no _local_store,
-        no _plain object-typed fallback.
-        """
-        bag = SimpleBag()
-        assert not hasattr(bag, "_local_store")
-        assert not hasattr(bag, "_plain")

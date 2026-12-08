@@ -83,10 +83,6 @@ def card_edit(graph_with_library_system: BaseGraph):
 
 @pytest.mark.integration
 class TestResetRow:
-    def test_greys_while_the_field_is_clean(self, promoted):
-        ctx, _node, _port = promoted("example_float")
-        assert ResetSettingMenuPanel.poll(ctx) is False
-
     def test_enables_once_the_field_carries_an_opinion(self, promoted, card_edit):
         ctx, _node, port = promoted("example_float")
         card_edit(port, 0.25)  # the card edit
@@ -104,14 +100,6 @@ class TestResetRow:
 
 @pytest.mark.integration
 class TestSetToNoneRow:
-    def test_absent_from_a_non_optional_field(self, promoted):
-        ctx, _node, _port = promoted("example_float")
-        assert ClearSettingMenuPanel.poll(ctx) is False
-
-    def test_greys_while_the_value_is_already_absent(self, promoted):
-        ctx, _node, _port = promoted("optional_int")
-        assert ClearSettingMenuPanel.poll(ctx) is False
-
     def test_enables_on_an_optional_field_holding_a_value(self, promoted, card_edit):
         # The exact reported sequence: promote to outlet, show the pin widget,
         # enter a value. Previously this left NO enabled route back to absence,

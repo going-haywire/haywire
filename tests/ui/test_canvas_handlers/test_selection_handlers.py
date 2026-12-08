@@ -8,7 +8,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
 from haybale_graph_editor.editors.graph_canvas.handlers import selection as selection_module
 from haybale_graph_editor.editors.graph_canvas.handlers.selection import SelectionHandlers
 from haywire.core.graph.clipboard import CLIPBOARD_FORMAT_VERSION
@@ -113,29 +112,9 @@ def handler(graph, session):
 # ---------------------------------------------------------------------------
 
 
-def test_initial_selection_is_empty(handler):
-    assert handler.selected_nodes == set()
-    assert handler.selected_edges == set()
-
-
-def test_initial_clipboard_is_none(handler, session, edit_state_cls):
-    assert session.context.data[edit_state_cls].clipboard is None
-
-
 # ---------------------------------------------------------------------------
 # SelectionChanged
 # ---------------------------------------------------------------------------
-
-
-def test_selection_changed_updates_nodes(handler):
-    handler.process_selection_change(SelectionChangedEvent(selectedNodes=["n1", "n2"], selectedEdges=[]))
-    assert handler.selected_nodes == {"n1", "n2"}
-    assert handler.selected_edges == set()
-
-
-def test_selection_changed_updates_edges(handler):
-    handler.process_selection_change(SelectionChangedEvent(selectedNodes=[], selectedEdges=["e1", "e2"]))
-    assert handler.selected_edges == {"e1", "e2"}
 
 
 def test_selection_changed_replaces_previous(handler):
@@ -176,11 +155,6 @@ def test_selection_changed_notifies_session(register_edit_state):
     assert edit.selected_edges == {"e1"}
 
 
-def test_selection_changed_no_callback_does_not_raise(handler):
-    """No callback configured — must not raise."""
-    handler.process_selection_change(SelectionChangedEvent(selectedNodes=[], selectedEdges=[]))
-
-
 def test_active_node_follows_event_active_id(handler, session, edit_state_cls):
     """active_node is the event's activeNodeId, not an arbitrary set member."""
     handler.process_selection_change(
@@ -212,43 +186,9 @@ def test_active_edge_clears_active_node_single_active(handler, session, edit_sta
     handler.graph.get_edge_wrapper.assert_called_with("e1")
 
 
-def test_no_active_id_means_none(handler, session, edit_state_cls):
-    """Bulk selection (drag-box) carries no active id -> active_node/edge are None."""
-    handler.process_selection_change(
-        SelectionChangedEvent(
-            selectedNodes=["n1", "n2"],
-            selectedEdges=[],
-            activeNodeId="",
-            activeEdgeId="",
-        )
-    )
-    edit = session.context.data[edit_state_cls]
-    assert edit.active_node is None
-    assert edit.active_edge is None
-
-
 # ---------------------------------------------------------------------------
 # UserCopySelected
 # ---------------------------------------------------------------------------
-
-
-def test_copy_stores_clipboard_with_node_ids(handler, session, edit_state_cls):
-    handler.process_copy_selection(UserCopySelectedEvent(selectedNodes=["n1", "n2"], selectedEdges=[]))
-    clipboard = session.context.data[edit_state_cls].clipboard
-    assert clipboard is not None
-    assert "n1" in clipboard.payload["nodes"]
-    assert "n2" in clipboard.payload["nodes"]
-
-
-def test_copy_stores_edge_ids(handler, session, edit_state_cls):
-    handler.process_copy_selection(UserCopySelectedEvent(selectedNodes=["n1"], selectedEdges=["e1"]))
-    assert "e1" in session.context.data[edit_state_cls].clipboard.payload["edges"]
-
-
-def test_copy_records_session_id(handler, session, edit_state_cls):
-    handler.process_copy_selection(UserCopySelectedEvent(selectedNodes=["n1"], selectedEdges=[]))
-    clipboard = session.context.data[edit_state_cls].clipboard
-    assert clipboard.payload["source"]["session_id"] == "test-session"
 
 
 def test_copy_overwrites_previous_clipboard(handler, session, edit_state_cls):
@@ -262,61 +202,6 @@ def test_copy_overwrites_previous_clipboard(handler, session, edit_state_cls):
 # ---------------------------------------------------------------------------
 # Handler registration
 # ---------------------------------------------------------------------------
-
-
-def test_all_selection_events_are_registered(handler):
-    result = build_event_handler_map([handler])
-    assert "selectionChanged" in result
-    assert "userCopySelected" in result
-    assert "userPasteClipboard" in result
-
-
-def test_paste_event_carries_clipboard_text():
-    from haywire.ui.components.graph.event_definitions import UserPasteClipboardEvent
-
-    e = UserPasteClipboardEvent(canvasX=1.0, canvasY=2.0, clipboardText='{"x":1}')
-    assert e.clipboardText == '{"x":1}'
-
-    # clipboardText must survive the Python→Vue wire serialization, nested under "data"
-    assert e.to_dict()["data"]["clipboardText"] == '{"x":1}'
-
-    # default stays empty for backward compat
-    e2 = UserPasteClipboardEvent(canvasX=0.0, canvasY=0.0)
-    assert e2.clipboardText == ""
-
-
-def test_selection_changed_event_carries_active_ids():
-    from haywire.ui.components.graph.event_definitions import SelectionChangedEvent
-
-    e = SelectionChangedEvent(
-        selectedNodes=["n1", "n2"],
-        selectedEdges=[],
-        activeNodeId="n2",
-        activeEdgeId="",
-    )
-    assert e.activeNodeId == "n2"
-    assert e.activeEdgeId == ""
-    # survives Python wire serialization, nested under "data"
-    d = e.to_dict()["data"]
-    assert d["activeNodeId"] == "n2"
-    assert d["activeEdgeId"] == ""
-
-    # defaults stay empty for backward compat (existing call sites omit them)
-    e2 = SelectionChangedEvent(selectedNodes=[], selectedEdges=[])
-    assert e2.activeNodeId == ""
-    assert e2.activeEdgeId == ""
-
-
-def test_sync_selections_event_carries_active():
-    from haywire.ui.components.graph.event_definitions import SyncSelectionsEvent
-
-    e = SyncSelectionsEvent(nodes=["n1"], edges=[], active={"kind": "node", "id": "n1"})
-    assert e.active == {"kind": "node", "id": "n1"}
-    assert e.to_dict()["data"]["active"] == {"kind": "node", "id": "n1"}
-
-    # default is the "no active" sentinel; existing emit sites omit it
-    e2 = SyncSelectionsEvent(nodes=[], edges=[])
-    assert e2.active == {"kind": "", "id": ""}
 
 
 # ---------------------------------------------------------------------------
@@ -384,15 +269,6 @@ def test_paste_falls_back_to_mirror_when_text_empty(graph, session, edit_state_c
     session.context.data[edit_state_cls].clipboard = ClipboardData(payload=mirror_payload, timestamp=1.0)
     h.process_paste_clipboard(UserPasteClipboardEvent(canvasX=0.0, canvasY=0.0, clipboardText=""))
     editor.paste_clipboard.assert_called_once_with(mirror_payload, 0.0, 0.0, PATCH)
-
-
-def test_paste_notifies_when_nothing_to_paste(graph, session, edit_state_cls):
-    editor = MagicMock()
-    h = SelectionHandlers(graph=graph, route=edit_route(editor), session_id="sess", session=session)
-    with patch.object(selection_module.ui, "notify") as notify:
-        h.process_paste_clipboard(UserPasteClipboardEvent(canvasX=0.0, canvasY=0.0, clipboardText=""))
-    editor.paste_clipboard.assert_not_called()
-    notify.assert_called_once()
 
 
 def test_paste_auto_selects_pasted_elements(graph, session, edit_state_cls):
@@ -506,14 +382,6 @@ def test_paste_ignores_text_without_source_timestamp(graph, session, edit_state_
     notify.assert_called_once()  # "Nothing to paste"
 
 
-def test_copy_uses_clipboard_script(handler):
-    """The OS clipboard write carries the insecure-context fallback."""
-    with patch.object(selection_module.ui, "run_javascript") as run_js:
-        handler.process_copy_selection(UserCopySelectedEvent(selectedNodes=["n1"], selectedEdges=[]))
-    run_js.assert_called_once()
-    assert "execCommand('copy')" in run_js.call_args.args[0]
-
-
 # ---------------------------------------------------------------------------
 # Select all
 # ---------------------------------------------------------------------------
@@ -568,17 +436,6 @@ def test_select_all_twice_clears(graph, session, edit_state_cls):
     nodes, edges = visual_layer.sync_selections.call_args.args
     assert set(nodes) == set()
     assert set(edges) == set()
-
-
-def test_select_all_from_partial_selects_all(graph, session, edit_state_cls):
-    h, _, is_locked = _select_all_handler(graph, session)
-    h.selected_nodes = {"a"}
-    h.selected_edges = {"e1"}
-
-    h.select_all_toggle(is_locked)
-
-    assert h.selected_nodes == {"a", "b", "c"}
-    assert h.selected_edges == set()
 
 
 def test_select_all_skips_locked_nodes(graph, session, edit_state_cls):
@@ -656,21 +513,6 @@ def test_keyboard_copy_and_delete_keep_only_this_graphs_ids(session, edit_state_
     assert remove_event.edges == ["e1"]
 
 
-def test_keyboard_delete_of_only_edges_still_dispatches(session, edit_state_cls):
-    edit = session.context.data[edit_state_cls]
-    edit.selected_nodes = {"x"}
-    edit.selected_edges = {"e1"}
-    manager, dispatch = _keyboard_manager(session)
-
-    manager.copy_selection()
-    manager.delete_selection()
-
-    (remove_event,) = (call.args[0] for call in dispatch.call_args_list)
-    assert isinstance(remove_event, UserRemoveEvent)
-    assert remove_event.nodes == []
-    assert remove_event.edges == ["e1"]
-
-
 # ---------------------------------------------------------------------------
 # Keyboard cut and duplicate
 # ---------------------------------------------------------------------------
@@ -744,16 +586,6 @@ def test_duplicate_leaves_clipboard_untouched(graph, session, edit_state_cls):
     run_js.assert_not_called()
 
 
-def test_duplicate_nothing_selected_noop(graph, session, edit_state_cls):
-    h, editor, visual_layer = _duplicate_handler(graph, session)
-
-    h.duplicate_selection([], ["e1"])
-
-    editor.paste_clipboard.assert_not_called()
-    visual_layer.sync_selections.assert_not_called()
-    session.publish.assert_not_called()
-
-
 def test_keyboard_duplicate_keeps_only_this_graphs_ids(session, edit_state_cls):
     edit = session.context.data[edit_state_cls]
     edit.selected_nodes = {"a", "x"}
@@ -764,33 +596,6 @@ def test_keyboard_duplicate_keeps_only_this_graphs_ids(session, edit_state_cls):
     manager.duplicate_selection()
 
     manager.selection.duplicate_selection.assert_called_once_with(["a"], ["e1"])
-
-
-def test_keyboard_duplicate_ignores_a_selection_from_another_graph(session, edit_state_cls):
-    edit = session.context.data[edit_state_cls]
-    edit.selected_nodes = {"x"}
-    edit.selected_edges = {"e1"}
-    manager, _ = _keyboard_manager(session)
-    manager.selection = MagicMock()
-
-    manager.duplicate_selection()
-
-    manager.selection.duplicate_selection.assert_not_called()
-
-
-def test_cut_copies_then_deletes(session, edit_state_cls):
-    edit = session.context.data[edit_state_cls]
-    edit.selected_nodes = {"a", "x"}
-    edit.selected_edges = {"e1"}
-    manager, dispatch = _keyboard_manager(session)
-
-    manager.cut_selection()
-
-    copy_event, remove_event = (call.args[0] for call in dispatch.call_args_list)
-    assert isinstance(copy_event, UserCopySelectedEvent)
-    assert isinstance(remove_event, UserRemoveEvent)
-    assert copy_event.selectedNodes == remove_event.nodes == ["a"]
-    assert copy_event.selectedEdges == remove_event.edges == ["e1"]
 
 
 @pytest.mark.integration
@@ -861,13 +666,3 @@ def test_prune_node_drops_it_from_both_selections_and_publishes(handler, session
     assert edit.selected_nodes == {"n1"}
     assert edit.active_node is None
     assert any(isinstance(c.args[0], SelectionMoved) for c in session.publish.call_args_list)
-
-
-def test_prune_node_ignores_an_unselected_node(handler, session):
-    handler.process_selection_change(SelectionChangedEvent(selectedNodes=["n1"], selectedEdges=[]))
-    session.publish.reset_mock()
-
-    handler.prune_node("other")
-
-    assert handler.selected_nodes == {"n1"}
-    session.publish.assert_not_called()

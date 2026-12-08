@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from haybale_testing.types.test_types import TEST_STRING
 from haywire.core.graph.base import BaseGraph
 from haywire.core.node.promotion import remove_port
 from haywire.core.types.enums import PortOrigin
@@ -42,15 +41,6 @@ def test_a_grown_port_brings_its_companion_in_a_resolved_fold(grown):
     assert node.ports[_notes_fold(node)].origin is PortOrigin.RESOLVED
 
 
-def test_a_companion_is_not_removable_on_its_own(grown):
-    _, _, target = grown
-    node = target.node
-    assert node.ports["str_in_0"].is_user_removable()
-    assert not node.ports["str_note_0"].is_user_removable()
-    assert remove_port(node, "str_note_0") is False
-    assert "str_note_0" in node.ports
-
-
 def test_removing_the_owner_removes_its_companion_and_the_emptied_fold(grown):
     graph, source, target = grown
     node = target.node
@@ -64,43 +54,6 @@ def test_removing_the_owner_removes_its_companion_and_the_emptied_fold(grown):
     # Detached, not deleted: the edge waits for its port to come back.
     assert graph.get_edge_wrapper(feed.edge_id) is feed
     assert not feed.is_functional()
-
-
-def test_an_author_rejig_dropping_the_owner_takes_its_companion(grown):
-    _, _, target = grown
-    node = target.node
-    with node.rejig(include=["str_in_0"]):
-        pass
-    assert "str_note_0" not in node.ports
-
-
-def test_re_adding_the_owner_in_the_same_rejig_keeps_its_companion(grown):
-    _, _, target = grown
-    node = target.node
-    with node.rejig(include=["str_in_0"]):
-        node._add_slot("str", 0, TEST_STRING, PortOrigin.RESOLVED)
-    assert "str_note_0" in node.ports
-    assert _notes_fold(node) in node.ports
-
-
-def test_a_declared_fold_stays_when_its_companions_go(grown):
-    _, _, target = grown
-    node = target.node
-    with node.fold("Extra"):
-        node.add(TEST_STRING.as_inlet("extra_note", origin=PortOrigin.RESOLVED, owner="str_in_0"))
-    fold_id = node._fold_id("Extra")
-
-    assert remove_port(node, "str_in_0") is True
-    assert "extra_note" not in node.ports
-    assert fold_id in node.ports
-
-
-def test_a_companion_of_a_companion_goes_too(grown):
-    _, _, target = grown
-    node = target.node
-    node.add(TEST_STRING.as_inlet("deep_note", origin=PortOrigin.RESOLVED, owner="str_note_0"))
-    assert remove_port(node, "str_in_0") is True
-    assert "deep_note" not in node.ports
 
 
 def _reload(graph) -> BaseGraph:

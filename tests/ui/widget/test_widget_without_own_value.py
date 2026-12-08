@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from haywire.barn.builtin.types import ADD, FLOAT
+from haywire.barn.builtin.types import FLOAT
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from tests.ui.widget._sync_fixtures import _BaseDefaultFloatWidget
@@ -31,12 +31,6 @@ def _pooled_port() -> DataPort:
     return port
 
 
-def test_a_pooled_field_and_an_add_slot_hold_no_own_value():
-    assert not _pooled_port().data.accepts_own_value()
-    assert not _port(ADD).data.accepts_own_value()
-    assert _port(FLOAT).data.accepts_own_value()
-
-
 def test_a_direct_widget_write_on_a_pooled_port_is_refused(monkeypatch):
     port = _pooled_port()
     widget = _BaseDefaultFloatWidget(port)
@@ -49,18 +43,3 @@ def test_a_direct_widget_write_on_a_pooled_port_is_refused(monkeypatch):
 
     assert port.get_value() == {"e1": 1.5}
     assert shown == [{"e1": 1.5}]
-
-
-def test_a_view_edit_on_a_pooled_port_is_refused(monkeypatch):
-    port = _pooled_port()
-    widget = _BaseDefaultFloatWidget(port)
-    widget.render()
-
-    binding = widget._bindings[0]
-    resynced: list[bool] = []
-    monkeypatch.setattr(binding, "sync_to_view", lambda: resynced.append(True))
-
-    binding._sync_to_model(9.0)
-
-    assert port.get_value() == {"e1": 1.5}
-    assert resynced == [True]

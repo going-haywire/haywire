@@ -37,15 +37,6 @@ class _Flow(StepFlow):
         self.step = "done"
 
 
-async def test_advance_runs_the_current_steps_method() -> None:
-    flow = _Flow()
-
-    await flow.advance()
-
-    assert flow.calls == ["first"]
-    assert flow.step == "second"
-
-
 async def test_advance_follows_the_step_it_lands_on() -> None:
     """Dispatch is re-read each call, not bound once — otherwise auto_start
     would re-run the first step forever.

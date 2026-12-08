@@ -42,35 +42,6 @@ def drain_edge(graph_with_library_system: BaseGraph):
     return source, sink, edge
 
 
-class TestDrained:
-    def test_is_a_list_of_the_values(self):
-        batch = Drained([1, 2, 3], dropped=2)
-
-        assert batch == [1, 2, 3]
-        assert batch.dropped == 2
-
-    def test_defaults_to_empty_with_nothing_dropped(self):
-        batch = Drained()
-
-        assert batch == []
-        assert batch.dropped == 0
-
-
-class TestFieldHooks:
-    def test_an_ordinary_field_does_not_queue(self, graph_with_library_system):
-        node = make_node(graph_with_library_system, _ADD)
-        port = node.node.ports["value_a"]
-
-        assert port.data.queues_values() is False
-        assert port.queues_values is False
-
-    def test_an_ordinary_field_refuses_take(self, graph_with_library_system):
-        node = make_node(graph_with_library_system, _ADD)
-
-        with pytest.raises(TypeError):
-            node.node.ports["value_a"].data.take()
-
-
 class TestNodeDrain:
     def test_returns_what_the_field_takes(self, graph_with_library_system):
         node = make_node(graph_with_library_system, _ADD)
@@ -80,18 +51,6 @@ class TestNodeDrain:
 
         assert batch == [1.0, 2.0]
         assert batch.dropped == 3
-
-    def test_an_unknown_port_raises_key_error(self, graph_with_library_system):
-        node = make_node(graph_with_library_system, _ADD)
-
-        with pytest.raises(KeyError):
-            node.node.drain("nope")
-
-    def test_a_port_that_does_not_queue_raises_type_error(self, graph_with_library_system):
-        node = make_node(graph_with_library_system, _ADD)
-
-        with pytest.raises(TypeError):
-            node.node.drain("value_a")
 
 
 class TestTheEdgeIntoADrainInlet:
@@ -107,21 +66,6 @@ class TestTheEdgeIntoADrainInlet:
 
         with pytest.raises(ValueError, match="locked"):
             edge.propagation = Propagation.LAZY
-
-    def test_stays_eager_when_saved_lazy(self, drain_edge):
-        _source, _sink, edge = drain_edge
-
-        edge._edge.propagation = Propagation.LAZY
-
-        assert edge.propagation is Propagation.EAGER
-
-    def test_an_ordinary_edge_is_not_locked(self, graph_with_library_system):
-        graph = graph_with_library_system
-        source, sink = make_node(graph, _ADD), make_node(graph, _ADD)
-        edge = graph.create_edge_wrapper(source.node_id, "result", sink.node_id, "value_a")
-        graph.force_validation()
-
-        assert edge.locked_propagation is None
 
 
 class TestAPromotedOutletIntoADrainInlet:

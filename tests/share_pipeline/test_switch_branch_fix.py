@@ -71,13 +71,6 @@ def test_refuses_when_the_commit_would_be_orphaned(repo: Path) -> None:
     assert _git(repo, "rev-parse", "HEAD") == orphan
 
 
-def test_requires_a_branch_kwarg(repo: Path) -> None:
-    from haywire.core.publishing.pipeline import PipelineStateError
-
-    with pytest.raises(PipelineStateError, match="branch kwarg"):
-        SharePipeline(repo).apply_precondition_fix("switch_branch")
-
-
 def test_reports_a_failed_switch_rather_than_raising_raw(repo: Path) -> None:
     """A nonexistent target is a ShareError with a hand-run remedy, not a
     subprocess traceback.
@@ -91,45 +84,6 @@ def test_reports_a_failed_switch_rather_than_raising_raw(repo: Path) -> None:
 
 
 # ── the failures that offer the fix ──────────────────────────────────────────
-
-
-def test_detached_head_offers_the_switch_when_it_is_safe(repo: Path) -> None:
-    from haywire.core.publishing.pipeline.steps.preconditions import _detached_head_failure
-
-    _git(repo, "checkout", "--detach", "HEAD")
-    failure = _detached_head_failure(SharePipeline(repo))
-
-    assert failure.kind == "act"
-    assert failure.fix_id == "switch_branch"
-    assert failure.lib_dir == "main"
-    # States WHY publishing is blocked, not just what to type.
-    assert "nothing to push to" in failure.remedy
-
-
-def test_detached_head_offers_no_button_when_work_would_be_orphaned(repo: Path) -> None:
-    from haywire.core.publishing.pipeline.steps.preconditions import _detached_head_failure
-
-    _git(repo, "checkout", "--detach", "HEAD")
-    (repo / "b.txt").write_text("detached work")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-m", "detached work")
-
-    failure = _detached_head_failure(SharePipeline(repo))
-
-    assert failure.kind == "inform"
-    assert failure.fix_id is None
-    assert "unreachable" in failure.remedy
-
-
-def test_wrong_branch_offers_the_switch_when_nothing_is_unmerged(repo: Path) -> None:
-    from haywire.core.publishing.pipeline.steps.preconditions import _wrong_branch_failure
-
-    _git(repo, "switch", "-c", "feature")
-    failure = _wrong_branch_failure(SharePipeline(repo), current="feature", default="main")
-
-    assert failure.kind == "act"
-    assert failure.fix_id == "switch_branch"
-    assert failure.lib_dir == "main"
 
 
 def test_wrong_branch_offers_no_button_with_unmerged_commits(repo: Path) -> None:

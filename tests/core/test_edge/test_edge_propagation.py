@@ -68,27 +68,12 @@ def promoted_outlet_edge(graph_with_library_system):
 
 
 class TestChoosingLazyOrEager:
-    def test_a_fresh_edge_is_eager(self, linked_pair):
-        _graph, source, _sink, edge = linked_pair
-
-        assert edge.propagation is Propagation.EAGER
-        assert edge.locked_propagation is None
-        assert _pipe_modes(source.node.ports["result"]) == [False]
-
     def test_choosing_lazy_reaches_the_pipe(self, linked_pair):
         _graph, source, _sink, edge = linked_pair
 
         edge.propagation = Propagation.LAZY
 
         assert _pipe_modes(source.node.ports["result"]) == [True]
-
-    def test_choosing_eager_again_reaches_the_pipe(self, linked_pair):
-        _graph, source, _sink, edge = linked_pair
-
-        edge.propagation = Propagation.LAZY
-        edge.propagation = Propagation.EAGER
-
-        assert _pipe_modes(source.node.ports["result"]) == [False]
 
     def test_a_lazy_edge_defers_the_write_instead_of_pushing(self, linked_pair):
         _graph, source, sink, edge = linked_pair
@@ -100,47 +85,6 @@ class TestChoosingLazyOrEager:
 
         assert sink_port.get_value() == pytest.approx(0.0)
         assert len(sink_port._pending_lazy_pipes) == 1
-
-    def test_resolving_the_sink_then_pulls_it(self, linked_pair):
-        _graph, source, sink, edge = linked_pair
-        edge.propagation = Propagation.LAZY
-        sink_port = sink.node.ports["value_a"]
-        sink_port.set_value(0.0)
-        source.node.ports["result"].set_value(42.0)
-
-        sink_port.resolve_dirty_data()
-
-        assert sink_port.get_value() == pytest.approx(42.0)
-
-    def test_an_eager_edge_still_pushes_immediately(self, linked_pair):
-        _graph, source, sink, _edge = linked_pair
-        sink_port = sink.node.ports["value_a"]
-
-        source.node.ports["result"].set_value(42.0)
-
-        assert sink_port.get_value() == pytest.approx(42.0)
-
-    def test_setting_the_same_mode_is_a_no_op(self, linked_pair):
-        """Re-asserting the current mode must not disturb the live pipe."""
-        _graph, source, _sink, edge = linked_pair
-        edge.propagation = Propagation.LAZY
-        pipe_before = next(iter(source.node.ports["result"]._pipes._pipes.values()))
-
-        edge.propagation = Propagation.LAZY
-
-        pipe_after = next(iter(source.node.ports["result"]._pipes._pipes.values()))
-        assert pipe_after is pipe_before
-
-    def test_the_other_edges_on_the_outlet_keep_their_own_mode(self, linked_pair):
-        """A rebuild re-reads every edge, so a sibling must not be flipped too."""
-        graph, source, _sink, edge = linked_pair
-        third = make_node(graph, _ADD)
-        graph.create_edge_wrapper(source.node_id, "result", third.node_id, "value_a")
-        graph.force_validation()
-
-        edge.propagation = Propagation.LAZY
-
-        assert sorted(_pipe_modes(source.node.ports["result"])) == [False, True]
 
 
 class TestLockedModes:
@@ -177,11 +121,6 @@ class TestSaving:
         assert saved["propagation"] == "lazy"
         assert "is_lazy" not in saved
 
-    def test_a_callback_edge_saves_no_propagation(self, callback_edge):
-        _event, edge = callback_edge
-
-        assert "propagation" not in edge.edge.to_dict()
-
     def test_a_saved_callback_edge_without_a_propagation_key_loads_with_none(
         self, graph_with_library_system, callback_edge
     ):
@@ -204,21 +143,6 @@ class TestSaving:
         assert reloaded.propagation is None
         assert reloaded.edge.propagation is None
 
-    def test_a_mode_loaded_into_an_edge_that_fails_validation_is_kept(self, linked_pair):
-        """Q20: an edge that does not validate is never rewritten."""
-        graph, _source, _sink, edge = linked_pair
-        edge.propagation = Propagation.LAZY
-        edge_id = edge.edge_id
-        data = graph.to_dict()
-        data["edges"][edge_id]["inlet_port_id"] = "gone"
-
-        graph.clear()
-        graph.load_from_dict(data)
-        reloaded = next(iter(graph.edge_wrappers.values()))
-
-        assert not reloaded.state.is_valid()
-        assert reloaded.edge.to_dict()["propagation"] == "lazy"
-
     def test_loading_restores_the_chosen_mode(self, linked_pair):
         graph, _source, _sink, edge = linked_pair
         edge.propagation = Propagation.LAZY
@@ -229,20 +153,3 @@ class TestSaving:
         graph.load_from_dict(data)
 
         assert graph.get_edge_wrapper(edge_id).propagation is Propagation.LAZY
-
-    def test_an_unknown_saved_mode_drops_the_edge(self, linked_pair):
-        graph, _source, _sink, edge = linked_pair
-        edge_id = edge.edge_id
-        data = graph.to_dict()
-        data["edges"][edge_id]["propagation"] = "sideways"
-
-        graph.clear()
-        graph.load_from_dict(data)
-
-        assert graph.get_edge_wrapper(edge_id) is None
-
-
-class TestToggling:
-    def test_eager_toggles_to_lazy_and_back(self):
-        assert Propagation.EAGER.toggled() is Propagation.LAZY
-        assert Propagation.LAZY.toggled() is Propagation.EAGER

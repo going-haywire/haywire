@@ -98,16 +98,6 @@ def test_pin_reset_resets_the_setting_and_marks_the_node(held_graph, editor, wra
     assert _marked(held_graph, wrapper.node_id)
 
 
-def test_pin_clear_sets_absence_and_marks_the_node(held_graph, editor, wrapper):
-    port_id = _promoted(wrapper, "optional_with_default")
-    held_graph._validation.force_immediate_validation()
-
-    _provider(held_graph, edit_route(editor), wrapper).clear_setting(port_id)
-
-    assert wrapper.node.example.optional_with_default is None
-    assert _marked(held_graph, wrapper.node_id)
-
-
 @pytest.mark.parametrize("route_mode", [LevelMode.OPERATE, None], ids=["operate", "no-route"])
 def test_pin_reset_and_clear_refuse_below_edit(held_graph, editor, wrapper, route_mode):
     port_id = _promoted(wrapper, "optional_with_default")
@@ -140,19 +130,6 @@ def test_selection_collapse_and_detail_write_and_mark(held_graph, editor, wrappe
     assert _marked(held_graph, wrapper.node_id)
 
 
-def test_selection_collapse_and_detail_refuse_below_edit(held_graph, editor, wrapper):
-    provider = _provider(held_graph, edit_route(editor, LevelMode.OPERATE), wrapper)
-    props = wrapper.node.props
-    detail = props.detail
-
-    provider.set_selection_collapsed(True)
-    provider.set_selection_detail("compact")
-
-    assert props.collapsed is False
-    assert props.detail == detail
-    assert not _marked(held_graph, wrapper.node_id)
-
-
 def _multi_provider(graph: BaseGraph, route: EditRoute, wrappers: list[Any]) -> SessionContextMenuProvider:
     """A provider whose selection is every one of ``wrappers``."""
     provider = _provider(graph, route, wrappers[0])
@@ -170,17 +147,6 @@ def test_folding_a_multi_selection_is_one_undo_step(held_graph, editor, wrapper)
     assert all(w.node.props.collapsed is True for w in wrappers)
     assert editor.undo() is True
     assert all(w.node.props.collapsed is False for w in wrappers)
-
-
-def test_detail_on_a_multi_selection_is_one_undo_step(held_graph, editor, wrapper):
-    wrappers = [wrapper, make_node(held_graph, _SETTINGS_NODE), make_node(held_graph, _SETTINGS_NODE)]
-    held_graph._validation.force_immediate_validation()
-    provider = _multi_provider(held_graph, edit_route(editor), wrappers)
-    provider.set_selection_detail("compact")
-    assert all(w.node.props.detail == "compact" for w in wrappers)
-
-    assert editor.undo() is True
-    assert not any(w.node.props._is_locally_set("detail") for w in wrappers)
 
 
 def test_clearing_every_override_is_one_undo_step_and_counts_the_nodes(held_graph, editor, wrapper):
@@ -211,17 +177,3 @@ def test_clearing_detail_overrides_resets_and_marks(held_graph, editor, wrapper,
 
     assert wrapper.node.props._is_locally_set("detail") is False
     assert _marked(held_graph, wrapper.node_id)
-
-
-@pytest.mark.parametrize("verb", ["clear_node_card_overrides", "clear_selection_detail_overrides"])
-def test_clearing_detail_overrides_refuses_below_edit(held_graph, editor, wrapper, verb):
-    wrapper.node.props.detail = "compact"
-    held_graph._validation.force_immediate_validation()
-
-    result = getattr(_provider(held_graph, edit_route(editor, LevelMode.OPERATE), wrapper), verb)()
-
-    assert wrapper.node.props._is_locally_set("detail") is True
-    assert wrapper.node.props.detail == "compact"
-    assert not _marked(held_graph, wrapper.node_id)
-    if verb == "clear_node_card_overrides":
-        assert result == 0

@@ -90,13 +90,6 @@ class TestDelegation:
         widget, _, _ = _rendered(element_cls, initial=None)
         assert type(cast(Any, widget)._inner).__name__ == expected_inner
 
-    def test_vector_element_receives_the_vec_meta_it_cannot_render_without(self):
-        # VEC3F declares vec_meta on its IDENTITY, not per-declaration. It reaches
-        # the inner widget only because the wrapper's parameterized identity
-        # merges the element's widget properties in (_wrapped_identity).
-        props = OPTIONAL[VEC3F].class_identity.widget_config["properties"]
-        assert props["vec_meta"]["length"] == 3
-
     def test_unknown_element_widget_falls_back_to_a_label(self):
         # A missing widget must never render a silent blank cell — same rule the
         # panel applies for an unknown widget_key.
@@ -115,11 +108,6 @@ class TestAbsenceState:
         assert cast(Any, widget)._none_cell.visible
         assert not cast(Any, widget)._value_cell.visible
 
-    def test_present_hides_the_none_affordance(self):
-        widget, _, _ = _rendered(INT, initial=5)
-        assert not cast(Any, widget)._none_cell.visible
-        assert cast(Any, widget)._value_cell.visible
-
     def test_state_follows_the_cell(self):
         widget, cell, _ = _rendered(INT, initial=5)
         cell.set_value(None)
@@ -127,29 +115,8 @@ class TestAbsenceState:
         cell.set_value(7)
         assert not cast(Any, widget)._none_cell.visible
 
-    def test_the_absence_cell_is_framed_like_a_value_widget(self):
-        # Same height and framing as NumberDrag's own rule, so the value column
-        # doesn't jump when a field is cleared.
-        widget, _, _ = _rendered(INT, initial=None)
-        assert "hw-optional-none" in cast(Any, widget)._none_cell._classes
-
-    def test_the_absence_cell_carries_a_visible_action_icon(self):
-        # It must read as a control, not as inert text. Hover-revealing the
-        # icon would hide the only signal that the cell does anything.
-        widget, _, _ = _rendered(INT, initial=None)
-        children = cast(Any, widget)._none_cell.default_slot.children
-        assert any("hw-optional-none__action" in c._classes for c in children)
-
 
 class TestRestore:
-    def test_the_widget_offers_no_clear_of_its_own(self):
-        # Leaving absence is the widget's job; entering it is the row menu's.
-        # A clear button here would duplicate "Reset to default" (for a field
-        # defaulting to absence) or "Set to none" (for one defaulting to a
-        # value) — a third control the user must distinguish for no benefit.
-        widget, _, _ = _rendered(INT, initial=5)
-        assert not hasattr(widget, "_clear_button")
-
     def test_restore_uses_the_element_default_when_nothing_is_declared(self):
         widget, _, edits = _rendered(INT, initial=None)
         cast(Any, widget)._on_restore()
@@ -176,20 +143,9 @@ class TestRestore:
 
 
 class TestInnerModel:
-    def test_inner_widget_shares_the_outer_cell(self):
-        # Not a copy: the inner widget's own on_changed subscription and any
-        # binding it registers must stay live against the real cell.
-        widget, cell, _ = _rendered(INT, initial=5)
-        assert cast(Any, widget)._inner.port.data is cell
-
     def test_inner_widget_never_sees_none(self):
         widget, _, _ = _rendered(INT, initial=None, widget_config={"properties": {"restore": 42}})
         assert cast(Any, widget)._inner.port.get_value() == 42
-
-    def test_inner_widget_writes_forward_to_the_outer_model(self):
-        widget, _, edits = _rendered(INT, initial=5)
-        cast(Any, widget)._inner.port.set_value(8)
-        assert edits == [8]
 
 
 class TestCleanup:

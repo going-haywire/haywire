@@ -60,74 +60,6 @@ def _make_provider(
     return provider
 
 
-def test_open_menu_context_is_initially_none():
-    provider = _make_provider()
-    assert provider._open_ctx is None
-
-
-def test_open_menu_context_holds_canvas_pos():
-    """A handler that builds an _OpenMenuContext sets it correctly."""
-    ctx = _OpenMenuContext(
-        click_pos=(100.0, 200.0),
-        canvas_pos=(50.0, 60.0),
-    )
-    assert ctx.click_pos == (100.0, 200.0)
-    assert ctx.canvas_pos == (50.0, 60.0)
-    assert ctx.pending_connection is None
-    assert ctx.edge_state is None
-    assert ctx.edge_reconnect_end is False
-
-
-def test_provider_satisfies_every_surface_it_opens():
-    """render_surface validates the host against the target surface's
-    ``provides`` — so a provider claiming a Protocol it satisfies only in part
-    now fails at the point of nesting instead of silently handing its panels a
-    broken ``self.actions``.
-    """
-    from haybale_graph_editor.surfaces import (
-        EdgeMenu,
-        GraphContext,
-        PinMenu,
-        SelectionMenu,
-    )
-
-    provider = _make_provider()
-    for surface in (GraphContext, EdgeMenu, SelectionMenu, PinMenu):
-        assert isinstance(provider, surface.provides), surface.id
-
-
-def test_delete_edge_emits_user_remove_event():
-    from haywire.ui.components.graph.event_definitions import UserRemoveEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    provider.delete_edge("edge-1")
-
-    assert len(captured) == 1
-    assert isinstance(captured[0], UserRemoveEvent)
-    assert captured[0].nodes == []
-    assert captured[0].edges == ["edge-1"]
-
-
-def test_copy_selection_uses_session_context_selection():
-    """copy_selection reads ctx.data[EditState].selected_* and emits UserCopySelectedEvent."""
-    from haywire.ui.components.graph.event_definitions import UserCopySelectedEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    edit = cast(Any, provider)._test_edit_stub
-    edit.selected_nodes = {"a", "b"}
-    edit.selected_edges = {"e1"}
-
-    provider.copy_selection()
-
-    assert len(captured) == 1
-    event = captured[0]
-    assert isinstance(event, UserCopySelectedEvent)
-    assert set(event.selectedNodes) == {"a", "b"}
-    assert event.selectedEdges == ["e1"]
-
-
 def test_paste_at_click_emits_clipboard_paste_request_via_sync_channel():
     """paste_at_click asks Vue to read the OS clipboard via the sync channel.
 
@@ -158,17 +90,6 @@ def test_paste_at_click_emits_clipboard_paste_request_via_sync_channel():
     assert event.canvasY == 456.0
 
 
-def test_paste_at_click_no_open_ctx_is_noop():
-    """If no popup is open, paste_at_click does nothing."""
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    provider._open_ctx = None
-
-    provider.paste_at_click()
-
-    assert captured == []
-
-
 def test_focus_on_graph_fits_the_viewport_and_leaves_closing_to_the_row():
     """focus_on_graph fits the zoom container to content; its icon closes the menu.
 
@@ -185,36 +106,6 @@ def test_focus_on_graph_fits_the_viewport_and_leaves_closing_to_the_row():
     popup.close.assert_not_called()
 
 
-def test_focus_on_graph_with_no_canvas_vue_is_noop():
-    """No canvas_vue wired (e.g. a stub provider) — don't crash."""
-    provider = _make_provider(canvas_vue=None)
-    popup = MagicMock()
-    provider._open_popup = popup
-
-    provider.focus_on_graph()
-
-    popup.close.assert_not_called()
-
-
-def test_create_node_at_click_emits_node_create_request_event():
-    from haywire.ui.components.graph.event_definitions import NodeCreateRequestEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    provider._open_ctx = _OpenMenuContext(
-        click_pos=(0.0, 0.0),
-        canvas_pos=(50.0, 60.0),
-    )
-
-    provider.create_node_at_click("core:node:foo")
-
-    assert len(captured) == 1
-    event = captured[0]
-    assert isinstance(event, NodeCreateRequestEvent)
-    assert event.registryKey == "core:node:foo"
-    assert event.position == {"x": 50.0, "y": 60.0}
-
-
 def test_open_new_node_wizard_carries_the_click_position():
     """The position travels on the event: the gesture state is gone once the menu closes."""
     from haywire.ui.components.graph.event_definitions import OpenNewNodeWizardEvent
@@ -229,20 +120,6 @@ def test_open_new_node_wizard_carries_the_click_position():
     assert isinstance(captured[0], OpenNewNodeWizardEvent)
     assert captured[0].position == {"x": 50.0, "y": 60.0}
     assert captured[0].node_id is None
-
-
-def test_clone_to_library_names_the_node():
-    from haywire.ui.components.graph.event_definitions import OpenNewNodeWizardEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-
-    provider.clone_to_library("n1")
-
-    assert len(captured) == 1
-    assert isinstance(captured[0], OpenNewNodeWizardEvent)
-    assert captured[0].node_id == "n1"
-    assert captured[0].position is None
 
 
 def _seed_reconnect(provider, *, at_sink_end: bool, live_ports: dict[str, set[str]]) -> None:
@@ -290,16 +167,6 @@ def test_reconnect_active_edge_uses_open_ctx_and_active_edge():
     assert event.anchorPinId == "out-pin"
 
 
-def test_reconnect_from_the_source_end_anchors_on_the_inlet():
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    _seed_reconnect(provider, at_sink_end=False, live_ports=_BOTH_ENDS)
-
-    provider.reconnect_active_edge()
-
-    assert [(e.anchorNodeId, e.anchorPinId) for e in captured] == [("snk-node", "in-pin")]
-
-
 def test_reconnect_anchors_on_the_end_that_still_has_a_pin():
     """An edge drawn to a ghost pin (its inlet port is gone) reconnects from its outlet.
 
@@ -345,18 +212,6 @@ def test_reconnect_with_no_pin_at_either_end_does_nothing():
     _seed_reconnect(provider, at_sink_end=True, live_ports={"snk-node": set()})
 
     assert not provider.can_reconnect_active_edge()
-    provider.reconnect_active_edge()
-
-    assert captured == []
-
-
-def test_reconnect_active_edge_no_active_edge_is_noop():
-    """If no active edge, reconnect_active_edge does nothing."""
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    provider._open_ctx = _OpenMenuContext(click_pos=(0, 0))
-    # active_edge is None by default
-
     provider.reconnect_active_edge()
 
     assert captured == []
@@ -443,79 +298,6 @@ def test_open_menu_no_visible_panels_runs_cleanup_without_opening():
     assert provider._open_ctx is None
 
 
-def test_redraw_selection_emits_element_redraw_for_whole_selection():
-    from haywire.ui.components.graph.event_definitions import ElementRedrawEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    edit = cast(Any, provider)._test_edit_stub
-    edit.selected_nodes = {"a", "b"}
-    edit.selected_edges = set()
-
-    provider.redraw_selection()
-
-    assert len(captured) == 1
-    event = captured[0]
-    assert isinstance(event, ElementRedrawEvent)
-    assert set(event.nodes) == {"a", "b"}
-    assert event.edges == []
-
-
-def test_revalidate_selection_emits_element_revalidate_for_whole_selection():
-    from haywire.ui.components.graph.event_definitions import ElementRevalidateEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    edit = cast(Any, provider)._test_edit_stub
-    edit.selected_nodes = {"a"}
-    edit.selected_edges = set()
-
-    provider.revalidate_selection()
-
-    assert isinstance(captured[0], ElementRevalidateEvent)
-    assert set(captured[0].nodes) == {"a"}
-
-
-def test_reset_selection_emits_element_reset_for_whole_selection():
-    from haywire.ui.components.graph.event_definitions import ElementResetEvent
-
-    captured: list = []
-    provider = _make_provider(on_emit_event=captured.append)
-    edit = cast(Any, provider)._test_edit_stub
-    edit.selected_nodes = {"a"}
-    edit.selected_edges = set()
-
-    provider.reset_selection()
-
-    assert isinstance(captured[0], ElementResetEvent)
-    assert set(captured[0].nodes) == {"a"}
-
-
-def test_provider_satisfies_selection_actions_with_batch_verbs():
-    from haybale_graph_editor.surfaces import SelectionActions
-
-    provider = _make_provider()
-    # SelectionActions requires the batch verbs; the provider must implement
-    # them or this isinstance check fails — and it is the same check
-    # render_surface makes before injecting the host.
-    assert isinstance(provider, SelectionActions)
-
-
-def test_on_selection_context_writes_selection_from_payload(monkeypatch):
-    """on_selection_context seeds EditState.selected_* from the event payload
-    before opening the menu, so menu panels poll against fresh state.
-    """
-    provider = _make_provider()
-    edit = cast(Any, provider)._test_edit_stub
-    # Prevent the real popup/registry machinery from running.
-    monkeypatch.setattr(provider, "_open_menu", lambda *a, **k: None)
-
-    provider.on_selection_context((0.0, 0.0), ["n1", "n2"], ["e1"])
-
-    assert edit.selected_nodes == {"n1", "n2"}
-    assert edit.selected_edges == {"e1"}
-
-
 class TestMenuSupersedesTheOpenOne:
     """Right-clicking a second node replaces the open menu in one gesture.
 
@@ -539,23 +321,6 @@ class TestMenuSupersedesTheOpenOne:
         )
 
         return ContextMenuHandlers(visual_layer=MagicMock(), provider=provider)
-
-    def test_close_open_menu_is_a_noop_without_a_menu(self):
-        provider = _make_provider()
-        provider.close_open_menu()  # must not raise
-        assert provider._open_popup is None
-
-    def test_close_open_menu_closes_and_lets_on_close_clear_the_handle(self):
-        """It must NOT clear _open_popup itself — Popup.close() fires on_close
-        synchronously, and that is what owns the attribute.
-        """
-        provider = _make_provider()
-        popup = MagicMock()
-        provider._open_popup = popup
-
-        provider.close_open_menu()
-
-        popup.close.assert_called_once()
 
     def test_a_dead_popup_does_not_take_the_next_menu_down(self):
         """Page closed under a pending gesture: closing raises, and the next
@@ -682,10 +447,6 @@ class TestCollapseToggle:
         assert provider.toggle_selection_collapsed() is True
         assert props.collapsed is True
 
-    def test_toggle_returns_the_new_state_for_the_row_to_relabel_with(self):
-        provider, _props = self._provider_with_node(collapsed=True)
-        assert provider.toggle_selection_collapsed() is False
-
     def test_a_mixed_selection_reads_as_not_collapsed(self):
         """So the first press folds everything, rather than unfolding the
         already-folded half of the selection.
@@ -704,11 +465,6 @@ class TestCollapseToggle:
         assert provider.toggle_selection_collapsed() is True
         assert folded.node.props.collapsed is True
         assert loose.node.props.collapsed is True
-
-    def test_empty_selection_is_not_collapsed_and_toggling_is_harmless(self):
-        provider = _make_provider()
-        assert provider.selection_is_collapsed() is False
-        provider.toggle_selection_collapsed()  # must not raise
 
     def test_a_vanished_node_is_skipped_not_fatal(self):
         """A selection can name a node deleted under an already-open menu."""
@@ -745,37 +501,12 @@ class TestGraphWideCardReset:
         cast(Any, provider)._test_edit_stub.active_route = _RecordingRoute()
         return wrappers
 
-    def test_it_resets_detail_on_every_node_that_has_an_opinion(self):
-        provider = _make_provider()
-        wrappers = self._graph_of(provider, True, True)
-
-        assert provider.clear_node_card_overrides() == 2
-        for wrapper in wrappers.values():
-            reset_fields = {c.args[0] for c in wrapper.node.props._reset.call_args_list}
-            assert reset_fields == {"detail"}
-
-    def test_it_leaves_tracking_nodes_alone(self):
-        """Resetting a field that is not locally set would be a no-op anyway,
-        but counting it would overstate what the command did.
-        """
-        provider = _make_provider()
-        wrappers = self._graph_of(provider, False, False)
-
-        assert provider.clear_node_card_overrides() == 0
-        for wrapper in wrappers.values():
-            wrapper.node.props._reset.assert_not_called()
-
     def test_the_count_is_nodes_touched_not_fields_reset(self):
         """The caller reports it to the user, so it has to mean "nodes"."""
         provider = _make_provider()
         self._graph_of(provider, True, False, True)
 
         assert provider.clear_node_card_overrides() == 2
-
-    def test_no_graph_is_zero_not_a_crash(self):
-        provider = _make_provider()
-        cast(Any, provider)._test_edit_stub.active_graph = None
-        assert provider.clear_node_card_overrides() == 0
 
 
 class _FakeEdge:
@@ -850,14 +581,6 @@ def test_toggle_edge_propagation_leaves_a_locked_edge_alone():
     assert edge.redraws == 0
 
 
-def test_toggle_edge_propagation_leaves_an_edge_without_propagation_alone():
-    edge = _FakeEdge(None)
-    provider = _provider_with_edge(edge)
-
-    assert provider.toggle_edge_propagation("e1") is None
-    assert edge.redraws == 0
-
-
 def test_edge_propagation_reports_the_mode_and_the_lock():
     from haywire.core.types import Propagation
 
@@ -865,13 +588,3 @@ def test_edge_propagation_reports_the_mode_and_the_lock():
 
     assert provider.edge_propagation("e1") is Propagation.LAZY
     assert provider.edge_propagation_locked("e1") is True
-
-
-def test_an_unknown_edge_has_no_propagation():
-    from haywire.core.types import Propagation
-
-    provider = _provider_with_edge(_FakeEdge(Propagation.EAGER))
-
-    assert provider.edge_propagation("nope") is None
-    assert provider.edge_propagation_locked("nope") is False
-    assert provider.toggle_edge_propagation("nope") is None

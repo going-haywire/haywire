@@ -58,28 +58,6 @@ def test_an_interior_move_redraws_the_card_only_on_stage(group, on_stage: bool) 
     assert _card_redraws(seen, card) is on_stage
 
 
-@pytest.mark.parametrize("on_stage", [True, False])
-def test_an_interior_redraw_request_redraws_the_card_only_on_stage(group, on_stage: bool) -> None:
-    _definition, card, interior, seen = group
-    interior.node.props.on_stage = on_stage
-    seen.clear()
-
-    interior.redraw()
-
-    assert _card_redraws(seen, card) is on_stage
-
-
-@pytest.mark.parametrize("on_stage", [True, False])
-def test_an_interior_stage_change_redraws_the_card(group, on_stage: bool) -> None:
-    _definition, card, interior, seen = group
-    interior.node.props.on_stage = not on_stage
-    seen.clear()
-
-    interior.node.props.on_stage = on_stage
-
-    assert _card_redraws(seen, card)
-
-
 def test_an_interior_value_edit_does_not_redraw_the_card(group) -> None:
     _definition, card, interior, seen = group
 

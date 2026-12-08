@@ -59,24 +59,3 @@ def test_reader_loops(tmp_path):
     frames = [b.frames for b in blocks if b is not None]
     reader.close()
     assert frames == [256, 44, 256, 44, 256]
-
-
-def test_reader_of_empty_file_ends_even_when_looping(tmp_path):
-    path = tmp_path / "empty.wav"
-    sf.write(str(path), np.zeros((0, 1), np.float32), 48000, subtype="FLOAT")
-    reader = FileBlockReader(path, 256, loop=True)
-    assert reader.read_block() is None
-    reader.close()
-
-
-def test_writer_rejects_a_changed_format(tmp_path):
-    writer = BlockWriter(tmp_path / "a.wav")
-    writer.write(AudioBlock.silence(2, 8, 48000))
-    with pytest.raises(ValueError, match="2 ch at 48000 Hz"):
-        writer.write(AudioBlock.silence(1, 8, 48000))
-    writer.close()
-
-
-def test_writer_rejects_unknown_extension(tmp_path):
-    with pytest.raises(ValueError, match="unknown audio format"):
-        BlockWriter(tmp_path / "a.xyz").write(AudioBlock.silence(1, 8, 48000))

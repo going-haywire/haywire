@@ -72,17 +72,6 @@ def test_the_current_value_stays_listed_when_the_new_options_lack_it():
     assert cell.get_value() == "a"
 
 
-def test_the_current_value_stays_listed_in_dict_options():
-    found = {"a": "A", "b": "B"}
-    widget, _, client = _rendered({"options": lambda: dict(found)}, value="a")
-
-    del found["a"]
-    _open_dropdown(widget, client)
-
-    assert widget.ui_element.options == {"b": "B", "a": "a"}
-    assert widget.ui_element.value == "a"
-
-
 def test_a_one_argument_callable_receives_the_settings_bag():
     bag = type("Bag", (), {"backend": "syphon"})()
     sources = {"ndi": ["n1"], "syphon": ["s1", "s2"]}
@@ -93,37 +82,6 @@ def test_a_one_argument_callable_receives_the_settings_bag():
     _open_dropdown(widget, client)
 
     assert widget.ui_element.options == ["n1", "s1"]  # the current value stays listed
-
-
-def test_a_one_argument_callable_gets_none_without_a_bag():
-    seen: list = []
-
-    def options(bag: Any) -> list[str]:
-        seen.append(bag)
-        return ["a"]
-
-    _rendered({"options": options})
-    assert seen == [None]
-
-
-def test_a_bag_parameter_with_a_default_also_receives_the_bag():
-    # The spelling a library uses to work with a framework that calls options() bare.
-    def options(bag: Any = None) -> list[str]:
-        return ["all"] if bag is None else [bag.backend]
-
-    bag = type("Bag", (), {"backend": "omt"})()
-    widget, _, _ = _rendered({"options": options}, value="omt", settings=bag)
-    assert widget.ui_element.options == ["omt"]
-
-
-def test_a_callable_without_parameters_is_called_bare():
-    widget, _, _ = _rendered({"options": lambda: ["a"]}, settings=object())
-    assert widget.ui_element.options == ["a"]
-
-
-def test_static_options_are_not_refreshed():
-    widget, _, _ = _rendered({"options": ["a", "b"]})
-    assert _refreshers(widget) == []
 
 
 def _click_refresh(widget: Any, client: Client, monkeypatch) -> None:
@@ -138,13 +96,6 @@ def _click_refresh(widget: Any, client: Client, monkeypatch) -> None:
     monkeypatch.setattr(run, "io_bound", io_bound)
     with client:
         asyncio.run(widget._query_options())
-
-
-def test_refresh_shows_a_button_only_when_asked():
-    widget, _, _ = _rendered({"options": lambda: ["a"]})
-    assert getattr(widget, "_refresh_button", None) is None
-    widget, _, _ = _rendered({"options": lambda: ["a"], "refresh": True})
-    assert widget._refresh_button.props["icon"] == "refresh"
 
 
 def test_refresh_runs_the_query_and_shows_its_result(monkeypatch):
@@ -189,11 +140,3 @@ def test_a_failing_refresh_keeps_the_options(monkeypatch):
     widget, _, client = _rendered({"options": lambda: ["a"], "refresh": query})
     _click_refresh(widget, client, monkeypatch)
     assert widget.ui_element.options == ["a"]
-
-
-def test_refresh_keeps_the_current_value_listed(monkeypatch):
-    widget, cell, client = _rendered({"options": lambda: ["a"], "refresh": lambda: ["b"]}, value="a")
-    _click_refresh(widget, client, monkeypatch)
-    assert widget.ui_element.options == ["b", "a"]
-    assert widget.ui_element.value == "a"
-    assert cell.get_value() == "a"

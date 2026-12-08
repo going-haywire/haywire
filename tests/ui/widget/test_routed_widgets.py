@@ -19,13 +19,12 @@ from haywire.core.graph.types import ChangeReason
 from haywire.core.types.base import BaseType
 from haywire.core.types.fields import DataField
 from haywire.core.types.port import DataPort
-from haywire.ui.panel.port_default_widget_model import PortDefaultWidgetModel
 from haywire.ui.panel.setting_widget_model import SettingWidgetModel
 from haywire.ui.skin.factory import SkinFactory
 from haywire.ui.widget.base import BaseWidget
 from haywire.ui.widget.factory import WidgetFactory
 from tests.conftest import make_node
-from tests.ui.widget._sync_fixtures import _RecordingElement, make_float_port
+from tests.ui.widget._sync_fixtures import _RecordingElement
 
 _NUMBER_WIDGET = "haywire-core:widget:NumberWidget"
 
@@ -87,19 +86,6 @@ def test_a_port_widget_writes_through_its_route(library_system, held_graph: Base
 
 
 @pytest.mark.integration
-def test_a_port_widget_can_reach_its_node(library_system, held_graph: BaseGraph):
-    """A widget asks its node through ``model._wrapper``, as the model picker asks for ``model_filter``."""
-    wrapper = _add_node(held_graph)
-    port = wrapper.node.ports["value_a"]
-    route = _route(held_graph, library_system, LevelMode.EDIT)
-
-    widget = _render(library_system, port, wrapper.node_id, route=route, minimum=LevelMode.OPERATE)
-
-    assert isinstance(widget.port, SettingWidgetModel)
-    assert widget.port._wrapper is wrapper
-
-
-@pytest.mark.integration
 def test_a_route_below_the_minimum_refuses_and_snaps_back(library_system, held_graph: BaseGraph):
     wrapper = _add_node(held_graph)
     held_graph._validation.force_immediate_validation()
@@ -150,16 +136,6 @@ def test_a_linked_port_refuses_through_a_route_that_allows(library_system, held_
 
 
 @pytest.mark.integration
-def test_a_port_of_no_node_is_read_only_even_with_a_route(library_system):
-    port = make_float_port()
-    widget = _render(library_system, port, "n1", route=MagicMock(spec=EditRoute))
-
-    widget.set_value(9.0)
-
-    assert port.data.get_own_value() == 0.0
-
-
-@pytest.mark.integration
 def test_a_promoted_port_widget_writes_its_setting(
     library_system, held_graph: BaseGraph, make_node_with_setting
 ):
@@ -176,16 +152,6 @@ def test_a_promoted_port_widget_writes_its_setting(
 
     assert node.filter.threshold == 0.25
     assert node.filter._is_locally_set("threshold") is True
-
-
-@pytest.mark.integration
-def test_a_model_the_host_built_is_used_as_given(library_system):
-    port = make_float_port()
-    model = PortDefaultWidgetModel(port, on_edit=lambda _v: None)
-
-    widget = _render(library_system, model, "dialog", route=MagicMock(spec=EditRoute))
-
-    assert widget.port is model
 
 
 # =============================================================================

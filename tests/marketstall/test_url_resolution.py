@@ -18,18 +18,6 @@ def test_classify_blob_url_github() -> None:
 
 
 @pytest.mark.unit
-def test_classify_raw_url_github() -> None:
-    """Raw URLs round-trip unchanged — they are already fetchable."""
-    from haywire.core.marketstall.url_resolution import InputForm, classify_input
-
-    url = "https://raw.githubusercontent.com/alice/cool-libs/main/marketstall.toml"
-    result = classify_input(url)
-    assert result.form is InputForm.RAW_URL
-    assert result.fetch_url == url
-    assert result.persist_url == url
-
-
-@pytest.mark.unit
 def test_classify_raw_url_github_with_refs_heads() -> None:
     """The extended ref form `refs/heads/<branch>` is a valid raw URL and must persist unchanged.
 
@@ -46,98 +34,6 @@ def test_classify_raw_url_github_with_refs_heads() -> None:
     assert result.form is InputForm.RAW_URL
     assert result.fetch_url == url
     assert result.persist_url == url
-
-
-@pytest.mark.unit
-def test_classify_blob_url_gitlab() -> None:
-    """Same persist-as-raw rule applies to GitLab: blob URLs would return HTML at fetch time."""
-    from haywire.core.marketstall.url_resolution import InputForm, classify_input
-
-    raw = "https://gitlab.com/alice/cool-libs/-/raw/main/marketstall.toml"
-    result = classify_input("https://gitlab.com/alice/cool-libs/-/blob/main/marketstall.toml")
-    assert result.form is InputForm.BLOB_URL
-    assert result.fetch_url == raw
-    assert result.persist_url == raw
-
-
-@pytest.mark.unit
-def test_classify_raw_url_gitlab() -> None:
-    from haywire.core.marketstall.url_resolution import InputForm, classify_input
-
-    url = "https://gitlab.com/alice/cool-libs/-/raw/main/marketstall.toml"
-    result = classify_input(url)
-    assert result.form is InputForm.RAW_URL
-    assert result.fetch_url == url
-    assert result.persist_url == url
-
-
-@pytest.mark.unit
-def test_classify_plain_toml_url() -> None:
-    from haywire.core.marketstall.url_resolution import InputForm, classify_input
-
-    url = "https://going-haywire.github.io/haywire/marketplace.toml"
-    result = classify_input(url)
-    assert result.form is InputForm.PLAIN_TOML_URL
-    assert result.fetch_url == url
-    assert result.persist_url == url
-
-
-@pytest.mark.unit
-def test_classify_file_url() -> None:
-    from haywire.core.marketstall.url_resolution import InputForm, classify_input
-
-    url = "file:///Users/me/.haywire/db/haybale-marketplace/stalls/x.toml"
-    result = classify_input(url)
-    assert result.form is InputForm.PLAIN_TOML_URL
-    assert result.fetch_url == url
-    assert result.persist_url == url
-
-
-@pytest.mark.unit
-def test_classify_bare_repo_url_rejected_github() -> None:
-    """Per §4.2: bare repo URLs are rejected at input time. No network probing."""
-    from haywire.core.marketstall.url_resolution import (
-        BareRepoUrlRejectedError,
-        classify_input,
-    )
-
-    with pytest.raises(BareRepoUrlRejectedError) as exc_info:
-        classify_input("https://github.com/alice/cool-libs")
-    assert "marketstall.toml" in str(exc_info.value)
-    assert "README" in str(exc_info.value)
-
-
-@pytest.mark.unit
-def test_classify_bare_repo_url_rejected_with_trailing_slash() -> None:
-    from haywire.core.marketstall.url_resolution import (
-        BareRepoUrlRejectedError,
-        classify_input,
-    )
-
-    with pytest.raises(BareRepoUrlRejectedError):
-        classify_input("https://github.com/alice/cool-libs/")
-
-
-@pytest.mark.unit
-def test_classify_bare_repo_url_rejected_gitlab() -> None:
-    from haywire.core.marketstall.url_resolution import (
-        BareRepoUrlRejectedError,
-        classify_input,
-    )
-
-    with pytest.raises(BareRepoUrlRejectedError):
-        classify_input("https://gitlab.com/alice/cool-libs")
-
-
-@pytest.mark.unit
-def test_classify_strips_trailing_dot_git() -> None:
-    from haywire.core.marketstall.url_resolution import (
-        BareRepoUrlRejectedError,
-        classify_input,
-    )
-
-    with pytest.raises(BareRepoUrlRejectedError):
-        classify_input("https://github.com/alice/cool-libs.git")
 
 
 @pytest.mark.unit

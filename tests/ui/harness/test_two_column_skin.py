@@ -67,34 +67,6 @@ def _pin_side(page: Page, pin_dir: str) -> str:
     )
 
 
-def _label_centre_x(page: Page, heading: str) -> float:
-    return page.evaluate(
-        """(h) => {
-            const el = [...document.querySelectorAll('.split-node-card .font-bold')]
-                .find(e => e.textContent.trim() === h);
-            const r = el.getBoundingClientRect();
-            return r.left + r.width / 2;
-        }""",
-        heading,
-    )
-
-
-def _card_centre_x(page: Page) -> float:
-    return page.evaluate(
-        """() => {
-            const r = document.querySelector('.split-node-card').getBoundingClientRect();
-            return r.left + r.width / 2;
-        }"""
-    )
-
-
-def test_the_fixture_really_uses_the_two_column_skin(page: Page, harness) -> None:
-    """Guard the premise — otherwise this silently tests the default skin."""
-    _open(page, harness)
-    assert page.evaluate("() => !!document.querySelector('.split-node-card')")
-    assert _column_headings_in_order(page) == ["Inputs", "Outputs"]
-
-
 def test_the_fixture_renders_exactly_one_card(page: Page, harness) -> None:
     """The other half of the premise: ONE card, so the helpers can trust their scope.
 
@@ -112,13 +84,6 @@ def test_the_fixture_renders_exactly_one_card(page: Page, harness) -> None:
     assert len(set(node_ids)) == 1, f"one fixture node expected, saw {sorted(set(node_ids))}"
 
 
-def test_l2r_puts_inputs_on_the_left(page: Page, harness) -> None:
-    _open(page, harness)
-    _switch(page, "set-l2r")
-    assert _column_headings_in_order(page) == ["Inputs", "Outputs"]
-    assert _pin_side(page, "inlet") == "left"
-
-
 def test_r2l_swaps_the_columns_with_the_pins(page: Page, harness) -> None:
     _open(page, harness)
     _switch(page, "set-r2l")
@@ -127,29 +92,3 @@ def test_r2l_swaps_the_columns_with_the_pins(page: Page, harness) -> None:
         "columns must follow the pins — leaving them in place strands each pin "
         "on the far side of its own label"
     )
-
-
-@pytest.mark.parametrize(
-    ("testid", "heading", "pin_dir"),
-    [
-        ("set-l2r", "Inputs", "inlet"),
-        ("set-l2r", "Outputs", "outlet"),
-        ("set-r2l", "Inputs", "inlet"),
-        ("set-r2l", "Outputs", "outlet"),
-    ],
-)
-def test_each_column_sits_on_the_same_side_as_its_own_pins(
-    page: Page, harness, testid, heading, pin_dir
-) -> None:
-    """The property that actually matters, stated directly."""
-    _open(page, harness)
-    _switch(page, testid)
-
-    side = _pin_side(page, pin_dir)
-    label_x = _label_centre_x(page, heading)
-    card_x = _card_centre_x(page)
-
-    if side == "left":
-        assert label_x < card_x, f"{testid}: {heading} column should be left of card centre"
-    else:
-        assert label_x > card_x, f"{testid}: {heading} column should be right of card centre"

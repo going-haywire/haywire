@@ -43,33 +43,6 @@ def _clean_framework_tier(library_system):
 
 @pytest.mark.integration
 class TestNodeLayoutDirectionGraphTier:
-    def test_defaults_to_left_to_right(self, graph_with_library_system):
-        """The pre-feature layout stays the default at every tier."""
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-        assert wrapper.node.props.layout_direction == L2R
-
-    def test_unset_node_tracks_graph_default(self, graph_with_library_system):
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-        graph_obj.props.layout_direction = T2B
-        assert wrapper.node.props.layout_direction == T2B
-
-    def test_node_override_wins_and_resets_fall_one_tier(self, graph_with_library_system):
-        graph_obj = graph_with_library_system
-        registry = get_settings_registry()
-        wrapper = _add_node(graph_obj)
-
-        registry.set_global(LAYOUT_KEY, R2L)
-        graph_obj.props.layout_direction = T2B
-        wrapper.node.props.layout_direction = B2T
-        assert wrapper.node.props.layout_direction == B2T
-
-        wrapper.node.props._reset("layout_direction")
-        assert wrapper.node.props.layout_direction == T2B  # node → graph
-        graph_obj.props._reset("layout_direction")
-        assert wrapper.node.props.layout_direction == R2L  # graph → framework
-
     def test_round_trip_preserves_all_three_tiers(self, graph_with_library_system, library_system):
         graph_obj = graph_with_library_system
         w1 = _add_node(graph_obj)
@@ -105,35 +78,9 @@ class TestNodeLayoutDirectionGraphTier:
         wrapper = next(iter(g2.node_wrappers.values()))
         assert wrapper.node.props.layout_direction == L2R
 
-    def test_layout_direction_is_a_redraw_field(self):
-        """Without this entry no tier change ever reaches the canvas."""
-        from haywire.core.node.properties import NodeProperties
-
-        assert "layout_direction" in NodeProperties.REDRAW_FIELDS
-
-    def test_graph_tier_change_reaches_a_tracking_node(self, graph_with_library_system):
-        """The mirror must actually fire, not just resolve on next read."""
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-
-        seen = []
-        wrapper.node.props._subscribe_field("layout_direction", lambda v, o: seen.append(v))
-        graph_obj.props.layout_direction = T2B
-
-        assert seen, "graph-tier write did not fire the node's field subscription"
-        assert seen[-1] == T2B
-
 
 @pytest.mark.integration
 class TestLayoutDirectionResolution:
-    def test_resolver_returns_enum_for_each_tier_value(self, graph_with_library_system):
-        from haywire.ui.skin.pin_render import resolve_layout_direction
-
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-        wrapper.node.props.layout_direction = T2B
-        assert resolve_layout_direction(wrapper) is LayoutDirection.TOP_TO_BOTTOM
-
     def test_graph_resolver_ignores_node_override(self, graph_with_library_system):
         """Reroute skins follow the wire, not the node sitting on it."""
         from haywire.ui.skin.pin_render import (

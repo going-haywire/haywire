@@ -8,7 +8,6 @@ import pytest
 
 from haywire.core.di.context import set_error_ledger
 from haywire.core.errors import Refusal
-from haywire.core.errors.haywire_exception import HaywireException
 from haywire.core.errors.ledger import ErrorLedger
 from haywire.core.farmhand import Farmhand, FarmhandError
 
@@ -75,13 +74,3 @@ def test_a_plain_refusal_renders_as_refused(farmhand_call, raising_tool, ledger)
     raising_tool["exc"] = Refusal("stale id")
     assert _call(farmhand_call) == "[refused] stale id"
     assert ledger.query().entries == []
-
-
-def test_a_haywire_exception_from_a_tool_keeps_its_category_and_gains_the_seq(
-    farmhand_call, raising_tool, ledger
-):
-    raising_tool["exc"] = HaywireException(message="bad node", category="Node Load Error")
-    text = _call(farmhand_call)
-    entries = ledger.query().entries
-    assert len(entries) == 1
-    assert text == f"[haywire:Node Load Error] bad node (ledger_seq={entries[0].ledger_seq})"

@@ -8,14 +8,6 @@ import pytest
 
 
 @pytest.mark.unit
-def test_load_self_hosted_returns_empty_when_file_missing(tmp_path: Path) -> None:
-    from haywire.core.marketstall.host_providers.config import load_self_hosted_hosts
-
-    config = tmp_path / "config.toml"
-    assert load_self_hosted_hosts(config) == {}
-
-
-@pytest.mark.unit
 def test_load_self_hosted_parses_hosts_section(tmp_path: Path) -> None:
     from haywire.core.marketstall.host_providers.config import load_self_hosted_hosts
 

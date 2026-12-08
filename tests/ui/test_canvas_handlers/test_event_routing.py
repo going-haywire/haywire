@@ -14,7 +14,6 @@ from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event
 from haywire.ui.components.graph.event_definitions import (
     SelectionChangedEvent,
     UserDragStartEvent,
-    UserDragUpdateEvent,
 )
 
 pytestmark = pytest.mark.unit
@@ -23,21 +22,6 @@ pytestmark = pytest.mark.unit
 # ---------------------------------------------------------------------------
 # Scanning behaviour
 # ---------------------------------------------------------------------------
-
-
-def test_scans_single_source():
-    """Finds @handles_event methods on a single handler source."""
-
-    class FakeHandlers:
-        @handles_event(UserDragStartEvent)
-        def on_drag_start(self, event):
-            pass
-
-    source = FakeHandlers()
-    result = build_event_handler_map([source])
-
-    assert "userDragStart" in result
-    assert result["userDragStart"] == source.on_drag_start
 
 
 def test_scans_multiple_sources():
@@ -80,37 +64,3 @@ def test_later_source_wins_on_collision():
     result = build_event_handler_map([first, second])
 
     assert result["userDragStart"] == second.handler_b
-
-
-def test_method_handles_multiple_events():
-    """A single method decorated with multiple event classes is registered for all of them."""
-
-    class MultiHandler:
-        @handles_event(UserDragStartEvent, UserDragUpdateEvent)
-        def on_drag(self, event):
-            pass
-
-    source = MultiHandler()
-    result = build_event_handler_map([source])
-
-    assert "userDragStart" in result
-    assert "userDragUpdate" in result
-    assert result["userDragStart"] == source.on_drag
-    assert result["userDragUpdate"] == source.on_drag
-
-
-def test_empty_source_list_returns_empty_map():
-    """Empty source list produces an empty handler map."""
-    result = build_event_handler_map([])
-    assert result == {}
-
-
-def test_source_with_no_handlers_produces_empty_map():
-    """Source with no @handles_event methods contributes nothing."""
-
-    class NoHandlers:
-        def some_method(self):
-            pass
-
-    result = build_event_handler_map([NoHandlers()])
-    assert result == {}

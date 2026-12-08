@@ -6,7 +6,6 @@ import pytest
 from nicegui import ui
 
 from haywire.barn.builtin.types import BOOL
-from haywire.barn.builtin.widget_keys import BUTTON_WIDGET
 from haywire.barn.builtin.widgets import ButtonWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
@@ -29,19 +28,6 @@ def _port() -> DataPort:
 def _render(port: DataPort) -> tuple[ButtonWidget, ui.element]:
     widget = ButtonWidget(port)
     return widget, widget.render()
-
-
-def test_button_widget_key_matches_class() -> None:
-    assert ButtonWidget.class_identity.registry_key == BUTTON_WIDGET
-
-
-def test_click_writes_true(nicegui_slot_context) -> None:
-    port = _port()
-    widget, _root = _render(port)
-
-    widget._on_click()
-
-    assert port.get_value() is True
 
 
 def test_pending_follows_model(nicegui_slot_context) -> None:

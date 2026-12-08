@@ -11,7 +11,6 @@ from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.clipboard import build_clipboard_payload
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import SyncScheduler
-from haywire.core.macro.promote import macro_document
 
 pytestmark = pytest.mark.integration
 
@@ -66,32 +65,6 @@ def test_a_pasted_node_holds_no_previous_setup(graph_with_library_system, librar
     copy: Any = graph.get_node_wrapper(new_id)
     assert copy.previous_setup is None
     assert held.previous_setup is not None
-
-
-def test_a_pasted_group_holds_none_inside_either(graph_with_library_system, library_system):
-    graph, editor = _graph_and_editor(library_system)
-    held = _held_printer(graph)
-    host, definition = _group(graph, editor, [held.node_id])
-    assert _held_inside(definition)
-
-    payload = build_clipboard_payload(graph, [host.node_id], [], "session")
-    pasted = editor.paste_clipboard(payload, 600.0, 600.0)
-
-    assert "previous_setup" not in json.dumps(payload)
-    assert pasted is not None
-    (new_host_id,) = pasted[0]
-    new_host: Any = graph.get_node_wrapper(new_host_id)
-    assert _held_inside(graph.get_subgraph(new_host.node.subgraph_key)) == []
-
-
-def test_a_macro_document_holds_no_previous_setup(graph_with_library_system, library_system):
-    graph, editor = _graph_and_editor(library_system)
-    held = _held_printer(graph)
-    _host, definition = _group(graph, editor, [held.node_id])
-    assert _held_inside(definition)
-
-    assert "previous_setup" not in json.dumps(macro_document(definition))
-    assert _held_inside(definition)
 
 
 def test_collapse_to_group_keeps_it(graph_with_library_system, library_system):

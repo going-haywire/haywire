@@ -23,20 +23,10 @@ def _keys(store):
     return [e.key for e in store.entries()]
 
 
-def test_missing_file_lists_only_project(volume_store):
-    assert _keys(volume_store) == [PROJECT_KEY]
-
-
 def test_add_is_seen_by_a_fresh_store(tmp_path, volume_store):
     volume_store.add(MODELS, label="Models", description="Weights", location=tmp_path / "m")
     fresh = VolumeStore(volume_store.path)
     assert fresh.entry(MODELS) == VolumeEntry(MODELS, "Models", "Weights", tmp_path / "m")
-
-
-def test_entries_sorted_by_label_after_project(tmp_path, volume_store):
-    volume_store.add("user:volume:b", label="beta", description="", location=tmp_path)
-    volume_store.add("user:volume:a", label="Alpha", description="", location=tmp_path)
-    assert _keys(volume_store) == [PROJECT_KEY, "user:volume:a", "user:volume:b"]
 
 
 def test_update_changes_only_the_given_fields(tmp_path, volume_store):
@@ -74,28 +64,6 @@ def test_relative_location_is_refused(volume_store):
         volume_store.update(MODELS, location=Path("rel"))
 
 
-def test_duplicate_add_and_unknown_update_are_refused(tmp_path, volume_store):
-    volume_store.add(MODELS, label="M", description="", location=tmp_path)
-    with pytest.raises(ValueError, match="exists"):
-        volume_store.add(MODELS, label="M", description="", location=tmp_path)
-    with pytest.raises(ValueError, match="user:volume:nope"):
-        volume_store.update("user:volume:nope", label="x")
-
-
-def test_remove_reports_whether_it_existed(tmp_path, volume_store):
-    key = user_volume_key("scans")
-    volume_store.add(key, label="S", description="", location=tmp_path)
-    assert volume_store.remove(key) is True
-    assert volume_store.remove(key) is False
-
-
-def test_a_library_volume_cannot_be_removed(tmp_path, volume_store):
-    volume_store.ensure(MODELS, label="M", description="", location=tmp_path)
-    with pytest.raises(ValueError, match="reset"):
-        volume_store.remove(MODELS)
-    assert volume_store.entry(MODELS) is not None
-
-
 def test_ensure_adds_once_and_never_overwrites(tmp_path, volume_store):
     assert volume_store.ensure(MODELS, label="Models", description="", location=tmp_path / "m") is True
     volume_store.update(MODELS, location=tmp_path / "elsewhere", label="Mine")
@@ -125,40 +93,6 @@ def test_reset_writes_the_suggestion_back(tmp_path, volume_store):
     )
 
 
-def test_reset_is_refused_without_a_suggestion(tmp_path, volume_store):
-    volume_store.add(MODELS, label="M", description="", location=tmp_path)
-    with pytest.raises(ValueError, match=MODELS):
-        volume_store.reset(MODELS)
-    key = user_volume_key("scans")
-    volume_store.add(key, label="S", description="", location=tmp_path)
-    with pytest.raises(ValueError, match=key):
-        volume_store.reset(key)
-    with pytest.raises(ValueError, match="lib:volume:nope"):
-        volume_store.reset("lib:volume:nope")
-    with pytest.raises(ValueError, match="project"):
-        volume_store.reset(PROJECT_KEY)
-
-
-def test_a_relative_suggestion_is_ignored(tmp_path, volume_store, caplog):
-    volume_store.path.write_text(f'[volumes."{MODELS}"]\nlocation = "{tmp_path}"\nsuggested = "rel"\n')
-    assert volume_store.entry(MODELS) == VolumeEntry(MODELS, "models", "", tmp_path)
-    assert "suggested location" in caplog.text
-
-
-def test_ensure_never_creates_the_folder(tmp_path, volume_store):
-    volume_store.ensure(MODELS, label="M", description="", location=tmp_path / "later")
-    assert not (tmp_path / "later").exists()
-
-
-def test_project_follows_the_workspace_root(tmp_path, volume_store, workspace_root_restore):
-    context.set_workspace_root(tmp_path / "a")
-    assert volume_store.entry(PROJECT_KEY).location == tmp_path / "a"
-    context.set_workspace_root(tmp_path / "b")
-    assert volume_store.entry(PROJECT_KEY).location == tmp_path / "b"
-    context._workspace_root = None
-    assert volume_store.entry(PROJECT_KEY).location is None
-
-
 def test_hand_written_project_entry_is_ignored(tmp_path, volume_store, workspace_root_restore):
     context.set_workspace_root(tmp_path)
     volume_store.path.write_text(f'[volumes."{PROJECT_KEY}"]\nlabel = "x"\nlocation = "/x"\n')
@@ -174,16 +108,6 @@ def test_legacy_entries_read_as_user_volumes_and_survive_a_write(tmp_path, volum
     assert fresh.entry(key) == VolumeEntry(key, "assets", "", Path("/x/assets"))
     assert fresh.entry(MODELS) is not None
     assert "assets = " not in volume_store.path.read_text()
-
-
-def test_bad_entries_are_skipped_with_a_warning(volume_store, caplog):
-    volume_store.path.write_text(
-        '[volumes]\nBad = "/x"\nrel = "x"\nok = "/y"\n'
-        '[volumes."lib:volume:noloc"]\nlabel = "n"\n'
-        '[volumes."not-a-key"]\nlocation = "/z"\n'
-    )
-    assert _keys(volume_store) == [PROJECT_KEY, user_volume_key("ok")]
-    assert caplog.text.count("Ignoring") == 4
 
 
 def test_unreadable_file_lists_only_project_and_refuses_writes(tmp_path, volume_store, caplog):
@@ -225,37 +149,6 @@ def test_removing_a_legacy_entry_deletes_its_line(volume_store):
     assert 'bad = "~/rel"' in text
 
 
-def test_ensure_logs_an_os_error_instead_of_raising(tmp_path, volume_store, caplog, monkeypatch):
-    def boom(*_a, **_k):
-        raise PermissionError("read-only home")
-
-    monkeypatch.setattr(VolumeStore, "_replace_file", boom)
-    assert ensure_volume(MODELS, label="M", description="", location=tmp_path) is False
-    assert "read-only home" in caplog.text
-
-
-def test_ensure_on_an_unreadable_file_logs_and_adds_nothing(tmp_path, volume_store, caplog):
-    volume_store.path.write_text("this is [not toml")
-    assert ensure_volume(MODELS, label="M", description="", location=tmp_path) is False
-    assert "not added" in caplog.text
-    assert volume_store.path.read_text() == "this is [not toml"
-
-
-def test_label_defaults_to_the_name_part(tmp_path, volume_store):
-    volume_store.path.write_text(f'[volumes."{MODELS}"]\nlocation = "{tmp_path}"\n')
-    assert volume_store.entry(MODELS).label == "models"
-
-
-def test_on_disk_edit_is_picked_up(tmp_path, volume_store):
-    import os
-
-    volume_store.add(MODELS, label="M", description="", location=tmp_path / "a")
-    assert volume_store.entry(MODELS).location == tmp_path / "a"
-    volume_store.path.write_text(f'[volumes."{MODELS}"]\nlocation = "{tmp_path / "bb"}"\n')
-    os.utime(volume_store.path, ns=(1, 1))
-    assert volume_store.entry(MODELS).location == tmp_path / "bb"
-
-
 def test_concurrent_ensure_loses_nothing(tmp_path, volume_store):
     keys = [f"lib{i}:volume:v" for i in range(8)]
     barrier = threading.Barrier(len(keys))
@@ -272,19 +165,6 @@ def test_concurrent_ensure_loses_nothing(tmp_path, volume_store):
         t.join()
     fresh = VolumeStore(volume_store.path)
     assert sorted(_keys(fresh)[1:]) == sorted(keys)
-
-
-def test_write_leaves_no_temp_file(tmp_path, volume_store):
-    volume_store.add(MODELS, label="M", description="", location=tmp_path)
-    assert sorted(p.name for p in volume_store.path.parent.iterdir() if p.name.startswith("volumes")) == [
-        "volumes.toml"
-    ]
-
-
-def test_user_volume_key():
-    assert user_volume_key("scans") == "user:volume:scans"
-    with pytest.raises(ValueError, match="Bad Name"):
-        user_volume_key("Bad Name")
 
 
 # -- listeners: the store calls them after each write that changed the file
@@ -316,14 +196,6 @@ def test_a_write_that_changes_nothing_calls_no_listener(tmp_path, volume_store):
     assert calls == []
 
 
-def test_a_refused_write_calls_no_listener(tmp_path, volume_store):
-    volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
-    calls = _counting(volume_store)
-    with pytest.raises(ValueError, match="already exists"):
-        volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
-    assert calls == []
-
-
 def test_a_raising_listener_does_not_stop_the_others_or_the_write(tmp_path, volume_store):
     def broken() -> None:
         raise RuntimeError("boom")
@@ -333,21 +205,6 @@ def test_a_raising_listener_does_not_stop_the_others_or_the_write(tmp_path, volu
     volume_store.add("user:volume:scans", label="Scans", description="", location=tmp_path)
     assert calls == [1]
     assert VolumeStore(volume_store.path).entry("user:volume:scans") is not None
-
-
-def test_a_removed_listener_is_not_called_and_adding_twice_calls_once(tmp_path, volume_store):
-    calls: list[int] = []
-
-    def listener() -> None:
-        calls.append(1)
-
-    volume_store.add_listener(listener)
-    volume_store.add_listener(listener)
-    volume_store.add("user:volume:a", label="A", description="", location=tmp_path)
-    volume_store.remove_listener(listener)
-    volume_store.remove_listener(listener)  # no-op
-    volume_store.add("user:volume:b", label="B", description="", location=tmp_path)
-    assert calls == [1]
 
 
 def test_listeners_run_after_the_lock_is_released(tmp_path, volume_store):

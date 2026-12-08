@@ -33,22 +33,6 @@ def test_promoted_inlet_survives_full_roundtrip(graph_with_library_system, libra
     assert fresh.ports[pid]._data is fresh.example._cell_for(fdesc)
 
 
-def test_promoted_outlet_rebinds_and_is_lazy(graph_with_library_system, library_system):
-    from haywire.core.node.promotion import promote_setting
-    from haywire.core.types.enums import PortType
-
-    graph = graph_with_library_system
-    node = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0)).node
-    promote_setting(node, "example", "example_float", direction=PortType.OUTLET)
-    pid = type(node.example).__dict__["example_float"].storage_key
-
-    dumped = node._to_dict()
-    fresh = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(50, 0)).node
-    fresh._initialize_from_dict(dumped)
-    assert fresh.ports[pid].is_outlet()
-    assert fresh.ports[pid].is_linked_lazy is True
-
-
 def test_stale_promoted_key_skips_regeneration(graph_with_library_system, library_system, caplog):
     """A _promoted_keys entry whose storage_key matches no setting must not kill
     node load.

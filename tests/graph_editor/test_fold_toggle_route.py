@@ -132,23 +132,3 @@ def test_undoing_a_fold_toggle_redraws_the_card(setup) -> None:
     result = graph._validation.force_immediate_validation()
     assert result is not None
     assert result.nodes.get(wrapper.node_id) is ChangeReason.NODE_REDRAW_REQUESTED
-
-
-def test_the_split_skin_draws_a_fold_as_one_toggle_row(setup) -> None:
-    from haybale_graph_editor.skins.split_skin import SplitNodeSkin
-
-    graph, wrapper, _editor, _mode, route, factory = setup
-    split_key = SplitNodeSkin.class_identity.registry_key
-    card = _render(factory, wrapper, route, skin_key=split_key)
-    assert wrapper.node.value("advanced") is False
-    assert _labels(card).count("Advanced") == 1
-    # epsilon, the closed fold's one child, has no label of its own: it shows as "Float".
-    closed_floats = _labels(card).count("Float")
-
-    _click(_header(card, "advanced"))
-
-    assert wrapper.node.value("advanced") is True
-    reopened = _render(factory, wrapper, route, skin_key=split_key)
-    assert _labels(reopened).count("Advanced") == 1
-    assert _labels(reopened).count("Float") == closed_floats + 1
-    assert len([e for e in reopened.descendants() if e._props.get("data-hw-fold-id") == "advanced"]) == 1

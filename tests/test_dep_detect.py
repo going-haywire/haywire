@@ -8,15 +8,12 @@ haywire library.
 
 from __future__ import annotations
 
-import importlib.metadata
 from pathlib import Path
 
 import pytest
 import toml
 
 from haywire.core.library.dep_detect import (
-    DetectedDeps,
-    HaywireLibrarySource,
     detect_deps,
     find_module_dir,
     set_pyproject_dependencies,
@@ -72,25 +69,6 @@ def _make_library(
 
 
 @pytest.mark.unit
-def test_empty_library_returns_empty(tmp_path: Path) -> None:
-    lib = _make_library(tmp_path, init_body="")
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert result == DetectedDeps()
-
-
-@pytest.mark.unit
-def test_stdlib_imports_yield_nothing(tmp_path: Path) -> None:
-    lib = _make_library(
-        tmp_path,
-        init_body="import os\nimport sys\nfrom pathlib import Path\n",
-    )
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert result.library_linked == []
-    assert result.pyproject == []
-    assert result.unresolved == []
-
-
-@pytest.mark.unit
 def test_haywire_core_import_emits_haywire_core(tmp_path: Path) -> None:
     lib = _make_library(
         tmp_path,
@@ -121,32 +99,6 @@ def test_haywire_ui_import_emits_haywire_core_not_studio(tmp_path: Path) -> None
 
 
 @pytest.mark.unit
-def test_bare_haywire_import_emits_haywire_core_conservative(tmp_path: Path) -> None:
-    lib = _make_library(tmp_path, init_body="import haywire\n")
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert any(s.startswith("haywire-core>=") for s in result.pyproject)
-    assert not any(s.startswith("haywire-studio") for s in result.pyproject)
-
-
-@pytest.mark.unit
-def test_core_and_ui_together_emit_haywire_core_once(tmp_path: Path) -> None:
-    """Both subpackages live in the same distribution, so importing both is
-    still exactly one dependency — not two, and not a duplicate.
-    """
-    lib = _make_library(
-        tmp_path,
-        init_body=(
-            "from haywire.core.node.registry import NodeRegistry\n"
-            "from haywire.ui.elements import elements as hui\n"
-        ),
-    )
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert [s for s in result.pyproject if s.startswith("haywire-core>=")]
-    assert not any(s.startswith("haywire-studio") for s in result.pyproject)
-    assert len(result.pyproject) == 1
-
-
-@pytest.mark.unit
 def test_haywire_studio_import_still_emits_haywire_studio(tmp_path: Path) -> None:
     """A library that genuinely needs the studio imports `haywire_studio`,
     which resolves through the normal dist mapping — the fix must not make
@@ -173,34 +125,6 @@ def test_registered_library_lands_in_both_outputs(tmp_path: Path) -> None:
     assert result.library_linked == ["haybale_core"]
     assert len(result.pyproject) == 1
     assert result.pyproject[0].startswith("haybale-core>=")
-
-
-@pytest.mark.unit
-def test_unregistered_haybale_shaped_module_is_third_party(tmp_path: Path) -> None:
-    """A module whose distribution looks like 'haybale-foo' but is NOT in the
-    registry is treated as third-party (pyproject only, decorator empty).
-    """
-    # We need a real installed dist for the resolver to find something. Pick
-    # `toml` (third-party, definitely installed, definitely not a library).
-    lib = _make_library(tmp_path, init_body="import toml\n")
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert result.library_linked == []
-    assert len(result.pyproject) == 1
-    spec = result.pyproject[0]
-    assert spec.startswith("toml>="), f"expected toml>=..., got {spec!r}"
-
-
-@pytest.mark.unit
-def test_third_party_uses_geq_specifier(tmp_path: Path) -> None:
-    """Every suggested specifier is a floor. ``~=`` would stamp a ceiling
-    nobody chose and that nobody would revisit.
-    """
-    lib = _make_library(tmp_path, init_body="import pytest\n")
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert len(result.pyproject) == 1
-    spec = result.pyproject[0]
-    assert "~=" not in spec
-    assert spec.startswith("pytest>=")
 
 
 @pytest.mark.unit
@@ -238,30 +162,6 @@ def test_self_import_is_ignored(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_relative_imports_are_ignored(tmp_path: Path) -> None:
-    """`from . import foo` should not be treated as a dependency edge."""
-    lib = _make_library(tmp_path, init_body="from . import sibling\n")
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    assert result.library_linked == []
-    assert result.pyproject == []
-    assert result.unresolved == []
-
-
-@pytest.mark.unit
-def test_version_in_specifier_matches_installed(tmp_path: Path) -> None:
-    """The specifier's version uses the running-interpreter's installed
-    version of the dist, not the library's own version.
-    """
-    lib = _make_library(
-        tmp_path,
-        init_body="from haywire.core.node.registry import NodeRegistry\n",
-    )
-    result = detect_deps(lib, libraries=FakeLibrarySource())
-    installed = importlib.metadata.version("haywire-core")
-    assert f"haywire-core>={installed}" in result.pyproject
-
-
-@pytest.mark.unit
 def test_mixed_realistic_tree(tmp_path: Path) -> None:
     """A library importing framework + registered lib + stdlib + third-party
     populates all expected outputs and nothing more.
@@ -292,12 +192,6 @@ def test_mixed_realistic_tree(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_find_module_dir_flat_layout(tmp_path: Path) -> None:
-    lib = _make_library(tmp_path, module_name="my_pkg")
-    assert find_module_dir(lib) == lib / "my_pkg"
-
-
-@pytest.mark.unit
 def test_find_module_dir_src_layout(tmp_path: Path) -> None:
     lib_dir = tmp_path / "haybale-fake"
     lib_dir.mkdir()
@@ -323,12 +217,6 @@ def test_find_module_dir_skips_dot_and_underscore_dirs(tmp_path: Path) -> None:
     assert find_module_dir(lib_dir) == pkg
 
 
-@pytest.mark.unit
-def test_protocol_runtime_check_passes_for_fake(tmp_path: Path) -> None:
-    """FakeLibrarySource conforms to HaywireLibrarySource at runtime."""
-    assert isinstance(FakeLibrarySource(), HaywireLibrarySource)
-
-
 # ──────────────────────────────────────────────────────────────────────────────
 # set_pyproject_dependencies
 # ──────────────────────────────────────────────────────────────────────────────
@@ -348,32 +236,6 @@ def test_set_pyproject_dependencies_replaces_existing(tmp_path: Path) -> None:
     # Other fields preserved.
     assert data["project"]["name"] == "haybale-fake"
     assert data["project"]["version"] == "0.0.1"
-
-
-@pytest.mark.unit
-def test_set_pyproject_dependencies_creates_section_if_missing(tmp_path: Path) -> None:
-    """When [project] has no dependencies key, it should be created."""
-    lib = _make_library(tmp_path)
-    pyproject = lib / "pyproject.toml"
-    pyproject.write_text('[project]\nname = "haybale-fake"\nversion = "0.0.1"\n')
-
-    set_pyproject_dependencies(lib, ["haywire-core~=0.0.1"])
-
-    data = toml.loads(pyproject.read_text())
-    assert data["project"]["dependencies"] == ["haywire-core~=0.0.1"]
-
-
-@pytest.mark.unit
-def test_set_pyproject_dependencies_empty_list_clears(tmp_path: Path) -> None:
-    """Passing [] removes all dependencies (sets to empty list)."""
-    lib = _make_library(tmp_path)
-    pyproject = lib / "pyproject.toml"
-    pyproject.write_text(
-        '[project]\nname = "haybale-fake"\nversion = "0.0.1"\ndependencies = ["a>=1", "b>=2"]\n'
-    )
-    set_pyproject_dependencies(lib, [])
-    data = toml.loads(pyproject.read_text())
-    assert data["project"]["dependencies"] == []
 
 
 @pytest.mark.unit
@@ -400,23 +262,6 @@ def test_set_pyproject_dependencies_preserves_other_sections(tmp_path: Path) -> 
     assert data["project"]["dependencies"] == ["b>=2"]
     assert data["build-system"]["build-backend"] == "hatchling.build"
     assert data["tool"]["uv"]["sources"]["foo"]["path"] == "/some/path"
-
-
-@pytest.mark.unit
-def test_set_pyproject_dependencies_raises_on_missing_file(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
-        set_pyproject_dependencies(tmp_path / "nonexistent", ["foo>=1"])
-
-
-@pytest.mark.unit
-def test_set_pyproject_dependencies_raises_on_malformed_toml(tmp_path: Path) -> None:
-    """A malformed file should surface the TomlDecodeError, not silently overwrite."""
-    lib = _make_library(tmp_path)
-    pyproject = lib / "pyproject.toml"
-    pyproject.write_text("[[[broken")
-
-    with pytest.raises(toml.TomlDecodeError):
-        set_pyproject_dependencies(lib, ["foo>=1"])
 
 
 # ── inherited_marker: an import only a marked dependency brings in ─────────

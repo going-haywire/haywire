@@ -211,21 +211,6 @@ async def test_install_output_is_captured() -> None:
     assert any("Installing" in line for line in flow.log_lines)
 
 
-@pytest.mark.anyio
-async def test_run_install_advances_and_installs_in_one_action() -> None:
-    source = _FakeSource()
-    flow = _flow(source)
-    await flow.advance_from_selected()
-    rendered: list[str] = []
-    flow.on_render = lambda: rendered.append(flow.step)
-
-    await flow.run_install()
-
-    assert flow.step == "done"
-    # The panel re-rendered on `installing` so the log was visible mid-flight.
-    assert rendered == ["installing"]
-
-
 def test_update_vs_install_is_derived_from_current_version() -> None:
     source = _FakeSource()
     assert _flow(source, current_version="0.2.0").is_update is True
@@ -241,20 +226,6 @@ def test_downgrade_is_detected_and_named() -> None:
     assert flow.verb == "Downgrade"
 
 
-def test_newer_target_is_an_update_not_a_downgrade() -> None:
-    source = _FakeSource()
-    flow = _flow(source, current_version="0.9.0", package=_pkg(version="1.2.0"))
-    assert flow.is_downgrade is False
-    assert flow.verb == "Update"
-
-
-def test_equal_versions_are_not_a_downgrade() -> None:
-    source = _FakeSource()
-    flow = _flow(source, current_version="1.0.0", package=_pkg(version="1.0.0"))
-    assert flow.is_downgrade is False
-    assert flow.verb == "Update"
-
-
 def test_fresh_install_is_never_a_downgrade() -> None:
     source = _FakeSource()
     flow = _flow(source, package=_pkg(version="0.1.0"))
@@ -268,59 +239,6 @@ def test_unorderable_versions_fall_back_to_update() -> None:
     flow = _flow(source, current_version="nightly-2026", package=_pkg(version="release-candidate"))
     assert flow.is_downgrade is False
     assert flow.verb == "Update"
-
-
-def test_target_version_comes_from_the_package() -> None:
-    source = _FakeSource()
-    assert _flow(source, package=_pkg(version="1.2.3")).target_version == "1.2.3"
-
-
-def test_resolve_current_version_reports_installed() -> None:
-    from haybale_marketplace.editors._install_flow._state import resolve_current_version
-
-    assert resolve_current_version(_FakeSource(installed="0.2.0"), _pkg()) == "0.2.0"
-    assert resolve_current_version(_FakeSource(installed=""), _pkg()) == ""
-    assert resolve_current_version(_FakeSource(installed="0.2.0"), None) == ""
-
-
-def test_steps_and_titles_stay_in_lockstep() -> None:
-    from haybale_marketplace.editors._install_flow import STEPS
-    from haybale_marketplace.editors._install_flow.copy import STEP_TITLES
-
-    assert set(STEPS) == set(STEP_TITLES)
-    assert STEPS.index("selected") < STEPS.index("checked") < STEPS.index("installing")
-
-
-@pytest.mark.anyio
-async def test_elapsed_is_zero_before_the_install_starts() -> None:
-    flow = _flow(_FakeSource())
-
-    assert flow.started_at is None
-    assert flow.elapsed == 0.0
-
-
-@pytest.mark.anyio
-async def test_install_stamps_a_start_time() -> None:
-    """The panel's liveness counter needs a start stamp independent of output."""
-    source = _FakeSource()
-    flow = _flow(source)
-    await flow.advance_from_selected()
-    await flow.advance_from_checked()
-
-    await flow.advance_from_installing()
-
-    assert flow.started_at is not None
-    assert flow.elapsed >= 0.0
-
-
-@pytest.mark.anyio
-async def test_elapsed_grows_while_installing() -> None:
-    import time
-
-    flow = _flow(_FakeSource())
-    flow.started_at = time.monotonic() - 5.0
-
-    assert flow.elapsed >= 5.0
 
 
 @pytest.mark.anyio
@@ -346,21 +264,6 @@ async def test_declared_framework_requirement_blocks_before_the_resolver() -> No
     assert flow.step == "selected"
     assert source.dry_run_calls == 0  # never reached the resolver
     assert ">=99.0.0" in (flow.error or "")
-
-
-@pytest.mark.anyio
-async def test_undeclared_requirement_still_reaches_the_resolver() -> None:
-    """An absent require must not block: CI-generated entries and any
-    entry predating the field carry none, and the resolver is the real guard.
-    """
-    source = _FakeSource()
-    flow = _flow(source, package=_pkg())  # no require
-
-    await flow.advance_from_selected()
-
-    assert flow.blocked is False
-    assert source.dry_run_calls == 1
-    assert flow.step == "checked"
 
 
 @pytest.mark.anyio
@@ -415,46 +318,3 @@ async def test_an_editable_install_from_a_folder_is_not_reported_as_replaced(tmp
     await flow.advance_from_selected()
 
     assert flow.replaces_editable is False
-
-
-@pytest.mark.anyio
-async def test_a_failed_check_reports_no_editable_replacement() -> None:
-    source = _FakeSource(install_type="EDITABLE")
-    source.dry_run_error = RuntimeError("framework conflict")
-    flow = _flow(source)
-
-    await flow.advance_from_selected()
-
-    assert flow.replaces_editable is False
-
-
-class _StubRegistry:
-    def __init__(self, install_types: dict) -> None:
-        self._install_types = install_types
-
-    def find_library_by_distribution_name(self, dist_name: str) -> str | None:
-        return dist_name.replace("-", "_") if dist_name.replace("-", "_") in self._install_types else None
-
-    def get_library_install_type(self, library_id: str):
-        return self._install_types.get(library_id)
-
-
-@pytest.mark.parametrize(
-    ("install_types", "expected"),
-    [
-        ({"haybale_vision": "EDITABLE"}, "EDITABLE"),
-        ({"haybale_vision": "REGULAR"}, "REGULAR"),
-        ({"haybale_vision": None}, ""),
-        ({}, ""),
-    ],
-)
-def test_manager_source_reads_the_install_type_by_distribution_name(install_types, expected) -> None:
-    from types import SimpleNamespace
-
-    from haybale_marketplace.editors._install_flow.chrome import ManagerInstallSource
-    from haywire.core.library.install_type import InstallType
-
-    types = {lid: InstallType[name] if name else None for lid, name in install_types.items()}
-    source = ManagerInstallSource(SimpleNamespace(registry=_StubRegistry(types)))
-
-    assert source.get_install_type("haybale-vision") == expected

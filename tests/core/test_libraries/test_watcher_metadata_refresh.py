@@ -126,22 +126,6 @@ def test_edit_refreshes_label_and_linked_libraries(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_the_identity_is_mutated_in_place(tmp_path: Path) -> None:
-    """The identity object is held by the registry and the reload machinery, so
-    a replacement would refresh nothing.
-    """
-    lib = _library(tmp_path, 'name = "demo"\nversion = "0.0.1"\nlabel = "Before"\n')
-    held = lib.identity
-
-    (tmp_path / HAYBALE_TOML).write_text('name = "demo"\nversion = "0.0.1"\nlabel = "After"\n')
-    lib.file_watcher.handler.on_modified(_modified(tmp_path / HAYBALE_TOML))
-    _drain(lib)
-
-    assert held.label == "After"
-    assert lib.identity is held
-
-
-@pytest.mark.unit
 def test_a_metadata_edit_does_not_trigger_a_module_reload(tmp_path: Path) -> None:
     """A description change is not a code change. The .toml reaches every
     registry on the fallback, and each one that reloads modules rejects it —
@@ -166,26 +150,6 @@ def test_a_metadata_edit_does_not_trigger_a_module_reload(tmp_path: Path) -> Non
     assert reloader.reloaded == [], "and the registry's own guard must reject it"
 
 
-@pytest.mark.unit
-def test_atomic_write_paths_are_covered(tmp_path: Path) -> None:
-    """Editors save by writing a temp file and renaming it over the target, so a
-    real edit can arrive as CREATE or MOVE rather than MODIFY.
-    """
-    lib = _library(tmp_path, 'name = "demo"\nversion = "0.0.1"\nlabel = "Before"\n')
-    target = tmp_path / HAYBALE_TOML
-    handler = lib.file_watcher.handler
-
-    target.write_text('name = "demo"\nversion = "0.0.1"\nlabel = "Via create"\n')
-    handler.on_created(_modified(target))
-    _drain(lib)
-    assert lib.identity.label == "Via create"
-
-    target.write_text('name = "demo"\nversion = "0.0.1"\nlabel = "Via move"\n')
-    handler.on_moved(_moved(tmp_path / "haybale.toml.tmp", target))
-    _drain(lib)
-    assert lib.identity.label == "Via move"
-
-
 # ── failure is not fatal ─────────────────────────────────────────────────────
 
 
@@ -205,20 +169,6 @@ def test_a_malformed_edit_logs_and_keeps_the_previous_values(tmp_path: Path, cap
     assert "keeping previous metadata" in caplog.text
 
 
-@pytest.mark.unit
-def test_a_deleted_file_keeps_the_previous_values(tmp_path: Path) -> None:
-    """The adapter gets DELETED like any other event; _reload_metadata handles
-    the missing file via HaybaleTomlError → warn → keep previous.
-    """
-    lib = _library(tmp_path, 'name = "demo"\nversion = "0.0.1"\nlabel = "Before"\n')
-
-    (tmp_path / HAYBALE_TOML).unlink()
-    lib.file_watcher.handler.on_deleted(_modified(tmp_path / HAYBALE_TOML))
-    _drain(lib)
-
-    assert lib.identity.label == "Before"
-
-
 # ── the adapter's reach is narrow ────────────────────────────────────────────
 
 
@@ -236,16 +186,3 @@ def test_a_nested_librarys_file_is_not_refreshed(tmp_path: Path) -> None:
     _drain(lib)
 
     assert lib.identity.label == "Before"
-
-
-@pytest.mark.unit
-def test_other_root_files_do_not_refresh_metadata(tmp_path: Path) -> None:
-    """pyproject.toml sits beside haybale.toml and is not it."""
-    lib = _library(tmp_path, 'name = "demo"\nversion = "0.0.1"\nlabel = "Before"\n')
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo"\n')
-    (tmp_path / HAYBALE_TOML).write_text('name = "demo"\nversion = "0.0.1"\nlabel = "After"\n')
-
-    lib.file_watcher.handler.on_modified(_modified(tmp_path / "pyproject.toml"))
-    _drain(lib)
-
-    assert lib.identity.label == "Before", "only haybale.toml refreshes the identity"

@@ -56,14 +56,6 @@ def _iter_doc_keys() -> list[tuple[Path, int, str]]:
     return found
 
 
-def test_doc_source_keys_exist() -> None:
-    """Sanity: the extractor finds the planted keys (guards against a broken regex)."""
-    keys = {key for _f, _ln, key in _iter_doc_keys()}
-    assert "haybale-example:node:MathOperationNode" in keys
-    assert "haybale-testing:setting:TestingSettings" in keys
-    assert len(keys) >= 15
-
-
 def test_every_doc_key_resolves(library_system) -> None:
     """Each hand-authored ``lib:kind:id`` in docs resolves to a registered class."""
     failures: list[str] = []

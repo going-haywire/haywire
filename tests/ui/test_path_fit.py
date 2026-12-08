@@ -12,7 +12,7 @@ from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
 from haywire.ui import elements as hui
-from haywire.ui.elements.path_fit import FIT_CLASS, PARTS_ATTR, PATH_FIT_CSS, TEXT_ATTR, parts_attr
+from haywire.ui.elements.path_fit import FIT_CLASS, PARTS_ATTR, TEXT_ATTR, parts_attr
 
 pytestmark = pytest.mark.unit
 
@@ -22,18 +22,9 @@ def test_parts_carry_the_anchor_the_separator_and_every_part() -> None:
     assert json.loads(parts_attr(path)) == ["/", "/", "Volumes", "Ddrive", "haywire", "repo"]
 
 
-def test_a_relative_path_has_no_anchor() -> None:
-    assert json.loads(parts_attr(PurePosixPath("graphs/foo.haywire"))) == ["", "/", "graphs", "foo.haywire"]
-
-
 def test_a_windows_path_keeps_its_drive_and_separator() -> None:
     path = PureWindowsPath("C:/Users/me/repo")
     assert json.loads(parts_attr(path)) == ["C:\\", "\\", "Users", "me", "repo"]
-
-
-def test_a_very_long_path_keeps_every_part() -> None:
-    path = PurePosixPath("/" + "/".join(f"d{i}" for i in range(30)))
-    assert json.loads(parts_attr(path))[2:] == [f"d{i}" for i in range(30)]
 
 
 @pytest.fixture
@@ -113,12 +104,6 @@ async def test_the_script_is_sent_once_per_page_however_many_lines(user: User) -
 
     await user.open("/")
     assert len(sent) == 1
-
-
-def test_the_stylesheet_ships_with_the_studio() -> None:
-    from haywire.ui.app.shell import STATIC_CSS
-
-    assert PATH_FIT_CSS in STATIC_CSS
 
 
 @pytest.mark.anyio

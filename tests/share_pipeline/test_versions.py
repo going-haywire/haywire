@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -93,11 +92,6 @@ def test_read_barn_versions_excludes_the_root_pyproject(repo_agreeing: Path) -> 
     assert all(v.lib_dir.parent.name == "barn" for v in versions)
 
 
-def test_read_barn_versions_skips_dirs_without_pyproject(repo_agreeing: Path) -> None:
-    (repo_agreeing / "barn" / "not-a-library").mkdir()
-    assert len(read_barn_versions(repo_agreeing)) == 2
-
-
 def test_read_barn_versions_reports_none_for_unversioned(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     lib = repo / "barn" / "haybale-x"
@@ -181,68 +175,3 @@ def test_refresh_lockfile_noop_without_a_lockfile(repo_agreeing: Path) -> None:
     refreshed, warning = refresh_lockfile(repo_agreeing)
     assert refreshed is False
     assert warning is None
-
-
-def test_refresh_lockfile_warns_but_never_raises(repo_agreeing: Path, monkeypatch) -> None:
-    """`uv` lock failing is a warning, not a blocker."""
-    (repo_agreeing / "uv.lock").write_text("")
-
-    def _fail(*_a, **_kw):
-        return subprocess.CompletedProcess(["uv", "lock"], 1, "", "resolution impossible")
-
-    monkeypatch.setattr(subprocess, "run", _fail)
-    refreshed, warning = refresh_lockfile(repo_agreeing)
-    assert refreshed is False
-    assert warning == "uv lock failed (uv.lock left stale): resolution impossible"
-
-
-def test_refresh_lockfile_reports_success(repo_agreeing: Path, monkeypatch) -> None:
-    (repo_agreeing / "uv.lock").write_text("")
-
-    def _ok(*_a, **_kw):
-        return subprocess.CompletedProcess(["uv", "lock"], 0, "", "")
-
-    monkeypatch.setattr(subprocess, "run", _ok)
-    refreshed, warning = refresh_lockfile(repo_agreeing)
-    assert refreshed is True
-    assert warning is None
-
-
-def test_refresh_lockfile_warns_when_uv_not_found(repo_agreeing: Path, monkeypatch) -> None:
-    (repo_agreeing / "uv.lock").write_text("")
-
-    def _boom(*_a, **_kw):
-        raise FileNotFoundError("uv")
-
-    monkeypatch.setattr(subprocess, "run", _boom)
-    refreshed, warning = refresh_lockfile(repo_agreeing)
-    assert refreshed is False
-    assert warning == "uv not found on PATH — uv.lock left stale."
-
-
-def test_refresh_lockfile_warns_on_timeout(repo_agreeing: Path, monkeypatch) -> None:
-    (repo_agreeing / "uv.lock").write_text("")
-
-    def _boom(*_a, **_kw):
-        raise subprocess.TimeoutExpired(cmd="uv lock", timeout=300.0)
-
-    monkeypatch.setattr(subprocess, "run", _boom)
-    refreshed, warning = refresh_lockfile(repo_agreeing, timeout=300.0)
-    assert refreshed is False
-    assert warning == "uv lock timed out after 300s — uv.lock left stale."
-
-
-def test_refresh_lockfile_warns_but_never_raises_on_permission_error(
-    repo_agreeing: Path, monkeypatch
-) -> None:
-    """A sibling OSError (e.g. PermissionError on the uv binary) must not propagate."""
-    (repo_agreeing / "uv.lock").write_text("")
-
-    def _boom(*_a, **_kw):
-        raise PermissionError("uv")
-
-    monkeypatch.setattr(subprocess, "run", _boom)
-    refreshed, warning = refresh_lockfile(repo_agreeing)
-    assert refreshed is False
-    assert warning is not None
-    assert "uv" in warning

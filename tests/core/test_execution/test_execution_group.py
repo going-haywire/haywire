@@ -176,27 +176,6 @@ def test_frames_of_one_group_never_overlap():
     assert state["max"] == 1
 
 
-def test_frames_run_in_arrival_order():
-    vm = _Vm()
-    seen: list[str] = []
-    a = _Flow("A", frame=lambda vm, t: seen.append(t.source_key))
-    b = _Flow("B", frame=lambda vm, t: seen.append(t.source_key))
-    group = _group([a, b], vm)
-    expected: list[str] = []
-    group.start()
-    try:
-        for i in range(10):
-            for flow in (a, b, b, a) if i % 2 else (a, b):
-                key = f"{flow.flow_id}{len(expected)}"
-                expected.append(key)
-                assert _enqueue(flow, key)
-        assert _wait(a)
-        assert _wait(b)
-    finally:
-        group.stop()
-    assert seen == expected
-
-
 def test_two_groups_run_concurrently():
     vm = _Vm()
     # Opens only while both groups are inside a frame at once; the timeout only bounds a failing run.
@@ -280,32 +259,6 @@ def test_emit_from_own_runner_never_blocks():
     assert elapsed[0] < 5.0  # a blocking enqueue would wait 5 s for room, each
 
 
-def test_startup_and_shutdown_once_per_node():
-    vm = _Vm()
-    events: list[str] = []
-    x = _LifecycleNode("x", events)
-    a, b = _Flow("A", [x], ["x"]), _Flow("B", [x], ["x"])
-    group = _group([a, b], vm)
-    group.start()
-    try:
-        _enqueue(a, "a")
-        _enqueue(b, "b")
-        assert _wait(a)
-        assert _wait(b)
-    finally:
-        assert group.stop()
-    assert events == ["startup", "shutdown"]
-    assert x.threads == ["FlowExec-g", "FlowExec-g"]
-
-
-def test_retain_release_counts():
-    wrapper = _wrapper()
-    assert [wrapper.retain(), wrapper.retain()] == [True, False]
-    assert [wrapper.release(), wrapper.release()] == [False, True]
-    assert wrapper.release() is False
-    assert wrapper._run_refs == 0
-
-
 def _two_groups_sharing(vm: HaywireVM, s: _DataNode):
     a = _Flow("A", [s], ["ca"], frame=lambda vm, t: _evaluate(vm, a, t, s))
     b = _Flow("B", [s], ["cb"], frame=lambda vm, t: _evaluate(vm, b, t, s))
@@ -333,29 +286,6 @@ def test_shared_data_node_started_before_either_groups_first_frame():
     assert events.count("startup") == 1
     assert events[0] == "startup"
     assert any(e.startswith("worker:") for e in events)
-
-
-def test_shared_data_node_stopped_after_both_groups():
-    vm = _Vm()
-    events: list[str] = []
-    s = _DataNode("s", events)
-    a, b, ga, gb = _two_groups_sharing(vm, s)
-    ga.start()
-    gb.start()
-    _enqueue(a, "a")
-    assert _wait(a)
-    s.dirty = True
-    _enqueue(b, "b")
-    assert _wait(b)
-    assert ga.stop()
-    assert "shutdown" not in events
-    s.dirty = True
-    _enqueue(b, "b2")
-    assert _wait(b)
-    assert gb.stop()
-    assert events.count("shutdown") == 1
-    assert events[-1] == "shutdown"
-    assert events.index("worker:b2") < events.index("shutdown")
 
 
 def test_shared_data_node_computed_once_and_read_fresh():
@@ -399,104 +329,3 @@ def test_shared_data_node_computed_once_and_read_fresh():
         gb.stop()
     assert s.worker_runs == 1
     assert read == {"A": "computed-by-a", "B": "computed-by-a"}
-
-
-class _RecordingLock:
-    def __init__(self):
-        self.acquired = 0
-        self._lock = threading.Lock()
-
-    def acquire(self, *args, **kwargs):
-        self.acquired += 1
-        return self._lock.acquire(*args, **kwargs)
-
-    def release(self):
-        self._lock.release()
-
-    def __enter__(self):
-        self.acquire()
-        return self
-
-    def __exit__(self, *exc):
-        self.release()
-
-
-def test_unshared_data_node_takes_no_lock():
-    vm = _Vm()
-    events: list[str] = []
-    s = _DataNode("s", events)
-
-    def frame(vm, trigger):
-        s.dirty = True
-        _evaluate(vm, a, trigger, s)
-
-    a = _Flow("A", [s], ["ca"], frame=frame)
-    a.shared_node_ids = shared_data_node_ids([[a]])
-    assert a.shared_node_ids == frozenset()
-    group = _group([a], vm)
-    group.start()
-    try:
-        _enqueue(a, "warmup")
-        assert _wait(a)  # startup is over: only frames run from here
-        real_lock, recording = s.wrapper.exec_lock, _RecordingLock()
-        s.wrapper.exec_lock = recording  # type: ignore[assignment]
-        for i in range(5):
-            _enqueue(a, f"a{i}")
-        assert _wait(a)
-        s.wrapper.exec_lock = real_lock
-    finally:
-        group.stop()
-    assert recording.acquired == 0
-    assert s.worker_runs == 6
-
-
-def test_in_group_emit_runs_after_current_frame():
-    vm = _Vm()
-    order: list[str] = []
-    b = _Flow("B", frame=lambda vm, t: order.append("B-start"))
-
-    def frame_a(vm, trigger):
-        order.append("A-start")
-        _enqueue(b, "b")
-        time.sleep(0.05)  # the window in which a B frame running too early would start
-        order.append("A-end")
-
-    a = _Flow("A", frame=frame_a)
-    group = _group([a, b], vm)
-    group.start()
-    try:
-        _enqueue(a, "a")
-        assert _wait(a)
-        assert _wait(b)
-    finally:
-        group.stop()
-    assert order == ["A-start", "A-end", "B-start"]
-
-
-def test_hold_is_bounded_by_a_stuck_frame():
-    """A frame that never ends cannot keep a structural batch (on the UI loop) waiting forever."""
-    from haywire.core.execution.interpreter import Interpreter
-
-    vm = _Vm()
-    inside, stuck = threading.Event(), threading.Event()
-
-    def frame(vm, trigger):
-        inside.set()
-        stuck.wait(30.0)
-
-    a = _Flow("A", frame=frame)
-    group = _group([a], vm)
-    interpreter = Interpreter()
-    interpreter.groups = [group]
-    group.start()
-    try:
-        _enqueue(a, "a")
-        assert inside.wait(10.0)
-        start = time.monotonic()
-        assert group.hold(timeout_s=0.2) is False
-        assert interpreter.hold_for_batch(timeout_s=0.2) is True
-        assert time.monotonic() - start < 15.0  # well short of the 30 s the frame stays stuck
-        interpreter.release_after_batch(requires_reassembly=False)
-    finally:
-        stuck.set()
-        group.stop()

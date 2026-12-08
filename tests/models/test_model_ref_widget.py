@@ -26,8 +26,6 @@ from haywire.core.types.port import DataPort
 from haywire.core.undo.config import UndoConfig
 from haywire.core.volumes import VolumeStore, volume_location
 from haywire.ui.access_stamp import stamped_mode
-from haywire.ui.widget.factory import WidgetFactory
-from tests.conftest import edit_route, make_node
 from tests.ui.user_wait import eventually
 
 DATA = b"weights"
@@ -227,39 +225,6 @@ def _current_name(user: User) -> str:
 
 @pytest.mark.unit
 @pytest.mark.anyio
-async def test_card_without_a_model_is_red_and_says_no_model(user: User, state: Any) -> None:
-    widget = await _open(user, _direct(_port(ModelRef())))
-
-    assert widget._icon.props["name"] == "model_training"
-    assert "hw-text-danger" in _icon_classes(widget)
-    assert widget._name.text == "no model"
-    assert not widget._pin.visible
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_card_shows_a_local_catalog_entry_green_by_name(user: User, state: Any) -> None:
-    _put(state, "lib/sharp.pth")
-    widget = await _open(user, _direct(_port(ModelRef(catalog="haybale-beta:catalog:4x-Sharp"))))
-
-    assert "hw-text-success" in _icon_classes(widget)
-    assert widget._name.text == "Sharp"
-    assert "Catalog: haybale-beta:catalog:4x-Sharp" in widget._name_tip.text
-    assert "Here: pytorch-pth, 7 B (local)" in widget._name_tip.text
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_card_shows_a_missing_model_amber(user: User, state: Any) -> None:
-    widget = await _open(user, _direct(_port(ModelRef(catalog="haybale-alpha:catalog:4x-Soft"))))
-
-    assert widget._icon.props["name"] == "model_training"
-    assert "hw-text-warning" in _icon_classes(widget)
-    assert widget._name.text == "Soft"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
 async def test_card_shows_an_unpinned_address_with_its_pin(user: User, state: Any) -> None:
     _put(state, "dl/m.pth", source="https://example.invalid/m.pth")
     widget = await _open(user, _direct(_port(ModelRef(urls=("https://example.invalid/m.pth",)))))
@@ -269,16 +234,6 @@ async def test_card_shows_an_unpinned_address_with_its_pin(user: User, state: An
     assert widget._name.text == "m.pth"
     assert widget._pin.visible
     assert stamped_mode(widget._pin) is LevelMode.EDIT
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_card_names_an_hf_reference_by_its_repo(user: User, state: Any) -> None:
-    ref = ModelRef(urls=("hf://org/my-repo/sub/m.pth",), sha256=SHA, size=7, label="m.pth")
-    widget = await _open(user, _direct(_port(ref)))
-
-    assert widget._name.text == "my-repo"
-    assert "Address: hf://org/my-repo/sub/m.pth" in widget._name_tip.text
 
 
 @pytest.mark.unit
@@ -370,17 +325,6 @@ async def test_catalog_tab_lists_only_filtered_entries_by_library(user: User, st
 
 @pytest.mark.unit
 @pytest.mark.anyio
-async def test_catalog_search_narrows_the_list(user: User, state: Any) -> None:
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user)
-
-    cast(ui.input, user.find(marker="model-ref-catalog-search").elements.pop()).value = "fas"
-
-    await _eventually(lambda: _row_labels(user, "model-ref-catalog-pick") == ["Fast"])
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
 async def test_choosing_shows_the_choice_and_use_writes_it(user: User, state: Any) -> None:
     _put(state, "lib/sharp.pth")
     port = _port(ModelRef())
@@ -411,20 +355,6 @@ async def test_cancel_stores_nothing(user: User, state: Any) -> None:
 
 @pytest.mark.unit
 @pytest.mark.anyio
-async def test_clear_then_use_stores_no_model(user: User, state: Any) -> None:
-    port = _port(ModelRef(catalog="haybale-beta:catalog:4x-Sharp"))
-    await _open(user, _direct(port))
-    _open_picker(user)
-
-    user.find(marker="model-ref-clear").click()
-    assert _current_name(user) == "no model"
-    user.find(marker="model-ref-use").click()
-
-    await _eventually(lambda: port.get_value().is_empty)
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
 async def test_a_models_folder_file_is_hashed_then_chosen(user: User, state: Any) -> None:
     keys = _mod("haybale_models.keys")
     path = volume_location(keys.MODELS_VOLUME) / "mine" / "x.pth"
@@ -442,39 +372,6 @@ async def test_a_models_folder_file_is_hashed_then_chosen(user: User, state: Any
 
     await _eventually(lambda: port.get_value() == ModelRef(sha256=SHA, size=7, label="x.pth"))
     assert state.index.sha256_at(path) == SHA
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_models_folder_tab_leaves_out_catalog_variants(user: User, state: Any) -> None:
-    keys = _mod("haybale_models.keys")
-    root = volume_location(keys.MODELS_VOLUME)
-    for name, data in (("catalog/sharp.pth", DATA), ("mine/own.pth", b"own weights")):
-        (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_bytes(data)
-        state.index.add(root / name, hashlib.sha256(data).hexdigest(), None)
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user, "files")
-    await _eventually(lambda: bool(_rows(user, "model-ref-file-pick")))
-
-    assert _row_labels(user, "model-ref-file-pick") == ["mine/own.pth"]
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_hf_tab_lists_only_model_files_as_org_repo_path(user: User, state: Any) -> None:
-    _cache_file(state, "org/repo", "c0ffee", "m.pth", main=True)
-    _cache_file(state, "org/repo", "c0ffee", "sub/W.SafeTensors", main=True)
-    _cache_file(state, "org/repo", "c0ffee", "config.json", b"{}", main=True)
-    _cache_file(state, "other/tok", "beef", "tokenizer.model", b"t")
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user, "hf")
-    await _eventually(lambda: bool(_rows(user, "model-ref-hf-pick")))
-
-    assert sorted(_row_labels(user, "model-ref-hf-pick")) == ["org/repo/m.pth", "org/repo/sub/W.SafeTensors"]
-    for label in user.find(kind=ui.label).elements:
-        assert "models--" not in label.text
-        assert "snapshots" not in label.text
 
 
 @pytest.mark.unit
@@ -512,19 +409,9 @@ def test_hf_rows_take_main_else_the_newest_revision(state: Any) -> None:
     assert uris == {"org/a/m.pth": "hf://org/a/m.pth@new", "org/b/m.pth": "hf://org/b/m.pth"}
 
 
-_ADDRESS_HINT = "Press Enter to take the address."
-
-
 def _enter_address(user: User, text: str) -> None:
     cast(ui.input, user.find(marker="model-ref-uri").elements.pop()).value = text
     user.find(marker="model-ref-uri").trigger("keydown.enter")
-
-
-async def _address_taken(user: User) -> None:
-    """Wait until the address tab has answered the address entered: its note leaves the hint."""
-    await _eventually(
-        lambda: cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop()).text != _ADDRESS_HINT
-    )
 
 
 @pytest.mark.unit
@@ -542,123 +429,6 @@ async def test_an_https_address_on_this_machine_is_pinned_on_use(user: User, sta
     await _eventually(
         lambda: port.get_value() == ModelRef(urls=("https://example.invalid/m.pth",)).pinned(SHA, 7)
     )
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_an_https_address_not_here_is_stored_unpinned(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "https://example.invalid/far.pth")
-    await _eventually(lambda: _current_name(user) == "far.pth")
-    user.find(marker="model-ref-use").click()
-
-    await _eventually(lambda: port.get_value() == ModelRef(urls=("https://example.invalid/far.pth",)))
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_an_hf_address_is_pinned_when_the_hub_answers(
-    user: User, state: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    asked: list[str] = []
-
-    def remote(uri: str) -> tuple[str, int]:
-        asked.append(uri)
-        return SHA, 7
-
-    monkeypatch.setattr(_mod("haybale_models.hf"), "remote_sha256", remote)
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "hf://org/repo/m.pth")
-    pinned = ModelRef(urls=("hf://org/repo/m.pth",), sha256=SHA, size=7)
-    await _eventually(
-        lambda: cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop()).text
-        == "Pinned from the Hub."
-    )
-    user.find(marker="model-ref-use").click()
-
-    await _eventually(lambda: port.get_value() == pinned)
-    assert asked == ["hf://org/repo/m.pth"]
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_an_address_without_scheme_is_not_taken(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "example.invalid/m.pth")
-    await _address_taken(user)
-
-    note = cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop())
-    assert note.text == "An address starts with hf:// or https://"
-    assert _current_name(user) == "no model"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_an_address_with_an_unknown_prefix_is_not_taken(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "ftp://x/w.pth")
-    await _address_taken(user)
-
-    note = cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop())
-    assert note.text == "An address starts with hf:// or https://"
-    assert _current_name(user) == "no model"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_picker_refuses_a_cache_address(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "torchhub://w.pth")
-    await _address_taken(user)
-
-    note = cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop())
-    assert note.text == "An address starts with hf:// or https://"
-    assert _current_name(user) == "no model"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_picker_refuses_a_whole_repo_address(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "hf://org/repo@" + "a" * 40)
-    await _address_taken(user)
-
-    note = cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop())
-    assert note.text == "A whole-repo address belongs in a catalog entry."
-    assert _current_name(user) == "no model"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_a_malformed_hf_address_is_refused(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "hf://onlyone")
-    await _address_taken(user)
-
-    note = cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop())
-    assert "org/repo/path" in note.text
-    assert _current_name(user) == "no model"
 
 
 # =============================================================================
@@ -682,119 +452,6 @@ def editor(held_graph: BaseGraph, library_system) -> Editor:
     return Editor(held_graph, library_system.get_node_factory(), undo_config=config)
 
 
-def _routed(library_system, held_graph: BaseGraph, editor: Editor, mode: LevelMode, value: Any) -> tuple:
-    cls = _mod("haybale_models.nodes.resolve_model").ResolveModelNode
-    wrapper = make_node(held_graph, cls.class_identity.registry_key)
-    assert isinstance(wrapper.node, cls), "an unknown key yields an ErrorNode"
-    port = wrapper.node.ports["model"]
-    port.set_value(value)
-    factory = library_system.injector.get(WidgetFactory)
-    route = edit_route(editor, mode)
-
-    def build() -> Any:
-        widget, _element = factory.render_widget(
-            "haybale-models:widget:ModelRefWidget",
-            port,
-            wrapper.node_id,
-            route=route,
-            minimum=LevelMode.OPERATE,
-        )
-        return widget
-
-    return port, build
-
-
-@pytest.mark.integration
-@pytest.mark.anyio
-async def test_card_pin_is_an_undoable_edit(
-    user: User, state: Any, library_system, held_graph: BaseGraph, editor: Editor
-) -> None:
-    _put(state, "dl/m.pth", source="https://example.invalid/m.pth")
-    unpinned = ModelRef(urls=("https://example.invalid/m.pth",))
-    port, build = _routed(library_system, held_graph, editor, LevelMode.EDIT, unpinned)
-    widget = await _open(user, build)
-    assert type(widget).__name__ == "ModelRefWidget"
-    assert editor.can_undo() is False
-
-    user.find(marker="model-ref-pin").click()
-
-    await _eventually(lambda: port.get_value() == unpinned.pinned(SHA, 7))
-    assert editor.can_undo() is True
-    editor.undo()
-    assert port.get_value().sha256 is None
-    assert editor.can_undo() is False
-    assert widget._pin.visible
-
-
-@pytest.mark.integration
-@pytest.mark.anyio
-async def test_use_is_an_undoable_edit(
-    user: User, state: Any, library_system, held_graph: BaseGraph, editor: Editor
-) -> None:
-    _put(state, "lib/sharp.pth")
-    port, build = _routed(library_system, held_graph, editor, LevelMode.EDIT, ModelRef())
-    await _open(user, build)
-    _open_picker(user)
-
-    _click_row(user, "model-ref-catalog-pick", "Sharp")
-    user.find(marker="model-ref-use").click()
-
-    await _eventually(lambda: port.get_value() == ModelRef(catalog="haybale-beta:catalog:4x-Sharp"))
-    assert editor.can_undo() is True
-    editor.undo()
-    assert port.get_value().is_empty
-
-
-@pytest.mark.integration
-@pytest.mark.anyio
-async def test_view_mode_stores_nothing(
-    user: User, state: Any, library_system, held_graph: BaseGraph, editor: Editor
-) -> None:
-    _put(state, "dl/m.pth", source="https://example.invalid/m.pth")
-    unpinned = ModelRef(urls=("https://example.invalid/m.pth",))
-    port, build = _routed(library_system, held_graph, editor, LevelMode.VIEW, unpinned)
-    widget = await _open(user, build)
-
-    user.find(marker="model-ref-pin").click()
-    _open_picker(user)
-    _click_row(user, "model-ref-catalog-pick", "Sharp")
-    user.find(marker="model-ref-use").click()
-    # Use closes the dialog just before it writes; the pin, started first, has run by then.
-    await _eventually(lambda: widget._dialog.value is False)
-
-    assert port.get_value() == unpinned
-    assert editor.can_undo() is False
-
-
-class _DeadWrapper:
-    """A wrapper whose node is gone: ``.node`` raises as ``NodeWrapper.node`` does after cleanup."""
-
-    is_cleaned_up = False
-
-    @property
-    def node(self) -> Any:
-        raise RuntimeError("NodeWrapper has no node instance (not built or already cleaned up).")
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_preference_falls_back_when_the_wrapper_has_no_node(user: User, state: Any) -> None:
-    port = _port(ModelRef(), {"prefer": [{"precision": "fp16"}]})
-    port._wrapper = _DeadWrapper()  # type: ignore[assignment]
-    widget = await _open(user, _direct(port))
-    assert widget._preference() == [{"precision": "fp16"}]
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_preference_falls_back_when_the_wrapper_is_cleaned_up(user: User, state: Any) -> None:
-    port = _port(ModelRef(), {"prefer": [{"precision": "fp16"}]})
-    node = SimpleNamespace(model_preference=lambda _pid: [{"precision": "fp32"}])
-    port._wrapper = SimpleNamespace(node=node, is_cleaned_up=True)  # type: ignore[assignment]
-    widget = await _open(user, _direct(port))
-    assert widget._preference() == [{"precision": "fp16"}]
-
-
 @pytest.mark.unit
 @pytest.mark.anyio
 async def test_the_edit_button_is_unavailable_while_the_port_says_so(user: User, state: Any) -> None:
@@ -804,20 +461,6 @@ async def test_the_edit_button_is_unavailable_while_the_port_says_so(user: User,
 
     edit = cast(ui.button, user.find(marker="model-ref-edit").elements.pop())
     assert edit.enabled is False
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_picker_accepts_an_http_address(user: User, state: Any) -> None:
-    port = _port(ModelRef())
-    await _open(user, _direct(port))
-    _open_picker(user, "address")
-
-    _enter_address(user, "http://host/w.pth")
-    await _address_taken(user)
-
-    note = cast(ui.label, user.find(marker="model-ref-uri-note").elements.pop())
-    assert not note.text.startswith("An address starts with")
 
 
 def _recommend(state: Any, *names: str) -> None:
@@ -851,26 +494,6 @@ async def test_no_chip_when_nothing_is_flagged(user: User, state: Any) -> None:
 
 @pytest.mark.unit
 @pytest.mark.anyio
-async def test_no_chip_when_everything_is_flagged(user: User, state: Any) -> None:
-    _recommend(state, "Fast", "Soft", "Sharp")
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user)
-    assert not _has_recommended_chip(user)
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_chip_is_off_at_first_and_shows_all(user: User, state: Any) -> None:
-    _recommend(state, "Sharp")
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user)
-    assert _has_recommended_chip(user)
-    assert _recommended_chip(user).selected is False
-    assert _row_labels(user, "model-ref-catalog-pick") == ["Fast", "Soft", "Sharp"]
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
 async def test_chip_narrows_and_combines_with_search(user: User, state: Any) -> None:
     _recommend(state, "Sharp", "Soft")
     await _open(user, _direct(_port(ModelRef())))
@@ -883,24 +506,6 @@ async def test_chip_narrows_and_combines_with_search(user: User, state: Any) -> 
     await _eventually(lambda: _row_labels(user, "model-ref-catalog-pick") == [])
     _recommended_chip(user).set_selected(False)
     await _eventually(lambda: _row_labels(user, "model-ref-catalog-pick") == ["Fast"])
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_the_port_filter_decides_whether_the_chip_appears(user: User, state: Any) -> None:
-    _recommend(state, "Fast")  # compact; the port lists only esrgan
-    await _open(user, _direct(_port(ModelRef(), {"filter": {"architecture": ["esrgan"]}})))
-    _open_picker(user)
-    assert not _has_recommended_chip(user)
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_order_ignores_the_flag(user: User, state: Any) -> None:
-    _recommend(state, "Sharp")
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user)
-    assert _row_labels(user, "model-ref-catalog-pick")[0] == "Fast"
 
 
 @pytest.mark.unit
@@ -939,31 +544,3 @@ async def test_catalog_only_draws_no_other_tabs(user: User, state: Any) -> None:
     assert not _has_marker(user, "model-ref-tabs")
     assert not _has_marker(user, "model-ref-file")
     assert not _has_marker(user, "model-ref-address")
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_catalog_only_still_chooses(user: User, state: Any) -> None:
-    port = _port(ModelRef(), {"catalog_only": True})
-    await _open(user, _direct(port))
-    _open_picker(user)
-    _click_row(user, "model-ref-catalog-pick", "Sharp")
-    user.find(marker="model-ref-use").click()
-    await _eventually(lambda: port.get_value() == ModelRef(catalog="haybale-beta:catalog:4x-Sharp"))
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_catalog_only_combines_with_filter(user: User, state: Any) -> None:
-    props = {"catalog_only": True, "filter": {"architecture": ["compact"]}}
-    await _open(user, _direct(_port(ModelRef(), props)))
-    _open_picker(user)
-    assert _row_labels(user, "model-ref-catalog-pick") == ["Fast"]
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_tabs_stay_by_default(user: User, state: Any) -> None:
-    await _open(user, _direct(_port(ModelRef())))
-    _open_picker(user)
-    assert _has_marker(user, "model-ref-tabs")

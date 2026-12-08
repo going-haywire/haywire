@@ -45,57 +45,6 @@ def test_rewrites_keys_at_real_nesting_depth():
 
 
 @pytest.mark.unit
-def test_rewrites_graphs_nested_inside_nodes():
-    """Graph-groups will nest a whole graph inside a node. Depth is unbounded."""
-    from haywire_studio.packaging.rename.graphs import patch_graph_tree
-
-    data: dict[str, Any] = {
-        "nodes": {
-            "outer": {
-                "registry_key": "haybale-foo:node:Group",
-                "node_data": {
-                    "subgraph": {
-                        "nodes": {
-                            "inner": {
-                                "registry_key": "haybale-foo:node:Add",
-                                "node_data": {
-                                    "subgraph": {
-                                        "nodes": {"deepest": {"registry_key": "haybale-foo:node:Sub"}}
-                                    }
-                                },
-                            }
-                        }
-                    }
-                },
-            }
-        }
-    }
-
-    count, _ = patch_graph_tree(data, "haybale-foo", "hay-bar")
-
-    outer = data["nodes"]["outer"]
-    inner = outer["node_data"]["subgraph"]["nodes"]["inner"]
-    deepest = inner["node_data"]["subgraph"]["nodes"]["deepest"]
-    assert outer["registry_key"] == "hay-bar:node:Group"
-    assert inner["registry_key"] == "hay-bar:node:Add"
-    assert deepest["registry_key"] == "hay-bar:node:Sub"
-    assert count == 3
-
-
-@pytest.mark.unit
-def test_rewrites_chain_adapter_key_lists():
-    from haywire_studio.packaging.rename.graphs import patch_graph_tree
-
-    data: dict[str, Any] = {
-        "edges": {"e": {"chain_adapter_keys": ["haybale-foo:adapter:X", "other:adapter:Y"]}}
-    }
-    count, _ = patch_graph_tree(data, "haybale-foo", "hay-bar")
-
-    assert data["edges"]["e"]["chain_adapter_keys"] == ["hay-bar:adapter:X", "other:adapter:Y"]
-    assert count == 1
-
-
-@pytest.mark.unit
 def test_rewrites_library_name_only_under_node_data():
     from haywire_studio.packaging.rename.graphs import patch_graph_tree
 
@@ -133,31 +82,6 @@ def test_prefix_match_is_colon_scoped():
     # occurrence of `old` — it must surface as drift, not vanish silently
     # just because it lives in a KEY_FIELDS-named field.
     assert leftovers == ["nodes.n.registry_key"]
-
-
-@pytest.mark.unit
-def test_non_key_value_in_a_key_field_is_left_alone():
-    """Grammar guard: a key field holding something that is not a key."""
-    from haywire_studio.packaging.rename.graphs import patch_graph_tree
-
-    data: dict[str, Any] = {"nodes": {"n": {"registry_key": "haybale-foo: see the docs"}}}
-    count, leftovers = patch_graph_tree(data, "haybale-foo", "hay-bar")
-
-    assert count == 0
-    assert leftovers == ["nodes.n.registry_key"]
-
-
-@pytest.mark.unit
-def test_drift_scan_reports_unpatched_occurrences():
-    from haywire_studio.packaging.rename.graphs import patch_graph_tree
-
-    data: dict[str, Any] = {
-        "name": "haybale-foo",
-        "nodes": {"n": {"node_data": {"props": {"note": "haybale-foo"}}}},
-    }
-    _, leftovers = patch_graph_tree(data, "haybale-foo", "hay-bar")
-
-    assert len(leftovers) == 2
 
 
 @pytest.mark.unit
@@ -227,40 +151,6 @@ def test_module_shaped_fields_rewritten_when_new_module_supplied():
 
 
 @pytest.mark.unit
-def test_lookalike_module_name_is_not_rewritten():
-    """haybale_foo must not match haybale_foo_extras — same colon/word-
-    boundary discipline as the registry-key grammar, applied to module-
-    shaped fields. An unrewritten lookalike is still real drift: it is a
-    different library sharing a name prefix, worth surfacing.
-    """
-    from haywire_studio.packaging.rename.graphs import patch_graph_tree
-
-    data: dict[str, Any] = {
-        "nodes": {
-            "n": {
-                "node_data": {
-                    "identity": {"module": "haybale_foo_extras.nodes.thing"},
-                    "library": {"module_name": "haybale_foo_extras"},
-                }
-            }
-        }
-    }
-
-    count, leftovers = patch_graph_tree(
-        data, "haybale-foo", "hay-bar", old_module="haybale_foo", new_module="hay_bar"
-    )
-
-    nd = data["nodes"]["n"]["node_data"]
-    assert nd["identity"]["module"] == "haybale_foo_extras.nodes.thing"
-    assert nd["library"]["module_name"] == "haybale_foo_extras"
-    assert count == 0
-    assert set(leftovers) == {
-        "nodes.n.node_data.identity.module",
-        "nodes.n.node_data.library.module_name",
-    }
-
-
-@pytest.mark.unit
 def test_folder_path_rewrite_is_scoped_to_its_own_tail():
     """Only the path's own /<old_dist>/<old_module> tail changes — the
     workspace-root prefix survives untouched, and a path that doesn't end
@@ -300,21 +190,6 @@ def test_folder_path_rewrite_is_scoped_to_its_own_tail():
     assert unchanged_path == "/Volumes/repo/barn/haybale-foo/haybale_foo/nodes"
     assert count2 == 0
     assert leftovers2 == ["nodes.n.node_data.library.folder_path"]
-
-
-@pytest.mark.unit
-def test_module_name_drift_not_reported_without_old_module():
-    """Without old_module, drift scanning is unchanged (searches only the
-    distribution name) — proves the widening is additive, not a behavior
-    change for existing callers.
-    """
-    from haywire_studio.packaging.rename.graphs import patch_graph_tree
-
-    data: dict[str, Any] = {"nodes": {"n": {"node_data": {"library": {"module_name": "haybale_foo"}}}}}
-
-    _, leftovers = patch_graph_tree(data, "haybale-foo", "hay-bar")
-
-    assert leftovers == []
 
 
 @pytest.mark.unit

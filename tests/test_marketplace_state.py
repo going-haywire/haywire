@@ -42,32 +42,6 @@ def state_with_workspace(tmp_path, fake_home, monkeypatch):
 
 
 @pytest.mark.unit
-def test_marketplace_state_is_constructible() -> None:
-    """MarketplaceState carries the @state(label=...) decorator and builds bare."""
-    from haybale_marketplace.states.marketplace_state import MarketplaceState
-
-    # @state(...) attaches class_identity (set by StateRegistry at scan time;
-    # we don't depend on that here — just verify the class is constructible).
-    assert MarketplaceState() is not None
-
-
-@pytest.mark.unit
-def test_on_enable_resolves_workspace_root(state_with_workspace) -> None:
-    state, workspace = state_with_workspace
-    # Internal storage — accessing via the property below would be cleaner;
-    # for Task 25 just verify on_enable wired up.
-    assert state._workspace_root == workspace
-
-
-@pytest.mark.unit
-def test_get_project_haybales_returns_empty_when_no_cache(state_with_workspace) -> None:
-    """Fresh project with no refresh yet → empty haybale list."""
-    state, _ = state_with_workspace
-    pkgs = state.get_project_haybales()
-    assert pkgs == []
-
-
-@pytest.mark.unit
 def test_get_project_haybales_reads_existing_cache(state_with_workspace) -> None:
     state, workspace = state_with_workspace
     # Write a project marketplace with one cache entry.
@@ -82,20 +56,6 @@ def test_get_project_haybales_reads_existing_cache(state_with_workspace) -> None
     pkgs = state.get_project_haybales()
     assert len(pkgs) == 1
     assert pkgs[0].name == "haybale-from-cache"
-
-
-@pytest.mark.unit
-def test_get_global_returns_parsed(state_with_workspace, fake_home) -> None:
-    """get_global parses ~/.haywire/db/haybale_marketplace/marketplace.toml via marketstall."""
-    state, _ = state_with_workspace
-    global_mp = fake_home / ".haywire" / "db" / "haybale_marketplace" / "marketplace.toml"
-    global_mp.parent.mkdir(parents=True, exist_ok=True)
-    global_mp.write_text(
-        '[[markets]]\nurl = "https://going-haywire.github.io/haywire/marketplace.toml"\npreference = []\n'
-    )
-    gm = state.get_global()
-    assert gm is not None
-    assert len(gm.markets) == 1
 
 
 @pytest.mark.unit

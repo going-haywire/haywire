@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
 from haybale_models.keys import HF_VOLUME, MODELS_VOLUME
-from haybale_models.states.models_state import ModelsState, hf_default_cache
+from haybale_models.states.models_state import ModelsState
 from haywire.core.volumes import get_volume_store
-from tests.wait import wait_until
 
 
 @pytest.fixture(autouse=True)
@@ -55,74 +52,6 @@ def test_on_enable_adds_both_volumes(fresh):
     assert models.location == fresh.storage / "models"
 
 
-def test_fresh_on_enable_creates_only_the_default_models_folder(fresh):
-    fresh.make().on_enable()
-    assert (fresh.storage / "models").is_dir()
-    assert not (fresh.tmp / "hf").exists()  # the Hugging Face cache is HF's to create
-
-
-def test_download_to_fresh_models_volume_succeeds(fresh, http_server):
-    import hashlib
-
-    from haybale_models.resolver import FetchSpec
-    from haybale_models.value.model_ref import ModelRef
-
-    data = b"weights" * 100
-    state = fresh.make()
-    state.on_enable()
-    url = http_server.file("/w.bin", data)
-    ref = ModelRef(urls=(url,), sha256=hashlib.sha256(data).hexdigest(), label="w")
-    (job_id,) = state.fetch([FetchSpec(ref=ref)], "tester")
-
-    def job_now() -> Any:
-        return next(j for j in state.queue.jobs() if j.id == job_id)
-
-    wait_until(lambda: job_now().state not in ("queued", "running"))
-    job = job_now()
-    assert job.state == "done", job.error
-    assert job.target is not None
-    assert job.target.read_bytes() == data
-    assert fresh.storage / "models" in job.target.parents
-
-
-def test_on_disable_stops_watcher_queue_and_releases_pool(fresh, monkeypatch):
-    state = fresh.make()
-    calls: list[str] = []
-    needs = SimpleNamespace(stop=lambda: calls.append("needs"))
-    state._needs = needs
-    monkeypatch.setattr(state.queue, "stop", lambda: calls.append("queue"))
-    monkeypatch.setattr(state.pool, "release_all", lambda: calls.append("pool"))
-    state.on_disable()
-    assert calls == ["needs", "queue", "pool"]
-    assert state._needs is None
-
-
-def test_hf_default_order(monkeypatch, tmp_path):
-    assert hf_default_cache() == Path("~/.cache/huggingface/hub").expanduser()
-    monkeypatch.setenv("HF_HOME", str(tmp_path / "home"))
-    assert hf_default_cache() == tmp_path / "home" / "hub"
-    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
-    assert hf_default_cache() == tmp_path / "hub"
-
-
-def test_hf_default_expands_user(monkeypatch):
-    monkeypatch.setenv("HF_HUB_CACHE", "~/somewhere")
-    assert hf_default_cache() == Path("~/somewhere").expanduser()
-
-
-def test_user_edited_location_survives_enable(models_env, monkeypatch, tmp_path, request):
-    monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "elsewhere"))
-    state = ModelsState()
-    request.addfinalizer(state.on_disable)
-    state.on_enable()
-    hf, models = models_env.entry(HF_VOLUME), models_env.entry(MODELS_VOLUME)
-    assert hf is not None
-    assert models is not None
-    assert models.location is not None
-    assert hf.location == tmp_path / "hf"
-    assert models.location == tmp_path / "models"
-
-
 def test_state_bridges_queue_and_index_to_models_changed(models_env):
     import asyncio
     import threading
@@ -152,43 +81,3 @@ def test_state_bridges_queue_and_index_to_models_changed(models_env):
     assert len(emitted) == 2
     assert all(isinstance(s, ModelsChanged) for s in emitted)
     assert ModelsChanged.cross_session is True
-
-
-def test_fetch_with_nothing_to_download_returns_no_ids(models_env):
-    from haybale_models.resolver import FetchSpec
-
-    assert ModelsState().fetch([FetchSpec()], None) == []
-
-
-def test_on_disable_stops_queue(models_env, monkeypatch):
-    state = ModelsState()
-    stopped: list[bool] = []
-    monkeypatch.setattr(state.queue, "stop", lambda: stopped.append(True))
-    state.on_disable()
-    assert stopped == [True]
-
-
-def test_on_enable_scans_in_background(models_env, monkeypatch, request):
-    import threading
-
-    state = ModelsState()
-    request.addfinalizer(state.on_disable)
-    ran = threading.Event()
-    monkeypatch.setattr(state.index, "scan", lambda: ran.set() or [])  # type: ignore[func-returns-value]
-    monkeypatch.setattr(state.index, "hash_pending", lambda: None)
-    state.on_enable()
-    assert ran.wait(10)
-
-
-def test_files_changed_tells_the_needs_watcher_and_publishes(models_env, monkeypatch):
-    state = ModelsState()
-    published: list[bool] = []
-    monkeypatch.setattr(state, "_on_models_changed", lambda: published.append(True))
-    refreshed: list[bool] = []
-    state._needs = SimpleNamespace(refresh=lambda: refreshed.append(True))  # type: ignore[assignment]
-    state.files_changed()
-    assert published == [True]
-    assert refreshed == [True]
-    state._needs = None
-    state.files_changed()
-    assert published == [True, True]

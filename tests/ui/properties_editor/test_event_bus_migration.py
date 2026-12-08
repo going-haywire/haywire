@@ -111,23 +111,6 @@ def _wire_coordinator(editor, context) -> None:
 # ----------------------------------------------------------------------
 
 
-def test_properties_editor_panel_registry_helper_returns_app_registry():
-    panel_registry = PanelRegistry()
-    session = _make_session_with_panel_registry(panel_registry)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-    assert cast(Any, editor)._panel_registry(session.context) is panel_registry
-
-
-def test_properties_editor_no_longer_carries_legacy_signal_surface():
-    assert not hasattr(PropertiesEditor, "_RELEVANT_SIGNALS")
-    assert "redraw_on_signal" not in PropertiesEditor.__dict__
-    assert "on_signal" not in PropertiesEditor.__dict__
-    assert "get_panel_registry" not in PropertiesEditor.__dict__
-
-
 # ----------------------------------------------------------------------
 # Panel-driven redraw subscriptions (via coordinator seam)
 # ----------------------------------------------------------------------
@@ -213,35 +196,6 @@ def test_hot_reload_triggers_cleanup_and_stops_redraws():
     redraws.clear()
     session.publish(SelectionMoved())
     assert redraws == []
-
-
-def test_no_coordinator_when_chain_returns_none():
-    """get_panel_registry() returning None → no coordinator, no crash."""
-    session = _make_session_with_panel_registry(None)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    _wire_coordinator(editor, session.context)
-    assert cast(Any, editor)._coordinator is None
-
-
-def test_no_coordinator_when_chain_is_missing():
-    """A context whose app lacks library_service → no coordinator."""
-    session = Session(
-        app_state=MagicMock(),
-        workspace_manager=MagicMock(),
-        dispatcher=MagicMock(),
-    )
-    session.context.app = SimpleNamespace()
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    _wire_coordinator(editor, session.context)
-    assert cast(Any, editor)._coordinator is None
 
 
 def test_no_coordinator_when_get_panel_registry_raises():

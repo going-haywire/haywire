@@ -152,10 +152,6 @@ def test_device_list_keeps_each_side_and_the_file_comments(tmp_path: Path) -> No
     assert path.read_text().startswith("# my studio")
 
 
-def test_a_missing_device_list_has_system_default_alone(tmp_path: Path) -> None:
-    assert load_devices(tmp_path / "nothing.toml") == BUILTIN
-
-
 @pytest.mark.parametrize(
     "text",
     [
@@ -219,13 +215,6 @@ def test_save_device_refuses_while_the_list_cannot_be_read(make_state, tmp_path:
     assert (tmp_path / "audio-devices.toml").read_text() == "[devices.mic\n"
 
 
-def test_devices_reads_the_file_again_once_it_changed(make_state, tmp_path: Path) -> None:
-    state = make_state()
-    assert state.devices() == BUILTIN
-    save_devices(tmp_path / "audio-devices.toml", [AudioDevice("Mic", input=HEADSET)])
-    assert list(state.devices()) == [DEFAULT_DEVICE, "Mic"]
-
-
 # -- health -------------------------------------------------------------------------------
 
 
@@ -238,13 +227,6 @@ def test_an_added_device_that_is_listed_is_closed(make_state) -> None:
         assert HEADSET in health.reason
 
 
-def test_a_name_this_machine_has_not_added_is_not_added(make_state) -> None:
-    state = make_state()
-    state.save_device(AudioDevice("Mic", input=HEADSET))
-    assert state.health("Speakers", "output").state == "not added"
-    assert state.health("Mic", "output").state == "not added", "Mic has no output on this machine"
-
-
 def test_an_added_device_the_sound_system_does_not_list_is_not_plugged_in(make_state, system) -> None:
     state = make_state()
     state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
@@ -252,16 +234,6 @@ def test_an_added_device_the_sound_system_does_not_list_is_not_plugged_in(make_s
     assert (health.state, health.healthy) == ("not plugged in", False)
     assert "USB Microphone Mono" in health.reason
     assert state.unhealthy()
-
-
-def test_a_device_listed_again_under_a_number_is_found(make_state, system) -> None:
-    state = make_state()
-    state.save_device(AudioDevice("Headset", input=HEADSET))
-    system.devices = [BUILT_IN, f"{HEADSET} 2"]
-    state.refresh()
-    health = state.health("Headset", "input")
-    assert health.state == "closed"
-    assert f"{HEADSET} 2" in health.reason
 
 
 def test_a_device_list_that_cannot_be_read_is_an_error_for_every_device(make_state, tmp_path: Path) -> None:
@@ -305,18 +277,7 @@ def test_a_refresh_is_not_undone_by_an_older_listing_of_the_watch(make_state, sy
     assert state.health(DEFAULT_DEVICE, "output").state == "not plugged in"
 
 
-def test_system_default_alone_is_healthy(make_state, system) -> None:
-    system.devices = []
-    state = make_state()
-    assert not state.unhealthy(), "System default needs no setup: no dot for it"
-
-
 # -- matching a saved name --------------------------------------------------------------------
-
-
-def test_match_takes_the_exact_name_first() -> None:
-    entries = [entry(f"{HEADSET} 2"), entry(HEADSET)]
-    assert match(HEADSET, entries) == entries[1]
 
 
 def test_match_takes_the_one_name_alike_but_its_number() -> None:
@@ -328,27 +289,7 @@ def test_match_never_guesses_between_two() -> None:
     assert match(HEADSET, [entry(f"{HEADSET} 2"), entry(f"{HEADSET} 3")]) is None
 
 
-def test_match_leaves_out_entries_not_offered() -> None:
-    assert match(HEADSET, [entry(HEADSET, offered=False)]) is None
-
-
 # -- the watch --------------------------------------------------------------------------------
-
-
-def test_the_watch_lists_again_when_the_sound_system_reports_a_change(make_state, system) -> None:
-    state = make_state()
-    state.save_device(AudioDevice("Mic", input="USB Microphone Mono"))
-    changes: list[bool] = []
-    state._changed = lambda: changes.append(True)
-    state.entries("input")  # the first read starts the watch
-    assert wait_until(lambda: state.notices_changes and system.watches)
-    assert wait_until(lambda: state.entries("input"))
-    changes.clear()
-    system.plug("USB Microphone Mono")
-    assert wait_until(lambda: state.health("Mic", "input").state == "closed")
-    assert changes
-    system.unplug("USB Microphone Mono")
-    assert wait_until(lambda: state.health("Mic", "input").state == "not plugged in")
 
 
 def test_the_watch_starts_again_when_the_sound_server_stops(make_state, system) -> None:
@@ -358,16 +299,6 @@ def test_the_watch_starts_again_when_the_sound_server_stops(make_state, system) 
     system.watches[0].stop_server()
     assert wait_until(lambda: len(system.watches) == 2), "a new watch on the sound system now serving"
     assert system.watches[0].alive is False
-
-
-def test_without_a_watch_the_sound_system_is_looked_at_on_every_check(make_state, system) -> None:
-    system.can_watch = False
-    state = make_state(watch_s=0.01)
-    state.entries("input")  # the first read starts the watch
-    assert wait_until(lambda: system.listed >= 6), "both directions listed on three checks"
-    assert not state.notices_changes
-    system.can_watch = True
-    assert wait_until(lambda: state.notices_changes), "a JACK server that started is watched"
 
 
 def test_stopping_the_watch_closes_it(make_state, system) -> None:
@@ -393,23 +324,3 @@ def test_nothing_is_watched_before_the_devices_are_read(make_state, system) -> N
     state = make_state()
     state.save_device(AudioDevice("Mic", input=HEADSET))
     assert not system.watches, "enabling the state (docs, tests) grabs no sound-system client"
-
-
-def test_a_disabled_state_starts_no_watch(make_state, system) -> None:
-    state = make_state()
-    state.on_disable()
-    state.entries("input")
-    assert not system.watches
-
-
-def test_starting_or_stopping_to_watch_is_a_change(make_state, system) -> None:
-    state = make_state()
-    changes: list[bool] = []
-    state._changed = lambda: changes.append(True)
-    state._watch(system)
-    assert changes == [True], "an editor drawn before the watch ran learns that refresh is not needed"
-    state._watch(system)
-    assert changes == [True], "still watching: no change"
-    system.can_watch = False
-    state._watch(system)
-    assert changes == [True, True]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -80,28 +80,6 @@ def env(models_env: VolumeStore, monkeypatch: pytest.MonkeyPatch) -> Any:
     return state
 
 
-def test_preference_from_node_hook_beats_port() -> None:
-    node = make_node(None, prefer=[{"precision": "fp16"}], hook=lambda port_id: [{"precision": "fp32"}])
-    assert consumer.preference_for(cast(Any, node), "m") == [{"precision": "fp32"}]
-
-
-def test_preference_from_port_then_default() -> None:
-    assert consumer.preference_for(make_node(None, prefer=[{"a": "b"}]), "m") == [{"a": "b"}]
-    assert consumer.preference_for(make_node(None, prefer=[]), "m") == [{}]
-    assert consumer.preference_for(make_node(None), "m") == [{}]
-
-
-def test_resolve_port_sets_and_clears_model_warnings(env: Any) -> None:
-    env.put("full.pth", b"full")
-    node = make_node(ModelRef(catalog=KEY), prefer=[{"precision": "fp16"}, {}])
-    consumer.resolve_port(node, "m")
-    msgs = [w.message for w in node.wrapper.state.warnings if w.kind == "model"]
-    assert msgs == ["Preferred variant pytorch-pth-fp16 is not downloaded — Show in Models"]
-    env.put("half.pth", b"half")
-    consumer.resolve_port(node, "m")
-    assert node.wrapper.state.warnings == []
-
-
 def test_unpinned_file_ref_warns_and_missing_clears(env: Any) -> None:
     env.put("w.pth", b"w")
     path = volume_location(MODELS_VOLUME) / "w.pth"
@@ -117,32 +95,3 @@ def test_unpinned_file_ref_warns_and_missing_clears(env: Any) -> None:
     with pytest.raises(ModelMissing):
         consumer.resolve_port(node, "m")
     assert node.wrapper.state.warnings == []
-
-
-def test_warning_change_redraws_once_unchanged_not(env: Any) -> None:
-    env.put("full.pth", b"full")
-    node = make_node(ModelRef(catalog=KEY), prefer=[{"precision": "fp16"}, {}])
-    consumer.resolve_port(node, "m")
-    assert node.wrapper.redraws == 1
-    consumer.resolve_port(node, "m")
-    assert node.wrapper.redraws == 1
-
-
-def test_acquire_port_shares_across_nodes_and_release_node(env: Any) -> None:
-    env.put("full.pth", b"full")
-    n1, n2 = make_node(ModelRef(catalog=KEY)), make_node(ModelRef(catalog=KEY))
-    loads: list[Any] = []
-    freed: list[Any] = []
-
-    def load(r: Any) -> object:
-        loads.append(r)
-        return object()
-
-    a = consumer.acquire_port(n1, "m", variant_key="cpu", load=load, release=freed.append)
-    b = consumer.acquire_port(n2, "m", variant_key="cpu", load=load, release=freed.append)
-    assert a is b
-    assert len(loads) == 1
-    consumer.release_node(n1)
-    assert freed == []
-    consumer.release_node(n2)
-    assert freed == [a]

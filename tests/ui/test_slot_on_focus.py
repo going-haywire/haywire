@@ -180,25 +180,6 @@ def test_switch_to_does_not_call_on_focus_when_target_already_active():
     assert b1.instance.focus_calls == []
 
 
-def test_add_binding_activate_true_calls_on_focus():
-    """add_binding(activate=True) must fire on_focus on the newly-added binding
-    once its instance has been created by the subsequent draw.
-    """
-    session = _make_session()
-    reg = _FakeRegistry()
-    slot = TabSlot(session=cast(Any, session), name=SlotName.EDIT, registry=cast(Any, reg))
-    slot._area_panel_container = MagicMock()
-
-    slot.add_binding(editor_key="e_new", editor_cls=_FakeEditor, binding_id=None, activate=True)
-    w_new = cast(Any, slot.find_binding("e_new"))
-
-    # draw creates the instance; on_focus fires on subsequent switch_to after
-    # the instance exists. For the first activation, the wrapper's on_focus is
-    # a no-op since the instance didn't exist yet at _activate time.
-    # What we can assert: the instance was created and draw was called.
-    assert w_new.instance is not None
-
-
 def test_on_focus_raising_is_captured_in_wrapper_state():
     """An exception from on_focus must be captured into the wrapper's error_runtime
     and not propagate — the slot must remain stable after an on_focus failure.

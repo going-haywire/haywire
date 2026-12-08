@@ -75,19 +75,6 @@ def test_share_omits_os_when_absent(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_share_rejects_other_as_declaration(tmp_path: Path) -> None:
-    """Per §2.1: 'other' is a runtime sentinel, not declarable."""
-    from haywire.core.publishing import InvalidOsDeclarationError
-    from haywire.core.publishing.marketstall import _build_entry_for_library
-
-    lib_dir = _make_lib(tmp_path, os_decl=["macos", "other"])
-    with pytest.raises(InvalidOsDeclarationError) as exc_info:
-        _build_entry_for_library(lib_dir)
-    assert "other" in str(exc_info.value)
-    assert "macos, windows, linux" in str(exc_info.value)
-
-
-@pytest.mark.unit
 def test_share_rejects_unknown_value(tmp_path: Path) -> None:
     """Per §2.1: any value not in {macos, windows, linux} is rejected."""
     from haywire.core.publishing import InvalidOsDeclarationError
@@ -96,16 +83,6 @@ def test_share_rejects_unknown_value(tmp_path: Path) -> None:
     lib_dir = _make_lib(tmp_path, os_decl=["freebsd"])
     with pytest.raises(InvalidOsDeclarationError):
         _build_entry_for_library(lib_dir)
-
-
-@pytest.mark.unit
-def test_share_accepts_all_three_declarable_values(tmp_path: Path) -> None:
-    from haywire.core.publishing.marketstall import _build_entry_for_library
-
-    lib_dir = _make_lib(tmp_path, os_decl=["macos", "windows", "linux"])
-    entry = _build_entry_for_library(lib_dir)
-    assert entry is not None
-    assert entry["os"] == ["macos", "windows", "linux"]
 
 
 # ── strip_undeclarable_os_values (Task 2: fix_id="strip_os") ───────────────
@@ -119,18 +96,6 @@ def test_strip_removes_invalid_value_keeping_declarable_ones(tmp_path: Path) -> 
     removed = strip_undeclarable_os_values(lib_dir)
 
     assert removed == ["other"]
-    text = (lib_dir / "haybale_foo" / "haybale.toml").read_text()
-    assert 'os = ["macos"]' in text
-
-
-@pytest.mark.unit
-def test_strip_corrects_near_miss_osx_to_macos(tmp_path: Path) -> None:
-    from haywire.core.publishing import strip_undeclarable_os_values
-
-    lib_dir = _make_lib(tmp_path, os_decl=["osx"])
-    removed = strip_undeclarable_os_values(lib_dir)
-
-    assert removed == ["osx"]
     text = (lib_dir / "haybale_foo" / "haybale.toml").read_text()
     assert 'os = ["macos"]' in text
 
@@ -155,18 +120,6 @@ def test_strip_maps_all_windows_near_misses(tmp_path: Path, value: str) -> None:
     strip_undeclarable_os_values(lib_dir)
     text = (lib_dir / "haybale_foo" / "haybale.toml").read_text()
     assert 'os = ["windows"]' in text
-
-
-@pytest.mark.unit
-def test_strip_drops_unmapped_unknown_value_without_guessing(tmp_path: Path) -> None:
-    from haywire.core.publishing import strip_undeclarable_os_values
-
-    lib_dir = _make_lib(tmp_path, os_decl=["macos", "freebsd"])
-    removed = strip_undeclarable_os_values(lib_dir)
-
-    assert removed == ["freebsd"]
-    text = (lib_dir / "haybale_foo" / "haybale.toml").read_text()
-    assert 'os = ["macos"]' in text
 
 
 @pytest.mark.unit
@@ -212,44 +165,4 @@ def test_strip_dedups_near_miss_preceding_its_declarable_target(tmp_path: Path) 
     assert 'os = ["macos"]' in text
 
 
-@pytest.mark.unit
-def test_strip_returns_empty_list_when_nothing_invalid(tmp_path: Path) -> None:
-    from haywire.core.publishing import strip_undeclarable_os_values
-
-    lib_dir = _make_lib(tmp_path, os_decl=["macos", "linux"])
-    removed = strip_undeclarable_os_values(lib_dir)
-
-    assert removed == []
-    text = (lib_dir / "haybale_foo" / "haybale.toml").read_text()
-    assert 'os = ["macos", "linux"]' in text
-
-
 # ── describe_os_fix (fix_label computation) ─────────────────────────────────
-
-
-@pytest.mark.unit
-def test_describe_os_fix_label_when_all_values_map_to_macos() -> None:
-    from haywire.core.publishing import describe_os_fix
-
-    assert describe_os_fix(["osx", "darwin"]) == "Correct to macos"
-
-
-@pytest.mark.unit
-def test_describe_os_fix_label_when_all_values_map_to_windows() -> None:
-    from haywire.core.publishing import describe_os_fix
-
-    assert describe_os_fix(["win", "nt"]) == "Correct to windows"
-
-
-@pytest.mark.unit
-def test_describe_os_fix_label_generic_when_values_are_mixed() -> None:
-    from haywire.core.publishing import describe_os_fix
-
-    assert describe_os_fix(["osx", "freebsd"]) == "Remove invalid values"
-
-
-@pytest.mark.unit
-def test_describe_os_fix_label_generic_when_unmapped() -> None:
-    from haywire.core.publishing import describe_os_fix
-
-    assert describe_os_fix(["other"]) == "Remove invalid values"

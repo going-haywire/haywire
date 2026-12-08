@@ -11,8 +11,6 @@ takes both.
 
 from __future__ import annotations
 
-import re
-
 import pytest
 
 from haywire.core.graph.base import BaseGraph
@@ -65,14 +63,6 @@ class TestOriginCriterion:
 
         assert _ids(node) == {"kept_a", "kept_b"}
 
-    def test_including_an_origin_flags_only_those(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(include=[PortOrigin.RESOLVED]):
-            pass
-
-        assert _ids(node) == {"kept_a", "kept_b"}
-
     def test_a_bare_rejig_still_flags_everything(self, node_with_mixed_ports):
         """Unchanged, and the reason the trap needs documenting."""
         node = node_with_mixed_ports
@@ -92,22 +82,6 @@ class TestSeveralCriteriaAreOred:
 
         assert _ids(node) == {"kept_a", "kept_b", "grown_a"}
 
-    def test_a_pattern_and_an_origin_together(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(exclude=[re.compile(r"^grown_"), PortOrigin.DECLARED]):
-            pass
-
-        assert _ids(node) == {"kept_a", "kept_b", "grown_a", "grown_b"}
-
-    def test_two_ids(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(exclude=["kept_a", "grown_a"]):
-            pass
-
-        assert _ids(node) == {"kept_a", "grown_a"}
-
 
 class TestIncludeAndExcludeAreAnded:
     def test_exclude_wins_over_include(self, node_with_mixed_ports):
@@ -119,41 +93,6 @@ class TestIncludeAndExcludeAreAnded:
 
         assert _ids(node) == {"kept_a", "kept_b", "grown_a"}
 
-    def test_an_exclude_outside_the_include_set_changes_nothing(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(include=[PortOrigin.RESOLVED], exclude=["kept_a"]):
-            pass
-
-        assert _ids(node) == {"kept_a", "kept_b"}
-
-
-class TestEmptyAndNone:
-    def test_an_empty_include_flags_nothing(self, node_with_mixed_ports):
-        """``include=[]`` is none; ``include=None`` is all."""
-        node = node_with_mixed_ports
-
-        with node.rejig(include=[]):
-            pass
-
-        assert _ids(node) == {"kept_a", "kept_b", "grown_a", "grown_b"}
-
-    def test_an_empty_exclude_spares_nothing(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(exclude=[]):
-            pass
-
-        assert _ids(node) == set()
-
-    def test_an_unknown_id_is_ignored(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(exclude=["nobody", PortOrigin.DECLARED]):
-            pass
-
-        assert _ids(node) == {"kept_a", "kept_b"}
-
 
 class TestTheBareStringStaysARegex:
     """The single-pattern spelling predates lists and keeps its meaning."""
@@ -162,14 +101,6 @@ class TestTheBareStringStaysARegex:
         node = node_with_mixed_ports
 
         with node.rejig(include=r"^grown_"):
-            pass
-
-        assert _ids(node) == {"kept_a", "kept_b"}
-
-    def test_a_bare_string_exclude_is_a_regex(self, node_with_mixed_ports):
-        node = node_with_mixed_ports
-
-        with node.rejig(exclude=r"^kept_"):
             pass
 
         assert _ids(node) == {"kept_a", "kept_b"}

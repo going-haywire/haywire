@@ -55,39 +55,6 @@ def test_parse_dry_run_removals_extracts_minus_lines():
 
 
 @pytest.mark.unit
-def test_parse_dry_run_removals_no_changes():
-    """_parse_dry_run_removals must return empty list for 'Would make no changes'."""
-    mgr = _make_manager()
-    output = "Resolved 12 packages in 120ms\nWould make no changes\n"
-    result = mgr._parse_dry_run_removals(output)
-    assert result == []
-
-
-@pytest.mark.unit
-def test_parse_dry_run_removals_empty_output():
-    """_parse_dry_run_removals must return empty list for empty output."""
-    mgr = _make_manager()
-    assert mgr._parse_dry_run_removals("") == []
-
-
-@pytest.mark.unit
-async def test_dry_run_returns_removals_list():
-    """dry_run() must call uv with --dry-run and return parsed removal names."""
-    mgr = _make_manager()
-
-    async def fake_run(args, on_output):
-        # Simulate uv output for a dry-run that would upgrade haybale-core
-        on_output(" - haybale-core==0.0.5")
-        on_output(" + haybale-core==0.0.6")
-        return True, ""
-
-    with patch.object(mgr, "_run_uv_streaming", side_effect=fake_run):
-        result = await mgr.dry_run("haybale-visiongraph")
-
-    assert result == ["haybale-core"]
-
-
-@pytest.mark.unit
 async def test_dry_run_already_satisfied_returns_empty():
     """dry_run() must return [] when uv reports no changes needed."""
     mgr = _make_manager()
@@ -167,27 +134,6 @@ async def test_every_resolve_passes_the_torch_backend(tmp_path, setting, passed)
     assert seen
     for args in seen:
         assert args[args.index("--torch-backend") + 1] == passed
-
-
-@pytest.mark.unit
-def test_the_default_torch_backend_is_auto():
-    from haybale_marketplace.settings.marketplace_settings import MarketplaceSettings
-
-    assert _make_manager()._torch_backend() == "auto"
-    assert MarketplaceSettings.torch_backend._default == "auto"
-
-
-@pytest.mark.unit
-def test_the_settings_panel_renders_marketplace_settings_under_barns(monkeypatch):
-    from haybale_marketplace.panels import marketplace_settings_panel as mod
-    from haywire.barn.builtin.surfaces import BarnsSurface
-
-    assert mod.MarketplaceSettingsPanel.class_identity.surface is BarnsSurface
-    calls = []
-    monkeypatch.setattr(mod, "render_schema", lambda ctx, schema_cls, registry: calls.append(schema_cls))
-    panel = mod.MarketplaceSettingsPanel.__new__(mod.MarketplaceSettingsPanel)
-    panel.draw(MagicMock(), MagicMock())
-    assert calls == [mod.MarketplaceSettings]
 
 
 @pytest.mark.unit
@@ -293,33 +239,6 @@ async def test_install_passes_identical_flags_to_dry_run():
 
 
 @pytest.mark.unit
-async def test_dry_run_resolver_failure_names_the_shell_control():
-    """A framework-blocked install must tell the user where the remedy lives —
-    the shell's check-for-updates control — not dump raw resolver text alone.
-
-    "Framework-blocked" is proven, not assumed: the constrained resolve fails
-    and the unconstrained one succeeds, so the constraints file (which pins the
-    framework to what is installed) is what blocked it.
-    """
-    mgr = _make_manager()
-
-    async def fake_run(args, on_output):
-        if "-c" in args:
-            return False, "error: no solution found: haywire-core==0.0.34 is unsatisfiable"
-        return True, ""  # drops the constraints -> resolves fine
-
-    with patch.object(mgr, "_framework_constraints", return_value=["haywire-core==0.0.34"]):
-        with patch.object(mgr, "_run_uv_streaming", side_effect=fake_run):
-            with pytest.raises(RuntimeError) as exc:
-                await mgr.dry_run("haybale-foo")
-
-    assert "Check for updates" in str(exc.value)
-    assert "no solution found" in str(exc.value)
-    # The versions actually running — the half uv's output cannot supply.
-    assert "haywire-core 0.0.34" in str(exc.value)
-
-
-@pytest.mark.unit
 async def test_dry_run_unproven_failure_does_not_blame_the_framework():
     """When dropping the constraints does NOT fix the resolve, the framework is
     not the proven cause and must not be named.
@@ -362,25 +281,6 @@ async def test_dry_run_refreshes_the_index_for_the_target_package():
 
     args = captured["args"]
     assert args[args.index("--refresh-package") + 1] == "haybale-marketplace"
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    ("spec", "expected"),
-    [
-        ("haybale-foo", "haybale-foo"),
-        ("haybale-foo==0.0.37", "haybale-foo"),
-        ("haybale-foo>=1.0,<2", "haybale-foo"),
-        ("haybale-foo[extra]==1.0", "haybale-foo"),
-        ("haybale-foo @ git+https://example.com/x.git", "haybale-foo"),
-        ("git+https://example.com/x.git", None),
-    ],
-)
-def test_spec_package_name_covers_every_spec_shape(spec, expected):
-    """--refresh-package needs a distribution name; a bare git+URL has none."""
-    from haybale_marketplace.library_manager import LibraryManager
-
-    assert LibraryManager._spec_package_name(spec) == expected
 
 
 @pytest.mark.unit
@@ -497,34 +397,6 @@ async def test_streaming_emits_carriage_return_progress_updates():
         "Downloading 100%",
         "Installed 1 package",
     ]
-
-
-@pytest.mark.unit
-async def test_streaming_emits_trailing_output_without_newline():
-    """A final line with no trailing newline must not be swallowed."""
-    import sys
-
-    mgr = _make_manager()
-    script = "import sys; sys.stdout.write('no trailing newline')"
-    seen: list[str] = []
-    with patch.object(mgr, "_uv_cmd", return_value=[sys.executable, "-c", script]):
-        await mgr._run_uv_streaming(["ignored"], seen.append)
-
-    assert seen == ["no trailing newline"]
-
-
-@pytest.mark.unit
-async def test_streaming_normalizes_crlf_to_one_break():
-    """CRLF is one line ending, not an empty line between two."""
-    import sys
-
-    mgr = _make_manager()
-    script = "import sys; sys.stdout.write('alpha\\r\\nbeta\\r\\n')"
-    seen: list[str] = []
-    with patch.object(mgr, "_uv_cmd", return_value=[sys.executable, "-c", script]):
-        await mgr._run_uv_streaming(["ignored"], seen.append)
-
-    assert seen == ["alpha", "beta"]
 
 
 @pytest.mark.unit

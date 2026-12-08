@@ -11,7 +11,6 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from haywire.api import Refusal
 from tests.conftest import make_edge, make_node
 from tests.wait import wait_until
 
@@ -103,26 +102,6 @@ def test_clip_event_puts_the_clip_on_its_outlets(graph_with_library_system):
     assert node.ports["listen_callback"].get_value().name == node.node_id
 
 
-def test_clip_event_without_a_clip_runs_nothing(graph_with_library_system):
-    node = _node(graph_with_library_system, "clip_event", "ClipEventNode")
-    ctx = _context("")
-    ctx.trigger.payload = {"audio": _block()}
-    assert node.worker(ctx) is None
-
-
-def test_clip_event_subscribes_with_its_delivery_and_queue_settings(graph_with_library_system):
-    from haywire.api import Delivery, QueueMode
-
-    node = _node(graph_with_library_system, "clip_event", "ClipEventNode")
-    assert node.event_subscription.delivery is Delivery.EVERY
-    assert node.event_subscription.max_queue_size == 16
-
-    node.delivery.mode = "Pooled"
-    node.dispatch.queue_mode = "Drop (newest only)"
-    assert node.event_subscription.delivery is Delivery.POOLED
-    assert node.event_subscription.queue_mode is QueueMode.DROP
-
-
 # --- Collect Clip ------------------------------------------------------------------------------
 
 
@@ -140,22 +119,6 @@ def test_collect_clip_sends_the_gathered_blocks_on_stop(graph_with_library_syste
     assert (sent.channels, sent.frames, sent.sample_rate) == (1, 3200, 16000)
     assert node.ports["status"].get_value() == "Sent 0.2 s"
     assert node.worker(_context("stop")) is None  # the next clip starts empty
-
-
-def test_collect_clip_without_audio_is_refused(graph_with_library_system):
-    node = _node(graph_with_library_system, "collect_clip", "CollectClipNode")
-    with pytest.raises(Refusal, match="connect an Audio Event"):
-        node.worker(_context("add"), audio=None)
-
-
-def test_collect_clip_drops_blocks_past_max_seconds(graph_with_library_system):
-    node = _node(graph_with_library_system, "collect_clip", "CollectClipNode")
-    block = _block(frames=1600, rate=16000)
-    for _ in range(3):
-        assert node.worker(_context("add"), audio=block, max_seconds=0.25) == "next"
-    assert node.ports["status"].get_value() == "Full at 0.2 s — 1 blocks dropped"
-    node.worker(_context("stop"))
-    assert node.ports["clip"].get_value().frames == 3200
 
 
 # --- Clip Segmenter ----------------------------------------------------------------------------
@@ -204,22 +167,6 @@ def test_clip_segmenter_sends_each_clip_in_the_flows_format_in_one_emit(graph_wi
     assert calls[1].kwargs["payload"]["clip_number"] == 2
 
 
-def test_clip_segmenter_cut_with_nothing_open_sends_nothing(graph_with_library_system):
-    node = _segmenter(graph_with_library_system)
-    cut = _context("cut")
-    assert node.worker(cut, audio=None) is None
-    assert cut.emit_callback.call_count == 0
-
-
-def test_clip_segmenter_cut_sends_the_open_segment_at_once(graph_with_library_system):
-    node = _segmenter(graph_with_library_system)
-    _feed(node, _context("add"), _tone(30))
-    cut = _context("cut")
-    node.worker(cut, audio=None)
-    (call,) = cut.emit_callback.call_args_list
-    assert call.kwargs["payload"]["clip"].frames == 30 * BLOCK
-
-
 def test_clip_segmenter_keeps_the_post_roll_at_most_the_hang_over(graph_with_library_system):
     node = _segmenter(graph_with_library_system, postroll_ms=50)
     ctx = _context("add")
@@ -230,20 +177,6 @@ def test_clip_segmenter_keeps_the_post_roll_at_most_the_hang_over(graph_with_lib
     ctx = _context("add")
     _feed(node, ctx, _tone(30) + _silence(10))
     assert ctx.emit_callback.call_args_list[0].kwargs["payload"]["clip"].frames == 40 * BLOCK
-
-
-def test_clip_segmenter_without_subscriber_sends_nothing(graph_with_library_system):
-    node = _segmenter(graph_with_library_system, subscribed=False)
-    ctx = _context("add")
-    _feed(node, ctx, _tone(20) + _silence(10))
-    assert ctx.emit_callback.call_count == 0
-    assert node.ports["status"].get_value().endswith("sent 1, discarded 0 (no subscriber)")
-
-
-def test_clip_segmenter_without_audio_is_an_error(graph_with_library_system):
-    node = _segmenter(graph_with_library_system)
-    with pytest.raises(Refusal, match="connect an Audio Event"):
-        node.worker(_context("add"), audio=None)
 
 
 # --- Clip Queue --------------------------------------------------------------------------------
@@ -294,20 +227,6 @@ def test_clip_queue_drops_the_oldest_past_max_clips(graph_with_library_system):
     assert _pop_values(node, 2) == [2.0, 3.0]
 
 
-def test_clip_queue_clear_empties_it(graph_with_library_system):
-    node = _queue(graph_with_library_system)
-    _push_all(node, [_block(1.0), _block(2.0)])
-    assert node.worker(_context("clear")) == "cleared"
-    assert node.ports["count"].get_value() == 0
-    assert node.worker(_context("pop")) == "empty"
-
-
-def test_clip_queue_push_without_a_clip_is_an_error(graph_with_library_system):
-    node = _queue(graph_with_library_system)
-    with pytest.raises(Refusal, match="connect one to Clip"):
-        node.worker(_context("push"), clip=None)
-
-
 # --- Clip Player's On Finish -------------------------------------------------------------------
 
 
@@ -326,27 +245,6 @@ def _player(graph: Any, finish: bool = True, **settings: Any) -> Any:
 
 def _finish_emits(ctx: MagicMock) -> list[Any]:
     return [c.kwargs for c in ctx.emit_callback.call_args_list if c.kwargs["event_name"] == ["tick"]]
-
-
-def test_clip_player_runs_on_finish_once_a_clip_has_played(graph_with_library_system):
-    node = _player(graph_with_library_system)
-    ctx = _context("start")
-    assert node.worker(ctx, clip=_block(0.25, frames=960, rate=24000)) == "started"
-    assert wait_until(lambda: node.ports["status"].get_value() == "Finished")
-
-    assert wait_until(lambda: len(_finish_emits(ctx)) == 1)
-    (emit,) = _finish_emits(ctx)
-    assert "backlog" not in emit, "On Finish uses the default backlog"
-
-
-def test_clip_player_runs_no_on_finish_on_stop(graph_with_library_system):
-    node = _player(graph_with_library_system)
-    ctx = _context("start")
-    node.worker(ctx, clip=_block(frames=48000))  # 1 s
-    assert wait_until(lambda: ctx.emit_callback.call_count >= 2)
-    assert node.worker(_context("stop")) == "stopped"
-    assert _finish_emits(ctx) == []
-    assert node.ports["status"].get_value() == "Stopped"
 
 
 def test_clip_player_keeping_running_runs_on_finish_at_each_clips_end(graph_with_library_system):

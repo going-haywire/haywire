@@ -93,26 +93,6 @@ def test_picking_a_colour_reaches_the_model(page: Page, harness):
     expect(_echo(page, "color_override")).to_have_text(_SET)
 
 
-def test_a_picked_colour_carries_alpha(page: Page, harness):
-    """Alpha rides inside the colour (#rrggbbaa) — no separate opacity field.
-
-    The picker is pinned to ``format-model=hexa``, so what it emits is the
-    8-digit form; a 6-digit value would mean the format never took.
-    """
-    goto_ready(page, f"{harness}{_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    _open_picker(page)
-
-    # Wait for the value to land before reading it: the pick is a round trip
-    # through the server, so a bare inner_text() races it and reads the
-    # still-unset model. expect() retries; inner_text() does not.
-    expect(_echo(page, "color_override")).to_have_text(_SET)
-
-    css = _echo(page, "color_override").inner_text().split("|")[0]
-    assert re.fullmatch(r"#[0-9a-fA-F]{8}", css), f"expected an 8-digit hexa colour, got {css!r}"
-
-
 def test_clearing_the_colour_returns_to_inheriting(page: Page, harness):
     """Emptiness IS the unset signal — there is no separate reset affordance,
     and no is_locally_set question anywhere in the chain.

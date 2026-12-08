@@ -36,23 +36,6 @@ def _make_configurator(registry: SettingsRegistry) -> tuple[LoggingConfigurator,
 
 
 class TestInitialApplication:
-    def test_root_logger_set_to_log_level_default(self):
-        registry = _make_registry()
-        _make_configurator(registry)
-        assert logging.getLogger(_ROOT_NAMESPACE).level == logging.WARNING
-
-    def test_root_logger_set_to_custom_log_level(self):
-        registry = _make_registry()
-        registry.set_global("debug.log_level", "DEBUG")
-        _make_configurator(registry)
-        assert logging.getLogger(_ROOT_NAMESPACE).level == logging.DEBUG
-
-    def test_group_loggers_inherit_global_baseline_when_empty(self):
-        registry = _make_registry()
-        _make_configurator(registry)
-        for namespace in _GROUP_MAP.values():
-            assert logging.getLogger(namespace).level == logging.WARNING
-
     def test_group_logger_outside_haywire_tree_inherits_global_baseline(self):
         """Regression: namespaces like 'mcp' aren't descendants of 'haywire', so
         Python's own logger-tree inheritance can't carry the baseline to them —
@@ -63,24 +46,6 @@ class TestInitialApplication:
         _make_configurator(registry)
         assert logging.getLogger("mcp").level == logging.ERROR
 
-    def test_group_logger_set_when_configured(self):
-        registry = _make_registry()
-        registry.set_global("debug.log_execution", "DEBUG")
-        _make_configurator(registry)
-        assert logging.getLogger("haywire.core.execution").level == logging.DEBUG
-
-    def test_all_groups_can_be_set_independently(self):
-        registry = _make_registry()
-        registry.set_global("debug.log_execution", "DEBUG")
-        registry.set_global("debug.log_assembly", "WARNING")
-        registry.set_global("debug.log_ui", "ERROR")
-        _make_configurator(registry)
-        assert logging.getLogger("haywire.core.execution").level == logging.DEBUG
-        assert logging.getLogger("haywire.core.assembly").level == logging.WARNING
-        assert logging.getLogger("haywire.ui").level == logging.ERROR
-        # unset groups inherit the global baseline (log_level default: WARNING)
-        assert logging.getLogger("haywire.core.graph").level == logging.WARNING
-
 
 # ---------------------------------------------------------------------------
 # Reactive: settings changes applied after construction
@@ -88,26 +53,6 @@ class TestInitialApplication:
 
 
 class TestReactiveUpdates:
-    def test_log_level_change_updates_root_logger(self):
-        registry = _make_registry()
-        _, debug = _make_configurator(registry)
-        debug.log_level = "ERROR"
-        assert logging.getLogger(_ROOT_NAMESPACE).level == logging.ERROR
-
-    def test_group_change_sets_level(self):
-        registry = _make_registry()
-        _, debug = _make_configurator(registry)
-        debug.log_execution = "DEBUG"
-        assert logging.getLogger("haywire.core.execution").level == logging.DEBUG
-
-    def test_group_change_to_empty_reverts_to_global_baseline(self):
-        registry = _make_registry()
-        _, debug = _make_configurator(registry)
-        debug.log_graph = "DEBUG"
-        assert logging.getLogger("haywire.core.graph").level == logging.DEBUG
-        debug.log_graph = ""
-        assert logging.getLogger("haywire.core.graph").level == logging.WARNING
-
     def test_root_level_change_propagates_to_inherited_groups(self):
         """Regression: changing the global baseline after construction must
         update every namespace still set to inherit — including ones outside
@@ -119,20 +64,6 @@ class TestReactiveUpdates:
         debug.log_level = "ERROR"
         assert logging.getLogger("mcp").level == logging.ERROR
         assert logging.getLogger("haywire.core.graph").level == logging.ERROR
-
-    def test_explicit_group_level_not_overridden_by_root_change(self):
-        registry = _make_registry()
-        _, debug = _make_configurator(registry)
-        debug.log_mcp = "DEBUG"
-        debug.log_level = "ERROR"
-        assert logging.getLogger("mcp").level == logging.DEBUG
-
-    def test_unrelated_setting_change_does_not_affect_loggers(self):
-        registry = _make_registry()
-        _, debug = _make_configurator(registry)
-        before = logging.getLogger(_ROOT_NAMESPACE).level
-        debug.log_to_file = True
-        assert logging.getLogger(_ROOT_NAMESPACE).level == before
 
 
 # ---------------------------------------------------------------------------

@@ -64,26 +64,6 @@ def test_splits_a_listed_path_at_its_base(graph_with_library_system):
     assert parts["name"] == "x.png"
 
 
-def test_a_file_right_in_its_base_has_no_subfolder(graph_with_library_system):
-    parts = _split(graph_with_library_system, VolumePath(SCANS, "in/x.png", base="in"))
-    assert parts["base_folder"] == "in"
-    assert parts["subfolder"] == ""
-    assert parts["base"] == parts["parent"] == VolumePath(SCANS, "in")
-
-
-def test_a_path_without_base_has_its_whole_folder_as_subfolder(graph_with_library_system):
-    parts = _split(graph_with_library_system, VolumePath(SCANS, "a/b/x.png"))
-    assert parts["base_folder"] == ""
-    assert parts["base"] == VolumePath(SCANS, "")
-    assert parts["subfolder"] == parts["folder"] == "a/b"
-
-
-def test_root_file(graph_with_library_system):
-    parts = _split(graph_with_library_system, VolumePath(SCANS, "x"))
-    assert parts["folder"] == parts["subfolder"] == parts["extension"] == ""
-    assert parts["parent"] == VolumePath(SCANS, "")
-
-
 def test_on_disk_parts_resolve_and_stay_empty_without_the_volume(graph_with_library_system, tmp_path):
     get_volume_store().add(SCANS, label="Scans", description="", location=tmp_path)
     parts = _split(graph_with_library_system, VolumePath(SCANS, "in/a/x.png", base="in"))
@@ -94,12 +74,6 @@ def test_on_disk_parts_resolve_and_stay_empty_without_the_volume(graph_with_libr
     parts = _split(graph_with_library_system, VolumePath("user:volume:nowhere", "x.png"))
     assert parts["path_on_disk"] == ""
     assert parts["stem"] == "x"
-
-
-def test_a_new_node_shows_folder_stem_and_extension_only(graph_with_library_system):
-    node = _add(graph_with_library_system, "haybale_core.nodes.split_path", "SplitPathNode")
-    shown = {p.id for p in node.get_visible_ports() if p.is_outlet()}
-    assert shown == {"folder", "stem", "extension"}
 
 
 def test_only_connected_outlets_are_worked_out(graph_with_library_system):

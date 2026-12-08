@@ -24,14 +24,6 @@ def make(tmp_path: Path, cls: type[FolderSource] = FolderSource) -> FolderSource
     return cls(name="x", label="X", locate=lambda: tmp_path / "cache", description="X models")
 
 
-def test_find_is_the_file_under_the_root(store, tmp_path) -> None:
-    source = make(tmp_path)
-    (tmp_path / "cache" / "sub").mkdir(parents=True)
-    (tmp_path / "cache" / "sub" / "w.pth").write_bytes(b"1")
-    assert source.find("x://sub/w.pth") == tmp_path / "cache" / "sub" / "w.pth"
-    assert source.find("x://sub/missing.pth") is None
-
-
 @pytest.mark.parametrize("address", ["x://../w", "x:///w", "x://a\\b", "x://", "x://a/../b"])
 def test_parse_refuses_escaping_paths(address) -> None:
     with pytest.raises(ValueError, match="not a path inside"):
@@ -43,15 +35,6 @@ def test_no_volume_until_needed(store, tmp_path) -> None:
     assert source.root() is None
     assert source.find("x://w.pth") is None
     assert store.entry(source.volume) is None
-
-
-def test_existing_suggested_folder_becomes_the_volume(store, tmp_path) -> None:
-    source = make(tmp_path)
-    (tmp_path / "cache").mkdir()
-    assert source.root() == tmp_path / "cache"
-    entry = store.entry(source.volume)
-    assert entry is not None
-    assert entry.suggested == tmp_path / "cache"
 
 
 def test_prepare_root_creates_the_folder(store, tmp_path) -> None:

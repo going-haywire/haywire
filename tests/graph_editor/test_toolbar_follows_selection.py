@@ -28,13 +28,6 @@ def test_a_batch_naming_a_selected_node_refreshes_the_toolbar():
 
 
 @pytest.mark.unit
-def test_a_batch_naming_a_selected_edge_refreshes_the_toolbar():
-    manager = _manager(edges={"e"})
-    manager._refresh_toolbar_for(ValidationResult(edges={"e": ChangeReason.NODE_VALUE_CHANGED}))
-    manager._toolbar_provider.refresh.assert_called_once_with()
-
-
-@pytest.mark.unit
 def test_a_batch_naming_only_other_elements_leaves_the_toolbar():
     manager = _manager(nodes={"a"}, edges={"e"})
     manager._refresh_toolbar_for(

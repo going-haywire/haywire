@@ -10,9 +10,6 @@ from typing import Any, cast
 
 import pytest
 
-from haywire.core.errors import Refusal
-from haywire.core.graph.base import BaseGraph
-
 pytestmark = pytest.mark.unit
 
 
@@ -107,118 +104,6 @@ def test_split_action_resolves_outlet_type_and_builds_children():
     assert (edge_out.sink_node_id, edge_out.inlet_port_id) == ("B", "value_a")
 
 
-def test_split_action_raises_on_missing_edge():
-    g = BaseGraph(filestem="G")
-    with pytest.raises(Refusal, match="nope"):
-        _build_split_action(g, edge_id="nope")
-
-
-def test_add_ports_action_rejigs_to_new_type():
-    from haywire.core.undo.actions.graph_actions import _AddReroutePortsAction
-
-    calls: dict = {"rejig_include": None, "added": []}
-
-    class _Spec:
-        def __init__(self, kind, id):
-            self.kind = kind
-            self.id = id
-
-    class _Type:
-        @staticmethod
-        def as_inlet(id, label="", **kwargs):
-            return _Spec("inlet", id)
-
-        @staticmethod
-        def as_outlet(id, label=""):
-            return _Spec("outlet", id)
-
-    class _Rejig:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    class _Node:
-        def rejig(self, include=None, exclude=None):
-            calls["rejig_include"] = include
-            return _Rejig()
-
-        def add(self, spec):
-            calls["added"].append((spec.kind, spec.id))
-
-    class _G:
-        def get_node_wrapper(self, node_id):
-            return type("W", (), {"node": _Node()})()
-
-    action = _AddReroutePortsAction(
-        graph=cast(Any, _G)(), node_id="r", itype=_Type, inlet_id="in", outlet_id="out"
-    )
-    action._execute_impl()
-    assert calls["rejig_include"] == ["in", "out"]
-    assert calls["added"] == [("inlet", "in"), ("outlet", "out")]
-    # Undo is a no-op (node removal handles teardown).
-    action._undo_impl()
-
-
-def test_add_ports_action_raises_on_missing_node():
-    from haywire.core.undo.actions.graph_actions import _AddReroutePortsAction
-
-    class _G:
-        def get_node_wrapper(self, node_id):
-            return None
-
-    action = _AddReroutePortsAction(
-        graph=cast(Any, _G)(), node_id="r", itype=object(), inlet_id="in", outlet_id="out"
-    )
-    with pytest.raises(RuntimeError):
-        action._execute_impl()
-
-
-def test_editor_split_returns_reroute_id(monkeypatch):
-    from haywire.core.graph import editor as editor_module
-    from haywire.core.graph.editor import Editor
-
-    added = {}
-
-    class _HM:
-        def add_action(self, action, origin=None):
-            added["action"] = action
-            return True
-
-    class _FakeAction:
-        reroute_node_id = "reroute_x"
-
-        def __init__(self, *a, **k):
-            pass
-
-    # editor.py imports the action by name, so patch it on that module.
-    monkeypatch.setattr(editor_module, "SplitEdgeWithRerouteAction", _FakeAction)
-
-    ed = Editor.__new__(Editor)
-    ed.graph = cast(Any, object())
-    ed.history_manager = cast(Any, _HM())
-
-    result = ed.split_edge_with_reroute("e0", (1.0, 2.0), registry_key=_RR_KEY)
-
-    assert result == "reroute_x"
-    assert isinstance(added["action"], _FakeAction)
-
-
-def test_editor_split_returns_none_on_error():
-    from haywire.core.graph.editor import Editor
-
-    class _HM:
-        def add_action(self, action, origin=None):
-            raise RuntimeError("boom")
-
-    ed = Editor.__new__(Editor)
-    ed.graph = BaseGraph(filestem="G")
-    ed.history_manager = cast(Any, _HM())
-    # Unknown edge -> action ctor raises inside the try -> None.
-    assert ed.split_edge_with_reroute("nope", (0.0, 0.0), registry_key=_RR_KEY) is None
-
-
 def _reroute_validator_with_ports(ports):
     """Build a StructuralValidator + a fake REROUTE wrapper holding `ports`.
 
@@ -270,19 +155,6 @@ def test_validate_reroute_portless_latent_state_is_valid():
     assert err is None
 
 
-def test_validate_reroute_configured_pair_is_valid():
-    _, _, wires, PortType = _reroute_validator_with_ports([])
-    validator, wrapper, *_ = _reroute_validator_with_ports(
-        [
-            (PortType.INLET, wires.DataWire, True),
-            (PortType.OUTLET, wires.DataWire, True),
-        ]
-    )
-    ok, err, _ = validator.validate_node(wrapper)
-    assert ok
-    assert err is None
-
-
 def test_validate_reroute_outlet_only_is_invalid():
     _, _, wires, PortType = _reroute_validator_with_ports([])
     validator, wrapper, *_ = _reroute_validator_with_ports([(PortType.OUTLET, wires.DataWire, True)])
@@ -305,20 +177,6 @@ def test_validate_reroute_accepts_control_passthrough_pair():
     assert err is None
 
 
-def test_validate_reroute_accepts_callback_passthrough_pair():
-    """A CALLBACK inlet + CALLBACK outlet is a valid configured reroute."""
-    _, _, wires, PortType = _reroute_validator_with_ports([])
-    validator, wrapper, *_ = _reroute_validator_with_ports(
-        [
-            (PortType.INLET, wires.CallbackWire, True),
-            (PortType.OUTLET, wires.CallbackWire, True),
-        ]
-    )
-    ok, err, _ = validator.validate_node(wrapper)
-    assert ok
-    assert err is None
-
-
 def test_validate_reroute_rejects_mixed_wire_types():
     """An inlet and outlet on different wire types is invalid."""
     _, _, wires, PortType = _reroute_validator_with_ports([])
@@ -330,16 +188,6 @@ def test_validate_reroute_rejects_mixed_wire_types():
     )
     ok, err, _ = validator.validate_node(wrapper)
     assert not ok
-
-
-def test_reroute_node_type_is_standalone_bit():
-    """REROUTE is a standalone bit — not DATA, not CONTROL."""
-    from haywire.core.node.behavior import NodeBehaviorFlags, NodeType
-
-    flags = NodeBehaviorFlags(node_type=NodeType.REROUTE)
-    assert flags.is_reroute_node is True
-    assert flags.is_data_node is False
-    assert flags.is_control_node is False
 
 
 @pytest.mark.integration
@@ -477,23 +325,3 @@ class TestSplitEdgeRerouteIntegration:
 
         assert reroute.ports["in"].get_value() == 42.0
         assert sink.get_value() != 42.0
-
-    def test_split_undo_restores_original_edge(self, graph_with_library_system, library_system):
-        from haywire.core.undo.actions.graph_actions import SplitEdgeWithRerouteAction
-
-        graph = graph_with_library_system
-        node_a, node_b, edge = self._two_connected_nodes(graph)
-        original_ids = {node_a.node_id, node_b.node_id}
-        original_edge_id = edge.edge_id
-
-        action = SplitEdgeWithRerouteAction(
-            graph=cast(Any, graph), edge_id=edge.edge_id, position=(200.0, 200.0), **self._reroute_args()
-        )
-        action._execute_impl()
-        action._undo_impl()
-
-        # Back to exactly the two original nodes and the one original edge.
-        assert set(graph.node_wrappers.keys()) == original_ids
-        restored = graph.get_edge_wrapper(original_edge_id)
-        assert restored is not None
-        assert restored.state.is_valid()

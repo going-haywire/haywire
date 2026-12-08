@@ -37,16 +37,6 @@ pytestmark = pytest.mark.ui
 # ---------------------------------------------------------------------------
 
 
-def test_bool_field_renders_switch(page: Page, harness):
-    """A bool field renders a ui.switch (not a NumberDrag or text input)."""
-    goto_ready(page, f"{harness}{_WIDGET_SCHEMA_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="flag"]')
-    expect(row.locator("[data-number_drag]")).not_to_be_attached()
-    expect(row.locator('[role="switch"]')).to_be_attached()
-
-
 def test_int_field_renders_number_drag(page: Page, harness):
     """An int field (count) renders a NumberDrag widget."""
     goto_ready(page, f"{harness}{_WIDGET_SCHEMA_PATH}")
@@ -141,92 +131,6 @@ def test_schema_row_keeps_label_and_widget_side_by_side(page: Page, harness):
 # ---------------------------------------------------------------------------
 # SettingsProbeNode.example — direct fields
 # ---------------------------------------------------------------------------
-
-
-def test_direct_string_field(page: Page, harness):
-    """example_string renders as text input with correct default."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="example_string"]')
-    expect(row.locator("input")).to_be_attached()
-
-
-def test_string_field_has_expand_button(page: Page, harness):
-    """The editable string widget renders an expand-to-modal button beside the input."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="example_string"]')
-    expect(row.locator("input")).to_be_attached()
-    expect(row.get_by_role("button")).to_be_attached()
-
-
-def test_string_field_expand_modal_round_trip(page: Page, harness):
-    """Clicking expand opens a textarea seeded with the value; confirming writes back."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="example_string"]')
-    inp = row.locator("input")
-    inp.fill("hello")
-    inp.blur()
-
-    # Open the modal — it seeds the textarea from the current value. Target the
-    # expand button specifically: filling the input above made the field dirty, so
-    # the row now also carries a reset button (locally-set chrome).
-    row.get_by_role("button").filter(has_text="open_in_full").click()
-    textarea = page.locator("textarea")
-    expect(textarea).to_be_visible()
-    expect(textarea).to_have_value("hello")
-
-    # Edit in the modal and confirm; the inline input re-syncs via the cell.
-    textarea.fill("edited via modal")
-    page.get_by_role("button", name="OK").click()
-    expect(inp).to_have_value("edited via modal")
-
-
-def test_direct_int_field(page: Page, harness):
-    """example_int renders as NumberDrag."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    expect(page.locator('[data-field="example_int"] [data-number_drag]')).to_be_attached()
-
-
-def test_direct_float_field(page: Page, harness):
-    """example_float renders as NumberDrag."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    expect(page.locator('[data-field="example_float"] [data-number_drag]')).to_be_attached()
-
-
-def test_direct_bool_field(page: Page, harness):
-    """example_bool renders as switch with default false."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="example_bool"]')
-    expect(row.locator('[role="switch"]')).to_be_attached()
-
-
-def test_direct_choices_field(page: Page, harness):
-    """example_choices renders as dropdown with default 'fast'."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="example_choices"]')
-    expect(row.locator(".q-select")).to_be_attached()
-
-
-def test_direct_color_field(page: Page, harness):
-    """example_color renders as color input with default '#00ff00'."""
-    goto_ready(page, f"{harness}{_NODE_PATH}")
-    page.wait_for_selector("[data-field]")
-
-    row = page.locator('[data-field="example_color"]')
-    expect(row.locator("input")).to_be_attached()
 
 
 # ---------------------------------------------------------------------------

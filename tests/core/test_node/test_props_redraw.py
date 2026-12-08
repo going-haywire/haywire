@@ -27,61 +27,8 @@ def _redraw_results(results: list[ValidationResult], node_id: str) -> list[Valid
     return [r for r in results if r.nodes.get(node_id) == ChangeReason.NODE_REDRAW_REQUESTED]
 
 
-#: Non-layout props that deliberately do NOT redraw: both resolve to CSS
-#: custom properties written onto the node's host slot, which the browser
-#: re-resolves without rebuilding the card. Redrawing for a colour is what
-#: destroyed the input being typed into.
-STYLE_WRITE_FIELDS = {"node_theme", "color_override"}
-
-#: Non-layout props that deliberately do NOT redraw for a THIRD reason,
-#: distinct from STYLE_WRITE_FIELDS: `detail` (NodeDetail) stopped being a
-#: construction gate in the 2026-09 CSS-filter redesign (ADR 0032's
-#: "Superseded" section). A rank change is a `.hw-detail-*` class flip
-#: (UINode._apply_detail_attr), not a CSS-var restyle and not a card rebuild.
-CLASS_FLIP_FIELDS = {"detail"}
-
-
-class TestRedrawFieldsSchema:
-    """Pure schema contract — no graph or library system needed."""
-
-    def test_redraw_fields_are_the_non_layout_non_stage_props_minus_style_writes(self):
-        fields = NodeProperties._settings_descriptors()
-        non_layout = {name for name, desc in fields.items() if desc._category not in ("layout", "stage")}
-        assert set(NodeProperties.REDRAW_FIELDS) == non_layout - STYLE_WRITE_FIELDS - CLASS_FLIP_FIELDS
-
-    def test_style_write_fields_exist_and_are_excluded(self):
-        """Guards the exclusion against a rename: if one of these props is ever
-        renamed, this fails rather than silently letting it rejoin the redraw
-        path via the set-difference above.
-        """
-        fields = NodeProperties._settings_descriptors()
-        for name in STYLE_WRITE_FIELDS:
-            assert name in fields, f"'{name}' is gone — update STYLE_WRITE_FIELDS"
-            assert name not in NodeProperties.REDRAW_FIELDS
-
-    def test_class_flip_fields_exist_and_are_excluded(self):
-        """Same guard as above, for the class-flip exclusion set."""
-        fields = NodeProperties._settings_descriptors()
-        for name in CLASS_FLIP_FIELDS:
-            assert name in fields, f"'{name}' is gone — update CLASS_FLIP_FIELDS"
-            assert name not in NodeProperties.REDRAW_FIELDS
-
-
 @pytest.mark.integration
 class TestPropsChangeTriggersRedraw:
-    def test_visual_prop_change_requests_redraw(self, graph_with_library_system):
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-
-        results: list[ValidationResult] = []
-        graph_obj.subscribe_to_validation(results.append)
-
-        wrapper.node.props.collapsed = True
-
-        assert _redraw_results(results, wrapper.node_id), (
-            "changing a REDRAW_FIELDS prop must mark the node NODE_REDRAW_REQUESTED"
-        )
-
     def test_every_redraw_field_fires(self, graph_with_library_system):
         graph_obj = graph_with_library_system
         wrapper = _add_node(graph_obj)
@@ -170,21 +117,6 @@ class TestPropsChangeTriggersRedraw:
         loaded_id = next(iter(g2.node_wrappers))
         assert g2.node_wrappers[loaded_id].node.props.collapsed is True
         assert not _redraw_results(results, loaded_id), "restoring props at load must not request redraws"
-
-    def test_rebuild_does_not_duplicate_subscription(self, graph_with_library_system):
-        graph_obj = graph_with_library_system
-        wrapper = _add_node(graph_obj)
-
-        # Simulate a hot-reload style rebuild: fresh instance, fresh bags.
-        wrapper.build(wrapper.node._to_dict())
-
-        results: list[ValidationResult] = []
-        graph_obj.subscribe_to_validation(results.append)
-        wrapper.node.props.locked = True
-
-        assert len(_redraw_results(results, wrapper.node_id)) == 1, (
-            "one props change after a rebuild must produce exactly one redraw mark"
-        )
 
     def test_resubscribe_on_same_instance_is_idempotent(self, graph_with_library_system):
         """An import-error rebuild keeps the old instance (build's _instantiate

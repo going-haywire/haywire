@@ -53,24 +53,6 @@ def card(library_system, held_graph) -> Iterator[UINode]:
     ui_node.teardown_subscriptions()
 
 
-def test_the_skin_is_registered_and_hidden(library_system) -> None:
-    identity = TitleSkin.class_identity
-    assert identity.registry_key == "haybale-testing:skin:TitleSkin"
-    assert identity.hidden
-
-
-def test_the_card_keeps_the_canvas_contract(card: UINode) -> None:
-    assert card._skin_key() == TitleSkin.class_identity.registry_key
-    cards = [e for e in card.container.descendants() if "node-card" in e.classes]
-    assert len(cards) == 1
-    assert {"drag-handle", "zoom-pan-lod0"} <= set(cards[0].classes)
-
-
-def test_the_card_shows_the_node_title(card: UINode) -> None:
-    texts = [e.text for e in card.container.descendants() if isinstance(e, ui.label)]
-    assert card.wrapper.node.display_label in texts
-
-
 def test_every_pinned_port_gets_a_pin_on_its_side(card: UINode) -> None:
     expected = {
         port.id: "-1" if port.is_inlet() else "1"

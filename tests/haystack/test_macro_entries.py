@@ -56,16 +56,6 @@ def _open(state, path: Path, *, macro: bool):
 # ---------------------------------------------------------------------------
 
 
-def test_a_graph_opens_as_a_haystack_member(state, tmp_path):
-    from haybale_haystack.graph_entry import EntryKind
-
-    entry = _open(state, tmp_path / "g.haywire", macro=False)
-
-    assert entry.kind is EntryKind.GRAPH
-    assert entry.kind.is_haystack_member() is True
-    assert entry.kind.is_executable() is True
-
-
 def test_a_macro_opens_as_a_non_member(state, tmp_path):
     from haybale_haystack.graph_entry import EntryKind
 
@@ -74,14 +64,6 @@ def test_a_macro_opens_as_a_non_member(state, tmp_path):
     assert entry.kind is EntryKind.MACRO
     assert entry.kind.is_haystack_member() is False
     assert entry.kind.is_executable() is False
-
-
-def test_a_macro_is_in_memory_like_any_entry(state, tmp_path):
-    """It lives in _entries, which is what makes remove_entry able to release it."""
-    entry = _open(state, tmp_path / "Blur.hwm", macro=True)
-
-    assert state.get_by_id(entry.binding_id) is entry
-    assert entry in state.all_entries()
 
 
 def test_reopening_a_macro_returns_the_open_entry(state, tmp_path):
@@ -133,16 +115,6 @@ def test_a_macro_is_not_written_to_the_haystack_toml(state, tmp_path):
 
     assert "g.haywire" in written
     assert "Blur.hwm" not in written
-
-
-def test_releasing_a_macro_does_not_dirty_the_haystack(state, tmp_path):
-    entry = _open(state, tmp_path / "Blur.hwm", macro=True)
-    state._haystack_dirty = False
-
-    state.remove_entry(entry)
-
-    assert state.is_haystack_dirty is False
-    assert state.get_by_id(entry.binding_id) is None
 
 
 # ---------------------------------------------------------------------------

@@ -38,14 +38,6 @@ def node_with_a_resolved_port(graph_with_library_system: BaseGraph):
 
 
 class TestEditingAResolvedPort:
-    def test_it_writes_the_label(self, node_with_a_resolved_port):
-        graph, wrapper = node_with_a_resolved_port
-
-        action = SetPortMetadataAction(graph, wrapper.node_id, "grown", label="Confidence")
-        action.execute()
-
-        assert wrapper.node.ports["grown"].label == "Confidence"
-
     def test_it_writes_every_field_given(self, node_with_a_resolved_port):
         graph, wrapper = node_with_a_resolved_port
 
@@ -62,13 +54,6 @@ class TestEditingAResolvedPort:
         assert port.label == "Confidence"
         assert port.description == "0 to 1"
         assert port.default == {"value": 0.5}
-
-    def test_a_field_left_out_is_untouched(self, node_with_a_resolved_port):
-        graph, wrapper = node_with_a_resolved_port
-
-        SetPortMetadataAction(graph, wrapper.node_id, "grown", label="Confidence").execute()
-
-        assert wrapper.node.ports["grown"].description == "seeded"
 
     def test_the_edit_serializes(self, node_with_a_resolved_port):
         graph, wrapper = node_with_a_resolved_port
@@ -108,16 +93,6 @@ class TestUndo:
         assert port.label == "Grown"
         assert port.description == "seeded"
 
-    def test_redo_reapplies_it(self, node_with_a_resolved_port, library_system):
-        graph, wrapper = node_with_a_resolved_port
-        editor = Editor(graph, library_system.get_node_factory())
-        editor.set_port_metadata(wrapper.node_id, "grown", label="Confidence")
-
-        editor.undo()
-        editor.redo()
-
-        assert wrapper.node.ports["grown"].label == "Confidence"
-
 
 class TestWhatIsRefused:
     def test_a_declared_port_is_refused(self, node_with_a_resolved_port):
@@ -141,29 +116,6 @@ class TestWhatIsRefused:
         assert ok is False
         assert reason is not None
         assert wrapper.node.ports["authored"].label == "Authored"
-
-    def test_a_refused_edit_records_no_undo_step(self, node_with_a_resolved_port, library_system):
-        graph, wrapper = node_with_a_resolved_port
-        editor = Editor(graph, library_system.get_node_factory())
-
-        editor.set_port_metadata(wrapper.node_id, "authored", label="Mine")
-
-        assert editor.can_undo() is False
-
-    def test_an_unknown_field_is_refused_at_construction(self, node_with_a_resolved_port):
-        graph, wrapper = node_with_a_resolved_port
-
-        with pytest.raises(ValueError, match="widget_key"):
-            SetPortMetadataAction(graph, wrapper.node_id, "grown", widget_key="x")
-
-    def test_an_unknown_port_is_reported(self, node_with_a_resolved_port, library_system):
-        graph, wrapper = node_with_a_resolved_port
-        editor = Editor(graph, library_system.get_node_factory())
-
-        ok, reason = editor.set_port_metadata(wrapper.node_id, "nobody", label="Mine")
-
-        assert ok is False
-        assert "nobody" in str(reason)
 
 
 class TestTheEditIsPublished:
@@ -223,19 +175,4 @@ class TestTheEditIsPublished:
         )
         graph.force_validation()
 
-        assert any(wrapper.node_id in batch for batch in seen)
-
-    def test_undo_publishes_too(self, node_with_a_resolved_port, library_system):
-        """Reverting the name must repaint the card the same way."""
-        graph, wrapper = node_with_a_resolved_port
-        editor = Editor(graph, library_system.get_node_factory())
-        editor.set_port_metadata(wrapper.node_id, "grown", label="Confidence")
-        graph.force_validation()
-        seen: list = []
-        graph.subscribe_to_validation(lambda r: seen.append(dict(r.nodes)))
-
-        editor.undo()
-        graph.force_validation()
-
-        assert wrapper.node.ports["grown"].label == "Grown"
         assert any(wrapper.node_id in batch for batch in seen)

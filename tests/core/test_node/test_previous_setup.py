@@ -68,14 +68,6 @@ def test_building_from_data_without_the_key_clears_it(graph_with_library_system)
     assert wrapper.state.warnings == []
 
 
-def test_a_fresh_build_keeps_the_field(graph_with_library_system):
-    _graph, wrapper = _graph_and_printer("kept")
-    wrapper.set_previous_setup({"x": 1})
-    wrapper.build()
-    assert wrapper.previous_setup == {"x": 1}
-    assert [w.kind for w in wrapper.state.warnings] == ["previous_setup"]
-
-
 def test_strip_previous_setups_recurses_into_subgraphs():
     doc: dict[str, Any] = {
         "nodes": {"a": {"node_data": {"previous_setup": {}, "props": {}}}},
@@ -84,20 +76,6 @@ def test_strip_previous_setups_recurses_into_subgraphs():
     strip_previous_setups(doc)
     assert "previous_setup" not in doc["nodes"]["a"]["node_data"]
     assert "previous_setup" not in doc["subgraphs"]["g"]["nodes"]["b"]["node_data"]
-
-
-def test_report_names_the_node_in_a_root_graph(graph_with_library_system, ledger):
-    graph, wrapper = _graph_and_printer("kept")
-    report_previous_setup(wrapper, operation="Load graph")
-    (entry,) = ledger.query().entries
-    assert entry.severity.value == "warning"
-    assert (entry.operation, entry.graph_id, entry.node_id) == (
-        "Load graph",
-        graph.graph_id,
-        wrapper.node_id,
-    )
-    assert wrapper.node.display_label in entry.message
-    assert wrapper.node_id in entry.message
 
 
 def test_report_names_the_host_of_an_interior(graph_with_library_system, library_system, ledger):

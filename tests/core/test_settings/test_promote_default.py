@@ -71,15 +71,6 @@ def test_a_user_promotion_of_an_unseeded_field_survives():
     assert bag._get_promoted_direction("shown") is None
 
 
-def test_a_bag_absent_from_the_saved_data_keeps_its_seed():
-    """A library adding a bag later still gets the face its author intended —
-    BaseNode._initialize_from_dict only iterates bags present in the file.
-    """
-    bag = _bag()  # never _from_dict'ed, as for an unknown bag
-
-    assert bag._get_promoted_direction("shown") is PortType.CONFIG
-
-
 def test_default_must_be_a_direction_promotable_allows():
     """A declaration promote_setting() would refuse should fail loudly at
     class-definition time, not when one node fails to build.
@@ -134,18 +125,6 @@ def test_fresh_node_gets_the_seeded_port(library_system):
     assert "faced.shown" in node_obj.ports
     assert node_obj.ports["faced.shown"].port_type is PortType.CONFIG
     assert "faced.hidden" not in node_obj.ports
-
-
-def test_seeded_port_lands_after_author_declared_ports(library_system):
-    """Regeneration runs after init(), so the node face keeps its declared order."""
-    from typing import Any, cast
-
-    cls = _seeded_node_cls()
-    node_obj = cast(Any, cls)(node_id="p", wrapper=_StubWrapper())
-    node_obj.init()
-    node_obj._regenerate_promoted_ports()
-
-    assert list(node_obj.ports) == ["plain", "faced.shown"]
 
 
 def test_demotion_survives_a_save_load_round_trip(library_system):

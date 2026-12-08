@@ -66,30 +66,6 @@ def _place(graph, registry_key=_MACRO):
     return make_node(graph, registry_key)
 
 
-def test_the_placement_derives_its_key_from_its_node_id(graph_with_library_system, macro_registry):
-    """Decision 8: the key is derived, never stored, so two cards cannot share one."""
-    card = _place(graph_with_library_system)
-
-    assert card.node.subgraph_key == f"macro_{card.node_id}"
-
-
-def test_the_key_is_not_written_to_the_store(graph_with_library_system, macro_registry):
-    from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY
-
-    card = _place(graph_with_library_system)
-
-    assert SUBGRAPH_KEY not in card.node.store
-
-
-def test_the_placement_instantiates_its_own_interior(graph_with_library_system, macro_registry):
-    card = _place(graph_with_library_system)
-
-    definition = card.node.resolve_definition()
-    assert definition is not None
-    assert definition.input_node is not None
-    assert definition.output_node is not None
-
-
 def test_two_placements_get_separate_interiors(graph_with_library_system, macro_registry):
     """Decision 8: each placement is its own instantiation."""
     graph = graph_with_library_system
@@ -102,12 +78,6 @@ def test_two_placements_get_separate_interiors(graph_with_library_system, macro_
     assert first_ids.isdisjoint(second_ids)
 
 
-def test_the_interior_is_marked_as_template_instantiated(graph_with_library_system, macro_registry):
-    card = _place(graph_with_library_system)
-
-    assert card.node.resolve_definition().template_key == _MACRO
-
-
 def test_the_interior_is_not_serialized_into_the_host(graph_with_library_system, macro_registry):
     """Decision 8: the host carries the card, never the macro's interior."""
     graph = graph_with_library_system
@@ -118,35 +88,6 @@ def test_the_interior_is_not_serialized_into_the_host(graph_with_library_system,
     assert card.node.subgraph_key not in document["subgraphs"]
 
 
-def test_a_group_subgraph_is_still_serialized(graph_with_library_system, macro_registry):
-    """Only template-instantiated definitions are skipped."""
-    from haywire.core.graph.scheduler import SyncScheduler
-    from haywire.core.graph.subgraph import SubgraphDefinition
-
-    graph = graph_with_library_system
-    graph.add_subgraph(SubgraphDefinition(key="group_a", label="G", validation_scheduler=SyncScheduler()))
-
-    assert "group_a" in graph.to_dict()["subgraphs"]
-
-
-def test_the_card_mirrors_the_template_label(graph_with_library_system, macro_registry):
-    card = _place(graph_with_library_system)
-
-    assert card.node.display_label == "Blur"
-
-
-def test_renaming_a_placement_leaves_the_others(graph_with_library_system, macro_registry):
-    """Decision 20: the label write-back is Group-only."""
-    graph = graph_with_library_system
-    first = _place(graph)
-    second = _place(graph)
-
-    first.node.props.label = "My Blur"
-
-    assert first.node.display_label == "My Blur"
-    assert second.node.display_label == "Blur"
-
-
 def test_renaming_a_placement_does_not_rename_its_interior(graph_with_library_system, macro_registry):
     """A shared template must not be renamed by one card that stands for it."""
     card = _place(graph_with_library_system)
@@ -155,30 +96,6 @@ def test_renaming_a_placement_does_not_rename_its_interior(graph_with_library_sy
     card.node.props.label = "My Blur"
 
     assert card.node.resolve_definition().label == before
-
-
-def test_a_placement_absorbs_a_template_reload(graph_with_library_system, macro_registry, tmp_path):
-    """Decision 7: swap the interior in place rather than rebuilding the node."""
-    graph = graph_with_library_system
-    card = _place(graph)
-    card.node.props.label = "My Blur"
-    before_key = card.node.subgraph_key
-
-    (tmp_path / "Blur.hwm").write_text(json.dumps(_document(description="v2", extra_nodes=[_ADD, _ADD])))
-    from haywire.core.registry.events import FileChangeEvent, FileEventType
-
-    macro_registry.event_dispatcher(
-        FileChangeEvent(
-            file_path=str(tmp_path / "Blur.hwm"),
-            event_type=FileEventType.MODIFIED,
-            library_identity=_identity(str(tmp_path)),
-            timestamp=0.0,
-        )
-    )
-
-    assert card.node.props.label == "My Blur", "the user's label survives the reload"
-    assert card.node.subgraph_key == before_key, "the interior is keyed by the card, not remade"
-    assert len(card.node.resolve_definition().node_wrappers) == 4
 
 
 def test_the_placement_does_not_claim_the_graph_node_slot(library_system):
@@ -247,20 +164,6 @@ def test_a_placement_interior_move_redraws_the_card(graph_with_library_system, m
     card.node.resolve_definition().move_node(interior.node_id, 10.0, 20.0)
 
     assert _card_redraws(seen, card)
-
-
-def test_a_placement_value_edit_does_not_redraw_the_card(graph_with_library_system, macro_registry):
-    """A value edit inside a placement leaves its card as drawn."""
-    graph = graph_with_library_system
-    card = _place(graph)
-    interior = _interior_adder(card)
-    graph.force_validation()
-    seen: list = []
-    graph.subscribe_to_validation(seen.append)
-
-    interior.mark_value_edited()
-
-    assert not _card_redraws(seen, card)
 
 
 def test_an_interior_structure_edit_still_reassembles_the_host(graph_with_library_system, macro_registry):

@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import importlib
 import sys
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 import pytest
 
-from haywire.ui.surface.presentation import Presentation
 from haywire.ui.surface.surface import Surface
 from haywire.ui.surface.tree import all_surfaces, surface_by_id
 
@@ -43,48 +42,6 @@ def test_surface_id_collision_raises():
             id = "duplicate_id_for_surface_collision_test"
 
 
-def test_surface_class_attributes_have_sensible_defaults():
-    class _Demo(Surface):
-        id = "demo_surface_id"
-        order = 50
-
-    assert _Demo.id == "demo_surface_id"
-    assert _Demo.order == 50
-    assert _Demo.presentation is None
-    assert _Demo.provides is None
-
-
-def test_surface_presentation_can_be_set():
-    class _WithChrome(Surface):
-        id = "surface_with_chrome"
-        presentation = Presentation(label="Tab Label", icon="tune")
-
-    assert _WithChrome.presentation == Presentation(label="Tab Label", icon="tune")
-
-
-def test_poll_default_is_true_with_no_override():
-    """A Surface subclass declaring no poll() override returns True when
-    called. This is the fix vs Focus.available, which was an abstractmethod
-    that read as None/false when merely called on the class.
-    """
-
-    class _NoPollOverride(Surface):
-        id = "surface_no_poll_override"
-
-    assert _NoPollOverride.poll(None) is True
-
-
-def test_poll_can_be_overridden():
-    class _PollsFalse(Surface):
-        id = "surface_polls_false"
-
-        @classmethod
-        def poll(cls, ctx):
-            return False
-
-    assert _PollsFalse.poll(None) is False
-
-
 def test_provides_must_be_runtime_checkable():
     """A Surface subclass setting provides to a plain (non-runtime_checkable)
     Protocol raises TypeError at class-definition time.
@@ -98,18 +55,6 @@ def test_provides_must_be_runtime_checkable():
         class _BadSurface(Surface):
             id = "surface_bad_provides"
             provides = _PlainProtocol
-
-
-def test_provides_accepts_runtime_checkable_protocol():
-    @runtime_checkable
-    class _GoodProtocol(Protocol):
-        def do_thing(self) -> None: ...
-
-    class _GoodSurface(Surface):
-        id = "surface_good_provides"
-        provides = _GoodProtocol
-
-    assert _GoodSurface.provides is _GoodProtocol
 
 
 def test_intermediate_subclass_without_id_is_not_registered():

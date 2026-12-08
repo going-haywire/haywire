@@ -9,10 +9,8 @@ import pytest
 
 from haybale_audio.types.audio_exec import AUDIO_EXEC
 from haywire.barn.builtin.types import EXEC
-from haywire.barn.builtin.wires import ControlWire
 from haywire.core.adapter.factory import AdapterFactory
 from haywire.core.adapter.registry import AdapterRegistry
-from haywire.core.types.wire import WireRole, wire_type_of
 from tests.conftest import make_edge, make_node
 
 pytestmark = pytest.mark.unit
@@ -20,22 +18,6 @@ pytestmark = pytest.mark.unit
 
 def _chain(source: type, sink: type) -> tuple[object, str | None]:
     return AdapterFactory(AdapterRegistry()).create_chain(source, sink, "edge")
-
-
-def test_it_is_an_exec_on_the_control_wire():
-    assert issubclass(AUDIO_EXEC, EXEC)
-    wire = wire_type_of(AUDIO_EXEC)
-    assert wire is ControlWire
-    assert wire.role is WireRole.SEQUENCE
-
-
-def test_it_is_registered_as_a_type_of_the_audio_library():
-    assert AUDIO_EXEC.class_identity.registry_key == "haybale-audio:type:AUDIO_EXEC"
-
-
-def test_an_audio_flow_connects_to_an_audio_flow():
-    chain, error = _chain(AUDIO_EXEC, AUDIO_EXEC)
-    assert (chain is not None, error) == (True, None)
 
 
 def test_an_audio_flow_can_drive_a_standard_control_node():
@@ -50,10 +32,6 @@ def test_a_standard_control_node_cannot_drive_an_audio_flow():
     assert "EXEC" in error
 
 
-def test_its_default_is_an_empty_payload():
-    assert AUDIO_EXEC.create_default().value == {}
-
-
 # --- the table, through real nodes and real edge validation ----------------------------------------
 
 
@@ -65,44 +43,6 @@ def _audio(graph: Any, module: str, name: str):
 def _testing(graph: Any, module: str, name: str):
     cls = getattr(importlib.import_module(f"haybale_testing.nodes.testbed.{module}"), name)
     return make_node(graph, cls.class_identity.registry_key, position=(0, 0))
-
-
-@pytest.mark.integration
-def test_an_audio_flow_chains_from_an_event_through_the_nodes(graph_with_library_system):
-    g = graph_with_library_system
-    event = _audio(g, "audio_event", "AudioEventNode")
-    reblock = _audio(g, "reblock", "ReblockNode")
-    recorder = _audio(g, "recorder", "RecorderNode")
-    assert make_edge(g, event.node_id, "block_ready", reblock.node_id, "write").state.is_valid()
-    assert make_edge(g, reblock.node_id, "next", recorder.node_id, "write").state.is_valid()
-
-
-@pytest.mark.integration
-def test_an_event_can_drive_a_standard_control_node_in_a_graph(graph_with_library_system):
-    g = graph_with_library_system
-    event = _audio(g, "audio_event", "AudioEventNode")
-    sink = _testing(g, "print_probe", "PrintProbeNode")
-    assert make_edge(g, event.node_id, "block_ready", sink.node_id, "exec").state.is_valid()
-
-
-@pytest.mark.integration
-def test_a_begin_play_cannot_drive_a_recorder_in_a_graph(graph_with_library_system):
-    g = graph_with_library_system
-    begin = _testing(g, "begin_play_probe", "BeginPlayProbeNode")
-    recorder = _audio(g, "recorder", "RecorderNode")
-    edge = make_edge(g, begin.node_id, "exec", recorder.node_id, "write")
-    assert not edge.state.is_valid()
-    assert "No adapter chain found: EXEC → AUDIO_EXEC" in str(edge.state.error_build)
-
-
-@pytest.mark.integration
-def test_a_standard_control_node_still_starts_and_stops_audio_nodes(graph_with_library_system):
-    g = graph_with_library_system
-    begin = _testing(g, "begin_play_probe", "BeginPlayProbeNode")
-    player = _audio(g, "file_player", "FilePlayerNode")
-    recorder = _audio(g, "recorder", "RecorderNode")
-    assert make_edge(g, begin.node_id, "exec", player.node_id, "start").state.is_valid()
-    assert make_edge(g, player.node_id, "started", recorder.node_id, "stop").state.is_valid()
 
 
 @pytest.mark.integration

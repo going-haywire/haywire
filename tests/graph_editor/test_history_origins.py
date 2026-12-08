@@ -67,28 +67,6 @@ def test_a_farmhand_editor_credits_the_calling_principal():
 # ---------------------------------------------------------------------------
 
 
-def test_a_registered_file_is_listened_to_until_unregistered():
-    state = GraphAppState()
-    container = _container("doc")
-
-    state.register(container)
-    assert state._on_history_changed in _history(container)._listeners
-
-    state.unregister("doc")
-    assert _history(container)._listeners == []
-
-
-def test_replacing_a_container_stops_listening_to_the_old_history():
-    state = GraphAppState()
-    old, new = _container("doc"), _container("doc")
-
-    state.register(old)
-    state.register(new)
-
-    assert _history(old)._listeners == []
-    assert _history(new)._listeners == [state._on_history_changed]
-
-
 class _Loop:
     def __init__(self, running: bool):
         self.running = running

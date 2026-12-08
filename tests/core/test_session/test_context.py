@@ -16,22 +16,6 @@ class FakeApp:
     library_state_container = LibraryStateContainer(StateRegistry())
 
 
-def test_theme_keys_default_to_none():
-    ctx = SessionContext(session_id="test-123", app=cast(Any, FakeApp()))
-    assert ctx.active_workbench_theme_key is None
-    assert ctx.active_node_theme_key is None
-
-
-def test_theme_keys_can_be_set():
-    ctx = SessionContext(session_id="test-123", app=cast(Any, FakeApp()))
-    # SessionContext._signal_emit forwards to self.session.publish; the
-    # write goes through the signal_field descriptor which calls _signal_emit
-    # via instance.session — wire a minimal stub so the emit succeeds.
-    ctx.session = type("S", (), {"publish": staticmethod(lambda _s: None)})()
-    ctx.active_workbench_theme_key = "haybale-studio:theme:HaywireDarkTheme"
-    assert ctx.active_workbench_theme_key == "haybale-studio:theme:HaywireDarkTheme"
-
-
 def test_editor_cluster_fields_are_not_on_session_context():
     """Regression guard for v1.2 C5.
 

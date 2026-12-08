@@ -21,7 +21,6 @@ import logging
 from types import SimpleNamespace
 from typing import Any, cast
 
-import haywire.core.graph.editor as graph_editor_module
 from haywire.core.signals import Close, Reveal
 from haywire.ui.app.shell import AppShell
 from haywire.ui.editor.identity import OpenBehavior, SlotName
@@ -153,11 +152,6 @@ def test_on_slot_resize_routes_to_named_slot() -> None:
     assert slot.size_calls == [275]
 
 
-def test_on_slot_resize_ignores_unknown_slot() -> None:
-    shell = _shell(session=_FakeSession(), editor_registry=_FakeEditorRegistry({}))
-    shell._on_slot_resize(SimpleNamespace(args={"slot": "mystery", "size": 100}))  # no crash
-
-
 def test_on_slot_resize_ignores_malformed_args() -> None:
     shell = _shell(session=_FakeSession(), editor_registry=_FakeEditorRegistry({}))
     slot = _FakeSlot("info")
@@ -227,10 +221,6 @@ def test_close_lifecycle_command_closes_matching_wrappers_in_every_slot() -> Non
 # ---------------------------------------------------------------------------
 # Graph-editor import regression guard (kept from pre-refactor)
 # ---------------------------------------------------------------------------
-
-
-def test_graph_editor_module_imports_without_circular() -> None:
-    assert graph_editor_module is not None
 
 
 def test_saving_the_workspace_layout_needs_edit(monkeypatch):

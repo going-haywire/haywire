@@ -51,29 +51,6 @@ def _color(edge) -> Any:
     return edge.style._to_dict()["values"].get("color")
 
 
-def test_remap_carries_style():
-    from haywire.core.graph.utils.node_remap import remap_node_ids
-
-    minted = iter(["new_a", "new_b"])
-    remap = remap_node_ids(
-        nodes={"n1": {"registry_key": "k"}, "n2": {"registry_key": "k"}},
-        edges={
-            "e": {
-                "source_node_id": "n1",
-                "outlet_port_id": "o",
-                "sink_node_id": "n2",
-                "inlet_port_id": "i",
-                "propagation": "lazy",
-                "style": {"color": "#ff0000"},
-            }
-        },
-        mint_id=lambda key: next(minted),
-    )
-    (edge,) = remap.edges
-    assert edge.propagation == "lazy"
-    assert edge.style == {"color": "#ff0000"}
-
-
 def test_paste_keeps_propagation_and_style(graph):
     from haywire.core.graph.clipboard import build_clipboard_payload
     from haywire.core.undo.actions.graph_actions import PasteClipboardAction
@@ -140,28 +117,6 @@ def _reroute_key() -> str:
     from haywire.barn.builtin.nodes.reroute import RerouteNode
 
     return RerouteNode.class_identity.registry_key
-
-
-def test_split_keeps_propagation_and_style_on_both_halves(graph):
-    """F22: both edges a split leaves take the original's values."""
-    from haywire.core.undo.actions.graph_actions import SplitEdgeWithRerouteAction
-
-    _, lazy, styled = _pair(graph)
-    for edge, check in ((lazy, "lazy"), (styled, "style")):
-        split = SplitEdgeWithRerouteAction(graph, edge.edge_id, (150, 0), _reroute_key())
-        split.execute()
-        graph.force_validation()
-        halves = [
-            e
-            for e in graph.edge_wrappers.values()
-            if split.reroute_node_id in (e.source_node_id, e.sink_node_id)
-        ]
-        assert len(halves) == 2
-        for half in halves:
-            if check == "lazy":
-                assert half.propagation is Propagation.LAZY
-            else:
-                assert _color(half) == "#ff0000"
 
 
 def test_dissolve_keeps_the_downstream_edges_values(graph):

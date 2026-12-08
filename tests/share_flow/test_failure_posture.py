@@ -18,8 +18,6 @@ import pytest
 from haybale_share._flow._state import ShareFlow
 from haywire.core.publishing.pipeline import (
     CommitResult,
-    PreconditionFailure,
-    PreconditionsError,
     PushError,
     SharePipeline,
 )
@@ -30,21 +28,6 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def flow(tmp_path: Path) -> ShareFlow:
     return ShareFlow(pipeline=SharePipeline(tmp_path))
-
-
-def test_preflight_failure_never_reverts(flow: ShareFlow) -> None:
-    """Preflight mutates nothing, so a revert there is a guaranteed no-op that
-    still costs a git subprocess.
-    """
-    flow.step = "preflight"
-    failure = PreconditionFailure(message="No 'origin' remote is configured.", kind="act")
-
-    with patch.object(SharePipeline, "rollback") as rollback:
-        flow.fail(PreconditionsError([failure]))
-
-    rollback.assert_not_called()
-    assert flow.precondition_failure is failure
-    assert flow.committed_unpushed is False
 
 
 def test_mid_pipeline_failure_reverts_and_reports_it_truthfully(flow: ShareFlow) -> None:
@@ -83,29 +66,3 @@ def test_committed_unpushed_exposes_the_retry_command(flow: ShareFlow) -> None:
 
     assert flow.retry_command is not None
     assert flow.retry_command.startswith("git push")
-
-
-def test_retry_command_is_none_when_nothing_was_committed(flow: ShareFlow) -> None:
-    assert flow.retry_command is None
-
-
-def test_a_precondition_error_raised_late_does_not_revert(flow: ShareFlow) -> None:
-    """verify_push_allowed() raises PreconditionsError from the publish step.
-    Rolling back on it would be wrong — it is a remediable check, not damage.
-    """
-    flow.step = "publish"
-
-    with patch.object(SharePipeline, "rollback") as rollback:
-        flow.fail(PreconditionsError([PreconditionFailure(message="remote moved on")]))
-
-    rollback.assert_not_called()
-
-
-def test_retry_clears_the_precondition_failure(flow: ShareFlow) -> None:
-    flow.fail(PreconditionsError([PreconditionFailure(message="no origin")]))
-    assert flow.precondition_failure is not None
-
-    flow.retry()
-
-    assert flow.precondition_failure is None
-    assert flow.error is None

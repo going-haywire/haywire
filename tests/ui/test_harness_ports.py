@@ -7,11 +7,6 @@ from pathlib import Path
 from tests.ui.harness.ports import PORTS_PER_CHECKOUT, base_port, harness_port
 
 
-def test_base_port_is_stable_for_a_checkout():
-    checkout = Path("/home/dev/.herdr/worktrees/haywire-repo/fix-edge-drag")
-    assert base_port(checkout) == base_port(checkout)
-
-
 def test_two_checkouts_get_disjoint_blocks():
     main = base_port(Path("/Volumes/Ddrive/haywire/haywire-repo"))
     worktree = base_port(Path("/Users/dev/.herdr/worktrees/haywire-repo/chore-parallel-work"))

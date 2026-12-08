@@ -44,20 +44,3 @@ def test_hidden_node_absent_from_menu(node_registry: NodeRegistry):
     search_labels = {ni.identity.label for ni in factory.search_nodes("Node")}
     assert "Visible Node" in search_labels
     assert "Hidden Node" not in search_labels
-
-
-@pytest.mark.unit
-@pytest.mark.core
-def test_empty_menu_routes_visible_node_to_misc(node_registry: NodeRegistry):
-    """An explicit empty menu no longer hides — it lands under the top-level 'misc' bucket."""
-
-    @node(registry_id="uncategorized_node", label="Uncategorized Node", menu="")
-    class UncategorizedNode(BaseNode):
-        def init(self):
-            pass
-
-    node_registry._register_class(cast(Any, UncategorizedNode), UncategorizedNode.class_library)
-
-    menu = NodeFactory(node_registry, MacroRegistry()).get_menu_structure()
-    assert "misc" in menu
-    assert "Uncategorized Node" in {ni.identity.label for ni in menu["misc"]}

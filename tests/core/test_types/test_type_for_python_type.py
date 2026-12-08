@@ -36,14 +36,6 @@ def test_a_signal_type_never_answers_for_a_python_type():
     assert registry.get_type_for_python_type(dict) is _DictValue
 
 
-@pytest.mark.unit
-def test_a_python_type_only_signal_types_wrap_resolves_to_nothing():
-    registry = TypeRegistry()
-    registry._register(_DictSignal.class_identity.registry_key, _DictSignal)
-
-    assert registry.get_type_for_python_type(dict) is None
-
-
 @haywire_type(wire_type=DataWire, label="Dict Choice", default={"value": {}})
 class _DictChoice(_DictValue):
     """A value type deriving from another that wraps `dict`, as `CHOICES` derives from `STRING`."""

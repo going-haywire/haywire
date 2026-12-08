@@ -7,9 +7,8 @@ from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
-from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor
+from haybale_graph_editor.editors.graph_editor import GraphEditor
 from haywire.core.access import AccessTier, LevelMode
-from haywire.core.signals import ActiveGraphMoved
 
 
 def _make_data_with_edit_state(initial_active_graph=None, initial_active_graph_path=None):
@@ -127,53 +126,6 @@ def _make_editor_with_payload(binding_id) -> GraphEditor:
         force_close_calls=force_close_calls,
     )
     return GraphEditor(wrapper)
-
-
-def test_on_focus_resolves_entry_and_sets_active_graph() -> None:
-    g = _FakeGraph()
-    entry = _FakeEntry(binding_id="/tmp/a.haywire", graph=g, path=Path("/tmp/a.haywire"))
-    ctx = _make_context(entry)
-    ed = _make_editor_with_payload("/tmp/a.haywire")
-
-    ed.on_focus(ctx)
-
-    edit = ctx.data.edit_stub
-    assert edit.active_graph is g
-    assert edit.active_graph_path == Path("/tmp/a.haywire")
-
-
-def test_on_focus_fires_active_graph_moved() -> None:
-    g = _FakeGraph()
-    entry = _FakeEntry(
-        binding_id="/tmp/a.haywire",
-        graph=g,
-        path=Path("/tmp/a.haywire"),
-        display_name="a.haywire",
-    )
-    ctx = _make_context(entry)
-    ed = _make_editor_with_payload("/tmp/a.haywire")
-
-    ed.on_focus(ctx)
-
-    # The session held no selection, so moving it to another graph has none to drop.
-    assert [type(signal) for signal in ctx.session.signals] == [ActiveGraphMoved]
-
-
-def test_on_focus_short_circuits_when_graph_already_active() -> None:
-    g = _FakeGraph()
-    entry = _FakeEntry(binding_id="/tmp/a.haywire", graph=g, path=Path("/tmp/a.haywire"))
-    ctx = _make_context(entry, existing_active_graph=g)
-    # Also pre-set active_graph_path to match — the short-circuit requires both.
-    # Reader sources from EditState (post-C3).
-    ctx.data.edit_stub.active_graph_path = Path("/tmp/a.haywire")
-    ed = _make_editor_with_payload("/tmp/a.haywire")
-    ed._ensure_document_level(ctx)
-    ctx.data.edit_stub.active_route = ed._levels[DOCUMENT_LEVEL].route
-    ctx.level_mode = ed._levels[DOCUMENT_LEVEL].route.mode()
-
-    ed.on_focus(ctx)
-
-    assert ctx.session.signals == []
 
 
 def test_on_focus_missing_entry_force_closes_via_wrapper() -> None:

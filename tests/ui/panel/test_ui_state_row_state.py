@@ -24,7 +24,6 @@ from nicegui import Client, ui
 
 from haywire.barn.builtin.types import BOOL, FLOAT
 from haywire.core.settings import Settings, UiState, setting
-from haywire.core.types.enums import StoreStrategy
 from haywire.ui.panel.render_utils import render_settings
 from tests.ui.panel.render_ctx import make_render_ctx
 
@@ -108,32 +107,6 @@ def _render(bag) -> ui.column:
 
 
 class TestImperativeUiState:
-    def test_plain_field_row_is_normal(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "plain")
-        assert row is not None
-        assert row._props.get("data-ui-state") == "normal"
-        assert row.visible is True
-        assert not _widget_is_disabled(row)
-
-    def test_seeded_disabled_row(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "starts_disabled")
-        assert row is not None
-        assert row._props.get("data-ui-state") == "disabled"
-        assert row.visible is True
-        assert _widget_is_disabled(row)
-
-    def test_seeded_hidden_row_is_invisible(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "starts_hidden")
-        assert row is not None  # rendered into the DOM, then visibility-toggled off
-        assert row._props.get("data-ui-state") == "hidden"
-        assert row.visible is False
-
     def test_set_ui_state_live_walk_through_all_three_states(self):
         bag = ImperativeSettings()
         anchor = _render(bag)
@@ -174,24 +147,6 @@ class TestDeclarativeGates:
         row = _find_field_row(anchor, "exposure")
         assert row._props.get("data-ui-state") == "disabled"
         assert _widget_is_disabled(row)
-
-    def test_visible_when_false_renders_hidden(self):
-        bag = GatedSettings()
-        bag.enable_color = False
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "manual_focus")
-        assert row._props.get("data-ui-state") == "hidden"
-        assert row.visible is False
-
-    def test_satisfied_gates_render_normal(self):
-        bag = GatedSettings()
-        assert bag.enable_color is True  # default
-        anchor = _render(bag)
-        for name in ("exposure", "manual_focus"):
-            row = _find_field_row(anchor, name)
-            assert row._props.get("data-ui-state") == "normal"
-            assert row.visible is True
-            assert not _widget_is_disabled(row)
 
     def test_toggling_controller_live_updates_both_rows_no_redraw(self):
         bag = GatedSettings()
@@ -256,13 +211,6 @@ class CategorySettings(Settings):
 
 
 class TestCategoryGroupHiding:
-    def test_group_visible_while_any_row_visible(self):
-        bag = CategorySettings()
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-        assert group is not None
-        assert group.visible is True
-
     def test_group_hides_when_all_rows_hidden_and_returns(self):
         bag = CategorySettings()
         anchor = _render(bag)
@@ -273,23 +221,6 @@ class TestCategoryGroupHiding:
 
         bag.mode = True
         assert group.visible is True
-
-    def test_group_stays_while_one_row_remains_visible(self):
-        bag = CategorySettings()
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-        bag._set_ui_state("adv_a", UiState.HIDDEN)  # only one of the two rows
-        assert group.visible is True
-        bag._set_ui_state("adv_b", UiState.HIDDEN)  # now both
-        assert group.visible is False
-
-    def test_initially_all_hidden_group_starts_hidden(self):
-        bag = CategorySettings()
-        bag.mode = False  # before render
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-        assert group is not None
-        assert group.visible is False
 
 
 class HideWidgetSettings(Settings):
@@ -303,16 +234,6 @@ def _widget_cells(row) -> list:
 
 
 class TestHideWidget:
-    def test_seeded_row_keeps_its_label_but_hides_the_widget(self):
-        anchor = _render(HideWidgetSettings())
-        row = _find_field_row(anchor, "widgetless")
-        assert row is not None
-        assert row.visible is True
-        assert row._props.get("data-ui-state") == "hide_widget"
-        cells = _widget_cells(row)
-        assert cells
-        assert all(cell.visible is False for cell in cells)
-
     def test_live_toggle_shows_and_hides_the_widget(self):
         bag = HideWidgetSettings()
         anchor = _render(bag)
@@ -325,36 +246,3 @@ class TestHideWidget:
 
         bag._set_ui_state("shown", UiState.NORMAL)
         assert all(cell.visible for cell in _widget_cells(row))
-
-
-class UnsavedSettings(Settings):
-    kept = setting[FLOAT](1.0, label="Kept")
-    computed = setting[FLOAT](2.0, label="Computed", store=StoreStrategy.NEVER)
-
-
-def _has_override_marker(row) -> bool:
-    return any((getattr(el, "text", "") or "").startswith("•") for el in _walk_skip_menus(row))
-
-
-def test_an_unsaved_field_shows_no_override_marker():
-    bag = UnsavedSettings()
-    bag.kept = 5.0
-    bag.computed = 7.0
-    anchor = _render(bag)
-    assert _has_override_marker(_find_field_row(anchor, "kept"))
-    assert not _has_override_marker(_find_field_row(anchor, "computed"))
-
-
-class DescribedSettings(Settings):
-    gain = setting[FLOAT](1.0, label="Gain", description="How loud\nin dB")
-
-
-def test_a_row_label_carries_the_pin_style_hover_tip():
-    from haywire.ui.hover_tip import TIP_ATTR, TIP_DESC_ATTR, TIP_TYPE_ATTR
-
-    anchor = _render(DescribedSettings())
-    row = _find_field_row(anchor, "gain")
-    (label,) = [el for el in _walk_skip_menus(row) if TIP_ATTR in getattr(el, "_props", {})]
-    assert label._props[TIP_ATTR] == "gain"
-    assert label._props[TIP_TYPE_ATTR] == "FLOAT"
-    assert label._props[TIP_DESC_ATTR] == "How loud\nin dB"

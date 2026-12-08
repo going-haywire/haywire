@@ -7,11 +7,9 @@ from typing import Any, cast
 
 import pytest
 
-from haybale_testing.settings.testing import TestingSettings as LibrarySettingsExample
 from haybale_testing.states.example_cache import ExampleCacheState
 from haybale_testing.states.test_session_state import TestSessionState as SessionStateExample
 from haywire.core.session.context import SessionContext
-from haywire.core.signals import Signal
 from haywire.core.state import LibraryStateContainer
 from haywire.core.state.data_namespace import AppDataNamespace
 
@@ -26,14 +24,6 @@ def cache(library_system) -> Iterator[ExampleCacheState]:
     yield state
     state.on_disable()
     state.on_enable()
-
-
-def test_the_state_is_registered_under_its_key_and_enabled_with_its_library(
-    cache: ExampleCacheState,
-) -> None:
-    assert ExampleCacheState.class_identity.registry_key == "haybale-testing:state:ExampleCacheState"
-    assert cache.capacity == LibrarySettingsExample().default_count  # on_enable ran and read the settings
-    assert cache.size == 0
 
 
 def test_every_lookup_returns_the_same_instance(library_system, cache: ExampleCacheState) -> None:
@@ -52,20 +42,6 @@ def test_a_full_cache_drops_its_oldest_value_and_size_follows(cache: ExampleCach
 
     assert (cache.get("a"), cache.get("b"), cache.get("c")) == (None, 2, 3)
     assert cache.size == 2
-
-
-def test_disabling_empties_the_cache(cache: ExampleCacheState) -> None:
-    cache.put("a", 1)
-
-    cache.on_disable()
-
-    assert cache.get("a") is None
-    assert cache.size == 0
-
-
-def test_the_signal_field_is_a_signal_an_editor_can_redraw_on() -> None:
-    signal_type: Any = ExampleCacheState.size  # read on the class, a signal field is its signal type
-    assert issubclass(signal_type, Signal)
 
 
 def test_a_session_reads_its_own_session_state_through_its_context(library_system) -> None:

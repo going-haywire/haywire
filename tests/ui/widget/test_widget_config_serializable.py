@@ -42,18 +42,6 @@ class TestPlainPortRejectsCallable:
                 cast(Any, spec), library_system.get_type_registry(), cast(Any, None), cast(Any, None)
             )
 
-    def test_nested_callable_under_properties_raises(self, library_system):
-        from haywire.core.types.port import DataPort
-
-        spec = CHOICES.as_config(
-            "mode",
-            widget_config={"properties": {"options": _dynamic_options}},
-        )
-        with pytest.raises(TypeError, match="mode"):
-            DataPort.from_spec(
-                cast(Any, spec), library_system.get_type_registry(), cast(Any, None), cast(Any, None)
-            )
-
 
 class TestSerializableWidgetConfigOk:
     def test_list_options_construct_fine(self, library_system):

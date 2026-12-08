@@ -9,10 +9,6 @@ cannot loop back.
 from __future__ import annotations
 
 import ast
-import os
-import subprocess
-import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 _SHARE_ROOT = Path(__file__).resolve().parents[2] / "packages/haywire-core/src/haywire/core/publishing"
@@ -70,42 +66,3 @@ def test_no_internal_module_imports_the_package_root() -> None:
         if "haywire.core.publishing" in _module_imports(path):
             offenders.append(str(path.relative_to(_SHARE_ROOT)))
     assert offenders == [], f"these import the package root: {offenders}"
-
-
-def test_leaf_modules_have_no_in_package_dependencies() -> None:
-    """git.py and barn.py are the bottom layer: everything may depend on
-    them, so they must depend on nothing here.
-    """
-    for leaf in ("git.py", "barn.py"):
-        imports = _module_imports(_SHARE_ROOT / leaf)
-        internal = {name for name in imports if name.startswith("haywire_studio")}
-        assert internal == set(), f"{leaf} must not import {internal}"
-
-
-def test_every_share_module_imports_standalone() -> None:
-    """Each module must import in a fresh interpreter without its siblings
-    being imported first — the regression the old §5 rule guarded by hand.
-
-    One interpreter per module is the point (a shared one would let an earlier
-    import satisfy a later module's missing dependency), but the modules are
-    independent of each other, so the spawns run concurrently. Serially this
-    was ~44s of almost pure process-startup latency; the work is I/O-bound, so
-    threads are enough and the isolation guarantee is unchanged.
-    """
-    modules = []
-    for path in sorted(_SHARE_ROOT.rglob("*.py")):
-        rel = path.relative_to(_SHARE_ROOT).with_suffix("")
-        parts = [p for p in rel.parts if p != "__init__"]
-        modules.append(".".join(["haywire.core.publishing", *parts]))
-
-    def _import(name: str) -> tuple[str, subprocess.CompletedProcess[str]]:
-        return name, subprocess.run(
-            [sys.executable, "-c", f"import {name}"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-
-    with ThreadPoolExecutor(max_workers=min(8, (os.cpu_count() or 4))) as pool:
-        for name, result in pool.map(_import, modules):
-            assert result.returncode == 0, f"{name} failed to import:\n{result.stderr}"

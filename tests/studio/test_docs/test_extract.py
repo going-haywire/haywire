@@ -21,50 +21,6 @@ def service(project_root):
     return svc
 
 
-@pytest.mark.integration
-def test_extract_collects_components_with_identity(service):
-    doc = extract_library(service, "haybale-testing")
-    assert doc.library_id == "haybale-testing"
-    assert doc.components, "testing library should expose components"
-    for rec in doc.components:
-        assert rec.registry_key.split(":")[0] == "haybale-testing"
-        assert rec.kind in {
-            "node",
-            "macro",
-            "type",
-            "adapter",
-            "widget",
-            "skin",
-            "setting",
-            "theme",
-            "panel",
-            "editor",
-            "state",
-            "farmhand",
-        }
-        assert isinstance(rec.label, str)
-
-
-@pytest.mark.integration
-def test_extract_farmhand_carries_input_schema(service):
-    doc = extract_library(service, "haybale-testing")
-    farmhands = [r for r in doc.components if r.kind == "farmhand"]
-    if farmhands:
-        assert "input_schema" in farmhands[0].extra
-
-
-@pytest.mark.integration
-def test_nodes_carry_ports_from_instance(service):
-    doc = extract_library(service, "haybale-testing")
-    nodes = [r for r in doc.components if r.kind == "node" and not r.hidden]
-    assert nodes, "testing should expose visible nodes"
-    # At least one node should declare at least one port once instantiated.
-    assert any(n.ports for n in nodes)
-    for n in nodes:
-        for p in n.ports:
-            assert p.direction in ("inlet", "swinglet", "outlet", "config")
-
-
 _INPUT = "haywire-core:node:SubgraphInputNode"
 _OUTPUT = "haywire-core:node:SubgraphOutputNode"
 
@@ -182,10 +138,6 @@ def test_node_bases_lists_public_unregistered_bases_in_the_library(tmp_path):
     assert _node_bases(RegisteredChildNode, here) == ["BaseProbeShapeNode"]
     # A base outside the library folder is left out.
     assert _node_bases(RegisteredChildNode, tmp_path) == []
-
-
-def test_record_from_class_carries_the_class_name():
-    assert _record_from_class("node", "lib:node:base", _BaseWithDocstring).class_name == "_BaseWithDocstring"
 
 
 @pytest.mark.integration

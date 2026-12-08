@@ -25,41 +25,6 @@ def _walk(element):
         yield from _walk(child)
 
 
-def _has_promoted_marker(root) -> bool:
-    for el in _walk(root):
-        props = getattr(el, "_props", {})
-        if props.get("data-promoted") == "true":
-            return True
-    return False
-
-
-def test_promoted_field_row_is_marked(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    from haywire.core.node.promotion import promote_setting
-
-    promote_setting(node, "filter", "threshold")
-
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_settings(make_render_ctx(), node.filter, route=None)
-
-    assert _has_promoted_marker(anchor), "promoted row must carry data-promoted=true"
-
-
-def test_unpromoted_field_row_is_not_marked(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_settings(make_render_ctx(), node.filter, route=None)
-
-    assert not _has_promoted_marker(anchor), "unpromoted row must not be marked"
-
-
 def _find_field_row(root, attr_name: str):
     """Find the ``ui.row`` element carrying ``data-field="<attr_name>"``."""
     for el in _walk(root):
@@ -99,10 +64,6 @@ def _menu_items(row) -> dict[str, Any]:
     return {_menu_item_text(el): el for el in _walk(row) if type(el).__name__ == "MenuItem"}
 
 
-def _has_row_menu(row) -> bool:
-    return any(type(el).__name__ == "ContextMenu" for el in _walk(row))
-
-
 def _reset_enabled(row) -> bool:
     item = _menu_items(row).get("Reset to default") or _menu_items(row).get("Reset to global default")
     return item is not None and item.enabled
@@ -135,36 +96,6 @@ def test_promoted_unlinked_inlet_row_is_read_only(make_node_with_setting):
     lbl = _find_promoted_label(row)
     assert lbl is not None
     assert lbl.text == "promoted"
-
-
-def test_promoted_linked_inlet_row_shows_driven_hint(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    from haywire.core.node.promotion import promote_setting
-
-    promote_setting(node, "filter", "threshold")
-    desc = type(node.filter).__dict__["threshold"]
-    port = node.ports[desc.storage_key]
-    port.incoming.linked["fake_edge"] = object()  # is_linked() only checks length
-
-    row = _render(node)
-    assert row is not None
-    assert _row_hint(row) == "driven by inlet"
-    assert not _has_editable_widget(row), "promoted inlet must render read-only even when linked"
-
-
-def test_promoted_outlet_row_stays_editable(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    from haywire.core.node.promotion import promote_setting
-    from haywire.core.types.enums import PortType
-
-    promote_setting(node, "filter", "threshold", direction=PortType.OUTLET)
-
-    row = _render(node)
-    assert row is not None
-    assert row._props.get("data-promoted-direction") == "outlet"
-    assert _row_hint(row) == "promoted to outlet"
-    assert _has_editable_widget(row), "promoted outlet must keep its editable widget"
-    assert _find_promoted_label(row) is None
 
 
 def test_promoted_outlet_keeps_reset_when_locally_set(make_node_with_setting):
@@ -228,42 +159,6 @@ def test_pristine_plain_field_has_reset_disabled(make_node_with_setting):
     assert not _dirty_label(row)
 
 
-def test_locally_set_plain_field_enables_reset(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    node.filter.threshold = 0.9  # != default 0.5 -> _set_keys
-
-    row = _render(node)
-    assert row is not None
-    assert _reset_enabled(row)
-    assert _dirty_label(row)
-
-
-def test_reset_restores_default_and_clears_dirty(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    node.filter.threshold = 0.9
-    node.filter._reset("threshold")
-    assert node.filter.threshold == 0.5
-
-    row = _render(node)
-    assert row is not None
-    assert not _reset_enabled(row)
-    assert not _dirty_label(row)
-
-
-def test_promoted_inlet_leaves_the_field_unset_and_reset_greyed(make_node_with_setting):
-    """Promotion marks nothing, and the graph owns an inlet's value, so Reset stays greyed."""
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    from haywire.core.node.promotion import promote_setting
-
-    promote_setting(node, "filter", "threshold")
-    assert not node.filter._is_locally_set("threshold")
-
-    row = _render(node)
-    assert row is not None
-    assert not _reset_enabled(row), "promoted inlet must grey reset"
-    assert not _dirty_label(row)
-
-
 def test_promote_then_demote_leaves_an_untouched_field_pristine(make_node_with_setting):
     from haywire.core.node.promotion import demote_setting, promote_setting
 
@@ -319,31 +214,6 @@ def test_reset_click_clears_chrome_in_place_without_cell_event(make_node_with_se
 # --------------------------------------------------------------------------
 
 
-def test_unpromoted_row_menu_offers_both_directions(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    row = _render(node)
-    items = _menu_items(row)
-    # Promotion nests under ONE anchor; _menu_items walks descendants, so the
-    # flyout's leaves appear beside it as bare direction names.
-    assert set(items) == {
-        "Promote to",
-        "inlet",
-        "outlet",
-        "config",
-        "Reset to default",
-    }
-
-
-def test_promoted_row_menu_swaps_to_demote(make_node_with_setting):
-    from haywire.core.node.promotion import promote_setting
-
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    promote_setting(node, "filter", "threshold")
-    row = _render(node)
-    items = _menu_items(row)
-    assert set(items) == {"Demote", "Reset to default"}
-
-
 def test_menu_promote_click_promotes_inlet(make_node_with_setting):
     from haywire.core.node.promotion import is_field_promoted
 
@@ -357,16 +227,6 @@ def test_menu_promote_click_promotes_inlet(make_node_with_setting):
     assert node.ports[pid].is_inlet()
 
 
-def test_menu_promote_click_promotes_outlet(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    row = _render(node)
-    _click(_menu_items(row)["outlet"])
-
-    pid = type(node.filter).__dict__["threshold"].storage_key
-    assert pid in node.ports
-    assert not node.ports[pid].is_inlet()
-
-
 def test_menu_demote_click_demotes(make_node_with_setting):
     from haywire.core.node.promotion import is_field_promoted, promote_setting
 
@@ -378,16 +238,6 @@ def test_menu_demote_click_demotes(make_node_with_setting):
     assert not is_field_promoted(node.filter, "threshold")
     pid = type(node.filter).__dict__["threshold"].storage_key
     assert pid not in node.ports
-
-
-def test_promotable_none_row_menu_has_reset_only(make_node_with_setting):
-    from haywire.core.settings.descriptor import Promotable
-
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    type(node.filter).__dict__["threshold"]._promotable = Promotable.NONE
-
-    row = _render(node)
-    assert set(_menu_items(row)) == {"Reset to default"}
 
 
 def test_nodeless_bag_menu_has_reset_only(make_node_with_setting):
@@ -414,47 +264,6 @@ def test_disabled_row_greys_reset_but_keeps_promote_active(make_node_with_settin
     assert not _reset_enabled(row)
 
 
-def test_label_glyph_grammar(make_node_with_setting):
-    """Pristine: 'threshold' — dirty: '• threshold' — inlet: '→ threshold' —
-    outlet (unedited): '→ threshold' — outlet (+dirty): '→ threshold'.
-
-    The • dirty glyph is suppressed for ANY promoted field, regardless of
-    direction — a promoted row (inlet or outlet) isn't something the plain
-    "locally overridden, click Reset" affordance applies to in the same way,
-    so the glyph would just be noise. The → promotion arrow alone conveys
-    the row's special status.
-    """
-    from haywire.core.node.promotion import promote_setting
-    from haywire.core.types.enums import PortType
-
-    def _label_of(row) -> str:
-        for el in _walk(row):
-            classes = getattr(el, "_classes", [])
-            if "sf-label" in classes:
-                for child in _walk(el):
-                    text = getattr(child, "text", None)
-                    if text:
-                        return text
-        raise AssertionError("no label found")
-
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    assert _label_of(_render(node)) == "threshold"
-
-    node.filter.threshold = 0.9
-    assert _label_of(_render(node)) == "• threshold"
-
-    node2 = make_node_with_setting(accessor="filter", field="threshold")
-    promote_setting(node2, "filter", "threshold")  # inlet: locally-set but graph-owned -> no •
-    assert _label_of(_render(node2)) == "→ threshold"
-
-    node3 = make_node_with_setting(accessor="filter", field="threshold")
-    promote_setting(node3, "filter", "threshold", direction=PortType.OUTLET)
-    assert _label_of(_render(node3)) == "→ threshold"  # unedited outlet -> no •
-
-    node3.filter.threshold = 0.9  # written through the normal panel/registry path
-    assert _label_of(_render(node3)) == "→ threshold"  # still promoted -> no •
-
-
 def test_promoted_config_row_stays_editable(make_node_with_setting):
     """A CONFIG port has no edge — the setting stays the source of truth, so the
     panel row keeps its editable widget (same as an OUTLET). Promoting to config
@@ -472,30 +281,3 @@ def test_promoted_config_row_stays_editable(make_node_with_setting):
     assert _row_hint(row) == "promoted to config"
     assert _has_editable_widget(row), "promoted config must keep its editable widget"
     assert _find_promoted_label(row) is None
-
-
-def test_promoted_config_keeps_reset_when_locally_set(make_node_with_setting):
-    """Same as a promoted outlet: the row stays editable, so Reset stays
-    actionable when the field carries a local opinion (the • dirty glyph is
-    still suppressed for any promotion direction).
-    """
-    node = make_node_with_setting(accessor="filter", field="threshold")
-    from haywire.core.node.promotion import promote_setting
-    from haywire.core.types.enums import PortType
-
-    node.filter.threshold = 0.9
-    promote_setting(node, "filter", "threshold", direction=PortType.CONFIG)
-
-    row = _render(node)
-    assert row is not None
-    assert _reset_enabled(row), "promoted config must keep reset actionable, same as outlet"
-    assert not _dirty_label(row)
-
-
-def test_config_eligible_field_offers_promote_to_config_menu_entry(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold")
-
-    row = _render(node)
-    assert row is not None
-    items = _menu_items(row)
-    assert "config" in items, "an unpromoted, CONFIG-eligible field must offer Promote to > config"

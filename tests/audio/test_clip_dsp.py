@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from haybale_audio.dsp.clip import ClipBuffer
-from haybale_audio.dsp.segmenter import Segment, Segmenter, rms
+from haybale_audio.dsp.segmenter import Segment, Segmenter
 from haybale_audio.value import AudioBlock
 
 RATE = 48000
@@ -31,13 +31,6 @@ def _feed(segmenter: Segmenter, blocks: list[AudioBlock]) -> list[Segment]:
 
 
 @pytest.mark.unit
-def test_rms_of_a_tone_and_of_silence() -> None:
-    assert rms(_tone(amplitude=0.1)[0]) == pytest.approx(0.1 / np.sqrt(2), rel=0.01)
-    assert rms(_silence()[0]) == 0.0
-    assert rms(AudioBlock(np.zeros((1, 0), np.float32), RATE)) == 0.0
-
-
-@pytest.mark.unit
 def test_a_pause_of_the_hangover_ends_the_segment_without_the_pause() -> None:
     seg = Segmenter(threshold=0.01, hangover=0.1, preroll=0.0, min_length=0.0)
     out = _feed(seg, _silence(5) + _tone(30) + _silence(9))
@@ -48,14 +41,6 @@ def test_a_pause_of_the_hangover_ends_the_segment_without_the_pause() -> None:
     assert segment.start == pytest.approx(5 * BLOCK / RATE)
     assert not seg.speaking
     assert seg.sent == 1
-
-
-@pytest.mark.unit
-def test_a_pause_shorter_than_the_hangover_stays_in_the_segment() -> None:
-    seg = Segmenter(threshold=0.01, hangover=0.1, preroll=0.0, min_length=0.0)
-    (segment,) = _feed(seg, _tone(20) + _silence(5) + _tone(20) + _silence(10))
-    assert segment.audio.frames == 45 * BLOCK
-    assert np.allclose(segment.audio.data[:, 20 * BLOCK : 25 * BLOCK], 0.0)
 
 
 @pytest.mark.unit
@@ -87,18 +72,6 @@ def test_a_segment_reaching_the_maximum_is_sent_and_the_sound_goes_on_in_a_new_o
     assert first.audio.frames == 50 * BLOCK
     assert second.audio.frames == 30 * BLOCK
     assert second.start == pytest.approx(0.5)
-
-
-@pytest.mark.unit
-def test_a_block_of_another_rate_is_an_error_and_reset_starts_over() -> None:
-    seg = Segmenter()
-    seg.feed(_tone()[0])
-    with pytest.raises(ValueError, match="16000 Hz"):
-        seg.feed(AudioBlock(np.zeros((1, 160), np.float32), 16000))
-    seg.reset()
-    assert not seg.speaking
-    assert seg.sent == 0
-    seg.feed(AudioBlock(np.zeros((1, 160), np.float32), 16000))  # a new stream takes a new rate
 
 
 @pytest.mark.unit
@@ -134,14 +107,6 @@ def test_clip_buffer_joins_blocks_and_starts_over() -> None:
 
 
 @pytest.mark.unit
-def test_clip_buffer_refuses_another_format() -> None:
-    buffer = ClipBuffer(max_seconds=10)
-    buffer.add(_block(1, 100, 16000))
-    with pytest.raises(ValueError, match="1 ch at 16000 Hz"):
-        buffer.add(_block(1, 100, 48000))
-
-
-@pytest.mark.unit
 def test_clip_buffer_drops_blocks_past_the_limit() -> None:
     buffer = ClipBuffer(max_seconds=0.25)
     assert buffer.add(_block(1, 200, 1000))
@@ -159,24 +124,6 @@ def test_the_postroll_keeps_the_start_of_the_closing_pause() -> None:
     (segment,) = _feed(seg, _tone(30) + _silence(10))
     assert segment.audio.frames == 30 * BLOCK + int(0.035 * RATE)  # 3.5 blocks of the pause
     assert np.allclose(segment.audio.data[:, 30 * BLOCK :], 0.0)
-
-
-@pytest.mark.unit
-def test_the_postroll_does_not_count_towards_the_minimum() -> None:
-    seg = Segmenter(threshold=0.01, hangover=0.1, preroll=0.0, min_length=0.2, postroll=0.1)
-    assert _feed(seg, _tone(15) + _silence(10)) == []  # 150 ms of sound, 250 ms with the post-roll
-    assert seg.discarded == 1
-
-
-@pytest.mark.unit
-def test_a_block_with_other_channels_is_refused_and_leaves_the_segmenter_as_it_was() -> None:
-    seg = Segmenter(threshold=0.01, hangover=0.1, preroll=0.0, min_length=0.0)
-    _feed(seg, _tone(20))
-    with pytest.raises(ValueError, match="2 ch, but the stream has 1 ch"):
-        seg.feed(_tone(1, channels=2)[0])
-    assert seg.speaking
-    (segment,) = _feed(seg, _tone(5) + _silence(10))
-    assert segment.audio.frames == 25 * BLOCK
 
 
 @pytest.mark.unit

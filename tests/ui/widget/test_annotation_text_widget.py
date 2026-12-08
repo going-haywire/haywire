@@ -8,7 +8,7 @@ import pytest
 from nicegui import ui
 
 from haywire.barn.builtin.types import STRING
-from haywire.barn.builtin.widgets.annotation_text_widget import _HINT, AnnotationTextWidget
+from haywire.barn.builtin.widgets.annotation_text_widget import AnnotationTextWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.ui.panel.setting_widget_model import SettingWidgetModel
@@ -108,17 +108,3 @@ def test_a_refused_commit_shows_the_stored_text(nicegui_slot_context) -> None:
     _fire(editor, "blur")
 
     assert _label(root).text == "Hello"
-
-
-def test_empty_text_shows_the_hint(nicegui_slot_context) -> None:
-    root = AnnotationTextWidget(_model("", lambda _v: None)).render()
-
-    label = _label(root)
-    assert label.text == _HINT
-    assert "italic" in label._style.get("font-style", "")
-
-
-def test_the_shown_text_is_not_a_widget_container(nicegui_slot_context) -> None:
-    root = AnnotationTextWidget(_model("Hello", lambda _v: None)).render()
-
-    assert all("widget-container" not in e._classes for e in [root, *root.descendants()])

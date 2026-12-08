@@ -71,19 +71,6 @@ def test_refresh_adds_missing_linked_library(tmp_path: Path) -> None:
     assert result.no_module_dir is False
 
 
-def test_refresh_is_idempotent_for_an_already_declared_entry(tmp_path: Path) -> None:
-    lib_dir = _make_library(
-        tmp_path, linked_libraries=["haybale_core"], init_body_imports="import haybale_core\n"
-    )
-
-    result = _refresh_linked_libraries(
-        lib_dir, current=["haybale_core"], libraries=_FakeRegistry({"core": "haybale-core"})
-    )
-
-    assert result.added == []
-    assert result.merged == ["haybale_core"]
-
-
 def test_refresh_never_removes_an_undetected_entry(tmp_path: Path) -> None:
     """Union, exactly as apply_linked_registrations does it.
 

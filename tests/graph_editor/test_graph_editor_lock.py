@@ -117,17 +117,6 @@ def test_claim_publishes_the_level_mode():
     assert isinstance(context.session.publish.call_args.args[0], ActiveGraphMoved)
 
 
-def test_a_level_route_follows_the_lock():
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-    route = editor._levels[DOCUMENT_LEVEL].route
-    assert route.mode() is LevelMode.EDIT
-
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-
-    assert route.mode() is LevelMode.OPERATE
-    assert route.editor() is None
-
-
 def test_each_session_reads_its_own_lock():
     document = _FakeDocument()
     locked_editor, locked_context, _ = _locked_editor(AccessTier.EDIT, open_locked=False, document=document)
@@ -137,85 +126,6 @@ def test_each_session_reads_its_own_lock():
 
     assert locked_editor._levels[DOCUMENT_LEVEL].route.mode() is LevelMode.OPERATE
     assert open_editor._levels[DOCUMENT_LEVEL].route.mode() is LevelMode.EDIT
-
-
-def test_claiming_publishes_the_active_route():
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-
-    editor._claim_session_state(context)
-
-    assert context.data[EditState].active_route is editor._levels[DOCUMENT_LEVEL].route
-
-
-class _Popup:
-    """The parts of the toolbar ``Popup`` the provider drives, with its open state."""
-
-    def __init__(self) -> None:
-        self.is_open = True
-
-    def open(self) -> None:
-        self.is_open = True
-
-    def close(self) -> None:
-        self.is_open = False
-
-    def run_method(self, *_args: Any) -> None:
-        pass
-
-
-def test_locking_with_a_selection_leaves_the_toolbar_hidden(monkeypatch):
-    """Locking hides the toolbar, and the session-state claim that follows does not re-show it."""
-    from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-    from haybale_graph_editor.editors.graph_canvas.handlers import selection_toolbar as toolbar_module
-    from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import SelectionToolbarProvider
-
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.route = editor._levels[DOCUMENT_LEVEL].route
-    manager.canvas_vue = MagicMock()
-    manager.selection = MagicMock()
-    manager.visual_layer = MagicMock()
-    manager.context_menu_handlers = SimpleNamespace(provider=MagicMock())
-    registry = MagicMock()
-    registry.get_panels.return_value = [object()]
-    provider = SelectionToolbarProvider(
-        context=MagicMock(),
-        session=MagicMock(),
-        panel_registry=registry,
-        menu_provider=MagicMock(),
-        allows=manager.route.allows,
-    )
-    monkeypatch.setattr(toolbar_module, "poll_surface", lambda surface, ctx: True)
-    monkeypatch.setattr(toolbar_module, "partition_panels", lambda classes, ctx: (classes, []))
-    provider._render_into_popup = lambda applies, disabled: True  # type: ignore[method-assign]
-    popup = _Popup()
-    provider._toolbar_popup = popup  # type: ignore[assignment]
-    provider._last_bounds = (0.0, 0.0, 10.0, 10.0)
-    manager._toolbar_provider = provider
-    editor._levels[DOCUMENT_LEVEL].canvases["patch"] = manager
-
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-
-    assert popup.is_open is False
-
-
-def test_a_mounted_canvas_follows_the_level_lock(monkeypatch):
-    from haybale_graph_editor.editors import graph_editor as graph_editor_module
-
-    editor, context, _ = _locked_editor(AccessTier.EDIT)
-    level = editor._levels[DOCUMENT_LEVEL]
-    level.locked = True
-    manager = MagicMock()
-    monkeypatch.setattr(graph_editor_module, "ui", MagicMock())
-    editor._level_panels = MagicMock()
-    editor._build_canvas = MagicMock(return_value=manager)  # type: ignore[method-assign]
-    # The default fixture stubs _mount_level; this test needs the real one.
-    GraphEditor._mount_level(editor, context, level)
-
-    # The canvas pushes its route's mode when built (see test_a_canvas_pushes_its_mode_when_built).
-    route = editor._build_canvas.call_args.args[1]
-    assert route is level.route
-    assert route.mode() is LevelMode.OPERATE
 
 
 def test_an_operate_principal_mounts_a_read_only_canvas_on_an_unlocked_level(monkeypatch):

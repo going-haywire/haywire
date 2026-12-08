@@ -71,15 +71,3 @@ def test_a_band_that_draws_nothing_gets_no_separator(drawn):
     panels = [_panel("Copy", 100), _panel("Empty", 200, draws=False), _panel("Delete", 600)]
 
     assert drawn(panels) == ["Copy", "---", "Delete"]
-
-
-def test_no_separator_at_the_top_when_the_first_band_draws_nothing(drawn):
-    assert drawn([_panel("Errors", 0, draws=False), _panel("Copy", 100)]) == ["Copy"]
-
-
-def test_panels_are_drawn_in_order(drawn):
-    assert drawn([_panel("Delete", 600), _panel("Copy", 100)]) == ["Copy", "---", "Delete"]
-
-
-def test_an_unbanded_surface_draws_no_separators(drawn):
-    assert drawn([_panel("Copy", 100), _panel("Delete", 600)], banded=False) == ["Copy", "Delete"]

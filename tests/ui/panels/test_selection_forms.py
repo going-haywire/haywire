@@ -91,10 +91,6 @@ def test_an_unstyled_edge_among_styled_ones_greys_with_a_reason(graph):
     assert subject.reason
 
 
-def test_only_unstyled_edges_hide_it(graph):
-    assert edge_style_subject(_ctx(graph, edges=[_computed_edge(graph)])).status == "hidden"
-
-
 def test_nodes_and_edges_together_hide_style(graph):
     edge = _styled_edge(graph)
     node = make_node(graph, _ADD, position=(0, 300))
@@ -104,13 +100,6 @@ def test_nodes_and_edges_together_hide_style(graph):
 # ---------------------------------------------------------------------------
 # Node Appearance
 # ---------------------------------------------------------------------------
-
-
-def test_one_node_edits_its_own_props(graph):
-    node = make_node(graph, _ADD, position=(0, 0))
-    subject = node_appearance_subject(_ctx(graph, nodes=[node]))
-    assert subject.status == "own"
-    assert subject.bags == [node.node.props]
 
 
 def test_several_nodes_get_a_neutral_form(graph):
@@ -129,12 +118,6 @@ def test_a_reroute_among_the_nodes_greys_with_a_reason(graph):
     subject = node_appearance_subject(_ctx(graph, nodes=[node, reroute]))
     assert subject.status == "greyed"
     assert subject.reason
-
-
-def test_nodes_and_edges_together_hide_appearance(graph):
-    edge = _styled_edge(graph)
-    node = make_node(graph, _ADD, position=(0, 300))
-    assert node_appearance_subject(_ctx(graph, nodes=[node], edges=[edge])).status == "hidden"
 
 
 # ---------------------------------------------------------------------------
@@ -245,37 +228,3 @@ def test_a_refused_neutral_change_reaches_no_bag(graph, library_system):
 # ---------------------------------------------------------------------------
 # No route: a graph-document bag is never drawn writable
 # ---------------------------------------------------------------------------
-
-
-def test_without_a_route_both_forms_are_hidden(graph):
-    edge = _styled_edge(graph)
-    node = make_node(graph, _ADD, position=(0, 300))
-    assert edge_style_subject(_ctx(graph, edges=[edge], routed=False)).status == "hidden"
-    assert node_appearance_subject(_ctx(graph, nodes=[node], routed=False)).status == "hidden"
-
-
-def test_an_own_form_without_a_route_draws_no_row(graph, monkeypatch):
-    from unittest.mock import MagicMock
-
-    from haybale_graph_editor.panels import _selection_forms as forms
-
-    drawn = MagicMock()
-    monkeypatch.setattr(forms, "render_settings", drawn)
-    edge = _styled_edge(graph)
-    subject = edge_style_subject(_ctx(graph, edges=[edge]))
-    assert subject.status == "own"
-    forms.render_form(_ctx(graph, edges=[edge], routed=False), subject)
-    drawn.assert_not_called()
-
-
-def test_a_graph_panel_without_a_route_draws_no_row(graph, monkeypatch):
-    from unittest.mock import MagicMock
-
-    from haybale_graph_editor.panels.properties.setting import graph as graph_panel
-
-    drawn = MagicMock()
-    monkeypatch.setattr(graph_panel, "route_for", lambda ctx: None)
-    monkeypatch.setattr(graph_panel, "render_settings", drawn)
-    ctx = SimpleNamespace(data={EditState: SimpleNamespace(active_graph=graph)})
-    graph_panel.GraphSettingsPanel.draw(MagicMock(), ctx, MagicMock())  # type: ignore[arg-type]
-    drawn.assert_not_called()

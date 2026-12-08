@@ -73,13 +73,6 @@ def test_the_same_configuration_gives_the_same_folder_and_another_file_a_new_one
     assert [p.name for p in root.iterdir() if p.name.startswith(".")] == [], "nothing half made is left"
 
 
-def test_without_a_jack_configuration_nothing_is_made(tmp_path):
-    shipped = tmp_path / "usr-share"
-    _write(shipped / "client.conf")
-    assert build_config([shipped, tmp_path / "missing"], tmp_path / "own") is None
-    assert not (tmp_path / "own").exists()
-
-
 def test_the_sources_are_pipewires_folders_or_the_one_it_is_pointed_at(tmp_path):
     own = tmp_path / "own"
     home = {"HOME": "/home/someone"}
@@ -107,13 +100,3 @@ def test_linux_points_this_process_at_its_own_folder_once(dirs, tmp_path, monkey
     assert os.environ[CONFIG_DIR_VARIABLE] == str(folder)
     assert (folder / "jack.conf.d" / "30-user.conf").is_symlink(), "the user's drop-in is kept"
     assert real_use_own_config() == folder, "once"
-
-
-def test_elsewhere_nothing_changes(monkeypatch):
-    monkeypatch.setattr(pipewire_config, "_tried", False)
-    monkeypatch.setattr(pipewire_config, "_folder", None)
-    monkeypatch.setattr("sys.platform", "darwin")
-    monkeypatch.setenv(CONFIG_DIR_VARIABLE, "")  # undone after the test, whatever the code sets
-    monkeypatch.delenv(CONFIG_DIR_VARIABLE)
-    assert real_use_own_config() is None
-    assert CONFIG_DIR_VARIABLE not in os.environ

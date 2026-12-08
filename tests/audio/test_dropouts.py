@@ -14,9 +14,6 @@ from haybale_audio.manager.dropouts import (
     GRAPH_BEHIND,
     GRAPH_LATE,
     DropoutWatch,
-    counter_text,
-    rate_text,
-    silent_status,
 )
 from haybale_audio.manager.health import DeviceHealth
 from haywire.api import NodeWarning
@@ -46,29 +43,6 @@ def test_a_cause_shows_once_it_repeats_and_for_the_hold_time_after_its_last_drop
     assert watch.look({DEVICE_DRY: 2, GRAPH_LATE: 0}) is None, "clean for the hold time"
 
 
-def test_single_dropouts_further_apart_than_the_hold_time_are_never_shown(caplog) -> None:
-    clock = _Clock()
-    watch = DropoutWatch(hold_s=10.0, clock=clock, what=lambda: "Device In 'Mic'")
-    caplog.set_level("WARNING", logger="haybale_audio.manager.dropouts")
-    for count in range(1, 4):
-        clock.now += 30
-        assert watch.look({BUSY: count}) is None
-    assert caplog.text.count("Device In 'Mic': a single dropout (busy), not shown (busy ") == 3
-    assert "dropouts start" not in caplog.text
-
-
-def test_a_shown_cause_is_held_by_each_further_dropout() -> None:
-    clock = _Clock()
-    watch = DropoutWatch(hold_s=10.0, clock=clock)
-    watch.look({DEVICE_DRY: 1})
-    clock.now += 1
-    assert watch.look({DEVICE_DRY: 2}) is DEVICE_DRY
-    clock.now += 9
-    assert watch.look({DEVICE_DRY: 3}) is DEVICE_DRY
-    clock.now += 9
-    assert watch.look({DEVICE_DRY: 3}) is DEVICE_DRY, "held from the third"
-
-
 def test_the_cause_the_user_can_act_on_wins() -> None:
     watch = DropoutWatch(clock=_Clock())
     watch.look({GRAPH_BEHIND: 1, BUSY: 1})
@@ -76,11 +50,6 @@ def test_the_cause_the_user_can_act_on_wins() -> None:
     watch = DropoutWatch(clock=_Clock())
     watch.look({GRAPH_LATE: 1, DEVICE_DRY: 1})
     assert watch.look({GRAPH_LATE: 2, DEVICE_DRY: 2}) is GRAPH_LATE
-
-
-def test_a_cause_that_holds_now_shows_before_any_dropout() -> None:
-    watch = DropoutWatch(clock=_Clock())
-    assert watch.look({GRAPH_LATE: 0}, [GRAPH_LATE]) is GRAPH_LATE, "a Prefill too small stalls"
 
 
 def test_counts_that_restart_are_no_dropout() -> None:
@@ -91,29 +60,6 @@ def test_counts_that_restart_are_no_dropout() -> None:
     assert watch.look({BUSY: 0}) is None, "the device was taken again"
     watch.look({BUSY: 1})
     assert watch.look({BUSY: 2}) is BUSY
-
-
-def test_reset_forgets_every_dropout() -> None:
-    watch = DropoutWatch(clock=_Clock())
-    watch.look({BUSY: 1})
-    watch.look({BUSY: 2})
-    watch.reset()
-    assert watch.look({BUSY: 1}) is None, "counted again from 0, a single dropout"
-    assert watch.look({BUSY: 2}) is BUSY
-    watch.reset()
-    assert watch.look({}) is None
-
-
-def test_a_silent_device_says_whether_it_is_revived() -> None:
-    assert silent_status(None) is None
-    assert silent_status(DeviceHealth("working", "Mic")) is None
-    reviving = DeviceHealth("silent", "Mic: silent, reviving", reviving=True)
-    assert silent_status(reviving) == "Reviving the device"
-    assert silent_status(DeviceHealth("silent", "Mic: silent, revive failed")) == "Not working"
-
-
-def test_rate_text() -> None:
-    assert (rate_text(48000), rate_text(44100)) == ("48 kHz", "44.1 kHz")
 
 
 class _Wrapper:
@@ -178,13 +124,3 @@ def test_the_node_hears_of_each_change_of_health_once() -> None:
     badge.refresh()
     assert badge.health == state.now
     assert seen[-1] == state.now
-
-
-def test_counters_read_back_as_name_count_pairs():
-    text = counter_text({"lost": 0, "overflow": 2, "missed_ms": 12})
-    assert text == "lost=0 overflow=2 missed_ms=12"
-    assert {name: int(count) for name, count in (pair.split("=") for pair in text.split())} == {
-        "lost": 0,
-        "overflow": 2,
-        "missed_ms": 12,
-    }

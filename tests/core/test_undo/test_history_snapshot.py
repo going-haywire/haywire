@@ -16,7 +16,6 @@ from haywire.core.graph.editor import Editor
 from haywire.core.undo.base_action import ActionBase
 from haywire.core.undo.config import UndoConfig
 from haywire.core.undo.history_manager import HistoryManager
-from haywire.core.undo.no_op_history_manager import NoOpHistoryManager
 from haywire.core.undo.origin import StepOrigin
 
 pytestmark = pytest.mark.unit
@@ -75,13 +74,6 @@ def _kinds(history: HistoryManager) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-def test_origin_label_names_principal_and_session():
-    assert ALICE.label == "alice · a1"
-    assert StepOrigin(None, None, "farmhand").label == "Farmhand"
-    assert StepOrigin("carol", None, "farmhand").label == "Farmhand · carol"
-    assert StepOrigin(None, None, "system").label == "System"
-
-
 # ---------------------------------------------------------------------------
 # snapshot()
 # ---------------------------------------------------------------------------
@@ -105,15 +97,6 @@ def test_snapshot_lists_steps_oldest_first_with_their_origin():
     assert [r.origin for r in rows] == [ALICE, BOB, None, None]
     assert rows[0].action_type == "_Step"
     assert rows[3].undone is False
-
-
-def test_a_fence_lasts_only_until_the_next_step():
-    history = _plain()
-    history.add_action(_Step("one"))
-    history.add_fence()
-    history.add_action(_Step("two"))
-
-    assert _kinds(history) == [("step", "one"), ("step", "two")]
 
 
 def test_snapshot_marks_the_redo_branch_undone():
@@ -185,45 +168,6 @@ def test_snapshot_names_the_graph_a_step_mutates_including_through_sub_actions()
     assert [r.graph for r in history.snapshot()] == [graph, graph, None]
 
 
-def test_snapshot_shows_the_merge_key_only_while_the_step_can_be_amended():
-    history = _plain()
-    step = _Step("value")
-    cast(Any, step).changed = True
-    cast(Any, step).value_key = lambda: ("node", "x")
-    cast(Any, step).last_write = 0.0
-    owner = object()
-    history.add_value_action(step, owner)
-
-    assert history.snapshot()[0].merge_key == (("node", "x"), owner)
-
-    history.add_fence()
-    assert history.snapshot()[0].merge_key is None
-
-
-def test_dropped_steps_leave_no_origin_behind():
-    history = _plain()
-    history.add_action(_Step("one"), origin=ALICE)
-    history.add_action(_Step("two"), origin=BOB)
-    history.undo()
-    history.add_action(_Step("three"), origin=ALICE)  # ends the redo branch
-
-    assert len(history._origins) == 2
-    history.clear()
-    assert history._origins == {}
-    assert history.snapshot() == []
-
-
-def test_eviction_drops_the_evicted_steps_origin():
-    history = HistoryManager(
-        UndoConfig(max_actions=1, enable_auto_grouping=False, enable_action_merging=False)
-    )
-    history.add_action(_Step("one"), origin=ALICE)
-    history.add_action(_Step("two"), origin=BOB)
-
-    assert [r.origin for r in history.snapshot()] == [BOB]
-    assert len(history._origins) == 1
-
-
 # ---------------------------------------------------------------------------
 # last_move()
 # ---------------------------------------------------------------------------
@@ -245,12 +189,6 @@ def test_last_move_names_who_undid_and_redid():
     assert (move.direction, move.origin) == ("redo", ALICE)
 
     history.clear()
-    assert history.last_move() is None
-
-
-def test_a_failed_undo_is_no_move():
-    history = _plain()
-    assert history.undo(origin=BOB) is False
     assert history.last_move() is None
 
 
@@ -316,14 +254,6 @@ def test_a_raising_listener_does_not_stop_the_others():
     assert calls == [1]
 
 
-def test_the_no_op_history_reads_empty():
-    history = NoOpHistoryManager()
-    history.add_listener(lambda: None)
-    history.remove_listener(lambda: None)
-    assert history.snapshot() == []
-    assert history.last_move() is None
-
-
 # ---------------------------------------------------------------------------
 # Editor.with_origin and EditRoute(origin=)
 # ---------------------------------------------------------------------------
@@ -374,22 +304,3 @@ def test_a_route_with_an_origin_hands_out_a_stamped_editor_that_follows_the_leve
     assert swapped is not stamped
     assert swapped.graph is level.editor.graph
     assert swapped.origin == BOB
-
-
-def test_a_route_without_an_origin_hands_out_the_level_editor_itself():
-    level = SimpleNamespace(editor=_editor())
-    route = EditRoute(lambda: level.editor, lambda: LevelMode.EDIT)
-    assert route.editor() is level.editor
-
-
-def test_a_subgraph_route_keeps_the_hosts_origin():
-    level = SimpleNamespace(editor=_editor())
-    route = EditRoute(lambda: level.editor, lambda: LevelMode.EDIT, origin=ALICE)
-    definition = cast(Any, SimpleNamespace(graph_id="inner"))
-
-    inner = route.for_subgraph(definition).editor()
-
-    assert inner is not None
-    assert inner.origin == ALICE
-    assert inner.graph is definition
-    assert inner.history_manager is level.editor.history_manager

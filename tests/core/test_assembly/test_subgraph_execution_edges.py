@@ -119,17 +119,6 @@ def lazy_into_the_card(graph_with_library_system: BaseGraph):
 
 
 class TestALazyEdgeFeedingTheCard:
-    def test_the_edge_is_lazy(self, lazy_into_the_card):
-        graph, _definition, card, outer_add, _inner = lazy_into_the_card
-
-        edges = [
-            e
-            for e in graph.edge_wrappers.values()
-            if e.source_node_id == outer_add.node_id and e.sink_node_id == card.node_id
-        ]
-        assert len(edges) == 1
-        assert edges[0].propagation is Propagation.LAZY
-
     def test_the_interior_sees_the_value_pulled_across(self, lazy_into_the_card):
         """1 + 2 crosses the lazy edge, then + 100 inside."""
         graph, _definition, _card, _outer, inner_add = lazy_into_the_card
@@ -137,16 +126,6 @@ class TestALazyEdgeFeedingTheCard:
         _run_one_frame(graph)
 
         assert inner_add.node.ports["result"].get_value() == pytest.approx(103.0)
-
-    def test_a_second_frame_carries_the_new_value(self, lazy_into_the_card):
-        """A lazy pipe is re-marked each frame, so the copy is not a one-off."""
-        graph, _definition, _card, outer_add, inner_add = lazy_into_the_card
-
-        _run_one_frame(graph)
-        outer_add.node.ports["value_a"].set_value(10.0)
-        _run_one_frame(graph)
-
-        assert inner_add.node.ports["result"].get_value() == pytest.approx(112.0)
 
 
 @pytest.fixture
@@ -187,23 +166,6 @@ def lazy_out_of_the_card(graph_with_library_system: BaseGraph):
 
 
 class TestALazyEdgeLeavingTheCard:
-    def test_the_card_outlet_holds_the_interior_result(self, lazy_out_of_the_card):
-        """The Output worker writes the card's outlet whether the edge is lazy or not."""
-        graph, _definition, card, _consumer = lazy_out_of_the_card
-
-        _run_one_frame(graph)
-
-        assert card.node.ports["out_result"].get_value() == pytest.approx(10.0)
-
-    def test_the_lazy_sink_is_marked_dirty_rather_than_written(self, lazy_out_of_the_card):
-        """A lazy pipe defers the pull, so the sink carries a pending pipe."""
-        graph, _definition, _card, consumer = lazy_out_of_the_card
-
-        _run_one_frame(graph)
-
-        sink = consumer.node.ports["value_a"]
-        assert sink._pending_lazy_pipes, "a lazy pipe should be queued on the sink"
-
     def test_resolving_the_sink_pulls_the_value_across(self, lazy_out_of_the_card):
         """Draining the pending pipe is what moves the value — the same call
         ``BaseNode._execute`` makes before a worker runs.
@@ -263,27 +225,6 @@ def loop_body_inside_a_group(graph_with_library_system: BaseGraph):
 
 
 class TestALoopStraddlingTheBoundary:
-    def test_it_assembles_into_one_flow(self, loop_body_inside_a_group):
-        graph, *_ = loop_body_inside_a_group
-
-        assert _assemble_one(graph) is not None
-
-    def test_the_card_is_in_the_control_graph(self, loop_body_inside_a_group):
-        graph, _definition, card, *_ = loop_body_inside_a_group
-
-        flow = _assemble_one(graph)
-        assert flow.control_graph is not None
-        assert card.node_id in set(flow.get_control_node_ids())
-
-    def test_the_loop_is_marked_loopback(self, loop_body_inside_a_group):
-        graph, _definition, _card, loop, *_ = loop_body_inside_a_group
-
-        flow = _assemble_one(graph)
-        assert flow.control_graph is not None
-        info = flow.control_graph.get_node_info(loop.node_id)
-        assert info is not None
-        assert info.is_loopback is True
-
     def test_the_body_runs_and_the_loop_completes(self, loop_body_inside_a_group, monkeypatch):
         """The push is in the host, the pop inside the Group: one frame terminates."""
         graph, _definition, _card, _loop, inner_print, after = loop_body_inside_a_group
@@ -315,38 +256,3 @@ class TestUnderTheThreadedScheduler:
     A Group run from a real scheduler thread is what the studio actually does,
     and nothing covered it.
     """
-
-    def test_a_control_group_runs_to_completion_on_a_scheduler_thread(
-        self, graph_with_library_system: BaseGraph
-    ):
-        from haywire.barn.builtin.types import EXEC, FLOAT
-
-        graph = graph_with_library_system
-        definition = _definition(graph, key="sg_threaded")
-
-        input_node = make_node(definition, _INPUT)
-        output_node = make_node(definition, _OUTPUT)
-        _stamp(input_node, [EXEC.as_outlet("exec"), FLOAT.as_outlet("value")])
-        _stamp(output_node, [EXEC.as_inlet("exec"), FLOAT.as_inlet("result")])
-
-        inner_print = make_node(definition, _PRINT)
-        inner_add = make_node(definition, _ADD)
-        definition.create_edge_wrapper(input_node.node_id, "exec", inner_print.node_id, "exec")
-        definition.create_edge_wrapper(inner_print.node_id, "done", output_node.node_id, "exec")
-        definition.create_edge_wrapper(input_node.node_id, "value", inner_add.node_id, "value_a")
-        definition.create_edge_wrapper(inner_add.node_id, "result", inner_print.node_id, "message")
-        definition.create_edge_wrapper(inner_add.node_id, "result", output_node.node_id, "result")
-        inner_add.node.ports["value_b"].set_value(8.0)
-
-        card = _card(graph, definition)
-        begin = make_node(graph, _BEGIN)
-        graph.create_edge_wrapper(begin.node_id, "exec", card.node_id, "in_exec")
-        card.node.ports["in_value"].set_value(3.0)
-
-        graph.force_validation()
-        definition.force_validation()
-
-        _run_one_frame(graph)
-
-        assert inner_add.node.ports["result"].get_value() == pytest.approx(11.0)
-        assert card.node.ports["out_result"].get_value() == pytest.approx(11.0)

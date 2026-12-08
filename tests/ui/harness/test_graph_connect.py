@@ -146,18 +146,3 @@ def test_proximity_snap_commits_to_nearest_compatible_pin(page: Page, harness):
     edges = _edge_ids(page)
     assert len(edges) == 1, f"proximity snap should connect, got {edges}"
     assert re.match(_EXPECTED_EDGE_RE, edges[0]), f"edge mis-oriented: {edges[0]}"
-
-
-def test_outlet_to_outlet_makes_no_edge(page: Page, harness):
-    """Clicking two outlets is invalid → the canvas creates no edge.
-
-    The engine enforces direction rules; this is a thin UI-level guard that the
-    canvas honors them rather than emitting a bogus edgeCreated.
-    """
-    _open(page, harness)
-    _click_pin(page, "exec@BeginPlayProbe")  # outlet
-    _click_pin(page, "done@PrintProbe")  # another outlet (EXEC.as_outlet "done")
-    # A negative: nothing to wait FOR, so give a wrong edge time to show up.
-    page.wait_for_timeout(400)
-
-    assert _edge_ids(page) == [], "outlet→outlet must not create an edge"

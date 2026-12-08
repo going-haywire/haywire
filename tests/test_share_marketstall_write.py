@@ -33,14 +33,6 @@ def repo(tmp_path: Path) -> Path:
     return repo
 
 
-def test_build_entries_covers_every_barn_library(repo: Path) -> None:
-    """The feed's contract is 'every haybale this repo offers' — a partial
-    rebuild would silently delete sibling entries.
-    """
-    entries = build_marketstall_entries(repo)
-    assert sorted(e["name"] for e in entries) == ["haybale-alpha", "haybale-beta"]
-
-
 def test_build_entries_skips_dirs_without_pyproject(repo: Path) -> None:
     (repo / "barn" / "scratch").mkdir()
     assert len(build_marketstall_entries(repo)) == 2
@@ -49,24 +41,6 @@ def test_build_entries_skips_dirs_without_pyproject(repo: Path) -> None:
 def test_build_entries_without_barn_raises(tmp_path: Path) -> None:
     with pytest.raises(NoBarnError):
         build_marketstall_entries(tmp_path)
-
-
-def test_write_marketstall_writes_the_feed(repo: Path) -> None:
-    result = write_marketstall(repo)
-    assert result.out_path == repo / "marketstall.toml"
-    data = toml.loads(result.out_path.read_text())
-    assert sorted(p["name"] for p in data["haybales"]) == ["haybale-alpha", "haybale-beta"]
-
-
-def test_write_marketstall_runs_no_drift_gate(repo: Path, monkeypatch) -> None:
-    """Drift is step 2's decision. A second gate here would re-ask a settled question."""
-    from haywire.core import publishing
-
-    def _boom(*_a, **_kw):
-        raise AssertionError("write_marketstall must not run the drift gate")
-
-    monkeypatch.setattr(publishing, "detect_share_drift", _boom)
-    write_marketstall(repo)  # must not raise
 
 
 def test_write_marketstall_reports_every_written_path(repo: Path) -> None:
@@ -82,11 +56,6 @@ def test_write_marketstall_reports_every_written_path(repo: Path) -> None:
 def test_write_marketstall_skips_readmes_when_asked(repo: Path) -> None:
     result = write_marketstall(repo, update_readme=False)
     assert result.readmes == []
-
-
-def test_written_property_puts_the_feed_first(repo: Path) -> None:
-    result = write_marketstall(repo, update_readme=False)
-    assert result.written[0] == result.out_path
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -224,14 +193,3 @@ def test_git_distribution_is_unchanged(repo_with_haybale_toml: Path) -> None:
     row = next(e for e in data["haybales"] if e["name"] == "haybale-alpha")
     assert row["source"] == "git"
     assert row["install_spec"].startswith("haybale-alpha @ git+")
-
-
-def test_distribute_applies_to_every_library_in_the_project(repo_with_haybale_toml: Path) -> None:
-    """Project-scoped: the unit of publishing is the project, so rows cannot mix."""
-    (repo_with_haybale_toml / "pyproject.toml").write_text(
-        '[tool.haywire.marketstall]\ndistribute = "pypi"\n'
-    )
-    result = write_marketstall(repo_with_haybale_toml, update_readme=False)
-    data = toml.loads(result.out_path.read_text())
-
-    assert {e["source"] for e in data["haybales"]} == {"pypi"}

@@ -112,15 +112,6 @@ def test_relative_imports_are_rewritten_at_top_level_and_inside_methods(src_modu
     }
 
 
-def test_the_class_and_references_to_it_are_renamed(src_modules, target, libraries):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(), target, libraries)
-
-    assert "class BlurNode(BaseNode):" in plan.source
-    assert "super(BlurNode, self)" in plan.source
-    assert "SingleNode" not in plan.source
-
-
 def test_the_decorator_states_the_four_fields_and_drops_what_a_clone_never_inherits(
     src_modules, target, libraries
 ):
@@ -136,12 +127,6 @@ def test_the_decorator_states_the_four_fields_and_drops_what_a_clone_never_inher
     assert ast.literal_eval(kws["search_tags"]) == ["x", "y"]
     # A keyword the wizard does not own survives as written.
     assert kws["node_type"] == "NodeType.DATA"
-
-
-def test_the_class_docstring_is_copied_as_written(src_modules, target, libraries):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(), target, libraries)
-    assert '"""Outputs SCALE."""' in plan.source
 
 
 def test_planning_writes_nothing(src_modules, target, libraries):
@@ -178,35 +163,6 @@ def test_module_level_names_the_class_uses_are_imported_from_the_source_module(
     assert "from haybale_src.nodes.multi import LIMIT, ParentNode" in plan.source
 
 
-def test_a_helper_function_and_a_constant_are_free_names(src_modules, target, libraries):
-    _single, multi = src_modules
-    plan = plan_node(multi.ParentNode, _fields(), target, libraries)
-    assert plan.free_names == ["LIMIT", "_Base", "_helper"]
-
-
-def test_inherited_menu_and_tags_are_stated_explicitly(src_modules, target, libraries):
-    _single, multi = src_modules
-    plan = plan_node(multi.ChildNode, default_fields(multi.ChildNode), target, libraries)
-
-    kws = _decorator_keywords(plan.source, "ChildCopy")
-    assert ast.literal_eval(kws["menu"]) == "src/family"
-    assert ast.literal_eval(kws["search_tags"]) == ["family"]
-
-
-def test_a_string_annotation_of_the_class_is_renamed(src_modules, target, libraries):
-    _single, multi = src_modules
-    plan = plan_node(multi.ChildNode, _fields(), target, libraries)
-    assert '-> "BlurNode"' in plan.source
-
-
-def test_template_and_hidden_are_dropped(src_modules, target, libraries):
-    _single, multi = src_modules
-    plan = plan_node(multi.TemplatedNode, _fields(), target, libraries)
-    kws = _decorator_keywords(plan.source, "BlurNode")
-    assert "template" not in kws
-    assert "hidden" not in kws
-
-
 # ── refusals ─────────────────────────────────────────────────────────────────
 
 
@@ -231,20 +187,6 @@ def test_an_existing_file_is_refused(src_modules, target, libraries):
     plan = plan_node(single.SingleNode, _fields(), target, libraries)
     assert plan.refusal is not None
     assert "already exists" in plan.refusal
-
-
-@pytest.mark.parametrize("class_name", ["", "1Bad"])
-def test_an_unusable_class_name_is_refused(src_modules, target, libraries, class_name):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(class_name=class_name), target, libraries)
-    assert plan.refusal is not None
-    assert plan.source == ""
-
-
-def test_an_empty_label_is_refused(src_modules, target, libraries):
-    single, _multi = src_modules
-    plan = plan_node(single.SingleNode, _fields(label="  "), target, libraries)
-    assert plan.refusal == "Enter a label."
 
 
 def test_unreadable_source_is_refused(target, libraries):

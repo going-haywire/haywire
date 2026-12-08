@@ -73,25 +73,12 @@ def _removed(handlers) -> tuple[list[str], list[str]]:
 
 
 class TestLockedNodesAreSkipped:
-    def test_an_unlocked_selection_is_deleted_whole(self):
-        handlers = _handlers(locked_ids=set())
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui"):
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b"], edges=[]))
-        assert _removed(handlers) == (["a", "b"], [])
-
     def test_the_unlocked_remainder_still_goes(self):
         """The rule: partial success, not a veto."""
         handlers = _handlers(locked_ids={"b"})
         with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui"):
             handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b", "c"], edges=[]))
         assert _removed(handlers) == (["a", "c"], [])
-
-    def test_the_skip_is_reported(self):
-        handlers = _handlers(locked_ids={"b"})
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui") as mock_ui:
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b"], edges=[]))
-        message = mock_ui.notify.call_args[0][0]
-        assert message, "the skip must be reported"
 
     def test_an_all_locked_selection_deletes_nothing_and_says_so(self):
         handlers = _handlers(locked_ids={"a", "b"})

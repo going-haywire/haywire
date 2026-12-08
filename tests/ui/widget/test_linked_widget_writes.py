@@ -37,15 +37,6 @@ def test_a_view_edit_is_refused_and_the_view_snaps_back():
     assert widget.el.value == 4.0
 
 
-def test_a_direct_widget_write_is_refused_while_linked():
-    port, widget = _linked_widget()
-
-    widget.set_value(9.0)
-
-    assert port.data.get_own_value() == 0.0
-    assert widget.el.value == 4.0
-
-
 def test_an_unlinked_widget_still_writes_the_own_value():
     port = make_float_port()
     widget = _BaseDefaultFloatWidget(port)

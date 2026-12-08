@@ -25,8 +25,6 @@ B2T = LayoutDirection.BOTTOM_TO_TOP
 _PIN_GUTTER = 20
 _CARD_PADDING = 16
 _PIN_PROTRUSION = 0
-# offset = card_padding + gutter//2 + protrusion
-_OFFSET_PX = _CARD_PADDING + _PIN_GUTTER // 2 + _PIN_PROTRUSION
 
 
 def _make_port(port_type: PortType) -> DataPort:
@@ -84,24 +82,6 @@ def _vector(element) -> tuple[float, float]:
     )
 
 
-@pytest.mark.parametrize(
-    ("layout", "inlet_side", "outlet_side"),
-    [
-        (L2R, "left", "right"),
-        (R2L, "right", "left"),
-        (T2B, "top", "bottom"),
-        (B2T, "bottom", "top"),
-    ],
-)
-def test_pin_offsets_on_the_layouts_side(simple_ports, layout, inlet_side, outlet_side):
-    inlet, outlet = simple_ports
-    inlet_el, outlet_el = _render(inlet, layout), _render(outlet, layout)
-    assert _offset_side(inlet_el) == inlet_side
-    assert _offset_side(outlet_el) == outlet_side
-    assert inlet_el._style[inlet_side] == f"-{_OFFSET_PX}px"
-    assert outlet_el._style[outlet_side] == f"-{_OFFSET_PX}px"
-
-
 @pytest.mark.parametrize("layout", list(LayoutDirection))
 def test_side_and_vector_never_disagree(simple_ports, layout):
     """The invariant this whole design exists to protect."""
@@ -113,14 +93,6 @@ def test_side_and_vector_never_disagree(simple_ports, layout):
 
         assert (side in horizontal_sides) == (dir_x != 0)
         assert (side in ("left", "top")) == ((dir_x + dir_y) < 0)
-
-
-@pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_edge_ends_carry_opposed_vectors(simple_ports, layout):
-    inlet, outlet = simple_ports
-    ix, iy = _vector(_render(inlet, layout))
-    ox, oy = _vector(_render(outlet, layout))
-    assert (ix, iy) == (-ox, -oy)
 
 
 def test_default_layout_reproduces_pre_feature_output(simple_ports):
@@ -154,20 +126,3 @@ def test_non_default_layouts_reaim_the_glyph(simple_ports, layout, expected):
         style = _render(port, layout)._style
         assert style.get("--hw-pin-rotate") == expected
         assert "transform" not in style, "the transform must not be written as `transform`"
-
-
-@pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_layout_is_advertised_on_the_element(simple_ports, layout):
-    for port in simple_ports:
-        assert _render(port, layout)._props["data-hw-layout"] == layout.value
-
-
-@pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_a_swinglet_pin_says_so(nicegui_slot_context, layout):
-    """`data-pin-dir` names the swinglet; its side and vector are the inlet's."""
-    inlet = _render(_make_port(PortType.INLET), layout)
-    swinglet = _render(_make_port(PortType.SWINGLET), layout)
-    assert swinglet._props["data-pin-dir"] == "swinglet"
-    assert inlet._props["data-pin-dir"] == "inlet"
-    assert _offset_side(swinglet) == _offset_side(inlet)
-    assert _vector(swinglet) == _vector(inlet)

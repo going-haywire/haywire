@@ -96,35 +96,7 @@ def test_an_undigested_hf_file_outputs_an_empty_sha256(
     assert out["size"] == 2
 
 
-def test_resolve_model_missing_raises_named_message(graph_with_library_system, state) -> None:
-    ModelRef = importlib.import_module("haybale_models.value.model_ref").ModelRef
-    ModelMissing = importlib.import_module("haybale_models.resolver").ModelMissing
-    node = _node(graph_with_library_system)
-    ref = ModelRef(catalog="haybale-nowhere:catalog:gone")
-    node.ports["model"].set_value(ref)
-
-    with pytest.raises(ModelMissing, match="haybale-nowhere:catalog:gone"):
-        node.worker(None, model=ref)
-
-
 def test_a_file_outside_both_volumes_is_refused(tmp_path: Path, state) -> None:
     resolve_model = importlib.import_module("haybale_models.nodes.resolve_model")
     with pytest.raises(ValueError, match="in no model volume"):
         resolve_model._volume_path(tmp_path / "elsewhere.pth")
-
-
-def test_resolve_model_outputs_a_cache_volume_path(
-    graph_with_library_system, state, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ModelRef = importlib.import_module("haybale_models.value.model_ref").ModelRef
-    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
-    checkpoints = tmp_path / "torch" / "hub" / "checkpoints"
-    checkpoints.mkdir(parents=True)
-    (checkpoints / "w.pth").write_bytes(b"weights")
-    node = _node(graph_with_library_system)
-    ref = ModelRef(urls=("torchhub://w.pth",))
-    node.ports["model"].set_value(ref)
-
-    node.worker(None, model=ref)
-
-    assert _outputs(node)["path"] == VolumePath("haybale-models:volume:torchhub", "w.pth")

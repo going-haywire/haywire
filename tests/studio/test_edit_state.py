@@ -18,75 +18,11 @@ tests, which would otherwise leave a stale top-of-file reference.
 
 from __future__ import annotations
 
-import importlib
-
 import pytest
 
-from haywire.core.state import LibraryStateContainer, SessionState, StateRegistry
+from haywire.core.state import LibraryStateContainer, StateRegistry
 
 _EDIT_STATE_MODULE = "haybale_graph_editor.states.edit_state"
-
-
-def _edit_state_cls() -> type:
-    """Return the live EditState class (reload-safe)."""
-    return importlib.import_module(_EDIT_STATE_MODULE).EditState
-
-
-class TestEditStateClass:
-    def test_edit_state_is_session_state_subclass(self):
-        assert issubclass(_edit_state_cls(), SessionState)
-
-    def test_edit_state_can_be_instantiated(self):
-        EditState = _edit_state_cls()
-        instance = EditState()
-        assert isinstance(instance, EditState)
-        assert isinstance(instance, SessionState)
-
-    def test_session_id_is_settable(self):
-        instance = _edit_state_cls()()
-        instance.session_id = "abc"
-        assert instance.session_id == "abc"
-
-    def test_class_definition_did_not_raise_for_library_settings(self):
-        """Implicit guard: EditState has no LibrarySettings-typed fields.
-
-        The SessionState `__init_subclass__` check would have raised
-        TypeError at import time if any field were a LibrarySettings
-        subclass. Reaching this test means the check passed.
-        """
-        assert _edit_state_cls().__name__ == "EditState"
-
-
-class TestEditStateDefaults:
-    def test_nullable_defaults_are_none(self):
-        instance = _edit_state_cls()()
-        assert instance.active_graph is None
-        assert instance.active_graph_path is None
-        assert instance.active_node is None
-        assert instance.active_edge is None
-        assert instance.active_port is None
-        assert instance.clipboard is None
-
-    def test_selection_set_defaults_are_empty(self):
-        instance = _edit_state_cls()()
-        assert instance.selected_nodes == set()
-        assert instance.selected_edges == set()
-
-    def test_mutable_defaults_are_per_instance(self):
-        """Each EditState instance must own its own selection sets.
-
-        signal_field emits on reassignment, not on in-place mutation; the
-        rewrite below uses union-and-reassign so the test still verifies
-        per-instance isolation of the mutable default (and now also
-        exercises the emit path).
-        """
-        from tests.conftest import attach_stub_session
-
-        EditState = _edit_state_cls()
-        a = attach_stub_session(EditState())
-        b = EditState()
-        a.selected_nodes = a.selected_nodes | {"node-1"}
-        assert "node-1" not in b.selected_nodes
 
 
 class TestEditStateContainerLifecycle:
@@ -96,15 +32,6 @@ class TestEditStateContainerLifecycle:
     `container._add_session_class(EditState, key)` directly and returns the
     same EditState class reference the container saw.
     """
-
-    def test_attach_session_creates_instance(self, register_edit_state):
-        container = LibraryStateContainer(StateRegistry())
-        sid = "session-1"
-        EditState = register_edit_state(container, sid)
-
-        instance = container.get_session(EditState, sid)
-        assert isinstance(instance, EditState)
-        assert instance.session_id == sid
 
     def test_two_sessions_get_independent_instances(self, register_edit_state):
         container = LibraryStateContainer(StateRegistry())

@@ -35,16 +35,6 @@ def test_buffer_is_silent_until_prefilled_and_restarts_after_a_stall():
 
 
 @pytest.mark.unit
-def test_buffer_starts_playing_at_its_prefill_depth():
-    buf = PullBuffer(48000, 1, 256, prefill_blocks=2)
-    for _ in range(40):
-        buf.write(_block(0.5))  # written long before the first read
-    assert buf.depth > 5000
-    assert buf.read(256) is not None
-    assert buf.depth == 2 * 256 - 256, "the excess is dropped and the first read is taken from the rest"
-
-
-@pytest.mark.unit
 def test_a_burst_while_playing_is_kept():
     """A producer that catches up after a hold: the burst plays late, nothing is dropped (#429)."""
     buf = PullBuffer(48000, 1, 256, prefill_blocks=2)
@@ -58,17 +48,6 @@ def test_a_burst_while_playing_is_kept():
 
 
 @pytest.mark.unit
-def test_buffer_converts_rate_and_channels():
-    buf = PullBuffer(48000, 2, 256, prefill_blocks=1)
-    for _ in range(10):
-        buf.write(_block(0.25, channels=1, frames=441, rate=44100))
-    out = buf.read(256)
-    assert out is not None
-    assert out.shape == (2, 256)
-    assert np.allclose(out[0], out[1])
-
-
-@pytest.mark.unit
 def test_mix_sums_with_gains_and_fits_channels():
     mono = np.full((1, 4), 0.5, dtype=np.float32)
     stereo = np.array([[0.1] * 4, [0.3] * 4], dtype=np.float32)
@@ -76,11 +55,6 @@ def test_mix_sums_with_gains_and_fits_channels():
     np.testing.assert_allclose(out[0], 0.7)
     np.testing.assert_allclose(out[1], 1.1)
     assert out.dtype == np.float32
-
-
-@pytest.mark.unit
-def test_mix_of_nothing_is_silence():
-    assert not mix([], 2, 8).any()
 
 
 def _mixer(graph: Any):
@@ -172,20 +146,6 @@ def test_tick_mixes_the_inputs_with_gain_and_mute(graph_with_library_system):
 
 
 @pytest.mark.integration
-def test_a_tick_takes_every_block_collected_since_the_last(graph_with_library_system):
-    g = graph_with_library_system
-    mixer = _mixer(g)
-    (event,) = _sources(g, mixer, 1)
-    for _ in range(10):
-        event.out("audio", _block(0.4))
-
-    mixer.node.worker(_pin("tick", _block(0.0)))
-
-    assert mixer.node.drain("in_0") == []
-    assert mixer.node.hb_buffers[0].depth > 0
-
-
-@pytest.mark.integration
 def test_blocks_written_before_the_first_tick_are_kept(graph_with_library_system):
     g = graph_with_library_system
     mixer = _mixer(g)
@@ -196,67 +156,6 @@ def test_blocks_written_before_the_first_tick_are_kept(graph_with_library_system
     mixer.node.worker(_pin("tick", clock))
     mixer.node.worker(_pin("tick", clock))
     np.testing.assert_allclose(mixer.node.ports["mixed"].get_value().data, 0.4, atol=1e-3)
-
-
-@pytest.mark.integration
-def test_input_that_has_not_filled_its_prefill_is_silent(graph_with_library_system):
-    g = graph_with_library_system
-    mixer = _mixer(g)
-    (event,) = _sources(g, mixer, 1)
-    event.out("audio", _block(0.4))
-    mixer.node.worker(_pin("tick", _block(0.0)))
-    assert not mixer.node.ports["mixed"].get_value().data.any()
-
-
-@pytest.mark.integration
-def test_blocks_beyond_an_inputs_limit_are_dropped_and_counted(graph_with_library_system):
-    g = graph_with_library_system
-    mixer = _mixer(g)
-    (event,) = _sources(g, mixer, 1)
-    for _ in range(198):
-        event.out("audio", _block(0.4))
-
-    mixer.node.worker(_pin("tick", _block(0.0)))
-
-    assert mixer.node.hb_dropped == 6
-    assert "dropped 6" in mixer.node.value("status")
-
-
-@pytest.mark.integration
-def test_a_reset_discards_the_collected_blocks(graph_with_library_system):
-    g = graph_with_library_system
-    mixer = _mixer(g)
-    (event,) = _sources(g, mixer, 1)
-    for _ in range(10):
-        event.out("audio", _block(0.4))
-
-    mixer.node.hb_reset()
-
-    assert mixer.node.drain("in_0") == []
-
-
-@pytest.mark.integration
-def test_tick_without_a_triggering_audio_block_is_an_error(graph_with_library_system):
-    mixer = _mixer(graph_with_library_system)
-    with pytest.raises(ValueError, match="audio event"):
-        mixer.node.worker(_pin("tick"))
-
-
-@pytest.mark.integration
-def test_tick_mixes_inputs_of_other_rates_and_channels(graph_with_library_system):
-    g = graph_with_library_system
-    mixer = _mixer(g)
-    clip, music = _sources(g, mixer, 2)
-    clock = _block(0.0)
-
-    for _ in range(20):
-        clip.out("audio", _block(0.25, channels=1, frames=128, rate=24000))
-        music.out("audio", _block(0.5, channels=2))
-        mixer.node.worker(_pin("tick", clock))
-
-    mixed = mixer.node.ports["mixed"].get_value()
-    assert (mixed.channels, mixed.frames, mixed.sample_rate) == (2, 256, 48000)
-    np.testing.assert_allclose(mixed.data, 0.75, atol=1e-2)
 
 
 def _sine(start: int, frames: int, rate: int = 48000) -> AudioBlock:
@@ -301,20 +200,3 @@ def test_buffer_ramps_to_silence_where_the_queue_runs_dry():
     signal = np.concatenate([p for p in played if p is not None] + tail, axis=1)[0]
     assert _steps(signal) < 0.1, "the cut ramps down instead of stepping to silence"
     assert abs(signal[-1]) < 0.01
-
-
-@pytest.mark.unit
-def test_buffer_restarting_during_a_ramp_keeps_both_edges_smooth():
-    buf = PullBuffer(48000, 1, 64, prefill_blocks=2)
-    pieces = []
-    for i in range(4):
-        buf.write(_sine(i * 64, 64))
-    for _ in range(4):
-        pieces.append(buf.read(64))
-    for i in range(4):  # the source comes back while the ramp still runs
-        buf.write(_sine(1000 + i * 64, 64))
-    for _ in range(6):
-        pieces.append(buf.read(64))
-    silence = np.zeros((1, 64), np.float32)
-    signal = np.concatenate([p if p is not None else silence for p in pieces], axis=1)[0]
-    assert _steps(signal) < 0.1

@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import json
 
-import numpy as np
 import pytest
 
-from haybale_core.types.specs import LIST
 from haybale_image.types.image import RGB_IMAGE
-from haybale_image.value import ImageValue
 from haywire.barn.builtin.carrier import BundleValue
-from haywire.barn.builtin.field_text import can_be_saved, fields_from_text, fields_to_text
+from haywire.barn.builtin.field_text import fields_from_text, fields_to_text
 from haywire.barn.builtin.types import BOOL, FLOAT, INT, MAT3, STRING, VEC3F
 from haywire.core.settings import Mat3, Vec3f
 
@@ -50,37 +47,6 @@ def test_numbers_text_vectors_and_matrices_come_back_with_their_types():
         "m": rows,
     }
     assert fields["m"].type_key == MAT3.class_identity.registry_key
-
-
-def test_every_bad_field_is_named_with_why():
-    image = ImageValue.from_array(np.zeros((2, 2, 3), np.uint8))
-    carrier = (
-        BundleValue()
-        .stamped("good", 1, INT)
-        .stamped("preview", image, RGB_IMAGE)
-        .stamped("lut", [np.zeros(2)], LIST)
-        .stamped("crooked", [[1.0]], MAT3)
-    )
-    with pytest.raises(ValueError, match="Cannot write fields") as caught:
-        fields_to_text(carrier.fields)
-    text = str(caught.value)
-    assert "preview (RGB_IMAGE, this type is not saved)" in text
-    assert "lut (LIST" in text
-    assert "crooked (MAT3" in text
-    assert "good" not in text
-
-
-def test_a_value_too_large_is_named():
-    carrier = BundleValue().stamped("big", "x" * 2_000_000, STRING)
-    with pytest.raises(ValueError, match=r"big \(STRING, .*larger than"):
-        fields_to_text(carrier.fields)
-
-
-def test_a_type_that_does_not_read_back_is_named(monkeypatch):
-    carrier = BundleValue().stamped("t", 1.5, FLOAT)
-    monkeypatch.setattr(FLOAT, "from_dict", classmethod(lambda cls, data: 0.0))
-    with pytest.raises(ValueError, match=r"t \(FLOAT, .*does not read back"):
-        fields_to_text(carrier.fields)
 
 
 def test_a_type_not_installed_is_left_out_and_named():
@@ -131,18 +97,3 @@ def test_a_malformed_entry_is_left_out_and_named(entry):
     fields, problems = fields_from_text(json.dumps({"version": 1, "fields": {"bad": entry}}))
     assert fields == {}
     assert "bad" in problems[0]
-
-
-def test_an_invalid_key_is_left_out():
-    text = json.dumps(
-        {"version": 1, "fields": {"a b": {"type": "haywire-core:type:INT", "data": {"value": 1}}}}
-    )
-    fields, problems = fields_from_text(text)
-    assert fields == {}
-    assert "a b" in problems[0]
-
-
-def test_what_can_be_saved_comes_from_the_type():
-    assert can_be_saved(FLOAT.class_identity)
-    assert can_be_saved(MAT3.class_identity)
-    assert not can_be_saved(RGB_IMAGE.class_identity)

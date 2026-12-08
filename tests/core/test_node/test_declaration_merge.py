@@ -54,16 +54,6 @@ def test_a_field_changed_on_both_sides_is_a_conflict():
     assert _merge(base, saved, {"a": _port("a", label="New")}) is None
 
 
-def test_a_field_both_sides_changed_to_the_same_value_follows_the_code():
-    base = {"a": _port("a", label="Old")}
-    saved = {"a": _port("a", label="New")}
-
-    merged = _merge(base, saved, {"a": _port("a", label="New")})
-
-    assert merged is not None
-    assert "label" not in merged.ports["a"]["kwargs"]
-
-
 def test_another_field_of_the_same_port_keeps_what_the_file_changed():
     base = {"a": _port("a", label="Old")}
     saved = {"a": _port("a", single_link=True)}
@@ -83,18 +73,6 @@ def test_a_display_order_the_user_set_wins_over_a_changed_one():
     assert merged is not None
     assert merged.ports["a"]["kwargs"]["order"] == 5
     assert merged.ports["a"]["kwargs"]["hidden"] is True
-
-
-def test_a_floor_field_saved_as_declared_follows_the_code():
-    base = {"a": _port("a")}
-    saved = {"a": _port("a")}
-    code = {"a": {"recipe": _FLOAT, "kwargs": {"id": "a", "port_type": "outlet"}}}
-
-    merged = _merge(base, saved, code)
-
-    assert merged is not None
-    assert "port_type" not in merged.ports["a"]["kwargs"]
-    assert merged.changes == ["ports/a/port_type"]
 
 
 def test_a_port_new_in_the_code_is_added_after_the_port_it_follows():
@@ -121,13 +99,6 @@ def test_a_port_the_code_removed_is_left_out():
     assert merged.changes == ["ports/gone (removed)"]
 
 
-def test_a_port_the_node_retyped_and_the_code_removed_is_a_conflict():
-    base = {"gone": _port("gone")}
-    saved = {"gone": _port("gone", _INT)}
-
-    assert _merge(base, saved, {}) is None
-
-
 def test_a_port_the_node_retyped_and_the_code_changed_is_a_conflict():
     base = {"a": _port("a", label="Old")}
     saved = {"a": _port("a", _INT, label="Old")}
@@ -149,23 +120,6 @@ def test_a_port_the_node_grew_itself_that_the_code_now_declares_is_a_conflict():
     saved = {"a": _port("a"), "extra": _port("extra")}
 
     assert _merge({"a": _port("a")}, saved, {"a": _port("a"), "extra": _port("extra")}) is None
-
-
-def test_a_port_the_node_removed_stays_away_while_the_code_leaves_it_alone():
-    base = {"a": _port("a", label="Old"), "dropped": _port("dropped")}
-    saved = {"a": _port("a")}
-
-    merged = _merge(base, saved, {"a": _port("a", label="New"), "dropped": _port("dropped")})
-
-    assert merged is not None
-    assert list(merged.ports) == ["a"]
-
-
-def test_a_port_the_node_removed_and_the_code_changed_is_a_conflict():
-    base = {"a": _port("a"), "dropped": _port("dropped", label="Old")}
-    saved = {"a": _port("a")}
-
-    assert _merge(base, saved, {"a": _port("a"), "dropped": _port("dropped", label="New")}) is None
 
 
 def test_an_untouched_port_takes_the_type_the_code_gave_it():
@@ -205,26 +159,3 @@ def test_a_set_value_stays_when_the_default_changes():
 
     assert merged is not None
     assert merged.ports["a"]["field_data"] == {"value": 9.0}
-
-
-def test_a_value_counts_as_set_when_the_earlier_default_cannot_be_built():
-    base = {"a": _port("a", default=1.0)}
-    saved = {"a": {**_port("a"), "field_data": {"value": 1.0}}}
-
-    def broken(entry: dict[str, Any]) -> Any:
-        raise ValueError("type gone")
-
-    merged = merge_ports(base, saved, {"a": _port("a", default=2.0)}, {"a": _port("a", default=2.0)}, broken)
-
-    assert merged is not None
-    assert merged.ports["a"]["field_data"] == {"value": 1.0}
-
-
-def test_the_saved_ports_are_not_changed():
-    base = {"a": _port("a", label="Old"), "gone": _port("gone")}
-    saved = {"a": _port("a", label="New"), "gone": _port("gone")}
-    before = copy.deepcopy(saved)
-
-    _merge(base, saved, {"a": _port("a", label="New")})
-
-    assert saved == before

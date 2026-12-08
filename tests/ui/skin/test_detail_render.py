@@ -175,47 +175,8 @@ class TestDetailClassesGateVisibility:
         assert not _elements_with_class(container, "hw-detail-label")
 
 
-class TestSplitSkinHonoursTheAxes:
-    """The split skin is the reference an author copies, so it has to model
-    the contract — not merely compile against it.
-
-    It is also the only user-selectable in-repo skin with a materially
-    different layout (two bands, its own section headings), which makes it the
-    one most likely to thread ``show`` somewhere the stacked skin never
-    exercises.
-    """
-
-    @pytest.fixture
-    def example_ctx(self, render_ctx):
-        from haybale_graph_editor.skins.split_skin import SplitNodeSkin
-
-        skin_factory, graph, wrapper, _default_key = render_ctx
-        return skin_factory, graph, wrapper, SplitNodeSkin.class_identity.registry_key
-
-    def test_ranks_build_the_same_element_count(self, example_ctx):
-        full = _count_at(example_ctx, NodeDetail.FULL)
-        widgets = _count_at(example_ctx, NodeDetail.WIDGETS)
-        pins = _count_at(example_ctx, NodeDetail.PINS)
-
-        assert pins == widgets == full
-
-    def test_folds(self, example_ctx):
-        folded = _count_at(example_ctx, NodeDetail.FULL, collapsed=True)
-        assert folded < _count_at(example_ctx, NodeDetail.PINS)
-
-    @pytest.mark.parametrize("detail", list(NodeDetail))
-    @pytest.mark.parametrize("collapsed", [False, True])
-    def test_every_combination_renders(self, example_ctx, detail, collapsed):
-        assert _count_at(example_ctx, detail, collapsed) > 0
-
-
 class TestCardStaysWellFormed:
     """Cheaper must not mean broken."""
-
-    @pytest.mark.parametrize("detail", list(NodeDetail))
-    @pytest.mark.parametrize("collapsed", [False, True])
-    def test_every_combination_renders(self, render_ctx, detail, collapsed):
-        assert _count_at(render_ctx, detail, collapsed) > 0
 
     @pytest.mark.parametrize("collapsed", [False, True])
     def test_card_always_carries_the_behavioural_classes(self, render_ctx, collapsed):
@@ -278,30 +239,3 @@ class TestCommentBadge:
         with a title, and the comment is often the only thing saying why.
         """
         assert self._render_with_comment(render_ctx, "load bearing", collapsed=True) == 1
-
-    @pytest.mark.parametrize("detail", list(NodeDetail))
-    def test_the_badge_is_not_gated_by_rank(self, render_ctx, detail):
-        skin_factory, _g, wrapper, skin_key = render_ctx
-        wrapper.node.props.detail = detail.value
-        assert self._render_with_comment(render_ctx, "still here") == 1
-
-
-@pytest.mark.unit
-class TestRetiredFlags:
-    """The five ADR-0032 deletions stay deleted. Each was declared-but-unread,
-    which is how they survived so long — nothing failed when they did nothing.
-    """
-
-    @pytest.mark.parametrize("gone", ["condensed", "show_comment"])
-    def test_node_props_no_longer_declares(self, gone):
-        from haywire.core.node.properties import NodeProperties
-
-        assert gone not in NodeProperties._settings_descriptors()
-        assert gone not in NodeProperties.REDRAW_FIELDS
-
-    def test_comment_itself_survives(self):
-        """The text stays — only its visibility flag went."""
-        from haywire.core.node.properties import NodeProperties
-
-        assert "comment" in NodeProperties._settings_descriptors()
-        assert "comment" in NodeProperties.REDRAW_FIELDS

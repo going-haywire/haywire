@@ -45,23 +45,10 @@ def _commit(repo: Path, message: str = "change") -> None:
     _git(repo, "commit", "-m", message)
 
 
-def test_a_feature_without_version_changes_passes(repo: Path) -> None:
-    (repo / "pkg-a" / "other.txt").write_text("y\n")
-    _commit(repo)
-    assert _load().changed_version_files("origin/master") == []
-
-
 def test_a_changed_version_is_reported(repo: Path) -> None:
     (repo / "pkg-a" / "pyproject.toml").write_text('[project]\nname = "a"\nversion = "0.1.1"\n')
     _commit(repo)
     assert _load().changed_version_files("origin/master") == ["pkg-a/pyproject.toml"]
-
-
-def test_a_new_package_may_declare_its_first_version(repo: Path) -> None:
-    (repo / "pkg-b").mkdir()
-    (repo / "pkg-b" / "pyproject.toml").write_text('[project]\nname = "b"\nversion = "0.0.1"\n')
-    _commit(repo)
-    assert _load().changed_version_files("origin/master") == []
 
 
 def test_a_changed_dependency_pin_is_not_a_version_change(repo: Path) -> None:

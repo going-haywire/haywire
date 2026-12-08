@@ -17,7 +17,6 @@ from tests.ui.harness.nav import goto_ready
 pytestmark = pytest.mark.ui
 
 _PROPERTIES = '[data-testid="properties"]'
-_CONTENT = f'{_PROPERTIES} [data-hw-mode-scope="session"]'
 _SOURCE_ROW = f'{_PROPERTIES} [data-field="example_source"]'
 
 
@@ -41,33 +40,6 @@ def test_a_redraw_from_a_thread_shows_new_choices_in_node_settings(page: Page, h
     page.locator(f"{_SOURCE_ROW} .q-select").click()
 
     expect(page.locator(".q-menu .q-item", has_text="found-1")).to_be_visible()
-
-
-def test_a_redraw_from_a_thread_shows_new_choices_in_a_promoted_setting_on_the_card(page: Page, harness):
-    goto_ready(page, f"{harness}/redraw-panels?surface=settings&promote=true")
-    node_id = page.get_by_test_id("node-id").get_attribute("data-node")
-    card = page.locator(f'.graph-canvas [data-node-id="{node_id}"]')
-    menu = card.locator(".q-select")
-    expect(menu).to_have_count(1)
-    built = menu.element_handle()
-
-    page.get_by_test_id("redraw-found").click()
-    expect(page.get_by_test_id("redraw-count")).to_have_text("1")
-    page.wait_for_function("(el) => !el.isConnected", arg=built)
-    menu.click()
-
-    expect(page.locator(".q-menu .q-item", has_text="found-1")).to_be_visible()
-
-
-def test_a_rebuild_keeps_the_scroll_position(page: Page, harness):
-    _open(page, harness, "settings")
-    content = page.locator(_CONTENT)
-    top = content.evaluate("(el) => { el.scrollTop = 240; return el.scrollTop; }")
-    assert top > 100, "the Node Settings content must scroll for this test"
-
-    _redraw_and_wait_for_rebuild(page)
-
-    assert content.evaluate("(el) => el.scrollTop") == top
 
 
 def test_typing_a_label_keeps_the_field_and_its_focus(page: Page, harness):

@@ -83,18 +83,6 @@ def test_a_created_file_registers_and_emits_added(tmp_path):
     assert [e.event_type for e in batches[-1]] == [LifeCycleEventType.CLASS_ADDED]
 
 
-def test_a_file_of_another_suffix_is_ignored(tmp_path):
-    from haywire.core.registry.events import FileEventType
-
-    other = tmp_path / "notes.md"
-    other.write_text("hello")
-    reg = _registry()
-
-    reg.event_dispatcher(_event(other, FileEventType.CREATED, _identity(str(tmp_path))))
-
-    assert reg.list_names() == []
-
-
 def test_unchanged_content_on_modify_emits_nothing(tmp_path):
     from haywire.core.registry.events import FileEventType
 
@@ -178,14 +166,3 @@ def test_add_folder_registers_every_matching_file(tmp_path):
     reg.add_folder(str(tmp_path), _identity(str(tmp_path)))
 
     assert set(reg.list_names()) == {"testlib:doc:a", "testlib:doc:b"}
-
-
-def test_remove_folder_unregisters_them_again(tmp_path):
-    (tmp_path / "a.txt").write_text("a")
-    identity = _identity(str(tmp_path))
-    reg = _registry()
-    reg.add_folder(str(tmp_path), identity)
-
-    reg.remove_folder(str(tmp_path), identity)
-
-    assert reg.list_names() == []

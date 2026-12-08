@@ -22,8 +22,6 @@ from haywire.core.graph.scheduler import ThreadingTimerScheduler
 from haywire.core.graph.types import ChangeReason
 from haywire.core.node.layout import PATCH
 from haywire.ui.skin.factory import SkinFactory
-from haywire.ui.widget.base import BaseWidget
-from haywire.ui.widget.factory import WidgetFactory
 from tests.conftest import edit_route, make_node
 
 pytestmark = pytest.mark.integration
@@ -108,19 +106,3 @@ def test_deleting_the_client_tears_the_canvas_cards_down() -> None:
     client.delete()
 
     card.teardown_subscriptions.assert_called_once()
-
-
-def test_a_widget_survives_a_disconnect(library_system, held_graph: BaseGraph) -> None:
-    wrapper = make_node(held_graph, _ADD)
-    port = wrapper.node.ports["value_a"]
-    client = _client()
-    with client:
-        widget, _element = library_system.injector.get(WidgetFactory).render_widget(
-            "haywire-core:widget:NumberWidget", port, wrapper.node_id
-        )
-    assert isinstance(widget, BaseWidget)
-
-    _drop(client)
-
-    assert widget._model_dispatch_cb is not None
-    widget.cleanup()

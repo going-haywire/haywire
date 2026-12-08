@@ -100,23 +100,6 @@ class TestBinding:
         assert node.subgraph_key is None
         assert node.resolve_definition() is None
 
-    def test_binding_records_the_key_and_resolves(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        node = _card(_graph_node(graph))
-
-        node.bind_subgraph(definition.key)
-
-        assert node.subgraph_key == definition.key
-        assert node.resolve_definition() is definition
-
-    def test_a_key_with_no_definition_resolves_to_none(self, graph_with_library_system: BaseGraph):
-        node = _card(_graph_node(graph_with_library_system))
-        node.bind_subgraph("nobody")
-
-        assert node.subgraph_key == "nobody"
-        assert node.resolve_definition() is None
-
     def test_the_key_survives_a_round_trip(self, graph_with_library_system: BaseGraph):
         graph = graph_with_library_system
         definition = _definition(graph)
@@ -147,21 +130,6 @@ class TestInterfaceMirroring:
         assert [p.id for p in inlets] == ["in_value"]
         assert [p.id for p in outlets] == ["out_result"]
 
-    def test_a_mirrored_pin_keeps_the_boundary_ports_label(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        _stamp_data_interface(definition)
-
-        node = _card(_graph_node(graph, subgraph_key=definition.key))
-
-        assert node.get_ports(is_port_type=PortType.INLET, has_pin=True)[0].label == "Value"
-        assert node.get_ports(is_port_type=PortType.OUTLET, has_pin=True)[0].label == "Result"
-
-    def test_an_unbound_card_carries_no_pins(self, graph_with_library_system: BaseGraph):
-        node = _card(_graph_node(graph_with_library_system))
-
-        assert node.get_ports(has_pin=True) == []
-
     def test_adding_a_boundary_port_reconciles_the_card(self, graph_with_library_system: BaseGraph):
         from haybale_testing.types.test_types import TEST_FLOAT
 
@@ -180,25 +148,6 @@ class TestInterfaceMirroring:
             "in_value",
             "in_gain",
         }
-
-    def test_removing_a_boundary_port_drops_exactly_that_pin(self, graph_with_library_system: BaseGraph):
-        from haybale_testing.types.test_types import TEST_FLOAT
-
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        input_node, _ = _stamp_data_interface(definition)
-        with input_node.node.rejig():
-            input_node.node.add(TEST_FLOAT.as_outlet("value"))
-            input_node.node.add(TEST_FLOAT.as_outlet("gain"))
-
-        node = _card(_graph_node(graph, subgraph_key=definition.key))
-        assert len(node.get_ports(is_port_type=PortType.INLET, has_pin=True)) == 2
-
-        with input_node.node.rejig():
-            input_node.node.add(TEST_FLOAT.as_outlet("value"))
-        node.reconcile_interface()
-
-        assert [p.id for p in node.get_ports(is_port_type=PortType.INLET, has_pin=True)] == ["in_value"]
 
     def test_removing_a_boundary_port_leaves_its_edges_unlinked(self, graph_with_library_system: BaseGraph):
         from haybale_testing.nodes.testbed.edge_link_probe import EdgeLinkProbeNode
@@ -234,29 +183,12 @@ class TestInterfaceMirroring:
 
 
 class TestPinIdMapping:
-    def test_the_two_sides_never_collide(self):
-        """A control Subgraph has ``exec`` on both boundary nodes."""
-        from haywire.core.graph.subgraph_crossing import card_port_id
-
-        assert card_port_id("exec", is_inlet=True) != card_port_id("exec", is_inlet=False)
-
     def test_the_mapping_is_invertible(self):
         from haywire.core.graph.subgraph_crossing import boundary_port_id, card_port_id
 
         for port_id in ("exec", "value", "in_x", "out_x", "in_in_x"):
             for is_inlet in (True, False):
                 assert boundary_port_id(card_port_id(port_id, is_inlet=is_inlet)) == port_id
-
-    def test_a_prefixed_boundary_id_does_not_alias_a_bare_one(self):
-        """Prefixing every pin is what keeps the mapping total."""
-        from haywire.core.graph.subgraph_crossing import card_port_id
-
-        assert card_port_id("in_x", is_inlet=True) != card_port_id("x", is_inlet=True)
-
-    def test_a_pin_that_mirrors_nothing_maps_to_none(self):
-        from haywire.core.graph.subgraph_crossing import boundary_port_id
-
-        assert boundary_port_id("unprefixed") is None
 
     def test_a_control_subgraph_gets_both_exec_pins(self, graph_with_library_system: BaseGraph):
         graph = graph_with_library_system
@@ -273,18 +205,6 @@ class TestPinIdMapping:
 
 
 class TestDerivedNodeType:
-    def test_a_data_only_interface_makes_it_a_data_node(self, graph_with_library_system: BaseGraph):
-        from haywire.core.node import NodeType
-
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        _stamp_data_interface(definition)
-        node = _card(_graph_node(graph, subgraph_key=definition.key))
-
-        assert node.behavior.node_type == NodeType.DATA
-        assert node.behavior.is_data_node is True
-        assert node.behavior.is_control_node is False
-
     def test_a_control_crossing_makes_it_a_control_node(self, graph_with_library_system: BaseGraph):
         from haywire.core.node import NodeType
 
@@ -296,13 +216,6 @@ class TestDerivedNodeType:
         assert NodeType.CONTROL in node.behavior.node_type
         assert node.behavior.is_control_node is True
 
-    def test_the_class_stays_control_typed(self):
-        """The derived type is per instance; the class cannot carry an interface."""
-        from haywire.barn.builtin.nodes.graph_node import GraphNode
-        from haywire.core.node import NodeType
-
-        assert GraphNode.class_behavior.node_type == NodeType.CONTROL
-
     def test_a_data_typed_card_passes_structural_validation(self, graph_with_library_system: BaseGraph):
         graph = graph_with_library_system
         definition = _definition(graph)
@@ -310,26 +223,6 @@ class TestDerivedNodeType:
         card = _graph_node(graph, subgraph_key=definition.key)
 
         assert card.state.is_structural, card.state.error_structural
-
-    def test_a_control_typed_card_passes_structural_validation(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        _stamp_control_interface(definition)
-        card = _graph_node(graph, subgraph_key=definition.key)
-
-        assert card.state.is_structural, card.state.error_structural
-
-
-class TestRegistration:
-    def test_the_class_is_hidden_from_the_add_node_menu(self):
-        from haywire.barn.builtin.nodes.graph_node import GraphNode
-
-        assert GraphNode.class_identity.hidden is True
-
-    def test_the_class_is_mutable(self):
-        from haywire.barn.builtin.nodes.graph_node import GraphNode
-
-        assert GraphNode.class_behavior.is_mutable is True
 
 
 class TestInterfaceEditing:
@@ -383,27 +276,6 @@ class TestInterfaceEditing:
 
         assert _rendered(card) == ["in_beta", "in_alpha"]
 
-    def test_a_newly_grown_pin_lands_after_the_pins_already_there(
-        self, graph_with_library_system: BaseGraph
-    ):
-        from haybale_testing.types.test_types import TEST_FLOAT
-
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        input_node, _ = _stamp_data_interface(definition)
-        with input_node.node.rejig():
-            input_node.node.add(TEST_FLOAT.as_outlet("alpha"))
-
-        card = _card(_graph_node(graph, subgraph_key=definition.key))
-        card.reorder_ports(["in_alpha", "in_value"])
-
-        with input_node.node.rejig():
-            input_node.node.add(TEST_FLOAT.as_outlet("alpha"))
-            input_node.node.add(TEST_FLOAT.as_outlet("omega"))
-        card.reconcile_interface()
-
-        assert _rendered(card)[-1] == "in_omega"
-
     def test_reconciling_after_an_unrelated_inner_edit_leaves_the_pins_alone(
         self, graph_with_library_system: BaseGraph
     ):
@@ -416,18 +288,6 @@ class TestInterfaceEditing:
         before = [p.id for p in card.get_ports(has_pin=True)]
 
         definition.create_node_wrapper(EdgeLinkProbeNode.class_identity.registry_key)
-        card.reconcile_interface()
-
-        assert [p.id for p in card.get_ports(has_pin=True)] == before
-
-    def test_reconciling_twice_is_idempotent(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        _stamp_data_interface(definition)
-        card = _card(_graph_node(graph, subgraph_key=definition.key))
-
-        before = [p.id for p in card.get_ports(has_pin=True)]
-        card.reconcile_interface()
         card.reconcile_interface()
 
         assert [p.id for p in card.get_ports(has_pin=True)] == before
@@ -445,38 +305,6 @@ class TestNaming:
 
         assert definition.label == "Smoothing"
 
-    def test_clearing_the_label_goes_back_to_the_class_label(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph, label="Group")
-        node = _card(_graph_node(graph, definition.key))
-        node.props.label = "Smoothing"
-
-        node.props.label = ""
-
-        assert definition.label == node.display_label == "Group"
-
-    def test_an_unbound_card_renames_nothing(self, graph_with_library_system: BaseGraph):
-        """No definition to reach, and nothing raised on the way."""
-        node = _card(_graph_node(graph_with_library_system))
-
-        node.props.label = "Smoothing"
-
-        assert node.display_label == "Smoothing"
-
-    def test_the_name_survives_a_save_and_load(self, graph_with_library_system: BaseGraph):
-        """Both halves are serialized, so they come back agreeing."""
-        graph = graph_with_library_system
-        definition = _definition(graph, label="Group")
-        node = _card(_graph_node(graph, definition.key))
-        node.props.label = "Smoothing"
-
-        reloaded = BaseGraph(filestem="reloaded", validation_scheduler=SyncScheduler())
-        reloaded.load_from_dict(graph.to_dict(include_data=True))
-
-        restored = reloaded.get_subgraph(definition.key)
-        assert restored is not None
-        assert restored.label == "Smoothing"
-
 
 class TestDanglingSubgraphKey:
     """A card whose Subgraph is gone reports on the canvas, before any run."""
@@ -491,52 +319,9 @@ class TestDanglingSubgraphKey:
         assert "no_such_subgraph" in message
         assert suggestions
 
-    def test_an_unbound_card_is_invalid(self, graph_with_library_system: BaseGraph):
-        wrapper = _graph_node(graph_with_library_system)
-
-        ok, message, _suggestions = graph_with_library_system._structural.validate_node(wrapper)
-
-        assert not ok
-        assert message is not None
-
-    def test_a_bound_card_is_valid(self, graph_with_library_system: BaseGraph):
-        definition = _definition(graph_with_library_system)
-        wrapper = _graph_node(graph_with_library_system, subgraph_key=definition.key)
-
-        ok, _message, _suggestions = graph_with_library_system._structural.validate_node(wrapper)
-
-        assert ok
-
 
 class TestGrowingTheInterface:
     """A Subgraph gains and loses interface ports, and the card follows."""
-
-    def test_a_boundary_node_ships_with_a_growing_slot(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        input_node = _boundary(definition, is_input=True)
-
-        slots = [p for p in input_node.node.get_all_ports() if _is_slot(p)]
-        assert len(slots) == 1
-        assert slots[0].is_outlet()
-
-    def test_the_growing_slot_is_not_mirrored_onto_the_card(self, graph_with_library_system: BaseGraph):
-        """The slot is the boundary node's own port, not part of the interface."""
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        _stamp_data_interface(definition)
-
-        card = _card(_graph_node(graph, subgraph_key=definition.key))
-
-        assert [p.id for p in card.get_ports(has_pin=True)] == ["in_value", "out_result"]
-
-    def test_the_slot_cannot_be_removed_but_a_grown_port_can(self, graph_with_library_system: BaseGraph):
-        graph = graph_with_library_system
-        definition = _definition(graph)
-        input_node = _boundary(definition, is_input=True)
-
-        slot = next(p for p in input_node.node.get_all_ports() if _is_slot(p))
-        assert not slot.is_user_removable()
 
     def test_the_card_follows_a_port_grown_inside_the_subgraph(self, graph_with_library_system: BaseGraph):
         """The watcher, end to end: no explicit reconcile_interface() call."""

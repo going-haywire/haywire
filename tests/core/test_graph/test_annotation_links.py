@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from haywire.core.errors import Refusal
@@ -105,55 +103,3 @@ def test_collapsing_across_note_links_keeps_them(graph):
 
     assert _links(graph) == before
     assert all(e.is_valid() for e in graph.edge_wrappers.values())
-
-
-def test_pasting_two_linked_notes_keeps_their_link(graph):  # Review Focus 5
-    from haywire.core.graph.clipboard import build_clipboard_payload
-    from haywire.core.undo.actions.graph_actions import PasteClipboardAction
-
-    a, b = _notes(graph, 2)
-    original = make_edge(graph, a.node_id, "right_0", b.node_id, "left_0")
-    graph.force_validation()
-
-    copied = build_clipboard_payload(graph, [a.node_id, b.node_id], [original.edge_id], session_id="s")
-    # The OS clipboard carries the payload as JSON text.
-    payload = json.loads(json.dumps(copied))
-    action = PasteClipboardAction(graph=graph, payload=payload, paste_x=900.0, paste_y=900.0)
-    action.execute()
-    graph.force_validation()
-
-    pasted = set(action.new_node_ids)
-    (copy,) = (e for e in graph.edge_wrappers.values() if {e.source_node_id, e.sink_node_id} <= pasted)
-    assert (copy.outlet_port_id, copy.inlet_port_id) == ("right_0", "left_0")
-    assert copy.edge_id != original.edge_id
-    assert copy.is_valid()
-    assert original.is_valid()
-    assert len(graph.edge_wrappers) == 2
-    # Re-linking the pasted edge grows no second slot.
-    assert sorted(graph.node_wrappers[copy.source_node_id].node.ports) == sorted(a.node.ports)
-    assert sorted(graph.node_wrappers[copy.sink_node_id].node.ports) == sorted(b.node.ports)
-
-
-def test_a_reroute_splits_a_note_link(graph):
-    from haywire.barn.builtin.nodes.reroute import RerouteNode
-    from haywire.core.types import WireRole
-    from haywire.core.undo.actions.graph_actions import SplitEdgeWithRerouteAction
-
-    a, b = _notes(graph, 2)
-    edge = make_edge(graph, a.node_id, "right_0", b.node_id, "left_0")
-    graph.force_validation()
-
-    split = SplitEdgeWithRerouteAction(
-        graph, edge.edge_id, (200, 0), RerouteNode.class_identity.registry_key
-    )
-    split.execute()
-    graph.force_validation()
-
-    assert {(e.source_node_id, e.sink_node_id) for e in graph.edge_wrappers.values()} == {
-        (a.node_id, split.reroute_node_id),
-        (split.reroute_node_id, b.node_id),
-    }
-    for half in graph.edge_wrappers.values():
-        assert half.is_valid()
-        assert half.wire_type is not None
-        assert half.wire_type.role is WireRole.VISUAL

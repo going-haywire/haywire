@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import struct
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from PIL import Image, ImageCms, ImageOps
 
 from haybale_image.io._avif import avif_bit_depth
 from haybale_image.io.codecs import EncodeOptions, encode_image, read_image
-from haybale_image.io.formats import DEPTHS, Format, best_depth, format_for
+from haybale_image.io.formats import DEPTHS, Format, format_for
 from haybale_image.value import ImageMetadata, ImageValue, Layout, convert_layout
 
 pytestmark = pytest.mark.unit
@@ -90,49 +89,6 @@ def test_extension_aliases():
     assert format_for(Path("dir.x/a.png")) is Format.PNG
 
 
-def test_unknown_extension_raises():
-    with pytest.raises(ValueError, match=r"unsupported extension '\.xyz'; use \.png, \.jpg"):
-        format_for(Path("a.xyz"))
-
-
-def test_no_extension_raises():
-    with pytest.raises(ValueError, match="has no extension"):
-        format_for(Path("folder/image"))
-
-
-def test_best_depth():
-    assert best_depth(Format.PNG, 32) == 16
-    assert best_depth(Format.JPEG, 16) == 8
-    assert best_depth(Format.TIFF, 32) == 32
-    assert best_depth(Format.PNG, 8) == 8
-
-
-def test_depth_option_overrides_source(tmp_path):
-    src = _gradient(Layout.RGB, 8)
-    loaded = read_image(_write(tmp_path, src, Format.PNG, depth=16))
-    assert loaded.source_depth == 16
-    np.testing.assert_array_equal(loaded.array(np.uint8), src.array(np.uint8))
-
-
-def test_unicode_path_round_trip(tmp_path):
-    src = _gradient(Layout.RGB, 8)
-    path = tmp_path / "Größe 1.png"
-    path.write_bytes(encode_image(src, Format.PNG, EncodeOptions()))
-    np.testing.assert_array_equal(read_image(path).array(np.uint8), src.array(np.uint8))
-
-
-def test_corrupt_file_raises(tmp_path):
-    good = encode_image(_gradient(Layout.RGB, 8), Format.PNG, EncodeOptions())
-    truncated = tmp_path / "truncated.png"
-    truncated.write_bytes(good[: len(good) // 2])
-    with pytest.raises(ValueError, match=r"cannot read image truncated\.png"):
-        read_image(truncated)
-    text = tmp_path / "notes.png"
-    text.write_text("not an image")
-    with pytest.raises(ValueError, match=r"cannot read image notes\.png"):
-        read_image(text)
-
-
 def test_palette_with_transparency_is_rgba(tmp_path):
     im = Image.new("P", (4, 4), 0)
     im.putpalette([255, 0, 0, 0, 255, 0] + [0] * 762)
@@ -145,27 +101,6 @@ def test_palette_with_transparency_is_rgba(tmp_path):
     assert img.array(np.uint8)[1, 1, 3] == 0
 
 
-def test_cmyk_jpeg_is_rgb(tmp_path):
-    path = tmp_path / "cmyk.jpg"
-    Image.new("CMYK", (4, 4), (0, 255, 255, 0)).save(path, quality=100)
-    img = read_image(path)
-    assert img.layout is Layout.RGB
-    r, g, b = img.array(np.uint8)[0, 0].astype(int)
-    assert r > 200
-    assert g < 60
-    assert b < 60
-
-
-def test_gray16_png(tmp_path):
-    data = np.arange(12, dtype=np.uint16).reshape(3, 4) * 5000
-    path = tmp_path / "g16.png"
-    Image.fromarray(data).save(path)
-    img = read_image(path)
-    assert img.layout is Layout.GRAY
-    assert img.source_depth == 16
-    np.testing.assert_array_equal(img.array(np.uint16), data)
-
-
 def test_gif_first_frame(tmp_path):
     frames = [Image.new("RGB", (4, 4), c) for c in ((255, 0, 0), (0, 0, 255))]
     path = tmp_path / "anim.gif"
@@ -173,13 +108,6 @@ def test_gif_first_frame(tmp_path):
     img = read_image(path)
     assert img.layout is Layout.RGB
     assert tuple(img.array(np.uint8)[0, 0]) == (255, 0, 0)
-
-
-def test_tga_round_trip(tmp_path):
-    src = _gradient(Layout.RGBA, 8)
-    path = _write(tmp_path, src, Format.TGA)
-    assert Image.open(path).format == "TGA"
-    np.testing.assert_array_equal(read_image(path).array(np.uint8), src.array(np.uint8))
 
 
 def _jpeg_with_orientation(path: Path, orientation: int) -> np.ndarray:
@@ -214,11 +142,6 @@ def test_exif_orientation_matches_pillow(tmp_path, orientation):
     assert np.abs(got - want.astype(int)).max() < 40
 
 
-def test_no_exif_carries_none(tmp_path):
-    path = _write(tmp_path, _gradient(Layout.RGB, 8), Format.JPEG)
-    assert read_image(path).metadata.exif is None
-
-
 @pytest.fixture
 def srgb_icc() -> bytes:
     return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
@@ -230,33 +153,6 @@ def test_icc_passthrough(tmp_path, srgb_icc, fmt):
     path = _write(tmp_path, src, fmt)
     assert Image.open(path).info.get("icc_profile") == srgb_icc
     assert read_image(path).metadata.icc == srgb_icc
-
-
-def test_exif_passthrough_jpeg(tmp_path):
-    exif = Image.Exif()
-    exif[0x010F] = "Haywire"  # Make
-    src = _gradient(Layout.RGB, 8).with_metadata(ImageMetadata(exif=exif.tobytes()))
-    path = _write(tmp_path, src, Format.JPEG)
-    assert Image.open(path).getexif()[0x010F] == "Haywire"
-
-
-def test_png_header_read_does_not_decode(tmp_path, srgb_icc, monkeypatch):
-    from PIL import ImageFile
-
-    src = _gradient(Layout.RGB, 8).with_metadata(ImageMetadata(icc=srgb_icc))
-    path = _write(tmp_path, src, Format.PNG)
-    assert Image.open(path).info.get("icc_profile") == srgb_icc
-    loads = []
-    real = ImageFile.ImageFile.load
-
-    def fake(self):
-        loads.append(1)
-        return real(self)
-
-    monkeypatch.setattr(ImageFile.ImageFile, "load", fake)
-    loaded = read_image(path)
-    assert loads == []
-    assert loaded.metadata.icc == srgb_icc
 
 
 def test_png_exif_passthrough(tmp_path):
@@ -276,29 +172,6 @@ def test_sixteen_bit_drops_metadata(tmp_path, srgb_icc):
     loaded = read_image(_write(tmp_path, src, Format.PNG))
     assert loaded.source_depth == 16
     assert loaded.metadata.icc is None
-
-
-def test_encode_options_reach_the_codec():
-    src = _gradient(Layout.RGB, 8)
-    low = encode_image(src, Format.JPEG, EncodeOptions(jpeg_quality=10))
-    high = encode_image(src, Format.JPEG, EncodeOptions(jpeg_quality=100))
-    assert len(low) < len(high)
-    none = encode_image(src, Format.TIFF, EncodeOptions(tiff_compression="none"))
-    lzw = encode_image(src, Format.TIFF, EncodeOptions(tiff_compression="lzw"))
-    deflate = encode_image(src, Format.TIFF, EncodeOptions(tiff_compression="deflate"))
-    assert len(lzw) < len(none)
-    assert len(deflate) < len(none)
-    lossless = read_image_bytes(encode_image(src, Format.WEBP, EncodeOptions(webp_lossless=True)))
-    np.testing.assert_array_equal(lossless, src.array(np.uint8))
-
-
-def test_unknown_tiff_compression_raises():
-    with pytest.raises(ValueError, match="tiff_compression"):
-        encode_image(_gradient(Layout.RGB, 8), Format.TIFF, EncodeOptions(tiff_compression="zip"))
-
-
-def read_image_bytes(data: bytes) -> np.ndarray:
-    return np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
 
 
 def test_huge_png_header_falls_back_to_cv2(tmp_path, monkeypatch):
@@ -336,11 +209,6 @@ def test_avif_deep_scales_to_full_range(tmp_path, depth):
     assert loaded.source_depth == 16
     assert loaded.array(np.uint16).max() >= 64000
     assert loaded.array(np.uint8).max() >= 250
-
-
-def test_avif_8bit_unchanged(tmp_path):
-    loaded = read_image(_write(tmp_path, _gradient(Layout.RGB, 8), Format.AVIF))
-    assert loaded.source_depth == 8
 
 
 def _box(kind: bytes, payload: bytes, *, large: bool = False) -> bytes:

@@ -24,10 +24,6 @@ def _ctx() -> SessionContext:
     return SessionContext(session_id="s1", app=app)
 
 
-def test_principal_defaults_to_none():
-    assert _ctx().principal is None
-
-
 def test_everything_allowed_when_no_resolver_installed():
     set_access_provider(None)
     ctx = _ctx()
@@ -52,15 +48,6 @@ def test_edit_principal_can_view_and_edit():
     assert ctx.can_view() is True
     assert ctx.can_edit() is True
     assert ctx.can_admin() is False
-
-
-def test_can_access_takes_the_tier_as_data():
-    set_access_provider(TierStub(lambda name: AccessTier.EDIT))
-    ctx = _ctx()
-    ctx.principal = "carol"
-    assert ctx.can_access(AccessTier.VIEW) is True
-    assert ctx.can_access(AccessTier.EDIT) is True
-    assert ctx.can_access(AccessTier.ADMIN) is False
 
 
 def test_the_principal_name_reaches_the_resolver():

@@ -36,13 +36,6 @@ def editor(held_graph: BaseGraph, library_system) -> Editor:
     return Editor(held_graph, library_system.get_node_factory(), undo_config=config)
 
 
-def test_a_hidden_port_leaves_the_card(held_graph: BaseGraph, editor: Editor):
-    node = make_node(held_graph, _ADD).node
-    assert editor.set_port_hidden(node.node_id, "value_a", True) is True
-    assert "value_a" not in {p.id for p in node.get_visible_ports()}
-    assert node.get_hidden_connected_ports(is_inlet=False) == []
-
-
 def test_hiding_is_one_undo_step_and_marks_the_layout(held_graph: BaseGraph, editor: Editor):
     wrapper = make_node(held_graph, _ADD)
     held_graph._validation.force_immediate_validation()

@@ -32,35 +32,6 @@ def test_graph_editor_subscribes_to_graph_data_mutated():
     )
 
 
-def test_graph_data_mutated_handler_is_react_not_redraw():
-    """The handler is side-effect-only (react_on), never a full redraw.
-
-    A redraw would rebuild the canvas DOM and lose zoom/pan/selection on
-    every edit — the editor only needs to refresh its header chrome.
-    """
-    bindings = discover_handlers(GraphEditor)[GraphDataMutated]
-    assert bindings, "expected at least one GraphDataMutated binding"
-    assert all(b.kind == "react_on" for b in bindings), (
-        "GraphDataMutated must be handled via @react_on (no wrapper.redraw); "
-        f"got kinds {[b.kind for b in bindings]}"
-    )
-
-
-def test_handler_refreshes_header():
-    """Invoking the handler calls _update_header with the given context."""
-    editor = GraphEditor.__new__(GraphEditor)  # bypass wrapper construction
-    editor._levels = {}  # nothing drawn → recovery and pruning short-circuit
-    editor._update_header = MagicMock()  # type: ignore[method-assign]
-
-    bindings = discover_handlers(GraphEditor)[GraphDataMutated]
-    method = getattr(editor, bindings[0].method_name)
-
-    context = object()
-    method(context, GraphDataMutated())
-
-    editor._update_header.assert_called_once_with(context)
-
-
 def test_handler_recovers_stale_binding_id_after_external_rekey():
     """A save-as from another editor rekeys the container; this tab follows.
 

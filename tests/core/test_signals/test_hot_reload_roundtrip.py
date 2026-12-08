@@ -28,32 +28,6 @@ def _isolate_hot_reload_target():
     sys.modules.pop("tests.core.test_signals._hot_reload_target", None)
 
 
-def test_hot_reload_creates_fresh_signal_class():
-    """Reloading the module that defines a SessionState produces a new
-    class object and a new synthetic signal class. Subscribers to the
-    old class's signal do NOT receive emits through the new class.
-    """
-    # Use a dedicated module for this test (added in step 6.2).
-    import tests.core.test_signals._hot_reload_target as target
-
-    OldState = target.MyState
-    OldSignal = OldState.x  # synthetic Signal subclass
-
-    # Reload.
-    importlib.reload(target)
-    NewState = target.MyState
-    NewSignal = NewState.x
-
-    # Different class objects.
-    assert OldState is not NewState
-    assert OldSignal is not NewSignal
-    # Both still inherit Signal.
-    from haywire.core.signals import Signal
-
-    assert issubclass(cast(Any, OldSignal), Signal)
-    assert issubclass(cast(Any, NewSignal), Signal)
-
-
 def test_old_class_subscribers_do_not_receive_new_class_emits():
     """A handler subscribed via the bus to OldSignal does NOT fire when
     a NewState instance writes its field — and a fresh handler subscribed

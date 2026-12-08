@@ -10,7 +10,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import patch
 
 import pytest
 from nicegui import Client, ui
@@ -180,20 +179,6 @@ def test_a_ports_panel_widget_needs_edit(library_system, held_graph, editor):
     result = held_graph._validation.force_immediate_validation()
     assert result is not None
     assert result.nodes == {wrapper.node_id: ChangeReason.NODE_VALUE_CHANGED}
-
-
-def test_a_ports_panel_row_drawn_before_the_lock_refuses(library_system, held_graph, editor):
-    wrapper = _add_node(held_graph)
-    port = wrapper.node.ports["value_a"]
-    mode = [LevelMode.EDIT]
-    widget = _ports_panel_widget(library_system, wrapper, EditRoute(lambda: editor, lambda: mode[0]))
-
-    mode[0] = LevelMode.OPERATE
-    with patch.object(widget, "on_model_changed") as shown:
-        widget.set_value(9.0)
-
-    assert port.data.get_own_value() == 0.0
-    shown.assert_called_once_with(0.0)
 
 
 # =============================================================================

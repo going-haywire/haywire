@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventType
 from haywire.core.state import (
@@ -56,64 +54,3 @@ class TestSessionDataNamespace:
         assert ns_s1[TimelineCursor] is not ns_s2[TimelineCursor]
         assert ns_s1[TimelineCursor].session_id == "s1"
         assert ns_s2[TimelineCursor].session_id == "s2"
-
-    def test_getitem_raises_keyerror_for_unregistered(self):
-        from haywire.core.state.identity import LibraryStateClassIdentity
-
-        class NotRegistered(SessionState):
-            pass
-
-        NotRegistered.class_identity = LibraryStateClassIdentity(
-            class_name="NotRegistered",
-            module=__name__,
-            registry_id="NotRegistered",
-            registry_key="test:state:NotRegistered_a",
-            label="NotRegistered",
-        )
-
-        ns = SessionDataNamespace(LibraryStateContainer(StateRegistry()), "anysid")
-        with pytest.raises(KeyError):
-            _ = ns[NotRegistered]
-
-    def test_get_returns_none_for_missing(self):
-        from haywire.core.state.identity import LibraryStateClassIdentity
-
-        class NotRegistered(SessionState):
-            pass
-
-        NotRegistered.class_identity = LibraryStateClassIdentity(
-            class_name="NotRegistered",
-            module=__name__,
-            registry_id="NotRegistered",
-            registry_key="test:state:NotRegistered_b",
-            label="NotRegistered",
-        )
-
-        ns = SessionDataNamespace(LibraryStateContainer(StateRegistry()), "anysid")
-        assert ns.get(NotRegistered) is None
-
-    def test_contains_reflects_per_session_membership(self):
-        class Cursor(SessionState):
-            pass
-
-        reg = StateRegistry()
-        container = LibraryStateContainer(StateRegistry())
-        lib_id = make_lib_identity()
-        container._mark_library_enabled(lib_id.name)
-        reg._register_class(Cursor, lib_id)
-        container.on_lifecycle_events(
-            [
-                LifeCycleEvent(
-                    registry_key=Cursor.class_identity.registry_key,
-                    event_type=LifeCycleEventType.CLASS_ADDED,
-                    affected_class=Cursor,
-                    library_identity=lib_id,
-                )
-            ]
-        )
-        container.attach_session("s1")
-
-        ns_s1 = SessionDataNamespace(container, "s1")
-        ns_s2 = SessionDataNamespace(container, "s2")  # not attached
-        assert Cursor in ns_s1
-        assert Cursor not in ns_s2

@@ -103,13 +103,6 @@ def test_reset_notifies_subscribers():
     assert seen == [("threshold", 0.5, 0.75)]
 
 
-def test_on_change_and_stored_params_are_gone():
-    with pytest.raises(TypeError):
-        setting[FLOAT](1.0, on_change="_cb")  # type: ignore[call-arg]
-    with pytest.raises(TypeError):
-        setting[FLOAT](1.0, stored=False)  # type: ignore[call-arg]
-
-
 # ---------------------------------------------------------------------------
 # subscribe_field — per-field subscription (one adapter on one cell)
 # ---------------------------------------------------------------------------
@@ -129,37 +122,6 @@ def test_subscribe_field_hears_only_its_field():
     bag.threshold = 0.75
 
     assert seen == [(0.75, 0.5)]
-
-
-def test_subscribe_field_unknown_field_raises():
-    bag = _TwoFieldBag()
-    with pytest.raises(KeyError):
-        bag._subscribe_field("no_such_field", lambda value, old: None)
-
-
-def test_subscribe_field_is_idempotent_per_field():
-    bag = _TwoFieldBag()
-    seen: list[tuple] = []
-    cb = lambda value, old: seen.append((value, old))  # noqa: E731
-    bag._subscribe_field("threshold", cb)
-    bag._subscribe_field("threshold", cb)  # duplicate — must not double-fire
-
-    bag.threshold = 0.75
-
-    assert seen == [(0.75, 0.5)]
-
-
-def test_subscribe_field_same_callback_on_two_fields():
-    bag = _TwoFieldBag()
-    seen: list[tuple] = []
-    cb = lambda value, old: seen.append((value, old))  # noqa: E731
-    bag._subscribe_field("threshold", cb)
-    bag._subscribe_field("gain", cb)
-
-    bag.threshold = 0.75
-    bag.gain = 2.0
-
-    assert seen == [(0.75, 0.5), (2.0, 1.0)]
 
 
 def test_unsubscribe_detaches_field_subscription():

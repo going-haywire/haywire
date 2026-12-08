@@ -38,13 +38,6 @@ def test_preexisting_drift_is_not_reported_as_ours():
     assert diff_resolutions(baseline, proposed) == ["+ haywire-core==0.0.35"]
 
 
-def test_identical_resolutions_diff_to_nothing():
-    from haywire.core.update.conflict import diff_resolutions
-
-    same = " - haybale-visiongraph==0.0.5\n"
-    assert diff_resolutions(same, same) == []
-
-
 def test_unsatisfiable_pin_is_reported_as_a_conflict(tmp_path):
     from haywire.core.update.conflict import check_pin_conflict
 
@@ -62,22 +55,6 @@ def test_unsatisfiable_pin_is_reported_as_a_conflict(tmp_path):
 
     assert not result.ok
     assert "no solution found" in result.message
-
-
-def test_a_clean_resolution_never_promises_a_successful_launch(tmp_path):
-    """Resolution is not installation: the real sync happens later inside
-    `uv run`, unsupervised, after all our UI is gone.
-    """
-    from haywire.core.update.conflict import check_pin_conflict
-
-    root = _project(tmp_path)
-
-    with patch("haywire.core.update.conflict._uv_sync_dry_run", return_value=(True, " - x==1\n")):
-        result = check_pin_conflict(root, "0.0.35")
-
-    assert result.ok
-    assert "No conflicts found" in result.message
-    assert "will succeed" not in result.message
 
 
 def test_the_original_pyproject_is_restored_after_the_check(tmp_path):

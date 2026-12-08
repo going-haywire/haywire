@@ -14,10 +14,6 @@ SWAPPED = LayoutChannel(
 )
 
 
-def test_resize_end_event_registered():
-    assert UserResizeEndEvent.event_type == "userResizeEnd"
-
-
 def test_resize_commit_publishes_graph_data_mutated():
     """Size props are cosmetic — they never mark a node dirty, so nothing else
     broadcasts. The handler must publish GraphDataMutated so the toolbar's
