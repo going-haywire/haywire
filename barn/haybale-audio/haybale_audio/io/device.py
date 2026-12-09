@@ -47,24 +47,24 @@ logger = logging.getLogger(__name__)
 JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
-#: Seconds each output ring holds: the highest Maximum latency, so a change of the maximum takes
-#: no new ring. A hold raises the latency to the Maximum latency at most (``ceiling_frames``).
+#: Seconds an output ring holds at least, so a change of the buffer growth seldom takes a new ring.
 OUTPUT_RING_SECONDS = 2.0
-#: Seconds of the Maximum latency of a Device Out given none, and Audio settings' default. The
-#: one-buffer design's evidence: 500 ms keeps the catch-up after holds of 150 ms.
-DEFAULT_MAXIMUM_SECONDS = 0.5
-#: The return speed of a Device Out given none, and Audio settings' default: seconds of latency
-#: the return removes a second (5 ms a second, 0.5 % faster, 9 cents higher meanwhile).
-DEFAULT_RETURN_SPEED = 0.005
+#: Seconds a Device Out's buffer may grow above its least latency, given none, and Audio settings'
+#: default. The one-buffer design's evidence: 500 ms keeps the catch-up after holds of 150 ms.
+DEFAULT_GROWTH_SECONDS = 0.5
+#: The drain speed of a Device Out given none, and Audio settings' default: seconds of grown
+#: buffer drained a second (5 ms a second, 0.5 % faster, 9 cents higher meanwhile).
+DEFAULT_DRAIN_SPEED = 0.005
 #: Blocks of room an output ring has beyond its least latency where that comes near its size.
 RING_HEADROOM_BLOCKS = 4
 #: Seconds the ring's fill may stand above its least latency, besides a device period, before the
-#: latency counts as raised: within it the rate controller only absorbs clock drift.
+#: buffer counts as grown: within it the rate controller only absorbs clock drift.
 RAISED_MARGIN_SECONDS = 0.010
-#: Seconds a long delay of the producer holds the latency up: the ring holds the delay and the
-#: floor until no delay as long came for this long, then returns to the least latency. Model
-#: loads hold the program in bursts: a ring raised to exactly one hold ran dry at the next.
-HOLD_MEMORY_SECONDS = 30.0
+#: Seconds a long delay of the producer holds the grown buffer up, given none, and Audio settings'
+#: default (the drain delay): the ring holds the delay and the floor until no delay as long came
+#: for this long, then drains. Model loads hold the program in bursts: a ring raised to exactly
+#: one hold ran dry at the next.
+DEFAULT_DRAIN_DELAY_SECONDS = 30.0
 #: Looks of the Line's watch that find a playing ring empty, with nothing written, before it stalls.
 STALL_LOOKS = 2
 #: Seconds a look of the Line's watch may come later than its interval and still steer the rate
@@ -175,14 +175,14 @@ class LatencyRise:
         at: When the ring ran dry (``time.time()``).
         gap: Seconds the producer wrote nothing, around then: its longest delay.
         held: Seconds the program held the interpreter around then (``HoldWatch``); 0 when it did not.
-        over_maximum: Whether the catch-up would have raised the latency above the Maximum
-            latency, so some of it was skipped.
+        over_growth: Whether the catch-up would have grown the buffer beyond its growth, so some
+            of it was skipped.
     """
 
     at: float
     gap: float = 0.0
     held: float = 0.0
-    over_maximum: bool = False
+    over_growth: bool = False
 
 
 class DeviceOutput:
@@ -204,19 +204,20 @@ class DeviceOutput:
     it owes at once and the ring keeps it: the latency rose by itself to the hold (``rise`` says
     when, and why), and further holds as long play clean.
 
-    **How far and how fast.** ``maximum`` is the highest latency heard a hold raises it to, the
-    device's own included (``ceiling_frames``): the part of a catch-up beyond it is not queued
-    (``rise.over_maximum``), and counted in ``dropped_frames``. A maximum at or below the least
-    latency keeps the latency at the least (``fixed``): every hold is a dropout. Once no delay as
-    long came for ``HOLD_MEMORY_SECONDS``, the latency returns to the least at ``return_speed``
-    seconds a second, by playing that much faster (``LatencyController``); at 0 the excess is cut
-    at once instead, which is one dropout. The same rate controller absorbs the drift between the
-    producer's clock and the device's; a look that came late, after a hold, does not steer it
-    (``LATE_LOOK_SECONDS``). ``set_latency``, ``set_maximum`` and ``set_return_speed`` apply while
-    it plays: a new least latency, or a maximum below the latency now, starts the ring again (one
-    dropout). Where the stream holds the Minimum latency itself (``OutputLine.holds_buffer``,
-    PortAudio's blocking fallback), ``latency`` is the stream's, and the ring holds only a period
-    and ``JITTER_SECONDS``.
+    **How far and how fast.** The latency is what is heard: what the buffer (the ring) holds and
+    the device's own latency. ``growth`` is how far the buffer may grow above its least latency
+    after a hold (``ceiling_frames``): the part of a catch-up beyond it is not queued
+    (``rise.over_growth``), and counted in ``dropped_frames``. A growth of 0 keeps the latency at
+    the least (``fixed``): a catch-up refills the ring to it alone, and every hold is a dropout.
+    Once no delay as long came for ``drain_delay`` seconds, the grown buffer drains at
+    ``drain_speed`` seconds a second, by playing that much faster (``LatencyController``); at 0 it
+    is cut at once instead, which is one dropout. The same rate controller absorbs the drift
+    between the producer's clock and the device's; a look that came late, after a hold, does not
+    steer it (``LATE_LOOK_SECONDS``). ``set_latency``, ``set_growth``, ``set_drain_speed`` and
+    ``set_drain_delay`` apply while it plays: a new least latency, or a growth below what the
+    buffer grew now, starts the ring again (one dropout). Where the stream holds the Minimum
+    latency itself (``OutputLine.holds_buffer``, PortAudio's blocking fallback), ``latency`` is the
+    stream's, and the ring holds only a period and ``JITTER_SECONDS``.
 
     The Line's watch reads the ring's counts (``look``): ``late`` counts the looks that found it
     had run dry while it played, which played silence (``dropped_frames`` counts those frames too).
@@ -236,9 +237,9 @@ class DeviceOutput:
         backend: The backend of a Line of this user alone (``own_lines``), when ``lines`` is not given.
         lines: The Lines to take the device's from: the app's, shared with every other user.
         resolve: Returns the device to open now (``Resolve``).
-        maximum: The highest latency heard a hold raises it to, in seconds, the device's own
-            included; at most ``OUTPUT_RING_SECONDS``.
-        return_speed: Seconds of raised latency the return removes a second; 0 cuts it at once.
+        growth: Seconds the buffer may grow above its least latency after a hold; 0 never.
+        drain_speed: Seconds of grown buffer drained a second; 0 cuts it at once.
+        drain_delay: Seconds without a hold as long before the grown buffer drains.
     """
 
     def __init__(
@@ -249,20 +250,25 @@ class DeviceOutput:
         *,
         lines: Lines | None = None,
         resolve: Resolve | None = None,
-        maximum: float = DEFAULT_MAXIMUM_SECONDS,
-        return_speed: float = DEFAULT_RETURN_SPEED,
+        growth: float = DEFAULT_GROWTH_SECONDS,
+        drain_speed: float = DEFAULT_DRAIN_SPEED,
+        drain_delay: float = DEFAULT_DRAIN_DELAY_SECONDS,
     ) -> None:
         if latency is not None and latency < 0:
             raise ValueError(f"latency must not be negative, got {latency}")
-        if maximum < 0 or return_speed < 0:
+        if min(growth, drain_speed, drain_delay) < 0:
             raise ValueError(
-                f"maximum and return_speed must not be negative, got {maximum} and {return_speed}"
+                f"growth, drain_speed and drain_delay must not be negative, got {growth}, "
+                f"{drain_speed} and {drain_delay}"
             )
         self._device = device
         self._resolve: Resolve = resolve or (lambda: device)
         self._latency = latency
-        self._maximum = maximum
-        self._return_speed = return_speed
+        self._growth = growth
+        self._drain_speed = drain_speed
+        self._drain_delay = drain_delay
+        self._refill = 0
+        """Frames of a catch-up still to come while the latency is ``fixed``: it refills to the least."""
         self._lines = lines or own_lines(output_backend=backend)
         self._lock = threading.Lock()
         """Held while a block is written and while the Line's watch looks: neither crosses the other."""
@@ -302,14 +308,14 @@ class DeviceOutput:
         """Frames of the flow's catch-up of its own start that were not queued (``START_SECONDS``)."""
         self._wrote_at = 0.0
         self._gaps: deque[tuple[float, float, float]] = deque()
-        """The producer's long delays of the last ``HOLD_MEMORY_SECONDS``: (when it wrote again,
+        """The producer's long delays of the last ``drain_delay`` seconds: (when it wrote again,
         monotonic and ``time.time()``, seconds since the write before)."""
         self._rise_mono = 0.0
         """When the producer wrote again after the ``rise``'s delay (monotonic)."""
         self._dry_seen = False
         """The writer found the ring had run dry (``RingCounts.ran_dry``); the next look counts it."""
         self.rise: LatencyRise | None = None
-        """The producer's delay that raised the latency, while it holds it up or it glides back."""
+        """The producer's delay that grew the buffer, while it holds it up or it drains."""
         self.longest_gap = 0.0
         """The producer's longest delay, in seconds between two writes, since the Line was taken."""
         self.target_frames = 0
@@ -374,33 +380,37 @@ class DeviceOutput:
         return self.target_frames * 1000 / self.sample_rate if self.sample_rate else 0.0
 
     @property
-    def maximum(self) -> float:
-        """The Maximum latency: the highest latency heard a hold raises it to, in seconds."""
-        return self._maximum
+    def growth(self) -> float:
+        """Seconds the buffer may grow above its least latency after a hold; 0 never."""
+        return self._growth
 
     @property
-    def return_speed(self) -> float:
-        """Seconds of raised latency the return removes a second; 0 cuts it at once."""
-        return self._return_speed
+    def drain_speed(self) -> float:
+        """Seconds of grown buffer drained a second; 0 cuts it at once."""
+        return self._drain_speed
+
+    @property
+    def drain_delay(self) -> float:
+        """Seconds without a hold as long before the grown buffer drains."""
+        return self._drain_delay
 
     @property
     def fixed(self) -> bool:
-        """Whether the latency stays at its least: the Maximum latency is at or below it (once on a Line)."""
-        line = self._line
-        return line is not None and self._maximum_frames(line) <= self.target_frames
+        """Whether the latency stays at its least: the buffer may not grow (``growth`` 0)."""
+        return self._growth_frames() <= 0
 
     @property
     def ceiling_frames(self) -> int:
-        """Frames the ring holds at most: the Maximum latency less the device's own; 0 before the Line.
+        """Frames the ring holds at most: its least latency and the growth; 0 before the Line.
 
         At least the least latency, its margin and a block, so a ring held at its least never
-        skips; at most what the ring holds.
+        skips in steady play; at most what the ring holds.
         """
-        line, ring = self._line, self._ring
-        if line is None or ring is None:
+        ring = self._ring
+        if self._line is None or ring is None:
             return 0
-        room = self.target_frames + self._margin_frames() + self._block_frames
-        return min(ring.capacity - LINE_BLOCK, max(self._maximum_frames(line), room))
+        room = self._margin_frames() + self._block_frames
+        return min(ring.capacity - LINE_BLOCK, self.target_frames + max(self._growth_frames(), room))
 
     @property
     def ceiling_ms(self) -> float:
@@ -413,8 +423,8 @@ class DeviceOutput:
         return self._line.period_frames if self._line is not None else 0
 
     @property
-    def raised(self) -> bool:
-        """Whether the ring's fill stands above its least latency, and the margin: the load raised it.
+    def grown(self) -> bool:
+        """Whether the buffer grew: the ring's fill stands above its least latency and the margin.
 
         Never while the latency is ``fixed``.
         """
@@ -424,8 +434,8 @@ class DeviceOutput:
     def seconds_back(self) -> float:
         """Seconds until the latency is back at its least, if no delay as long comes again.
 
-        The rest of ``HOLD_MEMORY_SECONDS`` since the longest recent delay, then the return at
-        ``return_speed`` (``LatencyController.seconds_to``); at 0, the rest of the wait alone.
+        The rest of ``drain_delay`` since the longest recent delay, then the drain at
+        ``drain_speed`` (``LatencyController.seconds_to``); at 0, the rest of the delay alone.
         """
         controller = self._controller
         if controller is None or not self.sample_rate:
@@ -433,8 +443,8 @@ class DeviceOutput:
         now = time.monotonic()
         gaps = list(self._gaps)
         longest = max(gaps, key=lambda g: g[2], default=None)
-        waiting = max(0.0, longest[0] + HOLD_MEMORY_SECONDS - now) if longest is not None else 0.0
-        if not self._return_speed:
+        waiting = max(0.0, longest[0] + self._drain_delay - now) if longest is not None else 0.0
+        if not self._drain_speed:
             return waiting
         excess = max(0, self._fill - self.target_frames - self._margin_frames()) / self.sample_rate
         return waiting + controller.seconds_to(excess)
@@ -451,14 +461,16 @@ class DeviceOutput:
         if self._line is None and not self._attach(block):
             self.dropped += 1
             return
-        delayed = self._note_write(time.monotonic(), block.frames / block.sample_rate)
+        gap = self._note_write(time.monotonic(), block.frames / block.sample_rate)
         with self._lock:
             line, ring = self._line, self._ring
             resampler, controller = self._resampler, self._controller
             if line is None or ring is None or resampler is None or controller is None:
                 return
-            if delayed and self._playing:
+            if gap and self._playing:
                 self._pad_if_dry(line, ring)
+                if self.fixed:  # the catch-up refills the ring to its least latency, no further
+                    self._refill = round(gap * self.sample_rate) + self._block_frames
             trim = (
                 controller.update(self._steer_fill, block.frames / block.sample_rate)
                 if self._playing
@@ -526,6 +538,9 @@ class DeviceOutput:
         the ceiling; the device only takes from the ring meanwhile.
         """
         ceiling = self.ceiling_frames
+        if self._refill > 0:
+            self._refill -= len(data)
+            ceiling = min(ceiling, self.target_frames + self._block_frames)
         if self._fill_bound + len(data) <= ceiling:
             return data
         counts = ring.counts()
@@ -556,29 +571,46 @@ class DeviceOutput:
         if failed is not None:
             self._detach(failed)
 
-    def set_maximum(self, maximum: float) -> None:
-        """Make ``maximum`` the Maximum latency (seconds, the device's own included), at once.
+    def set_growth(self, growth: float) -> None:
+        """Make ``growth`` how far the buffer may grow (seconds above its least latency), at once.
 
-        A latency now above it is cut at once: the ring starts again from empty and plays once it
-        holds its least latency, which is one dropout. A higher maximum takes the next hold.
+        A buffer grown beyond it now is cut at once: the ring starts again from empty and plays
+        once it holds its least latency, which is one dropout. So is a growth the ring cannot hold:
+        a larger ring takes its place. A larger growth takes the next hold.
         """
-        if maximum < 0:
-            raise ValueError(f"maximum must not be negative, got {maximum}")
+        if growth < 0:
+            raise ValueError(f"growth must not be negative, got {growth}")
+        failed: str | None = None
         with self._lock:
-            self._maximum = maximum
+            self._growth = growth
             line, ring = self._line, self._ring
-            if line is not None and ring is not None and self._playing and self._fill > self.ceiling_frames:
-                line.pause(ring)
-                self._restart()
+            if line is not None and ring is not None:
+                try:
+                    if self._ring_frames(self.target_frames) > ring.capacity:
+                        self._take_target(line, self.target_frames, new_ring=True)
+                    elif self._playing and self._fill > self.ceiling_frames:
+                        line.pause(ring)
+                        self._restart()
+                except (LineClosed, MemoryError) as exc:
+                    failed = line.lost_text if isinstance(exc, LineClosed) else str(exc)
+        if failed is not None:
+            self._detach(failed)
 
-    def set_return_speed(self, speed: float) -> None:
-        """Make ``speed`` the return speed (seconds of latency a second; 0 cuts it at once), at once."""
+    def set_drain_speed(self, speed: float) -> None:
+        """Make ``speed`` the drain speed (seconds of grown buffer a second; 0 cuts it at once), at once."""
         if speed < 0:
             raise ValueError(f"speed must not be negative, got {speed}")
         with self._lock:
-            self._return_speed = speed
+            self._drain_speed = speed
             if self._controller is not None:
                 self._controller.glide = speed
+
+    def set_drain_delay(self, seconds: float) -> None:
+        """Make ``seconds`` the drain delay: how long without a hold as long before the buffer drains."""
+        if seconds < 0:
+            raise ValueError(f"seconds must not be negative, got {seconds}")
+        with self._lock:
+            self._drain_delay = seconds
 
     def look(self) -> int:
         """Read the ring's counts; return 1 when it ran dry while it played (``OutputUser``).
@@ -627,15 +659,15 @@ class DeviceOutput:
             return 0
         holding = controller.target = self._held_target(now)
         controller.band = self._margin_frames() / self.sample_rate
-        if not self._return_speed and holding == self.target_frames and self.raised:
-            # Return speed 0: no delay as long came for HOLD_MEMORY_SECONDS, so the excess is cut.
+        if not self._drain_speed and holding == self.target_frames and self.grown:
+            # Drain speed 0: no delay as long came for the drain delay, so the grown part is cut.
             line.pause(ring)
             self._restart()
             return 0
         refused, self._looked_refused = self._looked_refused, self._refused
         rise = self.rise
         if rise is not None and refused < self._refused:
-            rise.over_maximum = True
+            rise.over_growth = True
         if rise is not None and now - self._rise_mono < 1.0:  # the ticker may note the hold late
             held = self._lines.hold_watch.longest(self._rise_mono - rise.gap, self._rise_mono)
             rise.held = max(rise.held, held)
@@ -650,24 +682,24 @@ class DeviceOutput:
         self._retry.reset()
         self._detach(None)
 
-    def _note_write(self, now: float, block_seconds: float) -> bool:
-        """Note the time since the last write; return whether it was long: the producer's delay.
+    def _note_write(self, now: float, block_seconds: float) -> float:
+        """Note the time since the last write; return it when it was long (the producer's delay), else 0.
 
-        A delay longer than any of the last ``HOLD_MEMORY_SECONDS`` becomes the ``rise``.
+        A delay longer than any of the last ``drain_delay`` seconds becomes the ``rise``.
         """
         wrote_at, self._wrote_at = self._wrote_at, now
         gap = now - wrote_at if wrote_at else 0.0
         if gap <= 2 * block_seconds:
-            return False
+            return 0.0
         self.longest_gap = max(self.longest_gap, gap)
-        while self._gaps and self._gaps[0][0] < now - HOLD_MEMORY_SECONDS:
+        while self._gaps and self._gaps[0][0] < now - self._drain_delay:
             self._gaps.popleft()
         if all(gap >= recent for _, _, recent in self._gaps):
             held = self._lines.hold_watch.longest(now - gap, now)
             self.rise = LatencyRise(time.time(), gap=gap, held=held)
             self._rise_mono = now
         self._gaps.append((now, time.time(), gap))
-        return True
+        return gap
 
     def _pad_if_dry(self, line: OutputLine, ring: OutputRing) -> None:
         """After a delay, put the floor's silence in front of the catch-up if the ring ran dry (lock held).
@@ -689,12 +721,12 @@ class DeviceOutput:
     def _held_target(self, now: float) -> int:
         """Return the frames the rate controller holds the ring at now.
 
-        The least latency, or the producer's longest delay of the last ``HOLD_MEMORY_SECONDS`` and
+        The least latency, or the producer's longest delay of the last ``drain_delay`` seconds and
         the floor, at most the ceiling less the floor: a ring held there takes each block without
         skipping. Forgets a ``rise`` the latency is back down from.
         """
-        recent = max((gap for at, _, gap in self._gaps if at >= now - HOLD_MEMORY_SECONDS), default=0.0)
-        if not recent and self.rise is not None and not self.raised:
+        recent = max((gap for at, _, gap in self._gaps if at >= now - self._drain_delay), default=0.0)
+        if not recent and self.rise is not None and not self.grown:
             self.rise = None
         if not recent:
             return self.target_frames
@@ -732,26 +764,28 @@ class DeviceOutput:
         asked = self._asked_frames(line)
         return self._period_frames() if asked is None else max(self._period_frames(), asked)
 
-    def _maximum_frames(self, line: OutputLine) -> int:
-        """Frames the ring holds for ``maximum`` on ``line``: it less the device's own latency."""
-        return round((self._maximum - line.device_latency) * line.sample_rate)
+    def _growth_frames(self) -> int:
+        """Frames the buffer may grow above its least latency: ``growth``; 0 before the Line."""
+        return round(self._growth * self.sample_rate)
 
     def _ring_frames(self, target: int) -> int:
-        """Frames of a ring whose least latency is ``target``: ``OUTPUT_RING_SECONDS``, or that and room."""
-        largest = round(OUTPUT_RING_SECONDS * self.sample_rate)
-        return max(largest, target + RING_HEADROOM_BLOCKS * self._block_frames) + LINE_BLOCK
+        """Frames of a ring whose least latency is ``target``: that, the growth and room, or more."""
+        least = round(OUTPUT_RING_SECONDS * self.sample_rate)
+        room = max(self._growth_frames(), RING_HEADROOM_BLOCKS * self._block_frames)
+        return max(least, target + room + RING_HEADROOM_BLOCKS * self._block_frames) + LINE_BLOCK
 
-    def _take_target(self, line: OutputLine, target: int) -> None:
-        """Make ``target`` the least latency at once (lock held).
+    def _take_target(self, line: OutputLine, target: int, *, new_ring: bool = False) -> None:
+        """Make ``target`` the least latency at once (lock held); ``new_ring``: even the same one.
 
-        A playing ring starts again from empty; one still filling keeps what it holds.
+        A playing ring starts again from empty; one still filling keeps what it holds. A ring too
+        small for the target and the growth is replaced.
 
         Raises:
             LineClosed: A larger ring was needed, and the Line closed.
             MemoryError: A larger ring was needed, and cannot be made.
         """
         ring = self._ring
-        if ring is None or target == self.target_frames:
+        if ring is None or (target == self.target_frames and not new_ring):
             return
         size = self._ring_frames(target)
         restart = self._playing or size > ring.capacity
@@ -767,7 +801,7 @@ class DeviceOutput:
             self._restart()
 
     def _new_controller(self, target: int) -> LatencyController:
-        return LatencyController(target, self.sample_rate, glide=self._return_speed)
+        return LatencyController(target, self.sample_rate, glide=self._drain_speed)
 
     def _attach(self, block: AudioBlock) -> bool:
         """Take the Line and a ring on it; return whether this user writes into it now.

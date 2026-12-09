@@ -244,24 +244,30 @@ at its ceiling. Two faults came to light:
   it in small skips (736 frames in 10 s, measured). The held target now stops a floor below the
   ceiling.
 - **B: the ceiling never fell.** A ring made larger for a Minimum latency of 900 ms kept its size
-  and its ceiling once the minimum was lowered. The ceiling now comes from the Maximum latency
-  alone, and each ring holds 2 s.
+  and its ceiling once the minimum was lowered. The ceiling now comes from the least latency and
+  the Buffer growth alone.
 
 The choices:
 
-1. **Maximum latency (ms)**, 500 by default, from 0 to 2000: the latency heard, the device's own
-   included, as the minimum. At or below the minimum, 0 included, the latency is fixed and every
-   hold is a dropout. The writer skips what would raise the fill above it.
-2. **Return speed (ms/s)**, 5 by default, from 0 to 20 (2 % faster, a third of a semitone). It eases
-   in and out at 0.2 % a second, so the pitch never jumps. At 0 the excess is cut at once, once
-   the 30 s wait is over: one dropout, no button.
-3. **Where they are set:** Audio settings, and each Device Out can set its own (`shadow()`). The
-   Minimum latency stays on the device: it is what the device needs, while the maximum and the
-   speed are what the listener accepts.
-4. **The 30 s wait** stays a constant (`HOLD_MEMORY_SECONDS`).
-5. **Diagnostics**, in Audio settings and on each Device In and Device Out: how much their status
-   and the Audio Devices editor's numbers say. Warnings (the default): the numbers only while
-   something is wrong. Quiet: the state alone. Verbose: always.
+1. **Latency and buffer are two words.** The latency is what you hear, measured: what the buffer
+   holds and the device's own latency. The buffer is the tank, Device Out's ring. The Minimum
+   latency keeps its #444 meaning and its name.
+2. **Buffer growth (ms)**, 500 by default, from 0 to 2000: how far the buffer may grow above the
+   minimum. 0: it never grows, and a catch-up refills the ring to the minimum alone. The writer
+   skips what would grow it further.
+3. **Buffer drain (ms/s)**, 5 by default, from 0 to 20 (2 % faster, a third of a semitone). It eases
+   in and out at 0.2 % a second, so the pitch never jumps. At 0 the grown part is cut at once, once
+   the Drain delay is over: one dropout, no button.
+4. **Drain delay (s)**, 30 by default, from 0 to 300: Audio's alone.
+5. **Where they are set:** growth and drain are Audio settings, and each Device Out can set its own
+   (`shadow()`). The Minimum latency stays on the device: it is what the device needs, while the
+   growth and the drain are what the listener accepts.
+6. **The numbers go to the log, not the node.** A node's status is one word, written only when the
+   state changes; its badge names the cause and what to change. The log names the node and the
+   device: dropouts as warnings, the buffer growing and draining as info, the numbers every 5 s as
+   debug, at haybale-audio's log level (Properties, Debug, Log Levels). The Audio Devices editor's
+   fold-out keeps the meters, the format and the dropouts.
+7. **The Audio Mixer's own input buffer**, which may grow with a hold too, gets its own issue.
 
 ## Not in this design
 

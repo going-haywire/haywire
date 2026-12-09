@@ -1,8 +1,8 @@
 # Audio
 
-How the sound devices are watched, kept open and metered, how Device Out's latency follows the load, and how much the audio nodes say.
+How the sound devices are watched, kept open and metered, and how far and how fast Device Out's buffer grows and drains.
 
-Audio's settings: device watch, grace period, meters, Maximum latency, Return speed, Diagnostics.
+Audio's settings: device watch, grace period, meters, Buffer growth, Buffer drain, Drain delay.
 
 ## Reference
 

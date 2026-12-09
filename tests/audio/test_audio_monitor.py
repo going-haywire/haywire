@@ -26,7 +26,6 @@ from haybale_audio.manager.monitor import (
     RowLevel,
     SideNumbers,
     SideTap,
-    SideTrouble,
     row_step,
     side_numbers,
 )
@@ -308,29 +307,10 @@ def test_a_side_that_resumes_with_old_dropouts_is_no_new_trouble():
     assert not level.update(None, {mic: 0, object(): 3})[1], "a new Line's count is its baseline"
 
 
-def _side(dropouts: int, missed_ms: float = 0.0) -> SideNumbers:
-    return SideNumbers(48000, 256, 5.0, dropouts, 2, missed_ms)
-
-
-def test_a_side_is_in_trouble_for_the_hold_time_after_its_counts_grow():
-    """What Diagnostics' Warnings shows the fold-out's numbers for, as long as a node shows Dropouts."""
-    now = [0.0]
-    trouble = SideTrouble(hold_s=10.0, clock=lambda: now[0])
-    assert not trouble.look("out", _side(3)), "counts from before the first look are no news"
-    now[0] = 1.0
-    assert trouble.look("out", _side(4))
-    now[0] = 10.9
-    assert trouble.look("out", _side(4)), "within the hold time"
-    now[0] = 11.0
-    assert not trouble.look("out", _side(4))
-    assert trouble.look("out", _side(4, missed_ms=20.0)), "missed input counts too"
-
-
-def test_a_side_whose_counts_start_again_is_not_in_trouble():
-    """The Line opened again (a replug, a revive): its counts restart from 0."""
-    trouble = SideTrouble(clock=lambda: 0.0)
-    trouble.look("in", _side(5))
-    assert not trouble.look("in", _side(0))
+def test_a_fold_out_names_the_format_and_the_dropouts_once_there_are_any():
+    """#446: the period, the latency and the input missed are the log's, not the fold-out's."""
+    assert SideNumbers(48000, 256, 5.0, 0, 2, 120.0).text() == "48 kHz · 2 ch"
+    assert "3" in SideNumbers(48000, 256, 5.0, 3, 2).text()
 
 
 def test_a_peak_that_is_not_a_number_turns_the_row_bar_amber_at_full_scale():
@@ -360,13 +340,12 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     assert np.allclose(peaks, 0.25)
     numbers = side_numbers(line)
     assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
-    assert "48 kHz · 2 ch · period 256" in numbers.text()
-    assert numbers.text().endswith("0 dropouts"), "nothing missed, nothing said"
+    assert numbers.text() == "48 kHz · 2 ch", "no dropout, nothing said"
     system.in_backend.stream.feed(missed=4800)
     system.in_backend.stream.feed(overflowed=True)
     numbers = side_numbers(line)
     assert (numbers.dropouts, numbers.missed_ms) == (2, 100.0), "a gap is a dropout too"
-    assert numbers.text().endswith("· 2 dropouts · missed 100 ms")
+    assert "2" in numbers.text().removeprefix("48 kHz · 2 ch"), "the dropouts, once there are any"
     line.remove_user(user)
     assert line.closed, "no grace period here: the last user closes it"
     assert tap.take() is None

@@ -1,25 +1,33 @@
-"""AudioSettings — the audio device manager, how Device Out's latency follows the load, how much nodes say.
+"""AudioSettings — the audio device manager, and how far and how fast Device Out's buffer grows.
 
-The manager watches, keeps open and meters this machine's devices; the latency fields say how far
-and how fast Device Out's latency follows the load; ``diagnostics`` how much the nodes' status says.
+The manager watches, keeps open and meters this machine's devices. The buffer fields say how far
+Device Out's buffer may grow after Haywire was busy, how long it stays grown and how fast it
+drains. How much the audio nodes log is the library's log level (Properties, Debug, Log Levels).
 """
 
 from __future__ import annotations
 
-from haybale_audio.io.device import DEFAULT_MAXIMUM_SECONDS, DEFAULT_RETURN_SPEED, OUTPUT_RING_SECONDS
-from haybale_audio.manager.diagnostics import Diagnostics, diagnostics_options
-from haywire.api import BOOL, CHOICES, FLOAT, INT, LibrarySettings, setting, settings
+from haybale_audio.io.device import (
+    DEFAULT_DRAIN_DELAY_SECONDS,
+    DEFAULT_DRAIN_SPEED,
+    DEFAULT_GROWTH_SECONDS,
+)
+from haywire.api import BOOL, FLOAT, INT, LibrarySettings, setting, settings
 
-#: The fastest return speed, in milliseconds a second: 2 % faster, a third of a semitone higher.
-MAX_RETURN_SPEED_MS_S = 20
+#: The largest buffer growth, in milliseconds: Device In holds 2 s, so no catch-up is longer.
+MAX_GROWTH_MS = 2000
+#: The fastest drain, in milliseconds a second: 2 % faster, a third of a semitone higher.
+MAX_DRAIN_MS_S = 20
+#: The longest drain delay, in seconds.
+MAX_DRAIN_DELAY_S = 300
 
 
 @settings(namespace="audio", label="Audio", description="The audio device manager")
 class AudioSettings(LibrarySettings):
-    """How the devices are watched and metered, how Device Out's latency follows the load, what nodes say.
+    """How the devices are watched and metered, and how far and how fast Device Out's buffer grows.
 
-    The latency fields and ``diagnostics`` are defaults: each Device Out (and Device In, for
-    ``diagnostics``) follows them until it sets its own.
+    ``buffer_growth_ms`` and ``buffer_drain_ms_s`` are defaults: each Device Out follows them until
+    it sets its own. ``drain_delay_s`` is the library's alone.
     """
 
     device_watch_s = setting[FLOAT](
@@ -61,49 +69,50 @@ class AudioSettings(LibrarySettings):
         category="Monitoring",
     )
 
-    maximum_latency_ms = setting[INT](
-        round(DEFAULT_MAXIMUM_SECONDS * 1000),
+    buffer_growth_ms = setting[INT](
+        round(DEFAULT_GROWTH_SECONDS * 1000),
         min=0,
-        max=round(OUTPUT_RING_SECONDS * 1000),
-        label="Maximum latency (ms)",
+        max=MAX_GROWTH_MS,
+        label="Buffer growth (ms)",
         description=(
-            "The highest latency a Device Out's latency rises to, in milliseconds heard, the device's "
-            "own latency included, as the Minimum latency counts it. When Haywire is busy longer than "
-            "the buffer holds (loading a model, say), the device runs dry once, a dropout, and the "
-            "latency rises to the hold, so holds as long play clean; what would raise it above this "
-            "is skipped. At or below the device's Minimum latency, 0 included, the latency stays at "
-            "the minimum and every such hold is a dropout. A change applies at once: a latency above "
-            "the new maximum is cut, with one dropout. Each Device Out can set its own."
+            "How far a Device Out's buffer may grow above the device's Minimum latency, in "
+            "milliseconds. The latency is what you hear: what the buffer holds and the device's own "
+            "latency. When Haywire is busy longer than the buffer holds (loading a model, say), the "
+            "device runs dry once, a dropout, and the buffer grows by the hold, so holds as long "
+            "play clean; it grows by this at most, and the rest of the catch-up is skipped. 0: it "
+            "never grows, the latency stays at the minimum and every such hold is a dropout. Applies "
+            "at once: a buffer grown beyond a smaller growth is cut, with one dropout. Each Device "
+            "Out can set its own."
         ),
-        category="Latency",
+        category="Buffer",
     )
 
-    return_speed_ms_s = setting[INT](
-        round(DEFAULT_RETURN_SPEED * 1000),
+    buffer_drain_ms_s = setting[INT](
+        round(DEFAULT_DRAIN_SPEED * 1000),
         min=0,
-        max=MAX_RETURN_SPEED_MS_S,
-        label="Return speed (ms/s)",
+        max=MAX_DRAIN_MS_S,
+        label="Buffer drain (ms/s)",
         description=(
-            "How fast a raised latency returns to the Minimum latency, in milliseconds a second, once "
-            "no hold as long came for 30 s. The device plays that much faster meanwhile, and a little "
-            "higher: 1 ms/s is 0.1 % (2 cents, which nobody hears), 5 ms/s 0.5 % (9 cents), 20 ms/s 2 % "
-            "(34 cents, a third of a semitone). 0: the excess is cut at once after the 30 s, with one "
-            "dropout. Each Device Out can set its own."
+            "How fast a grown buffer drains back to the Minimum latency, in milliseconds a second, "
+            "once the Drain delay passed without a hold as long. The device plays that much faster "
+            "meanwhile, and a little higher, easing in and out: 1 ms/s is 0.1 % (2 cents, which "
+            "nobody hears), 5 ms/s 0.5 % (9 cents), 20 ms/s 2 % (34 cents, a third of a semitone). "
+            "0: the grown part is cut at once after the Drain delay, with one dropout. Each Device "
+            "Out can set its own."
         ),
-        category="Latency",
+        category="Buffer",
     )
 
-    diagnostics = setting[CHOICES](
-        Diagnostics.WARNINGS.value,
-        label="Diagnostics",
+    drain_delay_s = setting[INT](
+        round(DEFAULT_DRAIN_DELAY_SECONDS),
+        min=0,
+        max=MAX_DRAIN_DELAY_S,
+        label="Drain delay (s)",
         description=(
-            "How much Device In's and Device Out's status, and the numbers in the Audio Devices "
-            "editor, say. Quiet: the state alone (Playing, Listening, Dropouts). Warnings: the "
-            "numbers (the latency and why it rose, the dropouts, the device's period) only while "
-            "something is wrong: dropouts within the last 10 s, or a latency the load raised. "
-            "Verbose: the numbers always. The badge on a node names every dropout's cause at each "
-            "level. Each Device In and Device Out can set its own."
+            "Seconds a grown buffer stays grown after the last hold as long, before it drains. "
+            "Loading models holds Haywire in bursts: a buffer that drained between them would drop "
+            "out at the next. 0: it drains at once, and the next hold as long drops out again. "
+            "Applies at once to every Device Out."
         ),
-        widget_config={"options": diagnostics_options()},
-        category="Monitoring",
+        category="Buffer",
     )

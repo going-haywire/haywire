@@ -362,6 +362,13 @@ class OutputLine(Line):
         self._stream = stream
         self._audio_at = time.monotonic()
         stream.start()
+        logger.info(
+            "Opened %s: %d ch at %g kHz, its own latency %.1f ms",
+            self.what,
+            self.channels,
+            rate / 1000,
+            1000 * stream.latency,
+        )
         self._start_thread(lambda: self._watch(stream), "audio-out-line")
 
     def ring(self, frames: int) -> OutputRing:
@@ -506,6 +513,14 @@ class InputLine(Line):
         self.c_callback = stream.delivered is not None
         self._audio_at = time.monotonic()
         stream.start()
+        logger.info(
+            "Opened %s: %d ch at %g kHz, its own latency %.1f ms, %s callback",
+            self.what,
+            self.channels,
+            rate / 1000,
+            1000 * float(stream.latency),
+            "C" if self.c_callback else "Python",
+        )
         self._start_thread(self._watch, "audio-in-line")
 
     def output_opened(self) -> None:

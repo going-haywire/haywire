@@ -2,8 +2,6 @@
 
 - ``SideTap``: one reader's peaks of a device's side, following its Line as it opens and closes.
 - ``side_numbers``: the side's rate, period, latency, dropouts and missed input, read from its Line.
-- ``SideTrouble``: whether a side dropped out or missed input lately, so ``Diagnostics.WARNINGS``
-  shows its numbers.
 - ``RowLevel``: the collapsed row's bar, its loudest channel held for a while, in a few steps.
 
 Everything here runs on the event loop (the editor's timer, the meters' route). Listening and the
@@ -21,7 +19,6 @@ import numpy as np
 from haybale_audio.io.devices import Kind
 from haybale_audio.io.lines import InputLine, Line, OutputLine
 from haybale_audio.io.meter import PeakTap, clipping, level_db
-from haybale_audio.manager.dropouts import HOLD_S as DROPOUT_HOLD_S
 from haybale_audio.states.devices_state import AudioDevicesState
 
 #: Seconds the collapsed bar holds the loudest level, and a clip or a dropout colours it.
@@ -81,21 +78,14 @@ class SideNumbers:
     missed_ms: float = 0.0
     """Input the device never delivered; always 0 for an output."""
 
-    def text(self, full: bool = True) -> str:
-        """The fold-out's line: ``48 kHz · 2 ch · period 256 · latency 10 ms · 0 dropouts``.
+    def text(self) -> str:
+        """The fold-out's line: ``48 kHz · 2 ch``, and ``· 3 dropouts`` once there are any.
 
-        An input that missed input ends with ``· missed 120 ms``. Not ``full``: the rate and the
-        channels alone, ``48 kHz · 2 ch``.
+        The period, the latency and the input missed are the log's: the Line logs its format and
+        latency when it opens, and the nodes their numbers.
         """
-        rate = f"{self.sample_rate / 1000:g} kHz"
-        if not full:
-            return f"{rate} · {self.channels} ch"
-        period = f"period {self.period_frames}" if self.period_frames else "period —"
-        dropouts = f"{self.dropouts} dropout{'' if self.dropouts == 1 else 's'}"
-        missed = f" · missed {self.missed_ms:.0f} ms" if self.missed_ms else ""
-        return (
-            f"{rate} · {self.channels} ch · {period} · latency {self.latency_ms:.0f} ms · {dropouts}{missed}"
-        )
+        dropouts = f" · {self.dropouts} dropout{'' if self.dropouts == 1 else 's'}" if self.dropouts else ""
+        return f"{self.sample_rate / 1000:g} kHz · {self.channels} ch{dropouts}"
 
 
 def side_numbers(line: Line) -> SideNumbers:
@@ -119,37 +109,6 @@ def side_numbers(line: Line) -> SideNumbers:
         line.channels,
         1000 * line.missed_frames / rate,
     )
-
-
-class SideTrouble:
-    """Whether each side dropped out or missed input lately: ``Diagnostics.WARNINGS`` shows its numbers then.
-
-    ``look`` takes a side's numbers at each of the editor's looks. A count above the one of the
-    last look is trouble, for ``hold_s`` after it, as long as a node shows ``Dropouts``; a count
-    below it (the Line opened again) is not, nor are the counts of the first look.
-
-    Args:
-        hold_s: Seconds a side counts as in trouble after its last dropout.
-        clock: Returns the time in seconds.
-    """
-
-    def __init__(self, hold_s: float = DROPOUT_HOLD_S, clock: Callable[[], float] = time.monotonic) -> None:
-        self._hold_s = hold_s
-        self._clock = clock
-        self._counts: dict[object, tuple[int, float]] = {}
-        self._at: dict[object, float] = {}
-        """When each side's counts last grew."""
-
-    def look(self, side: object, numbers: SideNumbers) -> bool:
-        """Note the numbers of ``side`` (any key); return whether it dropped out within ``hold_s``."""
-        now = self._clock()
-        counts = (numbers.dropouts, numbers.missed_ms)
-        last = self._counts.get(side)
-        self._counts[side] = counts
-        if last is not None and (counts[0] > last[0] or counts[1] > last[1]):
-            self._at[side] = now
-        at = self._at.get(side)
-        return at is not None and now - at < self._hold_s
 
 
 def row_step(peak_db: float) -> int:

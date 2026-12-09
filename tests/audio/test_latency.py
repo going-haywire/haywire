@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import re
 import sys
 import time
@@ -169,40 +170,40 @@ def _play(out: DeviceOutput, seconds: float) -> None:
             _look(out)
 
 
-def test_a_hold_longer_than_the_ring_raises_the_latency_with_one_dropout(no_watch, monkeypatch):
+def test_a_hold_longer_than_the_ring_grows_the_buffer_with_one_dropout(no_watch):
     out, _ = _playing(FakeBackend(), latency=0.03)
     _play(out, 1.0)
     least = out.target_frames
-    assert not out.raised
+    assert not out.grown
     _hold(out, 0.1)
     _look(out)
     assert out.late == 1, "one dropout"
     _play(out, 0.5)
-    assert out.raised, "the ring kept the catch-up"
+    assert out.grown, "the ring kept the catch-up"
     assert out.depth > 0.1 * RATE, "the hold, and the floor in front of it"
     assert out.rise is not None
     for _ in range(3):
         _hold(out, 0.1)
         _play(out, 0.5)
     assert out.late == 1, "holds as long play clean"
-    assert out.raised, "held up while the holds come again"
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "HOLD_MEMORY_SECONDS", 0.0)
-    raised = out.depth
+    assert out.grown, "held up while the holds come again"
+    out.set_drain_delay(0.0)
+    grown = out.depth
     _play(out, 10.0)
-    assert out.depth < raised - 0.005 * RATE, "once they stop, the latency glides back down"
+    assert out.depth < grown - 0.005 * RATE, "once they stop, the buffer drains"
     assert out.depth > least, "towards its least"
     out.close()
 
 
-def test_seconds_back_waits_for_the_holds_to_stop_and_then_returns_at_its_speed(no_watch):
-    out, _ = _playing(FakeBackend(), latency=0.03, return_speed=0.005)
+def test_seconds_back_waits_for_the_drain_delay_and_then_drains_at_its_speed(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.03, drain_speed=0.005, drain_delay=20.0)
     _play(out, 0.5)
     _hold(out, 0.1)
     _play(out, 0.5)
     excess = (out.depth - out.target_frames) / RATE
-    assert 29.0 < out.seconds_back < 30.0 + excess / 0.005 + 2.0, "the wait, then the return at 5 ms/s"
-    out.set_return_speed(0.0)
-    assert 29.0 < out.seconds_back <= 30.0, "at 0, cut once the wait is over"
+    assert 19.0 < out.seconds_back < 20.0 + excess / 0.005 + 2.0, "the delay, then the drain at 5 ms/s"
+    out.set_drain_speed(0.0)
+    assert 19.0 < out.seconds_back <= 20.0, "at 0, cut once the delay is over"
     out.close()
 
 
@@ -219,78 +220,89 @@ def test_the_rise_names_the_hold_of_the_program_or_the_graphs_delay(no_watch):
     out.close()
 
 
-def test_a_hold_longer_than_the_maximum_raises_the_latency_to_it_and_skips_only_then(no_watch):
+def test_a_hold_longer_than_the_growth_grows_the_buffer_by_it_and_skips_only_then(no_watch):
     """#446: the rate controller aimed at the whole hold, above what the ring held, and the full
     ring refused its frames in small skips for 30 s.
     """
-    out, _ = _playing(FakeBackend(), latency=0.03, maximum=0.2)
+    out, _ = _playing(FakeBackend(), latency=0.03, growth=0.2)
     _play(out, 0.5)
     _hold(out, 0.4)
     _look(out)
     assert out.rise is not None
-    assert out.rise.over_maximum, "named in the status"
-    assert out.depth <= 0.195 * RATE, "the maximum, less the device's own 5 ms"
+    assert out.rise.over_growth, "named in the log"
+    assert out.depth <= out.target_frames + 0.2 * RATE, "grown by the growth at most"
     _play(out, 0.5)
     skipped = out.dropped_frames
     _play(out, 3.0)
-    assert out.dropped_frames == skipped, "no more skips while it holds the latency up"
-    assert out.raised
+    assert out.dropped_frames == skipped, "no more skips while it holds the buffer up"
+    assert out.grown
     out.close()
 
 
-def test_a_maximum_at_the_minimum_keeps_the_latency_fixed_and_each_hold_drops_out(no_watch):
-    out, _ = _playing(FakeBackend(), latency=0.03, maximum=0.0)
+def test_a_growth_of_0_keeps_the_latency_at_the_minimum_and_each_hold_drops_out(no_watch):
+    """#446: the catch-up used to refill the ring a margin above its least latency, about 26 ms more."""
+    out, _ = _playing(FakeBackend(), latency=0.03, growth=0.0)
     _play(out, 0.5)
-    least = out.depth
     for holds in (1, 2):
         _hold(out, 0.1)
         _look(out)
         _play(out, 0.5)
         assert out.late == holds, "every hold is a dropout"
-        assert not out.raised
-        assert out.depth < least + 0.025 * RATE, "the catch-up skipped, not the 100 ms of the hold"
+        assert not out.grown
+        assert out.depth <= out.target_frames + 2 * BLOCK, "refilled to its least latency, no further"
     out.close()
 
 
-def test_the_ceiling_follows_the_minimum_and_the_maximum_down_as_well_as_up(no_watch):
+def test_the_ceiling_follows_the_minimum_and_the_growth_down_as_well_as_up(no_watch):
     """#446: a ring made larger for a high Minimum latency kept its ceiling once it was lowered."""
-    out, _ = _playing(FakeBackend(), latency=0.05)
+    out, _ = _playing(FakeBackend(), latency=0.05, growth=0.5)
     ceiling = out.ceiling_frames
+    assert ceiling == out.target_frames + 0.5 * RATE, "the least latency and the growth"
     out.set_latency(0.9)
-    assert out.ceiling_frames > out.target_frames > ceiling, "a ring that holds the minimum"
+    assert out.ceiling_frames == out.target_frames + 0.5 * RATE, "the growth on top of any minimum"
     out.set_latency(0.05)
     assert out.ceiling_frames == ceiling
-    out.set_maximum(0.2)
-    assert out.ceiling_frames == round(0.195 * RATE), "the maximum, less the device's own 5 ms"
+    out.set_growth(0.2)
+    assert out.ceiling_frames == out.target_frames + 0.2 * RATE
     out.close()
 
 
-def test_a_maximum_lowered_below_the_latency_cuts_it_at_once(no_watch):
+def test_a_growth_larger_than_the_ring_takes_a_larger_one(no_watch):
+    out, stream = _playing(FakeBackend(), latency=0.05)
+    out.set_growth(2.0)
+    assert out.ceiling_frames == out.target_frames + 2.0 * RATE, "the ring holds it"
+    while not out.playing:
+        out.write(_block(0.5))
+    assert stream.period(BLOCK).any(), "the new ring plays"
+    out.close()
+
+
+def test_a_growth_lowered_below_what_the_buffer_grew_cuts_it_at_once(no_watch):
     out, _ = _playing(FakeBackend(), latency=0.03)
     _play(out, 0.5)
     _hold(out, 0.2)
     _play(out, 0.5)
-    assert out.raised
-    out.set_maximum(0.1)
+    assert out.grown
+    out.set_growth(0.05)
     assert not out.playing, "the ring starts again from empty: one dropout"
     _play(out, 0.5)
     assert out.playing
-    assert not out.raised
+    assert not out.grown
     out.close()
 
 
-def test_at_return_speed_0_the_excess_is_cut_once_the_wait_is_over(no_watch, monkeypatch):
-    out, _ = _playing(FakeBackend(), latency=0.03, return_speed=0.0)
+def test_at_drain_speed_0_the_grown_part_is_cut_once_the_drain_delay_is_over(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.03, drain_speed=0.0)
     _play(out, 0.5)
     _hold(out, 0.1)
     _play(out, 2.0)
-    assert out.raised, "held up while the wait lasts"
-    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "HOLD_MEMORY_SECONDS", 0.0)
+    assert out.grown, "held up while the delay lasts"
+    out.set_drain_delay(0.0)
     _look(out)
     assert not out.playing, "cut at once: the ring starts again from empty, one dropout"
     _play(out, 0.5)
     assert out.playing
-    assert not out.raised
+    assert not out.grown
     out.close()
 
 
@@ -348,12 +360,12 @@ def test_a_latency_change_before_it_plays_keeps_what_is_queued(no_watch):
     out.close()
 
 
-# -- the status ------------------------------------------------------------------------------
+# -- the status, the badge and the log ---------------------------------------------------------
 
 
-def _raised(out: DeviceOutput, rise: LatencyRise) -> None:
+def _grown(out: DeviceOutput, rise: LatencyRise) -> None:
     out.rise = rise
-    out._fill = out.target_frames + 4800  # 100 ms above the least
+    out._fill = out.target_frames + 4800  # the buffer grew by 100 ms
     out._playing = True
 
 
@@ -361,74 +373,69 @@ def _numbers(text: str) -> set[int]:
     return {int(n) for n in re.findall(r"\d+", text)}
 
 
-def test_status_says_when_why_and_until_when_the_latency_rose(no_watch):
+def test_the_log_says_when_why_and_how_far_the_buffer_grew(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04, return_speed=0.005)
+    out = _output(FakeBackend(), latency=0.04, drain_speed=0.005)
     out.write(_block(0.1))
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
-    _raised(out, LatencyRise(at, gap=0.082, held=0.080))
-    busy = mod.latency_text(out)
+    _grown(out, LatencyRise(at, gap=0.082, held=0.080))
+    busy = mod.growth_text(out)
     assert "12:03:10" in busy
-    assert {140, 40, 500, 80, 5} <= _numbers(busy), "latency, minimum, maximum, the hold, the speed"
+    assert "12:03:40" in busy, "it drains once the 30 s delay is over"
+    assert {100, 140, 40, 80, 5} <= _numbers(busy), "grown, latency, minimum, the hold, the drain"
     assert 82 not in _numbers(busy), "the program's hold, not the graph's delay"
-    _raised(out, LatencyRise(at, gap=0.082))
-    assert 82 in _numbers(mod.latency_text(out)), "the graph's delay"
+    _grown(out, LatencyRise(at, gap=0.082))
+    assert 82 in _numbers(mod.growth_text(out)), "the graph's delay"
     out.close()
 
 
-def test_status_says_when_the_excess_is_cut_at_return_speed_0(no_watch):
+def test_the_log_names_the_growth_when_a_hold_was_longer(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04, return_speed=0.0)
+    out = _output(FakeBackend(), latency=0.04, growth=0.3)
     out.write(_block(0.1))
-    _raised(out, LatencyRise(0.0, gap=0.082, held=0.080))
-    out._gaps.append((time.monotonic() - 6.0, 0.0, 0.082))  # the hold, 6 s ago
-    assert 24 in _numbers(mod.latency_text(out)), "the rest of the 30 s wait"
+    _grown(out, LatencyRise(0.0, gap=0.8, held=0.8, over_growth=True))
+    assert {300, 800} <= _numbers(mod.growth_text(out)), "the growth, and the hold longer than it"
     out.close()
 
 
-def test_status_names_the_maximum_when_a_hold_was_longer(no_watch):
-    mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04, maximum=0.3)
-    out.write(_block(0.1))
-    _raised(out, LatencyRise(0.0, gap=0.8, held=0.8, over_maximum=True))
-    assert {300, 800} <= _numbers(mod.latency_text(out)), "the maximum, and the hold longer than it"
-    out.close()
-
-
-def test_a_raised_latency_shows_its_numbers_at_the_default_diagnostics(no_watch):
-    """Warnings: a latency the load raised is something wrong, though nothing drops out now."""
-    from haybale_audio.manager.diagnostics import Diagnostics
-
+def test_the_log_tells_each_growth_once_and_when_the_buffer_is_back(no_watch, caplog):
+    """The numbers go to the log, not the node's status (#446): one line a change, not a stream."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     out = _output(FakeBackend(), latency=0.04)
     out.write(_block(0.1))
-    _raised(out, LatencyRise(0.0, gap=0.082, held=0.080))
-    assert 140 in _numbers(mod.status_text(out, None, Diagnostics.WARNINGS))
+    log = mod.PlaybackLog(lambda: "Device Out 'Speakers'", clock=lambda: 0.0)
+    caplog.set_level(logging.INFO, logger=mod.__name__)
+    _grown(out, LatencyRise(0.0, gap=0.082, held=0.080))
+    log.look(out)
+    log.look(out)
+    out._fill = out.target_frames
+    log.look(out)
+    lines = [r.getMessage() for r in caplog.records if r.name == mod.__name__]
+    assert len(lines) == 3, "playing, grown once, back"
+    assert all(line.startswith("Device Out 'Speakers'") for line in lines), "naming the node"
     out.close()
 
 
-def test_the_badge_hint_carries_the_numbers(no_watch):
+def test_the_badge_hint_says_what_to_change_and_the_log_has_the_numbers(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     from haybale_audio.manager.dropouts import DEVICE_DRY, GRAPH_LATE
 
-    out = _output(FakeBackend(), latency=0.04)
+    out = _output(FakeBackend(), latency=0.04, growth=0.3)
     out.write(_block(0.1))
-    assert mod.dropout_hint(DEVICE_DRY, out) == DEVICE_DRY.hint, "no numbers before a rise"
-    _raised(out, LatencyRise(0.0, gap=0.8, held=0.8, over_maximum=True))
-    hint = mod.dropout_hint(DEVICE_DRY, out)
-    assert hint.startswith(DEVICE_DRY.hint)
-    assert {800, 140, 500} <= _numbers(hint), "the hold, the latency, the maximum"
-    out.longest_gap = 0.35
-    assert 350 in _numbers(mod.dropout_hint(GRAPH_LATE, out))
+    _grown(out, LatencyRise(0.0, gap=0.8, held=0.8, over_growth=True))
+    out.longest_gap = 0.81
+    assert mod.dropout_hint(DEVICE_DRY, out) == DEVICE_DRY.hint, "no numbers: it changes only with the cause"
+    assert mod.dropout_hint(GRAPH_LATE, out) == GRAPH_LATE.hint
+    assert {800, 300, 810} <= _numbers(mod.dropout_detail(out)), "the hold, the growth, the longest delay"
     out.close()
 
 
-def test_the_badge_hint_of_a_fixed_latency_names_the_maximum_latency(no_watch):
-    """Raising the Minimum latency is not the only cure once the Maximum latency fixes it (#446)."""
+def test_the_badge_hint_of_a_buffer_that_may_not_grow_names_the_growth(no_watch):
+    """Raising the Minimum latency is not the only cure once the Buffer growth is 0 (#446)."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     from haybale_audio.manager.dropouts import DEVICE_DRY
 
-    out = _output(FakeBackend(), latency=0.04, maximum=0.0)
+    out = _output(FakeBackend(), latency=0.04, growth=0.0)
     out.write(_block(0.1))
     assert out.fixed
     assert mod.dropout_hint(DEVICE_DRY, out) != DEVICE_DRY.hint

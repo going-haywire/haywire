@@ -14,14 +14,14 @@ if TYPE_CHECKING:
 @panel(
     surface=BarnsSurface,
     label="Audio",
-    description="How the sound devices are watched, kept open and metered, how Device Out's latency "
-    "follows the load, and how much the audio nodes say.",
+    description="How the sound devices are watched, kept open and metered, and how far and how fast "
+    "Device Out's buffer grows and drains.",
     icon="graphic_eq",
     order=10,
     default_open=False,
 )
 class AudioSettingsPanel(BasePanel):
-    """Audio's settings: device watch, grace period, meters, Maximum latency, Return speed, Diagnostics."""
+    """Audio's settings: device watch, grace period, meters, Buffer growth, Buffer drain, Drain delay."""
 
     def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
         registry = ctx.app.library_service.get_settings_registry()

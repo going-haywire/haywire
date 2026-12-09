@@ -521,40 +521,6 @@ async def test_an_operator_listens_to_an_input_no_graph_uses(user: User, env: An
     assert not h.editor._listening
 
 
-@pytest.mark.anyio
-@pytest.mark.parametrize(
-    ("diagnostics", "while_fine", "after_a_dropout"),
-    [("quiet", 2, 2), ("warnings", 2, 5), ("verbose", 5, 5)],
-)
-async def test_diagnostics_decides_when_a_fold_out_shows_its_numbers(
-    user: User,
-    env: Any,
-    monkeypatch: pytest.MonkeyPatch,
-    diagnostics: str,
-    while_fine: int,
-    after_a_dropout: int,
-) -> None:
-    """#446: the period, latency and dropouts cluttered every fold-out while nothing was wrong.
-
-    The counts are the numbers the line shows: rate and channels; then period, latency, dropouts.
-    """
-    import re
-
-    from haybale_audio.manager.diagnostics import Diagnostics
-
-    h = env(AccessTier.OPERATE)
-    backend, _ = _with_streams(h)
-    monkeypatch.setattr(AudioDevicesEditor, "_diagnostics", lambda self: Diagnostics(diagnostics))
-    h.state.save_device(AudioDevice("Headset", input=HEADSET, output=HEADSET))
-    await _listening(user, h)
-    backend.stream.feed(0.5)
-    h.editor._sample()
-    assert len(re.findall(r"\d+", h.text("audio-device-numbers-Headset-input"))) == while_fine
-    backend.stream.feed(0.5, overflowed=True)
-    h.editor._sample()
-    assert len(re.findall(r"\d+", h.text("audio-device-numbers-Headset-input"))) == after_a_dropout
-
-
 def _button_text(h: Any, marker: str) -> str:
     return cast(ui.button, h.marked(marker)[0]).text  # the listen and tone markers are on buttons
 

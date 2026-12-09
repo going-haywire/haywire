@@ -69,6 +69,8 @@ class DropoutWatch:
         hold_s: Seconds a cause is shown after its last dropout.
         clock: Returns the time in seconds.
         what: Returns the node and device the log names, such as ``Device Out 'Speakers'``.
+        detail: Returns the numbers behind the dropouts (the last hold, the buffer's growth), which
+            a warning adds after the cause's hint; empty when there are none.
 
     Example::
 
@@ -83,10 +85,12 @@ class DropoutWatch:
         hold_s: float = HOLD_S,
         clock: Callable[[], float] = time.monotonic,
         what: Callable[[], str] = lambda: "An audio node",
+        detail: Callable[[], str] = lambda: "",
     ) -> None:
         self._hold_s = hold_s
         self._clock = clock
         self._what = what
+        self._detail = detail
         self._shown: Dropout | None = None
         self._counts: dict[Dropout, int] = {}
         self._seen: dict[Dropout, list[float]] = {}
@@ -121,13 +125,20 @@ class DropoutWatch:
         totals = ", ".join(f"{cause.name} {count}" for cause, count in self._counts.items())
         if (shown is None) != (self._shown is None):
             if shown is not None:
-                logger.warning("%s: dropouts start. %s (%s)", self._what(), shown.hint, totals)
+                what, numbers = self._what(), self._numbers()
+                logger.warning("%s: dropouts start. %s (%s)%s", what, shown.hint, totals, numbers)
             else:
                 logger.warning("%s: dropouts ended (%s since it started)", self._what(), totals)
         elif shown is None and single is not None:
-            logger.warning("%s: a single dropout (%s), not shown (%s)", self._what(), single.name, totals)
+            what, numbers = self._what(), self._numbers()
+            name = single.name
+            logger.warning("%s: a single dropout (%s), not shown (%s).%s", what, name, totals, numbers)
         self._shown = shown
         return shown
+
+    def _numbers(self) -> str:
+        detail = self._detail()
+        return f" {detail}" if detail else ""
 
     @property
     def shown(self) -> Dropout | None:

@@ -357,25 +357,10 @@ def test_status_shows_what_is_recorded_and_its_latency():
     status_text = importlib.import_module("haybale_audio.nodes.device_in").status_text
     device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
     stream.feed()
-    assert status_text(device) == "Listening · 2 ch · 48 kHz · 5 ms"
-    assert status_text(device, BUSY) == "Dropouts · 2 ch · 48 kHz · 5 ms"
-    device.close()
-
-
-@pytest.mark.parametrize(
-    ("diagnostics", "while_fine", "on_dropouts"),
-    [("quiet", False, False), ("warnings", False, True), ("verbose", True, True)],
-)
-def test_diagnostics_decides_when_the_status_shows_its_numbers(diagnostics, while_fine, on_dropouts):
-    """#446: the numbers cluttered every card while nothing was wrong."""
-    from haybale_audio.manager.diagnostics import Diagnostics
-
-    status_text = importlib.import_module("haybale_audio.nodes.device_in").status_text
-    device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
-    stream.feed()
-    level = Diagnostics(diagnostics)
-    assert any(c.isdigit() for c in status_text(device, None, level)) is while_fine
-    assert any(c.isdigit() for c in status_text(device, BUSY, level)) is on_dropouts
+    assert status_text(device) == "Listening", "the state word alone (#446)"
+    assert status_text(device, BUSY) == "Dropouts"
+    recording_text = importlib.import_module("haybale_audio.nodes.device_in").recording_text
+    assert recording_text(device) == "2 ch at 48 kHz, latency 5 ms", "the log's numbers"
     device.close()
 
 

@@ -66,65 +66,79 @@ its own (`haybale_audio/io/portaudio_system.py`): PortAudio's ring holds the Min
 the thread writes the sum of the users' rings into it. JACK's process callback is still Python's
 and sums the same rings (`haybale_audio/io/rings.py`). The Line's side is the same on every path.
 
-## Latency that follows the load
+## The buffer follows the load
 
-Whatever holds the interpreter (UI work, a collection, an import, a slow node) delays the flow,
-and the device then plays only what its ring holds. No ring plays clean with less than the
-longest hold, so Device Out does not guess it: its latency setting is the *least* latency, and
-the load raises it (`haybale_audio/io/device.py`, `DeviceOutput`; the design:
-`workbench/plans/2026-12-07-audio-one-buffer-design.md`).
+Two words, kept apart:
 
-- **The least latency.** The setting, the device's Minimum latency, is the least latency heard,
-  the device's own included (what the stream reports: one period on JACK). Playback starts once
-  the ring holds the setting less the device's latency, and at least a device period, or a block
-  where that is longer. A setting of 80 ms on a device with 20 ms of its own fills the ring to
-  60 ms, and the status says `minimum 80`. Where the device's latency and a period take more than
-  the setting, they are the least, and the status says so. Within its first second, the flow's
-  catch-up of its own start (the device took long to open) is skipped, not kept as latency.
-- **Rising.** After a hold longer than the ring's fill, the ring runs dry: one dropout. The flow
-  then writes what it owes at once, the writer puts the floor's silence (a block or a device
+- **Latency** is what you hear: the time from a block written to Device Out until it sounds. It
+  is measured, never set: what the buffer holds and the device's own latency.
+- **Buffer** is the tank in front of the device: Device Out's ring, and what it holds now.
+
+Whatever holds the interpreter (UI work, a collection, an import, a slow node, a model loading)
+delays the flow, and the device then plays only what the buffer holds. No buffer plays clean with
+less than the longest hold, so Device Out does not guess it: the device's Minimum latency is the
+*least* latency, and the buffer grows with the load (`haybale_audio/io/device.py`,
+`DeviceOutput`; the design: `workbench/plans/2026-12-07-audio-one-buffer-design.md`).
+
+- **The least latency.** The Minimum latency (the device's, in Audio devices) is the least
+  latency heard, the device's own included (what the stream reports: one period on JACK).
+  Playback starts once the buffer holds the setting less the device's latency, and at least a
+  device period, or a block where that is longer. A setting of 80 ms on a device with 20 ms of its
+  own fills the buffer to 60 ms. Where the device's latency and a period take more than the
+  setting, they are the least, and the log says so. Within its first second, the flow's catch-up
+  of its own start (the device took long to open) is skipped, not kept.
+- **Growing.** After a hold longer than the buffer's fill, the ring runs dry: one dropout. The
+  flow then writes what it owes at once, the writer puts the floor's silence (a block or a device
   period, and 20 ms of the flow's jitter) in front of it (joining the dropout's own), and the ring
-  keeps both: the latency has risen to the hold and the floor, and holds as long play clean.
-- **How far: the Maximum latency.** The latency heard rises to the Maximum latency at most (500 ms
-  by default, up to 2000), the device's own latency included as in the minimum: the writer
-  reads the ring's fill when what it wrote since could reach that ceiling, and skips the part of
-  a catch-up beyond it, counted in `dropped_frames`; Device In keeps every frame. A maximum at or
-  below the least latency keeps the latency there (`fixed`): no silence is put in front of a
-  catch-up, and every hold is a dropout. Each ring holds 2 s, so a change of the maximum takes no
-  new ring; a latency above a lowered maximum is cut at once, one dropout.
-- **Falling.** A rate controller (`LatencyController`) holds the ring's fill at the producer's
-  longest delay of the last 30 s and the floor, at most the ceiling less the floor, or at the
-  least latency once no such delay came. Its PI part resamples by at most 0.1 % (1 ms a second,
-  which nobody hears) and lands without undershooting.
-- **How fast: the Return speed.** Once no hold as long came for 30 s, a raised latency returns
-  at the Return speed (5 ms a second by default, up to 20), by playing that much faster: 0.5 %,
-  9 cents higher. The speed eases in and out at 0.2 % a second, so the pitch never jumps, and the
-  PI part takes over for the last 10 ms and a period. At 0 the excess is cut at once instead: the
-  ring starts again from empty, one dropout. The status says when the latency is back, from
-  `LatencyController.seconds_to`.
-- **Where they are set.** The Minimum latency is the device's (Audio devices). The Maximum
-  latency and the Return speed are Audio settings, and each Device Out can set its own
-  (`shadow()`): the minimum is what the device needs, the other two what the listener accepts.
+  keeps both: the buffer has grown by the hold and the floor, and holds as long play clean.
+- **How far: Buffer growth.** The buffer grows by the Buffer growth at most (500 ms by default,
+  up to 2000) above its least latency: the writer reads the ring's fill when what it wrote since
+  could reach that ceiling, and skips the part of a catch-up beyond it, counted in
+  `dropped_frames`; Device In keeps every frame. At 0 the buffer never grows (`fixed`): no silence
+  goes in front of a catch-up, the catch-up refills the ring to the least latency alone, and every
+  hold is a dropout. A ring holds at least 2 s, and a larger growth takes a larger ring; a buffer
+  grown beyond a smaller growth is cut at once, one dropout.
+- **Holding.** A rate controller (`LatencyController`) holds the ring's fill at the producer's
+  longest delay of the last Drain delay (30 s by default) and the floor, at most the ceiling less
+  the floor, or at the least latency once no such delay came. Its PI part resamples by at most
+  0.1 % (1 ms a second, which nobody hears) and lands without undershooting.
+- **How fast: Buffer drain and Drain delay.** Once no hold as long came for the Drain delay, the
+  grown buffer drains at the Buffer drain (5 ms a second by default, up to 20), by playing that
+  much faster: 0.5 %, 9 cents higher. The speed eases in and out at 0.2 % a second, so the pitch
+  never jumps, and the PI part takes over for the last 10 ms and a period. At 0 the grown part is
+  cut at once instead: the ring starts again from empty, one dropout. The log says when it drains
+  and when it is back, from `LatencyController.seconds_to`.
+- **Where they are set.** The Minimum latency is the device's (Audio devices): what the device
+  needs. Buffer growth and Buffer drain are Audio settings, and each Device Out can set its own
+  (`shadow()`): what the listener accepts. The Drain delay is Audio's alone.
 - **Clock drift.** Two clocks meet at Device Out: the graph delivers at the input device's clock,
   and the output device plays at its own. The same controller absorbs their difference; nothing
   else corrects drift.
 - **The cause.** Device Out notes the producer's delays (the time between two writes) and asks a
   1 ms ticker thread whether the interpreter was held meanwhile (`haybale_audio/io/hold_watch.py`):
-  its status then tells a busy program from a slow graph, with the time and the numbers.
+  the log then tells a busy program from a slow graph, with the time and the numbers.
 - **Changing the latency** while it plays applies at once: the ring starts again from empty and
-  plays once it holds the new least latency, one dropout. A new maximum or return speed applies
-  at once too, without a dropout unless the latency is above the new maximum.
+  plays once it holds the new least latency, one dropout. A new growth, drain or drain delay
+  applies at once too, without a dropout unless the buffer grew beyond the new growth.
 
-## How much the nodes say
+## What the nodes show and what the log says
 
-The status of Device In and Device Out, and the numbers in the Audio Devices editor's fold-outs,
-follow Audio's *Diagnostics* setting, which each of the two nodes can set for itself
-(`haybale_audio/manager/diagnostics.py`). *Warnings*, the default, shows the state word alone
-(`Playing`, `Listening`) while all is well, and the numbers while something is wrong: dropouts
-within the last 10 s, or a latency the load raised. *Quiet* shows the state word alone, *Verbose*
-the numbers always. The device badge names every dropout's cause at each level, and the Farmhand
-status tool reports every counter whatever the level. A short status changes only when the state
-does, so a quiet graph sends the browser nothing.
+A node's status is one word, written only when the state changes: `Playing`, `Listening`,
+`Dropouts`, or what it waits for. A playing graph that changes nothing sends the browser
+nothing. The numbers go to the log, each line naming the node and its device (`Device Out
+'Mic-2Hole' on 'BlackHole 2ch'`):
+
+| Level | What |
+|---|---|
+| WARNING | dropouts start or end, and a single dropout, with the numbers behind them (`DropoutWatch`, `dropout_detail`) |
+| INFO | a device opens (its format and its own latency); playback or a recording starts; the buffer grows (why, by how much, when it drains); it is back at its least latency (`PlaybackLog`) |
+| DEBUG | every 5 s while it plays or records: the latency, the buffer, its growth, the period, the counts |
+
+Which of them reach the log is haybale-audio's log level (Properties, Debug, Log Levels): by
+default it follows the global level, WARNING. The badge names a dropout's cause and what to
+change, without numbers; the Counters setting changes only when a count does; the Farmhand
+status tool reports every counter. The Audio Devices editor's fold-out shows the meters, the
+format and the dropouts once there are any.
 
 ## Invariants
 
@@ -133,14 +147,16 @@ does, so a quiet graph sends the browser nothing.
   A C callback takes no GIL either: it only copies into its ring and counts.
 - **Every path is chosen when a Line opens.** The C callbacks run where their library loads,
   PortAudio's blocking streams everywhere else; Device In's Counters name the path (`callback=C`).
-- **No loss is silent.** Each place audio can be lost has a counter on the node's status:
+- **No loss is silent.** Each place audio can be lost has a counter, in the node's Counters:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
-- **Live output has one buffer**: Device Out's ring, up to the Maximum latency. A catch-up beyond
-  it is skipped and counted, never queued in front of the ring; a recording keeps it, only the
-  playback skips.
-- **The latency only rises after a dropout, and only falls once no hold as long came for 30 s**:
-  by the rate controller at the Return speed, or at speed 0 by one cut. A raised latency trimmed
-  at once made every following hold drop out (#375).
+- **Live output has one buffer**: Device Out's ring, up to its least latency and the Buffer
+  growth. A catch-up beyond it is skipped and counted, never queued in front of the ring; a
+  recording keeps it, only the playback skips.
+- **The buffer only grows after a dropout, and only drains once no hold as long came for the
+  Drain delay**: by the rate controller at the Buffer drain, or at 0 by one cut. A grown buffer
+  trimmed at once made every following hold drop out (#375).
+- **Numbers go to the log, not to a node.** A node's status and badge change only when its
+  state does; the numbers are log lines at the library's log level.
 - **One Line per device and direction**, opened on the whole device at its own rate; each user
   converts for itself, on its own thread.
 - **The grace period pauses, never closes**: a paused Line runs no callback, so no stream needs

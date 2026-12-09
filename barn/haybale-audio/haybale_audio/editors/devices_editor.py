@@ -31,9 +31,8 @@ from haybale_audio.io.devices import Kind, label
 from haybale_audio.io.lines import InputLine
 from haybale_audio.io.monitor_users import Listening, ToneUser
 from haybale_audio.manager.device_list import DEFAULT_BUFFER_MS, MAX_BUFFER_MS, AudioDevice
-from haybale_audio.manager.diagnostics import Diagnostics
 from haybale_audio.manager.health import DeviceHealth
-from haybale_audio.manager.monitor import ROW_STEPS_DB, RowLevel, SideTap, SideTrouble, side_numbers
+from haybale_audio.manager.monitor import ROW_STEPS_DB, RowLevel, SideTap, side_numbers
 from haybale_audio.signals import AudioDevicesChanged
 from haybale_audio.states.devices_state import KINDS, AudioDevicesState
 from haywire.api import Refusal
@@ -110,11 +109,9 @@ class AudioDevicesEditor(BaseEditor):
     latency included, which holds raise. The refresh button reads the devices again at once.
 
     The chevron folds a row out to monitor its device, side by side: one meter per channel with a
-    clip mark, the sample rate and channels, then the period, latency and dropouts, and for an
-    input the audio it missed (`missed 120 ms`: input the device skipped while the program was
-    busy). How many numbers show is Audio's ``Diagnostics`` setting: *Warnings* (the default)
-    shows the period, latency and dropouts only within 10 s of a dropout or missed input, *Quiet*
-    never, *Verbose* always. *Listen*
+    clip mark, the sample rate and channels, and the dropouts once there are any. The period, the
+    latency and the input missed are in the log: the device logs its format and latency when it
+    opens, and Device In and Device Out their numbers, at the level of Audio's log level. *Listen*
     (OPERATE) opens an input no graph uses, so its meters show; *Test tone* (OPERATE) plays a
     short, quiet tone on an output. Folded in, the row shows one bar: its loudest channel, held for
     two seconds, green, amber after a clip or a dropout, red while the device does not work. The
@@ -150,8 +147,6 @@ class AudioDevicesEditor(BaseEditor):
         self._row_taps: dict[tuple[str, Kind], SideTap] = {}
         """The taps of the row bars."""
         self._levels: dict[str, RowLevel] = {}
-        self._trouble = SideTrouble()
-        """Which sides dropped out lately: ``Diagnostics.WARNINGS`` shows their numbers."""
         self._bar_drawn: dict[str, tuple[int, str]] = {}
         """What each row bar shows: its step and severity."""
         self._drawn: dict[str, _DrawnRow] = {}
@@ -427,17 +422,6 @@ class AudioDevicesEditor(BaseEditor):
             logger.debug("meters setting unreadable", exc_info=True)
             return True
 
-    def _diagnostics(self) -> Diagnostics:
-        """How much the fold-outs' numbers say: Audio settings' ``Diagnostics``, else ``WARNINGS``."""
-        from haybale_audio.settings.audio_settings import AudioSettings  # reload: looked up fresh
-
-        try:
-            return Diagnostics.coerce(AudioSettings().diagnostics)
-        except Exception:
-            # Best effort: an unreadable setting leaves the default.
-            logger.debug("diagnostics setting unreadable", exc_info=True)
-            return Diagnostics.WARNINGS
-
     def _meter_stream(self) -> MeterStream:
         if self._stream is None:
             self._stream = MeterStream()
@@ -478,20 +462,13 @@ class AudioDevicesEditor(BaseEditor):
         if self._listening and self._follow_listening():
             return  # the rows were redrawn, which sampled them
         state = self._state()
-        diagnostics = self._diagnostics()
         for name, row in self._drawn.items():
             if row.fill is not None:
                 self._sample_bar(row)
-            for kind in row.kinds:  # every side, so a fold-out opened after a dropout knows it
+            for kind, numbers in row.numbers.items():
                 line = state.line_of(name, kind)
-                running = line if line is not None and not line.paused else None
-                found = side_numbers(running) if running is not None else None
-                trouble = found is not None and self._trouble.look((name, kind), found)
-                numbers = row.numbers.get(kind)
-                if numbers is None:
-                    continue
-                if found is not None:
-                    text = found.text(full=diagnostics.shows(trouble))
+                if line is not None and not line.paused:
+                    text = side_numbers(line).text()
                 else:
                     text = _not_open(kind, row.states.get(kind), self._can_operate())
                 if numbers.text != text:

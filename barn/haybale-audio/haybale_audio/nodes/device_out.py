@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import math
+import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 from haybale_audio.emitter import STATUS_INTERVAL, post_setting
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, LatencyRise
 from haybale_audio.manager.badge import AudioDeviceBadge
-from haybale_audio.manager.diagnostics import Diagnostics
 from haybale_audio.manager.dropouts import (
     DROPOUTS,
     GRAPH_LATE,
@@ -49,6 +49,8 @@ from haywire.api import (
     setting,
     shadow,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _saved_device(bag: Any) -> str | None:
@@ -105,32 +107,23 @@ class DeviceOutSettings(NodeSettings):
         promotable=Promotable.OUTLET | Promotable.CONFIG,
         store=StoreStrategy.NEVER,
     )
-    maximum_latency_ms = shadow(
-        AudioSettings.maximum_latency_ms,
+    buffer_growth_ms = shadow(
+        AudioSettings.buffer_growth_ms,
         description=(
-            "The highest latency a hold of Haywire raises this node's latency to, in milliseconds "
-            "heard, the device's own included; what would raise it higher is skipped. At or below the "
-            "device's Minimum latency, 0 included, the latency stays at the minimum and every hold is "
-            "a dropout. Follows Audio settings until set here; applies at once, and a latency above "
-            "a lower maximum is cut, with one dropout."
+            "How far this node's buffer may grow above the device's Minimum latency, in "
+            "milliseconds, after Haywire was busy longer than the buffer holds; the rest of the "
+            "catch-up is skipped. 0: it never grows, the latency stays at the minimum and every such "
+            "hold is a dropout. Follows Audio settings until set here; applies at once, and a buffer "
+            "grown beyond a smaller growth is cut, with one dropout."
         ),
     )
-    return_speed_ms_s = shadow(
-        AudioSettings.return_speed_ms_s,
+    buffer_drain_ms_s = shadow(
+        AudioSettings.buffer_drain_ms_s,
         description=(
-            "How fast a raised latency returns to the minimum, in milliseconds a second, once no hold "
-            "as long came for 30 s: the device plays that much faster meanwhile (5 ms/s: 0.5 %, "
-            "9 cents higher). 0: the excess is cut at once after the 30 s, with one dropout. Follows "
-            "Audio settings until set here; applies at once."
-        ),
-    )
-    diagnostics = shadow(
-        AudioSettings.diagnostics,
-        description=(
-            "How much the status says. Quiet: the state alone. Warnings: the channels, the rate and "
-            "the latency, with why it rose, only while dropouts show or a hold raised the latency. "
-            "Verbose: always. The badge names every dropout's cause at each level. Follows Audio "
-            "settings until set here."
+            "How fast a grown buffer drains back to the minimum, in milliseconds a second, once "
+            "Audio's Drain delay passed without a hold as long: the device plays that much faster "
+            "meanwhile (5 ms/s: 0.5 %, 9 cents higher). 0: the grown part is cut at once, with one "
+            "dropout. Follows Audio settings until set here; applies at once."
         ),
     )
 
@@ -164,54 +157,47 @@ class DeviceOutNode(BaseNode):
     while the graph is open, running or not.
 
     Each block goes straight into the node's buffer, which the device plays from without Haywire's
-    help: while Haywire is busy, the device plays what the buffer holds. The latency follows the
-    load. The device's Minimum latency (set where the device is added in Audio devices) is the
-    least latency heard, the device's own latency included: playback starts once the buffer holds
-    the rest, and at least a device period. When Haywire is busy longer than the buffer holds, the
-    device runs dry once (a dropout), the buffer keeps what the graph then delivers at once, and
-    the latency has risen to the hold: holds as long play clean. The same glide that brings it
-    back absorbs a producer clock that differs slightly from the device clock. A change of the
-    Minimum latency applies at once, with one dropout.
+    help: while Haywire is busy, the device plays what the buffer holds. The latency is what you
+    hear: what the buffer holds and the device's own latency. The device's Minimum latency (set
+    where the device is added in Audio devices) is the least latency: playback starts once the
+    buffer holds it less the device's own, and at least a device period. A change of it applies at
+    once, with one dropout.
 
-    Two settings say how far and how fast; each follows Audio settings until the node sets its own,
-    and applies at once:
+    The buffer follows the load. When Haywire is busy longer than the buffer holds, the device runs
+    dry once (a dropout), the buffer keeps what the graph then delivers at once, and it has grown by
+    the hold: holds as long play clean. Three settings say how far and how fast; they apply at once:
 
-    - *Maximum latency (ms)*, 500 by default: the highest latency heard a hold raises it to, the
-      device's own included. What would raise it higher is skipped. At or below the Minimum
-      latency, 0 included, the latency stays at the minimum and every hold is a dropout. A latency
-      above a lowered maximum is cut, with one dropout.
-    - *Return speed (ms/s)*, 5 by default, up to 20: once no hold as long came for 30 s, the
-      latency returns to the minimum at this speed, playing that much faster meanwhile (5 ms/s is
-      0.5 % faster, 9 cents higher; it eases in and out). 0 cuts the excess at once after the 30 s,
-      with one dropout.
+    - *Buffer growth (ms)*, 500 by default, up to 2000: how far the buffer may grow above the
+      minimum. The rest of a longer catch-up is skipped. 0: it never grows, the latency stays at
+      the minimum and every such hold is a dropout. A buffer grown beyond a smaller growth is cut,
+      with one dropout. Follows Audio settings until set here.
+    - *Buffer drain (ms/s)*, 5 by default, up to 20: once no hold as long came for the Drain delay,
+      the grown buffer drains back to the minimum at this speed, the device playing that much
+      faster meanwhile (5 ms/s is 0.5 % faster, 9 cents higher; it eases in and out). 0 cuts the
+      grown part at once, with one dropout. The same steering absorbs a producer clock that
+      differs slightly from the device clock. Follows Audio settings until set here.
+    - *Drain delay (s)*, 30 by default: Audio's alone, for every Device Out.
 
-    *Diagnostics* says how much the status shows; it follows Audio settings until set here.
-    *Warnings* (the default) shows `Playing` while all is well, and the numbers while something
-    is wrong: dropouts, or a latency a hold raised. *Quiet* shows the state alone, *Verbose* the
-    numbers always. The numbers are `Playing · 2 ch · 48 kHz · latency 40 ms (minimum 40, maximum
-    500)`: the device's channels, its sample rate, the latency now, its minimum and its maximum,
-    each counting the device's own latency, so the minimum is the Minimum latency set. Where the
-    device's own latency and a period take more, the status says so: `minimum 25: the device takes
-    20 ms and the buffer at least 5, more than the 15 set`. A maximum at or below the minimum
-    reads `fixed`. While a hold raised it, the status says when, why and until when: `latency
-    128 ms (minimum 40, maximum 500): raised at 12:03:10 after the program was busy for 80 ms;
-    back to 40 ms within 45 s at 5 ms/s if it doesn't happen again`, or that the graph delivered
-    nothing for that long. A hold longer than the maximum says so; at return speed 0 it says when
-    the excess is cut. Crackling means the device was not fed in time. When it happens again
-    within 10 s, the status says `Dropouts` until 10 s pass without one, and the badge names the
-    cause, with its numbers, at every Diagnostics level. A single one is counted (Counters) and
-    logged, not shown. The causes:
+    The status says what the node does, in one word: `Playing`, `Dropouts`, or what it waits for.
+    It changes only when that does. The numbers (the latency, why and how far the buffer grew,
+    when it drains) go to the log, naming the node and its device, at the level Audio's log level
+    lets through (Properties, Debug, Log Levels): dropouts as warnings, playback starting and the
+    buffer growing and draining as info, the numbers every 5 s as debug. Crackling means the
+    device was not fed in time. When it happens again within 10 s, the status says `Dropouts`
+    until 10 s pass without one, and the badge names the cause and what to change. A single one
+    is counted (Counters) and logged, not shown. The causes:
 
     - *the graph stops delivering audio*: the flow delivered nothing for a while, and the buffer
-      ran empty. The badge gives the longest delay.
-    - *the device ran dry*: Haywire was busy longer than the latency. The badge gives the hold and
-      the latency; raise the Minimum latency to start where the holds need, or, where the
-      Maximum latency keeps it fixed, raise that to let the latency follow.
+      ran empty.
+    - *the device ran dry*: Haywire was busy longer than the latency. Raise the Minimum latency to
+      start where the holds need, or, where the Buffer growth is 0, raise that to let the buffer
+      grow.
 
     While its device is silent the status says `Reviving the device`, or `Not working` when the
     revive failed. Audio devices shows the counts of each device. The Counters setting holds
     the node's own counts as `stalls=0 late=0 dropped_frames=0 dropped_blocks=0`; promote it to
-    config to show it on the card, or to an outlet to read it in the graph.
+    config to show it on the card, or to an outlet to read it in the graph. It changes only when a
+    count does.
 
     Where haywire-audiocore has no build for the machine, PortAudio's own buffer holds the
     Minimum latency, in coarse steps.
@@ -245,9 +231,14 @@ class DeviceOutNode(BaseNode):
     def post_init(self) -> None:
         self.hb_output: DeviceOutput | None = None
         self.hb_status_at = 0.0
+        self.hb_status: str | None = None
+        """The status last written, so an unchanged one is not written again."""
         self.hb_counter_line: str | None = None
         """The Counters text last written, so an unchanged one is not written again."""
-        self.hb_dropouts = DropoutWatch(what=lambda: f"Device Out '{self.output.device}'")
+        self.hb_audio = AudioSettings()
+        """Audio's settings: the Drain delay is the library's alone."""
+        self.hb_dropouts = DropoutWatch(what=self.hb_what, detail=self.hb_dropout_detail)
+        self.hb_log = PlaybackLog(self.hb_what)
         self.hb_badge = AudioDeviceBadge(
             self,
             "output",
@@ -268,19 +259,26 @@ class DeviceOutNode(BaseNode):
     def hb_health_changed(self, health: DeviceHealth) -> None:
         output = getattr(self, "hb_output", None)
         if output is not None and output.waiting is None:
-            shown = self.hb_dropouts.shown
-            self.hb_say(silent_status(health) or status_text(output, shown, self.hb_diagnostics()))
+            self.hb_say(silent_status(health) or status_text(output, self.hb_dropouts.shown))
 
     def hb_counters(self) -> dict[str, Any] | None:
         output = getattr(self, "hb_output", None)
         return counters(output) if output is not None else None
 
-    def hb_diagnostics(self) -> Diagnostics:
-        """How much the status says: the node's own Diagnostics, or Audio settings'."""
-        return Diagnostics.coerce(self.output.diagnostics)
+    def hb_what(self) -> str:
+        """Name the node and its device for the log: ``Device Out 'Mic-2Hole' on 'BlackHole 2ch'``."""
+        output = getattr(self, "hb_output", None)
+        return playback_name(str(self.output.device), output)
+
+    def hb_dropout_detail(self) -> str:
+        output = getattr(self, "hb_output", None)
+        return dropout_detail(output) if output is not None else ""
 
     def hb_say(self, text: str) -> None:
-        """Show ``text`` as the node's status, from any thread."""
+        """Show ``text`` as the node's status, from any thread; an unchanged one is not written again."""
+        if text == getattr(self, "hb_status", None):
+            return
+        self.hb_status = text
         post_setting(self, self.output, "status", text)
 
     def on_shutdown(self, context: ExecutionContext) -> None:
@@ -306,10 +304,12 @@ class DeviceOutNode(BaseNode):
                 latency=device_buffer(saved),
                 lines=device_lines(),
                 resolve=lambda: device_to_open("output", saved),
-                maximum=self.output.maximum_latency_ms / 1000,
-                return_speed=self.output.return_speed_ms_s / 1000,
+                growth=self.output.buffer_growth_ms / 1000,
+                drain_speed=self.output.buffer_drain_ms_s / 1000,
+                drain_delay=float(self.hb_audio.drain_delay_s),
             )
             self.hb_counter_line = None  # the counts start again: write them on the first report
+            self.hb_log.reset()
         try:
             self.hb_output.write(audio)
         except Refusal as exc:  # the device cannot be used: say why on the card, and in the error
@@ -325,26 +325,29 @@ class DeviceOutNode(BaseNode):
         return "next"
 
     def hb_follow_settings(self, output: DeviceOutput) -> None:
-        """Apply the device's Minimum latency, and the node's maximum and return speed, at once."""
+        """Apply the device's Minimum latency, the node's growth and drain, Audio's Drain delay, at once."""
         latency = device_buffer(str(self.output.device))
         if latency != output.latency:
             output.set_latency(latency)
-        maximum = self.output.maximum_latency_ms / 1000
-        if maximum != output.maximum:
-            output.set_maximum(maximum)
-        speed = self.output.return_speed_ms_s / 1000
-        if speed != output.return_speed:
-            output.set_return_speed(speed)
+        growth = self.output.buffer_growth_ms / 1000
+        if growth != output.growth:
+            output.set_growth(growth)
+        speed = self.output.buffer_drain_ms_s / 1000
+        if speed != output.drain_speed:
+            output.set_drain_speed(speed)
+        delay = float(self.hb_audio.drain_delay_s)
+        if delay != output.drain_delay:
+            output.set_drain_delay(delay)
 
     def hb_report(self, output: DeviceOutput) -> None:
         dropout = self.hb_dropouts.look(output_dropouts(output))
         self.hb_badge.set_hint(dropout_hint(dropout, output) if dropout is not None else None)
-        status = status_text(output, dropout, self.hb_diagnostics())
-        self.hb_say(silent_status(self.hb_badge.health) or status)
+        self.hb_say(silent_status(self.hb_badge.health) or status_text(output, dropout))
         line = counter_line(output)
         if line != self.hb_counter_line:
             self.hb_counter_line = line
             post_setting(self, self.output, "counters", line)
+        self.hb_log.look(output)
 
     def hb_close(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).
@@ -358,55 +361,147 @@ class DeviceOutNode(BaseNode):
             badge.set_hint(None)
 
 
-def status_text(
-    out: DeviceOutput, dropout: Dropout | None = None, diagnostics: Diagnostics = Diagnostics.VERBOSE
-) -> str:
-    """Return the status of a playing ``out``: ``Playing · 2 ch · 48 kHz · latency 40 ms (minimum 40, …)``.
+def status_text(out: DeviceOutput, dropout: Dropout | None = None) -> str:
+    """Return the status of a playing ``out``, one word: ``Playing``; ``Dropouts`` while ``dropout`` shows.
 
-    It starts with ``Dropouts`` instead of ``Playing`` while ``dropout`` is shown, and says what it
-    waits for while the device is not there. The latency part is ``latency_text``. ``diagnostics``
-    leaves the numbers out: ``QUIET`` always, ``WARNINGS`` unless ``dropout`` is shown or the
-    latency is ``raised``.
+    While the device is not there it says what it waits for. The numbers go to the log
+    (``PlaybackLog``), not the status: it changes only when the state does.
     """
     if out.waiting is not None:
         return f"Waiting for the device: {out.waiting}"
-    state = "Playing" if dropout is None else DROPOUTS
-    if not diagnostics.shows(trouble=dropout is not None or out.raised):
-        return state
-    return f"{state} · {out.channels} ch · {rate_text(out.sample_rate)} · {latency_text(out)}"
+    return "Playing" if dropout is None else DROPOUTS
+
+
+def playback_name(device: str, out: DeviceOutput | None) -> str:
+    """Name a Device Out and its device for the log: ``Device Out 'Mic-2Hole' on 'BlackHole 2ch'``.
+
+    ``device`` is the node's Device setting; the sound system's name of the device follows where
+    it differs, once the device is open.
+    """
+    line = out.line if out is not None else None
+    system = line.device if line is not None else None
+    if system is None or str(system) == device:
+        return f"Device Out '{device}'"
+    return f"Device Out '{device}' on '{system}'"
+
+
+#: Seconds between two debug lines of a playing Device Out's numbers.
+DEBUG_EVERY_S = 5.0
+
+
+class PlaybackLog:
+    """Logs what a Device Out's buffer does, naming the node and its device; its status keeps one word.
+
+    Info: playback starts (the format, the latency, the growth and the drain), the buffer grows after
+    a hold (why, by how much, and when it drains), and the latency is back at its least. Debug: the
+    numbers every ``DEBUG_EVERY_S`` while it plays. The dropouts themselves are ``DropoutWatch``'s
+    warnings. Which of them reach the log is the library's log level (Properties, Debug, Log
+    Levels); the state is followed at every level, so a level raised while it plays logs no stale
+    change.
+
+    Args:
+        what: Returns the node and its device as the log names them (``playback_name``).
+        clock: Returns the time in seconds.
+    """
+
+    def __init__(self, what: Callable[[], str], clock: Callable[[], float] = time.monotonic) -> None:
+        self._what = what
+        self._clock = clock
+        self._playing = False
+        self._grown = False
+        self._rise: LatencyRise | None = None
+        self._debug_at = 0.0
+
+    def look(self, out: DeviceOutput) -> None:
+        """Log what changed since the last look at ``out``; at each of the node's reports."""
+        playing, grown, rise = out.playing, out.grown, out.rise
+        started = playing and not self._playing
+        grew = grown and rise is not None and rise is not self._rise
+        back = playing and self._grown and not grown
+        self._playing, self._grown = playing, grown
+        if grew:
+            self._rise = rise
+        if started and logger.isEnabledFor(logging.INFO):
+            logger.info("%s: playing %s", self._what(), playing_text(out))
+        if grew and logger.isEnabledFor(logging.INFO):
+            logger.info("%s: %s", self._what(), growth_text(out))
+        if back and logger.isEnabledFor(logging.INFO):
+            logger.info("%s: back at its least latency, %s", self._what(), latency_text(out))
+        now = self._clock()
+        if playing and now - self._debug_at >= DEBUG_EVERY_S and logger.isEnabledFor(logging.DEBUG):
+            self._debug_at = now
+            logger.debug("%s: %s", self._what(), numbers_text(out))
+
+    def reset(self) -> None:
+        """Forget what was logged: the node takes its device again."""
+        self._playing = self._grown = False
+        self._rise = None
+        self._debug_at = 0.0
+
+
+def playing_text(out: DeviceOutput) -> str:
+    """Return how ``out`` plays, for the log: its format, its latency, how its buffer grows and drains."""
+    if out.fixed:
+        growth = "buffer growth 0: the latency stays at the minimum, every hold a dropout"
+    else:
+        speed = "cut" if not out.drain_speed else f"drains at {round(out.drain_speed * 1000)} ms/s"
+        growth = (
+            f"the buffer grows by up to {round(out.growth * 1000)} ms after a hold and {speed} "
+            f"{round(out.drain_delay)} s after the last"
+        )
+    return f"{out.channels} ch at {rate_text(out.sample_rate)}, {latency_text(out)}; {growth}"
 
 
 def latency_text(out: DeviceOutput) -> str:
-    """Return the latency of ``out`` now, its bounds, and while a hold raised it, when, why and until when.
+    """Return the latency of ``out`` now and at least: ``latency 88 ms (minimum 30)``.
 
-    ``latency 88 ms (minimum 30, maximum 500): raised at 12:03:10 after the program was busy for
-    80 ms; back to 30 ms within 40 s at 5 ms/s if it doesn't happen again``. Every number counts
-    the device's own latency, so the minimum is the Minimum latency set, unless the device's
-    latency and a period take more: ``minimum 25: the device takes 20 ms and the buffer at least
-    5, more than the 15 set``. A Maximum latency at or below the minimum reads ``fixed``. A hold
-    the maximum cut short says so; at return speed 0 the excess is cut once the wait is over.
+    Both count the device's own latency, so the minimum is the Minimum latency set, unless the
+    device's latency and a period take more: ``minimum 25: the device takes 20 ms and the buffer
+    at least 5, more than the 15 set``.
     """
     device_ms = _device_ms(out)
     minimum = round(out.target_ms + device_ms)
-    bound = "fixed" if out.fixed else f"maximum {round(out.maximum * 1000)}"
-    least = f"minimum {minimum}{_lifted_text(out, device_ms)}"
-    text = f"latency {round(latency_ms(out))} ms ({least}{'; ' if out.lifted else ', '}{bound})"
+    return f"latency {round(latency_ms(out))} ms (minimum {minimum}{_lifted_text(out, device_ms)})"
+
+
+def growth_text(out: DeviceOutput) -> str:
+    """Return why and how far the buffer of ``out`` grew, and when it drains, for the log.
+
+    ``the buffer grew by 270 ms at 12:03:10 after the program was busy for 300 ms: latency 320 ms
+    (minimum 50); it drains at 5 ms/s from 12:03:40 if no hold as long comes``. A hold longer than
+    the growth allows says the rest of its catch-up was skipped.
+    """
     rise = out.rise
-    if rise is None or not out.raised:
-        return text
+    if rise is None:
+        return latency_text(out)
     at = time.strftime("%H:%M:%S", time.localtime(rise.at))
-    back = f"{_back_text(out, minimum)} if it doesn't happen again"
-    if rise.over_maximum:
-        return f"{text}: at {at} {cause_text(rise)}, longer than the maximum; {back}"
-    return f"{text}: raised at {at} after {cause_text(rise)}; {back}"
+    grown = max(0.0, out.queue_ms - out.target_ms)
+    skipped = (
+        f"; the hold was longer than its growth of {round(out.growth * 1000)} ms, so the rest of the "
+        "catch-up was skipped"
+        if rise.over_growth
+        else ""
+    )
+    drain_at = time.strftime("%H:%M:%S", time.localtime(rise.at + out.drain_delay))
+    drains = (
+        f"it is cut at {drain_at}"
+        if not out.drain_speed
+        else f"it drains at {round(out.drain_speed * 1000)} ms/s from {drain_at}, back by "
+        f"{time.strftime('%H:%M:%S', time.localtime(time.time() + out.seconds_back))}"
+    )
+    return (
+        f"the buffer grew by {round(grown)} ms at {at} after {cause_text(rise)}{skipped}: "
+        f"{latency_text(out)}; {drains} if no hold as long comes"
+    )
 
 
-def _back_text(out: DeviceOutput, minimum: int) -> str:
-    """Return how and when the latency of ``out`` returns to ``minimum``: ``back to 30 ms within 40 s``."""
-    seconds = out.seconds_back
-    if not out.return_speed:
-        return f"cut to {minimum} ms in {math.ceil(seconds)} s"
-    return f"back to {minimum} ms {_within(seconds)} at {round(out.return_speed * 1000)} ms/s"
+def numbers_text(out: DeviceOutput) -> str:
+    """Return the numbers of a playing ``out`` for a debug line: latency, buffer, growth, period, counts."""
+    grown = max(0.0, out.queue_ms - out.target_ms)
+    return (
+        f"{latency_text(out)}, buffer {round(out.queue_ms)} ms (grown {round(grown)} of "
+        f"{round(out.growth * 1000)}), period {out.period_frames}, {counter_line(out)}"
+    )
 
 
 def _lifted_text(out: DeviceOutput, device_ms: float) -> str:
@@ -433,31 +528,43 @@ def cause_text(rise: LatencyRise) -> str:
 
 
 def dropout_hint(dropout: Dropout, out: DeviceOutput) -> str:
-    """Return the badge's hint for ``dropout``, with the numbers of ``out``: its cause, its latency.
+    """Return the badge's hint for ``dropout``: its cause and what to change, without numbers.
 
-    A latency kept ``fixed`` by its Maximum latency names that setting: raising it lets the
-    latency follow the holds.
+    A buffer that may not grow (``fixed``) names the Buffer growth: raising it lets the buffer
+    keep a hold's catch-up. The numbers go to the log (``dropout_detail``).
     """
-    if dropout is GRAPH_LATE:
-        return f"{dropout.hint} Its longest delay: {out.longest_gap * 1000:.0f} ms."
-    fixed = " Its Maximum latency keeps the latency fixed: raise it to let it follow." if out.fixed else ""
+    if dropout is not GRAPH_LATE and out.fixed:
+        return f"{dropout.hint} Its Buffer growth is 0: raise it to let the buffer grow."
+    return dropout.hint
+
+
+def dropout_detail(out: DeviceOutput) -> str:
+    """Return the numbers behind the dropouts of ``out``, for the log's warning: the last hold, the growth.
+
+    ``Last, the program was busy for 1907 ms; the buffer grew by its growth of 450 ms, and the rest
+    of the catch-up was skipped. Longest delay 1910 ms.``
+    """
+    parts: list[str] = []
     rise = out.rise
-    if rise is None:
-        return f"{dropout.hint}{fixed}"
-    bound = "fixed" if out.fixed else f"at most {round(out.maximum * 1000)} ms"
-    return f"{dropout.hint}{fixed} Last, {cause_text(rise)} (latency {round(latency_ms(out))} ms, {bound})."
+    if rise is not None:
+        if out.fixed:
+            grew = "the buffer may not grow (Buffer growth 0)"
+        elif rise.over_growth:
+            grew = (
+                f"the buffer grew by its growth of {round(out.growth * 1000)} ms, and the rest of the "
+                "catch-up was skipped"
+            )
+        else:
+            grew = f"the buffer grew by {round(max(0.0, out.queue_ms - out.target_ms))} ms"
+        parts.append(f"Last, {cause_text(rise)}; {grew}.")
+    if out.longest_gap:
+        parts.append(f"Longest delay {out.longest_gap * 1000:.0f} ms.")
+    return " ".join(parts)
 
 
 def _device_ms(out: DeviceOutput) -> float:
     line = out.line
     return 1000 * line.device_latency if line is not None else 0.0
-
-
-def _within(seconds: float) -> str:
-    """``within 75 s`` below a minute and a half, in steps of 5 s; ``within 3 minutes`` above."""
-    if seconds < 90:
-        return f"within {max(5, 5 * math.ceil(seconds / 5))} s"
-    return f"within {math.ceil(seconds / 60)} minutes"
 
 
 def counter_line(out: DeviceOutput) -> str:
@@ -478,12 +585,12 @@ def latency_ms(out: DeviceOutput) -> float:
 
 
 def counters(out: DeviceOutput) -> dict[str, Any]:
-    """Return what a playing ``out`` counts, for Farmhand: its dropouts since it started, and its queue.
+    """Return what a playing ``out`` counts, for Farmhand: its dropouts since it started, and its buffer.
 
     ``stalls`` are restarts after the flow stopped delivering, ``late`` the looks that found the
     ring had run dry while it played, ``dropped_frames`` the frames lost (silence played where the
-    ring lacked them, and frames the full ring did not take), ``dropped_blocks`` the blocks dropped
-    while the device was not there.
+    ring lacked them, and the part of a catch-up beyond the growth), ``dropped_blocks`` the blocks
+    dropped while the device was not there.
     """
     return {
         "stalls": out.stalls,
@@ -494,10 +601,10 @@ def counters(out: DeviceOutput) -> dict[str, Any]:
         "period_frames": out.period_frames,
         "latency_ms": round(latency_ms(out), 1),
         "minimum_latency_ms": round(out.target_ms + _device_ms(out), 1),
-        "maximum_latency_ms": round(out.maximum * 1000, 1),
-        "fixed": out.fixed,
-        "return_speed_ms_s": round(out.return_speed * 1000, 1),
-        "raised": out.raised,
+        "buffer_growth_ms": round(out.growth * 1000, 1),
+        "buffer_drain_ms_s": round(out.drain_speed * 1000, 1),
+        "drain_delay_s": out.drain_delay,
+        "grown": out.grown,
         "longest_delay_ms": round(out.longest_gap * 1000, 1),
         "last_hold_ms": round(out.rise.held * 1000, 1) if out.rise is not None else 0.0,
         "channels": out.channels,
