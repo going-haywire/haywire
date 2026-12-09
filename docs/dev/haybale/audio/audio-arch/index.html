@@ -5817,14 +5817,19 @@ longest hold, so Device Out does not guess it: its latency setting is the <em>le
 the load raises it (<code>haybale_audio/io/device.py</code>, <code>DeviceOutput</code>; the design:
 <code>workbench/plans/2026-12-07-audio-one-buffer-design.md</code>).</p>
 <ul>
-<li><strong>The least latency.</strong> Playback starts once the ring holds the setting, and at least a block or
-  a device period and 20 ms of the flow's jitter (the floor). Within its first second, the flow's
+<li><strong>The least latency.</strong> The setting, the device's Minimum latency, is the least latency heard,
+  the device's own included (what the stream reports: one period on JACK). Playback starts once
+  the ring holds the setting less the device's latency, and at least a device period, or a block
+  where that is longer. A setting of 80 ms on a device with 20 ms of its own fills the ring to
+  60 ms, and the status says <code>minimum 80</code>. Where the device's latency and a period take more than
+  the setting, they are the least, and the status says so. Within its first second, the flow's
   catch-up of its own start (the device took long to open) is skipped, not kept as latency.</li>
 <li><strong>Rising.</strong> The ring holds up to 500 ms (the ceiling). After a hold longer than its fill, the
   ring runs dry: one dropout. The flow then writes what it owes at once, the writer puts the
-  floor's silence in front of it (joining the dropout's own), and the ring keeps both: the
-  latency has risen to the hold and the floor, and holds as long play clean. A catch-up beyond
-  the ceiling is refused and counted in <code>dropped_frames</code>; Device In keeps every frame.</li>
+  floor's silence (a block or a device period, and 20 ms of the flow's jitter) in front of it
+  (joining the dropout's own), and the ring keeps both: the latency has risen to the hold and the
+  floor, and holds as long play clean. A catch-up beyond the ceiling is refused and counted in
+  <code>dropped_frames</code>; Device In keeps every frame.</li>
 <li><strong>Falling.</strong> A rate controller (<code>LatencyController</code>) holds the ring's fill at the producer's
   longest delay of the last 30 s and the floor, or at the least latency once no such delay came.
   It resamples by at most 0.1 % (1 ms a second, which nobody hears), so a raised latency glides
@@ -5909,8 +5914,8 @@ the load raises it (<code>haybale_audio/io/device.py</code>, <code>DeviceOutput<
 </tr>
 <tr>
 <td>Minimum latency</td>
-<td>held by Device Out's ring, on top of JACK's period</td>
-<td>held by the ring (PortAudio's own ring without the C library)</td>
+<td>JACK's period, and Device Out's ring the rest</td>
+<td>the device's latency, and the ring the rest (PortAudio's own ring holds it without the C library)</td>
 <td>as Linux without JACK</td>
 <td>as Linux without JACK</td>
 </tr>
