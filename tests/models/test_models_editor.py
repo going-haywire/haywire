@@ -43,6 +43,7 @@ from haywire.core.undo.no_op_history_manager import NoOpHistoryManager
 from haywire.core.volumes import VolumeStore, volume_location
 from tests.conftest import make_node
 from tests.models.conftest import make_hf_snapshot
+from tests.ui.dialog_buttons import confirm
 
 pytestmark = pytest.mark.unit
 
@@ -269,8 +270,9 @@ async def test_remove_confirm_lists_using_graphs_and_deletes(
     await _open(user, h)
 
     user.find(marker="models-remove").click()
-    await user.should_see(f"Delete loose/other.bin ({len(OTHER)} B)? Used by: Rig")
-    user.find(content="Delete", kind=ui.button).click()
+    await user.should_see("loose/other.bin")  # the facts the question names: the file and its user
+    await user.should_see("Rig")
+    await confirm(user)
 
     assert not path.exists()
     assert h.models.index.records() == []
@@ -956,8 +958,7 @@ async def test_fetched_cache_file_can_be_removed(
     assert len(h.marked("models-remove")) == 1
 
     user.find(marker="models-remove").click()
-    await user.should_see("Delete")
-    user.find(content="Delete", kind=ui.button).click()
+    await confirm(user)
 
     assert not path.exists()
     assert h.models.records._records == []
@@ -974,8 +975,7 @@ async def test_unrecorded_cache_file_can_be_removed(
     assert len(h.marked("models-remove")) == 1
 
     user.find(marker="models-remove").click()
-    await user.should_see("Delete")
-    user.find(content="Delete", kind=ui.button).click()
+    await confirm(user)
     assert not path.exists()
     assert len(h.marked("models-download")) == 3
 
@@ -1155,8 +1155,7 @@ async def test_bundle_split_over_a_cache_and_the_models_volume_can_be_removed(
     assert len(h.marked("models-remove")) == 1
 
     user.find(marker="models-remove").click()
-    await user.should_see("Delete")
-    user.find(content="Delete", kind=ui.button).click()
+    await confirm(user)
 
     assert not xml_path.exists()
     assert not bin_path.exists()
@@ -1183,8 +1182,7 @@ def _whole_repo_entry(h: _Harness, tmp_path: Path, include: tuple[str, ...] = ("
 
 async def _confirm_remove(user: User) -> None:
     user.find(marker="models-remove").click()
-    await user.should_see("Delete")
-    user.find(content="Delete", kind=ui.button).click()
+    await confirm(user)
 
 
 @pytest.mark.anyio

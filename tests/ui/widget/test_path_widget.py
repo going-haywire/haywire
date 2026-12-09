@@ -16,6 +16,7 @@ from haywire.barn.builtin.widgets.path_widget import PathWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.core.volumes import PROJECT_KEY, VolumePath, VolumeStore, set_volume_store
+from tests.ui.dialog_buttons import confirm
 
 SCANS = "user:volume:scans"
 
@@ -234,7 +235,7 @@ async def test_folder_pick_sets_relative_on_confirm(user: User, tmp_path: Path, 
     user.find(marker="path-browse").click()
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
     await user.should_see(marker="path-picked", content="Scans:day1")
-    user.find(kind=ui.button, content="Select").click()
+    await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1")
 
@@ -274,7 +275,7 @@ async def test_save_mode_joins_folder_and_name(user: User, tmp_path: Path, volum
     user.find(marker="path-browse").click()
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
     cast(Any, user.find(marker="path-save-name").elements.pop()).value = "out.png"
-    user.find(kind=ui.button, content="Select").click()
+    await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1/out.png")
 

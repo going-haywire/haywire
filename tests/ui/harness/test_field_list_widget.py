@@ -5,11 +5,16 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from haywire.barn.builtin.types.specs import BOOL
 from tests.ui.harness.nav import goto_ready
 
 _PATH = "/field-list-widget"
 
 pytestmark = pytest.mark.ui
+
+
+#: The Boolean type's label, read from the type: a fact the option and the tip carry.
+_BOOL = BOOL.class_identity.label
 
 
 def _echo(page: Page):
@@ -61,22 +66,23 @@ def test_a_type_option_shows_the_hover_tip_with_class_library_and_description(
 ) -> None:
     goto_ready(page, f"{harness}{_PATH}")
     page.locator("[data-field-type]").click()
-    page.locator(".q-menu .q-item", has_text="Boolean").first.hover()
+    page.locator(".q-menu .q-item", has_text=_BOOL).first.hover()
     tip = page.locator(".hw-hover-tip")
     expect(tip).to_be_visible()
-    expect(tip).to_contain_text("Boolean: BOOL")
-    expect(tip).to_contain_text("Library: haywire-core")
+    # The facts the tip names: the type's label, its class and its library.
+    for fact in (_BOOL, "BOOL", "haywire-core"):
+        expect(tip).to_contain_text(fact)
     expect(page.locator(".q-menu .q-tooltip")).to_have_count(0)
 
 
 def test_a_field_gets_the_type_picked_from_the_list(page: Page, harness: str) -> None:
     goto_ready(page, f"{harness}{_PATH}")
     page.locator("[data-field-type]").click()
-    page.locator(".q-menu .q-item", has_text="Boolean").first.click()
+    page.locator(".q-menu .q-item", has_text=_BOOL).first.click()
     _key(page).fill("flag")
     _add(page).click()
     expect(page.locator('[data-field-remove="flag"]')).to_be_visible()
-    expect(page.locator('[data-field="fields"]')).to_contain_text("Boolean")
+    expect(page.locator('[data-field="fields"]')).to_contain_text(_BOOL)
 
 
 def test_the_row_fits_a_narrow_panel(page: Page, harness: str) -> None:

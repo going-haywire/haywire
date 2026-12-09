@@ -5,6 +5,9 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page
 
+from haywire.api.workbench import hui
+from haywire.core.edge.style import dash_choices
+from haywire.ui.elements.elements import MENU_ROW_ICON_CLASS
 from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled
 from tests.ui.harness.test_edge_appearance import _computed
 
@@ -29,8 +32,8 @@ def _open_edge_menu(page: Page) -> None:
         _STYLED,
     )
     page.mouse.click(point["x"], point["y"], button="right")
-    page.locator(f"{_POPUP} >> text=Style").first.hover()
-    page.wait_for_selector(f"{_FLYOUT} >> text=Dash")
+    page.locator(f'{_POPUP} .{MENU_ROW_ICON_CLASS}:text-is("{hui.icon.theme}")').first.hover()
+    page.wait_for_selector(f"{_FLYOUT} .q-select")
 
 
 def _open(page: Page, harness) -> None:
@@ -43,7 +46,9 @@ def _open(page: Page, harness) -> None:
 def test_a_select_in_the_edge_menu_applies_and_keeps_the_menu_open(page: Page, harness) -> None:
     _open(page, harness)
     page.locator(f"{_FLYOUT} .q-select").first.click()
-    page.locator(".q-menu .q-item", has_text="Dotted").click()
+    page.locator(
+        ".q-menu .q-item", has_text=dash_choices()["dotted"]
+    ).click()  # the label the code gives "dotted"
     page.wait_for_function(
         "(sel) => getComputedStyle(document.querySelector(sel)).strokeDasharray.startsWith('2')",
         arg=_STYLED,

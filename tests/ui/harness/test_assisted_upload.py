@@ -64,5 +64,5 @@ def test_no_digest_shows_the_notice_and_accepts(page: Page, harness: str, tmp_pa
 
 def test_close_with_nothing_running_closes_at_once(page: Page, harness: str) -> None:
     _open(page, harness)
-    page.get_by_role("button", name="Close").click()
+    page.locator(".q-dialog .q-btn").last.click()  # the dialog's action row ends in its Close
     expect(page.locator("input[type=file]")).to_have_count(0)
