@@ -20,6 +20,15 @@ from haywire_studio.network.names import LocalNames, local_names, primary_addres
 pytestmark = pytest.mark.unit
 
 
+@pytest.fixture(autouse=True)
+def _no_reverse_dns():
+    """``socket.getfqdn()`` is a reverse-DNS lookup that waits out a 5 s timeout on
+    a machine without a resolver for its own name. A test about the FQDN patches it itself.
+    """
+    with patch("haywire_studio.network.names.socket.getfqdn", return_value="localhost"):
+        yield
+
+
 def test_loopback_is_always_present():
     """A certificate that cannot serve localhost breaks the default case."""
     names = local_names()
@@ -42,6 +51,19 @@ def test_mdns_name_derived_from_short_hostname():
         names = local_names()
     assert "box.local" in names.dns
     assert "box.example.com.local" not in names.dns
+
+
+@pytest.mark.parametrize(("fqdn", "offered"), [("box.example.com", True), ("box-lan", False)])
+def test_the_fqdn_is_offered_when_dns_knows_one(fqdn, offered):
+    """The name DNS gives this machine belongs in the certificate; without one,
+    ``getfqdn()`` returns a bare label, which adds nothing.
+    """
+    with (
+        patch("haywire_studio.network.names.socket.gethostname", return_value="box"),
+        patch("haywire_studio.network.names.socket.getfqdn", return_value=fqdn),
+    ):
+        names = local_names()
+    assert (fqdn in names.dns) is offered
 
 
 def test_link_local_addresses_are_excluded():

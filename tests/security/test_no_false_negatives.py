@@ -230,7 +230,8 @@ def test_no_rule_contains_a_compound_condition():
     import inspect
 
     for rule in RULES:
-        tree = ast.parse(inspect.getsource(rule))
+        # Scans every rule for compound conditions: a structural invariant.
+        tree = ast.parse(inspect.getsource(rule))  # noqa: TID251
         boolops = [n for n in ast.walk(tree) if isinstance(n, ast.BoolOp)]
         assert not boolops, f"{rule.__name__} uses and/or — split it into sequential ifs"
 
@@ -319,7 +320,8 @@ def test_ssl_status_and_security_status_agree_on_reachability():
 
     from haywire_studio.cli import sslcmd
 
-    source = inspect.getsource(sslcmd._print_off_exposed)
+    # Security guard kept by #435: the command must use the shared assessment.
+    source = inspect.getsource(sslcmd._print_off_exposed)  # noqa: TID251
     # It must consult the shared assessment rather than re-deriving exposure.
     assert "_reachable_by_others" in source
 

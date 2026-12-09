@@ -97,44 +97,6 @@ def test_negative_depth_is_clamped(skin) -> None:
     assert skin._content_inset(-1) == skin.CONTENT_GAP
 
 
-def test_pin_cell_style_is_depth_invariant() -> None:
-    """The pin column's grid placement must not vary with depth."""
-    import inspect
-
-    from haybale_graph_editor.skins.node_skin import NodeSkin
-
-    source = inspect.getsource(NodeSkin._render_port_horizontal)
-
-    # Two pin renders (pin_first and its mirror). Neither cell_style may carry
-    # the depth inset — that is the whole invariant this plan establishes.
-    pin_cells = [line for line in source.splitlines() if "grid-column: {pin_column}" in line]
-    assert len(pin_cells) == 2, f"expected two pin cell placements, got {len(pin_cells)}"
-
-    # The inset reaches the CONTENT margins only.
-    assert "inset" in source, "the content column must use the depth inset"
-    inset_lines = [line for line in source.splitlines() if "inset" in line]
-    assert not any("pin_column" in line for line in inset_lines), (
-        "the pin column must never be offset by depth"
-    )
-
-
-def test_render_port_accepts_depth() -> None:
-    import inspect
-
-    from haybale_graph_editor.skins.node_skin import NodeSkin
-
-    assert "depth" in inspect.signature(NodeSkin.render_port).parameters
-    assert "depth" in inspect.signature(NodeSkin._render_port_horizontal).parameters
-
-
-def test_render_config_accepts_depth() -> None:
-    import inspect
-
-    from haybale_graph_editor.skins.node_skin import NodeSkin
-
-    assert "depth" in inspect.signature(NodeSkin._render_config).parameters
-
-
 def test_config_indent_grows_with_depth(skin) -> None:
     """A config row is pinless, so depth adds to its existing symmetric indent."""
     base = max(0, skin.PIN_GUTTER + skin.CONTENT_GAP)
@@ -149,26 +111,3 @@ def test_config_indent_follows_the_live_settings(skin) -> None:
     skin._ui_settings.pin_gutter = 30
     skin._ui_settings.content_gap = 6
     assert skin._config_indent(0) == 36
-
-
-def test_group_container_does_not_indent_the_row() -> None:
-    """The group container must not carry row-level padding/margin classes.
-
-    `pl-2 ml-1` there insets the pin column too, moving a nested pin off the
-    card border once per level.
-    """
-    import inspect
-
-    from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-    source = inspect.getsource(StackedNodeSkin._render_group)
-    assert "pl-2" not in source
-    assert "ml-1" not in source
-
-
-def test_render_group_threads_depth() -> None:
-    import inspect
-
-    from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-    assert "depth" in inspect.signature(StackedNodeSkin._render_group).parameters

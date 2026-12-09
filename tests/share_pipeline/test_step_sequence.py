@@ -86,7 +86,8 @@ def test_apply_all_covers_every_share_decisions_field() -> None:
 
     from haywire.core.publishing.pipeline import ShareDecisions
 
-    source = inspect.getsource(SharePipeline.apply_all)
+    # Checked against every ShareDecisions field; the docstring says why.
+    source = inspect.getsource(SharePipeline.apply_all)  # noqa: TID251
     for field in dataclasses.fields(ShareDecisions):
         assert f"decisions.{field.name}" in source, (
             f"ShareDecisions.{field.name} is never read by apply_all(); the "
@@ -100,7 +101,8 @@ def test_detect_step_writes_nothing() -> None:
     """
     from haywire.core.publishing.pipeline.steps import detect
 
-    source = inspect.getsource(detect)
+    # Purity of the whole step module; the docstring says why.
+    source = inspect.getsource(detect)  # noqa: TID251
     assert "write_text" not in source
     assert "edit_toml" not in source
     for name in ("apply_framework", "apply_removals", "apply_additions", "apply_floors"):

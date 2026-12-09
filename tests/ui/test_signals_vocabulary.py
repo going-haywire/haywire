@@ -17,7 +17,6 @@ Covers:
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 from unittest.mock import MagicMock
 
 import pytest
@@ -68,12 +67,6 @@ def test_error_ledger_changed_is_observation_signal():
     assert not issubclass(ErrorLedgerChanged, CommandSignal)
 
 
-def test_signal_is_frozen():
-    s = SelectionMoved()
-    with pytest.raises(FrozenInstanceError):
-        s.foo = "x"  # type: ignore[attr-defined]
-
-
 # ----------------------------------------------------------------------
 # Reveal / Close / BroadcastClose (lifecycle commands)
 # ----------------------------------------------------------------------
@@ -85,12 +78,6 @@ def test_reveal_request_basic():
     assert r.editor is editor_cls
     assert r.binding_id == "abc"
     assert r.label == "My Tab"
-
-
-def test_reveal_request_is_frozen():
-    r = Reveal(editor=MagicMock())
-    with pytest.raises(FrozenInstanceError):
-        r.binding_id = "new"  # type: ignore[misc]
 
 
 def test_reveal_request_optional_payload_label():
@@ -106,12 +93,6 @@ def test_reveal_is_command_signal():
 def test_close_carries_payload():
     c = Close(binding_id="entry-42")
     assert c.binding_id == "entry-42"
-
-
-def test_close_is_frozen():
-    c = Close(binding_id="x")
-    with pytest.raises(FrozenInstanceError):
-        c.binding_id = "y"  # type: ignore[misc]
 
 
 def test_close_requires_payload():

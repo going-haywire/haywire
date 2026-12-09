@@ -148,7 +148,8 @@ def test_module_does_not_import_ui():
     import haywire.barn.builtin.nodes.subgraph_io as mod
 
     imported: list[str] = []
-    for stmt in ast.walk(ast.parse(inspect.getsource(mod))):
+    # Scans the module's imports: a layering invariant, not one function's text.
+    for stmt in ast.walk(ast.parse(inspect.getsource(mod))):  # noqa: TID251
         if isinstance(stmt, ast.Import):
             imported.extend(alias.name for alias in stmt.names)
         elif isinstance(stmt, ast.ImportFrom) and stmt.module:
