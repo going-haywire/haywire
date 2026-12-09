@@ -75,7 +75,6 @@ def test_unresolved_only_is_informational_and_exits_ok(tmp_path: Path, capsys) -
 
     out = capsys.readouterr().out
     assert exit_code == EXIT_OK
-    assert "unresolved imports" in out
     assert "some.weird.import" in out
 
 

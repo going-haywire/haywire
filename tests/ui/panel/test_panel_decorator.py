@@ -173,7 +173,7 @@ def test_panel_redraw_on_accepts_multiple_event_types_in_order():
 
 def test_panel_redraw_on_rejects_signal_instance():
     """Passing an instance instead of the class is a common mistake."""
-    with pytest.raises(TypeError, match="not a type"):
+    with pytest.raises(TypeError):
 
         @panel(
             surface=_DummySurface,
@@ -189,7 +189,7 @@ def test_panel_redraw_on_rejects_non_signal_type():
     class NotASignal:
         pass
 
-    with pytest.raises(TypeError, match="not a Signal subclass"):
+    with pytest.raises(TypeError):
 
         @panel(
             surface=_DummySurface,

@@ -42,15 +42,23 @@ def _switch(page: Page, testid: str) -> None:
     wait_for_canvas_settled(page)
 
 
-def _column_headings_in_order(page: Page) -> list[str]:
-    """The 'Inputs'/'Outputs' captions, left to right on screen."""
-    return page.evaluate(
-        """() => [...document.querySelectorAll('.split-node-card .font-bold')]
-            .filter(e => ['Inputs', 'Outputs'].includes(e.textContent.trim()))
-            .map(e => ({ t: e.textContent.trim(), x: e.getBoundingClientRect().left }))
-            .sort((a, b) => a.x - b.x)
-            .map(e => e.t)"""
-    )
+_COLUMNS = """() => [...document.querySelectorAll('.split-node-card .font-bold.hw-detail-label')]
+    .map((heading) => heading.parentElement)
+    .map((col) => ({ col, pin: col.querySelector('.connection-pin[data-pin-dir]') }))
+    .filter(({ pin }) => pin)
+    .map(({ col, pin }) => {
+        const r = col.getBoundingClientRect();
+        return { dir: pin.dataset.pinDir, x: r.left + r.width / 2 };
+    })
+    .sort((a, b) => a.x - b.x)"""
+
+
+def _columns_in_order(page: Page) -> list[str]:
+    """Each pin column, left to right on screen, named by the direction of the pins it holds.
+
+    A column is told by its pins, not by its caption: the caption's words are free to change (CS-V6).
+    """
+    return [c["dir"] for c in page.evaluate(_COLUMNS)]
 
 
 def _pin_side(page: Page, pin_dir: str) -> str:
@@ -67,16 +75,9 @@ def _pin_side(page: Page, pin_dir: str) -> str:
     )
 
 
-def _label_centre_x(page: Page, heading: str) -> float:
-    return page.evaluate(
-        """(h) => {
-            const el = [...document.querySelectorAll('.split-node-card .font-bold')]
-                .find(e => e.textContent.trim() === h);
-            const r = el.getBoundingClientRect();
-            return r.left + r.width / 2;
-        }""",
-        heading,
-    )
+def _column_centre_x(page: Page, pin_dir: str) -> float:
+    (x,) = [c["x"] for c in page.evaluate(_COLUMNS) if c["dir"] == pin_dir]
+    return x
 
 
 def _card_centre_x(page: Page) -> float:
@@ -92,15 +93,15 @@ def test_the_fixture_really_uses_the_two_column_skin(page: Page, harness) -> Non
     """Guard the premise — otherwise this silently tests the default skin."""
     _open(page, harness)
     assert page.evaluate("() => !!document.querySelector('.split-node-card')")
-    assert _column_headings_in_order(page) == ["Inputs", "Outputs"]
+    assert _columns_in_order(page) == ["inlet", "outlet"]
 
 
 def test_the_fixture_renders_exactly_one_card(page: Page, harness) -> None:
     """The other half of the premise: ONE card, so the helpers can trust their scope.
 
     Every helper queries `.split-node-card` unscoped, so a duplicate card
-    surfaces as a wrong column ORDER (`['Inputs', 'Inputs', 'Outputs',
-    'Outputs']`) and points at the skin instead of at the duplicate. Asserting
+    surfaces as a wrong column ORDER (`['inlet', 'inlet', 'outlet',
+    'outlet']`) and points at the skin instead of at the duplicate. Asserting
     the count directly keeps the diagnosis on the real cause — `add_node_visual`
     used to orphan a rival card on a second NODE_ADDED.
     """
@@ -115,7 +116,7 @@ def test_the_fixture_renders_exactly_one_card(page: Page, harness) -> None:
 def test_l2r_puts_inputs_on_the_left(page: Page, harness) -> None:
     _open(page, harness)
     _switch(page, "set-l2r")
-    assert _column_headings_in_order(page) == ["Inputs", "Outputs"]
+    assert _columns_in_order(page) == ["inlet", "outlet"]
     assert _pin_side(page, "inlet") == "left"
 
 
@@ -123,33 +124,26 @@ def test_r2l_swaps_the_columns_with_the_pins(page: Page, harness) -> None:
     _open(page, harness)
     _switch(page, "set-r2l")
     assert _pin_side(page, "inlet") == "right", "inlet pins should protrude right under r2l"
-    assert _column_headings_in_order(page) == ["Outputs", "Inputs"], (
+    assert _columns_in_order(page) == ["outlet", "inlet"], (
         "columns must follow the pins — leaving them in place strands each pin "
         "on the far side of its own label"
     )
 
 
 @pytest.mark.parametrize(
-    ("testid", "heading", "pin_dir"),
-    [
-        ("set-l2r", "Inputs", "inlet"),
-        ("set-l2r", "Outputs", "outlet"),
-        ("set-r2l", "Inputs", "inlet"),
-        ("set-r2l", "Outputs", "outlet"),
-    ],
+    ("testid", "pin_dir"),
+    [("set-l2r", "inlet"), ("set-l2r", "outlet"), ("set-r2l", "inlet"), ("set-r2l", "outlet")],
 )
-def test_each_column_sits_on_the_same_side_as_its_own_pins(
-    page: Page, harness, testid, heading, pin_dir
-) -> None:
+def test_each_column_sits_on_the_same_side_as_its_own_pins(page: Page, harness, testid, pin_dir) -> None:
     """The property that actually matters, stated directly."""
     _open(page, harness)
     _switch(page, testid)
 
     side = _pin_side(page, pin_dir)
-    label_x = _label_centre_x(page, heading)
+    label_x = _column_centre_x(page, pin_dir)
     card_x = _card_centre_x(page)
 
     if side == "left":
-        assert label_x < card_x, f"{testid}: {heading} column should be left of card centre"
+        assert label_x < card_x, f"{testid}: the {pin_dir} column should be left of card centre"
     else:
-        assert label_x > card_x, f"{testid}: {heading} column should be right of card centre"
+        assert label_x > card_x, f"{testid}: the {pin_dir} column should be right of card centre"

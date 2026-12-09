@@ -203,7 +203,7 @@ async def test_submit_enforces_required_and_submit_anyway_does_not(
 async def test_a_viewer_sees_no_submit_and_cannot_answer(user: User, state: QuestionnaireState) -> None:
     state.post(copy.deepcopy(DEFINITION), principal="agent")
     editor = await _open(user, state, can_edit=False)
-    await user.should_not_see("Submit anyway")
+    await user.should_not_see(marker="questionnaire-submit-anyway")
     assert editor._form is not None
     editor._form._fields["c1"].inputs[0].set_value("pass")
     assert state.current is not None

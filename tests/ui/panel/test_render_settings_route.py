@@ -394,7 +394,7 @@ def test_without_a_route_rows_write_the_bag_directly():
 def test_without_a_route_rows_offer_no_promotion(held_graph: BaseGraph, node_bag: Any):
     anchor, _ = _render(node_bag, None)
 
-    assert "Promote to" not in _menu_items(_find_field_row(anchor, "persistent_value"))
+    assert "inlet" not in _menu_items(_find_field_row(anchor, "persistent_value"))
 
 
 # =============================================================================
@@ -409,7 +409,6 @@ def _port_id(bag: Any) -> str:
 
 def _promote_item(anchor, attr_name: str) -> Any:
     items = _menu_items(_find_field_row(anchor, attr_name))
-    assert "Promote to" in items
     return items["inlet"]
 
 

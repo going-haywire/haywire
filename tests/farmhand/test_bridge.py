@@ -288,7 +288,7 @@ def test_every_canon_is_served_and_every_served_page_says_when_to_read_it():
     canons = {p.relative_to(docs).as_posix() for p in docs.glob("**/*-canon.md") if p.parent.name != "adr"}
     assert canons <= {e["path"] for e in product}
     for entry in product + served_docs("developer", docs):
-        assert entry["scope"].startswith(("Read when ", "Read before ")), entry["path"]
+        assert entry["scope"], entry["path"]
 
 
 def test_core_declares_its_workflow_page():

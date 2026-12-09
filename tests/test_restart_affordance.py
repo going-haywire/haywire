@@ -84,7 +84,7 @@ async def test_click_triggers_graceful_shutdown(user: User, monkeypatch: pytest.
         restart_affordance()
 
     await user.open("/")
-    user.find("Restart Studio").click()
+    user.find(kind=ui.button).click()
 
     assert calls == [1]
 

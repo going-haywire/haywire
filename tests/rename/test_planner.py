@@ -105,7 +105,7 @@ def test_missing_source_library_blocks(tmp_path):
     plan = plan_rename("hay-nope", "hay-dst", ws)
 
     assert not plan.ok
-    assert any("does not exist" in b.message for b in plan.blockers)
+    assert any("hay-nope" in b.message for b in plan.blockers)
 
 
 @pytest.mark.unit

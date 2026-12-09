@@ -234,7 +234,7 @@ def test_a_malformed_origin_does_not_fail_the_load(caplog):
         assert fresh.load_from_dict(data) is True
 
     assert fresh.origin is None
-    assert any("malformed macro origin" in r.getMessage() for r in caplog.records)
+    assert caplog.records
 
 
 @pytest.mark.usefixtures("macro_folder")

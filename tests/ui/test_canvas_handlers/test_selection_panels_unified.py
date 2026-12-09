@@ -54,28 +54,15 @@ def test_rebuild_panel_polls_like_the_commands_it_hosts():
     assert RebuildSelectionPanel.poll(_ctx_with_selection([], [])) is False
 
 
-def test_selection_label_single_node():
-    assert selection_label("Delete", n_nodes=1, n_edges=0) == "Delete Node"
-
-
-def test_selection_label_multiple_nodes():
-    assert selection_label("Delete", n_nodes=3, n_edges=0) == "Delete 3 Nodes"
-
-
-def test_selection_label_single_edge():
-    assert selection_label("Delete", n_nodes=0, n_edges=1) == "Delete Edge"
-
-
-def test_selection_label_mixed_falls_back_to_selection():
-    assert selection_label("Delete", n_nodes=2, n_edges=1) == "Delete Selection"
-
-
-def test_selection_label_multiple_edges():
-    assert selection_label("Delete", n_nodes=0, n_edges=2) == "Delete 2 Edges"
-
-
-def test_selection_label_zero_both_falls_back_to_selection():
-    assert selection_label("Delete", n_nodes=0, n_edges=0) == "Delete Selection"
+@pytest.mark.parametrize(
+    ("n_nodes", "n_edges", "shows_count"),
+    [(1, 0, False), (3, 0, True), (0, 1, False), (0, 2, True), (2, 1, False), (0, 0, False)],
+)
+def test_selection_label_counts_a_plural_selection_of_one_kind(n_nodes, n_edges, shows_count):
+    """The count is a fact the label carries; its words are free to change (CS-V6)."""
+    label = selection_label("Delete", n_nodes=n_nodes, n_edges=n_edges)
+    assert label.startswith("Delete")
+    assert (str(n_nodes or n_edges) in label) is shows_count
 
 
 def _ctx_with_selection(nodes, edges):

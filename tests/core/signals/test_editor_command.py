@@ -100,7 +100,7 @@ def test_save_is_an_edit_command_that_fires_in_text_fields():
     from haywire.core.signals import EditorCommand, Save
 
     assert issubclass(Save, EditorCommand)
-    assert (Save.command_id, Save.label, Save.default_keys) == ("save", "Save", ("Mod+S",))
+    assert (Save.command_id, Save.default_keys) == ("save", ("Mod+S",))
     assert Save.requires is AccessTier.EDIT
     assert Save.in_text_fields is True
     assert EditorCommand.in_text_fields is False

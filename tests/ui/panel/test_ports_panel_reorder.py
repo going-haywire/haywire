@@ -304,10 +304,10 @@ def test_a_swinglet_gets_its_own_lane_and_no_other() -> None:
     ]
     lanes = _split_lanes(ports)
 
-    assert [(lane, label, [p.id for p in ps]) for lane, label, ps in lanes if ps] == [
-        ("inlet", "Inlets", ["a"]),
-        ("swinglet", "Swinglets", ["s"]),
-        ("outlet", "Outlets", ["o"]),
+    assert [(lane, [p.id for p in ps]) for lane, _label, ps in lanes if ps] == [
+        ("inlet", ["a"]),
+        ("swinglet", ["s"]),
+        ("outlet", ["o"]),
     ]
     anchor = _render_lane([p for p in ports if p.id == "s"], "swinglet")
     assert _labels(anchor).count("S") == 1

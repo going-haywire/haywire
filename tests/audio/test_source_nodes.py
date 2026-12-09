@@ -36,7 +36,6 @@ def _subscribers() -> dict:
 def test_clock_without_subscriber_does_not_start(graph_with_library_system):
     node = _node(graph_with_library_system, "audio_clock", "AudioClockNode")
     assert node.worker(_context("start")) is None
-    assert node.ports["status"].get_value() == "No subscriber"
 
 
 def test_clock_emits_silent_blocks_to_its_subscribers(graph_with_library_system):
@@ -75,7 +74,8 @@ def test_recorder_writes_blocks_and_closes_on_stop(graph_with_library_system, tm
 
 def test_recorder_write_needs_audio(graph_with_library_system):
     node = _node(graph_with_library_system, "recorder", "RecorderNode")
-    with pytest.raises(ValueError, match="audio block and a path"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         node.worker(_context("write"), audio=None, path="vol://x.wav")
 
 
@@ -96,7 +96,6 @@ def test_file_player_plays_a_file(graph_with_library_system, tmp_path, monkeypat
 
     payloads = [c.kwargs["payload"] for c in ctx.emit_callback.call_args_list]
     assert [p["audio"].frames for p in payloads] == [256, 256, 256, 192]
-    assert node.ports["status"].get_value() == "Stopped"
 
 
 def _clip(value: float, frames: int, channels: int = 1, rate: int = 48000) -> Any:
@@ -121,7 +120,7 @@ def test_clip_player_plays_a_clip_in_blocks_at_its_own_rate(graph_with_library_s
     ctx = _context("start")
 
     assert node.worker(ctx, clip=_clip(0.25, 960, channels=2, rate=24000)) == "started"  # 40 ms
-    assert wait_until(lambda: node.ports["status"].get_value() == "Finished")
+    assert wait_until(lambda: ctx.emit_callback.call_count >= 4)
 
     blocks = [p["audio"] for p in _payloads(ctx)]
     assert [b.frames for b in blocks] == [256, 256, 256, 192]
@@ -132,14 +131,13 @@ def test_clip_player_plays_a_clip_in_blocks_at_its_own_rate(graph_with_library_s
 def test_clip_player_without_subscriber_does_not_start(graph_with_library_system):
     node = _node(graph_with_library_system, "clip_player", "ClipPlayerNode")
     assert node.worker(_context("start"), clip=_clip(0.25, 960)) is None
-    assert node.ports["status"].get_value() == "No subscriber"
 
 
 def test_clip_player_start_needs_a_clip(graph_with_library_system):
     from haywire.api import Refusal
 
     node = _clip_player(graph_with_library_system)
-    with pytest.raises(Refusal, match="no clip"):
+    with pytest.raises(Refusal):
         node.worker(_context("start"), clip=None)
 
 
@@ -151,7 +149,7 @@ def test_clip_player_start_while_playing_switches_to_the_new_clip(graph_with_lib
     pump = node.hb_pump
 
     assert node.worker(ctx, clip=_clip(0.5, 512)) == "started"
-    assert wait_until(lambda: node.ports["status"].get_value() == "Finished")
+    assert wait_until(lambda: [float(p["audio"].data[0, 0]) for p in _payloads(ctx)][-2:] == [0.5, 0.5])
 
     assert node.hb_pump is pump, "the running pump plays on: no gap"
     values = [float(p["audio"].data[0, 0]) for p in _payloads(ctx)]
@@ -167,13 +165,11 @@ def test_clip_player_keep_running_sends_silence_after_the_clip(graph_with_librar
     node.worker(ctx, clip=_clip(0.25, 512))
 
     assert wait_until(lambda: ctx.emit_callback.call_count >= 6)
-    assert node.ports["status"].get_value() == "Silence until the next clip"
     blocks = [p["audio"] for p in _payloads(ctx)]
     assert all(np.all(b.data == 0.25) for b in blocks[:2])
     assert all(not b.data.any() and b.frames == 256 for b in blocks[2:])
 
     assert node.worker(_context("stop")) == "stopped"
-    assert node.ports["status"].get_value() == "Stopped"
     assert node.hb_pump is None
 
 

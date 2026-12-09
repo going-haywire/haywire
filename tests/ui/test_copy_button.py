@@ -26,7 +26,7 @@ async def test_copy_handler_notifies_success(monkeypatch):
     await elements.perform_copy("secret")
 
     assert notified
-    assert "Copied" in notified[0][0]
+    assert notified[0][0]
 
 
 @pytest.mark.anyio

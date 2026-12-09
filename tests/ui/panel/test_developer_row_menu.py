@@ -379,7 +379,7 @@ def test_settings_source_entry_nests_view_and_edit_leaves(make_node_with_setting
     leaf_labels = {
         _item_text(leaf) for leaf in _walk(anchor) if isinstance(leaf, ui.menu_item) and leaf is not anchor
     }
-    assert leaf_labels == {"Open in Context", "Open in Code Editor"}
+    assert len(leaf_labels) == 2
 
 
 def test_clicking_view_source_publishes_reveal_with_context_target(make_node_with_setting):

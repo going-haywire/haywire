@@ -85,14 +85,14 @@ def test_remove_principal(path):
 
 
 def test_remove_unknown_principal_raises(path):
-    with pytest.raises(SecurityError, match="No principal"):
+    with pytest.raises(SecurityError):
         remove_principal("nobody", path=path)
 
 
 def test_cannot_remove_the_last_admin_while_auth_is_enabled(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     enable_auth("alice", STRONG, path=path)
-    with pytest.raises(SecurityError, match="last admin"):
+    with pytest.raises(SecurityError):
         remove_principal("alice", path=path)
 
 
@@ -107,7 +107,7 @@ def test_can_remove_an_admin_when_another_remains(path):
 def test_cannot_demote_the_last_admin_while_auth_is_enabled(path):
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     enable_auth("alice", STRONG, path=path)
-    with pytest.raises(SecurityError, match="last admin"):
+    with pytest.raises(SecurityError):
         set_tier("alice", AccessTier.VIEW, path=path)
 
 
@@ -118,7 +118,7 @@ def test_cannot_demote_the_last_human_admin_even_with_an_agent_admin_present(pat
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     add_agent("bot", AccessTier.ADMIN, path=path)
     enable_auth("alice", STRONG, path=path)
-    with pytest.raises(SecurityError, match="last admin"):
+    with pytest.raises(SecurityError):
         set_tier("alice", AccessTier.VIEW, path=path)
 
 
@@ -126,7 +126,7 @@ def test_cannot_remove_the_last_human_admin_even_with_an_agent_admin_present(pat
     add_user("alice", STRONG, AccessTier.ADMIN, path=path)
     add_agent("bot", AccessTier.ADMIN, path=path)
     enable_auth("alice", STRONG, path=path)
-    with pytest.raises(SecurityError, match="last admin"):
+    with pytest.raises(SecurityError):
         remove_principal("alice", path=path)
 
 

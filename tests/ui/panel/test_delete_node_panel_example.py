@@ -122,4 +122,3 @@ async def test_without_a_selected_node_the_panel_does_not_apply(user: User, regi
         assert _draw_node_menu(ctx, _NodeMenuHost()) == []
 
     await user.open("/")
-    await user.should_not_see("Delete Node")

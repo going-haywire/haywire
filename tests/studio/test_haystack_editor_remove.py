@@ -100,8 +100,8 @@ def _make_entry(
     )
 
 
-def test_remove_clean_entry_opens_confirm_with_stays_on_disk_wording(editor_and_context):
-    """Clean entries get a confirm modal that calls out the file stays on disk."""
+def test_remove_clean_entry_asks_first(editor_and_context):
+    """Even a saved entry asks before it leaves the haystack."""
     editor, context, app, haystack = editor_and_context
     entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
     haystack.get_by_id = MagicMock(return_value=entry)
@@ -110,9 +110,6 @@ def test_remove_clean_entry_opens_confirm_with_stays_on_disk_wording(editor_and_
         editor._on_entry_delete(entry.binding_id, context)
 
     mock_modal.assert_called_once()
-    kwargs = mock_modal.call_args.kwargs
-    assert "stays on disk" in kwargs["message"].lower()
-    assert kwargs["confirm_label"] == "Remove"
     # The handler must not have removed the entry yet — that's the on_confirm callback's job.
     haystack.remove_entry.assert_not_called()
 
@@ -134,33 +131,20 @@ def test_remove_clean_entry_on_confirm_callback_removes(editor_and_context):
     haystack.remove_entry.assert_called_once_with(entry)
 
 
-def test_remove_dirty_file_backed_entry_uses_discard_wording(editor_and_context):
+@pytest.mark.parametrize(
+    ("path", "unsaved"), [("/tmp/a.haywire", True), (None, False)], ids=["unsaved-changes", "never-saved"]
+)
+def test_remove_entry_with_unsaved_work_asks_first(editor_and_context, path, unsaved):
+    """Changes that live only in memory are lost on remove, so the user confirms before."""
     editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=True)
+    entry = _make_entry(path=path, unsaved=unsaved)
     haystack.get_by_id = MagicMock(return_value=entry)
 
     with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
         editor._on_entry_delete(entry.binding_id, context)
 
     mock_modal.assert_called_once()
-    kwargs = mock_modal.call_args.kwargs
-    assert "unsaved changes" in kwargs["message"].lower()
-    assert kwargs["confirm_label"] == "Discard"
     haystack.remove_entry.assert_not_called()
-
-
-def test_remove_untitled_entry_uses_never_saved_wording(editor_and_context):
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path=None, unsaved=False)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
-        editor._on_entry_delete(entry.binding_id, context)
-
-    mock_modal.assert_called_once()
-    kwargs = mock_modal.call_args.kwargs
-    assert "never been saved" in kwargs["message"].lower()
-    assert kwargs["confirm_label"] == "Discard"
 
 
 def test_remove_stale_binding_id_does_not_crash_or_remove(editor_and_context):

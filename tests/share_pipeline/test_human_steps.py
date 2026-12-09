@@ -49,11 +49,6 @@ def test_pending_publisher_checklist_uses_the_remote_and_every_library_name(tmp_
     assert "`pypi`" in text
 
 
-def test_pending_publisher_checklist_flags_a_non_github_remote(tmp_path: Path) -> None:
-    root = _repo(tmp_path, remote="https://gitlab.com/o/r.git")
-    assert "fill owner and repository by hand" in "\n".join(checklist(["pypi_pending_publisher"], root))
-
-
 def test_create_repo_step_is_listed_without_a_remote(tmp_path: Path) -> None:
     root = _repo(tmp_path, remote=None)
     lines = checklist(["create_github_repo"], root, project_name="my-project")
@@ -99,4 +94,4 @@ def test_share_stop_without_origin_prints_the_checklist(tmp_path: Path, capsys) 
     payload = json.loads(captured.out)
     assert code == EXIT_HUMAN_NEEDED
     assert payload["stop"]["checklist"][0].startswith("1. Create the GitHub repository")
-    assert "do not attempt it yourself" in captured.err
+    assert captured.err

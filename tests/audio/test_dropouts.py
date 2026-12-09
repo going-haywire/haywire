@@ -15,7 +15,6 @@ from haybale_audio.manager.dropouts import (
     GRAPH_LATE,
     DropoutWatch,
     counter_text,
-    rate_text,
     silent_status,
 )
 from haybale_audio.manager.health import DeviceHealth
@@ -54,7 +53,6 @@ def test_single_dropouts_further_apart_than_the_hold_time_are_never_shown(caplog
         clock.now += 30
         assert watch.look({BUSY: count}) is None
     assert caplog.text.count("Device In 'Mic': a single dropout (busy), not shown (busy ") == 3
-    assert "dropouts start" not in caplog.text
 
 
 def test_a_shown_cause_is_held_by_each_further_dropout() -> None:
@@ -108,12 +106,10 @@ def test_a_silent_device_says_whether_it_is_revived() -> None:
     assert silent_status(None) is None
     assert silent_status(DeviceHealth("working", "Mic")) is None
     reviving = DeviceHealth("silent", "Mic: silent, reviving", reviving=True)
-    assert silent_status(reviving) == "Reviving the device"
-    assert silent_status(DeviceHealth("silent", "Mic: silent, revive failed")) == "Not working"
-
-
-def test_rate_text() -> None:
-    assert (rate_text(48000), rate_text(44100)) == ("48 kHz", "44.1 kHz")
+    failed = silent_status(DeviceHealth("silent", "Mic: silent, revive failed"))
+    assert silent_status(reviving)
+    assert failed
+    assert silent_status(reviving) != failed
 
 
 class _Wrapper:

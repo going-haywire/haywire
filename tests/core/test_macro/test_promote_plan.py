@@ -148,7 +148,7 @@ def test_an_existing_file_is_refused(tmp_path, graph_with_library_system):
     plan = plan_promotion(definition, name="Blur", macros_folder=tmp_path)
 
     assert plan.refusal is not None
-    assert "exists" in plan.refusal.lower()
+    assert "Blur" in plan.refusal  # names the macro in the way
 
 
 def test_a_group_missing_a_boundary_node_is_refused(tmp_path, graph_with_library_system):
@@ -167,7 +167,6 @@ def test_a_group_missing_a_boundary_node_is_refused(tmp_path, graph_with_library
     plan = plan_promotion(definition, name="Halfy", macros_folder=tmp_path)
 
     assert plan.refusal is not None
-    assert "exactly one" in plan.refusal
 
 
 # ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled
 from tests.ui.harness.pin_edge import PIN_EDGE_JS
@@ -150,19 +150,20 @@ def test_a_level_opens_on_the_stage_when_asked(page: Page, harness):
 def test_the_header_switch_styles_the_active_view_apart(page: Page, harness):
     goto_ready(page, f"{harness}/graph-views")
     wait_for_canvas_settled(page)
-    patch = page.get_by_role("button", name="Patch", exact=True)
-    stage = page.get_by_role("button", name="Stage", exact=True)
+    # The switch is the header's pair of toggle buttons, Patch then Stage, told by aria-pressed.
+    switch = page.locator("button[aria-pressed]")
+    expect(switch).to_have_count(2)
+    patch, stage = switch.nth(0), switch.nth(1)
     style = "(el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.boxShadow]; }"
 
     assert patch.get_attribute("aria-pressed") == "true"
     assert stage.get_attribute("aria-pressed") == "false"
     assert patch.evaluate(style) != stage.evaluate(style)
 
+    expect(page.locator("[data-hw-stage]")).to_have_count(0)
     stage.click()
-    page.wait_for_function(
-        "() => [...document.querySelectorAll('button')].some("
-        "b => b.textContent.trim() === 'Stage' && b.getAttribute('aria-pressed') === 'true')"
-    )
+    expect(stage).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("[data-hw-stage]")).not_to_have_count(0)  # the click showed the stage view
     assert patch.get_attribute("aria-pressed") == "false"
     assert patch.evaluate(style) != stage.evaluate(style)
 

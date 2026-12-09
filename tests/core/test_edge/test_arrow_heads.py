@@ -32,7 +32,7 @@ def test_lookup_answers_none_for_no_head_and_unknown_names():
     assert get_arrow_head("not-a-head") is None
     assert get_arrow_head(None) is None
     head = get_arrow_head("open")
-    assert head is not None and head.label == "Open arrow"  # noqa: PT018
+    assert head is not None
 
 
 def test_the_payload_carries_the_marker_geometry():

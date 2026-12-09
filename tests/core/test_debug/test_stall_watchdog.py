@@ -17,7 +17,7 @@ def _hold_the_interpreter() -> None:
 
 
 def _caught_the_hold(caplog) -> bool:
-    return any("held up" in r.message and "_hold_the_interpreter" in r.message for r in caplog.records)
+    return any("_hold_the_interpreter" in r.message for r in caplog.records)
 
 
 @pytest.mark.unit
@@ -48,7 +48,7 @@ def test_a_quiet_process_prints_nothing(tmp_path, caplog):
         time.sleep(0.5)
         watchdog.stop()
     assert out.read_text() == ""
-    assert not [r for r in caplog.records if "held up" in r.message]
+    assert not [r for r in caplog.records if r.name == StallWatchdog.__module__]
 
 
 @pytest.mark.unit

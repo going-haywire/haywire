@@ -61,7 +61,8 @@ def test_every_bad_field_is_named_with_why():
         .stamped("lut", [np.zeros(2)], LIST)
         .stamped("crooked", [[1.0]], MAT3)
     )
-    with pytest.raises(ValueError, match="Cannot write fields") as caught:
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError) as caught:  # noqa: PT011
         fields_to_text(carrier.fields)
     text = str(caught.value)
     assert "preview (RGB_IMAGE, this type is not saved)" in text

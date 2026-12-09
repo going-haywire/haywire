@@ -16,6 +16,7 @@ from haywire.barn.builtin.widgets.path_widget import PathWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.core.volumes import PROJECT_KEY, VolumePath, VolumeStore, set_volume_store
+from tests.ui.dialog_buttons import confirm
 
 SCANS = "user:volume:scans"
 
@@ -105,7 +106,7 @@ async def test_choosing_a_volume_keeps_relative(user: User, tmp_path: Path, volu
     await _open(user, port)
 
     select = cast(ui.select, user.find(marker="path-volume").elements.pop())
-    assert cast(dict, select.options)[PROJECT_KEY] == "Project"
+    assert PROJECT_KEY in cast(dict, select.options)
     assert cast(dict, select.options)[SCANS] == "Scans"
     select.value = SCANS  # what a pick in the dropdown does server-side
 
@@ -187,7 +188,7 @@ async def test_status_names_a_missing_location(user: User, tmp_path: Path, volum
     port = _port(VolumePath("user:volume:drive", "a.png"))
     await _open(user, port)
 
-    assert _status(user) == f"location missing: {missing}"
+    assert str(missing) in _status(user)
 
 
 @pytest.mark.unit
@@ -197,7 +198,7 @@ async def test_status_shows_an_escape_without_raising(user: User, tmp_path: Path
     port = _port(VolumePath(SCANS, "../outside.png"))
     await _open(user, port)
 
-    assert "escapes its volume" in _status(user)
+    assert "outside.png" in _status(user)
 
 
 @pytest.mark.unit
@@ -234,7 +235,7 @@ async def test_folder_pick_sets_relative_on_confirm(user: User, tmp_path: Path, 
     user.find(marker="path-browse").click()
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
     await user.should_see(marker="path-picked", content="Scans:day1")
-    user.find(kind=ui.button, content="Select").click()
+    await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1")
 
@@ -274,7 +275,7 @@ async def test_save_mode_joins_folder_and_name(user: User, tmp_path: Path, volum
     user.find(marker="path-browse").click()
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
     cast(Any, user.find(marker="path-save-name").elements.pop()).value = "out.png"
-    user.find(kind=ui.button, content="Select").click()
+    await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1/out.png")
 
