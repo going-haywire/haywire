@@ -7284,8 +7284,9 @@ behaviour:</p>
 <p>✓ render a nested group and check that its rows are indented.</p>
 <p><strong>Why</strong>: a test that restates the code breaks on every refactor and passes every bug: the
 change-detector test (<a href="#sources-for-tests">Google Testing Blog</a>).
-<strong>Enforced by</strong>: review; ruff <code>TID251</code> on <code>inspect.signature</code> and <code>inspect.getsource</code> in
-<code>tests/</code> (planned, with the purge pass that removes the existing uses). <strong>Scope</strong>: repo.</p>
+<strong>Enforced by</strong>: review; ruff <code>TID251</code> on <code>inspect.signature</code>, <code>inspect.getsource</code> and
+<code>inspect.getsourcelines</code> in <code>tests/</code> (<code>tests/ruff.toml</code>); a scan of a whole module for an
+invariant (its imports, its layering) keeps a <code>noqa</code> with its reason. <strong>Scope</strong>: repo.</p>
 <h3 id="cs-v3-a-double-stands-only-at-the-edge-of-the-process">CS-V3 · A double stands only at the edge of the process<a class="headerlink" href="#cs-v3-a-double-stands-only-at-the-edge-of-the-process" title="Permanent link">&para;</a></h3>
 <p>Fake what the test can't control: audio devices, the network, the clock, subprocesses,
 model downloads. Everything inside the process is real: a graph, a library system
