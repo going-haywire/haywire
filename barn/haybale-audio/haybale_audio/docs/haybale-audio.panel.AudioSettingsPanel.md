@@ -1,8 +1,8 @@
 # Audio
 
-How the sound devices are watched, kept open and metered.
+How the sound devices are watched, kept open and metered, how Device Out's latency follows the load, and how much the audio nodes say.
 
-The audio device manager's settings: device watch, grace period, meters.
+Audio's settings: device watch, grace period, meters, Maximum latency, Return speed, Diagnostics.
 
 ## Reference
 
