@@ -115,8 +115,14 @@ less than the longest hold, so Device Out does not guess it: the device's Minimu
   and the output device plays at its own. The same controller absorbs their difference; nothing
   else corrects drift.
 - **The cause.** Device Out notes the producer's delays (the time between two writes) and asks a
-  1 ms ticker thread whether the interpreter was held meanwhile (`haybale_audio/io/hold_watch.py`):
-  the log then tells a busy program from a slow graph, with the time and the numbers.
+  ticker thread, which asks to sleep 5 ms and wakes late by as long as the interpreter was held,
+  whether the program was busy meanwhile (`haybale_audio/io/hold_watch.py`): the log then tells a
+  busy program from a slow graph. It runs only while a Device Out plays, at 0.3 % of a core
+  (1 ms cost 0.9 % and told no hold that can drop out apart better).
+- **The watch.** Each open device has one thread that looks every 100 ms (`WATCH_SECONDS`): at
+  the stream's health, and at each Device Out's buffer. The C callback cannot call into Python,
+  so Python looks; a dry ring raises a flag that stays up until read, and its silence is counted
+  in C, so no dropout is missed between looks.
 - **Changing the latency** while it plays applies at once: the ring starts again from empty and
   plays once it holds the new least latency, one dropout. A new growth, drain or drain delay
   applies at once too, without a dropout unless the buffer grew beyond the new growth.
@@ -130,9 +136,17 @@ nothing. The numbers go to the log, each line naming the node and its device (`D
 
 | Level | What |
 |---|---|
-| WARNING | dropouts start or end, and a single dropout, with the numbers behind them (`DropoutWatch`, `dropout_detail`) |
-| INFO | a device opens (its format and its own latency); playback or a recording starts; the buffer grows (why, by how much, when it drains); it is back at its least latency (`PlaybackLog`) |
-| DEBUG | every 5 s while it plays or records: the latency, the buffer, its growth, the period, the counts |
+| WARNING | each dropout, related to the buffer: the silence played, the hold that caused it and what the buffer held then, how far the buffer grew; at most one line a second, those between summed into the next. A stall, which no buffer helps. When the dropouts end, a summary with the Minimum latency or Buffer growth that would have played them clean (`PlaybackLog`). Device In's lost input, as before (`DropoutWatch`). |
+| INFO | a device opens (its format and its own latency); playback or a recording starts; the grown buffer: when it drains and when it is back; back at its least latency |
+| DEBUG | every 5 s while it plays or records: the latency, the buffer, its growth, the longest hold of the Drain delay and how much the buffer has to spare over it, the period, the counts |
+
+For example, through two holds with a growth of 200 ms:
+
+```text
+WARNING Device Out 'Speakers' on 'MacBook Pro Speakers': dropout, 86 ms of silence: the graph delivered nothing for 125 ms and the buffer held 31 ms. It grew to 143 ms: holds up to that play clean.
+WARNING Device Out 'Speakers' on 'MacBook Pro Speakers': dropout, 209 ms of silence: the graph delivered nothing for 355 ms and the buffer held 143 ms. It grew by its growth of 200 ms: holds longer than about 227 ms still drop out.
+WARNING Device Out 'Speakers' on 'MacBook Pro Speakers': dropouts ended: 2 dropouts in 17 s, 295 ms of silence; the longest hold 355 ms, the buffer 31 to 143 ms. A Minimum latency of about 403 ms would have played them clean; a Buffer growth of about 380 ms would have kept up after the first.
+```
 
 Which of them reach the log is haybale-audio's log level (Properties, Debug, Log Levels): by
 default it follows the global level, WARNING. The badge names a dropout's cause and what to

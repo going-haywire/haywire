@@ -177,12 +177,14 @@ class LatencyRise:
         held: Seconds the program held the interpreter around then (``HoldWatch``); 0 when it did not.
         over_growth: Whether the catch-up would have grown the buffer beyond its growth, so some
             of it was skipped.
+        buffer: Seconds the buffer held just before the delay: what played while nothing came.
     """
 
     at: float
     gap: float = 0.0
     held: float = 0.0
     over_growth: bool = False
+    buffer: float = 0.0
 
 
 class DeviceOutput:
@@ -312,6 +314,12 @@ class DeviceOutput:
         monotonic and ``time.time()``, seconds since the write before)."""
         self._rise_mono = 0.0
         """When the producer wrote again after the ``rise``'s delay (monotonic)."""
+        self._delay_mono = 0.0
+        """When the producer wrote again after the ``last_delay`` (monotonic)."""
+        self._last_fill = 0
+        """``_fill`` at the last write: what the buffer held before a delay that follows it."""
+        self.last_delay: LatencyRise | None = None
+        """The producer's last long delay, whether or not the longest: what the last dropout followed."""
         self._dry_seen = False
         """The writer found the ring had run dry (``RingCounts.ran_dry``); the next look counts it."""
         self.rise: LatencyRise | None = None
@@ -368,6 +376,22 @@ class DeviceOutput:
     def dropped_frames(self) -> int:
         """Frames lost: the ring lacked them while it played (silence), or had no room for them."""
         return self._ring_dropped + self._refused
+
+    @property
+    def silent_frames(self) -> int:
+        """Frames of silence the device played while the ring had run dry: the dropouts heard."""
+        return self._ring_dropped
+
+    @property
+    def floor_ms(self) -> float:
+        """Milliseconds a grown buffer holds beyond a hold: a device period and the flow's jitter."""
+        return self._floor_frames() * 1000 / self.sample_rate if self.sample_rate else 0.0
+
+    @property
+    def longest_recent_delay(self) -> float:
+        """Seconds of the producer's longest delay within the last ``drain_delay``; 0 without one."""
+        since = time.monotonic() - self._drain_delay
+        return max((gap for at, _, gap in list(self._gaps) if at >= since), default=0.0)
 
     @property
     def queue_ms(self) -> float:
@@ -462,6 +486,7 @@ class DeviceOutput:
             self.dropped += 1
             return
         gap = self._note_write(time.monotonic(), block.frames / block.sample_rate)
+        self._last_fill = self._fill
         with self._lock:
             line, ring = self._line, self._ring
             resampler, controller = self._resampler, self._controller
@@ -665,12 +690,14 @@ class DeviceOutput:
             self._restart()
             return 0
         refused, self._looked_refused = self._looked_refused, self._refused
-        rise = self.rise
-        if rise is not None and refused < self._refused:
-            rise.over_growth = True
-        if rise is not None and now - self._rise_mono < 1.0:  # the ticker may note the hold late
-            held = self._lines.hold_watch.longest(self._rise_mono - rise.gap, self._rise_mono)
-            rise.held = max(rise.held, held)
+        rise, delay = self.rise, self.last_delay
+        if refused < self._refused:
+            for noted in (rise, delay):
+                if noted is not None:
+                    noted.over_growth = True
+        for noted, mono in ((rise, self._rise_mono), (delay, self._delay_mono)):
+            if noted is not None and now - mono < 1.0:  # the ticker may note the hold late
+                noted.held = max(noted.held, self._lines.hold_watch.longest(mono - noted.gap, mono))
         ran_dry, self._dry_seen = counts.ran_dry or self._dry_seen, False
         if ran_dry and not idle:
             self.late += 1
@@ -694,9 +721,12 @@ class DeviceOutput:
         self.longest_gap = max(self.longest_gap, gap)
         while self._gaps and self._gaps[0][0] < now - self._drain_delay:
             self._gaps.popleft()
+        held = self._lines.hold_watch.longest(now - gap, now)
+        buffer = self._last_fill / self.sample_rate if self.sample_rate else 0.0
+        self.last_delay = LatencyRise(time.time(), gap=gap, held=held, buffer=buffer)
+        self._delay_mono = now
         if all(gap >= recent for _, _, recent in self._gaps):
-            held = self._lines.hold_watch.longest(now - gap, now)
-            self.rise = LatencyRise(time.time(), gap=gap, held=held)
+            self.rise = self.last_delay
             self._rise_mono = now
         self._gaps.append((now, time.time(), gap))
         return gap
@@ -844,7 +874,7 @@ class DeviceOutput:
                 self._restart()
                 self._wrote_at = 0.0
                 self._gaps.clear()
-                self.rise = None
+                self.rise = self.last_delay = None
                 self.longest_gap = 0.0
         if reason is not None:
             line.remove_user(self)

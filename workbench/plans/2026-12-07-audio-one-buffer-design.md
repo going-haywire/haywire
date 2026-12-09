@@ -267,7 +267,14 @@ The choices:
    device: dropouts as warnings, the buffer growing and draining as info, the numbers every 5 s as
    debug, at haybale-audio's log level (Properties, Debug, Log Levels). The Audio Devices editor's
    fold-out keeps the meters, the format and the dropouts.
-7. **The Audio Mixer's own input buffer**, which may grow with a hold too, gets its own issue.
+7. **The Audio Mixer's own input buffer**, which may grow with a hold too, gets its own issue (#452).
+8. **The log relates each dropout to the buffer:** a warning per dropout (at most one a second)
+   with the silence played, the hold and what the buffer held; a summary when they end, with
+   the Minimum latency or Buffer growth that would have played them clean; at debug, how much the
+   buffer has to spare over the longest recent hold. No setting for how fast the buffer grows: it
+   grows by the hold, at once; growing slower would only drop part of each catch-up.
+9. **The hold ticker sleeps 5 ms** (0.3 % of a core while a Device Out plays; 1 ms cost 0.9 %).
+   The device watch stays at 100 ms, its reasons written beside `WATCH_SECONDS`.
 
 ## Not in this design
 

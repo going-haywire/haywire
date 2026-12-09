@@ -373,28 +373,124 @@ def _numbers(text: str) -> set[int]:
     return {int(n) for n in re.findall(r"\d+", text)}
 
 
-def test_the_log_says_when_why_and_how_far_the_buffer_grew(no_watch):
+@pytest.mark.parametrize(("speed", "drains"), [(0.005, "drains"), (0.0, "cut")])
+def test_the_log_says_when_the_grown_buffer_drains(no_watch, speed, drains):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04, drain_speed=0.005)
+    out = _output(FakeBackend(), latency=0.04, drain_speed=speed)
     out.write(_block(0.1))
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
     _grown(out, LatencyRise(at, gap=0.082, held=0.080))
-    busy = mod.growth_text(out)
-    assert "12:03:10" in busy
-    assert "12:03:40" in busy, "it drains once the 30 s delay is over"
-    assert {100, 140, 40, 80, 5} <= _numbers(busy), "grown, latency, minimum, the hold, the drain"
-    assert 82 not in _numbers(busy), "the program's hold, not the graph's delay"
-    _grown(out, LatencyRise(at, gap=0.082))
-    assert 82 in _numbers(mod.growth_text(out)), "the graph's delay"
+    text = mod.drain_text(out)
+    assert "12:03:40" in text, "once the 30 s drain delay is over"
+    assert drains in text
+    assert {round(out.queue_ms), 140} <= _numbers(text), "what the buffer holds, the latency"
     out.close()
 
 
-def test_the_log_names_the_growth_when_a_hold_was_longer(no_watch):
+def _dropout(out: DeviceOutput, hold: float = 0.1) -> None:
+    """A hold longer than the buffer: the ring runs dry once, then the flow catches up."""
+    _hold(out, hold)
+    _look(out)
+
+
+def _warnings(caplog, mod) -> list[str]:
+    records = [r for r in caplog.records if r.name == mod.__name__]
+    return [r.getMessage() for r in records if r.levelno == logging.WARNING]
+
+
+def test_a_dropout_is_logged_with_the_hold_and_what_the_buffer_held(no_watch, caplog):
+    """#446: the counts said that it dropped out, not how the hold compared with the buffer."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04, growth=0.3)
-    out.write(_block(0.1))
-    _grown(out, LatencyRise(0.0, gap=0.8, held=0.8, over_growth=True))
-    assert {300, 800} <= _numbers(mod.growth_text(out)), "the growth, and the hold longer than it"
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    log = mod.PlaybackLog(lambda: "Device Out 'Speakers'")
+    log.look(out)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    _dropout(out)
+    log.look(out)
+    (line,) = _warnings(caplog, mod)
+    delay = out.last_delay
+    assert delay is not None
+    assert line.startswith("Device Out 'Speakers'"), "naming the node"
+    assert {round(delay.gap * 1000), round(delay.buffer * 1000)} <= _numbers(line), "the hold, the buffer"
+    assert 0 < delay.buffer < delay.gap, "the buffer held less than the hold: why it ran dry"
+    out.close()
+
+
+def test_dropouts_within_a_second_are_summed_into_the_next_line(no_watch, caplog):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, _ = _playing(FakeBackend(), latency=0.03, growth=0.0)  # every hold drops out
+    _play(out, 0.5)
+    now = [0.0]
+    log = mod.PlaybackLog(lambda: "Device Out 'Speakers'", clock=lambda: now[0])
+    log.look(out)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    _dropout(out)
+    log.look(out)
+    for _ in range(2):
+        now[0] += 0.4
+        _play(out, 0.2)
+        _dropout(out)
+        log.look(out)
+    assert len(_warnings(caplog, mod)) == 1, "the first at once, the next two wait for the second to pass"
+    now[0] += 0.4
+    log.look(out)
+    assert len(_warnings(caplog, mod)) == 2
+    assert 2 in _numbers(_warnings(caplog, mod)[1]), "both in one line"
+    out.close()
+
+
+def test_the_summary_names_a_minimum_latency_that_would_have_played_them_clean(no_watch, caplog):
+    from haybale_audio.manager.dropouts import DEVICE_DRY
+
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, _ = _playing(FakeBackend(), latency=0.03, growth=0.0)
+    _play(out, 0.5)
+    log = mod.PlaybackLog(lambda: "Device Out 'Speakers'")
+    log.look(out)
+    _dropout(out, 0.15)
+    log.look(out, DEVICE_DRY)
+    caplog.clear()
+    log.look(out, None)  # the node shows no dropouts any more
+    (summary,) = _warnings(caplog, mod)
+    found = re.search(r"Minimum latency of about (\d+) ms", summary)
+    assert found is not None
+    assert int(found.group(1)) > 150 + 5, "the hold and the device's own latency"
+    assert re.search(r"Buffer growth of about \d+ ms", summary), "the other cure, since it may not grow"
+    out.close()
+
+
+def test_a_stall_is_logged_as_the_graph_stopping(no_watch, caplog):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, stream = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    log = mod.PlaybackLog(lambda: "Device Out 'Speakers'")
+    log.look(out)
+    for _ in range(20):  # the graph stops: the device empties the ring, then nothing comes
+        stream.period(BLOCK)
+    time.sleep(0.25)
+    for _ in range(3):  # the first sees the last writes; two more find nothing written
+        _look(out)
+    assert out.stalls == 1
+    _play(out, 0.5)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    log.look(out)
+    (line,) = _warnings(caplog, mod)
+    delay = out.last_delay
+    assert delay is not None
+    assert round(delay.gap * 1000) in _numbers(line), "how long the graph delivered nothing"
+    out.close()
+
+
+def test_the_debug_line_says_how_much_the_buffer_has_to_spare_over_the_holds(no_watch):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    _dropout(out)
+    _play(out, 0.5)
+    hold, buffer = out.longest_recent_delay * 1000, out.queue_ms
+    assert buffer > hold, "the buffer grew past the hold"
+    assert {round(hold), round(buffer - hold)} <= _numbers(mod.numbers_text(out)), "the hold, the spare"
     out.close()
 
 
@@ -416,17 +512,25 @@ def test_the_log_tells_each_growth_once_and_when_the_buffer_is_back(no_watch, ca
     out.close()
 
 
-def test_the_badge_hint_says_what_to_change_and_the_log_has_the_numbers(no_watch):
+def test_the_badge_hint_says_what_to_change_without_numbers(no_watch):
+    """The hint changes only with the cause; the numbers are the log's (#446)."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     from haybale_audio.manager.dropouts import DEVICE_DRY, GRAPH_LATE
 
     out = _output(FakeBackend(), latency=0.04, growth=0.3)
     out.write(_block(0.1))
     _grown(out, LatencyRise(0.0, gap=0.8, held=0.8, over_growth=True))
-    out.longest_gap = 0.81
-    assert mod.dropout_hint(DEVICE_DRY, out) == DEVICE_DRY.hint, "no numbers: it changes only with the cause"
+    assert mod.dropout_hint(DEVICE_DRY, out) == DEVICE_DRY.hint
     assert mod.dropout_hint(GRAPH_LATE, out) == GRAPH_LATE.hint
-    assert {800, 300, 810} <= _numbers(mod.dropout_detail(out)), "the hold, the growth, the longest delay"
+    out.close()
+
+
+def test_a_hold_longer_than_the_growth_is_logged_with_the_growth(no_watch):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out = _output(FakeBackend(), latency=0.04, growth=0.3)
+    out.write(_block(0.1))
+    out.last_delay = LatencyRise(0.0, gap=0.8, held=0.8, over_growth=True, buffer=0.05)
+    assert {800, 50, 300} <= _numbers(mod.dropout_text(out, 1, 0, 0)), "the hold, the buffer, the growth"
     out.close()
 
 

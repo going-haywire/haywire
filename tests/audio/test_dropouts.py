@@ -57,19 +57,16 @@ def test_single_dropouts_further_apart_than_the_hold_time_are_never_shown(caplog
     assert "dropouts start" not in caplog.text
 
 
-def test_a_dropout_warning_carries_the_numbers_behind_it(caplog) -> None:
-    """#446: the numbers left the node's status for the log; the warning names them."""
+def test_a_watch_whose_node_logs_its_dropouts_logs_none_itself(caplog) -> None:
+    """Device Out logs each dropout with its numbers (#446): the watch must not log it a second time."""
     clock = _Clock()
-    watch = DropoutWatch(clock=clock, detail=lambda: "Longest delay 350 ms.")
+    watch = DropoutWatch(clock=clock, log=False)
     caplog.set_level("WARNING", logger="haybale_audio.manager.dropouts")
-    watch.look({DEVICE_DRY: 0})
-    clock.now += 1
-    watch.look({DEVICE_DRY: 1})
-    clock.now += 1
-    watch.look({DEVICE_DRY: 2})
-    lines = [r.getMessage() for r in caplog.records]
-    assert len(lines) == 2, "the single dropout, then the burst"
-    assert all("350" in line for line in lines)
+    for count in range(3):
+        clock.now += 1
+        watch.look({DEVICE_DRY: count})
+    assert watch.shown is DEVICE_DRY, "it still shows them"
+    assert not caplog.records
 
 
 def test_a_shown_cause_is_held_by_each_further_dropout() -> None:
