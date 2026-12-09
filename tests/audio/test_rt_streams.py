@@ -226,7 +226,9 @@ def test_adc_gaps_and_overflows_go_with_the_next_block(rt):
 
 def test_a_hold_longer_than_the_ring_is_counted_as_missed(rt):
     stream, device, blocks = _open(rt, channels=1)
-    stream.start()
+    # Not started: the reader thread would drain the ring while the periods come, so what is
+    # left and what is missed would depend on the machine's timing (#447). The fake device
+    # calls the C callback all the same.
     ring = round(RING_SECONDS * RATE)
     periods = ring // 256 + 2  # two periods more than the ring holds, with no reader
     for _ in range(periods):
