@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 import time
 
 import pytest
 
-from haybale_audio.dsp.resample import LatencyController
+from haybale_audio.dsp.resample import GLIDE_EASE, LatencyController
 from haybale_audio.io.device import DeviceOutput, LatencyRise
 from haybale_audio.io.hold_watch import HoldWatch
 from tests.audio.test_device_out import FakeBackend, _block, _look, _output, _playing
@@ -64,6 +65,38 @@ def test_the_controller_absorbs_clock_drift_at_the_target(offset):
     assert max(abs(fill - target) for fill in fills) < 240, "within 5 ms"
     tail = fills[-round(30 * RATE / BLOCK) :]
     assert max(abs(fill - target) for fill in tail) < 96, "within 2 ms after five minutes"
+
+
+def _return(controller: LatencyController, excess: float) -> tuple[float, list[float]]:
+    """Play from ``excess`` seconds above the band; return the seconds until the band, and each trim."""
+    band = controller.target + round(controller.band * RATE)
+    fill, seconds, trims = band + excess * RATE, 0.0, []
+    while fill > band and seconds < 900:
+        trims.append(controller.update(round(fill), BLOCK / RATE))
+        fill -= BLOCK * trims[-1]
+        seconds += BLOCK / RATE
+    return seconds, trims
+
+
+@pytest.mark.parametrize(
+    ("speed", "excess"),
+    [(0.001, 0.45), (0.005, 0.45), (0.02, 0.1)],
+    ids=["at the drift's own 1 ms/s", "reaching its speed", "too short to reach it"],
+)
+def test_the_return_takes_the_time_the_status_says(speed, excess):
+    """``seconds_to`` is what the status's "back within" is made of (#446)."""
+    controller = LatencyController(1440, RATE, glide=speed, band=0.02)
+    seconds, trims = _return(controller, excess)
+    assert seconds == pytest.approx(controller.seconds_to(excess), rel=0.02)
+    assert max(trims) <= max(speed, controller.max_trim) + 1e-12, "never faster than the return speed"
+
+
+def test_the_return_eases_in_and_out_so_its_pitch_never_jumps():
+    controller = LatencyController(1440, RATE, glide=0.02, band=0.02)
+    _, trims = _return(controller, 0.45)
+    assert max(trims) == pytest.approx(0.02), "it reaches 20 ms a second: 2 % faster"
+    steps = [abs(b - a) for a, b in zip(trims, trims[1:], strict=False)]
+    assert max(steps) <= 2 * GLIDE_EASE * BLOCK / RATE + 1e-12, "a few ppm a block, never a step"
 
 
 # -- the hold ticker --------------------------------------------------------------------------
@@ -161,13 +194,15 @@ def test_a_hold_longer_than_the_ring_raises_the_latency_with_one_dropout(no_watc
     out.close()
 
 
-def test_seconds_back_waits_for_the_holds_to_stop_and_then_glides(no_watch):
-    out, _ = _playing(FakeBackend(), latency=0.03)
+def test_seconds_back_waits_for_the_holds_to_stop_and_then_returns_at_its_speed(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.03, return_speed=0.005)
     _play(out, 0.5)
     _hold(out, 0.1)
     _play(out, 0.5)
     excess = (out.depth - out.target_frames) / RATE
-    assert out.seconds_back == pytest.approx(30.0 + excess / 1e-3, abs=2.0)
+    assert 29.0 < out.seconds_back < 30.0 + excess / 0.005 + 2.0, "the wait, then the return at 5 ms/s"
+    out.set_return_speed(0.0)
+    assert 29.0 < out.seconds_back <= 30.0, "at 0, cut once the wait is over"
     out.close()
 
 
@@ -184,13 +219,78 @@ def test_the_rise_names_the_hold_of_the_program_or_the_graphs_delay(no_watch):
     out.close()
 
 
-def test_a_catch_up_beyond_the_ceiling_is_named(no_watch):
-    out, _ = _playing(FakeBackend(), latency=0.03)
+def test_a_hold_longer_than_the_maximum_raises_the_latency_to_it_and_skips_only_then(no_watch):
+    """#446: the rate controller aimed at the whole hold, above what the ring held, and the full
+    ring refused its frames in small skips for 30 s.
+    """
+    out, _ = _playing(FakeBackend(), latency=0.03, maximum=0.2)
     _play(out, 0.5)
-    _hold(out, 0.8)
+    _hold(out, 0.4)
     _look(out)
     assert out.rise is not None
-    assert out.rise.over_ceiling
+    assert out.rise.over_maximum, "named in the status"
+    assert out.depth <= 0.195 * RATE, "the maximum, less the device's own 5 ms"
+    _play(out, 0.5)
+    skipped = out.dropped_frames
+    _play(out, 3.0)
+    assert out.dropped_frames == skipped, "no more skips while it holds the latency up"
+    assert out.raised
+    out.close()
+
+
+def test_a_maximum_at_the_minimum_keeps_the_latency_fixed_and_each_hold_drops_out(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.03, maximum=0.0)
+    _play(out, 0.5)
+    least = out.depth
+    for holds in (1, 2):
+        _hold(out, 0.1)
+        _look(out)
+        _play(out, 0.5)
+        assert out.late == holds, "every hold is a dropout"
+        assert not out.raised
+        assert out.depth < least + 0.025 * RATE, "the catch-up skipped, not the 100 ms of the hold"
+    out.close()
+
+
+def test_the_ceiling_follows_the_minimum_and_the_maximum_down_as_well_as_up(no_watch):
+    """#446: a ring made larger for a high Minimum latency kept its ceiling once it was lowered."""
+    out, _ = _playing(FakeBackend(), latency=0.05)
+    ceiling = out.ceiling_frames
+    out.set_latency(0.9)
+    assert out.ceiling_frames > out.target_frames > ceiling, "a ring that holds the minimum"
+    out.set_latency(0.05)
+    assert out.ceiling_frames == ceiling
+    out.set_maximum(0.2)
+    assert out.ceiling_frames == round(0.195 * RATE), "the maximum, less the device's own 5 ms"
+    out.close()
+
+
+def test_a_maximum_lowered_below_the_latency_cuts_it_at_once(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    _hold(out, 0.2)
+    _play(out, 0.5)
+    assert out.raised
+    out.set_maximum(0.1)
+    assert not out.playing, "the ring starts again from empty: one dropout"
+    _play(out, 0.5)
+    assert out.playing
+    assert not out.raised
+    out.close()
+
+
+def test_at_return_speed_0_the_excess_is_cut_once_the_wait_is_over(no_watch, monkeypatch):
+    out, _ = _playing(FakeBackend(), latency=0.03, return_speed=0.0)
+    _play(out, 0.5)
+    _hold(out, 0.1)
+    _play(out, 2.0)
+    assert out.raised, "held up while the wait lasts"
+    monkeypatch.setattr(importlib.import_module("haybale_audio.io.device"), "HOLD_MEMORY_SECONDS", 0.0)
+    _look(out)
+    assert not out.playing, "cut at once: the ring starts again from empty, one dropout"
+    _play(out, 0.5)
+    assert out.playing
+    assert not out.raised
     out.close()
 
 
@@ -257,31 +357,53 @@ def _raised(out: DeviceOutput, rise: LatencyRise) -> None:
     out._playing = True
 
 
-def test_status_says_when_and_why_the_latency_rose(no_watch):
+def _numbers(text: str) -> set[int]:
+    return {int(n) for n in re.findall(r"\d+", text)}
+
+
+def test_status_says_when_why_and_until_when_the_latency_rose(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04)
+    out = _output(FakeBackend(), latency=0.04, return_speed=0.005)
     out.write(_block(0.1))
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
     _raised(out, LatencyRise(at, gap=0.082, held=0.080))
-    assert mod.latency_text(out) == (
-        "latency 140 ms (minimum 40): raised at 12:03:10 after the program was busy for 80 ms; "
-        "back to 40 ms within 2 minutes if it doesn't happen again"
-    )
+    busy = mod.latency_text(out)
+    assert "12:03:10" in busy
+    assert {140, 40, 500, 80, 5} <= _numbers(busy), "latency, minimum, maximum, the hold, the speed"
+    assert 82 not in _numbers(busy), "the program's hold, not the graph's delay"
     _raised(out, LatencyRise(at, gap=0.082))
-    assert "after the graph delivered nothing for 82 ms" in mod.latency_text(out)
+    assert 82 in _numbers(mod.latency_text(out)), "the graph's delay"
     out.close()
 
 
-def test_status_names_the_ceiling_when_a_hold_was_longer(no_watch):
+def test_status_says_when_the_excess_is_cut_at_return_speed_0(no_watch):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out = _output(FakeBackend(), latency=0.04, return_speed=0.0)
+    out.write(_block(0.1))
+    _raised(out, LatencyRise(0.0, gap=0.082, held=0.080))
+    out._gaps.append((time.monotonic() - 6.0, 0.0, 0.082))  # the hold, 6 s ago
+    assert 24 in _numbers(mod.latency_text(out)), "the rest of the 30 s wait"
+    out.close()
+
+
+def test_status_names_the_maximum_when_a_hold_was_longer(no_watch):
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out = _output(FakeBackend(), latency=0.04, maximum=0.3)
+    out.write(_block(0.1))
+    _raised(out, LatencyRise(0.0, gap=0.8, held=0.8, over_maximum=True))
+    assert {300, 800} <= _numbers(mod.latency_text(out)), "the maximum, and the hold longer than it"
+    out.close()
+
+
+def test_a_raised_latency_shows_its_numbers_at_the_default_diagnostics(no_watch):
+    """Warnings: a latency the load raised is something wrong, though nothing drops out now."""
+    from haybale_audio.manager.diagnostics import Diagnostics
+
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     out = _output(FakeBackend(), latency=0.04)
     out.write(_block(0.1))
-    at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
-    _raised(out, LatencyRise(at, gap=0.8, held=0.8, over_ceiling=True))
-    assert mod.latency_text(out).startswith(
-        "latency 140 ms (minimum 40, at most 505): at 12:03:10 the program was busy for 800 ms, "
-        "longer than the ring holds; back to 40 ms"
-    )
+    _raised(out, LatencyRise(0.0, gap=0.082, held=0.080))
+    assert 140 in _numbers(mod.status_text(out, None, Diagnostics.WARNINGS))
     out.close()
 
 
@@ -292,10 +414,22 @@ def test_the_badge_hint_carries_the_numbers(no_watch):
     out = _output(FakeBackend(), latency=0.04)
     out.write(_block(0.1))
     assert mod.dropout_hint(DEVICE_DRY, out) == DEVICE_DRY.hint, "no numbers before a rise"
-    _raised(out, LatencyRise(0.0, gap=0.8, held=0.8, over_ceiling=True))
-    assert mod.dropout_hint(DEVICE_DRY, out) == (
-        f"{DEVICE_DRY.hint} Last, the program was busy for 800 ms (latency 140 ms, at most 505 ms)."
-    )
+    _raised(out, LatencyRise(0.0, gap=0.8, held=0.8, over_maximum=True))
+    hint = mod.dropout_hint(DEVICE_DRY, out)
+    assert hint.startswith(DEVICE_DRY.hint)
+    assert {800, 140, 500} <= _numbers(hint), "the hold, the latency, the maximum"
     out.longest_gap = 0.35
-    assert mod.dropout_hint(GRAPH_LATE, out) == f"{GRAPH_LATE.hint} Its longest delay: 350 ms."
+    assert 350 in _numbers(mod.dropout_hint(GRAPH_LATE, out))
+    out.close()
+
+
+def test_the_badge_hint_of_a_fixed_latency_names_the_maximum_latency(no_watch):
+    """Raising the Minimum latency is not the only cure once the Maximum latency fixes it (#446)."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    from haybale_audio.manager.dropouts import DEVICE_DRY
+
+    out = _output(FakeBackend(), latency=0.04, maximum=0.0)
+    out.write(_block(0.1))
+    assert out.fixed
+    assert mod.dropout_hint(DEVICE_DRY, out) != DEVICE_DRY.hint
     out.close()

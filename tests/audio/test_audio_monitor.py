@@ -21,7 +21,15 @@ from haybale_audio.io.lines import Lines
 from haybale_audio.io.meter import CLIP_BYTE, FULL_BYTE, PeakMeter, level_byte
 from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser, tone_frames
 from haybale_audio.manager.device_list import AudioDevice
-from haybale_audio.manager.monitor import HOLD_S, RowLevel, SideTap, row_step, side_numbers
+from haybale_audio.manager.monitor import (
+    HOLD_S,
+    RowLevel,
+    SideNumbers,
+    SideTap,
+    SideTrouble,
+    row_step,
+    side_numbers,
+)
 from haybale_audio.states.devices_state import AudioDevicesState
 from haybale_audio.value import AudioBlock
 from haywire.api import Refusal
@@ -298,6 +306,31 @@ def test_a_side_that_resumes_with_old_dropouts_is_no_new_trouble():
     now[0] = 2.0
     assert not level.update(None, {mic: 0, speaker: 7})[1], "resumed, no new dropout"
     assert not level.update(None, {mic: 0, object(): 3})[1], "a new Line's count is its baseline"
+
+
+def _side(dropouts: int, missed_ms: float = 0.0) -> SideNumbers:
+    return SideNumbers(48000, 256, 5.0, dropouts, 2, missed_ms)
+
+
+def test_a_side_is_in_trouble_for_the_hold_time_after_its_counts_grow():
+    """What Diagnostics' Warnings shows the fold-out's numbers for, as long as a node shows Dropouts."""
+    now = [0.0]
+    trouble = SideTrouble(hold_s=10.0, clock=lambda: now[0])
+    assert not trouble.look("out", _side(3)), "counts from before the first look are no news"
+    now[0] = 1.0
+    assert trouble.look("out", _side(4))
+    now[0] = 10.9
+    assert trouble.look("out", _side(4)), "within the hold time"
+    now[0] = 11.0
+    assert not trouble.look("out", _side(4))
+    assert trouble.look("out", _side(4, missed_ms=20.0)), "missed input counts too"
+
+
+def test_a_side_whose_counts_start_again_is_not_in_trouble():
+    """The Line opened again (a replug, a revive): its counts restart from 0."""
+    trouble = SideTrouble(clock=lambda: 0.0)
+    trouble.look("in", _side(5))
+    assert not trouble.look("in", _side(0))
 
 
 def test_a_peak_that_is_not_a_number_turns_the_row_bar_amber_at_full_scale():

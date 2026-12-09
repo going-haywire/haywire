@@ -816,7 +816,7 @@ def test_the_status_tool_reports_each_running_node_and_open_device(
     assert (row["node_id"], row["node"], row["device"]) == (node.node_id, "Device Out", "Headset")
     assert {"stalls", "late", "dropped_frames", "dropped_blocks", "latency_ms"} <= set(row["counters"])
     assert row["counters"]["late"] == 0
-    assert row["status"].startswith("Playing · ")
+    assert row["status"].startswith("Playing"), "the status as the card shows it"
     (device,) = [d for d in report["devices"] if d["device"] == "Headset"]
     assert (device["side"], device["state"]) == ("output", "working")
     assert device["numbers"]["sample_rate"] == 48000

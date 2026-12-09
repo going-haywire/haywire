@@ -79,10 +79,11 @@ def device_rows(state: AudioDevicesState, detail: bool) -> list[dict[str, Any]]:
     label="Audio status",
     description="The Device In and Device Out nodes' counters, and each audio device's health.",
     instructions="Reports live audio: each running Device In and Device Out node (node_id, device, its "
-    "status line, and its counters since it started: Device In lost, overflow, missed_ms, latency_ms, "
-    "callback (C or Python); "
+    "status line as its Diagnostics setting shows it, and its counters since it started, at every "
+    "Diagnostics level: Device In lost, overflow, missed_ms, latency_ms, callback (C or Python); "
     "Device Out stalls, late, dropped_frames, dropped_blocks, queue_ms, period_frames, latency_ms, "
-    "queue_short), and each device side that is open or does not work (state, reason, and while open "
+    "minimum_latency_ms, maximum_latency_ms, fixed, return_speed_ms_s, raised), and each device side "
+    "that is open or does not work (state, reason, and while open "
     "its sample rate, channels, period, latency, dropouts, missed input and, for an input, its "
     "callback). Counters only grow while "
     "a node runs: call it before and after a run to compare. detail=true adds the nodes not running "

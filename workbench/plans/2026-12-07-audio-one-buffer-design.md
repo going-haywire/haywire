@@ -232,6 +232,37 @@ check's section G):
   controller is a PI controller in seconds with a time constant of 20 s and a weak integral
   that learns only while the trim is below its limit: it lands within half a millisecond.
 
+## Decided (the owner, 2026-12-09): how far and how fast (#446)
+
+Loading the webcam graph's models held the program for 1.3 to 1.9 s at a time. The latency rose
+to the 500 ms ceiling, and the status said nine minutes back. The owner read about 1000 ms:
+two rings in a row, Mic → Device Out on BlackHole → Device In → Device Out on the speakers, each
+at its ceiling. Two faults came to light:
+
+- **A: the rate controller aimed above the ring.** After a hold longer than the ring, it held
+  the fill at the whole hold (2 s), so for 30 s it steered more into a full ring, which refused
+  it in small skips (736 frames in 10 s, measured). The held target now stops a floor below the
+  ceiling.
+- **B: the ceiling never fell.** A ring made larger for a Minimum latency of 900 ms kept its size
+  and its ceiling once the minimum was lowered. The ceiling now comes from the Maximum latency
+  alone, and each ring holds 2 s.
+
+The choices:
+
+1. **Maximum latency (ms)**, 500 by default, from 0 to 2000: the latency heard, the device's own
+   included, as the minimum. At or below the minimum, 0 included, the latency is fixed and every
+   hold is a dropout. The writer skips what would raise the fill above it.
+2. **Return speed (ms/s)**, 5 by default, from 0 to 20 (2 % faster, a third of a semitone). It eases
+   in and out at 0.2 % a second, so the pitch never jumps. At 0 the excess is cut at once, once
+   the 30 s wait is over: one dropout, no button.
+3. **Where they are set:** Audio settings, and each Device Out can set its own (`shadow()`). The
+   Minimum latency stays on the device: it is what the device needs, while the maximum and the
+   speed are what the listener accepts.
+4. **The 30 s wait** stays a constant (`HOLD_MEMORY_SECONDS`).
+5. **Diagnostics**, in Audio settings and on each Device In and Device Out: how much their status
+   and the Audio Devices editor's numbers say. Warnings (the default): the numbers only while
+   something is wrong. Quiet: the state alone. Verbose: always.
+
 ## Not in this design
 
 - **Plug and unplug.** On macOS and Windows, PortAudio sees a new device only after a restart that

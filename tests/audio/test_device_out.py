@@ -203,25 +203,20 @@ def test_output_plays_nothing_until_its_ring_holds_its_least_latency(no_watch):
     out.close()
 
 
-def test_the_ring_holds_the_latency_asked_for_and_up_to_the_ceiling(no_watch):
-    from haybale_audio.io.device import CEILING_SECONDS
-
+def test_the_ring_holds_the_latency_asked_for_and_up_to_the_maximum(no_watch):
     backend = FakeBackend()
-    out = _output(backend, latency=0.1)
+    out = _output(backend, latency=0.1, maximum=0.3)
     out.write(_block(0.5))
     assert backend.latency == 0.1, "the latency is passed on to the device"
     assert out.target_frames == 4800 - 240, "less the device's own 5 ms"
-    assert out.ceiling_frames == round(CEILING_SECONDS * 48000)
+    assert out.ceiling_frames == 14400 - 240, "the maximum, less the device's own 5 ms"
     out.close()
 
 
-def test_a_latency_above_the_ceiling_gets_a_ring_that_holds_it_and_a_catch_up(no_watch):
-    from haybale_audio.io.device import RING_HEADROOM_BLOCKS
-
-    out = _output(FakeBackend(), latency=0.8)
-    out.write(_block(0.5))
+def test_a_minimum_latency_above_the_maximum_plays_and_stays_fixed(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.8)  # the maximum: 500 ms by default
     assert out.target_frames == 38400 - 240, "less the device's own 5 ms"
-    assert out.ceiling_frames == out.target_frames + RING_HEADROOM_BLOCKS * 256
+    assert out.fixed
     out.close()
 
 
@@ -246,20 +241,17 @@ def test_output_resamples_to_the_device_rate(no_watch):
     out.close()
 
 
-def test_a_catch_up_is_kept_up_to_the_ceiling_and_the_rest_counted(no_watch):
-    """After a hold the flow writes what it owes at once: the ring keeps what fits, a skip beyond."""
-    from haybale_audio.io.lines import LINE_BLOCK
-
+def test_a_catch_up_is_kept_up_to_the_maximum_and_the_rest_counted(no_watch):
+    """After a hold the flow writes what it owes at once: the ring keeps what the maximum allows."""
     backend = FakeBackend()
-    out, stream = _playing(backend)
+    out, stream = _playing(backend, maximum=0.3)
     stream.period(256)
     assert out.dropped_frames == 0
     for _ in range(round(0.8 * 48000 / 256)):  # 0.8 s at once
         out.write(_block(0.5))
-    room = out.ceiling_frames + LINE_BLOCK
-    assert out.dropped_frames > 0.8 * 48000 - room
+    assert out.dropped_frames > (0.8 - 0.3) * 48000
     _look(out)
-    assert out.depth == room, "the ring is full: playback runs that much later, not 0.8 s"
+    assert out.depth == out.ceiling_frames, "playback runs 300 ms later, not 0.8 s"
     out.close()
 
 
@@ -641,13 +633,38 @@ def _minimum_shown(status: str) -> int:
 
 def test_status_shows_what_plays_and_its_latency(no_watch):
     """The latency is what the ring holds (492 frames, 10.25 ms) and the device's own (5 ms)."""
-    status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
     backend = FakeBackend()
     out = _output(backend, latency=0.04)
     out.write(_block(0.1, frames=512))
     assert out.depth == 492, "the converter's first block is short"
-    assert status_text(out) == "Playing · 2 ch · 48 kHz · latency 15 ms (minimum 40)"
-    assert status_text(out, DEVICE_DRY) == "Dropouts · 2 ch · 48 kHz · latency 15 ms (minimum 40)"
+    playing = mod.status_text(out)
+    assert playing.startswith("Playing"), "the state word first"
+    assert {"2", "48", "15", "40", "500"} <= set(_numbers(playing)), "ch, rate, latency, minimum, maximum"
+    assert mod.status_text(out, DEVICE_DRY).startswith(mod.DROPOUTS)
+    out.close()
+
+
+def _numbers(text: str) -> list[str]:
+    return re.findall(r"\d+", text)
+
+
+@pytest.mark.parametrize(
+    ("diagnostics", "while_fine", "on_dropouts"),
+    [("quiet", False, False), ("warnings", False, True), ("verbose", True, True)],
+)
+def test_diagnostics_decides_when_the_status_shows_its_numbers(
+    no_watch, diagnostics, while_fine, on_dropouts
+):
+    """#446: the numbers cluttered every card while nothing was wrong."""
+    from haybale_audio.manager.diagnostics import Diagnostics
+
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out = _output(FakeBackend(), latency=0.04)
+    out.write(_block(0.1, frames=512))
+    level = Diagnostics(diagnostics)
+    assert bool(_numbers(mod.status_text(out, None, level))) is while_fine
+    assert bool(_numbers(mod.status_text(out, DEVICE_DRY, level))) is on_dropouts
     out.close()
 
 
@@ -736,19 +753,40 @@ def test_node_says_dropouts_until_it_plays_clean_for_the_hold_time(graph_with_li
     write = MagicMock()
     write.control_pin = "write"
     node.worker(write, audio=_block(0.5))
-    assert node.ports["output.status"].get_value().startswith("Playing · ")
+    assert node.ports["output.status"].get_value() == "Playing", "Diagnostics' default: no numbers"
     late[0] = 1
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.ports["output.status"].get_value().startswith("Playing · "), "a single one"
+    assert node.ports["output.status"].get_value() == "Playing", "a single one"
     late[0] = 2
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.ports["output.status"].get_value().startswith("Dropouts · ")
+    dropouts = node.ports["output.status"].get_value()
+    assert dropouts.startswith(mod.DROPOUTS)
+    assert _numbers(dropouts), "the numbers while something is wrong"
     clock[0] += 10.0
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
-    assert node.ports["output.status"].get_value().startswith("Playing · ")
+    assert node.ports["output.status"].get_value() == "Playing"
+    node.hb_close()
+
+
+@pytest.mark.integration
+def test_node_applies_its_maximum_and_return_speed_at_once(graph_with_library_system, monkeypatch):
+    """Both follow Audio settings until set on the node; a change reaches the playing output (#446)."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend))
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    write = MagicMock()
+    write.control_pin = "write"
+    node.worker(write, audio=_block(0.5))
+    assert (node.hb_output.maximum, node.hb_output.return_speed) == (0.5, 0.005), "Audio settings' defaults"
+    node.output.maximum_latency_ms = 200
+    node.output.return_speed_ms_s = 0
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.5))
+    assert (node.hb_output.maximum, node.hb_output.return_speed) == (0.2, 0.0)
     node.hb_close()
 
 

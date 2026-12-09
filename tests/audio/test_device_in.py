@@ -362,6 +362,23 @@ def test_status_shows_what_is_recorded_and_its_latency():
     device.close()
 
 
+@pytest.mark.parametrize(
+    ("diagnostics", "while_fine", "on_dropouts"),
+    [("quiet", False, False), ("warnings", False, True), ("verbose", True, True)],
+)
+def test_diagnostics_decides_when_the_status_shows_its_numbers(diagnostics, while_fine, on_dropouts):
+    """#446: the numbers cluttered every card while nothing was wrong."""
+    from haybale_audio.manager.diagnostics import Diagnostics
+
+    status_text = importlib.import_module("haybale_audio.nodes.device_in").status_text
+    device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
+    stream.feed()
+    level = Diagnostics(diagnostics)
+    assert any(c.isdigit() for c in status_text(device, None, level)) is while_fine
+    assert any(c.isdigit() for c in status_text(device, BUSY, level)) is on_dropouts
+    device.close()
+
+
 def test_counters_say_what_the_recording_lost():
     counter_line = importlib.import_module("haybale_audio.nodes.device_in").counter_line
     device, stream = _opened(FakeInputBackend(rate=48000))

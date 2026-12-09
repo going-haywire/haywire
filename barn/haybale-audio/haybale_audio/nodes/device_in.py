@@ -18,6 +18,7 @@ from haybale_audio.io.device import (
     channel_text,
 )
 from haybale_audio.manager.badge import AudioDeviceBadge
+from haybale_audio.manager.diagnostics import Diagnostics
 from haybale_audio.manager.dropouts import (
     DROPOUTS,
     Dropout,
@@ -35,6 +36,7 @@ from haybale_audio.manager.node_devices import (
     input_channels,
     refreshed_device_menu,
 )
+from haybale_audio.settings.audio_settings import AudioSettings
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     CHOICES,
@@ -54,6 +56,7 @@ from haywire.api import (
     node,
     report_failure,
     setting,
+    shadow,
 )
 
 _DEVICE_RATE = "Device default"
@@ -165,6 +168,14 @@ class DeviceInSettings(NodeSettings):
         promotable=Promotable.OUTLET | Promotable.CONFIG,
         store=StoreStrategy.NEVER,
     )
+    diagnostics = shadow(
+        AudioSettings.diagnostics,
+        description=(
+            "How much the status says. Quiet: the state alone. Warnings: the channels, the rate and "
+            "the device's latency only while dropouts show. Verbose: always. The badge names every "
+            "dropout's cause at each level. Follows Audio settings until set here."
+        ),
+    )
 
 
 @node(
@@ -207,9 +218,12 @@ class DeviceInNode(BaseNode):
     `ch 4–8 of 8`.
 
     The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
-    sample rate and the device's input latency. When input is lost again within 10 s, it says
-    `Dropouts` until 10 s pass without loss, and the badge names the cause and what to change. A
-    single loss is counted (Counters) and logged, not shown. The causes:
+    sample rate and the device's input latency. How much of it shows is *Diagnostics*, which
+    follows Audio settings until set here: *Warnings* (the default) shows `Listening` alone while
+    all is well and the numbers while input is lost, *Quiet* the state alone, *Verbose* the numbers
+    always. When input is lost again within 10 s, it says `Dropouts` until 10 s pass without
+    loss, and the badge names the cause and what to change, at every Diagnostics level. A single
+    loss is counted (Counters) and logged, not shown. The causes:
 
     - *the graph can't keep up*: the flow ran behind the device for more than half a second.
       Make the graph lighter.
@@ -278,11 +292,16 @@ class DeviceInNode(BaseNode):
         # A silent device delivers no blocks, which would report it: say it here.
         device = getattr(self, "hb_input", None)
         if device is not None and device.waiting is None:
-            self.hb_say(silent_status(health) or status_text(device, self.hb_dropouts.shown))
+            shown = self.hb_dropouts.shown
+            self.hb_say(silent_status(health) or status_text(device, shown, self.hb_diagnostics()))
 
     def hb_counters(self) -> dict[str, Any] | None:
         device = getattr(self, "hb_input", None)
         return counters(device) if device is not None else None
+
+    def hb_diagnostics(self) -> Diagnostics:
+        """How much the status says: the node's own Diagnostics, or Audio settings'."""
+        return Diagnostics.coerce(self.recording.diagnostics)
 
     def hb_say(self, text: str) -> None:
         """Show ``text`` as the node's status, from any thread."""
@@ -349,7 +368,7 @@ class DeviceInNode(BaseNode):
         )
         self.hb_pump.start()
         if device.waiting is None:
-            self.hb_say(status_text(device))
+            self.hb_say(status_text(device, None, self.hb_diagnostics()))
         return "started"
 
     def hb_report(self, device: DeviceInput) -> None:
@@ -359,7 +378,8 @@ class DeviceInNode(BaseNode):
         self.hb_status_at = now
         dropout = self.hb_dropouts.look(input_dropouts(device))
         self.hb_badge.set_hint(dropout.hint if dropout is not None else None)
-        self.hb_say(silent_status(self.hb_badge.health) or status_text(device, dropout))
+        status = status_text(device, dropout, self.hb_diagnostics())
+        self.hb_say(silent_status(self.hb_badge.health) or status)
         line = counter_line(device)
         if line != self.hb_counter_line:
             self.hb_counter_line = line
@@ -392,12 +412,17 @@ class DeviceInNode(BaseNode):
             badge.set_hint(None)
 
 
-def status_text(device: DeviceInput, dropout: Dropout | None = None) -> str:
+def status_text(
+    device: DeviceInput, dropout: Dropout | None = None, diagnostics: Diagnostics = Diagnostics.VERBOSE
+) -> str:
     """Return the status of a recording ``device``: ``Listening · 2 ch · 48 kHz · 5 ms``.
 
-    It starts with ``Dropouts`` instead of ``Listening`` while ``dropout`` is shown.
+    It starts with ``Dropouts`` instead of ``Listening`` while ``dropout`` is shown. ``diagnostics``
+    leaves the numbers out: ``QUIET`` always, ``WARNINGS`` unless ``dropout`` is shown.
     """
     state = "Listening" if dropout is None else DROPOUTS
+    if not diagnostics.shows(trouble=dropout is not None):
+        return state
     latency_ms = device.latency * 1000
     return f"{state} · {_recorded(device)} · {rate_text(device.sample_rate)} · {latency_ms:.0f} ms"
 

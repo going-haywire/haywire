@@ -12,8 +12,11 @@ output's Minimum latency: the least delay heard from every Device Out on it, the
 latency included, which holds raise. The refresh button reads the devices again at once.
 
 The chevron folds a row out to monitor its device, side by side: one meter per channel with a
-clip mark, the sample rate, channels, period, latency and dropouts, and for an input the audio
-it missed (`missed 120 ms`: input the device skipped while the program was busy). *Listen*
+clip mark, the sample rate and channels, then the period, latency and dropouts, and for an
+input the audio it missed (`missed 120 ms`: input the device skipped while the program was
+busy). How many numbers show is Audio's ``Diagnostics`` setting: *Warnings* (the default)
+shows the period, latency and dropouts only within 10 s of a dropout or missed input, *Quiet*
+never, *Verbose* always. *Listen*
 (OPERATE) opens an input no graph uses, so its meters show; *Test tone* (OPERATE) plays a
 short, quiet tone on an output. Folded in, the row shows one bar: its loudest channel, held for
 two seconds, green, amber after a clip or a dropout, red while the device does not work. The
