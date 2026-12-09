@@ -12,9 +12,10 @@ under the same names once they are added there::
     output = "Built-in Audio Analog Stereo"
     buffer_ms = 200
 
-``buffer_ms`` is the output's Minimum latency: the least audio each Device Out on it holds ahead,
-which holds of the program raise (``DeviceOutput``); ``DEFAULT_BUFFER_MS`` when it is left out, 0
-for as little as the device allows. The key keeps its name from when it was the Device Buffer.
+``buffer_ms`` is the output's Minimum latency: the least latency heard from each Device Out on it,
+the device's own included, which holds of the program raise (``DeviceOutput``);
+``DEFAULT_BUFFER_MS`` when it is left out, 0 for as little as the device allows. The key keeps its
+name from when it was the Device Buffer.
 
 System default is a device too, built in: each side is whichever device the sound system
 chooses now, and it is never removed. Its table holds only a ``buffer_ms``, and is written only

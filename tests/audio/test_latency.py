@@ -220,14 +220,14 @@ def test_a_latency_change_while_it_plays_applies_at_once(no_watch):
     _play(out, 0.5)
     out.set_latency(0.1)
     assert not out.playing, "the ring starts again from empty: one dropout"
-    assert out.target_frames == 4800
+    assert out.target_frames == 4800 - 240, "less the device's own 5 ms"
     while not out.playing:
         out.write(_block(0.5))
     _look(out)
-    assert out.depth >= 4800
+    assert out.depth >= out.target_frames
     out.set_latency(0.8)
-    assert out.target_frames == 38400
-    assert out.ceiling_frames > 38400, "a ring that holds it"
+    assert out.target_frames == 38400 - 240
+    assert out.ceiling_frames > out.target_frames, "a ring that holds it"
     while not out.playing:
         out.write(_block(0.5))
     assert stream.period(BLOCK).any(), "the new ring plays"
@@ -241,7 +241,7 @@ def test_a_latency_change_before_it_plays_keeps_what_is_queued(no_watch):
     assert not out.playing
     queued = out.depth
     out.set_latency(0.03)
-    assert out.target_frames == 1440
+    assert out.target_frames == 1440 - 240, "less the device's own 5 ms"
     out.write(_block(0.5))
     assert out.playing, "what was queued counts"
     assert out.depth > queued
@@ -259,7 +259,7 @@ def _raised(out: DeviceOutput, rise: LatencyRise) -> None:
 
 def test_status_says_when_and_why_the_latency_rose(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.035)
+    out = _output(FakeBackend(), latency=0.04)
     out.write(_block(0.1))
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
     _raised(out, LatencyRise(at, gap=0.082, held=0.080))
@@ -274,7 +274,7 @@ def test_status_says_when_and_why_the_latency_rose(no_watch):
 
 def test_status_names_the_ceiling_when_a_hold_was_longer(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.035)
+    out = _output(FakeBackend(), latency=0.04)
     out.write(_block(0.1))
     at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
     _raised(out, LatencyRise(at, gap=0.8, held=0.8, over_ceiling=True))
@@ -289,7 +289,7 @@ def test_the_badge_hint_carries_the_numbers(no_watch):
     mod = importlib.import_module("haybale_audio.nodes.device_out")
     from haybale_audio.manager.dropouts import DEVICE_DRY, GRAPH_LATE
 
-    out = _output(FakeBackend(), latency=0.035)
+    out = _output(FakeBackend(), latency=0.04)
     out.write(_block(0.1))
     assert mod.dropout_hint(DEVICE_DRY, out) == DEVICE_DRY.hint, "no numbers before a rise"
     _raised(out, LatencyRise(0.0, gap=0.8, held=0.8, over_ceiling=True))

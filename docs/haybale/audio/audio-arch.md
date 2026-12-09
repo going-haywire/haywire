@@ -74,14 +74,19 @@ longest hold, so Device Out does not guess it: its latency setting is the *least
 the load raises it (`haybale_audio/io/device.py`, `DeviceOutput`; the design:
 `workbench/plans/2026-12-07-audio-one-buffer-design.md`).
 
-- **The least latency.** Playback starts once the ring holds the setting, and at least a block or
-  a device period and 20 ms of the flow's jitter (the floor). Within its first second, the flow's
+- **The least latency.** The setting, the device's Minimum latency, is the least latency heard,
+  the device's own included (what the stream reports: one period on JACK). Playback starts once
+  the ring holds the setting less the device's latency, and at least a device period, or a block
+  where that is longer. A setting of 80 ms on a device with 20 ms of its own fills the ring to
+  60 ms, and the status says `minimum 80`. Where the device's latency and a period take more than
+  the setting, they are the least, and the status says so. Within its first second, the flow's
   catch-up of its own start (the device took long to open) is skipped, not kept as latency.
 - **Rising.** The ring holds up to 500 ms (the ceiling). After a hold longer than its fill, the
   ring runs dry: one dropout. The flow then writes what it owes at once, the writer puts the
-  floor's silence in front of it (joining the dropout's own), and the ring keeps both: the
-  latency has risen to the hold and the floor, and holds as long play clean. A catch-up beyond
-  the ceiling is refused and counted in `dropped_frames`; Device In keeps every frame.
+  floor's silence (a block or a device period, and 20 ms of the flow's jitter) in front of it
+  (joining the dropout's own), and the ring keeps both: the latency has risen to the hold and the
+  floor, and holds as long play clean. A catch-up beyond the ceiling is refused and counted in
+  `dropped_frames`; Device In keeps every frame.
 - **Falling.** A rate controller (`LatencyController`) holds the ring's fill at the producer's
   longest delay of the last 30 s and the floor, or at the least latency once no such delay came.
   It resamples by at most 0.1 % (1 ms a second, which nobody hears), so a raised latency glides
@@ -132,7 +137,7 @@ the load raises it (`haybale_audio/io/device.py`, `DeviceOutput`; the design:
 | Devices coming and going | reported by JACK | refresh only (restarting PortAudio can abort the process) | read again each *Device watch* while no Line is open | as macOS |
 | Revive | suspend and resume in place (PipeWire's Pulse layer) | Line closed, users reopen | Line closed, devices read again if no other Line is open, users reopen | as macOS |
 | Rate | the server's; Device In converts | the device's | the device's | the device's; WASAPI converts |
-| Minimum latency | held by Device Out's ring, on top of JACK's period | held by the ring (PortAudio's own ring without the C library) | as Linux without JACK | as Linux without JACK |
+| Minimum latency | JACK's period, and Device Out's ring the rest | the device's latency, and the ring the rest (PortAudio's own ring holds it without the C library) | as Linux without JACK | as Linux without JACK |
 
 On macOS an output opening on the device an input uses can stop the input; the input Line opens
 its stream again in place (#343). The Windows filter is built but not yet checked on a Windows
