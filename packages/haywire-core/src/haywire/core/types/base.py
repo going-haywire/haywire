@@ -23,11 +23,11 @@ class PrimitiveType[T](IType, ABC):
     stores the bare value, which is what a worker reads and an edge carries. An
     instance of the type only builds a default and saves and loads one value.
 
-    Override ``to_dict`` and ``from_dict`` to save and load the value: until #385 is
-    fixed, the inherited ``from_dict`` returns the ``@type`` default and ignores what
-    was saved. A type derived from one that overrides them inherits theirs. To coerce
-    what is written to a port (an ``int`` reaching a float port), give the type a
-    ``PrimitiveField`` subclass as its ``field_class``.
+    The inherited ``to_dict`` and ``from_dict`` save and load the value as it is,
+    which works while it is JSON: a number, a string, a bool. Override both for any
+    other value, such as a vector or a path. A type derived from one that overrides
+    them inherits theirs. To coerce what is written to a port (an ``int`` reaching a
+    float port), give the type a ``PrimitiveField`` subclass as its ``field_class``.
 
     A primitive cannot hold ``None``; a value that may be absent is ``OPTIONAL[T]``.
 
@@ -120,16 +120,18 @@ class PrimitiveType[T](IType, ABC):
     def from_dict(cls, data: dict) -> T:
         """Return the bare value loaded from ``to_dict`` output.
 
-        Until #385 is fixed, this default returns the ``@type`` default and ignores
-        ``data``; a type whose values are saved overrides it.
+        Returns the saved value as it is; a value absent from ``data``, or ``None``,
+        loads as the ``@type`` default.
 
         Args:
             data: What ``to_dict`` returned.
 
         Raises:
-            ValueError: If the type declares no default.
+            ValueError: If no value was saved and the type declares no default.
         """
-        # Default: return decorator default value
+        value = data.get("value")
+        if value is not None:
+            return value
         default_dict = getattr(cls.class_identity, "default", None)
         if isinstance(default_dict, dict) and "value" in default_dict:
             return default_dict["value"]

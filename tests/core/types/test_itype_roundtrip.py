@@ -1,9 +1,9 @@
 # tests/core/types/test_itype_roundtrip.py
 """IType to_dict/from_dict must round-trip the actual value (P3 prerequisite).
 
-The base PrimitiveType.from_dict stub returns the type default; COLOR and the
-VEC* types relied on it and silently dropped their value. The JSON settings
-cutover routes tier reads through from_dict, so these must round-trip.
+COLOR and the VEC* types override from_dict; a saved color or vector that loaded as
+the default dropped the user's value. The JSON settings cutover routes tier reads
+through from_dict, so these must round-trip.
 """
 
 from __future__ import annotations
