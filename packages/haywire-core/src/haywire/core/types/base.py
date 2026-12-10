@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from abc import ABC
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
@@ -88,7 +89,7 @@ class PrimitiveType[T](IType, ABC):
             if hasattr(self.__class__, "class_identity"):
                 default_dict = getattr(self.__class__.class_identity, "default", None)
                 if isinstance(default_dict, dict):
-                    value = default_dict.get("value")
+                    value = copy.deepcopy(default_dict.get("value"))
 
         if value is None:
             raise TypeError(f"{self.__class__.__name__}() missing required argument: 'value'")
@@ -134,7 +135,7 @@ class PrimitiveType[T](IType, ABC):
             return value
         default_dict = getattr(cls.class_identity, "default", None)
         if isinstance(default_dict, dict) and "value" in default_dict:
-            return default_dict["value"]
+            return copy.deepcopy(default_dict["value"])
         raise ValueError(
             f"{cls.__name__}.from_dict has no value to return: no class_identity.default "
             f"is configured. Override from_dict in subclasses, or set a default in @type(default=...)."
@@ -201,12 +202,13 @@ class BaseType(IType, ABC):
         Helper method used by default to_dict/from_dict implementations.
 
         Returns:
-            dict: Default kwargs from decorator, or empty dict if not available
+            dict: A copy of the default kwargs from the decorator, or an empty dict
+            if not available
         """
         if hasattr(cls, "class_identity"):
             default_dict = getattr(cls.class_identity, "default", None)
             if isinstance(default_dict, dict):
-                return default_dict
+                return copy.deepcopy(default_dict)
         return {}
 
     def to_dict(self) -> dict:

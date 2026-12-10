@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -114,7 +115,8 @@ class IType(ABC):
         Args:
             default_override: Constructor kwargs for the field's initial value,
                 replacing the ``default`` the ``@type`` decorator declared. An
-                empty dict counts as absent and the declared default is used.
+                empty dict counts as absent and the declared default is used. The
+                field keeps its own copy of either.
 
         Raises:
             ValueError: If the type declares no ``field_class``.
@@ -133,6 +135,8 @@ class IType(ABC):
         default_kwargs = default_override or {}
         if not default_kwargs and hasattr(cls, "class_identity"):
             default_kwargs = getattr(cls.class_identity, "default", {})
+        # Each field owns its default: a list or dict in it is never another field's (#386).
+        default_kwargs = copy.deepcopy(default_kwargs)
 
         from haywire.core.types.base import _field_holding_absence
         from haywire.core.types.wire import declaring_type_of
@@ -485,7 +489,7 @@ class IType(ABC):
     def create_default(cls):
         """Create a default instance.
 
-        Default implementation uses the 'default' dict from @type decorator
+        Default implementation uses a copy of the 'default' dict from @type decorator
         as constructor kwargs. Override this method for complex default logic.
 
         Returns:
@@ -498,7 +502,7 @@ class IType(ABC):
             default_kwargs = {}
 
         try:
-            return cls(**default_kwargs)
+            return cls(**copy.deepcopy(default_kwargs))
         except Exception as e:
             raise TypeError(
                 f"Cannot create default instance of {cls.__name__} using default={default_kwargs}. "
