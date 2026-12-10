@@ -242,6 +242,8 @@ class DeviceOutput:
         growth: Seconds the buffer may grow above its least latency after a hold; 0 never.
         drain_speed: Seconds of grown buffer drained a second; 0 cuts it at once.
         drain_delay: Seconds without a hold as long before the grown buffer drains.
+        clock: Returns the monotonic seconds the producer's delays, the looks and the drain are
+            timed by, the ``HoldWatch``'s too; a test moves its own on instead of sleeping.
     """
 
     def __init__(
@@ -255,6 +257,7 @@ class DeviceOutput:
         growth: float = DEFAULT_GROWTH_SECONDS,
         drain_speed: float = DEFAULT_DRAIN_SPEED,
         drain_delay: float = DEFAULT_DRAIN_DELAY_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if latency is not None and latency < 0:
             raise ValueError(f"latency must not be negative, got {latency}")
@@ -269,6 +272,7 @@ class DeviceOutput:
         self._growth = growth
         self._drain_speed = drain_speed
         self._drain_delay = drain_delay
+        self._clock = clock
         self._refill = 0
         """Frames of a catch-up still to come while the latency is ``fixed``: it refills to the least."""
         self._lines = lines or own_lines(output_backend=backend)
@@ -397,7 +401,7 @@ class DeviceOutput:
     @property
     def longest_recent_delay(self) -> float:
         """Seconds of the producer's longest delay within the last ``drain_delay``; 0 without one."""
-        since = time.monotonic() - self._drain_delay
+        since = self._clock() - self._drain_delay
         return max((gap for at, _, gap in list(self._gaps) if at >= since), default=0.0)
 
     @property
@@ -471,7 +475,7 @@ class DeviceOutput:
         controller = self._controller
         if controller is None or not self.sample_rate:
             return 0.0
-        now = time.monotonic()
+        now = self._clock()
         gaps = list(self._gaps)
         longest = max(gaps, key=lambda g: g[2], default=None)
         waiting = max(0.0, longest[0] + self._drain_delay - now) if longest is not None else 0.0
@@ -492,7 +496,7 @@ class DeviceOutput:
         if self._line is None and not self._attach(block):
             self.dropped += 1
             return
-        gap = self._note_write(time.monotonic(), block.frames / block.sample_rate)
+        gap = self._note_write(self._clock(), block.frames / block.sample_rate)
         self._last_fill = self._fill
         with self._lock:
             line, ring = self._line, self._ring
@@ -522,7 +526,7 @@ class DeviceOutput:
             data = np.zeros((frames, line.channels), dtype=np.float32)
             data[:, : self.channels] = planar.T
             if self._playing:
-                data = self._skip_start(data, time.monotonic())
+                data = self._skip_start(data, self._clock())
                 kept = self._within_ceiling(ring, data)
                 self._refused += len(data) - len(kept)
                 data = kept
@@ -541,7 +545,7 @@ class DeviceOutput:
                     line.play(ring)
                     self._playing = True
                     self._steer_fill = self._queued
-                    self._looked_at = self._started_at = time.monotonic()
+                    self._looked_at = self._started_at = self._clock()
                     self._started_fill = self._written - self._queued
                     controller.reset()
 
@@ -679,7 +683,7 @@ class DeviceOutput:
             return 0
         self._fill = self._fill_bound = counts.fill
         self._peak_fill = max(self._peak_fill, counts.fill)
-        now = time.monotonic()
+        now = self._clock()
         if now - self._looked_at <= io_lines.WATCH_SECONDS + LATE_LOOK_SECONDS:
             self._steer_fill = counts.fill
         self._looked_at = now

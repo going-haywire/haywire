@@ -22,7 +22,7 @@ from haybale_audio.io.streams import OutputRing
 from haybale_audio.manager.dropouts import DEVICE_DRY, DropoutWatch
 from haybale_audio.value import AudioBlock
 from tests.conftest import make_node
-from tests.wait import wait_until
+from tests.wait import linux_only, wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -364,6 +364,7 @@ def test_a_device_whose_stream_failed_closes_its_line_and_the_next_write_takes_a
     out.close()
 
 
+@linux_only
 def test_a_device_that_takes_no_audio_is_silent_until_it_takes_again(monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.01)

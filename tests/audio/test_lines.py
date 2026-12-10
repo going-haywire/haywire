@@ -27,7 +27,7 @@ from tests.audio.test_audio_devices_state import BUILT_IN, HEADSET, FakeSystem
 from tests.audio.test_device_in import FakeInputBackend
 from tests.audio.test_device_out import FakeBackend
 from tests.conftest import make_node
-from tests.wait import wait_until
+from tests.wait import linux_only, wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -297,6 +297,7 @@ def test_a_stream_that_does_not_start_again_closes_its_line_for_a_new_one():
 # -- health ---------------------------------------------------------------------------------
 
 
+@linux_only
 def test_an_open_device_is_working_and_silent_once_it_delivers_nothing(state, system, monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     monkeypatch.setattr("sys.platform", "linux")

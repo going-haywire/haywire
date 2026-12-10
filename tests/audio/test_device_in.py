@@ -21,7 +21,7 @@ from haybale_audio.io.lines import LINE_BLOCK
 from haybale_audio.io.streams import InputCallback
 from haybale_audio.manager.dropouts import BUSY, DropoutWatch, input_dropouts
 from tests.conftest import make_node
-from tests.wait import wait_until
+from tests.wait import linux_only, wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -206,6 +206,7 @@ def test_channels_the_device_does_not_have_are_refused():
         DeviceInput(None, channels=tuple(range(3, 10)), backend=FakeInputBackend(channels=8)).open()
 
 
+@linux_only
 def test_a_line_that_delivers_nothing_is_silent_until_it_delivers_again(monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     device, stream = _opened(FakeInputBackend())
