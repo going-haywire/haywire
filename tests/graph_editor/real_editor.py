@@ -141,6 +141,18 @@ async def open_in_two_sessions(user: User, studio: Studio, *, nodes: Sequence[st
     return await _open_in_sessions(user, studio, [studio.session, studio.new_session()], nodes, None)
 
 
+async def open_side_by_side(
+    user: User, studio: Studio, documents: Sequence[Sequence[str]]
+) -> list[OpenGraph]:
+    """Open one graph per item of ``documents`` in an editor of its own, side by side, all in one session.
+
+    Two panes of one window, as the edit area and the aside each show a graph. Each item is the
+    ``nodes`` of :func:`open_graph_editor`; the last editor drawn holds the session.
+    """
+    made = [_new_graph(studio, nodes, None) for nodes in documents]
+    return await _draw_editors(user, studio, [(studio.session, entry, ids) for entry, ids in made])
+
+
 async def _open_in_sessions(
     user: User,
     studio: Studio,
@@ -150,11 +162,19 @@ async def _open_in_sessions(
     *,
     drawn: bool = True,
 ) -> list[OpenGraph]:
+    entry, node_ids = _new_graph(studio, nodes, prepare)
+    panes = [(session, entry, node_ids) for session in sessions]
+    return await _draw_editors(user, studio, panes, drawn=drawn)
+
+
+async def _draw_editors(
+    user: User, studio: Studio, panes: Sequence[tuple[Any, Any, list[str]]], *, drawn: bool = True
+) -> list[OpenGraph]:
+    """Draw a graph editor per ``(session, entry, node ids)`` in ``panes``, side by side on one page."""
     from haybale_graph_editor.editors.graph_editor import GraphEditor
     from haywire.ui.editor.registry import EditorRegistry
     from haywire.ui.editor.wrapper import EditorWrapper
 
-    entry, node_ids = _new_graph(studio, nodes, prepare)
     registry = studio.library_service.injector.get(EditorRegistry)
     wrappers = [
         EditorWrapper(
@@ -164,14 +184,14 @@ async def _open_in_sessions(
             session,
             binding_id=entry.binding_id,
         )
-        for session in sessions
+        for session, entry, _ids in panes
     ]
     drawn_in: list[Any] = []
 
     @ui.page("/")
     def _page() -> None:
         drawn_in.clear()
-        for wrapper in wrappers:
+        for wrapper, (_session, entry, _ids) in zip(wrappers, panes, strict=True):
             if not drawn:
                 with ui.tabs(), ui.tab(entry.binding_id) as tab:
                     wrapper.render_tab_into(orientation="horizontal")
@@ -184,7 +204,7 @@ async def _open_in_sessions(
 
     await user.open("/")
     opened = []
-    for wrapper, session, panel in zip(wrappers, sessions, drawn_in, strict=True):
+    for wrapper, (session, entry, node_ids), panel in zip(wrappers, panes, drawn_in, strict=True):
         errors = wrapper.state.get_errors()
         assert not errors, f"the graph editor failed to draw: {errors}"
         opened.append(
@@ -227,6 +247,11 @@ class GraphTabs:
     def focus(self, user: User, opened: OpenGraph) -> None:
         """Click ``opened``'s tab in the slot's bar."""
         UserInteraction(user, {self._tab(user, opened)}, None).click()
+
+    def close(self, user: User, opened: OpenGraph) -> None:
+        """Click the close button on ``opened``'s tab; the slot closes it once the editor agrees."""
+        (button,) = [el for el in self._tab(user, opened).descendants() if isinstance(el, ui.button)]
+        UserInteraction(user, {button}, None).click()
 
     def is_open(self, user: User, opened: OpenGraph) -> bool:
         """Whether ``opened``'s tab is still in the slot's bar."""
@@ -323,6 +348,13 @@ def canvas_of(user: User, opened: OpenGraph | None = None) -> Any:
 
     (canvas,) = [el for el in _within(user, GraphCanvasVue, opened) if _shown(el)]
     return canvas
+
+
+def canvases_of(user: User, opened: OpenGraph | None = None) -> list[Any]:
+    """Every graph canvas on the page, or in ``opened``'s editor, on screen or not, oldest first."""
+    from haywire.ui.components.graph.canvas import GraphCanvasVue
+
+    return _within(user, GraphCanvasVue, opened)
 
 
 def browser_sends(user: User, event: Any, opened: OpenGraph | None = None) -> None:

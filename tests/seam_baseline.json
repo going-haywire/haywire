@@ -937,12 +937,6 @@
   "new": 1,
   "private": 35
  },
- "tests/graph_editor/test_graph_editor_views.py": {
-  "call_asserts": 30,
-  "mocks": 34,
-  "new": 2,
-  "private": 112
- },
  "tests/graph_editor/test_group_verbs.py": {
   "call_asserts": 6,
   "mocks": 16,

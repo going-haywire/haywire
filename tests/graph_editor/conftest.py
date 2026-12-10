@@ -29,6 +29,7 @@ def make_ctx_with_selection():
 
 
 from tests.core.test_macro.test_detach_placement import macro_folder  # noqa: E402, F401
+from tests.graph_editor.test_graph_editor_placement_levels import macros  # noqa: E402, F401
 
 
 @pytest.fixture(autouse=True)
