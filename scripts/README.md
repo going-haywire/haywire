@@ -15,6 +15,7 @@ Maintenance scripts run by humans or CI.
 | `release_sweep.py`          | Report what a release means for the organisation's libraries.        |
 | `finish.py`                 | Delete a merged branch's local and remote branch and its worktree.   |
 | `tasks.py`                  | List the tasks in flight: worktrees, their PRs and agent sessions.   |
+| `rerun_lost_jobs.py`        | Rerun, once, the macOS jobs GitHub lost in a CI run (`ci-rerun-lost.yml`); `--dry-run` checks a run. |
 
 `worktree_setup.py`, `finish.py` and `tasks.py` are links to the copies in `dev/scripts/`, which the org's library
 repositories reach through the core clone beside them; edit them there.
