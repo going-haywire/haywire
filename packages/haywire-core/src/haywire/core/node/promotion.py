@@ -128,7 +128,7 @@ def _bind_port(port, bag: Settings, desc: setting) -> None:
 
     The setting keeps its opinion: an unset mirror field keeps tracking its
     global in the cell's own value while an edge's value stands in front of
-    it. See ADR 0040.
+    it. See ADR 0105.
     """
     port.bind_field(bag._cell_for(desc))
 

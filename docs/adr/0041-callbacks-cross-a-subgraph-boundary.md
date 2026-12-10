@@ -2,12 +2,12 @@
 name: callbacks-cross-a-subgraph-boundary
 description: An immediate interface port relays each write across the card at wiring time, as a reroute does along an edge; reconcile resyncs both sides, execution copies only deferred values, a bare ADD grows any flow, and a graph tree validates under one lock — supersedes ADR 0036's "A callback may not cross the boundary"
 status: accepted
-see-also: ADR-0036, ADR-0037, ADR-0038, ADR-0039, ADR-0040
+see-also: ADR-0036, ADR-0037, ADR-0038, ADR-0105
 ---
 
 # Callbacks cross a Subgraph boundary through an immediate relay
 
-**Context.** ADR 0036 refused callback crossings: a boundary node copies values when it executes, a subscription must arrive without anything executing, and a relayed copy would re-key the emitter's pool so that unlinking outside never reached inside. Two later changes removed both reasons. A reroute relays an immediate write at once from its inlet's `on_change` (ADR 0039), and an unlinked inlet shows its own value — for a callback, an empty name the emitter's pool drops (ADR 0040) — so removing any edge on a relay path unsubscribes through the next edge's own key. ADR 0036 also said the growing slot grows an `EXEC` port; it could not, because a bare `ADD` is `FlowType.DATA` and formal validation requires equal flows.
+**Context.** ADR 0036 refused callback crossings: a boundary node copies values when it executes, a subscription must arrive without anything executing, and a relayed copy would re-key the emitter's pool so that unlinking outside never reached inside. Two later changes removed both reasons. A reroute relays an immediate write at once from its inlet's `on_change` (ADR 0105), and an unlinked inlet shows its own value — for a callback, an empty name the emitter's pool drops (ADR 0105) — so removing any edge on a relay path unsubscribes through the next edge's own key. ADR 0036 also said the growing slot grows an `EXEC` port; it could not, because a bare `ADD` is `FlowType.DATA` and formal validation requires equal flows.
 
 **Decision.**
 

@@ -49,11 +49,12 @@ looks to a person: the [studio tour](../../use/studio-tour.md).
 - Editors, panels and the shell never call each other: a change travels as a signal. An
   observation ([`Signal`](../../reference/api/Signal.md)) says what happened; an imperative
   ([`CommandSignal`](../../reference/api/CommandSignal.md)) asks for a change to the layout.
-  A signal carries no state: a subscriber reads what changed from its owner (session
-  state, app state, the graph). The [signals guide](../../guides/signals.md) has the
+  A signal carries only what a subscriber cannot read from state (a delta, a reason, a
+  transient input); for a fact about state it carries nothing, and the subscriber reads it
+  from its owner (session state, app state, the graph). The [signals guide](../../guides/signals.md) has the
   authoring side.
 - A bus matches by exact class: a handler subscribed to a class does not receive its
-  subclasses. A library that subscribes to another library's signal class lists that
+  subclasses ([ADR 0108](../../adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions.md)). A library that subscribes to another library's signal class lists that
   library as a dependency, so a hot reload reloads both and the class still matches.
 - A handler that raises does not stop the others. One subscribed on the bus directly is
   recorded in the error ledger
@@ -87,7 +88,8 @@ document), [0029](../../adr/0029-surface-model.md) (surfaces),
 [0050](../../adr/0050-keyboard-commands-are-editor-addressed-command-signals.md)
 (keyboard commands), [0061](../../adr/0061-errors-reach-the-ledger-at-named-boundaries.md)
 (errors), [0084](../../adr/0084-a-library-imports-the-framework-through-the-author-api.md)
-(the author API). API: [`SessionContext`](../../reference/api/SessionContext.md),
+(the author API), [0108](../../adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions.md)
+(the signal fabric). API: [`SessionContext`](../../reference/api/SessionContext.md),
 [`Signal`](../../reference/api/Signal.md),
 [`CommandSignal`](../../reference/api/CommandSignal.md),
 [`signal_field`](../../reference/api/signal_field.md),

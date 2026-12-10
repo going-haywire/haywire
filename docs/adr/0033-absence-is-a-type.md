@@ -1,13 +1,13 @@
 ---
 name: absence-is-a-type
 description: A setting that can hold "no value" expresses it through its IType (OPTIONAL[T], a new WrapperType family), not through a flag on setting() or the set-or-unset opinion axis
-status: superseded-in-part by ADR-0046
+status: superseded-in-part by ADR-0105
 see-also: ADR-0013, ADR-0014, ADR-0017, ADR-0019
 ---
 
 # Absence is a value, and a value's domain is its type
 
-> **Absence beyond `PrimitiveField` storage**: on a wire type that `holds_absence`, a `BaseField` type holds absence too ([ADR 0046](0046-callback-absence-and-immediate-guards.md)). `OPTIONAL` itself is unchanged, and saves absence as `null`.
+> **Absence beyond `PrimitiveField` storage**: on a wire type that `holds_absence`, a `BaseField` type holds absence too ([ADR 0105](0105-how-an-edge-carries-a-value-to-a-port.md)). `OPTIONAL` itself is unchanged, and saves absence as `null`.
 
 **Context.** A settings field always holds a value; there is no null. Wrapping
 an external library means mirroring its parameters onto settings, and real
@@ -233,4 +233,4 @@ same stamped contract every other surface reads.
 
 ## Amendment — callback absence withdrawn (2026-09)
 
-A callback port briefly held absence so an unlinked callback inlet could end a subscription. ADR 0040 replaced that: a callback's default is an ordinary value (an empty name for `CALLBACK`) that an emitter's pool reads as "no subscription", so absence stays what this ADR says — a value of `OPTIONAL[T]`, for `PrimitiveField`-stored elements only. `@type` now rejects a primitive type whose default holds no value: a primitive instance cannot hold `None`, so such a type's port used to raise `TypeError` only at its first save.
+A callback port briefly held absence so an unlinked callback inlet could end a subscription. ADR 0105 replaced that: a callback's default is an ordinary value (an empty name for `CALLBACK`) that an emitter's pool reads as "no subscription", so absence stays what this ADR says — a value of `OPTIONAL[T]`, for `PrimitiveField`-stored elements only. `@type` now rejects a primitive type whose default holds no value: a primitive instance cannot hold `None`, so such a type's port used to raise `TypeError` only at its first save.

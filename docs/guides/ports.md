@@ -137,7 +137,7 @@ being closed, so neither has an eye
 
 A swinglet is a port that may be either end of an edge, on any wire type, so a card needs
 one pin where an inlet and an outlet would need two
-([ADR 0048](../adr/0048-swinglets.md)):
+([ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md)):
 
 ```python
 self.add(FLOAT.as_swinglet("value", default=0.0))

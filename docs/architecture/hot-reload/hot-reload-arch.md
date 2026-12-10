@@ -39,7 +39,7 @@ own kind. Which libraries are watched is in
 | Edge | Rebuilds against the new ports and adapter chains, and unlinks if it no longer passes ([edges](../execution/edges/edges-arch.md)). |
 | Adapter | Each edge whose chain holds it builds its chain again. |
 | Widget, skin | The cards that use it redraw. |
-| State | The old instance is disabled and a new one enabled; what it held is lost ([session and state](../session-and-state/session-and-state-arch.md#invariants)). |
+| State | The old instance is disabled and a new one enabled; what it held is lost ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md), [session and state](../session-and-state/session-and-state-arch.md#invariants)). |
 | Settings | The schema is registered again under the same keys, and the values in both settings files are read back for them. |
 | Panel, editor | The next draw builds it from the new class, and its panel or slot redraws. |
 | Theme | Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed. |
@@ -56,7 +56,7 @@ from scratch, under its `autorestart` policy ([execution](../execution/execution
   its old instance and shows the error on its card.
 - A wire type is not a component, so its module reloads as a helper of the modules that
   import it. A library imports a wire type by its module path, which the cascade follows
-  ([ADR 0042](../../adr/0042-wire-types-replace-flowtype.md)).
+  ([ADR 0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - A hot reload records no undo step ([ADR 0062](../../adr/0062-a-reload-keeps-the-previous-setup.md)).
 - Hot reload is for development. A module's old objects stay in memory while anything holds
   them; a restart is the only full clean-up.
@@ -64,9 +64,9 @@ from scratch, under its `autorestart` policy ([execution](../execution/execution
 ## Links
 
 Decisions: [0038](../../adr/0038-a-placements-interior-is-runtime-state.md),
-[0042](../../adr/0042-wire-types-replace-flowtype.md),
 [0058](../../adr/0058-a-broken-node-keeps-its-data.md),
-[0062](../../adr/0062-a-reload-keeps-the-previous-setup.md).
+[0062](../../adr/0062-a-reload-keeps-the-previous-setup.md),
+[0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md).
 API: [`BaseNode.on_class_reloaded`](../../reference/api/BaseNode.md#on_class_reloaded),
 [`NodeWrapper`](../../reference/api/NodeWrapper.md),
 [`MacroRegistry`](../../reference/api/MacroRegistry.md),
