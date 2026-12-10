@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from haybale_audio.icons import icon as icons
 from haybale_audio.settings.audio_settings import AudioSettings
 from haywire.api.workbench import BarnsSurface, BasePanel, PanelLayout, panel, render_schema
 
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     label="Audio",
     description="How the sound devices are watched, kept open and metered, and how far and how fast "
     "Device Out's buffer grows and drains.",
-    icon="graphic_eq",
+    icon=icons.devices,
     order=10,
     default_open=False,
 )

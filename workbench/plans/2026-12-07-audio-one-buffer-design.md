@@ -294,4 +294,23 @@ The choices:
 3. Latency that follows the load (point 2), and its feedback (point 3), with one latency setting
    that changes while it plays (*Decided (2026-12-08)* 3 and 7). **Done** (2026-12-08,
    `feat/audio-latency-follows-load`; *Decided (2026-12-08): step 3's choices*).
-4. Live check: the tone test in the studio on the MacBook speakers, with the owner.
+4. Live check: the tone test in the studio on the MacBook speakers, with the owner. **Done**
+   (2026-12-10; *Live check (2026-12-10)*).
+
+## Live check (2026-12-10)
+
+Studio on master `96c674f07`, macOS, MacBook Pro Speakers. Graph: two File Players → Audio Mixer
+(Audio Clock) → Device Out on System default. Load: a 512-node graph, then a webcam graph that
+loads its models.
+
+1. **Plays clean:** ok.
+2. **Under load:** holds of 1.4–1.7 s (the webcam graph's model load holds the interpreter) drop
+   out and do not grow the buffer, by design: the Audio Clock skips its backlog after 0.5 s, and
+   1.6 s is beyond Buffer growth's 500 ms. They need the model load out of the audio process:
+   #428 or #427. Short holds grow the buffer by the hold (11 → 22 ms, up to 212 ms).
+3. **Buffer growth 0:** dropouts, no growth: ok.
+4. **Minimum latency 80 ms:** the node plays 81 ms: ok.
+
+Findings, in [#452](https://github.com/going-haywire/haywire/issues/452#issuecomment-7601383222):
+dropouts while the buffer held more than the hold, after Audio Mixer waits; a log line that names
+the wrong cause and "It grew to 0[ms]".
