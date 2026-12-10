@@ -406,6 +406,8 @@ class _Burst:
     most_buffer: float = 0.0
     longest_came: bool = False
     """Whether the longest hold's catch-up came: only then would more Buffer growth have kept it."""
+    explained: bool = False
+    """Whether any of them followed a hold longer than the buffer: else no setting explains them."""
 
 
 class PlaybackLog:
@@ -514,6 +516,7 @@ class PlaybackLog:
         if delay is not None:
             if delay.gap >= burst.longest_hold:
                 burst.longest_came = catch_up_came(out, delay)
+            burst.explained = burst.explained or delay.gap > delay.buffer
             burst.longest_hold = max(burst.longest_hold, delay.gap)
             burst.least_buffer = min(burst.least_buffer, delay.buffer)
             burst.most_buffer = max(burst.most_buffer, delay.buffer)
@@ -611,6 +614,8 @@ def dropout_text(
         return f"{silence}; no hold noted: the graph delivers too slowly, or the device took more."
     last = "" if late == 1 else "the last: "
     held = f"{last}{_cause(delay)}; buffer held {delay.buffer * 1000:.0f}[ms]"
+    if delay.gap <= delay.buffer:
+        return f"{silence}: {held}. The hold was shorter than the buffer: the device took more than it got."
     if out.fixed:
         grew = f"Buffer growth 0: holds longer than {delay.buffer * 1000:.0f}[ms] drop out."
     elif delay.over_growth:
@@ -647,6 +652,8 @@ def summary_text(out: DeviceOutput, burst: _Burst, seconds: float) -> str:
     )
     if not burst.dropouts:
         return f"{head}. The graph stopped delivering: no buffer helps."
+    if not burst.explained:
+        return f"{head}. Every hold was shorter than the buffer: the device took more than it was given."
     needed = burst.longest_hold * 1000 + out.floor_ms
     advice = f"{head}. Would have played clean: Minimum latency {round(needed + _device_ms(out))}[ms]"
     if out.fixed:

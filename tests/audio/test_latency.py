@@ -631,6 +631,50 @@ def test_the_log_tells_each_growth_once_and_when_the_buffer_is_back(no_watch, ca
     out.close()
 
 
+def test_a_hold_shorter_than_the_buffer_is_not_given_as_the_dropouts_cause(no_watch):
+    """Live check round 3 of #446: "busy for 7[ms]; buffer held 63[ms]. It grew to 68[ms]"."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out = _output(FakeBackend(), latency=0.04)
+    out.write(_block(0.1))
+    _grown(out, LatencyRise(0.0, gap=0.007, held=0.007, buffer=0.063))
+    text = mod.dropout_text(out, 1, 0, 144, out.rise)
+    assert {7, 63} <= _numbers(text), "the hold, and the buffer that covered it"
+    assert round(out.queue_ms) not in _numbers(text), "no growth claimed for it"
+    out.close()
+
+
+def test_the_summary_offers_no_setting_where_every_hold_was_shorter_than_the_buffer(no_watch, caplog):
+    """Live check round 3 of #446: "Would have played clean: Minimum latency 63[ms]" with 63 to 130 held."""
+    from haybale_audio.manager.dropouts import DEVICE_DRY
+
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, stream = _playing(FakeBackend(), latency=0.05)
+    _play(out, 0.5)
+    now = [0.0]
+    log = _log(mod, now)
+    log.look(out)
+    time.sleep(0.03)  # a hold of 30 ms, shorter than the 45 ms the buffer holds
+    out.write(_block(0.5))
+    for _ in range(10):  # then the flow writes on, slower than the device plays: dry
+        out.write(_block(0.5))
+        for _ in range(3):
+            stream.period(BLOCK)
+    _look(out)
+    hold = out.last_delay
+    assert hold is not None
+    assert 0 < hold.gap < hold.buffer, "a hold noted, shorter than the buffer"
+    log.look(out, DEVICE_DRY)
+    now[0] += 1.0
+    log.look(out, DEVICE_DRY)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    caplog.clear()
+    log.look(out, None)
+    (summary,) = _warnings(caplog, mod)
+    assert "Minimum latency" not in summary, "no setting offered"
+    assert "Buffer growth" not in summary
+    out.close()
+
+
 def test_the_badge_hint_says_what_to_change_without_numbers(no_watch):
     """The hint changes only with the cause; the numbers are the log's (#446)."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
