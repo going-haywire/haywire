@@ -16,11 +16,19 @@ those leave out.
   them, and when it cancels the ready run, the macOS jobs show as cancelled (and the PR
   as failing). Mark a draft ready only after its first run has started, or re-run the
   cancelled run (`gh run rerun <id>`).
-- **Two workflows run from `master`, never from the pull request.** `test-results.yml`
-  (`workflow_run`, after CI) publishes the test report, and `pr-intake.yml`
-  (`pull_request_target`) sets `needs introduction` and `agent files`. Both hold write
-  rights and only read data from the pull request, so a change to either takes effect
-  after its merge, never in the pull request that makes it.
+- **GitHub sometimes loses a macOS job.** With no macOS runner free, it cancels the job
+  after 15 minutes without a step, annotated "The job was not acquired by Runner of type
+  hosted even after multiple attempts" (#454). `ci-rerun-lost.yml` reruns such jobs once,
+  in the run's first attempt, when nothing else in the run failed and no newer run exists
+  for the branch. A job lost again, or lost beside a real failure, waits for a person:
+  `gh run rerun <id> --failed`. A job cancelled by a newer push is not lost; its annotation
+  names the concurrency group.
+- **Three workflows run from `master`, never from the pull request.** `test-results.yml`
+  (`workflow_run`, after CI) publishes the test report, `ci-rerun-lost.yml` (the same) reruns
+  lost macOS jobs, and `pr-intake.yml` (`pull_request_target`) sets `needs introduction`
+  and `agent files`. They hold write rights and only read data from the pull request, so a
+  change to any of them takes effect after its merge, never in the pull request that makes
+  it.
 - **Actions are pinned to commits**, with the version as a comment; Dependabot proposes a
   grouped update weekly. A new Action goes in pinned the same way.
 - **Linux and macOS differ in registration order** (the filesystem's order), so code that

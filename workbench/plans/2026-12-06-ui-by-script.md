@@ -4,7 +4,7 @@ Date: 2026-12-06 · Branch: `docs/ui-by-script-design` · Issue: [#379](https://
 
 | | |
 |---|---|
-| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*) and, decided 2026-12-07 (1a), `docs.yml` running the generator before its strict build; slice 3 landed by [#421](https://github.com/going-haywire/haywire/pull/421): the bake links pictures to the site, and the publish workflows do not run the generator, since the bake needs only the links (decided 2026-12-07, 1a on #421); slice 4 open |
+| Status | decided 2026-12-06: 1 c · 2 a · 3 a · 4 c · 5 a · 6 a · 7 a (the session id may show) · 8 b · 9 a · 10 a (*Decisions*); slice 1 landed by [#398](https://github.com/going-haywire/haywire/pull/398); slice 2 landed by [#417](https://github.com/going-haywire/haywire/pull/417): the generator, three scenes, the `docs` job (CI's time under *Where images live*) and, decided 2026-12-07 (1a), `docs.yml` running the generator before its strict build; slice 3 landed by [#421](https://github.com/going-haywire/haywire/pull/421): the bake links pictures to the site, and the publish workflows do not run the generator, since the bake needs only the links (decided 2026-12-07, 1a on #421); slice 4 landed by [#453](https://github.com/going-haywire/haywire/pull/453): numbered callouts a scene draws in the page (`Callout` in `scripts/scenes.py`), used by the studio tour; P10 landed |
 
 ## Summary
 
@@ -314,7 +314,9 @@ Not chosen: workarounds in the scene runner (coordinates, structural selectors),
    [#421](https://github.com/going-haywire/haywire/pull/421). The publish workflows do not
    run the generator (owner, 2026-12-07: 1a), unlike the plan: the bake needs the links, not the files (`docs.yml` runs it
    since slice 2).
-4. **Callouts** (decision 8 b).
+4. **Callouts** (decision 8 b). Landed by
+   [#453](https://github.com/going-haywire/haywire/pull/453): a shot's `Callout`s, numbered in
+   order and drawn just before the capture; the studio tour numbers four slots.
 
 P6's pages link the scenes as slice 2 lands them. The last slice marks P10 done in the parent
 plan's *Work packages* table.

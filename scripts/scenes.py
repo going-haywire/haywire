@@ -9,6 +9,9 @@ a page shows a scene by linking that file. The design: ``workbench/plans/2026-12
 
 A new scene is a function taking a :class:`Studio` and returning a :class:`Shot`, added to
 :data:`SCENES` and linked from a page with alt text that says what the picture shows.
+
+A shot can carry numbered :class:`Callout` marks, drawn in the page just before the capture:
+the picture shows the numbers, the page's text says what each one is.
 """
 
 from __future__ import annotations
@@ -44,21 +47,49 @@ HELLO_TEXT = "Hello from my first graph"
 #: How long a first drawing may take to send its node sizes.
 SIZES_TIMEOUT_S = 10.0
 
+#: A callout's radius and the least gap between it and its target's edge, in CSS pixels.
+CALLOUT_RADIUS = 14
+CALLOUT_MARGIN = 6
+#: The callouts' layer: drawn by a scene only, above every overlay of the studio's ladder
+#: (``docs/reference/design-guide.md``, *Z-Index Scale*) and below its tooltip tier.
+_CALLOUT_CSS = (
+    "position: fixed; display: flex; align-items: center; justify-content: center;"
+    f" width: {2 * CALLOUT_RADIUS}px; height: {2 * CALLOUT_RADIUS}px; border-radius: 50%;"
+    " background: var(--hw-accent); color: var(--hw-text-on-accent);"
+    " box-shadow: 0 0 0 3px var(--hw-bg-page); font-weight: 700; font-size: 15px;"
+    " line-height: 1; pointer-events: none; z-index: calc(var(--hw-z-menu-over-menu) + 1);"
+)
+
 
 class SceneError(RuntimeError):
     """A scene step failed: a Farmhand call was refused, or the studio logged an error."""
 
 
 @dataclass(frozen=True)
+class Callout:
+    """A numbered mark on what ``target`` (a CSS selector, never by wording) selects.
+
+    ``at`` places the mark in the target's box, as fractions of its width and height from
+    its top-left corner; the mark always lies wholly inside the box. A shot numbers its
+    callouts 1, 2, … in order.
+    """
+
+    target: str
+    at: tuple[float, float] = (0.5, 0.5)
+
+
+@dataclass(frozen=True)
 class Shot:
     """What a scene captures: ``selector`` names one element, ``None`` the whole window.
 
-    ``after`` runs once the picture is taken, such as stopping a graph the scene started.
+    ``callouts`` are drawn over the page before the capture, numbered in order. ``after``
+    runs once the picture is taken, such as stopping a graph the scene started.
     """
 
     page: Page
     selector: str | None = None
     after: Callable[[], object] | None = None
+    callouts: tuple[Callout, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -183,6 +214,55 @@ def settle(page: Page) -> None:
     next_frames(page, 2)
 
 
+def callout_centre(box: tuple[float, float, float, float], at: tuple[float, float]) -> tuple[float, float]:
+    """Return where a callout's centre goes in ``box`` (x, y, width, height, CSS pixels).
+
+    The point ``at`` names is moved inward until the whole mark, margin included, lies in
+    the box; along an axis too short for the mark, the mark sits in the middle.
+    """
+    inset = CALLOUT_RADIUS + CALLOUT_MARGIN
+
+    def along(start: float, length: float, fraction: float) -> float:
+        if length < 2 * inset:
+            return start + length / 2
+        return min(max(start + fraction * length, start + inset), start + length - inset)
+
+    x, y, width, height = box
+    return along(x, width, at[0]), along(y, height, at[1])
+
+
+def draw_callouts(page: Page, callouts: tuple[Callout, ...]) -> None:
+    """Draw ``callouts`` over the page, numbered 1, 2, … in order.
+
+    Raises:
+        SceneError: a callout's target is missing or not shown.
+    """
+    marks = []
+    for number, callout in enumerate(callouts, start=1):
+        box = page.locator(callout.target).first.bounding_box()
+        if box is None or box["width"] == 0 or box["height"] == 0:
+            raise SceneError(f"callout {number}: {callout.target!r} is not shown")
+        x, y = callout_centre((box["x"], box["y"], box["width"], box["height"]), callout.at)
+        marks.append({"number": number, "left": x - CALLOUT_RADIUS, "top": y - CALLOUT_RADIUS})
+    page.evaluate(
+        """([marks, css]) => {
+            const layer = document.createElement("div");
+            layer.dataset.hwCallouts = "";
+            for (const mark of marks) {
+                const el = document.createElement("div");
+                el.style.cssText = css;
+                el.style.left = mark.left + "px";
+                el.style.top = mark.top + "px";
+                el.textContent = String(mark.number);
+                layer.appendChild(el);
+            }
+            document.body.appendChild(layer);
+        }""",
+        [marks, _CALLOUT_CSS],
+    )
+    next_frames(page, 2)
+
+
 def hello_graph(studio: Studio) -> str:
     """Open the first graph of ``docs/use/first-graph.md``, building and saving it on first use.
 
@@ -273,12 +353,24 @@ def first_graph_run(studio: Studio) -> Shot:
 
 
 def studio_tour(studio: Studio) -> Shot:
-    """The whole window with the first graph open: the five slots of ``docs/use/studio-tour.md``."""
+    """The whole window with the first graph open, its slots numbered for ``docs/use/studio-tour.md``.
+
+    1 the Haystack (ACTION), 2 the graph's canvas (EDIT), 3 Properties (CONTEXT), 4 Errors
+    and Log (INFO). Each mark sits where its slot shows nothing it would cover.
+    """
     studio.close_all_graphs()
     binding = hello_graph(studio)
     page = studio.open_page()
     show_graph(page, binding)
-    return Shot(page)
+    return Shot(
+        page,
+        callouts=(
+            Callout('[data-hw-slot="action"]', at=(0.55, 0.38)),
+            Callout('[data-hw-slot="edit"] [data-hw-fit-done]', at=(0.08, 0.12)),
+            Callout('[data-hw-slot="context"]', at=(0.5, 0.62)),
+            Callout('[data-hw-slot="info"]', at=(0.5, 0.25)),
+        ),
+    )
 
 
 #: Every scene, in the order the generator runs them.
