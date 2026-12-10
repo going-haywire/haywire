@@ -23,7 +23,14 @@ pages for you.
 The window has five **slots**. Each slot shows one **editor** at a time, and its bar of icons
 or tabs switches between them. Pointing at an icon shows the editor's name.
 
-![The whole studio window with a graph open: the Haystack listing the graph "hello" on the left, the graph in the graph editor in the middle, the Errors and Log tabs below it, and Properties on the right, with an icon bar on each outer edge](../images/scenes/studio-tour.png)
+![The whole studio window with a graph open and four numbered marks: 1 on the Haystack listing the graph "hello" on the left, 2 on the graph's canvas in the middle, 3 on Properties on the right, 4 on the Errors and Log tabs below the canvas; an icon bar runs down each outer edge](../images/scenes/studio-tour.png)
+
+1. **Haystack**, in the ACTION slot: the open graphs, here `hello`.
+2. **The canvas** of the graph editor, in the EDIT slot: the graph's nodes and wires.
+3. **Properties**, in the CONTEXT slot: the settings of what you selected.
+4. **Errors** and **Log**, in the INFO slot: what went wrong, and what nodes print.
+
+The table says what each slot holds.
 
 | Slot | Where | Editors | What they are for |
 |---|---|---|---|

@@ -4,7 +4,8 @@ Starts a studio of this environment in a scratch project with a scratch ``HOME``
 setting, theme or authentication applies), runs every scene of ``scripts/scenes.py`` once in a
 headless Chromium (1280×800, device scale 2), and writes ``<scene>.png``. A scene waits only on
 the studio's readiness marks (``data-hw-synced``, ``data-hw-fit-done``) and clicks only by
-``data-testid``. The run fails when a step fails, or when the studio's error ledger logs an
+``data-testid``. A scene's numbered callouts are drawn into the page just before its capture.
+The run fails when a step fails, or when the studio's error ledger logs an
 error during a scene. The pictures are never committed: the docs CI job runs this script before
 it builds (ADR 0098). Only CI's Linux runner makes the pictures that ship; a local run is a
 preview. The design: ``workbench/plans/2026-12-06-ui-by-script.md``.
@@ -37,7 +38,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from haywire_studio.cli.studiocmd import free_port
-from scripts.scenes import SCENES, Scene, SceneError, Studio, settle
+from scripts.scenes import SCENES, Scene, SceneError, Studio, draw_callouts, settle
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCS_ROOT = REPO_ROOT / "docs"
@@ -114,6 +115,7 @@ def _capture(studio: Studio, scene: Scene, out: Path) -> Path:
     cursor = studio.error_cursor()
     shot = scene.run(studio)
     settle(shot.page)
+    draw_callouts(shot.page, shot.callouts)
     path = out / f"{scene.name}.png"
     options = {"path": str(path), "animations": "disabled", "caret": "hide"}
     if shot.selector is None:
