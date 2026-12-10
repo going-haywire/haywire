@@ -290,6 +290,8 @@ class DeviceOutput:
         """Frames the ring held at the last look (or, before it plays, ``_queued``)."""
         self._fill_bound = 0
         """Frames the ring holds at most now: what it held when last read, and what was written since."""
+        self._peak_fill = 0
+        """The most the ring held at a look since the producer's last long delay: its catch-up."""
         self._steer_fill = 0
         """Frames the ring held at the last look that came on time: what the rate controller holds."""
         self._looked_at = 0.0
@@ -493,6 +495,7 @@ class DeviceOutput:
             if line is None or ring is None or resampler is None or controller is None:
                 return
             if gap and self._playing:
+                self._peak_fill = 0
                 self._pad_if_dry(line, ring)
                 if self.fixed:  # the catch-up refills the ring to its least latency, no further
                     self._refill = round(gap * self.sample_rate) + self._block_frames
@@ -670,6 +673,7 @@ class DeviceOutput:
         if not self._playing:
             return 0
         self._fill = self._fill_bound = counts.fill
+        self._peak_fill = max(self._peak_fill, counts.fill)
         now = time.monotonic()
         if now - self._looked_at <= io_lines.WATCH_SECONDS + LATE_LOOK_SECONDS:
             self._steer_fill = counts.fill
@@ -752,8 +756,10 @@ class DeviceOutput:
         """Return the frames the rate controller holds the ring at now.
 
         The least latency, or the producer's longest delay of the last ``drain_delay`` seconds and
-        the floor, at most the ceiling less the floor: a ring held there takes each block without
-        skipping. Forgets a ``rise`` the latency is back down from.
+        the floor, at most the ceiling less the floor (a ring held there takes each block without
+        skipping), and at most what the catch-up brought: a source that skipped its backlog (a
+        clock more than ``RESYNC_AFTER`` behind) leaves nothing to hold, and the ring is not
+        stretched up towards the hold. Forgets a ``rise`` the latency is back down from.
         """
         recent = max((gap for at, _, gap in self._gaps if at >= now - self._drain_delay), default=0.0)
         if not recent and self.rise is not None and not self.grown:
@@ -761,7 +767,8 @@ class DeviceOutput:
         if not recent:
             return self.target_frames
         held = round(recent * self.sample_rate) + self._floor_frames()
-        return max(self.target_frames, min(held, self.ceiling_frames - self._floor_frames()))
+        most = min(self.ceiling_frames - self._floor_frames(), self._peak_fill)
+        return max(self.target_frames, min(held, most))
 
     def _period_frames(self) -> int:
         """Frames of a device period, or of a block where that is longer: the least a ring holds."""

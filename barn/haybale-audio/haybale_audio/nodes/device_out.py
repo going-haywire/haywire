@@ -20,7 +20,6 @@ from haybale_audio.manager.dropouts import (
     DropoutWatch,
     counter_text,
     output_dropouts,
-    rate_text,
     silent_status,
 )
 from haybale_audio.manager.health import DeviceHealth
@@ -386,8 +385,9 @@ def playback_name(device: str, out: DeviceOutput | None) -> str:
 
 #: Seconds between two debug lines of a playing Device Out's numbers.
 DEBUG_EVERY_S = 5.0
-#: Seconds between two warnings of single dropouts; those between are summed into the next.
-DROPOUT_LINE_S = 1.0
+#: Seconds a dropout's warning waits after it: the hold's catch-up has come by then, so the line
+#: says how far the buffer really grew. Dropouts within it are summed into the one line.
+SETTLE_S = 1.0
 
 
 @dataclass
@@ -401,20 +401,24 @@ class _Burst:
     longest_hold: float = 0.0
     least_buffer: float = math.inf
     most_buffer: float = 0.0
+    longest_came: bool = False
+    """Whether the longest hold's catch-up came: only then would more Buffer growth have kept it."""
 
 
 class PlaybackLog:
     """Logs what a Device Out's buffer does, naming the node and its device; its status keeps one word.
 
-    Warnings: each dropout, at most one line every ``DROPOUT_LINE_S`` (those between are summed
-    into the next), relating it to the buffer: the silence played, the hold that caused it and
-    what the buffer held then, and how far the buffer grew; a stall, which the buffer cannot
-    help; and when the dropouts end (``DropoutWatch`` shows none any more), a summary with the
-    Minimum latency or Buffer growth that would have played them clean. Info: playback starts,
-    the buffer's drain once it grew, and the latency back at its least. Debug: the numbers every
-    ``DEBUG_EVERY_S``, with how much the buffer has to spare over the longest recent hold. Which
-    of them reach the log is the library's log level (Properties, Debug, Log Levels); the state is
-    followed at every level, so a level raised while it plays logs no stale change.
+    Warnings: each dropout, relating it to the buffer: the silence played, the hold that caused
+    it, what the buffer held then and how far it grew. The line waits ``SETTLE_S``, so the hold's
+    catch-up has come and the growth is the one measured; dropouts within that are summed into it,
+    and one that played no silence is no dropout. A stall says the graph stopped, which no buffer
+    helps. When the dropouts end (``DropoutWatch`` shows none any more), a summary names the
+    Minimum latency, or the Buffer growth where the graph delivered its catch-up, that would have
+    played them clean. Info: playback starts, the buffer has grown (and when it drains), and it is
+    back at its least latency. Debug: the numbers every ``DEBUG_EVERY_S``, with how much the buffer
+    has to spare over the longest recent hold. Which of them reach the log is the library's log
+    level (Properties, Debug, Log Levels); the state is followed at every level, so a level raised
+    while it plays logs no stale change.
 
     Args:
         what: Returns the node and its device as the log names them (``playback_name``).
@@ -430,236 +434,247 @@ class PlaybackLog:
         """Forget what was logged: the node takes its device again, and its counts start from 0."""
         self._playing = False
         self._grown = False
-        self._rise: LatencyRise | None = None
         self._late = self._stalls = self._silent = 0
         self._pending_late = self._pending_stalls = self._pending_silent = 0
-        self._line_at = -math.inf
+        self._pending_since: float | None = None
         self._debug_at = -math.inf
         self._shown: Dropout | None = None
         self._burst: _Burst | None = None
+        self._quiet_since = 0.0
 
     def look(self, out: DeviceOutput, shown: Dropout | None = None) -> None:
         """Log what changed since the last look at ``out``; ``shown``: the cause the node shows now."""
         now = self._clock()
-        self._note_dropouts(out, now)
-        self._log_dropouts(out, now, force=shown is None and self._shown is not None)
-        if shown is None and self._shown is not None:
-            self._log_summary(out)
-        elif shown is None and self._burst is not None and now - self._line_at >= HOLD_S:
+        new = self._note_dropouts(out, now)
+        ending = shown is None and self._shown is not None
+        since = self._pending_since
+        if since is not None and (ending or now - since >= SETTLE_S):
+            self._log_dropouts(out)
+        if ending:
+            self._log_summary(out, now)
+        elif (
+            shown is None and self._burst is not None and since is None and now - self._quiet_since >= HOLD_S
+        ):
             self._burst = None  # single dropouts, logged one by one: nothing to sum up
         self._shown = shown
-        playing, grown, rise = out.playing, out.grown, out.rise
-        started, back = playing and not self._playing, playing and self._grown and not grown
-        grew = grown and rise is not None and rise is not self._rise
-        self._playing, self._grown = playing, grown
-        if grew:
-            self._rise = rise
+        playing, grown = out.playing, out.grown
+        started = playing and not self._playing
+        grew = playing and grown and not self._grown and since is None
+        back = playing and self._grown and not grown and not new and out.queue_ms > 0
+        self._playing = playing
+        if since is None:  # while a dropout waits for its catch-up, the buffer's state waits too
+            self._grown = grown
         if started and logger.isEnabledFor(logging.INFO):
-            logger.info("%s: playing %s", self._what(), playing_text(out))
+            logger.info("%s: %s", self._what(), start_text(out))
         if grew and logger.isEnabledFor(logging.INFO):
-            logger.info("%s: %s", self._what(), drain_text(out))
+            logger.info("%s: %s", self._what(), grown_text(out))
         if back and logger.isEnabledFor(logging.INFO):
-            logger.info("%s: back at its least latency, %s", self._what(), latency_text(out))
+            logger.info("%s: back at its least latency: %s", self._what(), _latency(out))
         if playing and now - self._debug_at >= DEBUG_EVERY_S and logger.isEnabledFor(logging.DEBUG):
             self._debug_at = now
             logger.debug("%s: %s", self._what(), numbers_text(out))
 
-    def _note_dropouts(self, out: DeviceOutput, now: float) -> None:
+    def _note_dropouts(self, out: DeviceOutput, now: float) -> bool:
+        """Count the dropouts and stalls since the last look; return whether there were any."""
         late, stalls, silent = out.late, out.stalls, out.silent_frames
         # Counts that went down restarted with the device: what they hold now is new.
         new_late = late - self._late if late >= self._late else late
         new_stalls = stalls - self._stalls if stalls >= self._stalls else stalls
         new_silent = silent - self._silent if silent >= self._silent else silent
         self._late, self._stalls, self._silent = late, stalls, silent
+        self._pending_silent += new_silent  # silence counted after its dropout still belongs to it
         if not (new_late or new_stalls):
-            return
+            return False
         self._pending_late += new_late
         self._pending_stalls += new_stalls
-        self._pending_silent += new_silent
-        burst = self._burst = self._burst or _Burst(started=now)
-        burst.dropouts += new_late
-        burst.stalls += new_stalls
-        burst.silent_frames += new_silent
+        if self._pending_since is None:
+            self._pending_since = now
+        return True
+
+    def _log_dropouts(self, out: DeviceOutput) -> None:
+        late, stalls, silent = self._pending_late, self._pending_stalls, self._pending_silent
+        self._pending_late = self._pending_stalls = self._pending_silent = 0
+        started, self._pending_since = self._pending_since, None
+        self._quiet_since = self._clock()
+        if not stalls and not silent:
+            return  # the ring was found dry, but no silence was heard: no dropout
+        burst = self._burst = self._burst or _Burst(started=started if started is not None else 0.0)
+        burst.dropouts += late
+        burst.stalls += stalls
+        burst.silent_frames += silent
         delay = out.last_delay
         if delay is not None:
+            if delay.gap >= burst.longest_hold:
+                burst.longest_came = catch_up_came(out, delay)
             burst.longest_hold = max(burst.longest_hold, delay.gap)
             burst.least_buffer = min(burst.least_buffer, delay.buffer)
             burst.most_buffer = max(burst.most_buffer, delay.buffer)
-
-    def _log_dropouts(self, out: DeviceOutput, now: float, *, force: bool) -> None:
-        if not (self._pending_late or self._pending_stalls):
-            return
-        if not force and now - self._line_at < DROPOUT_LINE_S:
-            return
-        self._line_at = now
-        late, stalls, silent = self._pending_late, self._pending_stalls, self._pending_silent
-        self._pending_late = self._pending_stalls = self._pending_silent = 0
         if logger.isEnabledFor(logging.WARNING):
             logger.warning("%s: %s", self._what(), dropout_text(out, late, stalls, silent))
 
-    def _log_summary(self, out: DeviceOutput) -> None:
+    def _log_summary(self, out: DeviceOutput, now: float) -> None:
         burst, self._burst = self._burst, None
         if burst is not None and logger.isEnabledFor(logging.WARNING):
-            logger.warning("%s: %s", self._what(), summary_text(out, burst, self._clock() - burst.started))
+            logger.warning("%s: %s", self._what(), summary_text(out, burst, now - burst.started))
 
 
 def _ms(frames: int, out: DeviceOutput) -> int:
     return round(frames * 1000 / out.sample_rate) if out.sample_rate else 0
 
 
-def dropout_text(out: DeviceOutput, late: int, stalls: int, silent_frames: int) -> str:
-    """Return a warning's text for the dropouts since the last one, related to the buffer.
+def _latency(out: DeviceOutput) -> str:
+    return f"latency {round(latency_ms(out))}[ms]"
 
-    ``dropout, 270 ms of silence: the program was busy for 300 ms and the buffer held 30 ms. It
-    grew to 330 ms: holds up to that play clean.`` Several are summed: ``3 dropouts, …; the last:``.
-    A stall says the graph stopped, which no buffer helps.
+
+def _minimum_ms(out: DeviceOutput) -> int:
+    return round(out.target_ms + _device_ms(out))
+
+
+def latency_text(out: DeviceOutput) -> str:
+    """Return the latency of ``out`` now, the Minimum latency set and the least it plays at.
+
+    ``latency 37[ms] set=20[ms] min=28[ms]``: every number counts the device's own latency, so
+    ``min`` is above ``set`` where the device's latency and a period take more than the setting.
     """
-    if stalls and not late:
-        delay = out.last_delay
-        nothing = f" for {delay.gap * 1000:.0f} ms" if delay is not None else ""
-        return (
-            f"stalled: the graph delivered nothing{nothing} and the buffer ran empty; it plays again "
-            "once audio comes. No buffer helps: the graph stopped"
-        )
-    what = "dropout" if late == 1 else f"{late} dropouts"
-    silence = f"{what}, {_ms(silent_frames, out)} ms of silence"
+    least = "least" if out.latency is None else f"{round(out.latency * 1000)}[ms]"
+    return f"{_latency(out)} set={least} min={_minimum_ms(out)}[ms]"
+
+
+def start_text(out: DeviceOutput) -> str:
+    """Return how ``out`` plays, for the log when playback starts.
+
+    ``2 ch at 48[kHz], latency 37[ms] set=20[ms] min=28[ms] | buffer 15[ms] (growth=500[ms]
+    drains=5[ms/s] delay=30[s])``.
+    """
+    rate = f"{out.sample_rate / 1000:g}[kHz]"
+    growth = (
+        f"growth={round(out.growth * 1000)}[ms] drains={round(out.drain_speed * 1000)}[ms/s] "
+        f"delay={round(out.drain_delay)}[s]"
+    )
+    return f"{out.channels} ch at {rate}, {latency_text(out)} | buffer {round(out.queue_ms)}[ms] ({growth})"
+
+
+def _cause(delay: LatencyRise) -> str:
+    """What made the ring run dry: ``the program was busy for 80[ms]``, or ``no delivery for 26[ms]``.
+
+    The program was busy when the interpreter was held for at least half the producer's delay: a
+    hold of the whole process. Otherwise the graph itself delivered late.
+    """
+    if delay.held and delay.held >= delay.gap / 2:
+        return f"the program was busy for {delay.held * 1000:.0f}[ms]"
+    return f"no delivery for {delay.gap * 1000:.0f}[ms]"
+
+
+def cause_text(rise: LatencyRise) -> str:
+    """Return what made the ring run dry, for the log (``_cause``)."""
+    return _cause(rise)
+
+
+def catch_up_came(out: DeviceOutput, delay: LatencyRise) -> bool:
+    """Return whether the catch-up after ``delay`` came, so the buffer kept it.
+
+    The buffer then grew by the hold, or to its growth; a graph that skipped what it owed (a clock
+    more than ``RESYNC_AFTER`` behind) left it the floor's silence alone.
+    """
+    return delay.over_growth or out.queue_ms - out.floor_ms >= delay.gap * 1000 / 2
+
+
+def dropout_text(out: DeviceOutput, late: int, stalls: int, silent_frames: int) -> str:
+    """Return a warning's text for the dropouts since the last one, once their catch-up came.
+
+    ``dropout, 7[ms] of silence: no delivery for 26[ms]; buffer held 16[ms]. It grew to 52[ms]:
+    holds up to that play clean.`` Several are summed: ``3 dropouts, …; the last: …``. The growth is
+    measured: a graph that skipped its catch-up (a clock or file player more than 0.5 s behind)
+    left the buffer nothing to keep. A stall says the graph stopped, which no buffer helps.
+    """
     delay = out.last_delay
+    if stalls and not late:
+        nothing = f" for {delay.gap * 1000:.0f}[ms]" if delay is not None else ""
+        return f"stalled: no delivery{nothing}, the buffer ran empty. No buffer helps: the graph stopped."
+    what = "dropout" if late == 1 else f"{late} dropouts"
+    silence = f"{what}, {_ms(silent_frames, out)}[ms] of silence"
     if delay is None:
-        return f"{silence}, with no hold noted: the graph delivers too slowly, or the device took more"
+        return f"{silence}; no hold noted: the graph delivers too slowly, or the device took more."
     last = "" if late == 1 else "the last: "
-    cause = f"{last}{cause_text(delay)} and the buffer held {delay.buffer * 1000:.0f} ms"
+    held = f"{last}{_cause(delay)}; buffer held {delay.buffer * 1000:.0f}[ms]"
     if out.fixed:
-        grew = (
-            f"The buffer may not grow (Buffer growth 0): every hold longer than "
-            f"{delay.buffer * 1000:.0f} ms drops out."
-        )
+        grew = f"Buffer growth 0: holds longer than {delay.buffer * 1000:.0f}[ms] drop out."
     elif delay.over_growth:
-        most = round(out.target_ms + out.growth * 1000)
-        grew = (
-            f"It grew by its growth of {round(out.growth * 1000)} ms: holds longer than about {most} ms "
-            "still drop out."
-        )
+        grew = f"It grew by its growth of {round(out.growth * 1000)}[ms]: longer holds still drop out."
+    elif catch_up_came(out, delay):
+        grew = f"It grew to {round(out.queue_ms)}[ms]: holds up to that play clean."
     else:
-        grew = f"It grew to {round(out.queue_ms)} ms: holds up to that play clean."
-    return f"{silence}: {cause}. {grew}"
+        grew = "It did not grow: the graph skipped what it owed (a clock or file player over 0.5[s] behind)."
+    return f"{silence}: {held}. {grew}"
 
 
 def summary_text(out: DeviceOutput, burst: _Burst, seconds: float) -> str:
-    """Return the warning when dropouts end: how many, how much silence, and what would have avoided them.
+    """Return the warning when dropouts end: how many, the silence, and what would have played them clean.
 
-    ``dropouts ended: 4 in 12 s, 2310 ms of silence; the longest hold 1907 ms, the buffer 50 to 550
-    ms. A Minimum latency of about 1950 ms would have played them clean; a Buffer growth of about
-    1930 ms would have kept up after the first.``
+    ``dropouts ended: 4 in 22[s], 3474[ms] of silence; longest hold 1944[ms], buffer 0 to 52[ms].
+    Would have played clean: Minimum latency 1992[ms]``, and ``or Buffer growth 1970[ms]`` where the
+    longest hold's catch-up came (``catch_up_came``) and the growth was short, or it may not grow.
     """
     parts = []
     if burst.dropouts:
-        parts.append(f"{burst.dropouts} dropout{'' if burst.dropouts == 1 else 's'}")
+        parts.append(f"{burst.dropouts}")
     if burst.stalls:
         parts.append(f"{burst.stalls} stall{'' if burst.stalls == 1 else 's'}")
     head = (
-        f"dropouts ended: {' and '.join(parts)} in {math.ceil(seconds)} s, "
-        f"{_ms(burst.silent_frames, out)} ms of silence"
+        f"dropouts ended: {' and '.join(parts)} in {math.ceil(seconds)}[s], "
+        f"{_ms(burst.silent_frames, out)}[ms] of silence"
     )
     if not burst.longest_hold:
         return head
     least = 0.0 if math.isinf(burst.least_buffer) else burst.least_buffer
     head += (
-        f"; the longest hold {burst.longest_hold * 1000:.0f} ms, the buffer "
-        f"{least * 1000:.0f} to {burst.most_buffer * 1000:.0f} ms"
+        f"; longest hold {burst.longest_hold * 1000:.0f}[ms], buffer {least * 1000:.0f} to "
+        f"{burst.most_buffer * 1000:.0f}[ms]"
     )
     if not burst.dropouts:
         return f"{head}. The graph stopped delivering: no buffer helps."
     needed = burst.longest_hold * 1000 + out.floor_ms
-    minimum = f"A Minimum latency of about {round(needed + _device_ms(out))} ms would have played them clean"
-    if out.growth * 1000 >= needed:
-        return f"{head}. {minimum}."
-    return (
-        f"{head}. {minimum}; a Buffer growth of about {round(needed)} ms would have kept up after the first."
-    )
-
-
-def playing_text(out: DeviceOutput) -> str:
-    """Return how ``out`` plays, for the log: its format, its latency, how its buffer grows and drains."""
+    advice = f"{head}. Would have played clean: Minimum latency {round(needed + _device_ms(out))}[ms]"
     if out.fixed:
-        growth = "buffer growth 0: the latency stays at the minimum, every hold a dropout"
-    else:
-        speed = "cut" if not out.drain_speed else f"drains at {round(out.drain_speed * 1000)} ms/s"
-        growth = (
-            f"the buffer grows by up to {round(out.growth * 1000)} ms after a hold and {speed} "
-            f"{round(out.drain_delay)} s after the last"
-        )
-    return f"{out.channels} ch at {rate_text(out.sample_rate)}, {latency_text(out)}; {growth}"
+        return f"{advice}, or Buffer growth {round(needed)}[ms]."
+    if not burst.longest_came:
+        return f"{advice} (the graph skipped what it owed, so no growth keeps it)."
+    if out.growth * 1000 >= needed:
+        return f"{advice}."
+    return f"{advice}, or Buffer growth {round(needed)}[ms]."
 
 
-def latency_text(out: DeviceOutput) -> str:
-    """Return the latency of ``out`` now and at least: ``latency 88 ms (minimum 30)``.
+def grown_text(out: DeviceOutput) -> str:
+    """Return the grown buffer of ``out`` and when it drains, for the log once it grew.
 
-    Both count the device's own latency, so the minimum is the Minimum latency set, unless the
-    device's latency and a period take more: ``minimum 25: the device takes 20 ms and the buffer
-    at least 5, more than the 15 set``.
-    """
-    device_ms = _device_ms(out)
-    minimum = round(out.target_ms + device_ms)
-    return f"latency {round(latency_ms(out))} ms (minimum {minimum}{_lifted_text(out, device_ms)})"
-
-
-def drain_text(out: DeviceOutput) -> str:
-    """Return how the grown buffer of ``out`` drains, for the log, once it grew.
-
-    ``the buffer holds 330 ms: latency 353 ms (minimum 50); it drains at 5 ms/s from 12:03:40,
-    back by 12:04:41, if no hold as long comes``. At drain speed 0: ``it is cut at 12:03:40``.
+    ``latency 75[ms]; buffer 52[ms]: drains at 5[ms/s] from 05:54:20, back by 05:54:29``. At
+    drain speed 0: ``cut at 05:54:20``. Both if no hold as long comes meanwhile.
     """
     rise = out.rise
     start = (rise.at if rise is not None else time.time()) + out.drain_delay
     drain_at = time.strftime("%H:%M:%S", time.localtime(start))
+    head = f"{_latency(out)}; buffer {round(out.queue_ms)}[ms]"
     if not out.drain_speed:
-        drains = f"it is cut at {drain_at}"
-    else:
-        back = time.strftime("%H:%M:%S", time.localtime(time.time() + out.seconds_back))
-        drains = f"it drains at {round(out.drain_speed * 1000)} ms/s from {drain_at}, back by {back},"
-    return (
-        f"the buffer holds {round(out.queue_ms)} ms: {latency_text(out)}; {drains} if no hold as long comes"
-    )
+        return f"{head}: cut at {drain_at}"
+    back = time.strftime("%H:%M:%S", time.localtime(time.time() + out.seconds_back))
+    return f"{head}: drains at {round(out.drain_speed * 1000)}[ms/s] from {drain_at}, back by {back}"
 
 
 def numbers_text(out: DeviceOutput) -> str:
     """Return the numbers of a playing ``out`` for a debug line, with the buffer's spare over the holds.
 
-    ``latency 61 ms (minimum 50), buffer 38 ms (grown 0 of 500), the longest hold of the last 30 s
-    12 ms (26 ms to spare), period 512, stalls=0 late=0 dropped_frames=0 dropped_blocks=0``.
+    ``latency 37[ms], buffer 15[ms] (grown 0 of 500[ms]), longest hold of last 30[s] -> 0[ms]
+    (15[ms] to spare), period 256, stalls=0 late=0 dropped_frames=0 dropped_blocks=0``.
     """
     grown = max(0.0, out.queue_ms - out.target_ms) if out.grown else 0.0  # not the jitter of steady play
     hold = out.longest_recent_delay * 1000
     spare = out.queue_ms - hold
-    margin = f"{round(spare)} ms to spare" if spare >= 0 else f"{round(-spare)} ms short"
+    margin = f"{round(spare)}[ms] to spare" if spare >= 0 else f"{round(-spare)}[ms] short"
     return (
-        f"{latency_text(out)}, buffer {round(out.queue_ms)} ms (grown {round(grown)} of "
-        f"{round(out.growth * 1000)}), the longest hold of the last {round(out.drain_delay)} s "
-        f"{round(hold)} ms ({margin}), period {out.period_frames}, {counter_line(out)}"
+        f"{_latency(out)}, buffer {round(out.queue_ms)}[ms] (grown {round(grown)} of "
+        f"{round(out.growth * 1000)}[ms]), longest hold of last {round(out.drain_delay)}[s] -> "
+        f"{round(hold)}[ms] ({margin}), period {out.period_frames}, {counter_line(out)}"
     )
-
-
-def _lifted_text(out: DeviceOutput, device_ms: float) -> str:
-    """Return why the minimum of ``out`` is above the Minimum latency set, where it is (``lifted``)."""
-    if not out.lifted or out.latency is None:
-        return ""
-    return (
-        f": the device takes {round(device_ms)} ms and the buffer at least {round(out.target_ms)}, "
-        f"more than the {round(out.latency * 1000)} set"
-    )
-
-
-def cause_text(rise: LatencyRise) -> str:
-    """Return what made the ring run dry: ``the program was busy for 80 ms``, or the graph's delay.
-
-    The program was busy when the interpreter was held for at least half the producer's delay: a
-    hold of the whole process. Otherwise the graph itself delivered late.
-    """
-    if rise.held and rise.held >= rise.gap / 2:
-        return f"the program was busy for {rise.held * 1000:.0f} ms"
-    if rise.gap:
-        return f"the graph delivered nothing for {rise.gap * 1000:.0f} ms"
-    return "a dropout"
 
 
 def dropout_hint(dropout: Dropout, out: DeviceOutput) -> str:

@@ -97,10 +97,14 @@ less than the longest hold, so Device Out does not guess it: the device's Minimu
   `dropped_frames`; Device In keeps every frame. At 0 the buffer never grows (`fixed`): no silence
   goes in front of a catch-up, the catch-up refills the ring to the least latency alone, and every
   hold is a dropout. A ring holds at least 2 s, and a larger growth takes a larger ring; a buffer
-  grown beyond a smaller growth is cut at once, one dropout.
+  grown beyond a smaller growth is cut at once, one dropout. The buffer can only keep a catch-up
+  the graph delivers: Device In delivers up to the 2 s its input keeps, but the Audio Clock and
+  the File Player skip a backlog of more than 0.5 s (`RESYNC_AFTER`), so in a graph they pace the
+  growth bridges holds of 0.5 s at most (carrying a longer catch-up: #452).
 - **Holding.** A rate controller (`LatencyController`) holds the ring's fill at the producer's
   longest delay of the last Drain delay (30 s by default) and the floor, at most the ceiling less
-  the floor, or at the least latency once no such delay came. Its PI part resamples by at most
+  the floor and at most what the catch-up brought (it never stretches the audio up towards a hold
+  whose catch-up the graph skipped), or at the least latency once no such delay came. Its PI part resamples by at most
   0.1 % (1 ms a second, which nobody hears) and lands without undershooting.
 - **How fast: Buffer drain and Drain delay.** Once no hold as long came for the Drain delay, the
   grown buffer drains at the Buffer drain (5 ms a second by default, up to 20), by playing that
@@ -136,16 +140,19 @@ nothing. The numbers go to the log, each line naming the node and its device (`D
 
 | Level | What |
 |---|---|
-| WARNING | each dropout, related to the buffer: the silence played, the hold that caused it and what the buffer held then, how far the buffer grew; at most one line a second, those between summed into the next. A stall, which no buffer helps. When the dropouts end, a summary with the Minimum latency or Buffer growth that would have played them clean (`PlaybackLog`). Device In's lost input, as before (`DropoutWatch`). |
-| INFO | a device opens (its format and its own latency); playback or a recording starts; the grown buffer: when it drains and when it is back; back at its least latency |
+| WARNING | each dropout, related to the buffer, written a second after it so its catch-up has come: the silence played, the hold that caused it and what the buffer held then, and how far the buffer grew, or that the graph skipped what it owed; dropouts within that second are summed into the line, and one that played no silence is none. A stall, which no buffer helps. When the dropouts end, a summary with the Minimum latency, or the Buffer growth where it would have helped, that would have played them clean (`PlaybackLog`). Device In's lost input, as before (`DropoutWatch`). |
+| INFO | a device opens (its format and its own latency); playback or a recording starts; the buffer has grown, and when it drains; back at its least latency |
 | DEBUG | every 5 s while it plays or records: the latency, the buffer, its growth, the longest hold of the Drain delay and how much the buffer has to spare over it, the period, the counts |
 
-For example, through two holds with a growth of 200 ms:
+For example, through three holds with a growth of 200 ms, the last one skipped by a clock:
 
 ```text
-WARNING Device Out 'Speakers' on 'MacBook Pro Speakers': dropout, 86 ms of silence: the graph delivered nothing for 125 ms and the buffer held 31 ms. It grew to 143 ms: holds up to that play clean.
-WARNING Device Out 'Speakers' on 'MacBook Pro Speakers': dropout, 209 ms of silence: the graph delivered nothing for 355 ms and the buffer held 143 ms. It grew by its growth of 200 ms: holds longer than about 227 ms still drop out.
-WARNING Device Out 'Speakers' on 'MacBook Pro Speakers': dropouts ended: 2 dropouts in 17 s, 295 ms of silence; the longest hold 355 ms, the buffer 31 to 143 ms. A Minimum latency of about 403 ms would have played them clean; a Buffer growth of about 380 ms would have kept up after the first.
+INFO    Device Out 'System default' on 'MacBook Pro Speakers': 2 ch at 48[kHz], latency 33[ms] set=20[ms] min=28[ms] | buffer 10[ms] (growth=200[ms] drains=5[ms/s] delay=30[s])
+WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropout, 107[ms] of silence: no delivery for 125[ms]; buffer held 10[ms]. It grew to 143[ms]: holds up to that play clean.
+INFO    Device Out 'System default' on 'MacBook Pro Speakers': latency 166[ms]; buffer 143[ms]: drains at 5[ms/s] from 06:29:01, back by 06:29:28
+WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropout, 209[ms] of silence: no delivery for 351[ms]; buffer held 143[ms]. It grew by its growth of 200[ms]: longer holds still drop out.
+WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropout, 600[ms] of silence: no delivery for 806[ms]; buffer held 200[ms]. It did not grow: the graph skipped what it owed (a clock or file player over 0.5[s] behind).
+WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropouts ended: 3 in 20[s], 917[ms] of silence; longest hold 806[ms], buffer 10 to 200[ms]. Would have played clean: Minimum latency 854[ms] (the graph skipped what it owed, so no growth keeps it).
 ```
 
 Which of them reach the log is haybale-audio's log level (Properties, Debug, Log Levels): by
