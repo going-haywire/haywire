@@ -108,7 +108,7 @@ async def test_rebuild_row_hosts_the_three_commands_and_stays_live(user: User) -
     assert "hw-disabled" not in rows[0]._classes
 
     # Row and leaves are the same element, so the menu reads as one thing.
-    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c._classes]
+    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c.classes]
     assert len(menu_rows) == 4, "the Rebuild row plus its three commands"
 
 
@@ -141,5 +141,5 @@ async def test_rebuild_row_greys_without_a_selection(user: User) -> None:
     rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
     assert rows, "the greyed row should still render — an inapplicable command greys"
     assert "hw-disabled" in rows[0]._classes
-    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c._classes]
+    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c.classes]
     assert len(menu_rows) == 1, "the greyed row does not expand into its commands"

@@ -456,7 +456,7 @@ def test_the_split_skin_draws_no_empty_config_band_on_stage(ctx) -> None:
 
     def detail_labels(card):
         return len(
-            [e for e in card.descendants() if isinstance(e, ui.label) and "hw-detail-label" in e._classes]
+            [e for e in card.descendants() if isinstance(e, ui.label) and "hw-detail-label" in e.classes]
         )
 
     plain = _wrapper(ctx[1])

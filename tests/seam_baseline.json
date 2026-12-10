@@ -881,7 +881,7 @@
   "call_asserts": 3,
   "mocks": 9,
   "new": 2,
-  "private": 12
+  "private": 11
  },
  "tests/graph_editor/test_canvas_event_gating.py": {
   "call_asserts": 26,
@@ -973,9 +973,9 @@
   "private": 112
  },
  "tests/graph_editor/test_group_verbs.py": {
-  "call_asserts": 4,
-  "mocks": 14,
-  "new": 2,
+  "call_asserts": 6,
+  "mocks": 16,
+  "new": 3,
   "private": 3
  },
  "tests/graph_editor/test_history_editor.py": {
@@ -1017,9 +1017,6 @@
  "tests/graph_editor/test_new_node_flow_render.py": {
   "private": 1
  },
- "tests/graph_editor/test_node_menu_deprecation.py": {
-  "private": 2
- },
  "tests/graph_editor/test_port_pen.py": {
   "call_asserts": 3,
   "mocks": 3,
@@ -1027,7 +1024,7 @@
  },
  "tests/graph_editor/test_rebuild_submenu.py": {
   "mocks": 2,
-  "private": 6
+  "private": 5
  },
  "tests/graph_editor/test_save_shown_only_when_dirty.py": {
   "call_asserts": 9,
@@ -1089,9 +1086,6 @@
  },
  "tests/graph_editor/test_ui_node_stage_skin.py": {
   "private": 10
- },
- "tests/graph_editor/test_warning_badge.py": {
-  "private": 2
  },
  "tests/haystack/test_autorestart.py": {
   "mocks": 19,
@@ -1182,8 +1176,7 @@
  },
  "tests/image/test_image_settings_panel.py": {
   "mocks": 2,
-  "new": 1,
-  "private": 1
+  "new": 1
  },
  "tests/image/test_image_types.py": {
   "private": 2
@@ -1257,7 +1250,7 @@
   "private": 1
  },
  "tests/models/test_model_ref_widget.py": {
-  "private": 32
+  "private": 31
  },
  "tests/models/test_model_tools.py": {
   "private": 1
@@ -1269,8 +1262,7 @@
  },
  "tests/models/test_models_settings_panel.py": {
   "mocks": 2,
-  "new": 1,
-  "private": 1
+  "new": 1
  },
  "tests/models/test_models_state.py": {
   "private": 7
@@ -1321,9 +1313,6 @@
   "mocks": 3,
   "private": 17
  },
- "tests/studio/test_component_editor_deprecation.py": {
-  "private": 1
- },
  "tests/studio/test_docs/test_generate.py": {
   "private": 5
  },
@@ -1350,9 +1339,9 @@
   "private": 3
  },
  "tests/studio/test_haystack_editor_remove.py": {
-  "call_asserts": 18,
-  "mocks": 14,
-  "private": 8
+  "call_asserts": 14,
+  "mocks": 13,
+  "private": 7
  },
  "tests/studio/test_haystack_editor_reveal_instance.py": {
   "call_asserts": 6,
@@ -1414,7 +1403,7 @@
   "new": 1
  },
  "tests/test_library_operation_progress_modal.py": {
-  "private": 25
+  "private": 21
  },
  "tests/test_marketplace_state.py": {
   "private": 2
@@ -1502,7 +1491,7 @@
   "private": 4
  },
  "tests/ui/panel/test_ports_panel_reorder.py": {
-  "private": 17
+  "private": 14
  },
  "tests/ui/panel/test_ports_panel_visibility.py": {
   "private": 9
@@ -1598,7 +1587,7 @@
  },
  "tests/ui/skin/test_port_row_depth_indent.py": {
   "new": 1,
-  "private": 22
+  "private": 17
  },
  "tests/ui/skin/test_render_setting_widget.py": {
   "call_asserts": 8,
@@ -1749,9 +1738,6 @@
   "call_asserts": 3,
   "mocks": 11
  },
- "tests/ui/test_copy_button.py": {
-  "private": 2
- },
  "tests/ui/test_count_badge.py": {
   "private": 2
  },
@@ -1852,7 +1838,7 @@
  },
  "tests/ui/test_signals_vocabulary.py": {
   "call_asserts": 10,
-  "mocks": 46,
+  "mocks": 45,
   "private": 2
  },
  "tests/ui/test_slot.py": {

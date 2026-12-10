@@ -568,7 +568,9 @@ assert "depth" in inspect.signature(StackedNodeSkin._render_group).parameters
 change-detector test ([Google Testing Blog](#sources-for-tests)).
 **Enforced by**: review; ruff `TID251` on `inspect.signature`, `inspect.getsource` and
 `inspect.getsourcelines` in `tests/` (`tests/ruff.toml`); a scan of a whole module for an
-invariant (its imports, its layering) keeps a `noqa` with its reason. **Scope**: repo.
+invariant (its imports, its layering) keeps a `noqa` with its reason; `scripts/test_seams.py`
+in CI, whose counts of private reads and `__new__` builds per file (`tests/seam_baseline.json`)
+may only fall. **Scope**: repo.
 
 ### CS-V3 · A double stands only at the edge of the process
 
