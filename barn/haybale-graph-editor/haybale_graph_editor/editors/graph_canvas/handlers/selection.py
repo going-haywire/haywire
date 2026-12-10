@@ -167,12 +167,16 @@ class SelectionHandlers:
             traceback.print_exc()
 
     def select_all_toggle(self, is_locked: Callable[[str], bool]) -> None:
-        """Select every unlocked node, or clear the selection when that is already it.
+        """Select every unlocked node this canvas's view shows, or clear the selection if that is it.
 
-        Locked nodes are never selected. The result has no active (primary) node
-        or edge.
+        Locked nodes and nodes the view does not show (off-stage nodes on a stage canvas) are
+        never selected. The result has no active (primary) node or edge.
         """
-        candidates = {node_id for node_id in self.graph.node_wrappers if not is_locked(node_id)}
+        candidates = {
+            node_id
+            for node_id, wrapper in self.graph.node_wrappers.items()
+            if not is_locked(node_id) and self.channel.includes(wrapper.node.props)
+        }
         self._replace_selection(set() if candidates and self.selected_nodes == candidates else candidates)
 
     # Selection changes no document, so it is taken in every level mode.

@@ -606,7 +606,7 @@ class GraphCanvasManager:
         self.visual_layer.sync_selections(set(), set())
 
     def select_all_toggle(self) -> None:
-        """Select every unlocked node, or clear the selection when that is already it."""
+        """Select every unlocked node this canvas shows, or clear the selection when that is already it."""
         self.selection.select_all_toggle(self.visual_layer.is_locked)
 
     def clear_all_visuals(self):
