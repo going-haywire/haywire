@@ -6,11 +6,10 @@ a failed ``CompileResult``, so an unready node must arrive as one, not as an exc
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
-
 import pytest
 
 from haywire.core.graph.base import BaseGraph
+from haywire.core.graph.editor import Editor
 from tests.conftest import make_edge, make_node
 
 pytestmark = pytest.mark.integration
@@ -36,10 +35,9 @@ def test_an_unready_node_fails_the_compile_and_starts_nothing(
     begin = make_node(graph, BeginPlayProbeNode.class_identity.registry_key, position=(0, 0))
     x = make_node(graph, ControlPayloadProbeNode.class_identity.registry_key, position=(300, 0))
     assert make_edge(graph, begin.node_id, "exec", x.node_id, "exec_in").state.is_valid()
-    entry = GraphEntry(graph=graph, editor=MagicMock())
-    assert (
-        entry.compile().ok
-    )  # the graph compiles until the node turns unready; the next compile replaces it
+    entry = GraphEntry(graph=graph, editor=Editor(graph, library_system.get_node_factory()))
+    # The graph compiles until the node turns unready; the next compile replaces this one.
+    assert entry.compile().ok
 
     monkeypatch.setattr(ControlPayloadProbeNode, "on_assembly", on_assembly)
     result = entry.start_execution()
