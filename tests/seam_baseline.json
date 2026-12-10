@@ -873,6 +873,11 @@
  "tests/graph_editor/conftest.py": {
   "mocks": 1
  },
+ "tests/graph_editor/level_doubles.py": {
+  "call_asserts": 1,
+  "mocks": 19,
+  "private": 19
+ },
  "tests/graph_editor/test_appearance_dropdown.py": {
   "mocks": 5,
   "private": 6
@@ -925,17 +930,6 @@
   "mocks": 6,
   "new": 2,
   "private": 6
- },
- "tests/graph_editor/test_graph_editor_levels.py": {
-  "call_asserts": 20,
-  "mocks": 46,
-  "private": 105
- },
- "tests/graph_editor/test_graph_editor_lock.py": {
-  "call_asserts": 4,
-  "mocks": 18,
-  "new": 2,
-  "private": 37
  },
  "tests/graph_editor/test_graph_editor_placement_levels.py": {
   "call_asserts": 34,

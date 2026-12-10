@@ -1,236 +1,155 @@
-"""GraphEditor's per-level canvas lock."""
+"""The graph editor's lock: per level, per session, and only an edit session lifts it.
+
+A real editor over a real haystack graph (``tests/graph_editor/real_editor.py``). A test locks
+as the shell does, with the ``ToggleLock`` command, and reads the level's mode where the session
+and the browser read it: ``SessionContext.level_mode`` and the canvas's ``levelMode`` prop. What
+a lock refuses, gesture by gesture and command by command, is in ``test_canvas_event_gating.py``
+and ``test_graph_editor_commands_real.py``.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from collections.abc import Iterator
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor
 from haybale_graph_editor.states.edit_state import EditState
-from haybale_graph_editor.states.graph_app_state import GraphAppState
 from haywire.core.access import AccessTier, LevelMode, access_provider, set_access_provider
-from haywire.core.session.context import SessionContext
-from haywire.core.signals import ActiveGraphMoved
+from haywire.core.signals import ActiveGraphMoved, SubgraphNavigation, ToggleLock
+from haywire.ui.components.graph.event_definitions import (
+    CollapseToGroupEvent,
+    EnterGroupEvent,
+)
 from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import (
+    OpenGraph,
+    browser_sends,
+    canvas_of,
+    level_bar,
+    open_graph_editor,
+    open_in_two_sessions,
+)
 
-from .test_graph_editor_levels import _definition, _editor, _FakeDocument, _FakeGraph
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-pytestmark = pytest.mark.unit
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-@pytest.fixture(autouse=True)
-def _restore_resolver():
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
     previous = access_provider()
-    yield
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
     set_access_provider(previous)
 
 
-def _session_context(tier: AccessTier) -> SessionContext:
-    set_access_provider(TierStub(lambda name: tier))
-    app = MagicMock()
-    app.library_state_container = MagicMock()
-    ctx = SessionContext(session_id="s1", app=app)
-    ctx.principal = "someone"
-    return ctx
+def _lock(user: Any, opened: OpenGraph) -> None:
+    """Toggle the lock of the level on screen, as the shell's lock command does."""
+    with user:
+        opened.session.publish(ToggleLock(binding_id=opened.wrapper.editor_binding_id))
 
 
-def _locked_editor(
-    tier: AccessTier, open_locked: bool = True, document: _FakeDocument | None = None
-) -> tuple[GraphEditor, Any, _FakeDocument]:
-    document = document or _FakeDocument()
-    document.editor.graph.props = SimpleNamespace(open_locked=open_locked)  # type: ignore[assignment]
-    editor, context, document = _editor(document)
-    real = _session_context(tier)
-    context.can_access = real.can_access
-    context.can_edit = real.can_edit
-    # The default fixture stubs the claim; the lock tests need the real one.
-    editor._claim_session_state = GraphEditor._claim_session_state.__get__(editor)  # type: ignore[method-assign]
-    context.data = {
-        EditState: SimpleNamespace(
-            active_graph=None,
-            active_graph_path=None,
-            active_route=None,
-            active_node=None,
-            active_edge=None,
-            selected_nodes=set(),
-            selected_edges=set(),
-        )
-    }
-    context.level_mode = LevelMode.VIEW
-    # Built through _new_level, so the level carries this session's route.
-    editor._levels[DOCUMENT_LEVEL] = editor._new_level(context, DOCUMENT_LEVEL, document)
-    return editor, context, document
+def _mode(opened: OpenGraph) -> LevelMode:
+    return opened.session.context.level_mode
 
 
-def test_a_document_opens_with_the_graph_default():
-    editor, context, document = _locked_editor(AccessTier.EDIT)
-    editor._levels.pop(DOCUMENT_LEVEL)
-    context.app_data[GraphAppState].get.return_value = document
-    assert editor._ensure_document_level(context) is document
-    assert editor._levels[DOCUMENT_LEVEL].locked is True
+def _route(opened: OpenGraph) -> Any:
+    """The edit route of the level on screen, as the session's panels hold it; its mode is read live."""
+    return opened.session.context.data[EditState].active_route
 
 
-def test_locking_is_per_level():
-    editor, context, document = _locked_editor(AccessTier.EDIT)
-    editor._levels[DOCUMENT_LEVEL].locked = True
-    group = SimpleNamespace(editor=SimpleNamespace(graph=_FakeGraph("g")))
-    definition = _definition()
-    from haybale_graph_editor.protocols import SubgraphContainer
-
-    container = SubgraphContainer.__new__(SubgraphContainer)
-    container.definition = definition
-    container.host = document
-    container.editor = group.editor
-    key = editor._open_level(context, container)
-    assert editor._levels[key].locked is False
-    assert editor._levels[DOCUMENT_LEVEL].locked is True
+def _saved_locked(entry: Any) -> None:
+    entry.graph.props.open_locked = True
 
 
-def test_unlock_needs_real_edit():
-    editor, context, _ = _locked_editor(AccessTier.OPERATE)
-    editor._levels[DOCUMENT_LEVEL].locked = True
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, False) is False
-    assert editor._levels[DOCUMENT_LEVEL].locked is True
+async def test_a_graph_saved_locked_opens_locked(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio, prepare=_saved_locked)
 
-    editor, context, _ = _locked_editor(AccessTier.EDIT)
-    editor._levels[DOCUMENT_LEVEL].locked = True
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, False) is True
-    assert editor._levels[DOCUMENT_LEVEL].locked is False
+    assert _mode(opened) is LevelMode.OPERATE
+    assert canvas_of(studio_user).props["levelMode"] == LevelMode.OPERATE.value
 
 
-def test_claim_publishes_the_level_mode():
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-    editor._claim_session_state(context)
-    assert context.level_mode is LevelMode.EDIT
-    context.session.publish.reset_mock()
+async def test_locking_tells_the_session_each_time(studio_user, studio) -> None:
+    """The panels that edit (properties, the node library) read the mode from the session."""
+    opened = await open_graph_editor(studio_user, studio)
+    moved: list[Any] = []
+    opened.session.subscribe(ActiveGraphMoved, moved.append)
 
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-    assert context.level_mode is LevelMode.OPERATE
-    assert isinstance(context.session.publish.call_args.args[0], ActiveGraphMoved)
-    context.session.publish.reset_mock()
+    _lock(studio_user, opened)
+    assert _mode(opened) is LevelMode.OPERATE
+    assert len(moved) == 1
 
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, False) is True
-    assert context.level_mode is LevelMode.EDIT
-    assert isinstance(context.session.publish.call_args.args[0], ActiveGraphMoved)
+    _lock(studio_user, opened)
+    assert _mode(opened) is LevelMode.EDIT
+    assert len(moved) == 2
 
 
-def test_a_level_route_follows_the_lock():
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-    route = editor._levels[DOCUMENT_LEVEL].route
-    assert route.mode() is LevelMode.EDIT
+async def test_the_sessions_route_follows_the_lock(studio_user, studio) -> None:
+    """The route a panel edits through stops handing out the editor once the level is locked."""
+    opened = await open_graph_editor(studio_user, studio)
+    route = _route(opened)
 
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
+    _lock(studio_user, opened)
 
     assert route.mode() is LevelMode.OPERATE
     assert route.editor() is None
 
 
-def test_each_session_reads_its_own_lock():
-    document = _FakeDocument()
-    locked_editor, locked_context, _ = _locked_editor(AccessTier.EDIT, open_locked=False, document=document)
-    open_editor, _open_context, _ = _locked_editor(AccessTier.EDIT, open_locked=False, document=document)
+async def test_a_lock_is_the_levels_own(studio_user, studio) -> None:
+    """Locking the document leaves a Group in it unlocked, and the document stays locked."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    browser_sends(studio_user, CollapseToGroupEvent(node_ids=[opened.nodes[0]]))
+    card = opened.session.context.data[EditState].active_node
+    _lock(studio_user, opened)
 
-    assert locked_editor.set_level_locked(locked_context, DOCUMENT_LEVEL, True) is True
+    browser_sends(studio_user, EnterGroupEvent(node_id=card.node_id))
+    assert _mode(opened) is LevelMode.EDIT
 
-    assert locked_editor._levels[DOCUMENT_LEVEL].route.mode() is LevelMode.OPERATE
-    assert open_editor._levels[DOCUMENT_LEVEL].route.mode() is LevelMode.EDIT
-
-
-def test_claiming_publishes_the_active_route():
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-
-    editor._claim_session_state(context)
-
-    assert context.data[EditState].active_route is editor._levels[DOCUMENT_LEVEL].route
+    level_bar(studio_user).click(studio_user, opened.entry.display_name)
+    assert _mode(opened) is LevelMode.OPERATE
 
 
-class _Popup:
-    """The parts of the toolbar ``Popup`` the provider drives, with its open state."""
+async def test_the_lock_command_below_edit_unlocks_nothing(studio_user, studio, tier) -> None:
+    """Refused, not deferred: given edit later, the session still finds the level locked."""
+    opened = await open_graph_editor(studio_user, studio, prepare=_saved_locked)
+    tier(AccessTier.OPERATE)
+    _lock(studio_user, opened)
 
-    def __init__(self) -> None:
-        self.is_open = True
+    tier(AccessTier.EDIT)
 
-    def open(self) -> None:
-        self.is_open = True
-
-    def close(self) -> None:
-        self.is_open = False
-
-    def run_method(self, *_args: Any) -> None:
-        pass
+    assert _route(opened).mode() is LevelMode.OPERATE
 
 
-def test_locking_with_a_selection_leaves_the_toolbar_hidden(monkeypatch):
-    """Locking hides the toolbar, and the session-state claim that follows does not re-show it."""
-    from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-    from haybale_graph_editor.editors.graph_canvas.handlers import selection_toolbar as toolbar_module
-    from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import SelectionToolbarProvider
+async def test_entering_a_group_to_unlock_it_below_edit_leaves_it_locked(studio_user, studio, tier) -> None:
+    """The navigation that follows Edit Instance asks to unlock; whoever sends it, the tier decides."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    browser_sends(studio_user, CollapseToGroupEvent(node_ids=[opened.nodes[0]]))
+    card = opened.session.context.data[EditState].active_node
+    card.node.resolve_definition().props.open_locked = True
+    tier(AccessTier.OPERATE)
 
-    editor, context, _ = _locked_editor(AccessTier.EDIT, open_locked=False)
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.route = editor._levels[DOCUMENT_LEVEL].route
-    manager.canvas_vue = MagicMock()
-    manager.selection = MagicMock()
-    manager.visual_layer = MagicMock()
-    manager.context_menu_handlers = SimpleNamespace(provider=MagicMock())
-    registry = MagicMock()
-    registry.get_panels.return_value = [object()]
-    provider = SelectionToolbarProvider(
-        context=MagicMock(),
-        session=MagicMock(),
-        panel_registry=registry,
-        menu_provider=MagicMock(),
-        allows=manager.route.allows,
-    )
-    monkeypatch.setattr(toolbar_module, "poll_surface", lambda surface, ctx: True)
-    monkeypatch.setattr(toolbar_module, "partition_panels", lambda classes, ctx: (classes, []))
-    provider._render_into_popup = lambda applies, disabled: True  # type: ignore[method-assign]
-    popup = _Popup()
-    provider._toolbar_popup = popup  # type: ignore[assignment]
-    provider._last_bounds = (0.0, 0.0, 10.0, 10.0)
-    manager._toolbar_provider = provider
-    editor._levels[DOCUMENT_LEVEL].canvases["patch"] = manager
+    with studio_user:
+        opened.session.publish(
+            SubgraphNavigation(graph_id=opened.entry.graph.graph_id, node_id=card.node_id, unlocked=True)
+        )
 
-    assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-
-    assert popup.is_open is False
+    assert opened.session.context.data[EditState].active_graph is card.node.resolve_definition()  # entered
+    tier(AccessTier.EDIT)
+    assert _route(opened).mode() is LevelMode.OPERATE
 
 
-def test_a_mounted_canvas_follows_the_level_lock(monkeypatch):
-    from haybale_graph_editor.editors import graph_editor as graph_editor_module
+async def test_each_session_keeps_its_own_lock(studio_user, studio) -> None:
+    """Two windows on one graph: locking in one leaves the other free to edit."""
+    mine, theirs = await open_in_two_sessions(studio_user, studio)
 
-    editor, context, _ = _locked_editor(AccessTier.EDIT)
-    level = editor._levels[DOCUMENT_LEVEL]
-    level.locked = True
-    manager = MagicMock()
-    monkeypatch.setattr(graph_editor_module, "ui", MagicMock())
-    editor._level_panels = MagicMock()
-    editor._build_canvas = MagicMock(return_value=manager)  # type: ignore[method-assign]
-    # The default fixture stubs _mount_level; this test needs the real one.
-    GraphEditor._mount_level(editor, context, level)
+    _lock(studio_user, mine)
 
-    # The canvas pushes its route's mode when built (see test_a_canvas_pushes_its_mode_when_built).
-    route = editor._build_canvas.call_args.args[1]
-    assert route is level.route
-    assert route.mode() is LevelMode.OPERATE
-
-
-def test_an_operate_principal_mounts_a_read_only_canvas_on_an_unlocked_level(monkeypatch):
-    """Below edit the browser canvas starts no editing gesture, lock or no lock."""
-    from haybale_graph_editor.editors import graph_editor as graph_editor_module
-
-    editor, context, _ = _locked_editor(AccessTier.OPERATE, open_locked=False)
-    level = editor._levels[DOCUMENT_LEVEL]
-    manager = MagicMock()
-    monkeypatch.setattr(graph_editor_module, "ui", MagicMock())
-    editor._level_panels = MagicMock()
-    editor._build_canvas = MagicMock(return_value=manager)  # type: ignore[method-assign]
-
-    GraphEditor._mount_level(editor, context, level)
-
-    route = editor._build_canvas.call_args.args[1]
-    assert route is level.route
-    assert route.mode() is LevelMode.OPERATE
+    assert _mode(mine) is LevelMode.OPERATE
+    assert _mode(theirs) is LevelMode.EDIT
+    assert canvas_of(studio_user, theirs).props["levelMode"] == LevelMode.EDIT.value

@@ -17,7 +17,7 @@ from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL
 from haywire.core.access import AccessTier
 from haywire.core.signals import SubgraphNavigation
 from haywire.ui.components.graph.event_definitions import EnterGroupEvent
-from tests.graph_editor.test_graph_editor_levels import _card, _definition, _editor
+from tests.graph_editor.level_doubles import _card, _definition, _editor
 
 pytestmark = pytest.mark.unit
 

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -60,6 +60,7 @@ class Studio:
 
     library_service: Any
     session: Any
+    new_session: Callable[[], Any]  # another session of the same studio, as a second window opens one
 
 
 @dataclass
@@ -71,6 +72,7 @@ class OpenGraph:
     wrapper: Any  # haywire.ui.editor.wrapper.EditorWrapper
     session: Any  # the session the editor draws in; publish commands on it
     nodes: list[str] = field(default_factory=list)  # ids of the nodes added before the draw, in order
+    panel: Any = None  # the element the editor is drawn in (its tab, when not drawn)
 
 
 def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
@@ -95,32 +97,114 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
     set_session_manager(manager)
     for library in loaded:
         container.on_library_enabled(library)
-    session = manager.create_session(
-        app_state=_Project(library_service, root, container),
-        workspace_manager=WorkspaceManager(project_path=root),
-    )
-    yield Studio(library_service=library_service, session=session)
+    project = _Project(library_service, root, container)
+
+    def new_session() -> Any:
+        return manager.create_session(
+            app_state=project, workspace_manager=WorkspaceManager(project_path=root)
+        )
+
+    yield Studio(library_service=library_service, session=new_session(), new_session=new_session)
     manager.cleanup_all()
     for library in reversed(loaded):
         container.on_library_disabled(library)
 
 
 async def open_graph_editor(
-    user: User, studio: Studio, *, drawn: bool = True, nodes: Sequence[str] = ()
+    user: User,
+    studio: Studio,
+    *,
+    drawn: bool = True,
+    nodes: Sequence[str] = (),
+    prepare: Callable[[Any], None] | None = None,
 ) -> OpenGraph:
     """Create a graph in the haystack, as "New graph" does, and draw its editor on a page.
 
     ``nodes`` are registry keys of nodes in the graph before the editor draws, as in a graph
     opened from its file: their cards are on the canvas from the first draw. A node added later
-    gets its card once the graph's validation has run.
+    gets its card once the graph's validation has run. ``prepare`` is called with the new
+    entry after its nodes are added and before the draw, as for a graph whose file set a prop.
 
     With ``drawn=False`` only the editor's tab is drawn, as for a tab in the bar that was never
     activated: the editor exists and its command handlers are live, but its body is not drawn.
     """
+    (opened,) = await _open_in_sessions(user, studio, [studio.session], nodes, prepare, drawn=drawn)
+    return opened
+
+
+async def open_in_two_sessions(user: User, studio: Studio, *, nodes: Sequence[str] = ()) -> list[OpenGraph]:
+    """Open one graph in an editor of each of two sessions, side by side on one page.
+
+    Two windows on one studio, as two users see one document: the graph is the same object,
+    and everything else (the editor, its levels, the session's state) is each session's own.
+    """
+    return await _open_in_sessions(user, studio, [studio.session, studio.new_session()], nodes, None)
+
+
+async def _open_in_sessions(
+    user: User,
+    studio: Studio,
+    sessions: Sequence[Any],
+    nodes: Sequence[str],
+    prepare: Callable[[Any], None] | None,
+    *,
+    drawn: bool = True,
+) -> list[OpenGraph]:
     from haybale_graph_editor.editors.graph_editor import GraphEditor
-    from haybale_haystack.states.haystack_state import HaystackState
     from haywire.ui.editor.registry import EditorRegistry
     from haywire.ui.editor.wrapper import EditorWrapper
+
+    entry, node_ids = _new_graph(studio, nodes, prepare)
+    registry = studio.library_service.injector.get(EditorRegistry)
+    wrappers = [
+        EditorWrapper(
+            GraphEditor.class_identity.registry_key,
+            GraphEditor,
+            registry,
+            session,
+            binding_id=entry.binding_id,
+        )
+        for session in sessions
+    ]
+    drawn_in: list[Any] = []
+
+    @ui.page("/")
+    def _page() -> None:
+        drawn_in.clear()
+        for wrapper in wrappers:
+            if not drawn:
+                with ui.tabs(), ui.tab(entry.binding_id) as tab:
+                    wrapper.render_tab_into(orientation="horizontal")
+                drawn_in.append(tab)
+                continue
+            wrapper.on_focus()  # a slot activates a wrapper before it draws it
+            with ui.element("div").classes("w-full h-screen") as panel:
+                wrapper.draw(panel)
+            drawn_in.append(panel)
+
+    await user.open("/")
+    opened = []
+    for wrapper, session, panel in zip(wrappers, sessions, drawn_in, strict=True):
+        errors = wrapper.state.get_errors()
+        assert not errors, f"the graph editor failed to draw: {errors}"
+        opened.append(
+            OpenGraph(
+                entry=entry,
+                editor=wrapper.instance,
+                wrapper=wrapper,
+                session=session,
+                nodes=node_ids,
+                panel=panel,
+            )
+        )
+    return opened
+
+
+def _new_graph(
+    studio: Studio, nodes: Sequence[str], prepare: Callable[[Any], None] | None
+) -> tuple[Any, list[str]]:
+    """A new haystack graph holding ``nodes``, with an empty history; ``prepare`` is called with it."""
+    from haybale_haystack.states.haystack_state import HaystackState
 
     entry = studio.session.context.app_data[HaystackState].create_new()
     node_ids = []
@@ -129,44 +213,194 @@ async def open_graph_editor(
         assert added is not None, f"could not add {key}"
         node_ids.append(added.node_id)
     entry.editor.history_manager.clear()
+    if prepare is not None:
+        prepare(entry)
+    return entry, node_ids
+
+
+@dataclass
+class GraphTabs:
+    """Graphs open as tabs of one slot, as the studio's edit area holds them; the first is shown."""
+
+    graphs: list[OpenGraph]
+
+    def focus(self, user: User, opened: OpenGraph) -> None:
+        """Click ``opened``'s tab in the slot's bar."""
+        UserInteraction(user, {self._tab(user, opened)}, None).click()
+
+    def is_open(self, user: User, opened: OpenGraph) -> bool:
+        """Whether ``opened``'s tab is still in the slot's bar."""
+        return self._tab(user, opened) is not None
+
+    @staticmethod
+    def _tab(user: User, opened: OpenGraph) -> Any:
+        assert user.client is not None
+        testid = f"{_SLOT_TAB}{opened.wrapper.editor_binding_id}"
+        return next(
+            (el for el in user.client.elements.values() if el.props.get("data-testid") == testid),
+            None,
+        )
+
+
+async def open_graph_tabs(user: User, studio: Studio, documents: Sequence[Sequence[str]]) -> GraphTabs:
+    """Open one graph per item of ``documents`` as a tab of a real edit slot; the first tab is shown.
+
+    Each item is the ``nodes`` of :func:`open_graph_editor`. A tab not shown has no editor yet
+    (``OpenGraph.editor`` is ``None``): the slot makes and draws it the first time it is shown.
+    """
+    from haybale_graph_editor.editors.graph_editor import GraphEditor
+    from haywire.ui.app.tab_slot import TabSlot
+    from haywire.ui.editor.identity import SlotName
+    from haywire.ui.editor.registry import EditorRegistry
+
+    made = [_new_graph(studio, nodes, None) for nodes in documents]
     registry = studio.library_service.injector.get(EditorRegistry)
-    wrapper = EditorWrapper(
-        GraphEditor.class_identity.registry_key,
-        GraphEditor,
-        registry,
-        studio.session,
-        binding_id=entry.binding_id,
-    )
+    wrappers: list[Any] = []
 
     @ui.page("/")
     def _page() -> None:
-        if not drawn:
-            with ui.tabs(), ui.tab(entry.binding_id):
-                wrapper.render_tab_into(orientation="horizontal")
-            return
-        with ui.element("div").classes("w-full h-screen") as panel:
-            wrapper.draw(panel)
+        slot = TabSlot(studio.session, SlotName.EDIT, registry)
+        for i, (entry, _ids) in enumerate(made):
+            wrapper = slot.add_binding(
+                GraphEditor.class_identity.registry_key, GraphEditor, entry.binding_id, activate=i == 0
+            )
+            assert wrapper is not None
+            wrappers.append(wrapper)
+        with ui.element("div").classes("w-full h-screen") as area:
+            slot.render(area)
 
     await user.open("/")
-    errors = wrapper.state.get_errors()
-    assert not errors, f"the graph editor failed to draw: {errors}"
-    return OpenGraph(
-        entry=entry, editor=wrapper.instance, wrapper=wrapper, session=studio.session, nodes=node_ids
+    assert user.client is not None
+    panels = {
+        el.props.get("data-hw-binding"): el
+        for el in user.client.elements.values()
+        if isinstance(el, ui.tab_panel) and "data-hw-binding" in el.props
+    }
+    return GraphTabs(
+        graphs=[
+            OpenGraph(
+                entry=entry,
+                editor=wrapper.instance,
+                wrapper=wrapper,
+                session=studio.session,
+                nodes=ids,
+                panel=panels[wrapper.editor_binding_id],
+            )
+            for (entry, ids), wrapper in zip(made, wrappers, strict=True)
+        ]
     )
 
 
-def canvas_of(user: User) -> Any:
-    """The one graph canvas on the page (``GraphCanvasVue``)."""
+def _shown(element: Any) -> bool:
+    """Whether ``element`` is on screen: visible, and in the shown panel of every tab panels above it."""
+    while element is not None:
+        if not element.visible:
+            return False
+        parent = element.parent_slot.parent if element.parent_slot is not None else None
+        if isinstance(element, ui.tab_panel) and isinstance(parent, ui.tab_panels):
+            if parent.value != element.props.get("name"):
+                return False
+        element = parent
+    return True
+
+
+def _within(user: User, kind: type, opened: OpenGraph | None) -> list[Any]:
+    """The elements of ``kind`` on the page, oldest first; only those in ``opened``'s editor if given."""
+    assert user.client is not None
+    found = [el for el in user.client.elements.values() if isinstance(el, kind)]
+    if opened is None:
+        return found
+    inside = {id(el) for el in opened.panel.descendants()}
+    return [el for el in found if id(el) in inside]
+
+
+def canvas_of(user: User, opened: OpenGraph | None = None) -> Any:
+    """The graph canvas on screen (``GraphCanvasVue``), or ``opened``'s when the page shows several.
+
+    A tab, level or view not on screen keeps its canvas, which the browser does not show.
+    """
     from haywire.ui.components.graph.canvas import GraphCanvasVue
 
-    assert user.client is not None
-    (canvas,) = [el for el in user.client.elements.values() if isinstance(el, GraphCanvasVue)]
+    (canvas,) = [el for el in _within(user, GraphCanvasVue, opened) if _shown(el)]
     return canvas
 
 
-def browser_sends(user: User, event: Any) -> None:
-    """Deliver ``event`` (a ``BaseGraphEvent``) from the browser, as the canvas's Vue component emits it."""
-    UserInteraction(user, {canvas_of(user)}, None).trigger("canvasEvent", event.to_dict())
+def browser_sends(user: User, event: Any, opened: OpenGraph | None = None) -> None:
+    """Deliver ``event`` (a ``BaseGraphEvent``) from the browser, as the canvas on screen emits it."""
+    UserInteraction(user, {canvas_of(user, opened)}, None).trigger("canvasEvent", event.to_dict())
+
+
+@dataclass
+class LevelBar:
+    """The level bar of a graph editor as the user sees it: one tab per open level."""
+
+    tabs: list[str]  # each tab's label, in order; empty while only the document is open
+    shown: str | None  # the label of the tab on screen
+    _elements: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def click(self, user: User, label: str) -> None:
+        """Click the tab labelled ``label``."""
+        UserInteraction(user, {self._elements[label]}, None).click()
+
+    def close(self, user: User, label: str) -> None:
+        """Click the close button on the tab labelled ``label``."""
+        (button,) = [el for el in self._elements[label].descendants() if isinstance(el, ui.button)]
+        UserInteraction(user, {button}, None).click()
+
+    def can_close(self, label: str) -> bool:
+        """Whether the tab labelled ``label`` has a close button."""
+        return any(isinstance(el, ui.button) for el in self._elements[label].descendants())
+
+
+def _label_of(element: Any) -> str:
+    (label,) = [el for el in element.descendants() if isinstance(el, ui.label)]
+    return label.text
+
+
+_SLOT_TAB = "slot-tab:"  # the test id a slot gives each tab of its bar (``Slot._stamp_bar_item``)
+
+
+def _is_slot_bar(tabs: Any) -> bool:
+    return any(str(el.props.get("data-testid", "")).startswith(_SLOT_TAB) for el in tabs.descendants())
+
+
+def level_bar(user: User, opened: OpenGraph | None = None) -> LevelBar:
+    """Read the level bar of the editor on screen, or of ``opened``'s."""
+    bars = [el for el in _within(user, ui.tabs, opened) if _shown(el) and not _is_slot_bar(el)]
+    if not bars:
+        return LevelBar(tabs=[], shown=None)
+    (bar,) = bars
+    tabs = [el for el in bar.descendants() if isinstance(el, ui.tab)]
+    elements = {_label_of(tab): tab for tab in tabs}
+    shown = next((_label_of(tab) for tab in tabs if tab.props.get("name") == bar.value), None)
+    return LevelBar(tabs=list(elements), shown=shown, _elements=elements)
+
+
+@dataclass
+class Breadcrumb:
+    """The breadcrumb in a graph editor's header: where the level on screen sits in the tree."""
+
+    crumbs: list[str]  # each crumb's label, from the document down; empty while the document is on screen
+    _elements: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def click(self, user: User, label: str) -> None:
+        """Click the crumb labelled ``label``."""
+        UserInteraction(user, {self._elements[label]}, None).click()
+
+
+def breadcrumb(user: User, opened: OpenGraph | None = None) -> Breadcrumb:
+    """Read the breadcrumb of the editor on screen, or of ``opened``'s.
+
+    The crumbs are the labels of the row the chevrons between them sit in.
+    """
+    chevrons = [
+        el for el in _within(user, ui.icon, opened) if el.props.get("name") == "chevron_right" and _shown(el)
+    ]
+    if not chevrons:
+        return Breadcrumb(crumbs=[])
+    row = chevrons[0].parent_slot.parent
+    labels = [el for el in row.descendants() if isinstance(el, ui.label)]
+    return Breadcrumb(crumbs=[el.text for el in labels], _elements={el.text: el for el in labels})
 
 
 _SYNC_CALL = re.compile(r'return runMethod\((\d+), "handleSyncEvent", (.*)\)', re.S)

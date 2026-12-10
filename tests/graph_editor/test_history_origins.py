@@ -40,8 +40,8 @@ def test_a_session_origin_shortens_the_session_id():
 
 
 def test_a_level_route_credits_the_session():
-    from tests.graph_editor.test_graph_editor_levels import DOCUMENT_LEVEL
-    from tests.graph_editor.test_graph_editor_levels import _editor as level_editor
+    from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL
+    from tests.graph_editor.level_doubles import _editor as level_editor
 
     editor, context, _ = level_editor()
 

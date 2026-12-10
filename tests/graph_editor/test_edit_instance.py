@@ -14,7 +14,7 @@ from haywire.core.graph.editor import Editor
 from haywire.core.signals import SubgraphNavigation
 from tests.core.test_macro.test_detach_placement import _place
 
-from .test_graph_editor_levels import _editor, _FakeDocument, _stub
+from .level_doubles import _editor, _FakeDocument, _stub
 from .test_graph_editor_placement_levels import _patched_ui
 
 pytestmark = pytest.mark.integration

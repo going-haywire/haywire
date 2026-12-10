@@ -35,7 +35,7 @@ from haywire.ui.components.graph.event_definitions import BaseGraphEvent, Select
 from haywire.ui.components.zoom.pan import Viewport
 from tests.access_stubs import TierStub
 
-from .test_graph_editor_levels import _editor, _FakeDocument, _FakeGraph
+from .level_doubles import _editor, _FakeDocument, _FakeGraph
 
 pytestmark = pytest.mark.unit
 

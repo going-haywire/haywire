@@ -20,17 +20,18 @@ from haybale_graph_editor.states.graph_app_state import route_for
 from haywire.core.access import AccessTier, LevelMode
 from haywire.ui.components.zoom.pan import Viewport
 
-from .test_graph_editor_levels import (
+from .level_doubles import (  # noqa: F401  (_restore_resolver: autouse here too)
     _assert_selection_dropped,
     _claiming,
     _definition,
     _descend,
     _editor,
     _FakeDocument,
+    _locked_editor,
+    _restore_resolver,
     _select,
     _stub,
 )
-from .test_graph_editor_lock import _locked_editor, _restore_resolver  # noqa: F401
 
 pytestmark = pytest.mark.unit
 

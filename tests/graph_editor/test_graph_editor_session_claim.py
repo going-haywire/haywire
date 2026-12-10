@@ -48,9 +48,9 @@ from haywire.ui.components.graph.event_definitions import (
     UserDragStartEvent,
     UserResizeEndEvent,
 )
-from tests.graph_editor.test_graph_editor_lock import _locked_editor
+from tests.graph_editor.level_doubles import _locked_editor
 
-from .test_graph_editor_levels import _assert_selection_dropped, _select, _two_tabs
+from .level_doubles import _assert_selection_dropped, _select, _two_tabs
 from .test_graph_editor_placement_levels import _PLACEMENT_KEY, _open_placement, _placement_definition
 
 pytestmark = pytest.mark.unit
