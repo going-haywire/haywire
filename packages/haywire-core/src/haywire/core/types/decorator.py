@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import copy
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import TypeVar
@@ -30,9 +31,8 @@ def type(**kwargs) -> Callable[[builtins.type[T]], builtins.type[T]]:
         default: The constructor kwargs of the type's default value; required unless
             inherited. A ``PrimitiveType`` takes ``{'value': v}`` or the bare ``v``,
             never ``None``: a value that may be absent is ``OPTIONAL[T]``. A
-            ``BaseType`` takes its dataclass fields. Every field of the type is built
-            from this one dict, so until #386 is fixed a list or dict in it is shared
-            by all of them.
+            ``BaseType`` takes its dataclass fields. Every field of the type starts
+            from its own copy, so a list or dict in it is never shared.
             On a wire type that ``holds_absence``, ``None`` makes the type's fields
             start absent.
         wire_type: The wire type the values travel on, such as ``DataWire``;
@@ -145,8 +145,9 @@ def type(**kwargs) -> Callable[[builtins.type[T]], builtins.type[T]]:
             # On a wire that holds absence, no default means a field that starts absent (Q22).
             identity_dict["default"] = {}
         else:
+            # A copy, so the identity's default is not the object the declaration passed (#386).
             identity_dict["default"] = normalize_and_validate_default(
-                identity_dict["default"], inner_cls, context="@type decorator"
+                copy.deepcopy(identity_dict["default"]), inner_cls, context="@type decorator"
             )
         # A primitive instance cannot hold None, so a missing value only crashes at the first save.
         if (

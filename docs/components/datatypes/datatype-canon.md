@@ -76,11 +76,9 @@ feeds a `TEST_FLOAT` inlet and that a `TEST_FLOAT` outlet does not reach a
   work while the value is JSON (a number, a string, a bool); a value that is not, such
   as a vector or a path, needs both overridden. A value missing from what was saved
   loads as the `@type` default. A derived type inherits its parent's.
-- **A list or dict in `default=` is shared.** Every field of the type is built from the
-  one `default` dict, so until [#386](https://github.com/going-haywire/haywire/issues/386)
-  is fixed a list in it is the same list in every port and in the type itself: one
-  node's change reaches them all. Copy it in the dataclass's `__post_init__`
-  (`self.items = list(self.items)`).
+- **A list or dict in `default=` is copied.** Every field of the type starts from its
+  own copy of the `default`, and resets to a fresh one: a list one node changes is never
+  the list of another port or of the type itself.
 - **A primitive never holds `None`.** `@type` refuses a primitive whose default is
   `None`. A value that may be absent is [`OPTIONAL[T]`](../../reference/api/types.md#optional).
 - **A structured type saves its fields as they are.** That works while every field is
