@@ -84,15 +84,6 @@ class TestErrorSkinNeverFolds:
     could fold and hide the fact that anything is wrong.
     """
 
-    def test_render_never_calls_is_collapsed(self):
-        import inspect
-
-        from haybale_graph_editor.skins.error_skin import ErrorNodeSkin
-
-        source = inspect.getsource(ErrorNodeSkin.render)
-        assert "is_collapsed" not in source
-        assert "props.collapsed" not in source
-
 
 class TestSkinsHonourNodeCollapse:
     """ADR 0032 decision 7: skins honour Node collapse, the framework does not

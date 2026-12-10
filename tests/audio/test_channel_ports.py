@@ -78,7 +78,8 @@ def test_merge_skips_inputs_without_a_block(graph_with_library_system):
 def test_merge_without_any_block_is_an_error(graph_with_library_system):
     merge = _add(graph_with_library_system, "merge_channels", "MergeChannelsNode")
     merge.node.value = lambda port_id: None
-    with pytest.raises(ValueError, match="no audio block on any input"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         merge.node.worker(None)
 
 

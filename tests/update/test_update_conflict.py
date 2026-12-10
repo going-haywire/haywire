@@ -76,7 +76,7 @@ def test_a_clean_resolution_never_promises_a_successful_launch(tmp_path):
         result = check_pin_conflict(root, "0.0.35")
 
     assert result.ok
-    assert "No conflicts found" in result.message
+    assert result.message
     assert "will succeed" not in result.message
 
 

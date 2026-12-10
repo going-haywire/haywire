@@ -92,6 +92,7 @@ def test_an_inlet_fold_s_children_render_their_pins(ctx) -> None:
 def test_a_config_fold_s_children_still_render(ctx) -> None:
     """The config-only fold path (which worked before this fix) must not regress."""
     from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
+    from haywire.barn.builtin.types import FLOAT
 
     _skin_factory, graph, _skin_key = ctx
     wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
@@ -103,7 +104,7 @@ def test_a_config_fold_s_children_still_render(ctx) -> None:
     assert "Solver" in labels, "the fold header itself must still render"
     # 'substeps' has no explicit label=, so it falls back to its type's
     # label ("Float") — this is the fold's config child rendering.
-    assert "Float" in labels, "the fold's config child ('substeps') must render alongside its header"
+    assert FLOAT.class_identity.label in labels, "the fold's config child ('substeps') must render"
 
 
 def test_a_fold_header_sits_at_or_past_the_card_padding(ctx) -> None:

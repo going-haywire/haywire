@@ -381,7 +381,6 @@ def test_an_error_opening_the_macro_after_the_swap_is_reported(haystack, macro_f
     warnings = [c.args[0] for c in notify.call_args_list if c.kwargs.get("type") == "warning"]
     assert len(warnings) == 1
     assert "Blur" in warnings[0]
-    assert "could not be loaded" in warnings[0]
 
 
 @pytest.fixture

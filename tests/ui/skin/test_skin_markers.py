@@ -65,6 +65,17 @@ def test_a_plain_skin_shows_the_warning_badge(wrapper) -> None:
     assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
 
 
+def test_a_deprecated_node_shows_the_warning_badge(wrapper, monkeypatch) -> None:
+    """The badge is where a card says its node is deprecated; nothing else on the card does."""
+    import dataclasses
+
+    node_cls = type(wrapper.node)
+    deprecated = dataclasses.replace(node_cls.class_identity, deprecation_warning="Going away.")
+    monkeypatch.setattr(node_cls, "class_identity", deprecated)
+
+    assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
+
+
 def test_a_plain_skin_shows_the_comment_badge(wrapper) -> None:
     wrapper.node.props.comment = "a note"
 

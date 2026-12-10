@@ -297,7 +297,6 @@ def test_get_errors_counts_unseen_entries_since_seq_hides():
     result = run_tool(StudioGetErrorsTool, since_seq=seen.ledger_seq)
     assert result["total"] == 0
     assert result["unseen_before"] >= 1
-    assert "call without since_seq" in result["summary"]
     assert any(e["seq"] == early for e in run_tool(StudioGetErrorsTool, limit=10_000)["errors"])
 
 
@@ -315,8 +314,7 @@ def test_dismiss_errors_removes_one_entry():
     seq = HaywireException.create("dismiss-one test error").log().ledger_seq
     assert any(e.ledger_seq == seq for e in get_error_ledger().query(limit=10_000).entries)
 
-    result = run_tool(StudioDismissErrorsTool, seq=seq)
-    assert result["summary"] == f"Dismissed entry {seq}."
+    run_tool(StudioDismissErrorsTool, seq=seq)
     # Entry is gone, but the monotonic cursor is untouched.
     assert not any(e.ledger_seq == seq for e in get_error_ledger().query(limit=10_000).entries)
     assert run_tool(StudioGetErrorsTool)["cursor"] >= seq

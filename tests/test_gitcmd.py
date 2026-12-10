@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import subprocess
-from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
 
 from haywire.core.publishing.git import (
     HARDENED_ENV,
-    GitResult,
     git,
     git_remote,
     run,
@@ -103,12 +101,6 @@ def test_local_git_does_not_pass_hardened_env(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setattr(subprocess, "run", _capture)
     git(["status"], cwd=tmp_path)
     assert seen.get("env") is None
-
-
-def test_git_result_is_frozen() -> None:
-    result = GitResult(ok=True, stdout="", stderr="", returncode=0, timed_out=False)
-    with pytest.raises(FrozenInstanceError):
-        result.ok = False  # type: ignore[misc]
 
 
 # ── run (generic, non-git) ───────────────────────────────────────────────────

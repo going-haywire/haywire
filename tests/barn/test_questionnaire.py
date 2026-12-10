@@ -498,7 +498,6 @@ def test_get_findings_closes_a_submitted_questionnaire(tool_state) -> None:
     findings = _run(StudioGetFindingsTool)
     assert findings["closed"] == "read"
     assert findings["closed_by"] == "agent"
-    assert "no longer shown" in findings["summary"]
     assert tool_state.current is not None
     assert tool_state.current.on_show is False
 

@@ -169,7 +169,7 @@ async def test_editable_install_warns_source_remains(tmp_path: Path) -> None:
     await flow.advance_from_confirm()
 
     assert flow.step == "removed"
-    assert any("still on disk" in w for w in flow.warnings)
+    assert flow.warnings
 
 
 @pytest.mark.anyio

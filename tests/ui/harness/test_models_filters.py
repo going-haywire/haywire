@@ -39,6 +39,11 @@ def test_plus_adds_a_field_and_its_dropdown_stays_open_between_picks(page: Page,
     expect(page.locator(".q-select .q-chip")).to_have_count(2)
 
 
+def _search(page: Page):
+    """The search field: the one text input that is not a select (CS-V6: its placeholder may change)."""
+    return page.locator(".q-field:not(.q-select) input")
+
+
 def test_closing_switches_filters_off_and_reopening_restores_them(page: Page, harness: str) -> None:
     goto_ready(page, f"{harness}/models-filters")
     bbb = page.get_by_text("Bbb", exact=True)
@@ -49,7 +54,7 @@ def test_closing_switches_filters_off_and_reopening_restores_them(page: Page, ha
     expect(bbb).to_have_count(0)
     page.keyboard.press("Escape")
     page.locator(".q-btn", has_text="search").click()
-    page.get_by_placeholder("Search models…").fill("aaa")
+    _search(page).fill("aaa")
 
     _toggle_section(page)
     expect(page.locator(".q-select")).to_have_count(0)
@@ -57,7 +62,7 @@ def test_closing_switches_filters_off_and_reopening_restores_them(page: Page, ha
 
     _toggle_section(page)
     expect(page.locator(".q-select .q-chip", has_text="anime")).to_be_visible()
-    expect(page.get_by_placeholder("Search models…")).to_have_value("aaa")
+    expect(_search(page)).to_have_value("aaa")
     expect(bbb).to_have_count(0)
 
 

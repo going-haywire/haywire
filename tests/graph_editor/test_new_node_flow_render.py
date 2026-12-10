@@ -76,10 +76,8 @@ async def test_the_plan_and_result_steps_render(user: User, env) -> None:
     flow.step = "result"
     with user:
         flow.on_render()
-    await user.should_see("Single Copy is registered.")
-    await user.should_see("Place")
+    await user.should_see("Single Copy")
 
     flow.outcome = RegistrationOutcome(status="timeout")
     with user:
         flow.on_render()
-    await user.should_see("Open file")

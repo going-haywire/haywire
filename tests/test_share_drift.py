@@ -234,7 +234,7 @@ def test_format_drift_report_groups_pyproject_decorator_unresolved(tmp_path: Pat
     report = _format_drift_report(drift)
     # pyproject section, then linked_libraries, then unresolved.
     assert report.index("pyproject") < report.index("linked_libraries")
-    assert report.index("linked_libraries") < report.index("Unresolved")
+    assert report.index("linked_libraries") < report.index("mystery")
 
 
 @pytest.mark.unit

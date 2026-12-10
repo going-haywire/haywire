@@ -566,8 +566,9 @@ assert "depth" in inspect.signature(StackedNodeSkin._render_group).parameters
 
 **Why**: a test that restates the code breaks on every refactor and passes every bug: the
 change-detector test ([Google Testing Blog](#sources-for-tests)).
-**Enforced by**: review; ruff `TID251` on `inspect.signature` and `inspect.getsource` in
-`tests/` (planned, with the purge pass that removes the existing uses). **Scope**: repo.
+**Enforced by**: review; ruff `TID251` on `inspect.signature`, `inspect.getsource` and
+`inspect.getsourcelines` in `tests/` (`tests/ruff.toml`); a scan of a whole module for an
+invariant (its imports, its layering) keeps a `noqa` with its reason. **Scope**: repo.
 
 ### CS-V3 · A double stands only at the edge of the process
 

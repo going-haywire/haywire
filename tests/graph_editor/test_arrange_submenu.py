@@ -130,7 +130,6 @@ async def test_arrange_row_hosts_the_four_verbs_and_stays_live(user: User) -> No
     layout = await _render(user, {"n1"}, stub_for(SelectionActions))
 
     labels = _labels(layout.container)
-    assert "Arrange" in labels
     for _, label, _ in _LEAVES:
         assert label in labels, f"{label!r} should render inside the Arrange flyout"
     rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
@@ -148,7 +147,8 @@ async def test_arrange_row_greys_without_a_selection(user: User) -> None:
     rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
     assert rows
     assert "hw-disabled" in rows[0]._classes
-    assert "Bring to Front" not in _labels(layout.container)
+    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c._classes]
+    assert len(menu_rows) == 1, "only the Arrange row, no verbs"
 
 
 @pytest.mark.anyio

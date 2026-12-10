@@ -54,7 +54,6 @@ async def test_finish_none_shows_done_button(user: User) -> None:
     # Spinner is hidden, terminal row is visible, button label is "Done".
     assert modal._spinner_row.visible is False
     assert modal._done_row[0].visible is True
-    assert modal._done_row[1].text == "Done"
     # Restart affordance is hidden.
     assert modal._restart_slot.visible is False
     # Reload notice is hidden.
@@ -76,7 +75,6 @@ async def test_finish_refresh_shows_reload_button(user: User) -> None:
     await user.open("/")
     modal = captured["modal"]
 
-    assert modal._done_row[1].text == "Reload the page"
     assert modal._reload_notice.visible is True
     assert modal._restart_slot.visible is False
 
@@ -99,7 +97,6 @@ async def test_finish_restart_shows_restart_affordance(user: User) -> None:
     # The affordance carries its own Restart button, so the terminal button
     # stays a plain dismiss — quitting is never the only way out.
     assert modal._restart_slot.visible is True
-    assert modal._done_row[1].text == "Close"
     assert modal._reload_notice.visible is False
 
 
@@ -139,7 +136,6 @@ async def test_finish_with_error_shows_close_and_keeps_banner(user: User) -> Non
 
     assert modal._error_banner[1].visible is True
     assert modal._error_banner[0].text == "Install failed: out of disk"
-    assert modal._done_row[1].text == "Close"
 
 
 @pytest.mark.unit

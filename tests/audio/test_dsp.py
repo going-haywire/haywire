@@ -161,7 +161,8 @@ class TestChannels:
             channels.select(_ramp(2, 4), [0, 2])
 
     def test_select_rejects_empty(self):
-        with pytest.raises(ValueError, match="no channels"):
+        # CS-V6: the message carries no fact to match.
+        with pytest.raises(ValueError):  # noqa: PT011
             channels.select(_ramp(2, 4), [])
 
     def test_split_then_merge_is_identity(self):
@@ -169,11 +170,12 @@ class TestChannels:
         np.testing.assert_array_equal(channels.merge(channels.split(block)).data, block.data)
 
     def test_merge_rejects_mismatch(self):
-        with pytest.raises(ValueError, match="blocks differ"):
+        with pytest.raises(ValueError, match=r"\b8\b.*\b9\b"):
             channels.merge([_ramp(1, 8), _ramp(1, 9)])
 
     def test_merge_rejects_nothing(self):
-        with pytest.raises(ValueError, match="nothing to merge"):
+        # CS-V6: the message carries no fact to match.
+        with pytest.raises(ValueError):  # noqa: PT011
             channels.merge([])
 
     def test_to_mono_averages(self):

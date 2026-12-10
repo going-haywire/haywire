@@ -108,11 +108,11 @@ def test_unpinned_file_ref_warns_and_missing_clears(env: Any) -> None:
     env.index.add(path, sha(b"w"), "https://x/w.pth")
     node = make_node(ModelRef(urls=("https://x/w.pth",)))
     consumer.resolve_port(node, "m")
-    assert [w.message for w in node.wrapper.state.warnings] == ["Not pinned — use the pin on the card"]
+    assert [w.kind for w in node.wrapper.state.warnings] == ["model"]
     node.ports["m"].get_value = lambda: ModelRef(urls=("https://x/none",))
     with pytest.raises(ModelMissing):
         consumer.resolve_port(node, "m")
-    assert [w.message for w in node.wrapper.state.warnings] == ["Model missing — Show in Models"]
+    assert [w.kind for w in node.wrapper.state.warnings] == ["model"]
     node.ports["m"].get_value = lambda: ModelRef.empty()
     with pytest.raises(ModelMissing):
         consumer.resolve_port(node, "m")

@@ -313,7 +313,6 @@ async def test_dry_run_resolver_failure_names_the_shell_control():
             with pytest.raises(RuntimeError) as exc:
                 await mgr.dry_run("haybale-foo")
 
-    assert "Check for updates" in str(exc.value)
     assert "no solution found" in str(exc.value)
     # The versions actually running — the half uv's output cannot supply.
     assert "haywire-core 0.0.34" in str(exc.value)
@@ -339,8 +338,7 @@ async def test_dry_run_unproven_failure_does_not_blame_the_framework():
             with pytest.raises(RuntimeError) as exc:
                 await mgr.dry_run("haybale-foo==0.0.37")
 
-    assert "Check for updates" not in str(exc.value)
-    assert "Haywire framework" not in str(exc.value)
+    assert "haywire-core 0.0.34" not in str(exc.value)
     assert "no version of haybale-foo==0.0.37" in str(exc.value)
 
 

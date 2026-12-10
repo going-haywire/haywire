@@ -24,9 +24,8 @@ class TestParseSemver:
         assert parse_semver("0.0.9") < parse_semver("0.0.10")
 
     def test_rejects_underscore_form(self):
-        with pytest.raises(SemverError) as exc:
+        with pytest.raises(SemverError, match="0_0_14"):
             parse_semver("0_0_14")
-        assert "MAJOR.MINOR.PATCH" in str(exc.value)
 
     def test_rejects_v_prefix(self):
         with pytest.raises(SemverError):

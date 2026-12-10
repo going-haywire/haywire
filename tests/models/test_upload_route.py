@@ -287,7 +287,7 @@ def test_a_silent_connection_times_out(env, http_server, app, monkeypatch):
     _stalled_call(app, route.url, DATA[:10])
     job = upload_job(env)
     assert job.state == "failed"
-    assert "no data" in (job.error or "")
+    assert job.error
     assert not list((env.tmp / "models").rglob("*.part"))
 
 

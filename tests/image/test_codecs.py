@@ -96,7 +96,7 @@ def test_unknown_extension_raises():
 
 
 def test_no_extension_raises():
-    with pytest.raises(ValueError, match="has no extension"):
+    with pytest.raises(ValueError, match="'image'"):
         format_for(Path("folder/image"))
 
 

@@ -109,7 +109,8 @@ def test_resolve_model_missing_raises_named_message(graph_with_library_system, s
 
 def test_a_file_outside_both_volumes_is_refused(tmp_path: Path, state) -> None:
     resolve_model = importlib.import_module("haybale_models.nodes.resolve_model")
-    with pytest.raises(ValueError, match="in no model volume"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         resolve_model._volume_path(tmp_path / "elsewhere.pth")
 
 

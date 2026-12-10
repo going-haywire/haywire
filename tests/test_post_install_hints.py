@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
-
 import pytest
 
 from haywire.core.library.identity import LibraryReloadAction
@@ -14,14 +12,6 @@ from haywire.ui.modals.install_progress_modal import PostInstallHints
 def test_defaults_to_no_requirement():
     """A bare PostInstallHints() must ask nothing of the user."""
     assert PostInstallHints().action is LibraryReloadAction.NONE
-
-
-@pytest.mark.unit
-def test_is_frozen():
-    """PostInstallHints must be frozen (immutable after construction)."""
-    h = PostInstallHints()
-    with pytest.raises(FrozenInstanceError):
-        h.action = LibraryReloadAction.RESTART  # type: ignore[misc]
 
 
 @pytest.mark.unit

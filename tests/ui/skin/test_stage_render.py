@@ -454,8 +454,17 @@ def test_the_split_skin_draws_no_empty_config_band_on_stage(ctx) -> None:
     stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_split_key()).get_card()
     patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_split_key()).get_card()
 
-    assert "Config" not in _labels(stage_card)
-    assert "Config" in _labels(patch_card)
+    def detail_labels(card):
+        return len(
+            [e for e in card.descendants() if isinstance(e, ui.label) and "hw-detail-label" in e._classes]
+        )
+
+    plain = _wrapper(ctx[1])
+    plain_stage = _render(ctx, plain, on_stage=True, skin_key=_split_key()).get_card()
+    plain_patch = _render(ctx, plain, on_stage=False, skin_key=_split_key()).get_card()
+
+    assert detail_labels(stage_card) == detail_labels(plain_stage)
+    assert detail_labels(patch_card) > detail_labels(plain_patch)
 
 
 def test_render_pin_marks_on_stage_pins(ctx) -> None:

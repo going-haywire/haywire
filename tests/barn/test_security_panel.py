@@ -26,7 +26,8 @@ def test_panel_renders_no_security_schema():
     """
     from haybale_studio.panels.properties.setting.app import SecurityPanel
 
-    source = inspect.getsource(SecurityPanel)
+    # Security guard kept by #435; no seam shows which settings the panel renders.
+    source = inspect.getsource(SecurityPanel)  # noqa: TID251
     assert "FarmhandSettings" not in source
     assert "render_schema(ctx, NetworkSettings" in source
 
@@ -35,6 +36,7 @@ def test_panel_reads_the_in_force_document_not_disk():
     """A disk read here would report a change the running studio has not applied."""
     from haybale_studio.panels.properties.setting.app import SecurityPanel
 
-    source = inspect.getsource(SecurityPanel)
+    # Security guard kept by #435; no seam shows which document the panel reads.
+    source = inspect.getsource(SecurityPanel)  # noqa: TID251
     assert "security_document" in source
     assert "load_document" not in source

@@ -26,6 +26,7 @@ from haywire.ui import elements as hui
 from haywire.ui.app.icon_slot import IconSlot
 from haywire.ui.app.shell import AppShell
 from haywire.ui.editor.identity import SlotName
+from tests.ui.dialog_buttons import dismiss
 
 pytestmark = pytest.mark.unit
 
@@ -425,7 +426,7 @@ async def test_cancel_on_a_requested_add_writes_nothing(
 ) -> None:
     await _open(user, pending=_request(tmp_path))
     assert _dialog_open(user)
-    user.find("Cancel").click()
+    await dismiss(user)
     assert not _dialog_open(user)
     assert _fresh(store) == {}
     assert not store.path.exists()
@@ -458,7 +459,7 @@ async def test_a_request_to_an_open_editor_opens_its_add_modal(
 @pytest.mark.anyio
 async def test_a_request_is_opened_once(user: User, store: VolumeStore, tmp_path: Path) -> None:
     editor, context = await _open(user, pending=_request(tmp_path))
-    user.find("Cancel").click()
+    await dismiss(user)
     # The new tab's own subscriber also receives the signal that created it: nothing is left to open.
     editor._on_pending_add(context, MagicMock())  # the field signal carries nothing
     assert not _dialog_open(user)
@@ -550,7 +551,7 @@ async def test_a_published_request_reveals_the_editor_with_the_add_modal_filled_
     assert _dialog_open(user)
     assert _value(user, "volume-add-name") == "agent-claude"
     assert context.data[VolumesState].pending_add is None
-    user.find("Cancel").click()
+    await dismiss(user)
     assert _fresh(store) == {}
 
     # Again, now that the tab is drawn: its own subscriber opens the modal.

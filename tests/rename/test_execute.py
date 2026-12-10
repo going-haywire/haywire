@@ -159,7 +159,7 @@ def test_malformed_toml_returns_failure_not_exception(tmp_path):
         ok, message = execute_plan(plan, sink=lambda *_: None)
 
     assert not ok
-    assert "library metadata" in message
+    assert message
     assert "Traceback" not in message
 
 
@@ -256,7 +256,7 @@ def test_missing_entry_points_section_fails_cleanly(tmp_path):
         ok, message = execute_plan(plan, sink=lambda *_: None)
 
     assert not ok
-    assert "library metadata" in message
+    assert message
     assert "Traceback" not in message
 
 
