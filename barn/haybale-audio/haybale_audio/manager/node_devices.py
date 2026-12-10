@@ -45,7 +45,7 @@ def device_lines() -> Lines | None:
 
 
 def device_buffer(saved: str) -> float | None:
-    """The Device Buffer of the output the saved Device setting names, in seconds; ``None``: the device's."""
+    """The Minimum latency of the output the saved Device setting names, in seconds; ``None``: the least."""
     state = audio_devices_state()
     if state is None:
         return DEFAULT_BUFFER_MS / 1000

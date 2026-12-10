@@ -150,3 +150,33 @@ def restore_logger_levels():
         logging.getLogger(name).level = level
     # Also clear DebugSettings class-level registry so tests are isolated
     DebugSettings._registry = None
+
+
+# ---------------------------------------------------------------------------
+# A library's log level, saved in the workspace settings
+# ---------------------------------------------------------------------------
+
+
+def test_a_saved_library_log_level_applies_once_the_library_defines_its_key(tmp_path):
+    """#446 live check: after a restart the audio library's saved DEBUG left its loggers at the
+    global WARNING, because the library defines its key after the configurator started.
+    """
+    import json
+
+    from haywire.barn.builtin.types import CHOICES
+    from haywire.core.debug.keys import LIBRARY_LOG_LEVEL_FIELD_METATADATA_KEY, library_log_key
+
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"debug": {"library": {"saved-lib": {"log_level": {"value": "DEBUG"}}}}}))
+    registry = _make_registry()
+    registry.load_from_json(settings)
+    _make_configurator(registry)
+    logger = logging.getLogger("saved_lib_module")
+    logger.setLevel(logging.NOTSET)
+    registry.define(  # as BaseLibrary does when the library loads
+        name=library_log_key("saved-lib"),
+        default="",
+        type_=CHOICES,
+        metadata={LIBRARY_LOG_LEVEL_FIELD_METATADATA_KEY: "saved_lib_module"},
+    )
+    assert logger.level == logging.DEBUG

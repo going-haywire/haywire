@@ -173,7 +173,12 @@ The other rules:
   sleep means A returned while B ran; the runner was slow.
 - **Time the code reads, the test controls.** A throttle or a debounce window is
   tested with a patched clock or with timers the test fires itself
-  (`test_needs.py`, `test_file_watcher.py`), not by sleeping past the window.
+  (`test_needs.py`, `test_file_watcher.py`), not by sleeping past the window. Device Out
+  takes its clock as an argument: a hold moves the test's clock on, never sleeps
+  (`tests/audio/test_latency.py`). A test that needs a real thread to see a state
+  within a window of the wall clock, which no such clock can stand in for, is marked
+  `@linux_only` (`tests/wait.py`): macOS runners in demand wake a sleep tens of
+  milliseconds late, and a CI run is not failed for the runner's load.
 - **A rate is order and count:** each delivery after the previous one, none early;
   never deliveries per second. A paced real-time loop never delivers early, but a
   busy runner can deliver any block late: only the lower bound on wall-clock time

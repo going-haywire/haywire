@@ -74,7 +74,7 @@ which the studio saves to the workspace file.
   setting's storage key, and promoting marks nothing set. The promotion is saved in the
   settings block, not with the ports ([ADR 0019](../../adr/0019-settings-owned-promotion.md)),
   and unlinking an inlet shows the setting's own value again
-  ([ADR 0040](../../adr/0040-unlinking-reveals-the-own-value.md)). A `watch()` field
+  ([ADR 0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)). A `watch()` field
   promotes to an outlet only.
 - Graph and edge bags never promote: they belong to no node.
 - Library settings are app-wide: a session state never holds one
@@ -95,8 +95,8 @@ Decisions: [0011](../../adr/0011-collapse-settings-tiers.md),
 [0018](../../adr/0018-port-widget-config-serialization-boundary.md),
 [0019](../../adr/0019-settings-owned-promotion.md),
 [0022](../../adr/0022-graph-settings-tier.md),
-[0040](../../adr/0040-unlinking-reveals-the-own-value.md),
-[0047](../../adr/0047-edge-settings.md).
+[0047](../../adr/0047-edge-settings.md),
+[0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md).
 API: [`Settings`](../../reference/api/Settings.md),
 [`setting`](../../reference/api/setting.md),
 [`SettingsRegistry`](../../reference/api/SettingsRegistry.md),

@@ -175,7 +175,7 @@ Enforcement sits at the seams every consumer already funnels through:
 
 The slot needs both admission and render checks because they close different
 doors: a render-only filter leaves the binding in `_bindings`, where
-`to_snapshot()` would persist it into the principal's `workspace_state.json`
+`to_snapshot()` would persist it into the project's `workspace_state.json` (one file per project, not per principal: ADR 0110)
 and `reveal()` could still activate it via `find_binding()`.
 
 A denied surface **vanishes** — it is never rendered disabled. A greyed-out

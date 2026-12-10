@@ -57,7 +57,7 @@ class OutputStream(Protocol):
 
     @property
     def holds_buffer(self) -> bool:
-        """Whether the stream holds the Device Buffer itself, beyond the rings.
+        """Whether the stream holds the Minimum latency itself, beyond the rings.
 
         PortAudio's blocking fallback does; its users' rings then hold only the Prefill.
         """
@@ -111,7 +111,7 @@ class OutputBackend(Protocol):
     def open(
         self, device: str | int | None, sample_rate: int, channels: int, latency: float | None = None
     ) -> OutputStream:
-        """Open a stream; ``latency`` is the Device Buffer in seconds, ``None`` for the device's default.
+        """Open a stream; ``latency`` is the Minimum latency in seconds, ``None`` as little as it allows.
 
         Only a stream that ``holds_buffer`` uses ``latency``; the others play their rings at the
         device's least latency.

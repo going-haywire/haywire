@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 from typing import Any
 
 import pytest
@@ -172,7 +173,7 @@ def test_channels_setting_refuses_text_that_names_no_channels(text):
     from haywire.api import Refusal
 
     parse_channels = importlib.import_module("haybale_audio.nodes.device_in").parse_channels
-    with pytest.raises(Refusal, match="counted from 1"):
+    with pytest.raises(Refusal, match=re.escape(text)):
         parse_channels(text)
 
 

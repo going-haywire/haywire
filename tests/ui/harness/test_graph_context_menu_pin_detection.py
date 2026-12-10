@@ -16,6 +16,8 @@ import pytest
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
+from haywire.api.workbench import hui
+from haywire.ui.elements.elements import MENU_ROW_ICON_CLASS
 from tests.ui.harness.nav import goto_ready, wait_for_canvas_settled
 
 _PATH = "/graph-connect"
@@ -60,13 +62,18 @@ def _open(page: Page, harness) -> None:
     wait_for_canvas_settled(page)
 
 
-def _wait_for_text(page: Page, text: str, *, exact: bool) -> None:
-    """Wait until *text* is on the page, or five seconds; the caller asserts on what is there.
+def _menu_icon(page: Page, name: str):
+    """A menu row by its ``hui.icon`` constant: the rows' labels are free to change (CS-V6)."""
+    return page.locator(f'.{MENU_ROW_ICON_CLASS}:text-is("{name}")')
+
+
+def _wait_for_icon(page: Page, name: str) -> None:
+    """Wait until a menu row with icon *name* is on the page, or five seconds; the caller asserts.
 
     A menu opens after a round trip to the server, so how long it takes varies.
     """
     try:
-        page.get_by_text(text, exact=exact).first.wait_for(state="attached", timeout=5000)
+        _menu_icon(page, name).first.wait_for(state="attached", timeout=5000)
     except PlaywrightTimeoutError:
         pass
 
@@ -80,19 +87,18 @@ def test_right_click_on_a_pin_opens_the_pin_menu(page: Page, harness):
     pos = _pin_center(page, "exec@BeginPlayProbe")
 
     page.mouse.click(pos["x"], pos["y"], button="right")
-    _wait_for_text(page, "Edit Source", exact=True)
+    _wait_for_icon(page, hui.icon.node_source)
 
     # The "Edit Source" submenu anchor is drawn directly into the popup, so it is
     # present as soon as PinMenu opens — no hover navigation needed. Its body
     # (Type / Widget) is built eagerly inside a closed flyout, so assert on
     # the anchor rather than on what it contains.
-    assert page.get_by_text("Edit Source", exact=True).count() > 0, (
+    assert _menu_icon(page, hui.icon.node_source).count() > 0, (
         "right-clicking a pin should open PinMenu (the Edit Source submenu row)"
     )
     # The selection menu's distinguishing content must NOT be present —
     # proves the pin branch, not the node/selection branch, was taken.
-    assert page.get_by_text("Copy Node", exact=False).count() == 0
-    assert page.get_by_text("Copy Selection", exact=False).count() == 0
+    assert _menu_icon(page, hui.icon.copy).count() == 0
 
 
 def test_right_click_on_a_node_body_still_opens_the_selection_menu(page: Page, harness):
@@ -104,8 +110,8 @@ def test_right_click_on_a_node_body_still_opens_the_selection_menu(page: Page, h
     pos = _node_body_center(page, "BeginPlayProbe")
 
     page.mouse.click(pos["x"], pos["y"], button="right")
-    _wait_for_text(page, "Copy", exact=False)
+    _wait_for_icon(page, hui.icon.copy)
 
-    assert page.get_by_text("Copy", exact=False).count() > 0, (
+    assert _menu_icon(page, hui.icon.copy).count() > 0, (
         "right-clicking a node body should open the selection menu (Copy Selection panel)"
     )

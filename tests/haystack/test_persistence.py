@@ -489,4 +489,4 @@ def test_load_skips_graph_whose_autostart_fails(tmp_workspace, caplog):
 
     # both graphs were opened; the bad one's failed autostart did not raise
     assert state.open_graph.call_count == 2
-    assert any("broken graph" in r.message or "bad.haywire" in r.message for r in caplog.records)
+    assert any("bad.haywire" in r.message for r in caplog.records)

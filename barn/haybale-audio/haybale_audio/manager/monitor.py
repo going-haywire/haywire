@@ -79,17 +79,13 @@ class SideNumbers:
     """Input the device never delivered; always 0 for an output."""
 
     def text(self) -> str:
-        """The fold-out's line: ``48 kHz · 2 ch · period 256 · latency 10 ms · 0 dropouts``.
+        """The fold-out's line: ``48 kHz · 2 ch``, and ``· 3 dropouts`` once there are any.
 
-        An input that missed input ends with ``· missed 120 ms``.
+        The period, the latency and the input missed are the log's: the Line logs its format and
+        latency when it opens, and the nodes their numbers.
         """
-        rate = f"{self.sample_rate / 1000:g} kHz"
-        period = f"period {self.period_frames}" if self.period_frames else "period —"
-        dropouts = f"{self.dropouts} dropout{'' if self.dropouts == 1 else 's'}"
-        missed = f" · missed {self.missed_ms:.0f} ms" if self.missed_ms else ""
-        return (
-            f"{rate} · {self.channels} ch · {period} · latency {self.latency_ms:.0f} ms · {dropouts}{missed}"
-        )
+        dropouts = f" · {self.dropouts} dropout{'' if self.dropouts == 1 else 's'}" if self.dropouts else ""
+        return f"{self.sample_rate / 1000:g} kHz · {self.channels} ch{dropouts}"
 
 
 def side_numbers(line: Line) -> SideNumbers:

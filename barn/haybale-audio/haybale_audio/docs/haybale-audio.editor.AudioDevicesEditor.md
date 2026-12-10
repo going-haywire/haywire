@@ -8,12 +8,13 @@ A row shows the device's name, a tag per side (`in`, `out`) and, below, what the
 lists for each side now, whether a node uses it (`in use`), or why it does not work: not
 plugged in, not added on this machine, silent (open, but it delivers or takes no audio), or the
 device list cannot be read. With ADMIN a device can be added, edited and removed, with its
-output's Device Buffer: the audio the device holds ahead, shared by every Device Out on it. The
-refresh button reads the devices again at once.
+output's Minimum latency: the least delay heard from every Device Out on it, the device's own
+latency included, which holds raise. The refresh button reads the devices again at once.
 
 The chevron folds a row out to monitor its device, side by side: one meter per channel with a
-clip mark, the sample rate, channels, period, latency and dropouts, and for an input the audio
-it missed (`missed 120 ms`: input the device skipped while the program was busy). *Listen*
+clip mark, the sample rate and channels, and the dropouts once there are any. The period, the
+latency and the input missed are in the log: the device logs its format and latency when it
+opens, and Device In and Device Out their numbers, at the level of Audio's log level. *Listen*
 (OPERATE) opens an input no graph uses, so its meters show; *Test tone* (OPERATE) plays a
 short, quiet tone on an output. Folded in, the row shows one bar: its loudest channel, held for
 two seconds, green, amber after a clip or a dropout, red while the device does not work. The
@@ -26,7 +27,7 @@ opened again. Its line says ``silent, reviving`` meanwhile, and why a revive fai
 
 System default is a device too, always first: its input and output are the devices the sound
 system chooses now. It is built in, so it cannot be removed or renamed; editing it changes its
-Device Buffer only.
+Minimum latency only.
 
 Below, *Used by graphs, not added* lists each name a Device In or Device Out uses that is no
 device here: a graph from another machine, or one saved before its devices were added, which

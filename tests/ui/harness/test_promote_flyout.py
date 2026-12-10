@@ -26,6 +26,15 @@ from .nav import goto_ready
 _PATH = "/node-attached?class=haybale_testing.nodes.testbed.settings_probe.SettingsProbeNode&bag=example"
 
 
+#: The row menu's flyout anchor, told by the sideways arrow every flyout anchor carries
+#: (``hui.flyout_category``); the row menu's one flyout is Promote.
+_ANCHOR = '[data-row-menu] .q-item:has(.q-icon:text-is("keyboard_arrow_right"))'
+#: The row menu's own entries; a flyout's leaves are teleported out of it.
+_ENTRIES = "[data-row-menu] .q-item"
+#: The promotion directions: PortType names, the facts a leaf carries.
+_DIRECTIONS = ("inlet", "outlet", "config")
+
+
 def _open_row_menu(page: Page, harness, field: str):
     goto_ready(page, f"{harness}{_PATH}")
     row = page.locator(f'[data-field="{field}"]')
@@ -39,7 +48,7 @@ def test_the_promote_anchor_is_not_greyed(page: Page, harness):
     ITSELF retroactively — a menu you can see and cannot open.
     """
     _open_row_menu(page, harness, "optional_int")
-    anchor = page.locator('.q-menu .q-item:has-text("Promote to")').first
+    anchor = page.locator(_ANCHOR).first
 
     assert anchor.is_visible()
     assert anchor.evaluate("e => getComputedStyle(e).opacity") == "1"
@@ -48,9 +57,9 @@ def test_the_promote_anchor_is_not_greyed(page: Page, harness):
 
 def test_hovering_the_anchor_opens_every_eligible_direction(page: Page, harness):
     _open_row_menu(page, harness, "optional_int")
-    page.locator('.q-menu .q-item:has-text("Promote to")').first.hover()
+    page.locator(_ANCHOR).first.hover()
 
-    for direction in ("inlet", "outlet", "config"):
+    for direction in _DIRECTIONS:
         leaf = page.locator(f'.q-menu .q-item:has-text("{direction}")').last
         leaf.wait_for(state="visible", timeout=10_000)
 
@@ -58,14 +67,9 @@ def test_hovering_the_anchor_opens_every_eligible_direction(page: Page, harness)
 def test_promotion_nests_rather_than_flattening(page: Page, harness):
     """The top level carries ONE promotion entry, not one per direction."""
     _open_row_menu(page, harness, "optional_int")
-    # inner_text includes the Material icon's ligature name, so match on the
-    # leading label rather than the whole string.
-    items = [t.strip().splitlines()[0] for t in page.locator(".q-menu .q-item").all_inner_texts()]
-
-    assert items.count("Promote to") == 1, f"expected one promotion entry: {items}"
-    assert not [t for t in items if t.startswith("Promote to ")], (
-        f"directions must live inside the flyout, not beside it: {items}"
-    )
+    assert page.locator(_ANCHOR).count() == 1, "one promotion entry"
+    entries = [t.strip().splitlines()[0] for t in page.locator(_ENTRIES).all_inner_texts()]
+    assert not [t for t in entries if t in _DIRECTIONS], f"directions must live inside the flyout: {entries}"
 
 
 def test_an_absent_default_field_still_offers_set_to_none(page: Page, harness):
@@ -76,8 +80,11 @@ def test_an_absent_default_field_still_offers_set_to_none(page: Page, harness):
     field carries no local opinion, so that left no enabled route back at all.
     """
     _open_row_menu(page, harness, "optional_int")
-    texts = [t.strip() for t in page.locator(".q-menu .q-item").all_inner_texts()]
-    assert "Set to none" in texts
+    wrapper_entries = page.locator(_ENTRIES).count()
+    page.keyboard.press("Escape")
+    _open_row_menu(page, harness, "example_int")
+    # A wrapper field lists one entry more than a plain one: Set to none, beside Reset.
+    assert wrapper_entries == page.locator(_ENTRIES).count() + 1
 
 
 @pytest.mark.parametrize("field", ["optional_int", "example_int"])
@@ -86,5 +93,5 @@ def test_reset_is_listed_for_every_row(page: Page, harness, field: str):
     empty and its shape does not shift with the current value.
     """
     _open_row_menu(page, harness, field)
-    texts = [t.strip() for t in page.locator(".q-menu .q-item").all_inner_texts()]
-    assert "Reset to default" in texts
+    # Reset is the entry beside the Promote anchor: listed whatever the value.
+    assert page.locator(_ENTRIES).count() > page.locator(_ANCHOR).count()

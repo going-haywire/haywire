@@ -72,15 +72,13 @@ feeds a `TEST_FLOAT` inlet and that a `TEST_FLOAT` outlet does not reach a
 
 ## Rules
 
-- **A new primitive overrides `from_dict`.** Until
-  [#385](https://github.com/going-haywire/haywire/issues/385) is fixed, the inherited
-  one returns the `@type` default and ignores what was saved, so every saved value would
-  load as the default. A derived type inherits its parent's.
-- **A list or dict in `default=` is shared.** Every field of the type is built from the
-  one `default` dict, so until [#386](https://github.com/going-haywire/haywire/issues/386)
-  is fixed a list in it is the same list in every port and in the type itself: one
-  node's change reaches them all. Copy it in the dataclass's `__post_init__`
-  (`self.items = list(self.items)`).
+- **A primitive saves its value as it is.** The inherited `to_dict` and `from_dict`
+  work while the value is JSON (a number, a string, a bool); a value that is not, such
+  as a vector or a path, needs both overridden. A value missing from what was saved
+  loads as the `@type` default. A derived type inherits its parent's.
+- **A list or dict in `default=` is copied.** Every field of the type starts from its
+  own copy of the `default`, and resets to a fresh one: a list one node changes is never
+  the list of another port or of the type itself.
 - **A primitive never holds `None`.** `@type` refuses a primitive whose default is
   `None`. A value that may be absent is [`OPTIONAL[T]`](../../reference/api/types.md#optional).
 - **A structured type saves its fields as they are.** That works while every field is
@@ -91,7 +89,7 @@ feeds a `TEST_FLOAT` inlet and that a `TEST_FLOAT` outlet does not reach a
   is a valid value of the parent.
 - **A type needs a wire type.** Pass `wire_type=`[`DataWire`](../../reference/api/DataWire.md)
   for an ordinary value, or derive from a type that has one; `@type` refuses a type
-  without one, whose pins could never link ([ADR 0042](../../adr/0042-wire-types-replace-flowtype.md)).
+  without one, whose pins could never link ([ADR 0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - **The widget belongs to the port.** `widget_key` on `@type` gives every port of the
   type that widget. Name it on the port instead (`as_inlet(id, widget=...)`), unless no
   other control makes sense for the type, as with a fixed list of options.

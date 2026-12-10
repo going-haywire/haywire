@@ -95,10 +95,10 @@ def test_the_link_label_uses_the_brands_own_capitalization() -> None:
     so providers carry a `label` and the remedy uses it.
     """
     failure = _unreachable_failure("git@github.com:o/r.git", "github.com", "denied")
-    assert "GitHub's" in failure.doc_label
+    assert "GitHub" in failure.doc_label
 
     failure = _unreachable_failure("https://gitlab.com/o/r.git", "gitlab.com", "denied")
-    assert "GitLab's" in failure.doc_label
+    assert "GitLab" in failure.doc_label
 
 
 def test_the_url_travels_as_data_not_inside_the_remedy_prose() -> None:

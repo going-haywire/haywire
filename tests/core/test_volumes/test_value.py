@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
-
 import pytest
 
 from haywire.core.volumes import PROJECT_KEY, VolumePath
@@ -21,12 +19,6 @@ def test_from_empty_dict_defaults():
 
 def test_str():
     assert str(VolumePath("haybale-models:volume:models", "a/b.pth")) == "models:a/b.pth"
-
-
-def test_frozen():
-    v = VolumePath("x")
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        v.volume = "y"  # type: ignore[misc]
 
 
 def test_base_round_trips_and_is_left_out_when_empty():

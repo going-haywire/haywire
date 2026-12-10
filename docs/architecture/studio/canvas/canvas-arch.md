@@ -12,7 +12,8 @@ see-also:
 # Canvas — Architecture
 
 The **graph canvas** is where a graph is drawn and edited: node cards on a pannable,
-zoomable plane, edges between their pins, a minimap in the corner. It is split on purpose.
+zoomable plane, edges between their pins, a minimap in the corner. It is split on purpose
+([ADR 0109](../../../adr/0109-the-browser-runs-the-gesture-python-decides.md)).
 Everything a pointer does for every frame (drag, pan, zoom, box select, drawing a wire, the
 edge paths) runs in the browser, in core's Vue components, so a gesture never waits for
 the server. Everything that decides (the graph, what a gesture means, whether this session
@@ -67,5 +68,5 @@ ADRs: [0006](../../../adr/0006-node-render-performance.md) (render performance),
 [0056](../../../adr/0056-the-view-picks-the-skin.md) and
 [0057](../../../adr/0057-the-default-skins-live-in-the-graph-editor.md) (skins),
 [0060](../../../adr/0060-the-browser-projects-the-route.md) (the browser projects the
-route). The graph it draws: [graph](../../graph/graph-arch.md). Design tokens of the canvas:
+route), [0109](../../../adr/0109-the-browser-runs-the-gesture-python-decides.md) (the split). The graph it draws: [graph](../../graph/graph-arch.md). Design tokens of the canvas:
 the [design guide](../../../reference/design-guide.md#27-canvas-node-tokens).

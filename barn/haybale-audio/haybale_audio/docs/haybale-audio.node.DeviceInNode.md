@@ -33,10 +33,14 @@ Channels picks what to record: a number records that many from the first (`2` is
 and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
 `ch 4–8 of 8`.
 
-The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
-sample rate and the device's input latency. When input is lost again within 10 s, it says
-`Dropouts` until 10 s pass without loss, and the badge names the cause and what to change. A
-single loss is counted (Counters) and logged, not shown. The causes:
+The status says what the node does, in one word: `Listening`, `Dropouts`, or what it waits for.
+It changes only when that does. The numbers go to the log, naming the node and its device, at
+the level Audio's log level lets through (Properties, Debug, Log Levels): input lost as
+warnings, the recording starting (`2 ch at 48 kHz, latency 5 ms`: the channels, the sample
+rate and the device's input latency) as info, the counts every 5 s as debug. When input is
+lost again within 10 s, the status says `Dropouts` until 10 s pass without loss, and the badge
+names the cause and what to change. A single loss is counted (Counters) and logged, not shown.
+The causes:
 
 - *the graph can't keep up*: the flow ran behind the device for more than half a second.
   Make the graph lighter.

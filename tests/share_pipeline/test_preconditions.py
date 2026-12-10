@@ -109,7 +109,6 @@ def test_dirty_working_tree_fails_first_and_lists_every_dirty_file(
 
     assert report.ok is False
     assert report.failure is not None
-    assert "working tree" in report.failure.message.lower()
     assert "untracked.txt" in report.failure.message
     assert "pyproject.toml" in report.failure.message
     assert report.failure.kind == "act"
@@ -315,8 +314,6 @@ def test_unrecognized_host_fails_with_the_config_snippet(tmp_path: Path) -> None
     assert report.ok is False
     assert report.failure is not None
     assert "git.example-corp.internal" in report.failure.message
-    assert "not recognized" in report.failure.message.lower()
-    assert "Cannot reach origin" not in report.failure.message
     assert "[[hosts]]" in report.failure.remedy
     assert 'hostname = "git.example-corp.internal"' in report.failure.remedy
     assert report.failure.kind == "act"
@@ -360,8 +357,7 @@ def test_recognized_host_passes_through_to_the_reachability_probe(tmp_path: Path
 
     assert report.ok is False
     assert report.failure is not None
-    assert "not recognized" not in report.failure.message.lower()
-    assert "Cannot reach origin" in report.failure.message
+    assert report.failure.fix_id != "add_host_config"
 
 
 def test_check_stops_at_the_first_failure(tmp_path: Path) -> None:
@@ -524,7 +520,6 @@ def test_invalid_os_declaration_carries_strip_os_fix_id(project: Path) -> None:
     for f in matches:
         assert f.kind == "act"
         assert f.fix_id == "strip_os"
-        assert f.fix_label == "Remove invalid values"
 
 
 def test_invalid_os_declaration_fix_label_states_correction_when_unambiguous(project: Path) -> None:

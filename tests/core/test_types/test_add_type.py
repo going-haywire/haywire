@@ -53,7 +53,8 @@ class TestAddTypeDeclaration:
 
     def test_config_port_is_rejected(self):
         """A config port has no pin, so an ADD config could never resolve."""
-        with pytest.raises(ValueError, match="config port"):
+        # CS-V6: the message carries no fact to match.
+        with pytest.raises(ValueError):  # noqa: PT011
             ADD.as_config("nope")
 
     @pytest.mark.parametrize("factory_name", ["as_inlet", "as_outlet"])

@@ -45,8 +45,9 @@ def _ready(path, tmp_path):
 
 def test_expose_refuses_without_auth(path, tmp_path):
     save_document(SecurityDocument(), path)
-    with pytest.raises(SecurityError, match="authentication off"):
+    with pytest.raises(SecurityError):
         expose(["192.168.1.0/24"], path=path)
+    assert load_document(path).network.exposed is False
 
 
 def test_expose_refuses_without_tls(path, tmp_path):
@@ -61,19 +62,21 @@ def test_expose_refuses_without_tls(path, tmp_path):
         ),
         path,
     )
-    with pytest.raises(SecurityError, match="without TLS"):
+    with pytest.raises(SecurityError):
         expose(["192.168.1.0/24"], path=path)
+    assert load_document(path).network.exposed is False
 
 
 def test_expose_refuses_empty_ranges(path, tmp_path):
     _ready(path, tmp_path)
-    with pytest.raises(SecurityError, match="empty allowlist"):
+    with pytest.raises(SecurityError):
         expose([], path=path)
+    assert load_document(path).network.exposed is False
 
 
 def test_expose_refuses_a_bad_cidr(path, tmp_path):
     _ready(path, tmp_path)
-    with pytest.raises(SecurityError, match="not a CIDR"):
+    with pytest.raises(SecurityError, match="nonsense"):
         expose(["192.168.1.0/24", "nonsense"], path=path)
 
 

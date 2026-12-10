@@ -90,10 +90,12 @@ def test_dot_basenames_fall_back():
 
 
 def test_bundle_path_traversal_refused():
+    import re
+
     import pytest
 
     for bad in ("../x.bin", "a/../../x.bin", "/etc/x", "a\\b.bin", "a//b.bin"):
-        with pytest.raises(ValueError, match="unsafe bundle"):
+        with pytest.raises(ValueError, match=re.escape(repr(bad))):
             target_path(
                 entry=entry(),
                 resource=resource(),

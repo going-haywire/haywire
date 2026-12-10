@@ -3,7 +3,8 @@
 # Runs on every pull request and on master. CI runs every test (--maxfail=0 overrides
 # pyproject's 5) so one run shows every failure. A draft PR runs on Linux only; once it is
 # ready for review, the test tiers run on macOS too. A newer push cancels the run of
-# an older one on the same branch. See .insights/project_pr_workflow.md.
+# an older one on the same branch. A macOS job GitHub found no runner for is rerun once
+# by ci-rerun-lost.yml. See .insights/project_pr_workflow.md.
 name: CI
 
 on:
@@ -43,6 +44,10 @@ jobs:
         run: uv run ruff check .
       - name: ruff format --check
         run: uv run ruff format --check .
+      # The tests go around their seams (private members, __new__, mocks, call checks) no more
+      # than tests/seam_baseline.json allows: CS-V2 and CS-V3, a count that may only fall.
+      - name: test seams
+        run: uv run python scripts/test_seams.py --check
 
   # The docs site as docs.yml deploys it: strict, so a dead link, a bad anchor or a missing
   # snippet file or tag fails (validation: in mkdocs.yml, ADR 0098). The API and CLI references

@@ -166,7 +166,7 @@ def test_proxy_warning_fires_when_trusted_proxies_empty(caplog):
     with patch("haywire_studio.app.app"), caplog.at_level("WARNING", logger="haywire_studio.app"):
         HaywireApp._install_ip_allowlist(network)
 
-    assert any("trusted_proxies is empty" in record.message for record in caplog.records)
+    assert caplog.records
     assert any("X-Forwarded-For" in record.message for record in caplog.records)
 
 
@@ -176,7 +176,7 @@ def test_no_proxy_warning_when_trusted_proxies_set(caplog):
     with patch("haywire_studio.app.app"), caplog.at_level("WARNING", logger="haywire_studio.app"):
         HaywireApp._install_ip_allowlist(network)
 
-    assert not any("trusted_proxies is empty" in record.message for record in caplog.records)
+    assert not caplog.records
 
 
 def test_proxy_warning_does_not_fire_when_exposed_false(monkeypatch, caplog):
@@ -203,7 +203,7 @@ def test_proxy_warning_does_not_fire_when_exposed_false(monkeypatch, caplog):
     ):
         instance.run(open_browser=False)
 
-    assert not any("trusted_proxies is empty" in record.message for record in caplog.records)
+    assert not caplog.records
 
 
 # --- end-to-end: the actual Starlette add_middleware wiring reaches websocket

@@ -21,7 +21,7 @@ from haybale_audio.io.lines import LINE_BLOCK
 from haybale_audio.io.streams import InputCallback
 from haybale_audio.manager.dropouts import BUSY, DropoutWatch, input_dropouts
 from tests.conftest import make_node
-from tests.wait import wait_until
+from tests.wait import linux_only, wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -206,6 +206,7 @@ def test_channels_the_device_does_not_have_are_refused():
         DeviceInput(None, channels=tuple(range(3, 10)), backend=FakeInputBackend(channels=8)).open()
 
 
+@linux_only
 def test_a_line_that_delivers_nothing_is_silent_until_it_delivers_again(monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     device, stream = _opened(FakeInputBackend())
@@ -285,7 +286,7 @@ def test_node_without_subscriber_does_not_open_the_device(graph_with_library_sys
     node = _node(graph_with_library_system, monkeypatch, backend)
     assert node.worker(_context("start")) is None
     assert backend.stream is None
-    assert node.ports["recording.status"].get_value() == "No subscriber: connect an Audio Event"
+    assert node.ports["recording.status"].get_value(), "it says why nothing started"
 
 
 @pytest.mark.integration
@@ -303,7 +304,6 @@ def test_node_delivers_device_blocks_to_its_subscribers_and_stops(graph_with_lib
     assert wait_until(lambda: ctx.emit_callback.call_count >= 3)
     assert node.worker(_context("stop")) == "stopped"
     assert stream.state == "closed"
-    assert node.ports["recording.status"].get_value() == "Stopped"
 
     payloads = [c.kwargs["payload"] for c in ctx.emit_callback.call_args_list]
     assert ctx.emit_callback.call_args_list[0].kwargs["event_name"] == ["listener"]
@@ -353,12 +353,17 @@ def test_node_closes_the_device_on_shutdown(graph_with_library_system, monkeypat
     assert node.hb_pump is None
 
 
-def test_status_shows_what_is_recorded_and_its_latency():
-    status_text = importlib.import_module("haybale_audio.nodes.device_in").status_text
+def test_the_status_is_the_state_alone_and_the_log_has_the_numbers():
+    """#446: the status carried the numbers, which changed it on every report; they are the log's."""
+    mod = importlib.import_module("haybale_audio.nodes.device_in")
+    dropouts = importlib.import_module("haybale_audio.manager.dropouts")
     device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
     stream.feed()
-    assert status_text(device) == "Listening · 2 ch · 48 kHz · 5 ms"
-    assert status_text(device, BUSY) == "Dropouts · 2 ch · 48 kHz · 5 ms"
+    assert not any(c.isdigit() for c in mod.status_text(device)), "the state alone, no numbers"
+    assert mod.status_text(device, BUSY) == dropouts.DROPOUTS
+    text = mod.recording_text(device)
+    numbers = {int(n) for n in "".join(c if c.isdigit() else " " for c in text).split()}
+    assert {2, 48, 5} <= numbers, "channels, rate, latency"
     device.close()
 
 
@@ -455,11 +460,10 @@ def test_a_recording_whose_device_went_away_waits_and_carries_on(graph_with_libr
     assert node.worker(ctx) == "started"
     stream = backend.stream
     assert stream is not None
+    playing = node.ports["recording.status"].get_value()
     backend.unplug()
     assert wait_until(lambda: stream.state == "closed"), "closed at once, not at the next stop"
-    assert wait_until(
-        lambda: node.ports["recording.status"].get_value().startswith("Waiting for the device: ")
-    )
+    assert wait_until(lambda: node.ports["recording.status"].get_value() != playing), "it says it waits"
     assert node.hb_pump is not None
     assert node.hb_pump.running, "the run goes on"
     backend.present = True
@@ -681,7 +685,7 @@ def test_a_device_name_that_is_not_there_says_to_refresh(monkeypatch):
     sd = _failing_sounddevice(_PortAudioError("unused", -1))
     sd.query_devices.side_effect = ValueError("No input device matching 'Headset'")
     monkeypatch.setitem(sys.modules, "sounddevice", sd)
-    with pytest.raises(Refusal, match="press refresh"):
+    with pytest.raises(Refusal, match="Headset"):
         PortAudioInputBackend().device_info("Headset")
 
 

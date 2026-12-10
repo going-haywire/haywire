@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -55,6 +56,11 @@ from haywire.api import (
     report_failure,
     setting,
 )
+
+logger = logging.getLogger(__name__)
+
+#: Seconds between two debug lines of a recording Device In's counts.
+DEBUG_EVERY_S = 5.0
 
 _DEVICE_RATE = "Device default"
 _DEVICE_CHANNELS = "All device channels"
@@ -206,10 +212,14 @@ class DeviceInNode(BaseNode):
     and 2), and a range or a list names others, counted from 1 (`4-8`, `1,3`). The status then says
     `ch 4–8 of 8`.
 
-    The status shows what is recorded: `Listening · 2 ch · 48 kHz · 5 ms`, with the channels, the
-    sample rate and the device's input latency. When input is lost again within 10 s, it says
-    `Dropouts` until 10 s pass without loss, and the badge names the cause and what to change. A
-    single loss is counted (Counters) and logged, not shown. The causes:
+    The status says what the node does, in one word: `Listening`, `Dropouts`, or what it waits for.
+    It changes only when that does. The numbers go to the log, naming the node and its device, at
+    the level Audio's log level lets through (Properties, Debug, Log Levels): input lost as
+    warnings, the recording starting (`2 ch at 48 kHz, latency 5 ms`: the channels, the sample
+    rate and the device's input latency) as info, the counts every 5 s as debug. When input is
+    lost again within 10 s, the status says `Dropouts` until 10 s pass without loss, and the badge
+    names the cause and what to change. A single loss is counted (Counters) and logged, not shown.
+    The causes:
 
     - *the graph can't keep up*: the flow ran behind the device for more than half a second.
       Make the graph lighter.
@@ -254,9 +264,14 @@ class DeviceInNode(BaseNode):
         self.hb_input: DeviceInput | None = None
         self.hb_pump: BlockPump | None = None
         self.hb_status_at = 0.0
+        self.hb_status: str | None = None
+        """The status last written, so an unchanged one is not written again."""
         self.hb_counter_line: str | None = None
         """The Counters text last written, so an unchanged one is not written again."""
-        self.hb_dropouts = DropoutWatch(what=lambda: f"Device In '{self.recording.device}'")
+        self.hb_logged = False
+        """Whether the recording's start was logged since the device was taken."""
+        self.hb_debug_at = 0.0
+        self.hb_dropouts = DropoutWatch(what=self.hb_what)
         self.hb_badge = AudioDeviceBadge(
             self,
             "input",
@@ -284,8 +299,15 @@ class DeviceInNode(BaseNode):
         device = getattr(self, "hb_input", None)
         return counters(device) if device is not None else None
 
+    def hb_what(self) -> str:
+        """Name the node and its device for the log: ``Device In 'Desk mic'``."""
+        return f"Device In '{self.recording.device}'"
+
     def hb_say(self, text: str) -> None:
-        """Show ``text`` as the node's status, from any thread."""
+        """Show ``text`` as the node's status, from any thread; an unchanged one is not written again."""
+        if text == getattr(self, "hb_status", None):
+            return
+        self.hb_status = text
         post_setting(self, self.recording, "status", text)
 
     def on_shutdown(self, context: ExecutionContext) -> None:
@@ -348,6 +370,7 @@ class DeviceInNode(BaseNode):
             paced=False,
         )
         self.hb_pump.start()
+        self.hb_logged = False
         if device.waiting is None:
             self.hb_say(status_text(device))
         return "started"
@@ -364,6 +387,18 @@ class DeviceInNode(BaseNode):
         if line != self.hb_counter_line:
             self.hb_counter_line = line
             post_setting(self, self.recording, "counters", line)
+        self.hb_log(device, now)
+
+    def hb_log(self, device: DeviceInput, now: float) -> None:
+        """Log the recording's start once (info), then its counts every ``DEBUG_EVERY_S`` (debug)."""
+        if device.waiting is not None:
+            return
+        if not self.hb_logged:
+            self.hb_logged = True
+            logger.info("%s: listening %s", self.hb_what(), recording_text(device))
+        if now - self.hb_debug_at >= DEBUG_EVERY_S and logger.isEnabledFor(logging.DEBUG):
+            self.hb_debug_at = now
+            logger.debug("%s: %s, %s", self.hb_what(), recording_text(device), counter_line(device))
 
     def hb_on_end(self, device: DeviceInput, error: Exception | None) -> None:
         # The pump's thread, when the recording of ``device`` ends on its own: free the device now.
@@ -393,13 +428,17 @@ class DeviceInNode(BaseNode):
 
 
 def status_text(device: DeviceInput, dropout: Dropout | None = None) -> str:
-    """Return the status of a recording ``device``: ``Listening · 2 ch · 48 kHz · 5 ms``.
+    """Return the status of a recording ``device``: ``Listening``; ``Dropouts`` while ``dropout`` shows.
 
-    It starts with ``Dropouts`` instead of ``Listening`` while ``dropout`` is shown.
+    The numbers go to the log (``recording_text``), not the status: it changes only when the
+    state does.
     """
-    state = "Listening" if dropout is None else DROPOUTS
-    latency_ms = device.latency * 1000
-    return f"{state} · {_recorded(device)} · {rate_text(device.sample_rate)} · {latency_ms:.0f} ms"
+    return "Listening" if dropout is None else DROPOUTS
+
+
+def recording_text(device: DeviceInput) -> str:
+    """Return what ``device`` records, for the log: ``2 ch at 48 kHz, latency 5 ms``."""
+    return f"{_recorded(device)} at {rate_text(device.sample_rate)}, latency {device.latency * 1000:.0f} ms"
 
 
 def counters(device: DeviceInput) -> dict[str, Any]:

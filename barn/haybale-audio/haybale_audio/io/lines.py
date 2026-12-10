@@ -36,6 +36,7 @@ from typing import Protocol
 import numpy as np
 
 from haybale_audio.io.devices import Kind
+from haybale_audio.io.hold_watch import HoldWatch
 from haybale_audio.io.meter import PeakMeter
 from haybale_audio.io.streams import InputBackend, InputStream, OutputBackend, OutputRing, OutputStream
 from haywire.api import Refusal
@@ -44,7 +45,12 @@ logger = logging.getLogger(__name__)
 
 #: Frames of each block an input Line asks the device for; its users reblock to their own size.
 LINE_BLOCK = 256
-#: Seconds between a Line's looks at its stream, and an output Line's at its users' rings.
+#: Seconds between a Line's looks at its stream, and an output Line's at its users' rings. The C
+#: callback cannot call into Python, so Python looks: a ring that ran dry raises a flag that stays
+#: up until read and its silence is counted in C, so a slower look misses no dropout but merges
+#: those between two looks; a stall shows after ``STALL_LOOKS`` looks (0.2 s); the rate
+#: controller, with its 20 s time constant, steers well on 10 readings a second; a failed device
+#: is noticed within one look. 10 wake-ups a second per open device cost next to nothing (#446).
 WATCH_SECONDS = 0.1
 #: Seconds a running device may deliver, or take, no audio before its Line is silent.
 NO_AUDIO_SECONDS = 2.0
@@ -327,7 +333,7 @@ class OutputLine(Line):
         super().__init__(key, grace_s)
         self._backend = backend
         self.latency = latency
-        """The Device Buffer asked for, in seconds; ``None`` for the device's default."""
+        """The Minimum latency asked for, in seconds; ``None`` for as little as the device allows."""
         self._stream: OutputStream | None = None
         self.dropouts = 0
         """Times a user's ring ran dry while it played, since the Line opened."""
@@ -349,7 +355,7 @@ class OutputLine(Line):
 
     @property
     def holds_buffer(self) -> bool:
-        """Whether the stream holds the Device Buffer beyond the rings (``OutputStream.holds_buffer``)."""
+        """Whether the stream holds the Minimum latency beyond the rings (``OutputStream.holds_buffer``)."""
         stream = self._stream
         return stream is not None and stream.holds_buffer
 
@@ -361,6 +367,13 @@ class OutputLine(Line):
         self._stream = stream
         self._audio_at = time.monotonic()
         stream.start()
+        logger.info(
+            "Opened %s: %d ch at %g kHz, its own latency %.1f ms",
+            self.what,
+            self.channels,
+            rate / 1000,
+            1000 * stream.latency,
+        )
         self._start_thread(lambda: self._watch(stream), "audio-out-line")
 
     def ring(self, frames: int) -> OutputRing:
@@ -505,6 +518,14 @@ class InputLine(Line):
         self.c_callback = stream.delivered is not None
         self._audio_at = time.monotonic()
         stream.start()
+        logger.info(
+            "Opened %s: %d ch at %g kHz, its own latency %.1f ms, %s callback",
+            self.what,
+            self.channels,
+            rate / 1000,
+            1000 * float(stream.latency),
+            "C" if self.c_callback else "Python",
+        )
         self._start_thread(self._watch, "audio-in-line")
 
     def output_opened(self) -> None:
@@ -666,6 +687,8 @@ class Lines:
         self._held: set[LineKey] = set()
         """Lines being opened again (``reopen``): their users wait meanwhile."""
         self.generation = 0
+        self.hold_watch = HoldWatch()
+        """Tells whether the program held the interpreter; each playing output user acquires it."""
 
     def get(self, kind: Kind, device: str | int | None) -> Line | None:
         """The open Line of ``device`` in ``kind``, or ``None``; never waits for a Line being opened."""

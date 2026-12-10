@@ -360,7 +360,7 @@ class RtOutput:
 
     #: PortAudio reports a device that stops by its silence (the Line watches ``delivered``).
     failure: str | None = None
-    #: The rings hold the Device Buffer.
+    #: The rings hold the Minimum latency.
     holds_buffer = False
 
     def __init__(

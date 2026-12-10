@@ -21,7 +21,14 @@ from haybale_audio.io.lines import Lines
 from haybale_audio.io.meter import CLIP_BYTE, FULL_BYTE, PeakMeter, level_byte
 from haybale_audio.io.monitor_users import TONE_DB, TONE_S, Listening, ToneUser, tone_frames
 from haybale_audio.manager.device_list import AudioDevice
-from haybale_audio.manager.monitor import HOLD_S, RowLevel, SideTap, row_step, side_numbers
+from haybale_audio.manager.monitor import (
+    HOLD_S,
+    RowLevel,
+    SideNumbers,
+    SideTap,
+    row_step,
+    side_numbers,
+)
 from haybale_audio.states.devices_state import AudioDevicesState
 from haybale_audio.value import AudioBlock
 from haywire.api import Refusal
@@ -163,7 +170,7 @@ def test_an_output_line_meters_what_its_users_play():
         stream.period(256)
     tone.look()
     assert np.allclose(tap.take(), TONE_PEAK, atol=0.002), "the tone on both channels, as it played"
-    out = DeviceOutput(prefill_blocks=1, lines=lines, resolve=lambda: None)
+    out = DeviceOutput(lines=lines, resolve=lambda: None)
     out.write(AudioBlock(np.full((2, 256), -0.5, dtype=np.float32), 48000))
     assert np.allclose(tap.take(), [0.5, 0.5], atol=0.001), "a Device Out notes what it writes (faded in)"
     out.close()
@@ -300,6 +307,16 @@ def test_a_side_that_resumes_with_old_dropouts_is_no_new_trouble():
     assert not level.update(None, {mic: 0, object(): 3})[1], "a new Line's count is its baseline"
 
 
+def test_a_fold_out_names_the_format_and_the_dropouts_once_there_are_any():
+    """#446: the period, the latency and the input missed are the log's, not the fold-out's."""
+
+    def numbers(text: str) -> set[int]:
+        return {int(n) for n in "".join(c if c.isdigit() else " " for c in text).split()}
+
+    assert numbers(SideNumbers(48000, 256, 5.0, 0, 2, 120.0).text()) == {48, 2}, "the format alone"
+    assert 3 in numbers(SideNumbers(48000, 256, 5.0, 3, 2).text()), "and the dropouts once there are any"
+
+
 def test_a_peak_that_is_not_a_number_turns_the_row_bar_amber_at_full_scale():
     level = RowLevel(clock=lambda: 0.0)
     assert level.update(np.array([0.0, np.nan]), {}) == (3, True)
@@ -327,13 +344,11 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     assert np.allclose(peaks, 0.25)
     numbers = side_numbers(line)
     assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
-    assert "48 kHz · 2 ch · period 256" in numbers.text()
-    assert numbers.text().endswith("0 dropouts"), "nothing missed, nothing said"
+    assert numbers.dropouts == 0, "nothing missed, nothing said"
     system.in_backend.stream.feed(missed=4800)
     system.in_backend.stream.feed(overflowed=True)
     numbers = side_numbers(line)
     assert (numbers.dropouts, numbers.missed_ms) == (2, 100.0), "a gap is a dropout too"
-    assert numbers.text().endswith("· 2 dropouts · missed 100 ms")
     line.remove_user(user)
     assert line.closed, "no grace period here: the last user closes it"
     assert tap.take() is None
@@ -367,7 +382,7 @@ def test_the_test_tone_sums_with_what_else_plays(state, system):
     def resolve() -> str:
         return state.resolve("Headset", "output")
 
-    out = DeviceOutput(prefill_blocks=1, lines=state.lines, resolve=resolve)
+    out = DeviceOutput(lines=state.lines, resolve=resolve)
     out.write(AudioBlock(np.zeros((1, 256), dtype=np.float32), 48000))
     try:
         tone = ToneUser()

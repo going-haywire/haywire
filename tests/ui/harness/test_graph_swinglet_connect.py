@@ -160,7 +160,7 @@ def test_a_reverse_drag_is_ignored(page: Page, harness):
     forward = _edge_id(ids["v1"], "note", ids["v2"], "note")
     _drag(page, (ids["v1"], "note"), (ids["v2"], "note"))
     _expect_edges(page, [forward])
-    expect(page.get_by_text("Connection created")).to_be_visible()
+    expect(page.locator(".q-notification")).to_be_visible()
     frames.clear()
 
     _drag(page, (ids["v2"], "note"), (ids["v1"], "note"))

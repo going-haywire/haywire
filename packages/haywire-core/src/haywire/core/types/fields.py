@@ -7,6 +7,7 @@ uniform API for different access scenarios.
 
 from __future__ import annotations
 
+import copy
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -336,7 +337,7 @@ class DataField[T](ABC):
         if hasattr(self.type_cls, "class_identity"):
             default_dict = getattr(self.type_cls.class_identity, "default", None)
             if isinstance(default_dict, dict):
-                return default_dict
+                return copy.deepcopy(default_dict)
         return {}
 
     def _own_from_dict(self, data: dict) -> None:
@@ -393,7 +394,8 @@ class PrimitiveField(DataField[T]):
         # without an explicit default; ``has_data()`` returns False until a
         # set_value() call lands.
         self._default = self.default_kwargs.get("value")
-        self._value = self._default
+        # A copy, so a list or dict changed in place never changes the default (#386).
+        self._value = copy.deepcopy(self._default)
 
     def get_value(self) -> T | None:
         """Return the linked value while an edge feeds this field, else the own value."""
@@ -413,7 +415,7 @@ class PrimitiveField(DataField[T]):
 
     def reset(self) -> None:
         """Reset to default value"""
-        self._value = self._default
+        self._value = copy.deepcopy(self._default)
         self.is_dirty = True
 
     def has_data(self) -> bool:
@@ -462,7 +464,8 @@ class BaseField(DataField[BaseType]):
     def _default_instance(self) -> BaseType | None:
         """Return the own value this field starts and resets to: the type built from the default kwargs."""
         # type_cls is type[IType] at the base; for BaseField it's always type[BaseType].
-        return cast(BaseType, self.type_cls(**self.default_kwargs))
+        # Copied, so the instance's lists and dicts are its own (#386).
+        return cast(BaseType, self.type_cls(**copy.deepcopy(self.default_kwargs)))
 
     def _get_own(self) -> BaseType | None:
         """Return the instance, or ``None`` for an absent value."""

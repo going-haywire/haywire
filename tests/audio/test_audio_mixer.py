@@ -238,7 +238,8 @@ def test_a_reset_discards_the_collected_blocks(graph_with_library_system):
 @pytest.mark.integration
 def test_tick_without_a_triggering_audio_block_is_an_error(graph_with_library_system):
     mixer = _mixer(graph_with_library_system)
-    with pytest.raises(ValueError, match="audio event"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         mixer.node.worker(_pin("tick"))
 
 

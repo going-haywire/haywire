@@ -1,7 +1,8 @@
 # Audio regression check on macOS (#323, before slice 3 goes on)
 
 Status: done (headless: A–E and a bisect between E and A); the listening round was dropped
-(*Decided* at the end). F, the one buffer (#323 step 2), was added on 2026-12-08.
+(*Decided* at the end). F, the one buffer (#323 step 2), and G, the latency that follows the load
+(#323 step 3), were added on 2026-12-08.
 
 **Verdict.** Two changes made Device Out on macOS worse, both measured headless:
 
@@ -254,6 +255,57 @@ The same setups compared with E, A–D and the spike's C ring row:
    400 ms, there were 67 gaps a minute on BlackHole and the fill crept up to the ring's capacity.
    Since `27a7e1611`, a look that comes more than 20 ms late does not steer
    (`LATE_LOOK_SECONDS`). The same setup then plays 0 / 0 with 0 gaps.
+
+## G: latency that follows the load (#323 step 3, 2026-12-08)
+
+G is `feat/audio-latency-follows-load`. The setting is the device's Minimum latency (`--buffer-ms`
+sets it, as it set the Device Buffer); Prefill is gone. The ring holds up to 500 ms, a hold
+raises the latency with one dropout, and the rate controller holds it at the producer's longest
+delay of the last 30 s and the floor (a period and 20 ms) before it glides back. It ran as F did,
+in the worktree's own environment.
+
+Cells are `late` / dropped_frames over the 60 s after the warm-up, `late` with the warm-up in
+brackets (the first rise usually falls in it), the gaps in BlackHole's capture, and the real
+latency's median and maximum. `stalls` stayed 0. "Minimum" is what the status shows: the setting
+or the floor, and the device's own latency (BlackHole 5 ms, the speakers 17–23 ms).
+
+| Holds, Minimum latency | Speakers | BlackHole |
+|---|---|---|
+| none, 20 ms | 0 / 0 (0) · 65 ms (71) · minimum 48 | 0 / 0 (0) · 0 gaps · 106 ms (139) · minimum 31 |
+| 30 ms, 20 ms | 0 / 0 (2) · 108 ms (124) | 0 / 0 (0) · 0 gaps · 94 ms (112) |
+| 30 ms, 40 ms | 1 / 357 (3) · 108 ms (149) | 0 / 0 (0) · 0 gaps · 162 ms (200) |
+| 80 ms, 20 ms | 0 / 0 (1) · 137 ms (153) | 0 / 0 (0) · 0 gaps · 153 ms (174) |
+| 80 ms, 80 ms | 1 / 247 (2) · 160 ms (170) | 0 / 0 (0) · 0 gaps · 163 ms (190) |
+| 80 ms, 120 ms | 0 / 0 (0) · 159 ms (173) | 0 / 0 (0) · 0 gaps · 164 ms (203) |
+| 80 ms, 400 ms | 0 / 0 (0) · 421 ms (426) | 0 / 0 (0) · 0 gaps · 406 ms (410) |
+| 150 ms, 20 ms | 2 / 1226 (3) · 272 ms (310) | 2 / 553 (3) · 2 gaps · 262 ms (272) |
+
+Against F and the spike's C ring:
+
+| | F (step 2) | G | Spike, C ring (BlackHole) |
+|---|---|---|---|
+| 30 ms holds, low setting | 10 late, 10 gaps (BlackHole, 20 ms); 2 late (speakers) | 0 gaps (BlackHole, 94 ms); 0 after the warm-up (speakers, 108 ms) | clean at 41 ms |
+| 80 ms holds, low setting | 9 gaps (BlackHole, 80 ms) | 0 late at all (BlackHole, 20 ms setting, 153 ms) | clean at 99 ms |
+| 80 ms holds, lowest clean | 171–184 ms | 137–153 ms, from a 20 ms setting | 99 ms |
+| 150 ms holds | not measured | 3 dropouts in all, then 262–272 ms | clean at 158 ms |
+| no load, 20 ms | 1 late, 4 gaps (BlackHole, 68 ms) | 0 (BlackHole, 106 ms; speakers 65 ms) | 40–50 ms |
+
+**What G shows:**
+
+1. **The setting no longer decides whether it plays clean.** From a 20 ms minimum, 30 and 80 ms
+   holds play without a gap on BlackHole, and the latency settles where the holds need it. F
+   needed the user to find 120 ms by hand.
+2. **One dropout per rise, not one per hold.** The first versions of step 3 rose to exactly the
+   hold and ran dry at the next one (3 dropouts in 3 s at 80 ms holds); with the floor's silence in
+   front of the catch-up and the 30 s hold, a rise costs 0–3 dropouts per run in all.
+3. **Latency above the spike's bar, by the flow's own delays.** G plays 40–60 ms above the spike
+   under holds, and at 106 ms with no load on BlackHole, where F played 68 ms with 4 gaps. The
+   ring holds the producer's longest delay of the last 30 s, and the graph's producer waits up
+   to 60–110 ms now and then even without load (the OS scheduler floor of the design's finding
+   6, and the graph's own work, which the spike's bare thread did not have). The floor added on
+   top (25 ms) and the 30 s memory are the knobs if this is too much.
+4. **150 ms holds** cost 3 dropouts in all, as the hold's length varies: each longer one raises it
+   again.
 
 ## Decided (the owner, 2026-12-07)
 

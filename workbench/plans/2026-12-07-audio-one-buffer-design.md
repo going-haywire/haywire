@@ -201,6 +201,81 @@ Step 2 (#433) took six choices the design did not spell out; the owner settled t
    with one dropout, in the large ring of point 2: step 3. The rate controller's slow glide stays
    for the latency the load raised.
 
+## Decided (the owner, 2026-12-08): step 3's choices
+
+1. **The one setting lives on the device**, in Audio devices, where the Device Buffer was:
+   Device Out's Prefill goes. Each Device Out on the device starts at it, and each one's latency
+   rises and falls on its own. A change in Audio devices applies at once to every Device Out
+   playing on the device (one dropout each).
+2. **Its name is "Minimum latency (ms)"**, and the status says `latency 88 ms (minimum 30)`. The
+   minimum shown counts the floor (a device period and 20 ms) and the device's own latency, so
+   it can be above the setting. `audio-devices.toml` keeps the key `buffer_ms`.
+   **Changed by #444** (the owner, 2026-12-08): the setting is the total latency heard at least.
+   The ring's target is the setting less the device's own latency, and never less than one
+   period, so a setting of 80 shows `minimum 80`; where the device's latency and a period take
+   more, the status says so.
+3. **The default is 50 ms**, for System default and every device with no value saved; saved
+   values stay and now mean the minimum.
+
+Step 3 also measured three things the design did not say (`DeviceOutput`, and the regression
+check's section G):
+
+- **A ring raised to exactly the hold ran dry at the next hold.** After a dropout the writer puts
+  the floor's silence in front of the catch-up (it joins the dropout's own), and the rate
+  controller holds the ring at the producer's longest delay of the last 30 s and the floor
+  before it glides back. "Back within a minute if it doesn't happen again" is then 30 s and the
+  glide.
+- **The flow's catch-up of its own start** (the device took about 100 ms to open) raised the
+  latency before anything played: within the first second after playback starts, what would
+  raise the fill above the minimum is skipped.
+- **The drift controller wound up on the glide** (it undershot the target by 7 ms). The rate
+  controller is a PI controller in seconds with a time constant of 20 s and a weak integral
+  that learns only while the trim is below its limit: it lands within half a millisecond.
+
+## Decided (the owner, 2026-12-09): how far and how fast (#446)
+
+Loading the webcam graph's models held the program for 1.3 to 1.9 s at a time. The latency rose
+to the 500 ms ceiling, and the status said nine minutes back. The owner read about 1000 ms:
+two rings in a row, Mic → Device Out on BlackHole → Device In → Device Out on the speakers, each
+at its ceiling. Two faults came to light:
+
+- **A: the rate controller aimed above the ring.** After a hold longer than the ring, it held
+  the fill at the whole hold (2 s), so for 30 s it steered more into a full ring, which refused
+  it in small skips (736 frames in 10 s, measured). The held target now stops a floor below the
+  ceiling.
+- **B: the ceiling never fell.** A ring made larger for a Minimum latency of 900 ms kept its size
+  and its ceiling once the minimum was lowered. The ceiling now comes from the least latency and
+  the Buffer growth alone.
+
+The choices:
+
+1. **Latency and buffer are two words.** The latency is what you hear, measured: what the buffer
+   holds and the device's own latency. The buffer is the tank, Device Out's ring. The Minimum
+   latency keeps its #444 meaning and its name.
+2. **Buffer growth (ms)**, 500 by default, from 0 to 2000: how far the buffer may grow above the
+   minimum. 0: it never grows, and a catch-up refills the ring to the minimum alone. The writer
+   skips what would grow it further.
+3. **Buffer drain (ms/s)**, 5 by default, from 0 to 20 (2 % faster, a third of a semitone). It eases
+   in and out at 0.2 % a second, so the pitch never jumps. At 0 the grown part is cut at once, once
+   the Drain delay is over: one dropout, no button.
+4. **Drain delay (s)**, 30 by default, from 0 to 300: Audio's alone.
+5. **Where they are set:** growth and drain are Audio settings, and each Device Out can set its own
+   (`shadow()`). The Minimum latency stays on the device: it is what the device needs, while the
+   growth and the drain are what the listener accepts.
+6. **The numbers go to the log, not the node.** A node's status is one word, written only when the
+   state changes; its badge names the cause and what to change. The log names the node and the
+   device: dropouts as warnings, the buffer growing and draining as info, the numbers every 5 s as
+   debug, at haybale-audio's log level (Properties, Debug, Log Levels). The Audio Devices editor's
+   fold-out keeps the meters, the format and the dropouts.
+7. **The Audio Mixer's own input buffer**, which may grow with a hold too, gets its own issue (#452).
+8. **The log relates each dropout to the buffer:** a warning per dropout (at most one a second)
+   with the silence played, the hold and what the buffer held; a summary when they end, with
+   the Minimum latency or Buffer growth that would have played them clean; at debug, how much the
+   buffer has to spare over the longest recent hold. No setting for how fast the buffer grows: it
+   grows by the hold, at once; growing slower would only drop part of each catch-up.
+9. **The hold ticker sleeps 5 ms** (0.3 % of a core while a Device Out plays; 1 ms cost 0.9 %).
+   The device watch stays at 100 ms, its reasons written beside `WATCH_SECONDS`.
+
 ## Not in this design
 
 - **Plug and unplug.** On macOS and Windows, PortAudio sees a new device only after a restart that
@@ -217,5 +292,6 @@ Step 2 (#433) took six choices the design did not spell out; the owner settled t
    its tests. Measure it with the regression harness (`workbench/playground/audio-regression/`)
    against v0.6.5 at equal real buffers. The bar is the spike's C ring row.
 3. Latency that follows the load (point 2), and its feedback (point 3), with one latency setting
-   that changes while it plays (*Decided (2026-12-08)* 3 and 7).
+   that changes while it plays (*Decided (2026-12-08)* 3 and 7). **Done** (2026-12-08,
+   `feat/audio-latency-follows-load`; *Decided (2026-12-08): step 3's choices*).
 4. Live check: the tone test in the studio on the MacBook speakers, with the owner.

@@ -213,20 +213,20 @@ class AudioDevicesState(AppState):
     def save_device(self, device: AudioDevice, *, replaces: str | None = None) -> None:
         """Write ``device`` to the device list; ``replaces`` names the device it renames.
 
-        System default, built in, takes only its Device Buffer: saved with ``replaces`` System
+        System default, built in, takes only its Minimum latency: saved with ``replaces`` System
         default, no sides and its own name.
 
         Raises:
             Refusal: The name is empty, taken or ``System default``, the device names neither an
-                input nor an output, its Device Buffer is out of range, System default is renamed
+                input nor an output, its Minimum latency is out of range, System default is renamed
                 or given a side, or the list cannot be read.
         """
         name = device.name
         if device.buffer_ms is not None and not 0 <= device.buffer_ms <= MAX_BUFFER_MS:
-            raise Refusal(f"The Device Buffer is from 0 to {MAX_BUFFER_MS} ms.")
+            raise Refusal(f"The Minimum latency is from 0 to {MAX_BUFFER_MS} ms.")
         if replaces == DEFAULT_DEVICE:
             if not device.built_in or device.input is not None or device.output is not None:
-                raise Refusal(f"'{DEFAULT_DEVICE}' is built in: only its Device Buffer can change.")
+                raise Refusal(f"'{DEFAULT_DEVICE}' is built in: only its Minimum latency can change.")
             self._write_devices(device, replaces)
             return
         if not name.strip() or name != name.strip() or not name.isprintable():
@@ -591,7 +591,7 @@ class AudioDevicesState(AppState):
         raise Refusal(f"Device '{name}': {health.reason}.{advice}")
 
     def device_buffer_s(self, name: str) -> float | None:
-        """The Device Buffer of the saved output ``name``, in seconds; ``None`` for the device's default.
+        """The Minimum latency of the saved output ``name``, in seconds; ``None`` for as little as it allows.
 
         System default and names not added hold ``DEFAULT_BUFFER_MS``.
         """

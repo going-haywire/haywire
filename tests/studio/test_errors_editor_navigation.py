@@ -108,17 +108,10 @@ def test_open_file_and_component_are_offered_only_for_edit(can_edit, offered):
     with client:
         with ui.column():
             editor._build_row_menu(err)
-    texts = {
-        child.text
-        for el in client.elements.values()
-        if isinstance(el, ui.menu_item)
-        for child in el.descendants()
-        if hasattr(child, "text")
-    } | {getattr(el, "text", None) for el in client.elements.values() if isinstance(el, ui.menu_item)}
+    items = [el for el in client.elements.values() if isinstance(el, ui.menu_item)]
 
-    assert ("Open file" in texts) is offered
-    assert ("Open component" in texts) is offered
-    assert "Show details" in texts
+    # The two open entries come on top of the three every row has.
+    assert len(items) == (5 if offered else 3)
 
 
 @pytest.mark.parametrize(("can_edit", "offered"), [(False, False), (True, True)])

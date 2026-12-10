@@ -16,11 +16,19 @@ those leave out.
   them, and when it cancels the ready run, the macOS jobs show as cancelled (and the PR
   as failing). Mark a draft ready only after its first run has started, or re-run the
   cancelled run (`gh run rerun <id>`).
-- **Two workflows run from `master`, never from the pull request.** `test-results.yml`
-  (`workflow_run`, after CI) publishes the test report, and `pr-intake.yml`
-  (`pull_request_target`) sets `needs introduction` and `agent files`. Both hold write
-  rights and only read data from the pull request, so a change to either takes effect
-  after its merge, never in the pull request that makes it.
+- **GitHub sometimes loses a macOS job.** With no macOS runner free, it cancels the job
+  after 15 minutes without a step, annotated "The job was not acquired by Runner of type
+  hosted even after multiple attempts" (#454). `ci-rerun-lost.yml` reruns such jobs once,
+  in the run's first attempt, when nothing else in the run failed and no newer run exists
+  for the branch. A job lost again, or lost beside a real failure, waits for a person:
+  `gh run rerun <id> --failed`. A job cancelled by a newer push is not lost; its annotation
+  names the concurrency group.
+- **Three workflows run from `master`, never from the pull request.** `test-results.yml`
+  (`workflow_run`, after CI) publishes the test report, `ci-rerun-lost.yml` (the same) reruns
+  lost macOS jobs, and `pr-intake.yml` (`pull_request_target`) sets `needs introduction`
+  and `agent files`. They hold write rights and only read data from the pull request, so a
+  change to any of them takes effect after its merge, never in the pull request that makes
+  it.
 - **Actions are pinned to commits**, with the version as a comment; Dependabot proposes a
   grouped update weekly. A new Action goes in pinned the same way.
 - **Linux and macOS differ in registration order** (the filesystem's order), so code that
@@ -61,6 +69,10 @@ those leave out.
   (even one that changes no agent file) or marking the PR ready puts the label back after
   the maintainer removed it, and the guard refuses the merge again. Mark the PR ready and
   push everything before asking the maintainer to remove it; the agent never removes it.
+  Removing it by hand reruns intake, which then only rechecks the required status `intake`.
+- **A label set or removed by a workflow's own token starts no run.** So `pr-intake.yml`
+  sets the `intake` status in the same job as its labels, and the `issues` job that lifts
+  `needs introduction` sets it for each pull request it releases.
 - **Only line-comment threads can block a merge.** A conversation comment has no resolved
   state, and Claude comments with the user's account, so no hook can tell whether one was
   answered; the workflow has Claude read them all before merging. Feedback that must block

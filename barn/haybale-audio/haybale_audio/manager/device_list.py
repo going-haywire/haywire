@@ -12,8 +12,10 @@ under the same names once they are added there::
     output = "Built-in Audio Analog Stereo"
     buffer_ms = 200
 
-``buffer_ms`` is the output's Device Buffer: the audio the device holds ahead, which every
-Device Out on it shares; ``DEFAULT_BUFFER_MS`` when it is left out, 0 for the device's default.
+``buffer_ms`` is the output's Minimum latency: the least latency heard from each Device Out on it,
+the device's own included, which holds of the program raise (``DeviceOutput``);
+``DEFAULT_BUFFER_MS`` when it is left out, 0 for as little as the device allows. The key keeps its
+name from when it was the Device Buffer.
 
 System default is a device too, built in: each side is whichever device the sound system
 chooses now, and it is never removed. Its table holds only a ``buffer_ms``, and is written only
@@ -33,9 +35,9 @@ from haybale_audio.io.device import DEFAULT_DEVICE
 from haybale_audio.io.devices import Kind
 from haywire.api import read_toml, to_builtin, write_toml
 
-#: The Device Buffer of an output that names none, and of System default, in milliseconds.
-DEFAULT_BUFFER_MS = 300
-#: The longest Device Buffer, in milliseconds.
+#: The Minimum latency of an output that names none, and of System default, in milliseconds.
+DEFAULT_BUFFER_MS = 50
+#: The longest Minimum latency, in milliseconds.
 MAX_BUFFER_MS = 1000
 
 
@@ -51,7 +53,7 @@ class AudioDevice:
         name: The name graphs and the device menus use.
         input: The sound system's name of its input, ``None`` for a device without one here.
         output: The sound system's name of its output, ``None`` for a device without one here.
-        buffer_ms: The output's Device Buffer in milliseconds, 0 for the device's default;
+        buffer_ms: The output's Minimum latency in milliseconds, 0 for as little as the device allows;
             ``None`` for ``DEFAULT_BUFFER_MS``.
     """
 

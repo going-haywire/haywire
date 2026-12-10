@@ -97,6 +97,11 @@ _TLS_BROKEN = (
 )
 
 
+def _fixes(posture) -> set[str]:
+    """The command each finding names as its fix, by its first three words (CS-V6)."""
+    return {" ".join(f.fix.split()[:3]) for f in posture.findings}
+
+
 @pytest.mark.parametrize("tls_state", _TLS_OFF + _TLS_ON + _TLS_BROKEN)
 @pytest.mark.parametrize("ranges", ["192.168.0.0/24", "10.0.0.0/8", "0.0.0.0/0"])
 def test_reachable_without_auth_is_always_critical(tls_state, ranges):
@@ -105,7 +110,7 @@ def test_reachable_without_auth_is_always_critical(tls_state, ranges):
     assert posture.worst is Severity.CRITICAL, (
         f"no CRITICAL for reachable+no-auth (tls={tls_state.value}, ranges={ranges})"
     )
-    assert any("authentication OFF" in f.headline for f in posture.findings)
+    assert "haywire auth enable" in _fixes(posture)
 
 
 @pytest.mark.parametrize("tls_state", _TLS_OFF)
@@ -114,7 +119,7 @@ def test_reachable_with_auth_but_no_tls_is_always_critical(tls_state, ranges):
     """Auth on + no TLS puts a live credential on the wire."""
     posture = _posture(exposed=True, ranges=ranges, auth=True, tls_state=tls_state)
     assert posture.worst is Severity.CRITICAL
-    assert any("plain HTTP" in f.headline for f in posture.findings)
+    assert "haywire ssl setup" in _fixes(posture)
 
 
 @pytest.mark.parametrize("tls_state", _TLS_BROKEN)
@@ -191,11 +196,11 @@ def test_every_rule_is_reached_even_when_an_earlier_one_fires():
         tls_state=TlsState.FILE_MISSING,  # broken -> CRITICAL
         trusted_proxies="",  # -> NOTE
     )
-    headlines = " ".join(f.headline for f in posture.findings)
-    assert "authentication OFF" in headlines
-    assert "refuse to start" in headlines
-    assert "very broad" in headlines
-    assert "trusted proxies" in headlines
+    fixes = [f.fix for f in posture.findings]
+    assert "haywire auth enable" in fixes
+    assert "haywire ssl status" in fixes
+    assert any("10.0.0.0/8" in f.headline for f in posture.findings)  # the broad range, a fact
+    assert any("--trusted-proxies" in fix for fix in fixes)
 
 
 def test_rules_are_independent_functions():
@@ -230,7 +235,8 @@ def test_no_rule_contains_a_compound_condition():
     import inspect
 
     for rule in RULES:
-        tree = ast.parse(inspect.getsource(rule))
+        # Scans every rule for compound conditions: a structural invariant.
+        tree = ast.parse(inspect.getsource(rule))  # noqa: TID251
         boolops = [n for n in ast.walk(tree) if isinstance(n, ast.BoolOp)]
         assert not boolops, f"{rule.__name__} uses and/or — split it into sequential ifs"
 
@@ -319,7 +325,8 @@ def test_ssl_status_and_security_status_agree_on_reachability():
 
     from haywire_studio.cli import sslcmd
 
-    source = inspect.getsource(sslcmd._print_off_exposed)
+    # Security guard kept by #435: the command must use the shared assessment.
+    source = inspect.getsource(sslcmd._print_off_exposed)  # noqa: TID251
     # It must consult the shared assessment rather than re-deriving exposure.
     assert "_reachable_by_others" in source
 

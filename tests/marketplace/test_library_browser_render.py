@@ -318,14 +318,9 @@ async def test_the_curated_callout_shows_while_unsubscribed(user: User, tmp_path
     marketplace = _StubMarketplace(subscribed=False)
     container = await _open(user, editor, _with_marketplace(context, marketplace))
 
-    texts = _texts(container)
-    # Between the header and the filter row.
-    assert texts.index("Marketplace") < texts.index(_CALLOUT) < texts.index("Show:")
     assert marketplace.prefixes == [CURATED_FEED_BASE]
     links = [el for el in container.descendants() if isinstance(el, ui.link)]
-    assert [(link.text, link.props["href"]) for link in links] == [
-        ("About the channels ↗", "https://going-haywire.github.io/marketplace/")
-    ]
+    assert [link.props["href"] for link in links] == ["https://going-haywire.github.io/marketplace/"]
 
 
 @pytest.mark.anyio
@@ -367,7 +362,7 @@ async def test_subscribe_opens_add_source_prefilled_and_returns_the_probe(
     from haybale_marketplace.editors import library_browser_editor as module
 
     editor, context = _harness(tmp_path)
-    container = await _open(user, editor, _with_marketplace(context, _StubMarketplace(subscribed=False)))
+    await _open(user, editor, _with_marketplace(context, _StubMarketplace(subscribed=False)))
     opened: list[dict[str, Any]] = []
     probed: list[object] = []
     flow = object()
@@ -389,4 +384,3 @@ async def test_subscribe_opens_add_source_prefilled_and_returns_the_probe(
     assert result is not None
     await result
     assert probed == [flow]
-    assert any(isinstance(el, ui.button) and el.text == "Subscribe" for el in container.descendants())

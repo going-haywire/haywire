@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def test_find_is_the_file_under_the_root(store, tmp_path) -> None:
 
 @pytest.mark.parametrize("address", ["x://../w", "x:///w", "x://a\\b", "x://", "x://a/../b"])
 def test_parse_refuses_escaping_paths(address) -> None:
-    with pytest.raises(ValueError, match="not a path inside"):
+    with pytest.raises(ValueError, match=re.escape(address)):
         FolderSource(name="x", label="X", locate=lambda: Path("/c"), description="").parse(address)
 
 
@@ -71,7 +72,7 @@ def test_torchhub_matches_by_name_prefix(tmp_path) -> None:
 
 @pytest.mark.parametrize("address", ["torchhub://C:/x/w.pth", "x://a:b"])
 def test_parse_refuses_colons(address) -> None:
-    with pytest.raises(ValueError, match="not a path inside"):
+    with pytest.raises(ValueError, match=re.escape(address)):
         FolderSource(name="x", label="X", locate=lambda: Path("/c"), description="").parse(address)
 
 

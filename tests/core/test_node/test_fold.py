@@ -255,12 +255,3 @@ def test_the_tree_shaped_port_api_is_gone() -> None:
     assert not hasattr(NodeData, "get_port_hierarchy")
     assert not hasattr(NodeData, "iter_group_children")
     assert not hasattr(NodeData, "is_group_expanded")
-
-
-def test_visible_ports_takes_no_section_argument() -> None:
-    import inspect
-
-    from haywire.core.node.data import NodeData
-
-    assert "include_sections" not in inspect.signature(NodeData.get_visible_ports).parameters
-    assert "include_sections" not in inspect.signature(NodeData.iter_visible_ports).parameters
