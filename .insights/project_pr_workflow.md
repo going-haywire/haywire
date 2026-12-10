@@ -69,6 +69,10 @@ those leave out.
   (even one that changes no agent file) or marking the PR ready puts the label back after
   the maintainer removed it, and the guard refuses the merge again. Mark the PR ready and
   push everything before asking the maintainer to remove it; the agent never removes it.
+  Removing it by hand reruns intake, which then only rechecks the required status `intake`.
+- **A label set or removed by a workflow's own token starts no run.** So `pr-intake.yml`
+  sets the `intake` status in the same job as its labels, and the `issues` job that lifts
+  `needs introduction` sets it for each pull request it releases.
 - **Only line-comment threads can block a merge.** A conversation comment has no resolved
   state, and Claude comments with the user's account, so no hook can tell whether one was
   answered; the workflow has Claude read them all before merging. Feedback that must block

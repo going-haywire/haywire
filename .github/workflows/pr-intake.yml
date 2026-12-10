@@ -8,10 +8,11 @@
 #   the dependencies.
 # - The commit status `intake` on the pull request's head: `failure` while either label is
 #   on, `success` once both are off. The ruleset requires it, so a held pull request cannot
-#   merge from the GitHub page either. It is a commit status, not this job's own check: a
-#   `pull_request_target` job reports on the base branch, not on the pull request's head, and
-#   a fork can write neither a status nor this file. When intake cannot run the status is
-#   missing or stays `pending`, and the merge waits.
+#   merge from the GitHub page either. It is a commit status written to the head's commit,
+#   not a job's own check, so that accepting an introduction (an `issues` run, whose checks
+#   land elsewhere) can lift it, and a job's success means intake ran, not that nothing
+#   holds the merge. A fork can write neither a status nor this file. When intake cannot
+#   run, the status is missing or stays `pending`, and the merge waits.
 #
 # Runs on pull_request_target, from master's copy of this file, with write rights. It never
 # checks out or runs the pull request's code: it reads metadata and the list of changed
