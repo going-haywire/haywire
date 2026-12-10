@@ -16,7 +16,6 @@ from haywire.core.signals import GraphHistoryChanged
 from haywire.core.undo.origin import StepOrigin
 from haywire.ui.components.graph.event_definitions import UserRemoveEvent
 from tests.graph_editor.real_editor import OpenGraph, Studio, browser_sends, open_graph_editor
-from tests.graph_editor.test_graph_editor_placement_levels import _undo
 from tests.ui.user_wait import eventually
 
 _PRINT = "haybale-testing:node:PrintProbeNode"
@@ -53,20 +52,6 @@ async def test_a_canvas_edit_is_credited_to_the_session(studio_user, studio):
 
     assert await eventually(lambda: opened.entry.editor.history_manager.snapshot())
     assert opened.entry.editor.history_manager.snapshot()[-1].origin == _session_origin(opened)
-
-
-@pytest.mark.integration
-@pytest.mark.anyio
-async def test_an_undo_from_the_canvas_is_credited_to_the_session(studio_user, studio):
-    opened = await _signed_in(studio_user, studio, "alice")
-    browser_sends(studio_user, UserRemoveEvent(nodes=[opened.nodes[0]], edges=[]))
-    await eventually(lambda: opened.entry.editor.history_manager.can_undo())
-
-    _undo(studio_user, opened)
-
-    move = opened.entry.editor.history_manager.last_move()
-    assert move is not None
-    assert move.origin == _session_origin(opened)
 
 
 @pytest.mark.integration

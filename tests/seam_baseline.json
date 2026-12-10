@@ -992,12 +992,6 @@
  "tests/graph_editor/test_stage_folds.py": {
   "private": 4
  },
- "tests/graph_editor/test_stage_parity.py": {
-  "call_asserts": 12,
-  "mocks": 19,
-  "new": 7,
-  "private": 18
- },
  "tests/graph_editor/test_stand_in_canvas.py": {
   "call_asserts": 1,
   "mocks": 5
