@@ -247,3 +247,17 @@ def _locked_editor(
     # Built through _new_level, so the level carries this session's route.
     editor._levels[DOCUMENT_LEVEL] = editor._new_level(context, DOCUMENT_LEVEL, document)
     return editor, context, document
+
+
+_PLACEMENT_KEY = "macro_card_1"
+
+
+def _placement_definition(key: str = "sg_p") -> Any:
+    definition = _definition(key)
+    definition.template_key = "lib:macro:Blur"
+    return definition
+
+
+def _open_placement(editor: GraphEditor, context: Any) -> None:
+    """Enter a placement whose interior sits under ``_PLACEMENT_KEY``."""
+    assert _descend(editor, context, _placement_definition(_PLACEMENT_KEY), node_id="card_1") is True

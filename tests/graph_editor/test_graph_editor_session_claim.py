@@ -50,8 +50,14 @@ from haywire.ui.components.graph.event_definitions import (
 )
 from tests.graph_editor.level_doubles import _locked_editor
 
-from .level_doubles import _assert_selection_dropped, _select, _two_tabs
-from .test_graph_editor_placement_levels import _PLACEMENT_KEY, _open_placement, _placement_definition
+from .level_doubles import (
+    _PLACEMENT_KEY,
+    _assert_selection_dropped,
+    _open_placement,
+    _placement_definition,
+    _select,
+    _two_tabs,
+)
 
 pytestmark = pytest.mark.unit
 

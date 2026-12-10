@@ -403,7 +403,7 @@ def breadcrumb(user: User, opened: OpenGraph | None = None) -> Breadcrumb:
     return Breadcrumb(crumbs=[el.text for el in labels], _elements={el.text: el for el in labels})
 
 
-_SYNC_CALL = re.compile(r'return runMethod\((\d+), "handleSyncEvent", (.*)\)', re.S)
+_METHOD_CALL = re.compile(r'return runMethod\((\d+), "(\w+)", (.*)\)', re.S)
 
 
 @dataclass
@@ -414,14 +414,19 @@ class BrowserLog:
     """
 
     events: list[dict[str, Any]] = field(default_factory=list)
+    calls: list[tuple[int, str, list[Any]]] = field(default_factory=list)  # (element id, method, args)
 
     def of_type(self, event_type: str) -> list[dict[str, Any]]:
         """The ``data`` of each sent event of ``event_type``, in order."""
         return [e["data"] for e in self.events if e["event_type"] == event_type]
 
+    def methods_run_on(self, element: Any) -> list[tuple[str, list[Any]]]:
+        """Each method the server ran on ``element`` in the browser, with its arguments, in order."""
+        return [(name, args) for el, name, args in self.calls if el == element.id]
+
 
 def record_browser(user: User) -> BrowserLog:
-    """Record from now on the sync events the server sends the page's canvas.
+    """Record from now on each element method the server runs in the browser, the canvas's sync events too.
 
     The browser is outside the process (CS-V3), so the record is taken where the server hands a
     call to it: the client's ``run_javascript``, which every ``run_method`` goes through.
@@ -432,8 +437,11 @@ def record_browser(user: User) -> BrowserLog:
     send = client.run_javascript
 
     def run_javascript(code: str, *, timeout: float = 1.0) -> Any:
-        if (match := _SYNC_CALL.fullmatch(code)) is not None:
-            log.events.extend(json.loads(match.group(2)))
+        if (match := _METHOD_CALL.fullmatch(code)) is not None:
+            element, method, args = int(match.group(1)), match.group(2), json.loads(match.group(3))
+            log.calls.append((element, method, args))
+            if method == "handleSyncEvent":
+                log.events.extend(args)
         return send(code, timeout=timeout)
 
     client.run_javascript = run_javascript  # type: ignore[method-assign]

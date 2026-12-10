@@ -907,11 +907,6 @@
   "new": 1,
   "private": 19
  },
- "tests/graph_editor/test_edit_instance.py": {
-  "call_asserts": 2,
-  "mocks": 4,
-  "private": 38
- },
  "tests/graph_editor/test_enter_by_navigation.py": {
   "call_asserts": 3,
   "mocks": 2,
@@ -930,12 +925,6 @@
   "mocks": 6,
   "new": 2,
   "private": 6
- },
- "tests/graph_editor/test_graph_editor_placement_levels.py": {
-  "call_asserts": 34,
-  "mocks": 32,
-  "new": 1,
-  "private": 120
  },
  "tests/graph_editor/test_graph_editor_reveal_instance.py": {
   "call_asserts": 17,
