@@ -43,7 +43,7 @@ retraction) are in the [design guide](../../../reference/design-guide.md#9-layou
   them when it is built, and adds a new one when a library installs it, without a reload.
 - The layout is one per project and shared by every session; a new page opens with the
   last saved one. Opening, switching, resizing and folding change only this page; the file
-  changes when someone with edit access saves the layout. A tab whose editor is no longer
+  changes when someone with edit access saves the layout ([ADR 0110](../../../adr/0110-one-workspace-layout-per-project-saved-on-purpose.md)). A tab whose editor is no longer
   installed, a `required` editor and a document never saved are not in the file.
 - An editor above the principal's tier is neither in a bar nor drawn. When the roster
   changes the principal's tier, the page tells them and reloads.
@@ -62,7 +62,8 @@ ADRs: [0004](../../../adr/0004-semantic-slot-names.md) (slot names),
 [0060](../../../adr/0060-the-browser-projects-the-route.md) (tiers and level modes),
 [0083](../../../adr/0083-questionnaires-use-the-surveyjs-format-with-our-own-renderer.md)
 (the Questionnaire, ASIDE's first editor),
-[0096](../../../adr/0096-a-projects-haywire-folder-is-local.md) (`.haywire/` is local).
+[0096](../../../adr/0096-a-projects-haywire-folder-is-local.md) (`.haywire/` is local),
+[0110](../../../adr/0110-one-workspace-layout-per-project-saved-on-purpose.md) (one layout per project).
 API: [`SlotName`](../../../reference/api/SlotName.md),
 [`OpenBehavior`](../../../reference/api/OpenBehavior.md),
 [`EditorWrapper`](../../../reference/api/EditorWrapper.md),

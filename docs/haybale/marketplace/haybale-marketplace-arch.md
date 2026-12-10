@@ -78,12 +78,16 @@ that one distribution, never what it pulled in.
 - **Refresh is pull-only and the only network step.** Nothing polls; browsing, inspecting
   and installing work offline from the last refresh.
 - **Resolution stops after one hop.** You trust who you follow, not everyone they follow.
-- **Conflicts are settled at intake,** where the user is adding a source and a question fits,
-  not during a refresh run to keep the catalog fresh.
+- **Conflicts are settled where the user is asked.** Add Source asks when the new source
+  claims a name already offered; the Refresh flow stops at its conflicts step when several
+  libraries claim one name, and shows a choice made before so it can be changed. A refresh
+  run without a user never asks: it takes the `preference` and otherwise the first source,
+  and reports the collision.
 - **Soft signals inform; they do not act.** Unavailable feeds, stale rows and drift are
   shown, never resolved automatically.
 - **An install never moves the framework.** A library that needs another framework version
-  fails at uv's resolver instead of replacing the running studio's packages.
+  fails at uv's resolver instead of replacing the running studio's packages
+  ([ADR 0106](../../adr/0106-a-marketplace-install-never-moves-the-framework.md)).
 - **A library's enabled state belongs to the library system**, not to this library.
 
 ## What the Library Manager is not
@@ -110,7 +114,8 @@ repaired with Edit File; a malformed `[[caches]]` is discarded and fetched again
 ## Links
 
 Decisions: [0001](../../adr/0001-haybale-marketplace-carveout.md),
-[0096](../../adr/0096-a-projects-haywire-folder-is-local.md).
+[0096](../../adr/0096-a-projects-haywire-folder-is-local.md),
+[0106](../../adr/0106-a-marketplace-install-never-moves-the-framework.md).
 API: [`LibraryCatalogChanged`](../../reference/api/LibraryCatalogChanged.md),
 [`BaseLibrary`](../../reference/api/BaseLibrary.md).
 The runtime's contract is in the docstrings of `haywire.core.marketstall` (`refresh`,

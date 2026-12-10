@@ -45,7 +45,8 @@ drawn invalid, so a user's wiring is never dropped behind their back.
 - Only a valid edge, built and linked at both ends, carries values. An edge that fails stays
   in the graph, drawn invalid, and delivers nothing.
 - A new edge on a full end **displaces** the active one, which is kept. When an active edge
-  is deleted or stops working, the first displaced edge that still works takes over.
+  is deleted or stops working, the oldest displaced edge that still works takes over
+  ([ADR 0105](../../../adr/0105-a-displaced-edge-is-kept-and-can-take-over.md)).
 - When an inlet loses its last edge and nothing takes over, it shows its own value again
   ([ADR 0040](../../../adr/0040-unlinking-reveals-the-own-value.md)).
 
@@ -57,7 +58,7 @@ drawn invalid, so a user's wiring is never dropped behind their back.
   and one into a drain inlet eager, so an edge from a promoted outlet into a drain inlet is
   invalid. A lock is never read from a saved graph ([ADR 0039](../../../adr/0039-propagation-mode-replaces-is-lazy.md)).
 - An edge's write never fires the inlet's `on_change` at write time: it fires once, just
-  before the node's worker, however many edges wrote. An **immediate** inlet (a callback
+  before the node validates and its worker runs, however many edges wrote. An **immediate** inlet (a callback
   wire) is the exception: it fires at once, once per change, and a loop of immediate edges
   ends after one pass ([ADR 0046](../../../adr/0046-callback-absence-and-immediate-guards.md)).
 - A newly linked or rebuilt edge delivers the outlet's current value without any node
@@ -85,7 +86,8 @@ drawn invalid, so a user's wiring is never dropped behind their back.
 [0045](../../../adr/0045-edge-appearance.md),
 [0046](../../../adr/0046-callback-absence-and-immediate-guards.md),
 [0047](../../../adr/0047-edge-settings.md),
-[0048](../../../adr/0048-swinglets.md) (a swinglet holds edges at both ends).
+[0048](../../../adr/0048-swinglets.md) (a swinglet holds edges at both ends),
+[0105](../../../adr/0105-a-displaced-edge-is-kept-and-can-take-over.md) (displaced edges are kept).
 API: [`DataPort`](../../../reference/api/DataPort.md),
 [`DataField`](../../../reference/api/DataField.md),
 [`EdgeSettings`](../../../reference/api/EdgeSettings.md),

@@ -69,9 +69,11 @@ for a regular install until [#403](https://github.com/going-haywire/haywire/issu
   The `@library` decorator takes no metadata of its own.
 - Every component's registry key is `<library>:<kind>:<id>` (glossary: *Registry key*),
   and its library part is the library whose package holds the component's module: moving a
-  file into another library moves its key, with no code changed. A class in no library gets
+  file into another library moves its key, with no code changed ([ADR 0107](../../adr/0107-a-components-key-names-the-library-that-holds-its-module.md)). A class in no library gets
   the builtin library inside the `haywire` package, and `__system__` anywhere else. A
-  component decorated before its `Library` class is refused with an `ImportError`.
+  component decorated before its `Library` class is refused with an `ImportError`; until
+  [#460](https://github.com/going-haywire/haywire/issues/460) is fixed, one in a library
+  inside the `haywire` package silently gets the builtin key instead.
 - The builtin library is always loaded before any other, so a library uses its types
   without declaring it. A folder library, the builtin one included, cannot be disabled
   until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed.
@@ -89,7 +91,8 @@ Decisions: [0001](../../adr/0001-haybale-marketplace-carveout.md),
 [0025](../../adr/0025-haybale-toml-is-canon.md),
 [0037](../../adr/0037-macros-are-node-kind-components.md),
 [0081](../../adr/0081-libraries-from-other-repositories-run-from-an-umbrella-environment.md),
-[0084](../../adr/0084-a-library-imports-the-framework-through-the-author-api.md).
+[0084](../../adr/0084-a-library-imports-the-framework-through-the-author-api.md),
+[0107](../../adr/0107-a-components-key-names-the-library-that-holds-its-module.md).
 API: [`BaseLibrary`](../../reference/api/BaseLibrary.md),
 [`library`](../../reference/api/library.md),
 [`library_storage_dir`](../../reference/api/library_storage_dir.md),

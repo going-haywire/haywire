@@ -46,8 +46,10 @@ with a message that says what is wrong.
   global data order exists.
 - Callback edges play no part. The flows that listen for a callback are found from each
   EVENT node's subscription ([callbacks](../callbacks/callbacks-arch.md)).
-- Every assembly is whole. A structural change that needs reassembly stops the run, and
-  the next start assembles the graph again from scratch.
+- Every assembly is whole. A structural change that needs reassembly leaves the run
+  parked, never reassembled in part; the haystack then stops it, and starts it again only
+  under the graph's `autorestart`, and that start assembles the graph again from scratch
+  ([ADR 0064](../../../adr/0064-flows-that-share-a-node-share-a-runner.md), D8 and D14).
 - Subgraph containment is checked only here, for the Subgraphs a host contains. A macro
   document open in its own tab is never assembled, so the macro registry checks each
   template when it loads it.

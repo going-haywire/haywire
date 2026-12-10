@@ -37,7 +37,8 @@ States are runtime only: configuration a user sets and keeps belongs in
 - An AppState is created as soon as its library registers it and is reachable from then on.
   Its `on_enable` runs only after every library enabled with it has registered its
   components, so it may read any installed library's types, nodes and settings. A library
-  installed later goes through the same two steps.
+  installed later goes through the same two steps
+  ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md)).
 - Within one library, one AppState's `on_enable` cannot count on another's having run;
   states that depend on each other belong in separate libraries.
 - A SessionState is created for every session, also for a session that attaches after its
@@ -46,9 +47,9 @@ States are runtime only: configuration a user sets and keeps belongs in
 - A SessionState never holds a [`LibrarySettings`](../../reference/api/LibrarySettings.md):
   settings are app-wide. The class is refused when it is defined.
 - A run is app-wide, so a worker sees app state only: an
-  [`ExecutionContext`](../../reference/api/ExecutionContext.md) has no session data.
+  [`ExecutionContext`](../../reference/api/ExecutionContext.md) has no session data ([ADR 0104](../../adr/0104-a-run-is-app-wide.md)).
 - A hot reload of a state class disables the old instance and enables a new one; what it
-  held is lost, by design. Code looks a state up where it uses it, since a reference kept
+  held is lost, by design ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md)). Code looks a state up where it uses it, since a reference kept
   across a reload goes stale. The reloaded class's signal fields are new signals; editors
   and panels pick them up when they rebuild.
 - A signal field publishes when it is written with a different object: on its session's bus
@@ -58,7 +59,8 @@ States are runtime only: configuration a user sets and keeps belongs in
 
 ## Links
 
-No ADR decides this subsystem yet. API: [`AppState`](../../reference/api/AppState.md),
+ADRs: [0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md) (enable and reload),
+[0104](../../adr/0104-a-run-is-app-wide.md) (a run is app-wide). API: [`AppState`](../../reference/api/AppState.md),
 [`SessionState`](../../reference/api/SessionState.md),
 [`LibraryState`](../../reference/api/LibraryState.md),
 [`StateRegistry`](../../reference/api/StateRegistry.md),

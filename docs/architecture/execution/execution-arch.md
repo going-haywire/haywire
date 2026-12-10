@@ -57,7 +57,8 @@ queued; the last release of a node calls its `on_shutdown`.
 and afterwards only while one of its ports is dirty, so an unchanged one is skipped and
 keeps its outlets ([ADR 0070](../../adr/0070-a-data-node-runs-at-least-once-per-instance.md)).
 A lazy edge only marks its inlet dirty and the value is pulled when the node runs; an eager
-edge pushes it at once. Either way the inlet's `on_change` runs just before the worker
+edge pushes it at once. Either way the inlet's `on_change` runs once, just before the node
+validates and its worker runs
 ([edges](edges/edges-arch.md)).
 
 ## Invariants
@@ -76,7 +77,8 @@ edge pushes it at once. Either way the inlet's `on_change` runs just before the 
   parked and stops the run, which starts again only under the graph's `autorestart`
   ([graph](../graph/graph-arch.md#running-a-graph)). There is no partial reassembly.
 - A run is app-wide: every session sees the same run, and a worker's context carries no
-  session ([session and state](../session-and-state/session-and-state-arch.md)).
+  session ([ADR 0104](../../adr/0104-a-run-is-app-wide.md),
+  [session and state](../session-and-state/session-and-state-arch.md)).
 - A loop that keeps iterating past the VM's stack limit ends the frame with an error, as
   an infinite loop.
 - A worker that raises is reported, retried at its next evaluation, and bails the branch,

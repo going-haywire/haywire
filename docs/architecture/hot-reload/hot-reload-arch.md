@@ -39,7 +39,7 @@ own kind. Which libraries are watched is in
 | Edge | Rebuilds against the new ports and adapter chains, and unlinks if it no longer passes ([edges](../execution/edges/edges-arch.md)). |
 | Adapter | Each edge whose chain holds it builds its chain again. |
 | Widget, skin | The cards that use it redraw. |
-| State | The old instance is disabled and a new one enabled; what it held is lost ([session and state](../session-and-state/session-and-state-arch.md#invariants)). |
+| State | The old instance is disabled and a new one enabled; what it held is lost ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md), [session and state](../session-and-state/session-and-state-arch.md#invariants)). |
 | Settings | The schema is registered again under the same keys, and the values in both settings files are read back for them. |
 | Panel, editor | The next draw builds it from the new class, and its panel or slot redraws. |
 | Theme | Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed. |
