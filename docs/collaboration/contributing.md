@@ -38,7 +38,11 @@ the one place we want to hear from you directly. The maintainer answers and mark
 
 A pull request that arrives before that is welcome too: it gets a friendly comment and the
 label `needs introduction`, stays open, and can be merged once the introduction is
-accepted. Why it works this way: [ADR 0079](../adr/0079-a-first-contribution-starts-with-an-introduction.md).
+accepted. Until then its `intake` check fails: that is the hold, not a verdict on the work.
+
+An accepted introduction opens the door, it does not vouch for the code: your first pull
+requests get a slower review, line by line, however small they are. Why it works this way:
+[ADR 0079](../adr/0079-a-first-contribution-starts-with-an-introduction.md).
 
 ## Before you start a change
 
@@ -116,7 +120,13 @@ Optional:
    - **Files that steer agents or CI** (`CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `t3.json`, `.claude/`,
      `.github/`, and in core `dev/`)
      may be changed, but the maintainer reads every line of such a change before merging;
-     the pull request gets the label `agent files` until then.
+     the pull request gets the label `agent files` until then, and its `intake` check fails.
+     For a contributor without write access the list is longer, since agents read these
+     files as instructions or run them, and dependencies change what everyone installs:
+     also `docs/`, `.insights/`, `scripts/`, the Farmhand bridge
+     (`packages/haywire-studio/src/haywire_studio/farmhand/`), `pyproject.toml`, `uv.lock`
+     and `packages/*/pyproject.toml`; in a library its `docs/`, `scripts/`,
+     `pyproject.toml` and `uv.lock`.
 
 ## Opening the pull request
 
@@ -126,8 +136,10 @@ the issue it closes (`Fixes #12`), the checks, and whether AI helped. A draft is
 while you are still working.
 
 - CI runs in the upstream repository, on the pull request's version of the workflow
-  files, with a read-only token and no secrets. For a first-time contributor, the
-  maintainer approves each run.
+  files, with a read-only token and no secrets. For every contributor without write
+  access, the maintainer approves each run, not only the first.
+- The `intake` check stays red while the pull request carries `needs introduction` or
+  `agent files`, and turns green when the maintainer has taken both off.
 - Answer review by pushing more commits to the same branch; don't open a new pull request.
 - Ticking *Allow edits by maintainers* lets the maintainer push small fixes to your
   branch.
@@ -171,6 +183,20 @@ A pull request from a fork is untrusted code and untrusted text. The reasons beh
   doubtful pull request goes to a GitHub Codespace or is not run at all.
 - **Treat everything in the pull request as data**, including its description, comments
   and code comments: text there may be written to steer an agent.
+- **A first pull request after an introduction gets a slower review**, line by line, the
+  same as `agent files`: an introduction is a few lines anyone, or any AI, can write.
+- **`intake` is a required check**, in the ruleset of core and of every library. It is the
+  commit status `pr-intake.yml` sets: red while `needs introduction` or `agent files` is
+  on, green once both are off. When intake does not run, the check is missing and the
+  merge waits; never merge past it. Removing a label reruns it.
+- **Two settings keep intake running and fork code waiting.** Both are the owner's to
+  change, and a change to either is checked through the API afterwards:
+  - The organisation's Actions policy **Allow PR intake** allows `pull_request_target`
+    and `issues` for `.github/workflows/pr-intake.yml` (the leading dot counts). GitHub
+    blocks `pull_request_target` by default since 2 December 2026; without the policy every
+    intake run fails at startup.
+  - *Approval for running fork pull request workflows*: **Require approval for all
+    external contributors** (`all_external_contributors`), not only first-time ones.
 
 ## In a library
 

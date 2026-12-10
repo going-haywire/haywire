@@ -36,3 +36,9 @@ see-also: ADR-0079
 - Reviewing a fork's pull request takes a deliberate extra step before anything runs locally.
 - Changing an agent or CI file costs a line-by-line read, also for the maintainer's own pull requests.
 - The reviewer agent is specified but not built (issue #99).
+
+## Amendment (2026-12-10): a wider list for outsiders, and a required check
+
+- **`agent files` covers more for an author who cannot write to the repository:** also `docs/` (served to agents through Farmhand), `.insights/`, `scripts/`, the Farmhand bridge (`packages/haywire-studio/src/haywire_studio/farmhand/`) and the dependencies (`pyproject.toml`, `uv.lock`, `packages/*/pyproject.toml`); in a library its `docs/`, `scripts/`, `pyproject.toml` and `uv.lock`. The maintainer's and collaborators' pull requests keep the list above.
+- **The label holds the merge through the required check `intake`**, not only through the merge hook ([ADR 0079](0079-a-first-contribution-starts-with-an-introduction.md), amendment of 2026-12-10). It is a commit status that `pr-intake.yml` writes from `master`'s copy; a fork can write neither.
+- **CI from a fork runs only after the maintainer approves it, for every outside contributor**, not only a first-time one.
