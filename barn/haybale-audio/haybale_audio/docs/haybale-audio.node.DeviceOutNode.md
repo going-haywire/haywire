@@ -79,7 +79,7 @@ Inputs:
 
 Outputs:
     next: Control flow after a block is queued
-    depth: Frames queued for the device
+    depth: Frames queued for the device, every 0.5 s
 
 ## Inlets
 

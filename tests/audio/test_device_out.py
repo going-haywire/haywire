@@ -772,6 +772,22 @@ def test_node_applies_its_growth_and_drain_at_once(graph_with_library_system, mo
 
 
 @pytest.mark.integration
+def test_node_writes_its_depth_with_its_report_not_on_every_block(graph_with_library_system, monkeypatch):
+    """#446: written on every block, the depth redrew a widget showing it 190 times a second."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend))
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    writes: list[Any] = []
+    node.ports["depth"].data.on_changed += writes.append
+    write = SimpleNamespace(control_pin="write")  # all the worker reads of its context
+    for _ in range(5):  # within one report interval
+        node.worker(write, audio=_block(0.5))
+    assert len(writes) == 1, "once, with the first report"
+    node.hb_close()
+
+
+@pytest.mark.integration
 def test_node_writes_its_status_only_when_its_state_changes(graph_with_library_system, monkeypatch):
     """#446: a status that carried the latency changed on nearly every report, twice a second."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")

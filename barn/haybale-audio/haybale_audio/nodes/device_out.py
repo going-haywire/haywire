@@ -215,7 +215,7 @@ class DeviceOutNode(BaseNode):
 
     Outputs:
         next: Control flow after a block is queued
-        depth: Frames queued for the device
+        depth: Frames queued for the device, every 0.5 s
     """
 
     output = bag(DeviceOutSettings)
@@ -314,12 +314,13 @@ class DeviceOutNode(BaseNode):
             self.hb_close()
             self.hb_say(f"Error: {exc.message}")
             raise
-        self.out("depth", self.hb_output.depth)
         now = time.monotonic()
         if now - self.hb_status_at >= STATUS_INTERVAL:
             self.hb_status_at = now
             self.hb_follow_settings(self.hb_output)
             self.hb_report(self.hb_output)
+            # With the report, not each block: a widget showing it would redraw 190 times a second.
+            self.out("depth", self.hb_output.depth)
         return "next"
 
     def hb_follow_settings(self, output: DeviceOutput) -> None:
