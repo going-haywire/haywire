@@ -1,295 +1,419 @@
-"""Tests for SelectionToolbarProvider and SelectionToolbarHandlers."""
+"""The selection toolbar: where it opens, what hides it, what redraws it, and what its ⋯ does.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) receives the selection and its bounds
+as the canvas's Vue component sends them. The ⋯ draws the right-click selection menu with the
+toolbar as its host, so a test clicks a row there and reads the graph, the session, or what the
+server sent the browser. Rows and buttons are found by their icon, never by their text.
+"""
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.editors.graph_canvas.handlers import selection_toolbar as selection_toolbar_module
-from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import (
-    SelectionToolbarHandlers,
-    SelectionToolbarProvider,
-)
-from haybale_graph_editor.surfaces import SelectionActions
-from haywire.core.access import LevelMode
+from haybale_graph_editor.states.edit_state import EditState
+from haywire.api.workbench import hui
+from haywire.core.graph.setting_owner import setting_owner
+from haywire.core.graph.types import ChangeReason
 from haywire.ui.components.graph.event_definitions import (
     SelectionBoundsEvent,
     SelectionBoundsHideEvent,
+    SelectionChangedEvent,
 )
+from haywire.ui.components.popup.popup import Popup
+from haywire.ui.elements.flyout import FlyoutMenu
+from tests.graph_editor.real_editor import (
+    OpenGraph,
+    browser_sends,
+    level_bar,
+    open_graph_editor,
+    record_browser,
+)
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_graph_editor_levels import _collapse, _enter
+from tests.graph_editor.test_graph_editor_placement_levels import _BLUR, _CARD, macros  # noqa: F401
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_PRINT = "haybale-testing:node:PrintProbeNode"
+_BOUNDS = SelectionBoundsEvent(left=10.0, top=200.0, right=110.0, bottom=260.0)
 
 
-def _provider(monkeypatch, *, menu_provider=None, allows=lambda _required: True):
-    ctx = MagicMock()
-    session = MagicMock()
-    registry = MagicMock()
-    # No panels on the surface by default
-    registry.get_panels.return_value = []
-    if menu_provider is None:
-        menu_provider = MagicMock()
-    prov = SelectionToolbarProvider(
-        context=ctx,
-        session=session,
-        panel_registry=registry,
-        on_emit_event=MagicMock(),
-        on_emit_sync_event=MagicMock(),
-        menu_provider=menu_provider,
-        allows=allows,
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+async def _opened(user: Any, studio: Any, count: int = 1) -> OpenGraph:
+    opened = await open_graph_editor(user, studio, nodes=[_PRINT] * count)
+    _ticked(opened)  # the studio's tick has run since the graph was made
+    return opened
+
+
+def _ticked(opened: OpenGraph) -> bool:
+    """Run the graph's validation, as the studio's tick does; the canvas follows what it reports."""
+    opened.entry.graph.force_validation()
+    return True
+
+
+def _select(user: Any, *nodes: str) -> None:
+    """What the browser sends when nodes are clicked: the selection, then where it sits."""
+    selection = SelectionChangedEvent(
+        selectedNodes=list(nodes), selectedEdges=[], activeNodeId=nodes[0] if nodes else ""
     )
-    # The surface gate runs first; default it open so the panel path is reached.
-    monkeypatch.setattr(selection_toolbar_module, "poll_surface", lambda surface, ctx: True)
-    return prov, registry, menu_provider
+    browser_sends(user, selection)
+    browser_sends(user, _BOUNDS)
 
 
-def test_show_with_no_panels_opens_nothing(monkeypatch):
-    prov, _, _ = _provider(monkeypatch)
-    monkeypatch.setattr(selection_toolbar_module, "partition_panels", lambda classes, ctx: ([], []))
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    assert prov._toolbar_popup is None
+async def _toolbar(user: Any, *nodes: str) -> Popup:
+    _select(user, *nodes)
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (toolbar,) = _open_popups(user)
+    return toolbar
 
 
-def test_show_hides_when_the_surface_does_not_apply(monkeypatch):
-    """The surface gate runs before anything is queried or built."""
-    prov, registry, _ = _provider(monkeypatch)
-    monkeypatch.setattr(selection_toolbar_module, "poll_surface", lambda surface, ctx: False)
-    prov.hide = MagicMock()
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    prov.hide.assert_called_once()
-    registry.get_panels.assert_not_called()
+def _props(opened: OpenGraph, node: str) -> Any:
+    return opened.entry.graph.get_node_wrapper(node).node.props
 
 
-def test_show_hides_below_edit(monkeypatch):
-    """Below edit access nothing is queried or built, whichever path asks to show."""
-    prov, registry, _ = _provider(monkeypatch, allows=lambda required: required is not LevelMode.EDIT)
-    prov.hide = MagicMock()
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    prov.hide.assert_called_once()
-    registry.get_panels.assert_not_called()
-    assert prov._toolbar_popup is None
+def _icon_of(element: Any) -> str | None:
+    """The icon an element of the toolbar shows: a button's, or the first icon inside a row."""
+    if isinstance(element, ui.button):
+        return element.props.get("icon")
+    icon = next((el for el in element.descendants() if isinstance(el, ui.icon)), None)
+    return None if icon is None else icon.props.get("name")
 
 
-def test_handler_routes_bounds_to_show(monkeypatch):
-    prov, _, _ = _provider(monkeypatch)
-    prov.show_at = MagicMock()
-    prov.hide = MagicMock()
-    handlers = SelectionToolbarHandlers(provider=prov)
-
-    handlers.process_selection_bounds(SelectionBoundsEvent(left=10.0, top=20.0, right=110.0, bottom=70.0))
-    prov.show_at.assert_called_once_with((10.0, 20.0, 110.0, 70.0))
+def _is_row(element: Any) -> bool:
+    return "hw-menu-row" in element.classes
 
 
-def test_handler_routes_hide(monkeypatch):
-    prov, _, _ = _provider(monkeypatch)
-    prov.show_at = MagicMock()
-    prov.hide = MagicMock()
-    handlers = SelectionToolbarHandlers(provider=prov)
-
-    handlers.process_selection_bounds_hide(SelectionBoundsHideEvent())
-    prov.hide.assert_called_once()
+def _opens_a_submenu(row: Any) -> bool:
+    return any(isinstance(el, FlyoutMenu) for el in row.descendants())
 
 
-def test_reposition_renders_unconditionally(monkeypatch):
-    """The old ``visible != self._rendered_panels`` guard is gone.
-
-    It held only the *root* surface's panels, so once the ⋯ hosts a surface it
-    could not see anything nested: a poll flip inside the flyout with an
-    unchanged root set would render stale and never correct. A rebuild now
-    costs one row per gesture end, and every selectionBounds emission is
-    edge-triggered rather than per pan frame.
-    """
-    prov, _, _ = _provider(monkeypatch)
-
-    class PanelA:
-        pass
-
-    monkeypatch.setattr(selection_toolbar_module, "partition_panels", lambda classes, ctx: ([PanelA], []))
-    prov._build_popup = MagicMock(return_value=MagicMock())
-    prov._render_into_popup = MagicMock(return_value=True)
-
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    assert prov._render_into_popup.call_count == 1
-
-    prov.show_at((40.0, 40.0, 140.0, 90.0))
-    assert prov._render_into_popup.call_count == 2
-    prov._toolbar_popup.run_method.assert_called_with("setPosition", 90.0, 0.0)
+def _rows(within: Any, icon: str) -> list[Any]:
+    """The rows under ``within`` that run a command and show ``icon``, in order; greyed rows left out."""
+    return [
+        el
+        for el in within.descendants()
+        if _is_row(el)
+        and "hw-disabled" not in el.classes
+        and not _opens_a_submenu(el)
+        and _icon_of(el) == icon
+    ]
 
 
-def test_refresh_rerenders_an_open_toolbar(monkeypatch):
-    prov, _, _ = _provider(monkeypatch)
-
-    class PanelA:
-        pass
-
-    monkeypatch.setattr(selection_toolbar_module, "partition_panels", lambda classes, ctx: ([PanelA], []))
-    prov._build_popup = MagicMock(return_value=MagicMock())
-    prov._render_into_popup = MagicMock(return_value=True)
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    assert prov._render_into_popup.call_count == 1
-
-    prov.refresh()
-    assert prov._render_into_popup.call_count == 2
+def _submenu(within: Any, icon: str) -> Any:
+    """The row under ``within`` that opens a submenu and shows ``icon``."""
+    (row,) = [
+        el for el in within.descendants() if _is_row(el) and _opens_a_submenu(el) and _icon_of(el) == icon
+    ]
+    return row
 
 
-def test_refresh_does_nothing_when_hidden_or_never_shown(monkeypatch):
-    prov, _, _ = _provider(monkeypatch)
-    prov.show_at = MagicMock()
-
-    prov.refresh()  # never shown: no popup, no bounds
-    prov.show_at.assert_not_called()
-
-    prov._last_bounds = (0.0, 0.0, 100.0, 50.0)
-    prov._toolbar_popup = MagicMock(is_open=False)  # hidden
-    prov.refresh()
-    prov.show_at.assert_not_called()
-
-    prov._toolbar_popup = MagicMock(is_open=True)
-    prov.refresh()
-    prov.show_at.assert_called_once_with((0.0, 0.0, 100.0, 50.0))
+def _button(toolbar: Popup, icon: str) -> Any:
+    (button,) = [el for el in toolbar.descendants() if isinstance(el, ui.button) and _icon_of(el) == icon]
+    return button
 
 
-def test_toolbar_hides_when_nothing_drew(monkeypatch):
-    """A toolbar holding only the ⋯, whose flyout body came up empty, is not
-    worth showing — the same emptiness rule the context-menu host uses.
-    """
-    prov, _, _ = _provider(monkeypatch)
-
-    class HostingPanel:
-        pass
-
-    monkeypatch.setattr(
-        selection_toolbar_module, "partition_panels", lambda classes, ctx: ([HostingPanel], [])
-    )
-    popup = MagicMock()
-    popup.is_open = True
-    prov._build_popup = MagicMock(return_value=popup)
-    prov._render_into_popup = MagicMock(return_value=False)
-
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    popup.close.assert_called_once()
+def _buttons(toolbar: Popup) -> set[str]:
+    return {str(_icon_of(el)) for el in toolbar.descendants() if isinstance(el, ui.button)}
 
 
-def test_hide_preserves_dom(monkeypatch):
-    """hide() must NOT tear the popup down: it closes via Vue (v-show) and keeps
-    the rendered DOM across one gesture's hide/show round trip.
-    """
-    prov, _, _ = _provider(monkeypatch)
-
-    class PanelA:
-        pass
-
-    monkeypatch.setattr(selection_toolbar_module, "partition_panels", lambda classes, ctx: ([PanelA], []))
-    popup = MagicMock()
-    popup.is_open = True
-    prov._build_popup = MagicMock(return_value=popup)
-    prov._render_into_popup = MagicMock(return_value=True)
-
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-
-    # Gesture hide: Vue-side close only, popup object and DOM survive.
-    prov.hide()
-    popup.close.assert_called_once()
-    popup.delete.assert_not_called()
-    assert prov._toolbar_popup is popup
-
-    # Re-show: re-opened, and re-rendered (no guard any more).
-    popup.is_open = False
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    popup.open.assert_called_once()
-    assert prov._render_into_popup.call_count == 2
+def _click(user: Any, element: Any) -> None:
+    UserInteraction(user, {element}, None).click()
 
 
-def test_destroy_tears_down(monkeypatch):
-    """destroy() is the real lifecycle teardown: it deletes the popup and
-    forces the next show to rebuild it.
-    """
-    prov, _, _ = _provider(monkeypatch)
+def _reasons(opened: OpenGraph) -> dict[str, ChangeReason]:
+    """Each node the graph's validation reports from now on, with the reason it gives."""
+    reported: dict[str, ChangeReason] = {}
+    opened.entry.graph.subscribe_to_validation(lambda result: reported.update(result.nodes))
+    return reported
 
-    class PanelA:
-        pass
 
-    monkeypatch.setattr(selection_toolbar_module, "partition_panels", lambda classes, ctx: ([PanelA], []))
-    popup = MagicMock()
-    popup.is_open = True
-    prov._build_popup = MagicMock(return_value=popup)
-    prov._render_into_popup = MagicMock(return_value=True)
-
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    prov.destroy()
-    popup.delete.assert_called_once()
-    assert prov._toolbar_popup is None
-
-    prov.show_at((0.0, 0.0, 100.0, 50.0))
-    assert prov._build_popup.call_count == 2
+def _fold(opened: OpenGraph, node: str) -> None:
+    """Fold ``node`` from outside this toolbar, as another session or an agent would."""
+    owner = setting_owner(opened.entry.graph, _props(opened, node))
+    assert owner is not None
+    assert opened.entry.editor.set_settings([owner], "collapsed", True)
 
 
 # ---------------------------------------------------------------------------
-# The host contract — the latent bug the surface model's isinstance catches
+# where it opens and what hides it
 # ---------------------------------------------------------------------------
 
 
-def test_provider_satisfies_selection_actions(monkeypatch):
-    """SelectionToolbar.provides is SelectionActions, and render_surface checks
-    the chosen host against it with isinstance().
+async def test_the_toolbar_follows_the_selection_above_it(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+    sent = record_browser(studio_user)
 
-    Before the surface model there was no structural check anywhere in the
-    panel system, so this class claimed both ToolbarActions and
-    SelectionContextActions while implementing 3 of the latter's 7 verbs.
-    """
-    prov, _, _ = _provider(monkeypatch)
-    assert isinstance(prov, SelectionActions)
+    browser_sends(studio_user, SelectionBoundsEvent(left=300.0, top=500.0, right=500.0, bottom=600.0))
+
+    assert await eventually(lambda: bool(sent.methods_run_on(toolbar)))
+    ((method, (x, y)),) = [call for call in sent.methods_run_on(toolbar) if call[0] == "setPosition"]
+    assert x == 400.0, "centred on the selection"
+    assert 0.0 <= y < 500.0, "above the selection"
+
+
+async def test_a_gesture_hides_the_toolbar_and_its_end_brings_the_same_one_back(studio_user, studio):
+    """Hiding keeps the toolbar's elements, so a pan or a drag does not rebuild it from nothing."""
+    opened = await _opened(studio_user, studio)
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+
+    browser_sends(studio_user, SelectionBoundsHideEvent())
+    assert await eventually(lambda: _open_popups(studio_user) == [])
+    assert toolbar.id in studio_user.client.elements
+
+    browser_sends(studio_user, _BOUNDS)
+    assert await eventually(lambda: _open_popups(studio_user) == [toolbar])
+
+
+async def test_an_emptied_selection_closes_the_toolbar(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    await _toolbar(studio_user, opened.nodes[0])
+
+    _select(studio_user)
+
+    assert await eventually(lambda: _open_popups(studio_user) == [])
+
+
+async def test_closing_the_level_takes_its_toolbar_away(studio_user, studio):
+    opened = await _opened(studio_user, studio, 2)
+    card = _collapse(studio_user, opened, opened.nodes[0])
+    _enter(studio_user, card)
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+
+    level_bar(studio_user).close(studio_user, "Filter")
+
+    assert await eventually(lambda: toolbar.id not in studio_user.client.elements)
+
+
+# ---------------------------------------------------------------------------
+# what redraws it
+# ---------------------------------------------------------------------------
+
+
+async def test_an_edit_of_the_selection_from_elsewhere_redraws_the_open_toolbar(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    toolbar = await _toolbar(studio_user, node)
+    assert hui.icon.node_collapse in _buttons(toolbar)
+
+    _fold(opened, node)
+
+    assert await eventually(lambda: _ticked(opened) and hui.icon.node_expand in _buttons(toolbar))
+
+
+async def test_an_edit_while_the_toolbar_is_hidden_does_not_bring_it_back(studio_user, studio):
+    """A pan hides the toolbar; an edit arriving mid-pan must not show it under the moving canvas."""
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    await _toolbar(studio_user, node)
+    browser_sends(studio_user, SelectionBoundsHideEvent())
+    assert await eventually(lambda: _open_popups(studio_user) == [])
+    folded = _reasons(opened)
+
+    _fold(opened, node)
+
+    assert await eventually(lambda: _ticked(opened) and node in folded), "the edit reached the canvas"
+    assert _open_popups(studio_user) == []
+
+
+# ---------------------------------------------------------------------------
+# what its buttons and its ⋯ do
+# ---------------------------------------------------------------------------
+
+
+async def test_the_fold_button_folds_the_selection(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    toolbar = await _toolbar(studio_user, node)
+
+    _click(studio_user, _button(toolbar, hui.icon.node_collapse))
+
+    assert await eventually(lambda: _props(opened, node).collapsed is True)
+
+
+async def test_copy_puts_the_selection_on_the_clipboard(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+
+    (row,) = _rows(toolbar, hui.icon.copy)
+    _click(studio_user, row)
+
+    edit = opened.session.context.data[EditState]
+    assert await eventually(lambda: edit.clipboard is not None)
+
+
+async def test_delete_removes_the_selection(studio_user, studio):
+    opened = await _opened(studio_user, studio, 2)
+    gone, kept = opened.nodes
+    toolbar = await _toolbar(studio_user, gone)
+
+    (row,) = _rows(toolbar, hui.icon.delete)
+    _click(studio_user, row)
+
+    assert await eventually(lambda: set(opened.entry.graph.node_wrappers) == {kept})
+
+
+async def test_each_detail_row_sets_its_own_rank_and_the_reset_row_drops_it(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    toolbar = await _toolbar(studio_user, node)
+    followed = _props(opened, node).detail
+
+    def rank_rows() -> list[Any]:
+        # each edit redraws the toolbar, so the rows are looked up again
+        _ticked(opened)
+        return _rows(_submenu(toolbar, hui.icon.node_detail), hui.icon.node_detail)
+
+    ranks = []
+    for index in range(len(rank_rows())):
+        _click(studio_user, rank_rows()[index])
+        ranks.append(_props(opened, node).detail)
+    assert len(set(ranks)) == len(ranks) > 1, "each row sets a different rank"
+
+    _click(studio_user, rank_rows()[ranks.index(next(r for r in ranks if r != followed))])
+    assert _props(opened, node).detail != followed
+    (reset,) = _rows(_submenu(toolbar, hui.icon.node_detail), hui.icon.reset)
+    _click(studio_user, reset)
+    assert _props(opened, node).detail == followed
 
 
 @pytest.mark.parametrize(
-    ("verb", "args"),
+    ("icon", "reason"),
     [
-        ("paste_at_click", ()),
-        ("redraw_selection", ()),
-        ("revalidate_selection", ()),
-        ("reset_selection", ()),
-        ("dissolve_reroute", ("n1",)),
-        ("collapse_to_group", ()),
-        ("expand_group", ("n1",)),
-        ("enter_group", ("n1",)),
-        ("promote_to_macro", ("n1",)),
-        ("detach_from_macro", ("n1",)),
-        ("revert_to_macro", ("n1",)),
-        ("forget_macro_origin", ("n1",)),
-        ("clone_to_library", ("n1",)),
-        ("set_selection_collapsed", (True,)),
-        ("set_selection_detail", ("compact",)),
-        ("clear_selection_detail_overrides", ()),
+        (hui.icon.refresh, ChangeReason.NODE_REDRAW_REQUESTED),
+        (hui.icon.node_status, ChangeReason.NODE_VALIDATION_REQUESTED),
     ],
 )
-def test_missing_verbs_delegate_to_the_menu_provider(monkeypatch, verb, args):
-    """Fixed by delegation, not by duplication: SessionContextMenuProvider
-    already implements every verb against the same canvas.
+async def test_a_rebuild_row_asks_the_graph_for_its_own_pass(studio_user, studio, icon, reason):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    toolbar = await _toolbar(studio_user, node)
+    reported = _reasons(opened)
+
+    (row,) = _rows(_submenu(toolbar, hui.icon.refresh), icon)
+    _click(studio_user, row)
+
+    assert await eventually(lambda: _ticked(opened) and reported.get(node) == reason)
+
+
+async def test_the_rebuild_reset_row_resets_the_selection_as_one_step(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    history = opened.entry.editor.history_manager
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+    steps = len(history.snapshot())
+
+    (row,) = _rows(_submenu(toolbar, hui.icon.refresh), hui.icon.reset)
+    _click(studio_user, row)
+
+    assert await eventually(lambda: len(history.snapshot()) == steps + 1)
+
+
+async def test_collapse_to_group_makes_the_selection_a_group(studio_user, studio):
+    opened = await _opened(studio_user, studio, 2)
+    toolbar = await _toolbar(studio_user, *opened.nodes)
+
+    (row,) = _rows(toolbar, hui.icon.subgraph)
+    _click(studio_user, row)
+
+    assert await eventually(lambda: len(opened.entry.graph.node_wrappers) == 1)
+    (card,) = opened.entry.graph.node_wrappers.values()
+    assert card.node.resolve_definition() is not None, "the one node left is a Group"
+
+
+async def _click_group_row(user: Any, studio: Any, index: int) -> str:
+    """On a Group's toolbar, click its ``index``-th Group row; say what it did to the Group."""
+    opened = await _opened(user, studio, 2)
+    card = _collapse(user, opened, opened.nodes[0])
+    toolbar = await _toolbar(user, card.node_id)
+    rows = _rows(toolbar, hui.icon.subgraph)
+    assert len(rows) == 2, "a Group's toolbar offers to enter it and to expand it"
+
+    _click(user, rows[index])
+
+    entered = lambda: opened.session.context.data[EditState].active_graph is not opened.entry.graph  # noqa: E731
+    expanded = lambda: card.node_id not in opened.entry.graph.node_wrappers  # noqa: E731
+    assert await eventually(lambda: entered() or expanded())
+    return "entered" if entered() else "expanded"
+
+
+async def test_the_group_rows_enter_the_group_and_expand_it(studio_user, studio):
+    """Each Group row does its own verb; which row comes first is the menu's to decide."""
+    done = {await _click_group_row(studio_user, studio, 0), await _click_group_row(studio_user, studio, 1)}
+    assert done == {"entered", "expanded"}
+
+
+def _flows_open(user: Any, toolbar: Popup) -> list[Popup]:
+    return [popup for popup in _open_popups(user) if popup is not toolbar]
+
+
+async def test_clone_to_library_opens_the_new_node_flow(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+
+    (row,) = _rows(toolbar, hui.icon.node_clone)
+    _click(studio_user, row)
+
+    assert await eventually(lambda: len(_flows_open(studio_user, toolbar)) == 1)
+
+
+def _modified(entry: Any) -> None:
+    """Make the placement a modified instance: a Group that remembers its macro."""
+    (placement,) = entry.graph.node_wrappers
+    card, refusal = entry.editor.detach_placement_from_macro(placement, _CARD)
+    assert card is not None, refusal
+
+
+def _card_is(opened: OpenGraph) -> str:
+    """What the document's one card is now."""
+    (card,) = opened.entry.graph.node_wrappers.values()
+    definition = card.node.resolve_definition()
+    if definition.template_key is not None:
+        return "a placement"
+    return "a modified instance" if definition.origin is not None else "a plain Group"
+
+
+async def _what_a_macro_row_does(user: Any, studio: Any, prepare: Any, index: int) -> tuple[str, int]:
+    """In an editor of its own, click the ``index``-th row of the Macro submenu.
+
+    Returns what the row did to the card, and how many rows the submenu has.
     """
-    menu_provider = MagicMock()
-    prov, _, _ = _provider(monkeypatch, menu_provider=menu_provider)
-    getattr(prov, verb)(*args)
-    getattr(menu_provider, verb).assert_called_once_with(*args)
+    opened = await open_graph_editor(user, studio, nodes=[_BLUR], prepare=prepare)
+    _ticked(opened)
+    was = _card_is(opened)
+    (card,) = opened.entry.graph.node_wrappers
+    toolbar = await _toolbar(user, card)
+    rows = _rows(_submenu(toolbar, hui.icon.macro), hui.icon.macro)
+
+    _click(user, rows[index])
+
+    await eventually(lambda: bool(_flows_open(user, toolbar)) or _card_is(opened) != was, timeout_s=2.0)
+    return ("a flow opens" if _flows_open(user, toolbar) else _card_is(opened)), len(rows)
 
 
-@pytest.mark.parametrize("verb", ["selection_is_collapsed", "toggle_selection_collapsed"])
-def test_query_verbs_return_the_menu_providers_answer(monkeypatch, verb):
-    menu_provider = MagicMock()
-    getattr(menu_provider, verb).return_value = True
-    prov, _, _ = _provider(monkeypatch, menu_provider=menu_provider)
-    assert getattr(prov, verb)() is True
+async def _what_the_macro_rows_do(user: Any, studio: Any, prepare: Any = None) -> list[str]:
+    """Click each row of the Macro submenu, each in an editor of its own; say what each did to the card."""
+    done, count = await _what_a_macro_row_does(user, studio, prepare, 0)
+    return [done] + [(await _what_a_macro_row_does(user, studio, prepare, i))[0] for i in range(1, count)]
 
 
-def test_copy_and_delete_are_emitted_directly(monkeypatch):
-    from haywire.ui.components.graph.event_definitions import (
-        UserCopySelectedEvent,
-        UserRemoveEvent,
-    )
+@pytest.mark.usefixtures("macros")
+async def test_a_macro_row_of_a_placement_edits_the_instance(studio_user, studio):
+    """The other row, the haystack's, opens the macro's own document and leaves the card alone."""
+    done = await _what_the_macro_rows_do(studio_user, studio)
+    assert done.count("a modified instance") == 1
 
-    prov, _, _ = _provider(monkeypatch)
-    emitted = []
-    prov._on_emit_event = lambda ev: emitted.append(ev)
-    prov._context.data.__getitem__.return_value = MagicMock(selected_nodes={"n1"}, selected_edges=set())
 
-    prov.copy_selection()
-    prov.delete_selection()
-    assert any(isinstance(ev, UserCopySelectedEvent) for ev in emitted)
-    assert any(isinstance(ev, UserRemoveEvent) for ev in emitted)
+@pytest.mark.usefixtures("macros")
+async def test_the_macro_rows_of_a_modified_instance_revert_forget_or_save_it(studio_user, studio):
+    """Each row does its own verb; in which order they come is the menu's to decide."""
+    done = await _what_the_macro_rows_do(studio_user, studio, _modified)
+    assert sorted(done) == ["a flow opens", "a placement", "a plain Group"]

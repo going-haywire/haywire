@@ -978,11 +978,6 @@
   "new": 3,
   "private": 39
  },
- "tests/graph_editor/test_selection_toolbar_provider.py": {
-  "call_asserts": 22,
-  "mocks": 33,
-  "private": 26
- },
  "tests/graph_editor/test_stage_creation.py": {
   "call_asserts": 1,
   "mocks": 4,
