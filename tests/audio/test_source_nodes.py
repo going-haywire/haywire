@@ -91,7 +91,7 @@ def test_file_player_plays_a_file(graph_with_library_system, tmp_path, monkeypat
     ctx = _context("start")
 
     assert node.worker(ctx, path="vol://in.wav") == "started"
-    assert wait_until(lambda: ctx.emit_callback.call_count >= 4)  # 20 ms of audio is four blocks
+    assert wait_until(lambda: len(_payloads(ctx)) >= 4)  # 20 ms of audio is four blocks
     node.worker(_context("stop"), path=None)
 
     payloads = [c.kwargs["payload"] for c in ctx.emit_callback.call_args_list]

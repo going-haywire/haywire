@@ -568,7 +568,9 @@ assert "depth" in inspect.signature(StackedNodeSkin._render_group).parameters
 change-detector test ([Google Testing Blog](#sources-for-tests)).
 **Enforced by**: review; ruff `TID251` on `inspect.signature`, `inspect.getsource` and
 `inspect.getsourcelines` in `tests/` (`tests/ruff.toml`); a scan of a whole module for an
-invariant (its imports, its layering) keeps a `noqa` with its reason. **Scope**: repo.
+invariant (its imports, its layering) keeps a `noqa` with its reason; `scripts/test_seams.py`
+in CI, whose counts of private reads and `__new__` builds per file (`tests/seam_baseline.json`)
+may only fall. **Scope**: repo.
 
 ### CS-V3 · A double stands only at the edge of the process
 
@@ -593,7 +595,8 @@ value.
 when the code is refactored ([Software Engineering at Google](#sources-for-tests), ch. 13).
 `master` carries 553 call assertions in 101 test files. A mock graph behaves unlike a real
 one: [project_execution_group_lock_order.md](https://github.com/going-haywire/haywire/blob/master/.insights/project_execution_group_lock_order.md).
-**Enforced by**: review. **Scope**: repo.
+**Enforced by**: review; `scripts/test_seams.py` in CI, whose counts of mocks and call checks
+per file (`tests/seam_baseline.json`) may only fall. **Scope**: repo.
 
 ### CS-V4 · One behaviour per test, and one case per path and per boundary
 
@@ -665,6 +668,33 @@ reads text belongs to the `user` fixture.
 **Why**: on `master` at `-n 4`, 459 browser tests take 264 s and 10,964 others take 272 s,
 so a browser test costs about 23 times as much.
 **Enforced by**: review. **Scope**: repo.
+
+### CS-V9 · A test can fail
+
+Before it checks that something holds, a test makes sure the thing is there: `all()`,
+`every()` and a loop are true of nothing, a wait that times out returns `False` without
+raising, and a locator that finds no element finds no fault in it. Plant the bug the test
+is for (delete the call, flip the condition) and see it fail.
+
+✗ (`tests/ui/harness/test_inspector_gate.py`, before #442)
+
+```python
+assert page.evaluate("(sel) => [...document.querySelectorAll(sel + ' *')]"
+                     ".every((el) => !window.hwAccess.isGated(el))", info)
+```
+
+✓ check first that the panel drew its rows, then that none of them is gated:
+
+```python
+expect(page.locator(f"{info} .q-btn").first).to_be_visible()
+```
+
+**Why**: a test that cannot fail protects nothing and still counts as coverage. The
+inspector-gate check above passed on a panel with no rows; only a text locator, which
+CS-V6 removes, had kept it honest. In the purge passes of #441 and #442, planted bugs
+found 6 behaviours no test guarded.
+**Enforced by**: review, with a planted bug for each test written or deleted;
+mutation testing of changed code, nightly. **Scope**: repo.
 
 ### Sources for tests
 
