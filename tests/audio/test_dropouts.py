@@ -55,6 +55,18 @@ def test_single_dropouts_further_apart_than_the_hold_time_are_never_shown(caplog
     assert caplog.text.count("Device In 'Mic': a single dropout (busy), not shown (busy ") == 3
 
 
+def test_a_watch_whose_node_logs_its_dropouts_logs_none_itself(caplog) -> None:
+    """Device Out logs each dropout with its numbers (#446): the watch must not log it a second time."""
+    clock = _Clock()
+    watch = DropoutWatch(clock=clock, log=False)
+    caplog.set_level("WARNING", logger="haybale_audio.manager.dropouts")
+    for count in range(3):
+        clock.now += 1
+        watch.look({DEVICE_DRY: count})
+    assert watch.shown is DEVICE_DRY, "it still shows them"
+    assert not caplog.records
+
+
 def test_a_shown_cause_is_held_by_each_further_dropout() -> None:
     clock = _Clock()
     watch = DropoutWatch(hold_s=10.0, clock=clock)

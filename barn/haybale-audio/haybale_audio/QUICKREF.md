@@ -37,7 +37,7 @@
 - `haybale-audio:state:AudioDevicesState` — Audio devices — This machine's audio devices: their names, whether each works now, and one open stream per device shared by every node using it
 
 ## panel
-- `haybale-audio:panel:AudioSettingsPanel` — Audio — How the sound devices are watched, kept open and metered.
+- `haybale-audio:panel:AudioSettingsPanel` — Audio — How the sound devices are watched, kept open and metered, and how far and how fast Device Out's buffer grows and drains.
 
 ## editor
 - `haybale-audio:editor:AudioDevicesEditor` — Audio Devices — This machine's audio devices, whether each works now, and their levels

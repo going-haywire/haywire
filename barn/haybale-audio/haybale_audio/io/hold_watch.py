@@ -1,6 +1,6 @@
-"""Whether the program held the interpreter, and for how long: a thread that asks to sleep 1 ms.
+"""Whether the program held the interpreter, and for how long: a thread that asks to sleep 5 ms.
 
-A Python thread that sleeps 1 ms wakes late by as long as something else held the interpreter
+A Python thread that sleeps 5 ms wakes late by as long as something else held the interpreter
 (a collection, an import, UI work, a node that does not release it). Device Out asks it, after its
 ring ran dry, whether the whole program was held or only its graph was slow (the audio soak's
 ``GilWatch`` in ``workbench/playground/audio-soak/soak.py``).
@@ -12,8 +12,10 @@ import threading
 import time
 from collections import deque
 
-#: Seconds the ticker asks to sleep.
-TICK_SECONDS = 0.001
+#: Seconds the ticker asks to sleep. Only a hold longer than a buffer, 20 ms at least, drops out, so
+#: 5 ms tells every such hold apart; 1 ms cost three times the CPU (0.9 % of a core against 0.3 %)
+#: for nothing more (#446).
+TICK_SECONDS = 0.005
 #: Seconds a tick must wake late to count as a hold: less is the OS's own scheduling.
 LEAST_HOLD_SECONDS = 0.003
 #: Seconds the holds are kept, to be asked about after a dropout.
@@ -24,7 +26,7 @@ class HoldWatch:
     """A ticker thread that notes each time the interpreter was held, while anyone uses it.
 
     ``acquire`` and ``release`` count the users: the thread runs while there is one, so an app
-    that plays nothing has no thread waking a thousand times a second. ``longest`` returns the
+    that plays nothing has no thread waking 200 times a second. ``longest`` returns the
     longest hold that overlapped a time span, from the last ``KEEP_SECONDS``.
     """
 

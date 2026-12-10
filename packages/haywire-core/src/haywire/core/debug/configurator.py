@@ -76,13 +76,21 @@ class LoggingConfigurator:
         registry.subscribe(None, self._on_registry_change)
 
     def _register_library_from_key(self, key: str, registry: SettingsRegistry) -> None:
+        """Map the library of ``key`` to the logger its definition names, again on each definition.
+
+        A settings file can hold the key before the library defines it; its stand-in names no
+        logger, so the library's own definition replaces the mapping, and the old logger is let go.
+        """
         lib_id = lib_id_from_key(key)
-        if lib_id and lib_id not in self._library_namespaces:
-            defn = registry.get_definition(key)
-            module_name = (
-                defn._metadata.get(LIBRARY_LOG_LEVEL_FIELD_METATADATA_KEY, lib_id) if defn else lib_id
-            )
-            self._library_namespaces[lib_id] = module_name
+        if not lib_id:
+            return
+        defn = registry.get_definition(key)
+        module_name = defn._metadata.get(LIBRARY_LOG_LEVEL_FIELD_METATADATA_KEY, lib_id) if defn else lib_id
+        old = self._library_namespaces.get(lib_id)
+        if old is not None and old != module_name:
+            self._inherited_namespaces.discard(old)
+            logging.getLogger(old).setLevel(logging.NOTSET)
+        self._library_namespaces[lib_id] = module_name
 
     def _apply_all(self) -> None:
         """Set initial log levels from current settings values."""
@@ -146,8 +154,12 @@ class LoggingConfigurator:
         # New definition (unset) or value change
         self._register_library_from_key(name, self._registry)
 
-        if not sv.is_set:
-            # No tier value — apply default (inherit)
-            self._apply_library_level(name, "")
-        else:
+        if sv.is_set:
             self._apply_library_level(name, str(sv.value) if sv.value else "")
+            return
+        # A definition announces itself unset, but a settings file may hold its value already.
+        try:
+            value, _ = self._registry.resolve(name)
+        except KeyError:
+            value = ""
+        self._apply_library_level(name, str(value) if value else "")

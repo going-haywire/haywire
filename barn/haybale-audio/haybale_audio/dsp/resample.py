@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import samplerate
 
@@ -76,34 +78,60 @@ class DriftController:
         self._integral = 0.0
 
 
+#: How fast the return's speed changes, as a fraction of the rate a second: the return eases in
+#: and out, so its pitch moves by about 3.5 cents a second and never jumps.
+GLIDE_EASE = 2e-3
+
+
 class LatencyController:
     """Turns an output ring's fill into the ``trim`` that holds it at its least latency, ``target``.
 
     A PI controller on the fill's distance from the target, in seconds, with a time constant of
     ``settle_s`` and a weak integral (overdamped): a fill that glided down lands on the target,
     undershooting it by less than half a millisecond, and the integral absorbs the drift between
-    the producer's clock and the device's (500 ppm moves the fill by 5 ms at most). The trim never
-    exceeds ``max_trim``, 0.1 % by default (1 ms a second, which nobody hears): a fill far above
-    the target, a latency the load raised, glides down at that rate, and the integral waits
-    meanwhile (it learns only while the trim is not at its limit), so it does not wind up.
+    the producer's clock and the device's (500 ppm moves the fill by 5 ms at most). The PI's trim
+    never exceeds ``max_trim``, 0.1 % (1 ms a second, which nobody hears), and the integral learns
+    only while it is below that limit, so it does not wind up.
+
+    **The return.** A fill more than ``band`` seconds above the target, a latency the load raised,
+    glides down faster than the PI steers: at ``glide`` seconds a second (the return speed, 0.005
+    for 5 ms a second). It eases in and out at ``GLIDE_EASE``, so the playback speed changes
+    smoothly, and it reaches ``band`` as it slows to the PI's own steer, which then lands on the
+    target. A ``glide`` at or below ``max_trim`` adds nothing: the fill glides at ``max_trim``.
 
     Args:
         target: Frames the ring holds at its least latency.
         rate: The ring's frames a second.
-        max_trim: The largest steer, as a fraction of the rate.
-        settle_s: The controller's time constant, in seconds.
+        max_trim: The PI's largest steer, as a fraction of the rate.
+        settle_s: The PI's time constant, in seconds.
+        glide: The return speed, in seconds of latency a second.
+        band: Seconds above the target where the return ends.
     """
 
-    def __init__(self, target: int, rate: int, max_trim: float = 1e-3, settle_s: float = 20.0) -> None:
+    def __init__(
+        self,
+        target: int,
+        rate: int,
+        max_trim: float = 1e-3,
+        settle_s: float = 20.0,
+        glide: float = 0.0,
+        band: float = 0.0,
+    ) -> None:
         if rate <= 0 or settle_s <= 0:
             raise ValueError(f"rate and settle_s must be positive, got {rate} and {settle_s}")
         self.target = target
         """Frames the fill is held at; its owner may move it while it plays."""
         self.rate = rate
         self.max_trim = max_trim
+        self.glide = glide
+        """The return speed; its owner may change it while it plays."""
+        self.band = band
+        """Seconds above the target where the return ends; its owner may move it while it plays."""
         self.kp = 2.0 / settle_s
         self.ki = self.kp**2 / 20
         self._integral = 0.0
+        self._speed = 0.0
+        """The return's speed now, as a fraction of the rate: it eases towards what the fill asks."""
 
     def update(self, fill: int, seconds: float) -> float:
         """Return the trim for the next ``seconds`` of audio, given the frames the ring holds now."""
@@ -111,7 +139,27 @@ class LatencyController:
         trim = self.kp * error + self.ki * self._integral
         if abs(trim) < self.max_trim:
             self._integral += error * seconds
-        return max(-self.max_trim, min(self.max_trim, trim))
+        trim = max(-self.max_trim, min(self.max_trim, trim))
+        # The speed that stops at the band when it slows at GLIDE_EASE: v = sqrt(2 a d).
+        wanted = min(self.glide, math.sqrt(2 * GLIDE_EASE * max(0.0, error - self.band)))
+        step = GLIDE_EASE * seconds
+        if wanted > self._speed:
+            self._speed = min(wanted, self._speed + step)
+        else:  # it slows at GLIDE_EASE on its way down; a fill read low does not stop it short
+            self._speed = max(wanted, self._speed - 2 * step)
+        return max(trim, self._speed) if self._speed > 0 else trim  # a slow producer steers below 0
+
+    def seconds_to(self, excess: float) -> float:
+        """Return the seconds the return takes from rest over ``excess`` seconds of fill above ``band``."""
+        if excess <= 0:
+            return 0.0
+        speed = self.glide
+        if speed <= self.max_trim:
+            return excess / self.max_trim
+        if excess >= speed * speed / GLIDE_EASE:  # it reaches the speed: eases in, glides, eases out
+            return excess / speed + speed / GLIDE_EASE
+        return 2 * math.sqrt(excess / GLIDE_EASE)
 
     def reset(self) -> None:
         self._integral = 0.0
+        self._speed = 0.0

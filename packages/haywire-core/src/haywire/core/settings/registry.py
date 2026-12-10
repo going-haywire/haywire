@@ -699,6 +699,9 @@ class SettingsRegistry(BaseRegistry[Settings]):
         ``type_=CHOICES, widget_config={"options": [...]}``.
         """
         with self._lock:
+            # A key the settings file held before its owner defined it: the real definition
+            # replaces the file's stand-in, and listeners hear of it (a library's log level).
+            replaces_file = name in self._file_defined
             self._file_defined.discard(name)
 
             d: setting[Any] = setting(
@@ -718,6 +721,8 @@ class SettingsRegistry(BaseRegistry[Settings]):
             d._setting_key = name
 
             self._store_definition(name, d, category=category)
+            if replaces_file:
+                self._notify_subscribers({name: SettingValue.unset()})
             return d
 
     def undefine(self, name: str) -> None:
