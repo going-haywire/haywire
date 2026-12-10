@@ -5709,7 +5709,7 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
   them when it is built, and adds a new one when a library installs it, without a reload.</li>
 <li>The layout is one per project and shared by every session; a new page opens with the
   last saved one. Opening, switching, resizing and folding change only this page; the file
-  changes when someone with edit access saves the layout. A tab whose editor is no longer
+  changes when someone with edit access saves the layout (<a href="../../../../adr/0110-one-workspace-layout-per-project-saved-on-purpose/">ADR 0110</a>). A tab whose editor is no longer
   installed, a <code>required</code> editor and a document never saved are not in the file.</li>
 <li>An editor above the principal's tier is neither in a bar nor drawn. When the roster
   changes the principal's tier, the page tells them and reloads.</li>
@@ -5727,7 +5727,8 @@ retraction) are in the <a href="../../../../reference/design-guide/#9-layout-ana
 <a href="../../../../adr/0060-the-browser-projects-the-route/">0060</a> (tiers and level modes),
 <a href="../../../../adr/0083-questionnaires-use-the-surveyjs-format-with-our-own-renderer/">0083</a>
 (the Questionnaire, ASIDE's first editor),
-<a href="../../../../adr/0096-a-projects-haywire-folder-is-local/">0096</a> (<code>.haywire/</code> is local).
+<a href="../../../../adr/0096-a-projects-haywire-folder-is-local/">0096</a> (<code>.haywire/</code> is local),
+<a href="../../../../adr/0110-one-workspace-layout-per-project-saved-on-purpose/">0110</a> (one layout per project).
 API: <a href="../../../../reference/api/SlotName/"><code>SlotName</code></a>,
 <a href="../../../../reference/api/OpenBehavior/"><code>OpenBehavior</code></a>,
 <a href="../../../../reference/api/EditorWrapper/"><code>EditorWrapper</code></a>,

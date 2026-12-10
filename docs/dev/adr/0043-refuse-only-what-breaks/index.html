@@ -5511,7 +5511,7 @@
 <li><code>@type</code> refuses a value type with no wire type, unless it is a container or wrapper (which takes its element's) or a bare <code>ADD</code> (the wildcard): its pins could never link.</li>
 <li>Two bare <code>ADD</code> slots do not link: the edge has no wire type to take.</li>
 <li>Pins on a <code>VISUAL</code> wire never make a node invalid, except on a reroute: they never take part in execution.</li>
-<li>How many edges a port takes follows the same principle; see ADR 0044.</li>
+<li>How many edges a port takes follows the same principle; see ADR 0105.</li>
 </ul>
 <p><strong>Alternatives.</strong> <em>Keep category rules and add exceptions</em> — each exception is another category, and the rule still does not say what it protects. <em>Refuse nothing and document</em> — a pin that can never link, or a widget that crashes on first edit, fails silently or late.</p>
 <p><strong>Consequences.</strong> A rule's error message names the mechanism and the fix. A configuration nobody anticipated is allowed until something breaks, and the test that finds the break names the rule to add.</p>

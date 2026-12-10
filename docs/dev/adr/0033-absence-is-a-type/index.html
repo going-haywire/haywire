@@ -5567,7 +5567,7 @@
 
 <h1 id="absence-is-a-value-and-a-values-domain-is-its-type">Absence is a value, and a value's domain is its type<a class="headerlink" href="#absence-is-a-value-and-a-values-domain-is-its-type" title="Permanent link">&para;</a></h1>
 <blockquote>
-<p><strong>Absence beyond <code>PrimitiveField</code> storage</strong>: on a wire type that <code>holds_absence</code>, a <code>BaseField</code> type holds absence too (<a href="../0046-callback-absence-and-immediate-guards/">ADR 0046</a>). <code>OPTIONAL</code> itself is unchanged, and saves absence as <code>null</code>.</p>
+<p><strong>Absence beyond <code>PrimitiveField</code> storage</strong>: on a wire type that <code>holds_absence</code>, a <code>BaseField</code> type holds absence too (<a href="../0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>). <code>OPTIONAL</code> itself is unchanged, and saves absence as <code>null</code>.</p>
 </blockquote>
 <p><strong>Context.</strong> A settings field always holds a value; there is no null. Wrapping
 an external library means mirroring its parameters onto settings, and real
@@ -5790,7 +5790,7 @@ same stamped contract every other surface reads.</p>
   by the two mis-dispatches above, not by symmetry.</p>
 <hr />
 <h2 id="amendment-callback-absence-withdrawn-2026-09">Amendment — callback absence withdrawn (2026-09)<a class="headerlink" href="#amendment-callback-absence-withdrawn-2026-09" title="Permanent link">&para;</a></h2>
-<p>A callback port briefly held absence so an unlinked callback inlet could end a subscription. ADR 0040 replaced that: a callback's default is an ordinary value (an empty name for <code>CALLBACK</code>) that an emitter's pool reads as "no subscription", so absence stays what this ADR says — a value of <code>OPTIONAL[T]</code>, for <code>PrimitiveField</code>-stored elements only. <code>@type</code> now rejects a primitive type whose default holds no value: a primitive instance cannot hold <code>None</code>, so such a type's port used to raise <code>TypeError</code> only at its first save.</p>
+<p>A callback port briefly held absence so an unlinked callback inlet could end a subscription. ADR 0105 replaced that: a callback's default is an ordinary value (an empty name for <code>CALLBACK</code>) that an emitter's pool reads as "no subscription", so absence stays what this ADR says — a value of <code>OPTIONAL[T]</code>, for <code>PrimitiveField</code>-stored elements only. <code>@type</code> now rejects a primitive type whose default holds no value: a primitive instance cannot hold <code>None</code>, so such a type's port used to raise <code>TypeError</code> only at its first save.</p>
 
 
 

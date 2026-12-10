@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A release is the merge of a release PR holding only the version bump; the merge run passes the PR gate, builds, tags and publishes in one run, so the user no longer pushes tags and "who may publish" becomes "who may merge"">
+        <meta name="description" content="A release is the merge of a release PR holding only the version bump; share commits and tags only on the default branch, PR mode being the one way round; the merge run passes the PR gate, builds, tags and publishes in one run, so the user no longer pushes tags and "who may publish" becomes "who may merge"">
       
       
       
@@ -5516,11 +5516,13 @@
 <li><strong>The merge run tags and publishes in the same run.</strong> Its order is gate → build → tag → publish, so a failed gate leaves no tag.</li>
 <li><strong><code>share</code> gains an opt-in PR mode</strong> that opens the release PR. Core's release PR already exists. The simple path (push to the default branch) is unchanged.</li>
 <li><strong>The user no longer pushes tags.</strong> Who may publish is who may merge.</li>
+<li><strong><code>share</code> commits and tags only on the default branch, with no bypass</strong> (recorded 2026-12-10, #405). Without PR mode it refuses any other branch and a detached <code>HEAD</code>, so the tag and the marketstall URLs point at a ref that still exists after a feature branch merges and is deleted. PR mode is the one way round: it tags nothing on the branch it starts from and puts its commit on a fresh <code>release/v&lt;version&gt;</code> branch, so it accepts any branch at the default branch's tip, a worktree's task branch included.</li>
 </ul>
 <p><strong>Considered.</strong></p>
 <ul>
 <li><em>An automated dispatch with a bypass credential.</em> A secret that can publish, held by CI, for a gain the merge run already gives.</li>
 <li><em>Dynamic versioning (version from the tag).</em> Removes the bump commit but changes every package's build and the lockstep scripts, and leaves master without the released version.</li>
+<li><em><code>share</code> publishing from any branch at the default branch's tip</em> (E2 in <code>workbench/plans/2026-11-26-lead-task-information.md</code>): rejected for a release that pushes; releases are the lead's, from the main folder. PR mode needs no such rule, since its commit never lands on the starting branch.</li>
 </ul>
 <p><strong>Consequences.</strong></p>
 <ul>

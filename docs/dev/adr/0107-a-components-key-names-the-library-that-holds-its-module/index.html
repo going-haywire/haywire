@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A port's link count is a ceiling the framework derives from the port's role and its field's storage; a port can only narrow it (single_link); allow_multiple_links is gone">
+        <meta name="description" content="a component's registry key takes its library part from the library whose package holds the component's module, found by walking up the module path at decoration time; no decorator names its library, so moving a file into another library moves its key with no code changed">
       
       
       
-        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0044-link-ceiling/">
+        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0107-a-components-key-names-the-library-that-holds-its-module/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>The link ceiling - Haywire Documentation</title>
+        <title>A component's key names the library that holds its module - Haywire Documentation</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#the-link-ceiling" class="md-skip">
+        <a href="#a-components-key-names-the-library-that-holds-its-module" class="md-skip">
           Skip to content
         </a>
       
@@ -126,7 +126,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              The link ceiling
+              A component's key names the library that holds its module
             
           </span>
         </div>
@@ -5502,43 +5502,50 @@
 
 
 
-<h1 id="the-link-ceiling">The link ceiling<a class="headerlink" href="#the-link-ceiling" title="Permanent link">&para;</a></h1>
-<p><strong>Context.</strong> <code>DataPort.allow_multiple_links</code> was one flag with two writers: <code>__post_init__</code> overwrote it by flow (later by wire role), and a container's <code>_configure_port</code> overwrote it again (<code>PooledType</code> set it, <code>ArrayType</code> set an outlet's). A port saved it whenever it was true, so a derived value came back as if declared. A port author's own value survived only on callback ports.</p>
-<p><strong>Decision.</strong> The framework derives a <strong>link ceiling</strong> from two facts about the port, read on every call of <code>DataPort.takes_many_links</code>:</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th>Outlet</th>
-<th>Inlet</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>value wire (<code>DEPENDENT</code>, <code>IMMEDIATE</code>)</td>
-<td>many</td>
-<td>one, many when the field <code>keeps_value_per_source()</code></td>
-</tr>
-<tr>
-<td><code>SEQUENCE</code></td>
-<td>one — the VM keeps one transition per outlet</td>
-<td>many</td>
-</tr>
-<tr>
-<td><code>VISUAL</code></td>
-<td>many</td>
-<td>many</td>
-</tr>
-<tr>
-<td>bare <code>ADD</code> slot</td>
-<td>many</td>
-<td>one</td>
-</tr>
-</tbody>
-</table>
-<p>A container's role is its element's, so <code>ArrayType[T]</code>, <code>OPTIONAL[T]</code> and <code>ADD[T]</code> behave as <code>T</code>; <code>PooledType[T]</code> lifts its inlet because its field keeps one value per source. A port can only narrow the ceiling, with <code>single_link=True</code>, saved only when set. Nothing else writes a link count: <code>_configure_port</code> keeps colour and refusals, and mirrors, reroute ports and grown slots start at the ceiling.</p>
-<p><strong>Alternatives.</strong> <em>Wire types declare per-direction defaults (<code>outlet_links</code>, <code>inlet_links</code>) and a port overrides them within the limits</em> — two concepts where one suffices; no wire type in tree needs a ceiling below the mechanism's, and a ClassVar can be added later without breaking anything. <em>One bool resolved at construction</em> — its derived value is saved as if declared, and a container's later write skips the limits. <em>Let a type narrow through <code>_configure_port</code></em> — reintroduces a second writer.</p>
-<p><strong>Consequences.</strong> A saved <code>allow_multiple_links</code> key is ignored on load and dropped at the next save. A callback outlet fans out without declaring anything. Narrowing a port does not narrow the card that mirrors it in a Group.</p>
+<h1 id="a-components-key-names-the-library-that-holds-its-module">A component's key names the library that holds its module<a class="headerlink" href="#a-components-key-names-the-library-that-holds-its-module" title="Permanent link">&para;</a></h1>
+<p><strong>Context.</strong></p>
+<ul>
+<li>Every component (node, type, adapter, setting, editor, panel, …) is registered under a key
+  <code>&lt;library&gt;:&lt;kind&gt;:&lt;id&gt;</code>, and saved graphs store those keys.</li>
+<li>The library's name lives once, in <code>haybale.toml</code>
+  (<a href="../0025-haybale-toml-is-canon/">ADR 0025</a>); the <code>@library</code> class reads it.</li>
+<li>The key's library part was once set by the registry as it scanned a library; on
+  2025-11-13 (<code>214461b17</code>) the decorators took it over.</li>
+<li>Recorded on 2026-12-10 from the code (#405); the concept page is
+  <a href="../../architecture/library-system/library-system-arch/#invariants">the library system</a>.</li>
+</ul>
+<p><strong>Decision.</strong></p>
+<ul>
+<li><strong>Where the module lives decides the library.</strong> When a component is decorated, its
+  module path is walked up to the nearest already-imported package that has a <code>Library</code>
+  class; that library's name is the key's library part. No component decorator takes a
+  library argument.</li>
+<li><strong>Moving a file moves its key.</strong> A component moved into another library's package gets
+  that library's key, with no code changed.</li>
+<li><strong>A class in no library</strong> gets the builtin library inside the <code>haywire</code> package, and the
+  synthetic <code>__system__</code> library anywhere else.</li>
+<li><strong>The <code>Library</code> class comes first.</strong> A package's components must be decorated after its
+  <code>Library</code> class is defined; one keyed <code>__system__</code> before it is refused with an
+  <code>ImportError</code> when the <code>Library</code> is defined. Until
+  <a href="https://github.com/going-haywire/haywire/issues/460">#460</a> is fixed, a component in a
+  library inside the <code>haywire</code> package that is decorated early silently gets the builtin
+  key instead.</li>
+</ul>
+<p><strong>Considered.</strong></p>
+<ul>
+<li><em>The registry sets the key while it scans</em>: a component imported outside a scan (a test,
+  another library importing it) had no key, or the wrong one.</li>
+<li><em>Each decorator names its library</em>: the name would be written in every component and could
+  disagree with <code>haybale.toml</code>; copying a component into another library would keep the old
+  key.</li>
+</ul>
+<p><strong>Consequences.</strong></p>
+<ul>
+<li>Moving a component between libraries is a rename for every saved graph that uses it; a
+  release migrates them (<a href="../0091-a-release-that-renames-components-migrates-graphs-on-load/">ADR 0091</a>)
+  or <code>haywire rename</code> does.</li>
+<li>A library's <code>name</code> must not change once it is shared: it prefixes every key.</li>
+</ul>
 
 
 

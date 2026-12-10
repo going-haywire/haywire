@@ -5743,7 +5743,7 @@ own kind. Which libraries are watched is in
 </tr>
 <tr>
 <td>State</td>
-<td>The old instance is disabled and a new one enabled; what it held is lost (<a href="../../session-and-state/session-and-state-arch/#invariants">session and state</a>).</td>
+<td>The old instance is disabled and a new one enabled; what it held is lost (<a href="../../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/">ADR 0103</a>, <a href="../../session-and-state/session-and-state-arch/#invariants">session and state</a>).</td>
 </tr>
 <tr>
 <td>Settings</td>
@@ -5770,16 +5770,16 @@ from scratch, under its <code>autorestart</code> policy (<a href="../../executio
   its old instance and shows the error on its card.</li>
 <li>A wire type is not a component, so its module reloads as a helper of the modules that
   import it. A library imports a wire type by its module path, which the cascade follows
-  (<a href="../../../adr/0042-wire-types-replace-flowtype/">ADR 0042</a>).</li>
+  (<a href="../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li>A hot reload records no undo step (<a href="../../../adr/0062-a-reload-keeps-the-previous-setup/">ADR 0062</a>).</li>
 <li>Hot reload is for development. A module's old objects stay in memory while anything holds
   them; a restart is the only full clean-up.</li>
 </ul>
 <h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
 <p>Decisions: <a href="../../../adr/0038-a-placements-interior-is-runtime-state/">0038</a>,
-<a href="../../../adr/0042-wire-types-replace-flowtype/">0042</a>,
 <a href="../../../adr/0058-a-broken-node-keeps-its-data/">0058</a>,
-<a href="../../../adr/0062-a-reload-keeps-the-previous-setup/">0062</a>.
+<a href="../../../adr/0062-a-reload-keeps-the-previous-setup/">0062</a>,
+<a href="../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">0105</a>.
 API: <a href="../../../reference/api/BaseNode/#on_class_reloaded"><code>BaseNode.on_class_reloaded</code></a>,
 <a href="../../../reference/api/NodeWrapper/"><code>NodeWrapper</code></a>,
 <a href="../../../reference/api/MacroRegistry/"><code>MacroRegistry</code></a>,

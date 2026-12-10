@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A port keeps its own value and, while an edge feeds it, the linked value in front of it; removing the last edge shows the own value — one rule for every port, edge kind and propagation mode; supersedes ADR 0014's freeze-on-disconnect">
+        <meta name="description" content="a project has one unnamed workspace layout, shared by every session and every principal, in .haywire/workspace_state.json; a page opens with the last saved layout, its own changes stay on the page, and the file changes only when someone with edit access saves it">
       
       
       
-        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0040-unlinking-reveals-the-own-value/">
+        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0110-one-workspace-layout-per-project-saved-on-purpose/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Unlinking reveals a port's own value - Haywire Documentation</title>
+        <title>One workspace layout per project, saved on purpose - Haywire Documentation</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#unlinking-reveals-a-ports-own-value" class="md-skip">
+        <a href="#one-workspace-layout-per-project-saved-on-purpose" class="md-skip">
           Skip to content
         </a>
       
@@ -126,7 +126,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Unlinking reveals a port's own value
+              One workspace layout per project, saved on purpose
             
           </span>
         </div>
@@ -5502,25 +5502,43 @@
 
 
 
-<h1 id="unlinking-reveals-a-ports-own-value">Unlinking reveals a port's own value<a class="headerlink" href="#unlinking-reveals-a-ports-own-value" title="Permanent link">&para;</a></h1>
-<p><strong>Context.</strong> An edge wrote its value into the inlet's field, over whatever the user had set. Unlinking left that last delivered value in place (ADR 0014's freeze-on-disconnect), so the user's value was lost, and a linked promoted setting saved the upstream value over the user's. Callbacks needed a rule of their own — an unlinked callback inlet had to go absent to end a subscription — which set them apart from every other port. Blender keeps the user's value and shows it again after unlinking.</p>
-<p><strong>Decision.</strong> One rule for every inlet, edge kind and propagation mode: an inlet shows its <strong>linked value</strong> while an edge feeds it and its <strong>own value</strong> otherwise.</p>
+<h1 id="one-workspace-layout-per-project-saved-on-purpose">One workspace layout per project, saved on purpose<a class="headerlink" href="#one-workspace-layout-per-project-saved-on-purpose" title="Permanent link">&para;</a></h1>
+<p><strong>Context.</strong></p>
 <ul>
-<li><em>Two values in the field.</em> <code>DataField</code> keeps the own value in its subclass storage and the linked value in a second instance of the same class, so both get the field's checks and coercion. A write with a <code>source_id</code> (an edge) sets the linked value; any other write sets the own value. Field classes implement <code>_get_own</code>/<code>_set_own</code>; <code>PooledField</code> keeps one value per source and never holds a linked value.</li>
-<li><em>Unlinking.</em> When the last linked edge goes and no displaced edge takes over, the field drops the linked value. The node learns of it through the port's propagation: an immediate inlet fires <code>on_change</code> at once, a deferred one is marked dirty. A lazy pull still queued for the removed edge is dropped. A control inlet with several edges keeps its linked value until the last goes; a DATA inlet takes one edge unless pooled.</li>
-<li><em>Parked while linked.</em> While linked, the own value is parked: no UI shows or edits it — a widget on a linked inlet shows the linked value and refuses edits, the view snapping back, and a promoted inlet's settings row is read-only (ADR 0017) — and only saving reads it. A write from code (a mirror sync, a settings reset, undo, a node) is never refused: it lands in the parked value with no <code>on_change</code> and no dirty mark, and the field event still fires, carrying the value <code>get_value()</code> returns. Refusing those writes would give each writer its own failure case.</li>
-<li><em>Saving.</em> Only the own value is saved; <code>StoreStrategy.WHEN_LINKED</code> is gone. <code>ALWAYS</code> takes the freed bit as a flag of its own, so <code>HAS_WIDGET | NODE_SET</code> stays conditional and a saved <code>14</code> still reads as <code>ALWAYS</code>.</li>
-<li><em>Promoted settings.</em> A promoted port shares the setting's field (ADR 0014, one cell two views), so the setting reads the linked value while linked and saves, resets and shows its own value. Promotion marks nothing locally set, so an unset mirror keeps tracking its global; demote shows the own value.</li>
-<li><em>Callbacks.</em> A callback's default is an ordinary value (an empty name for <code>CALLBACK</code>) that an emitter's pool reads as "no subscription". No callback type needs absence storage, and <code>@type</code> rejects a primitive type with no default value.</li>
+<li>The studio's layout is its slots' tabs, the active one, whether each slot is shown and its
+  size (<a href="../0004-semantic-slot-names/">ADR 0004</a>). Several people, with different access, can
+  have the same project open at once (<a href="../0027-studio-authentication/">ADR 0027</a>).</li>
+<li>The layout lives in the project's local <code>.haywire/</code> folder, which is never committed
+  (<a href="../0096-a-projects-haywire-folder-is-local/">ADR 0096</a>).</li>
+<li>Recorded on 2026-12-10 from the code (#408); the concept page is
+  <a href="../../architecture/studio/app-shell/app-shell-arch/#invariants">the app shell</a>.</li>
 </ul>
-<p><strong>Alternatives.</strong> <em>Freeze-on-disconnect (ADR 0014)</em> — one value, but user values are lost and callbacks need their own unlink rule. <em>Snapshot the own value at link time and restore it on unlink</em> — one stored value, but an own write while linked is overwritten by the next delivery. <em>Keep the linked value on the port</em> — promoted settings read the field, so they would need the read-tier bridge ADR 0014 retired. <em>Widgets write the linked value</em> — an edit then lasts until the upstream next delivers and is lost on reload. <em>Refuse every own write while linked</em> — each writer (mirror sync, reset, undo, node code) then needs its own answer for a dropped write, and the field needs link/unlink signals from the port, since settings write the field directly.</p>
+<p><strong>Decision.</strong></p>
+<ul>
+<li><strong>One layout per project.</strong> <code>.haywire/workspace_state.json</code> holds one layout, with no name,
+  shared by every session and every principal. A new page opens with the last saved one.</li>
+<li><strong>A page's changes are its own.</strong> Opening, switching, resizing and folding change only the
+  page that did them.</li>
+<li><strong>Saved on purpose, with edit access.</strong> The file changes only when someone with edit
+  access chooses <em>Save workspace layout</em>; the button is shown to no one else, and the save is
+  refused below edit.</li>
+<li><strong>Each slot owns its part.</strong> A slot writes and reads its own entry; the file's holder knows
+  nothing of slots. A <code>required</code> editor, an editor no longer installed and a document never
+  saved are not written.</li>
+</ul>
+<p><strong>Considered.</strong></p>
+<ul>
+<li><em>Save on every change</em>: two sessions would overwrite each other's layout all the time, and
+  a viewer's clicks would rearrange the studio for everyone.</li>
+<li><em>A layout per principal</em>: what <a href="https://github.com/going-haywire/haywire/issues/87">#87</a>
+  asks; it is still open. A demoted principal's saved layout can still name editors above
+  their tier; the slot does not draw them. Choosing per principal would supersede this ADR.</li>
+<li><em>Named layouts</em>: no user has needed more than one per project.</li>
+</ul>
 <p><strong>Consequences.</strong></p>
 <ul>
-<li>Removing a DATA edge changes the node's input: at its next execution the node sees its own value, not the last delivered one. A DATA reroute that loses its input forwards its type's default.</li>
-<li>Between linking an edge and its first delivery the port has no linked value yet: it shows its own value, and a widget set to <code>ALWAYS</code> stays editable until then.</li>
-<li>A graph saved before this ADR stored a linked inlet's delivered value as the port's value; it loads as the own value. No migration.</li>
-<li>A field class written by a library author renames <code>get_value</code>/<code>set_value</code> to <code>_get_own</code>/<code>_set_own</code>.</li>
-<li>EdgeKind (edge-kinds step 5) inherits one unlink rule; "the default means no subscription" moves to the callback kind.</li>
+<li>A person who wants a different arrangement rearranges the page and does not save.</li>
+<li>The layout follows the checkout, not the person: a clone starts with none.</li>
 </ul>
 
 

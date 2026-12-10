@@ -5557,7 +5557,7 @@
 <td><a href="0003-show-widget-strategy/">0003</a></td>
 <td><code>ShowWidgetStrategy</code> — per-port control of widget visibility vs. link state</td>
 <td>superseded in part</td>
-<td><a href="0043-refuse-only-what-breaks/">0043</a>, <a href="0044-link-ceiling/">0044</a></td>
+<td><a href="0043-refuse-only-what-breaks/">0043</a>, <a href="0105-how-an-edge-carries-a-value-to-a-port/">0105</a></td>
 </tr>
 <tr>
 <td><a href="0004-semantic-slot-names/">0004</a></td>
@@ -5623,7 +5623,7 @@
 <td><a href="0014-promotion-as-direction/">0014</a></td>
 <td>Promotion is a field + a direction; a setting and a promoted port are one cell, two views</td>
 <td>superseded in part</td>
-<td><a href="0019-settings-owned-promotion/">0019</a>, <a href="0040-unlinking-reveals-the-own-value/">0040</a></td>
+<td><a href="0019-settings-owned-promotion/">0019</a>, <a href="0105-how-an-edge-carries-a-value-to-a-port/">0105</a></td>
 </tr>
 <tr>
 <td><a href="0017-widget-selection-port-contract/">0017</a></td>
@@ -5707,7 +5707,7 @@
 <td><a href="0033-absence-is-a-type/">0033</a></td>
 <td>Absence is a value, and a value's domain is its type</td>
 <td>superseded in part</td>
-<td><a href="0046-callback-absence-and-immediate-guards/">0046</a></td>
+<td><a href="0105-how-an-edge-carries-a-value-to-a-port/">0105</a></td>
 </tr>
 <tr>
 <td><a href="0034-add-is-a-type/">0034</a></td>
@@ -5740,38 +5740,14 @@
 <td></td>
 </tr>
 <tr>
-<td><a href="0039-propagation-mode-replaces-is-lazy/">0039</a></td>
-<td>An edge's delivery timing is one Propagation mode, and some modes are locked</td>
-<td>superseded in part</td>
-<td><a href="0042-wire-types-replace-flowtype/">0042</a></td>
-</tr>
-<tr>
-<td><a href="0040-unlinking-reveals-the-own-value/">0040</a></td>
-<td>Unlinking reveals a port's own value</td>
-<td>accepted</td>
-<td></td>
-</tr>
-<tr>
 <td><a href="0041-callbacks-cross-a-subgraph-boundary/">0041</a></td>
 <td>Callbacks cross a Subgraph boundary through an immediate relay</td>
 <td>accepted</td>
 <td></td>
 </tr>
 <tr>
-<td><a href="0042-wire-types-replace-flowtype/">0042</a></td>
-<td>Wire types replace FlowType</td>
-<td>superseded in part</td>
-<td><a href="0043-refuse-only-what-breaks/">0043</a></td>
-</tr>
-<tr>
 <td><a href="0043-refuse-only-what-breaks/">0043</a></td>
 <td>Refuse only what breaks</td>
-<td>accepted</td>
-<td></td>
-</tr>
-<tr>
-<td><a href="0044-link-ceiling/">0044</a></td>
-<td>The link ceiling</td>
 <td>accepted</td>
 <td></td>
 </tr>
@@ -5782,20 +5758,8 @@
 <td></td>
 </tr>
 <tr>
-<td><a href="0046-callback-absence-and-immediate-guards/">0046</a></td>
-<td>Callback absence and the immediate guards</td>
-<td>accepted</td>
-<td></td>
-</tr>
-<tr>
 <td><a href="0047-edge-settings/">0047</a></td>
 <td>Edge settings: the style bag</td>
-<td>accepted</td>
-<td></td>
-</tr>
-<tr>
-<td><a href="0048-swinglets/">0048</a></td>
-<td>Swinglets: a port that may be either end of an edge</td>
 <td>accepted</td>
 <td></td>
 </tr>
@@ -6120,6 +6084,54 @@
 <tr>
 <td><a href="0102-lost-audio-is-counted-and-a-silent-device-is-revived/">0102</a></td>
 <td>Lost audio is counted, and a silent device is revived</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/">0103</a></td>
+<td>An AppState enables after its batch, and a reload starts it afresh</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0104-a-run-is-app-wide/">0104</a></td>
+<td>A run is app-wide</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0105-how-an-edge-carries-a-value-to-a-port/">0105</a></td>
+<td>How an edge carries a value to a port</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0106-a-marketplace-install-never-moves-the-framework/">0106</a></td>
+<td>A marketplace install never moves the framework</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0107-a-components-key-names-the-library-that-holds-its-module/">0107</a></td>
+<td>A component's key names the library that holds its module</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/">0108</a></td>
+<td>Each peer has a typed bus, and a class flag crosses sessions</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0109-the-browser-runs-the-gesture-python-decides/">0109</a></td>
+<td>The browser runs the gesture, Python decides</td>
+<td>accepted</td>
+<td></td>
+</tr>
+<tr>
+<td><a href="0110-one-workspace-layout-per-project-saved-on-purpose/">0110</a></td>
+<td>One workspace layout per project, saved on purpose</td>
 <td>accepted</td>
 <td></td>
 </tr>

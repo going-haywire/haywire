@@ -5847,7 +5847,7 @@ would look like a restriction and restrict nothing.</p>
 </table>
 <p>The slot needs both admission and render checks because they close different
 doors: a render-only filter leaves the binding in <code>_bindings</code>, where
-<code>to_snapshot()</code> would persist it into the principal's <code>workspace_state.json</code>
+<code>to_snapshot()</code> would persist it into the project's <code>workspace_state.json</code> (one file per project, not per principal: ADR 0110)
 and <code>reveal()</code> could still activate it via <code>find_binding()</code>.</p>
 <p>A denied surface <strong>vanishes</strong> — it is never rendered disabled. A greyed-out
 control is still something to click and wonder about during the one moment

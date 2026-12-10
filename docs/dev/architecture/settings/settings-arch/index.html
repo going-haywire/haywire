@@ -5772,7 +5772,7 @@ which the studio saves to the workspace file.</p>
   setting's storage key, and promoting marks nothing set. The promotion is saved in the
   settings block, not with the ports (<a href="../../../adr/0019-settings-owned-promotion/">ADR 0019</a>),
   and unlinking an inlet shows the setting's own value again
-  (<a href="../../../adr/0040-unlinking-reveals-the-own-value/">ADR 0040</a>). A <code>watch()</code> field
+  (<a href="../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>). A <code>watch()</code> field
   promotes to an outlet only.</li>
 <li>Graph and edge bags never promote: they belong to no node.</li>
 <li>Library settings are app-wide: a session state never holds one
@@ -5791,8 +5791,8 @@ their docstrings say how.</p>
 <a href="../../../adr/0018-port-widget-config-serialization-boundary/">0018</a>,
 <a href="../../../adr/0019-settings-owned-promotion/">0019</a>,
 <a href="../../../adr/0022-graph-settings-tier/">0022</a>,
-<a href="../../../adr/0040-unlinking-reveals-the-own-value/">0040</a>,
-<a href="../../../adr/0047-edge-settings/">0047</a>.
+<a href="../../../adr/0047-edge-settings/">0047</a>,
+<a href="../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">0105</a>.
 API: <a href="../../../reference/api/Settings/"><code>Settings</code></a>,
 <a href="../../../reference/api/setting/"><code>setting</code></a>,
 <a href="../../../reference/api/SettingsRegistry/"><code>SettingsRegistry</code></a>,

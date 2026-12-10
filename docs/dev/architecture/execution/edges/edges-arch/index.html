@@ -5654,7 +5654,7 @@
 <p>An <strong>edge</strong> connects an outlet to an inlet. What it does is decided by its <strong>wire type</strong>,
 which it takes from its ports: a data wire carries values, a control wire the order of
 execution, a callback wire a subscription, and a visual wire is only drawn
-(<a href="../../../../adr/0042-wire-types-replace-flowtype/">ADR 0042</a>). An <strong>edge wrapper</strong> owns each
+(<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>). An <strong>edge wrapper</strong> owns each
 edge: it builds it, links it at both ports, and keeps it in the graph when it cannot work,
 drawn invalid, so a user's wiring is never dropped behind their back.</p>
 <h2 id="parts">Parts<a class="headerlink" href="#parts" title="Permanent link">&para;</a></h2>
@@ -5705,13 +5705,14 @@ drawn invalid, so a user's wiring is never dropped behind their back.</p>
 <li>Each port end has a <strong>link ceiling</strong> derived from its wire role and its field's storage:
   outlets take many edges except a control outlet, inlets take one except a control or
   visual inlet and a pooled one. A port can only narrow it, with <code>single_link</code>
-  (<a href="../../../../adr/0044-link-ceiling/">ADR 0044</a>).</li>
+  (<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li>Only a valid edge, built and linked at both ends, carries values. An edge that fails stays
   in the graph, drawn invalid, and delivers nothing.</li>
 <li>A new edge on a full end <strong>displaces</strong> the active one, which is kept. When an active edge
-  is deleted or stops working, the first displaced edge that still works takes over.</li>
+  is deleted or stops working, the oldest displaced edge that still works takes over
+  (<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li>When an inlet loses its last edge and nothing takes over, it shows its own value again
-  (<a href="../../../../adr/0040-unlinking-reveals-the-own-value/">ADR 0040</a>).</li>
+  (<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 </ul>
 <p><strong>Carrying values.</strong></p>
 <ul>
@@ -5719,11 +5720,11 @@ drawn invalid, so a user's wiring is never dropped behind their back.</p>
   marks the inlet and the node pulls the outlet's current value when it runs. A wire type
   may lock it (a callback edge has none), an edge out of a promoted outlet is locked lazy,
   and one into a drain inlet eager, so an edge from a promoted outlet into a drain inlet is
-  invalid. A lock is never read from a saved graph (<a href="../../../../adr/0039-propagation-mode-replaces-is-lazy/">ADR 0039</a>).</li>
+  invalid. A lock is never read from a saved graph (<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li>An edge's write never fires the inlet's <code>on_change</code> at write time: it fires once, just
-  before the node's worker, however many edges wrote. An <strong>immediate</strong> inlet (a callback
+  before the node validates and its worker runs, however many edges wrote. An <strong>immediate</strong> inlet (a callback
   wire) is the exception: it fires at once, once per change, and a loop of immediate edges
-  ends after one pass (<a href="../../../../adr/0046-callback-absence-and-immediate-guards/">ADR 0046</a>).</li>
+  ends after one pass (<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li>A newly linked or rebuilt edge delivers the outlet's current value without any node
   running, except into a <strong>drain inlet</strong>, which keeps every value its edge writes, in order,
   until its node takes them as <a href="../../../../reference/api/Drained/"><code>Drained</code></a>.</li>
@@ -5740,15 +5741,12 @@ drawn invalid, so a user's wiring is never dropped behind their back.</p>
   and link to them.</li>
 </ul>
 <h2 id="decisions">Decisions<a class="headerlink" href="#decisions" title="Permanent link">&para;</a></h2>
-<p><a href="../../../../adr/0033-absence-is-a-type/">0033</a>,
-<a href="../../../../adr/0039-propagation-mode-replaces-is-lazy/">0039</a>,
-<a href="../../../../adr/0040-unlinking-reveals-the-own-value/">0040</a>,
-<a href="../../../../adr/0042-wire-types-replace-flowtype/">0042</a>,
-<a href="../../../../adr/0044-link-ceiling/">0044</a>,
-<a href="../../../../adr/0045-edge-appearance/">0045</a>,
-<a href="../../../../adr/0046-callback-absence-and-immediate-guards/">0046</a>,
-<a href="../../../../adr/0047-edge-settings/">0047</a>,
-<a href="../../../../adr/0048-swinglets/">0048</a> (a swinglet holds edges at both ends).
+<p><a href="../../../../adr/0033-absence-is-a-type/">0033</a> (absence on settings),
+<a href="../../../../adr/0045-edge-appearance/">0045</a> (appearance),
+<a href="../../../../adr/0047-edge-settings/">0047</a> (the style bag),
+<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">0105</a> (wire types, link ceiling and link sets,
+displacement, swinglets, own and linked value, propagation, the deferred <code>on_change</code>,
+the immediate guards, absence).
 API: <a href="../../../../reference/api/DataPort/"><code>DataPort</code></a>,
 <a href="../../../../reference/api/DataField/"><code>DataField</code></a>,
 <a href="../../../../reference/api/EdgeSettings/"><code>EdgeSettings</code></a>,

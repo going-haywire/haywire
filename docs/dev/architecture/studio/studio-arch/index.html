@@ -5721,11 +5721,12 @@ looks to a person: the <a href="../../../use/studio-tour/">studio tour</a>.</p>
 <li>Editors, panels and the shell never call each other: a change travels as a signal. An
   observation (<a href="../../../reference/api/Signal/"><code>Signal</code></a>) says what happened; an imperative
   (<a href="../../../reference/api/CommandSignal/"><code>CommandSignal</code></a>) asks for a change to the layout.
-  A signal carries no state: a subscriber reads what changed from its owner (session
-  state, app state, the graph). The <a href="../../../guides/signals/">signals guide</a> has the
+  A signal carries only what a subscriber cannot read from state (a delta, a reason, a
+  transient input); for a fact about state it carries nothing, and the subscriber reads it
+  from its owner (session state, app state, the graph). The <a href="../../../guides/signals/">signals guide</a> has the
   authoring side.</li>
 <li>A bus matches by exact class: a handler subscribed to a class does not receive its
-  subclasses. A library that subscribes to another library's signal class lists that
+  subclasses (<a href="../../../adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/">ADR 0108</a>). A library that subscribes to another library's signal class lists that
   library as a dependency, so a hot reload reloads both and the class still matches.</li>
 <li>A handler that raises does not stop the others. One subscribed on the bus directly is
   recorded in the error ledger
@@ -5758,7 +5759,8 @@ document), <a href="../../../adr/0029-surface-model/">0029</a> (surfaces),
 <a href="../../../adr/0050-keyboard-commands-are-editor-addressed-command-signals/">0050</a>
 (keyboard commands), <a href="../../../adr/0061-errors-reach-the-ledger-at-named-boundaries/">0061</a>
 (errors), <a href="../../../adr/0084-a-library-imports-the-framework-through-the-author-api/">0084</a>
-(the author API). API: <a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a>,
+(the author API), <a href="../../../adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/">0108</a>
+(the signal fabric). API: <a href="../../../reference/api/SessionContext/"><code>SessionContext</code></a>,
 <a href="../../../reference/api/Signal/"><code>Signal</code></a>,
 <a href="../../../reference/api/CommandSignal/"><code>CommandSignal</code></a>,
 <a href="../../../reference/api/signal_field/"><code>signal_field</code></a>,

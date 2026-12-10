@@ -5729,7 +5729,7 @@ the emitter sets.</p>
 <li>A subscription takes effect when it is written, with no node running. It passes through
   reroutes and Subgraph boundaries at once, and removing any edge on its path unsubscribes
   (<a href="../../../../adr/0041-callbacks-cross-a-subgraph-boundary/">ADR 0041</a>,
-  <a href="../../../../adr/0046-callback-absence-and-immediate-guards/">ADR 0046</a>).</li>
+  <a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li>A callback port can be absent, meaning no subscription; a pool drops an absent entry.</li>
 <li>An emit never waits for a listener to run. It may wait up to 5 s for room, in a listener's
   full <code>BLOCK</code> queue or a full <code>Wait</code> backlog, but never on the runner thread of the group
@@ -5748,7 +5748,7 @@ the emitter sets.</p>
 </ul>
 <h2 id="decisions">Decisions<a class="headerlink" href="#decisions" title="Permanent link">&para;</a></h2>
 <p><a href="../../../../adr/0041-callbacks-cross-a-subgraph-boundary/">ADR 0041</a> the Subgraph relay,
-<a href="../../../../adr/0046-callback-absence-and-immediate-guards/">ADR 0046</a> absence and the
+<a href="../../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a> absence and the
 immediate guards,
 <a href="../../../../adr/0064-flows-that-share-a-node-share-a-runner/">ADR 0064</a> execution groups,
 <a href="../../../../adr/0097-pooled-callback-delivery/">ADR 0097</a> pooled delivery.

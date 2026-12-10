@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A port's transport is a wire type its data type declares — a never-instantiated class with a closed role — derived for ports and edges, never stored; FlowType is gone">
+        <meta name="description" content="one ADR for edges and ports; a wire type with a closed role, derived and never saved, decides what connects; each port end has a derived link ceiling and a link set that keeps displaced edges to take over; a swinglet may be either end; a port keeps its own value and a linked value in front of it; an edge is lazy or eager, an edge's write defers on_change to once before the node runs, and an immediate inlet fires on change only and drops a write that closes a loop; a callback wire holds absence">
       
       
       
-        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0042-wire-types-replace-flowtype/">
+        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0105-how-an-edge-carries-a-value-to-a-port/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Wire types replace FlowType - Haywire Documentation</title>
+        <title>How an edge carries a value to a port - Haywire Documentation</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#wire-types-replace-flowtype" class="md-skip">
+        <a href="#how-an-edge-carries-a-value-to-a-port" class="md-skip">
           Skip to content
         </a>
       
@@ -126,7 +126,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Wire types replace FlowType
+              How an edge carries a value to a port
             
           </span>
         </div>
@@ -5502,15 +5502,181 @@
 
 
 
-<h1 id="wire-types-replace-flowtype">Wire types replace FlowType<a class="headerlink" href="#wire-types-replace-flowtype" title="Permanent link">&para;</a></h1>
-<blockquote>
-<p><strong>The wildcard matches any wire key except another wildcard (<a href="../0043-refuse-only-what-breaks/">ADR 0043</a>).</strong></p>
-</blockquote>
-<p><strong>Context.</strong> <code>FlowType</code> was a closed enum (DATA, CONTROL, CALLBACK, NONE) that every type, port and edge carried and saved. A library could not add a kind of edge, three places decided what may connect (the server's formal check, the canvas and auto-wire) and drifted apart, a config port reloaded as DATA because the saved flow beat the type, and <code>ADD[T]</code> was DATA whatever <code>T</code> was.</p>
-<p><strong>Decision.</strong> A <strong>wire type</strong> is a class that is never instantiated, following the Surface pattern (ADR 0009): its metadata is class attributes, <code>__init_subclass__</code> derives its id <code>"&lt;library&gt;:wire:&lt;ClassName&gt;"</code> and records it in an id map, and everything compares it by id. A data type names one with <code>@type(wire_type=…)</code>; a derived type inherits it, and a container or wrapper without one takes its element's. A wire type picks one of four <strong>roles</strong> — <code>DEPENDENT</code>, <code>SEQUENCE</code>, <code>IMMEDIATE</code>, <code>VISUAL</code> — and framework code branches on the role, never on which wire type it is; a new role is a framework change. A port's wire type is derived from its type and never passed or saved (config ports and folds have none); an edge's comes from its ports. Two pins connect when their <strong>wire keys</strong> match: equal ids, or a bare <code>ADD</code> slot's wildcard <code>*</code>. One function, <code>wires_match</code>, decides it on the server, and its mirror on the canvas.</p>
-<p>An edge that fails validation is never rewritten: while it fails, its wire type comes from whichever end resolves, for drawing only, and its saved propagation and style are fitted to the wire type only once it validates again. A missing port must never cost the user work — the ghost pin anchors the edge until the port returns.</p>
-<p><strong>Alternatives.</strong> <em>Keep the enum and add members</em> — a new kind of edge would still be a framework change, and the drift between the three checks would stay. <em>A registry with a DI provider</em> — wire types have no lifecycle of their own beyond their module; the type registry's unmanaged-module reload already reaches them. <em>Store the wire type on edges and ports</em> — the stored value is what made a config port reload as DATA; derive it instead.</p>
-<p><strong>Consequences.</strong> A non-builtin wire type is an island: adapters do not bridge two wire types, so a library that wants its types convertible keeps them on <code>DataWire</code>. Saved <code>edge_type</code> and port <code>flow_type</code> keys are ignored; re-saving a graph drops them. A library defines its wire types in a module it imports by full path (<code>from mylib.wires import MyWire</code>): the reload cascade follows module imports, and <code>from mylib import MyWire</code> does not reach it.</p>
+<h1 id="how-an-edge-carries-a-value-to-a-port">How an edge carries a value to a port<a class="headerlink" href="#how-an-edge-carries-a-value-to-a-port" title="Permanent link">&para;</a></h1>
+<p><strong>Context.</strong></p>
+<ul>
+<li>An edge connects an outlet to an inlet: a data edge carries values, a control edge the order
+  of execution, a callback edge a subscription, and a visual edge is only drawn. The rules for
+  what connects, how many edges a port takes, what a port shows and when its node hears of a
+  value grew over six ADRs between 2026-07 and 2026-10, each partly replacing the one before.</li>
+<li>On 2026-12-10 (#390, #405, #408) they were merged into this one, which records the
+  current rules, and deleted: 0039 (propagation), 0040 (own and linked value), 0042 (wire
+  types), 0044 (link ceiling), 0046 (absence and immediate guards) and 0048 (swinglets).
+  Their texts, with the history of each rule, are in git. The concept page is
+  <a href="../../architecture/execution/edges/edges-arch/">edges</a>.</li>
+</ul>
+<p><strong>Decision.</strong></p>
+<p><em>Wire types.</em></p>
+<ul>
+<li>A <strong>wire type</strong> is a class that is never instantiated; it is compared by its id,
+  <code>"&lt;library&gt;:wire:&lt;ClassName&gt;"</code>. A data type names one with <code>@type(wire_type=…)</code>; a derived
+  type inherits it, a container or wrapper without one takes its element's.</li>
+<li>A wire type picks one of four <strong>roles</strong>: <code>DEPENDENT</code>, <code>SEQUENCE</code>, <code>IMMEDIATE</code>, <code>VISUAL</code>.
+  Framework code branches on the role, never on which wire type it is; a new role is a
+  framework change. Core's wire types are <code>DataWire</code>, <code>ControlWire</code> and <code>CallbackWire</code>.</li>
+<li>A port's wire type is derived from its type, an edge's from its ports; neither is passed
+  or saved (config ports and folds have none).</li>
+<li>A wire type lists the propagation modes its edges may take (none for a callback wire),
+  declares whether it <code>holds_absence</code>, and may name a style bag
+  (<a href="../0047-edge-settings/">ADR 0047</a>).</li>
+</ul>
+<p><em>Connecting.</em></p>
+<ul>
+<li>Two pins connect when their <strong>wire keys</strong> match: equal ids, or exactly one bare <code>ADD</code>
+  slot's wildcard <code>*</code> (<a href="../0043-refuse-only-what-breaks/">ADR 0043</a>). One function,
+  <code>wires_match</code>, decides it, and the canvas mirrors it.</li>
+<li>The formal check is positive: an edge's outlet end must be able to be an outlet and its
+  inlet end an inlet. There is no table of allowed pairings.</li>
+<li>One edge between two pins, on every wire, in either direction; an edge never joins a node
+  to itself.</li>
+<li>An edge that fails validation is never rewritten or dropped. It stays in the graph, drawn
+  invalid, and delivers nothing; while it fails, its wire type comes from whichever end
+  resolves, for drawing only. A missing port's ghost pin anchors it until the port returns.</li>
+</ul>
+<p><em>Link ceiling, link sets and displacement.</em></p>
+<ul>
+<li>Each port end has a <strong>link ceiling</strong>, derived on every read from the wire role and the
+  field's storage:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Outgoing end</th>
+<th>Incoming end</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DEPENDENT</code>, <code>IMMEDIATE</code></td>
+<td>many</td>
+<td>one; many when the field keeps one value per source (pooled)</td>
+</tr>
+<tr>
+<td><code>SEQUENCE</code></td>
+<td>one: the VM keeps one transition per outlet</td>
+<td>many</td>
+</tr>
+<tr>
+<td><code>VISUAL</code></td>
+<td>many</td>
+<td>many</td>
+</tr>
+<tr>
+<td>bare <code>ADD</code> slot</td>
+<td>many</td>
+<td>one</td>
+</tr>
+</tbody>
+</table>
+<p>A container's role is its element's. A port can only narrow the ceiling, with
+  <code>single_link=True</code>, saved only when set. Nothing else writes a link count.
+- Each port holds two <strong>link sets</strong>, <code>incoming</code> and <code>outgoing</code>. Each keeps its <strong>linked</strong>
+  edges, which build pipes, and <strong>all</strong> edges at that end, displaced ones included.
+  Pipes and control transitions read the outgoing set; take-over, revealing the own value and
+  showing a widget read the incoming set.
+- A new edge on a full end <strong>displaces</strong> the linked one, which leaves the linked tier, stays
+  in the graph and is drawn invalid. An edge displaced at an inlet tells its source outlet,
+  which drops its pipe; one displaced at an outlet does not tell its inlet.
+- When the linked edge at an end that takes one is deleted or stops working, the <strong>oldest
+  displaced edge that still works takes over</strong>. When none can, the inlet shows its own
+  value again.</p>
+<p><em>Swinglets.</em></p>
+<ul>
+<li>A <strong>swinglet</strong> (<code>PortType.SWINGLET</code>, declared with <code>as_swinglet</code>) may be either end of an
+  edge, on any wire type; between two swinglets the direction is the drag order, and a
+  reconnect keeps each end's role. It defaults to <code>HAS_WIDGET | NODE_SET</code> storage and shows
+  its widget when not linked.</li>
+<li>What an edge writes into it is stored as the linked value, as at an inlet; the node's own
+  <code>out()</code> goes to its own value and on to its outgoing edges, as at an outlet. A swinglet
+  nothing feeds reads its own last write when its node next runs.</li>
+<li>Skins draw a swinglet once, on the inlet side; listings (Properties, Farmhand, the docs
+  generator) give swinglets a group of their own.</li>
+</ul>
+<p><em>Two values in a port.</em></p>
+<ul>
+<li>An inlet shows its <strong>linked value</strong> while an edge feeds it and its <strong>own value</strong>
+  otherwise: one rule for every port, wire and propagation mode. The field keeps both, each
+  with the field's checks; a write with a source (an edge) sets the linked value, any other
+  write the own value. A pooled field keeps one value per source and no linked value.</li>
+<li>While linked, the own value is parked: no UI shows or edits it (a widget shows the linked
+  value and refuses edits; a promoted setting's row is read-only), and only saving reads it.
+  A write from code (a mirror sync, a reset, undo, a node) is never refused: it lands in the
+  parked value with no <code>on_change</code>.</li>
+<li>When the last edge goes and none takes over, the linked value is dropped and the own value
+  shows again. Only the own value is saved.</li>
+<li>A promoted port shares its setting's field (<a href="../0014-promotion-as-direction/">ADR 0014</a>), so
+  the setting reads the linked value while linked and saves, resets and shows its own.</li>
+</ul>
+<p><em>Propagation and <code>on_change</code>.</em></p>
+<ul>
+<li>An edge's <strong>propagation</strong> is <strong>lazy</strong> (the inlet pulls the outlet's current value when its
+  node runs) or <strong>eager</strong> (pushed on write, taking effect when the inlet's node runs). The
+  user chooses; a mode is <strong>locked</strong>, derived and never read from a saved graph, when the
+  outlet is promoted (lazy), the inlet is a drain inlet (eager), or the wire type allows only
+  one. An edge locked both ways fails validation. A callback edge has no propagation.</li>
+<li><strong>An edge's write defers <code>on_change</code>.</strong> It stores the linked value and marks the port
+  dirty; before the node validates and its worker runs, the node resolves its dirty ports
+  (the lazy pulls, then one <code>on_change</code> per port), however many edges wrote. A data node
+  that does not run does not resolve them. A write the node makes itself, or a widget's or
+  setting's write, fires <code>on_change</code> at once.</li>
+<li><code>on_change</code> reports what a node receives, on inlets, swinglets and configs; an outlet's
+  own write never fires it, and <code>as_outlet(..., on_change=…)</code> raises.</li>
+<li><strong>An immediate inlet</strong> (a callback wire) takes effect on write, through two guards: the
+  <strong>echo guard</strong> fires <code>on_change</code> only when the value differs before and after the store;
+  the <strong>re-entrancy guard</strong> drops, without storing, a write that reaches an inlet whose
+  <code>on_change</code> is running on this thread, closing a loop of immediate edges, and logs a
+  warning. The reveal on unlink goes through the same guards.</li>
+</ul>
+<p><em>Absence.</em></p>
+<ul>
+<li>A wire type that <code>holds_absence</code> (only <code>CallbackWire</code> in core) gives its types' fields
+  room for <code>None</code>: an unsubscribed callback port reads <code>None</code>, saves JSON <code>null</code>, and a
+  pool of callback elements drops absent entries. Every present value, an empty name
+  included, is a subscription. A field that cannot hold absence refuses <code>null</code> on load.</li>
+</ul>
+<p><strong>Considered.</strong></p>
+<ul>
+<li><em>A closed <code>FlowType</code> enum stored on types, ports and edges</em>: a library could not add a
+  kind of edge, three checks drifted apart, and the stored value made a config port reload
+  as data.</li>
+<li><em>Delete a displaced edge</em>: loses wiring the user may want back.</li>
+<li><em>A link flag resolved once and saved</em>: its derived value came back as if declared, and a
+  container's later write skipped the limits.</li>
+<li><em>Freeze the last delivered value on unlink</em>: the user's value is lost, and callbacks need
+  an unlink rule of their own. <em>Widgets write the linked value</em>: the edit is lost at the next
+  delivery.</li>
+<li><em>One <code>is_lazy</code> flag, overridden behind the user's back</em>: a promoted outlet silently undid
+  the user's choice.</li>
+<li><em><code>on_change</code> at every edge write</em>: a node with several inputs would hear each one, in
+  write order, before any of its inputs is complete.</li>
+<li><em>Detect immediate loops at link time</em>: the loop can pass through Subgraph boundaries and
+  relaying nodes; cutting at run time covers every shape.</li>
+<li><em>An in-band "no subscription" default</em>: a real subscription equal to the default vanished.</li>
+<li><em>Paired inlet and outlet ports drawn as one pin</em> for a swinglet: the doubling stays in the
+  model and in saved files.</li>
+</ul>
+<p><strong>Consequences.</strong></p>
+<ul>
+<li>A non-builtin wire type is an island: adapters do not bridge two wire types.</li>
+<li>A graph can hold edges that carry nothing (displaced or failing); they stay visible until
+  the user removes them.</li>
+<li>Removing a data edge changes the node's input to its own value at its next run.</li>
+<li>A data node re-reads its own write only when it runs again; a node that must react only
+  to input uses <code>on_change</code>.</li>
+<li>In a loop of immediate edges, the dropped inlet and its upstream outlet disagree until the
+  next write.</li>
+</ul>
 
 
 

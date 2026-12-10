@@ -5793,9 +5793,11 @@ for a regular install until <a href="https://github.com/going-haywire/haywire/is
   The <code>@library</code> decorator takes no metadata of its own.</li>
 <li>Every component's registry key is <code>&lt;library&gt;:&lt;kind&gt;:&lt;id&gt;</code> (glossary: <em>Registry key</em>),
   and its library part is the library whose package holds the component's module: moving a
-  file into another library moves its key, with no code changed. A class in no library gets
+  file into another library moves its key, with no code changed (<a href="../../../adr/0107-a-components-key-names-the-library-that-holds-its-module/">ADR 0107</a>). A class in no library gets
   the builtin library inside the <code>haywire</code> package, and <code>__system__</code> anywhere else. A
-  component decorated before its <code>Library</code> class is refused with an <code>ImportError</code>.</li>
+  component decorated before its <code>Library</code> class is refused with an <code>ImportError</code>; until
+  <a href="https://github.com/going-haywire/haywire/issues/460">#460</a> is fixed, one in a library
+  inside the <code>haywire</code> package silently gets the builtin key instead.</li>
 <li>The builtin library is always loaded before any other, so a library uses its types
   without declaring it. A folder library, the builtin one included, cannot be disabled
   until <a href="https://github.com/going-haywire/haywire/issues/404">#404</a> is fixed.</li>
@@ -5812,7 +5814,8 @@ for a regular install until <a href="https://github.com/going-haywire/haywire/is
 <a href="../../../adr/0025-haybale-toml-is-canon/">0025</a>,
 <a href="../../../adr/0037-macros-are-node-kind-components/">0037</a>,
 <a href="../../../adr/0081-libraries-from-other-repositories-run-from-an-umbrella-environment/">0081</a>,
-<a href="../../../adr/0084-a-library-imports-the-framework-through-the-author-api/">0084</a>.
+<a href="../../../adr/0084-a-library-imports-the-framework-through-the-author-api/">0084</a>,
+<a href="../../../adr/0107-a-components-key-names-the-library-that-holds-its-module/">0107</a>.
 API: <a href="../../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a>,
 <a href="../../../reference/api/library/"><code>library</code></a>,
 <a href="../../../reference/api/library_storage_dir/"><code>library_storage_dir</code></a>,

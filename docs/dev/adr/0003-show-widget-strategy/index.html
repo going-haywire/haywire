@@ -5611,7 +5611,7 @@
 
 <h1 id="showwidgetstrategy-per-port-control-of-widget-visibility-vs-link-state"><code>ShowWidgetStrategy</code> — per-port control of widget visibility vs. link state<a class="headerlink" href="#showwidgetstrategy-per-port-control-of-widget-visibility-vs-link-state" title="Permanent link">&para;</a></h1>
 <blockquote>
-<p><strong>Link counts are superseded by <a href="../0044-link-ceiling/">ADR 0044</a></strong>: <code>allow_multiple_links</code> is gone, and a port's link count is a ceiling the framework derives. <strong>Editing a pooled port's widget is refused, not crashed, per <a href="../0043-refuse-only-what-breaks/">ADR 0043</a></strong>: showing it is still the author's call.</p>
+<p><strong>Link counts are superseded by <a href="../0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a></strong>: <code>allow_multiple_links</code> is gone, and a port's link count is a ceiling the framework derives. <strong>Editing a pooled port's widget is refused, not crashed, per <a href="../0043-refuse-only-what-breaks/">ADR 0043</a></strong>: showing it is still the author's call.</p>
 </blockquote>
 <p>A <code>DataPort</code> may carry an inline editing <strong>widget</strong> (a slider, a text field, a dict editor). Until now the node skin decided whether to render that widget with one hardcoded rule:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">if</span> <span class="ow">not</span> <span class="n">port</span><span class="o">.</span><span class="n">allow_multiple_links</span> <span class="ow">and</span> <span class="n">port</span><span class="o">.</span><span class="n">widget_key</span><span class="p">:</span>
@@ -5629,7 +5629,7 @@
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">ALWAYS</span>      <span class="o">=</span> <span class="s2">&quot;always&quot;</span>       <span class="c1"># always rendered</span>
 </span></code></pre></div>
 <p>The sibling enum <code>StoreStrategy</code> is an <code>IntFlag</code> with a <code>NONE = 0</code> sentinel and OR-combinable members, because storage has <strong>genuinely orthogonal triggers</strong> (<code>HAS_WIDGET</code> and <code>NODE_SET</code> can each independently be true and are combined with OR).</p>
-<p><em>(2026-09: <code>StoreStrategy.WHEN_LINKED</code> was removed by ADR 0040 — only a port's own value is saved.)</em></p>
+<p><em>(2026-09: <code>StoreStrategy.WHEN_LINKED</code> was removed by ADR 0105 — only a port's own value is saved.)</em></p>
 <p>Widget visibility has <strong>no such orthogonal dimension</strong>. Link state is a single boolean; the widget shows in the linked state, the unlinked state, both, or neither — four mutually-exclusive outcomes. <code>ALWAYS</code> already <em>is</em> "linked or unlinked" and <code>NEVER</code> is the empty case, so there is nothing left to combine. Making it an <code>IntFlag</code> would:</p>
 <ul>
 <li>re-introduce a redundant <code>NONE</code> member (the empty sentinel) distinct from <code>NEVER</code> (the explicit "hidden") — the original proposal carried both <code>NONE</code> and <code>NEVER</code>, which behave identically;</li>
@@ -5744,7 +5744,7 @@
 <li><strong>The choice persists in the settings bag, not the port.</strong> A promoted port is regenerated from the bag's <code>promoted</code> record on load rather than serialized, so the record is the only thing that survives. It widened from <code>key -&gt; "outlet"</code> to <code>key -&gt; {"direction": ..., "show_widget": ...}</code> — graph format <strong>v3</strong>, migrated by <code>UpgradeVersionThree</code>. <code>show_widget</code> is written only when it differs from the direction default, so a graph names visibility exactly where a human set it, and <code>default_show_widget()</code> now holds those defaults in one place (previously restated at each <code>as_*</code> factory plus this document's table).</li>
 <li><strong>Both render surfaces stay coupled.</strong> <code>should_show_widget()</code> remains the single predicate, so the node card and the Ports Panel (ADR 0008) continue to agree. The Properties-panel <em>settings row</em> is ungated by it, so a user who sets <code>NEVER</code> can still edit the value there — there is no way to make a promoted value uneditable.</li>
 </ul>
-<p>Demoting discards the choice: the promotion record is its only storage. Demote keeps a setting's own value (ADR 0040), which can represent real work; a view preference is one right-click to restore.</p>
+<p>Demoting discards the choice: the promotion record is its only storage. Demote keeps a setting's own value (ADR 0105), which can represent real work; a view preference is one right-click to restore.</p>
 
 
 

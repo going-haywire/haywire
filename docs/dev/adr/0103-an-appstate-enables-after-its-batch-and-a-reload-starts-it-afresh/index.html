@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A third port type, the swinglet, may be either end of an edge; each port holds an incoming and an outgoing link set, and the formal check is positive">
+        <meta name="description" content="an AppState is created when its library registers it, but its on_enable runs only once every library enabled in the same batch has registered its components, so it may read any library; a hot reload of a state class disables the old instance and enables a new one, and what the old one held is lost, with no migration hook">
       
       
       
-        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0048-swinglets/">
+        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Swinglets: a port that may be either end of an edge - Haywire Documentation</title>
+        <title>An AppState enables after its batch, and a reload starts it afresh - Haywire Documentation</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#swinglets-a-port-that-may-be-either-end-of-an-edge" class="md-skip">
+        <a href="#an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh" class="md-skip">
           Skip to content
         </a>
       
@@ -126,7 +126,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Swinglets: a port that may be either end of an edge
+              An AppState enables after its batch, and a reload starts it afresh
             
           </span>
         </div>
@@ -5502,59 +5502,51 @@
 
 
 
-<h1 id="swinglets-a-port-that-may-be-either-end-of-an-edge">Swinglets: a port that may be either end of an edge<a class="headerlink" href="#swinglets-a-port-that-may-be-either-end-of-an-edge" title="Permanent link">&para;</a></h1>
+<h1 id="an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh">An AppState enables after its batch, and a reload starts it afresh<a class="headerlink" href="#an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh" title="Permanent link">&para;</a></h1>
 <p><strong>Context.</strong></p>
 <ul>
-<li>The annotation node (a box of text, linked to other boxes by drawn connectors) needs one pin per card side. Which end of a connector carries an arrow head is a property of the connector's style, not of the pins it joins.</li>
-<li>A port was an inlet or an outlet, and an edge had an outlet end and an inlet end. Direction was the blocker: the first annotation build gave each side two pins, an inlet and an outlet, and a drop had to find the pin of the opposite direction.</li>
-<li>Every reader of direction (the formal check, the canvas, assembly, pin placement) compared a port type for equality, so a third type was cheaper than it looked. What needed care was where an edge is stored.</li>
+<li>An AppState's <code>on_enable</code> opens connections, loads models and reads other libraries' types,
+  nodes and settings. At startup, libraries enable one after another, so a state enabled with
+  its own library could not see a library enabled after it.</li>
+<li>Recorded on 2026-12-10 from the code (#390). The two phases came in with the load-order fix
+  of 2026-05-27 (<code>47c8630c7</code>); the concept page is
+  <a href="../../architecture/session-and-state/session-and-state-arch/#invariants">session and state</a>.</li>
 </ul>
 <p><strong>Decision.</strong></p>
 <ul>
-<li><strong><code>PortType.SWINGLET</code></strong> is a port that may be either end of an edge, on any wire type. <code>is_inlet()</code> means "can be an edge's inlet end" and <code>is_outlet()</code> "can be its outlet end"; both are true for a swinglet. <code>is_swinglet()</code> serves the places that need exactly one direction. <code>get_ports(is_port_type=INLET | OUTLET)</code> also returns swinglets. <code>IType.as_swinglet(id, **kwargs)</code> declares one.</li>
-<li><strong>The formal check is positive.</strong> An edge's outlet end must be <code>is_outlet()</code> and its inlet end <code>is_inlet()</code>. There is no table of allowed pairings; between two swinglets the direction is the drag order.</li>
-<li><strong>One edge between two pins, on every wire.</strong> <code>add_edge_wrapper</code> refuses an edge whose reverse id exists, and the canvas checks both orders on every drop. The stored order stays the drag order.</li>
-<li><strong><code>LinkSet</code>.</strong> A port holds two, <code>port.incoming</code> and <code>port.outgoing</code>; each keeps its linked edges and every edge targeting that end, displaced ones included. <code>port_type</code> decides which an edge may link to, so a port that changes direction never strands an edge. Each set has its own link ceiling (ADR 0044):<ul>
-<li>outgoing allows many unless the wire role is <code>SEQUENCE</code>;</li>
-<li>incoming allows many for <code>SEQUENCE</code> and <code>VISUAL</code>, otherwise the field decides;</li>
-<li><code>single_link</code> narrows both.</li>
-<li><code>takes_many_links</code> reads the outgoing set for an outlet and the incoming set for any other port.</li>
+<li><strong>Two phases.</strong> A state class is instantiated when its library registers it (the
+  registry's <code>CLASS_ADDED</code>), so it is reachable from then on. Its <code>on_enable</code> runs only after
+  the whole enable batch: at startup, after every library has registered its components; for
+  a library installed later, once that library has enabled.</li>
+<li><strong>No order inside a library.</strong> One library's AppStates enable in a loop over its classes;
+  one cannot count on another's <code>on_enable</code> having run. States that depend on each other
+  belong in separate libraries.</li>
+<li><strong>A reload starts afresh.</strong> A hot reload of a state class calls <code>on_disable</code> on the old
+  instance, creates a new one from the new class and calls its <code>on_enable</code> at once. What the
+  old instance held is lost; there is no hook to carry it over. Code looks a state up where it
+  uses it, since a reference kept across a reload goes stale.</li>
 </ul>
-</li>
-<li><strong>Readers take the matching set.</strong> Pipes and control transitions read the outgoing set. Re-enablement, revealing the own value and <code>should_show_widget</code> read the incoming set (an outlet is judged on its outgoing set). <code>_get_edge_wrappers_for_port(node_id, port_id, *, incoming)</code> names the end for assembly, on the graph and on <code>FlatGraphView</code>. <code>adopt_state_from</code> adopts both sets and re-points the edges of both.</li>
-<li><strong>Values.</strong><ul>
-<li>What an edge writes is stored as the linked value and stops there, as at an inlet.</li>
-<li>The node's own write, <code>out()</code>, goes to the port's own value and passes on to the outgoing edges, as at an outlet.</li>
-<li>A pipe reads its source's own value, which is the same thing for an outlet.</li>
-<li>A swinglet nothing feeds reads its own last write when its node next runs. A data node runs only when one of its ports is dirty, and its own <code>out()</code> dirties nothing; a control node runs every time control reaches it.</li>
-<li><code>as_swinglet</code> defaults to <code>store_strategy = HAS_WIDGET | NODE_SET</code> and <code>show_widget = NOT_LINKED</code>; a type's own declaration wins.</li>
-</ul>
-</li>
-<li><strong><code>on_change</code> reports what a node receives:</strong> edge, widget and setting writes, on inlets, swinglets and configs. The outlet half of a write (<code>out()</code> and its internal <code>_emit</code>) never fires it, <code>as_outlet(..., on_change=...)</code> raises <code>ValueError</code> at declaration, and no port built with <code>as_outlet</code> carries one. A fold wrapping outlets may carry <code>on_change</code>, and its own toggle write reaches it through <code>set_value</code>.</li>
-<li><strong>Pins.</strong><ul>
-<li>A swinglet's glyph role is <code>swing</code> (<code>data_swing</code>, <code>control_swing</code>, and so on); a declared glyph uses <code>icon_in</code>.</li>
-<li>Skins draw a swinglet once, on the inlet side.</li>
-<li>Listings give it its own group: Properties, Farmhand (<code>swinglets</code>, with <code>outgoing_takes_many</code> on its row) and the docs generator.</li>
-</ul>
-</li>
-<li><strong>A reconnect keeps both ends' roles.</strong> <code>SyncEdgeReconnectEvent.anchorEnd</code> (<code>"outlet"</code> or <code>"inlet"</code>) is the anchor's role in the old edge. Between two swinglets the canvas keeps that role; a swinglet anchor dropped on a pure inlet or outlet takes its orientation from that pure pin.</li>
-<li><strong>The annotation node</strong> keeps one growing swinglet set per side, ids <code>{side}_{index}</code> with indices never reused. The skin draws a side's pins centred as a group, each with the <code>LayoutDirection</code> that puts it on that side (<code>_LAYOUT[side]</code>). The open slot sits in a zero-width wrapper after the last pin; ghost pins sit in a wrapper of their own.</li>
-</ul>
-<p><strong>Alternatives.</strong></p>
+<p><strong>Considered.</strong></p>
 <ul>
-<li><em>Paired inlet and outlet ports drawn as one pin.</em> The doubling stays in the model and in saved files.</li>
-<li><em>A pin attribute for the wire role, so the canvas accepts any pair on a visual wire only.</em> A swinglet works on every wire; the formal check alone decides.</li>
-<li><em>Reading the own value in a data node on every frame.</em> Data nodes stay dirty-gated; a node that must react only to input uses <code>on_change</code>.</li>
+<li><em><code>on_enable</code> as each library enables</em>: the order of libraries becomes the order a state
+  may read in, and a state that reads a later library sees nothing. That was the bug the
+  two phases fixed.</li>
+<li><em>A dependency order between states</em>: declared dependencies, sorted. More machinery than one
+  rule (separate libraries) for a case that is rare.</li>
+<li><em>A migration hook on reload</em> (the new instance is handed the old one): a state holds
+  connections, devices and threads whose meaning a code change may alter; carrying them over
+  is the one case most likely to be wrong after an edit. Data a state must keep belongs in
+  settings or a file. Nodes chose differently (<a href="../0062-a-reload-keeps-the-previous-setup/">ADR 0062</a>):
+  a node's setup is the user's work; a state's contents are not.</li>
 </ul>
 <p><strong>Consequences.</strong></p>
 <ul>
-<li>The hot path gains no branch: <code>out()</code> calls the outlet half of <code>set_value</code> directly, an arriving value keeps the inlet path, and <code>Pipe.pull</code> reads the own value. A <code>LinkSet</code> is read at patch time only.</li>
-<li>An older build cannot initialise a node holding a swinglet (<code>'swinglet' is not a valid PortType</code>); the graph loads, the node fails and its edges show as invalid. A release note covers it.</li>
-<li>A data node re-reads its own write only when it runs again.</li>
-<li>A reverse edge is refused on every wire, not only on <code>VISUAL</code>.</li>
-<li><code>on_change</code> does not see a node's own write, and an outlet refuses one.</li>
-<li>A note link crossing a Group collapse is re-wired through the card's pins like any <code>VISUAL</code> wire and loses its style on the way.</li>
-<li>The ordering walks of the data-flow builder (<code>_check_cycles</code>, <code>_topological_sort</code>) use inlet-side lookups, because <code>FlatGraphView</code> splices the Output-to-consumer crossing of a data-only Subgraph only into incoming lookups. An outgoing lookup returns the owning graph's edges unchanged, so an outlet-side walk misses the Output-to-consumer edge. The Group-ordering defect surfaced while the lookups were split by end.</li>
+<li>A harness that sets the workspace root after the library boot runs <code>on_enable</code> before the
+  root exists (<code>.insights/project_harness_states_not_enabled.md</code>).</li>
+<li>A reload of a state that holds a device closes and reopens it.</li>
+<li>Until <a href="https://github.com/going-haywire/haywire/issues/461">#461</a> is fixed, a reloaded
+  state is not marked enabled, so a later enable of its library would call its <code>on_enable</code> a
+  second time; no path does that today.</li>
 </ul>
 
 

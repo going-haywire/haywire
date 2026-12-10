@@ -5652,7 +5652,8 @@
 
 <h1 id="canvas-architecture">Canvas — Architecture<a class="headerlink" href="#canvas-architecture" title="Permanent link">&para;</a></h1>
 <p>The <strong>graph canvas</strong> is where a graph is drawn and edited: node cards on a pannable,
-zoomable plane, edges between their pins, a minimap in the corner. It is split on purpose.
+zoomable plane, edges between their pins, a minimap in the corner. It is split on purpose
+(<a href="../../../../adr/0109-the-browser-runs-the-gesture-python-decides/">ADR 0109</a>).
 Everything a pointer does for every frame (drag, pan, zoom, box select, drawing a wire, the
 edge paths) runs in the browser, in core's Vue components, so a gesture never waits for
 the server. Everything that decides (the graph, what a gesture means, whether this session
@@ -5740,7 +5741,7 @@ talk through one protocol of typed events.</p>
 <a href="../../../../adr/0056-the-view-picks-the-skin/">0056</a> and
 <a href="../../../../adr/0057-the-default-skins-live-in-the-graph-editor/">0057</a> (skins),
 <a href="../../../../adr/0060-the-browser-projects-the-route/">0060</a> (the browser projects the
-route). The graph it draws: <a href="../../../graph/graph-arch/">graph</a>. Design tokens of the canvas:
+route), <a href="../../../../adr/0109-the-browser-runs-the-gesture-python-decides/">0109</a> (the split). The graph it draws: <a href="../../../graph/graph-arch/">graph</a>. Design tokens of the canvas:
 the <a href="../../../../reference/design-guide/#27-canvas-node-tokens">design guide</a>.</p>
 
 

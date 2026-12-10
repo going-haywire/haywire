@@ -5525,6 +5525,7 @@
 <li><strong>D11</strong> A stop whose running frame outlasts its timeout <strong>kills</strong> the run: queued triggers are discarded, the frame ends at its next control node, and <code>on_shutdown</code> still runs. A runner that does not exit even then is <strong>abandoned</strong>; <code>GraphEntry.compile()</code> refuses while one is alive. There is no separate user-facing kill: stop already bounds every hang, and a kill cannot end a stuck worker either (Python cannot kill a thread).</li>
 <li><strong>D12</strong> No UI shows Flows or groups.</li>
 <li><strong>D13</strong> Node-owned threads (TickEmit's tick loop, capture loops) may emit callbacks and read inputs, guard state shared with <code>worker()</code> and the lifecycle with the node's own lock, and write ports only through <code>BaseNode.post_value</code>, which applies the write on the validation scheduler's thread.</li>
+<li><strong>D14</strong> Assembly is whole and has no global data order (recorded 2026-12-10, #390). Each EVENT node roots one Flow; each control node gets a localized data flow of the data nodes it needs, in the order they must run; a data node belongs to a Flow only through one. Every assembly starts from scratch and fails as a whole. A change that needs reassembly leaves the groups parked (D8) instead of reassembling part of the graph; the next start assembles it again.</li>
 </ul>
 <p><strong>Lock order.</strong> Group hold → <code>NodeWrapper.exec_lock</code> → validation lock → <code>NodeWrapper._lock</code>. A runner thread never waits for a hold (a hold requested from a runner, or by a thread already inside the validation lock, is not taken); a holder never holds the validation lock while waiting for runners; a thread holds at most one <code>exec_lock</code> (only the VM calls <code>_execute</code>, and a data node's worker never executes another node); validation never takes an <code>exec_lock</code>.</p>
 <p><strong>Considered.</strong></p>
@@ -5534,6 +5535,8 @@
 <li><em>Grouping on any shared node, data nodes included.</em> The rule needs explaining (a read-only data source silently welds two camera flows into one thread) and forbids asynchronous data sharing between groups.</li>
 <li><em>One thread per graph.</em> Simple and safe, but serializes independent camera flows that run in parallel today.</li>
 <li><em>Refusing cross-flow links at assembly.</em> Breaks existing graphs whose shared node is harmless (ADR 0043).</li>
+<li><em>A global data order</em> (one topological order over every data node): runs data nodes no branch reaches, and gives a data node one place in a frame where several control nodes need it at different times.</li>
+<li><em>Partial reassembly</em> (rebuild only the Flows an edit touches): grouping is transitive (D3), so one edge can merge or split groups that are running; migrating a running group's queue, lifecycle counts and parked frame is the hard case, for edits that are rare while a graph runs.</li>
 </ul>
 <p><strong>Consequences.</strong></p>
 <ul>

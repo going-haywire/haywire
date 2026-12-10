@@ -5873,7 +5873,7 @@ feeds a <code>TEST_FLOAT</code> inlet and that a <code>TEST_FLOAT</code> outlet 
   is a valid value of the parent.</li>
 <li><strong>A type needs a wire type.</strong> Pass <code>wire_type=</code><a href="../../../reference/api/DataWire/"><code>DataWire</code></a>
   for an ordinary value, or derive from a type that has one; <code>@type</code> refuses a type
-  without one, whose pins could never link (<a href="../../../adr/0042-wire-types-replace-flowtype/">ADR 0042</a>).</li>
+  without one, whose pins could never link (<a href="../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>).</li>
 <li><strong>The widget belongs to the port.</strong> <code>widget_key</code> on <code>@type</code> gives every port of the
   type that widget. Name it on the port instead (<code>as_inlet(id, widget=...)</code>), unless no
   other control makes sense for the type, as with a fixed list of options.</li>

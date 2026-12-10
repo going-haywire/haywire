@@ -5747,7 +5747,8 @@ queued; the last release of a node calls its <code>on_shutdown</code>.</p>
 and afterwards only while one of its ports is dirty, so an unchanged one is skipped and
 keeps its outlets (<a href="../../../adr/0070-a-data-node-runs-at-least-once-per-instance/">ADR 0070</a>).
 A lazy edge only marks its inlet dirty and the value is pulled when the node runs; an eager
-edge pushes it at once. Either way the inlet's <code>on_change</code> runs just before the worker
+edge pushes it at once. Either way the inlet's <code>on_change</code> runs once, just before the node
+validates and its worker runs
 (<a href="../edges/edges-arch/">edges</a>).</p>
 <h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
@@ -5765,7 +5766,8 @@ edge pushes it at once. Either way the inlet's <code>on_change</code> runs just 
   parked and stops the run, which starts again only under the graph's <code>autorestart</code>
   (<a href="../../graph/graph-arch/#running-a-graph">graph</a>). There is no partial reassembly.</li>
 <li>A run is app-wide: every session sees the same run, and a worker's context carries no
-  session (<a href="../../session-and-state/session-and-state-arch/">session and state</a>).</li>
+  session (<a href="../../../adr/0104-a-run-is-app-wide/">ADR 0104</a>,
+  <a href="../../session-and-state/session-and-state-arch/">session and state</a>).</li>
 <li>A loop that keeps iterating past the VM's stack limit ends the frame with an error, as
   an infinite loop.</li>
 <li>A worker that raises is reported, retried at its next evaluation, and bails the branch,
@@ -5775,11 +5777,12 @@ edge pushes it at once. Either way the inlet's <code>on_change</code> runs just 
 <p><a href="../../../adr/0010-event-source-queue-mode/">ADR 0010</a> queue mode,
 <a href="../../../adr/0036-groups-execute-through-their-boundary-nodes/">ADR 0036</a> Subgraphs run
 through their boundary nodes,
-<a href="../../../adr/0039-propagation-mode-replaces-is-lazy/">ADR 0039</a> propagation,
 <a href="../../../adr/0064-flows-that-share-a-node-share-a-runner/">ADR 0064</a> execution groups,
 <a href="../../../adr/0066-a-worker-exception-bails-by-run-policy/">ADR 0066</a> bail policy,
 <a href="../../../adr/0070-a-data-node-runs-at-least-once-per-instance/">ADR 0070</a> first run,
-<a href="../../../adr/0097-pooled-callback-delivery/">ADR 0097</a> pooled delivery.</p>
+<a href="../../../adr/0097-pooled-callback-delivery/">ADR 0097</a> pooled delivery,
+<a href="../../../adr/0104-a-run-is-app-wide/">ADR 0104</a> a run is app-wide,
+<a href="../../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a> edges, propagation and the deferred <code>on_change</code>.</p>
 
 
 

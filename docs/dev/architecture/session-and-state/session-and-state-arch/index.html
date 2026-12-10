@@ -5699,7 +5699,8 @@ States are runtime only: configuration a user sets and keeps belongs in
 <li>An AppState is created as soon as its library registers it and is reachable from then on.
   Its <code>on_enable</code> runs only after every library enabled with it has registered its
   components, so it may read any installed library's types, nodes and settings. A library
-  installed later goes through the same two steps.</li>
+  installed later goes through the same two steps
+  (<a href="../../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/">ADR 0103</a>).</li>
 <li>Within one library, one AppState's <code>on_enable</code> cannot count on another's having run;
   states that depend on each other belong in separate libraries.</li>
 <li>A SessionState is created for every session, also for a session that attaches after its
@@ -5708,9 +5709,9 @@ States are runtime only: configuration a user sets and keeps belongs in
 <li>A SessionState never holds a <a href="../../../reference/api/LibrarySettings/"><code>LibrarySettings</code></a>:
   settings are app-wide. The class is refused when it is defined.</li>
 <li>A run is app-wide, so a worker sees app state only: an
-  <a href="../../../reference/api/ExecutionContext/"><code>ExecutionContext</code></a> has no session data.</li>
+  <a href="../../../reference/api/ExecutionContext/"><code>ExecutionContext</code></a> has no session data (<a href="../../../adr/0104-a-run-is-app-wide/">ADR 0104</a>).</li>
 <li>A hot reload of a state class disables the old instance and enables a new one; what it
-  held is lost, by design. Code looks a state up where it uses it, since a reference kept
+  held is lost, by design (<a href="../../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/">ADR 0103</a>). Code looks a state up where it uses it, since a reference kept
   across a reload goes stale. The reloaded class's signal fields are new signals; editors
   and panels pick them up when they rebuild.</li>
 <li>A signal field publishes when it is written with a different object: on its session's bus
@@ -5719,7 +5720,8 @@ States are runtime only: configuration a user sets and keeps belongs in
   settings or a file, and one library uses another's state by importing its class.</li>
 </ul>
 <h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
-<p>No ADR decides this subsystem yet. API: <a href="../../../reference/api/AppState/"><code>AppState</code></a>,
+<p>ADRs: <a href="../../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/">0103</a> (enable and reload),
+<a href="../../../adr/0104-a-run-is-app-wide/">0104</a> (a run is app-wide). API: <a href="../../../reference/api/AppState/"><code>AppState</code></a>,
 <a href="../../../reference/api/SessionState/"><code>SessionState</code></a>,
 <a href="../../../reference/api/LibraryState/"><code>LibraryState</code></a>,
 <a href="../../../reference/api/StateRegistry/"><code>StateRegistry</code></a>,

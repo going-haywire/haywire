@@ -5988,7 +5988,7 @@ being closed, so neither has an eye
 <h2 id="swinglets">Swinglets<a class="headerlink" href="#swinglets" title="Permanent link">&para;</a></h2>
 <p>A swinglet is a port that may be either end of an edge, on any wire type, so a card needs
 one pin where an inlet and an outlet would need two
-(<a href="../../adr/0048-swinglets/">ADR 0048</a>):</p>
+(<a href="../../adr/0105-how-an-edge-carries-a-value-to-a-port/">ADR 0105</a>):</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">FLOAT</span><span class="o">.</span><span class="n">as_swinglet</span><span class="p">(</span><span class="s2">&quot;value&quot;</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mf">0.0</span><span class="p">))</span>
 </span></code></pre></div>
 <p>What arrives through an edge stops at the swinglet; only the node's own <code>out()</code> passes on

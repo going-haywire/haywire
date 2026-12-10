@@ -6,11 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="A wire type may hold absence (callback ports are None when unsubscribed, saved as null, dropped by pools); an immediate inlet fires only on change and drops a write that closes a loop">
+        <meta name="description" content="the studio's signal fabric is typed pub/sub, not broadcast-and-filter; each peer (a session, the Farmhand host) has a private bus that delivers a signal to the handlers subscribed to its exact class; a signal carries only what a subscriber cannot read from state; a class flag, cross_session, makes a dispatcher fan a signal out to every peer">
       
       
       
-        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0046-callback-absence-and-immediate-guards/">
+        <link rel="canonical" href="https://going-haywire.github.io/haywire/docs/dev/adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>Callback absence and the immediate guards - Haywire Documentation</title>
+        <title>Each peer has a typed bus, and a class flag crosses sessions - Haywire Documentation</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#callback-absence-and-the-immediate-guards" class="md-skip">
+        <a href="#each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions" class="md-skip">
           Skip to content
         </a>
       
@@ -126,7 +126,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Callback absence and the immediate guards
+              Each peer has a typed bus, and a class flag crosses sessions
             
           </span>
         </div>
@@ -5502,25 +5502,57 @@
 
 
 
-<h1 id="callback-absence-and-the-immediate-guards">Callback absence and the immediate guards<a class="headerlink" href="#callback-absence-and-the-immediate-guards" title="Permanent link">&para;</a></h1>
-<p><strong>Context.</strong> A callback port with no subscription held its type's default: an empty name for <code>CALLBACK</code>, a default dataclass instance for a dataclass callback type. An emitter's pool dropped any value equal to its element's default. That value was an in-band sentinel: a real subscription whose fields matched the default vanished, and every callback type had to keep its default unusable. Field serialization could not express absence either; <code>PrimitiveType</code> cannot be built from <code>None</code>, and the <code>DataField</code> base stubbed <code>to_dict</code> to the type's declared default, so array and map port values were never saved.</p>
-<p>The immediate path had no equality check and no loop protection. An edge's write into an immediate inlet always fired <code>on_change</code>, so an emitter heard the same subscription twice, and two callback reroutes wired into each other recursed until <code>RecursionError</code>. Linking the closing edge was enough; no link-time check caught it, and the assembly cycle check never sees immediate edges.</p>
+<h1 id="each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions">Each peer has a typed bus, and a class flag crosses sessions<a class="headerlink" href="#each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions" title="Permanent link">&para;</a></h1>
+<p><strong>Context.</strong></p>
+<ul>
+<li>Editors, panels and the shell never call each other; a change travels as a signal.</li>
+<li>Until 2026-05-14 a session had one callback: the shell passed every signal to every editor,
+  and each editor filtered with <code>isinstance</code>. An editor that hosts other libraries' panels
+  (Properties) could not know what they needed, and kept a hardcoded list that missed them.</li>
+<li>On 2026-05-14 typed pub/sub replaced it (<code>a5f0abc1c</code>); its design, deleted from the tree
+  since, is in git at <code>internals/speculatives/event_bus_redesign.md</code> (<code>a5f0abc1c</code>). On
+  2026-08-21 fan-out moved out of the session manager into a dispatcher and its peers
+  (<code>cc149812b</code>), and the Farmhand host became a peer (<code>3090c593d</code>).</li>
+<li>Recorded on 2026-12-10 from the code (#408); the concept page is
+  <a href="../../architecture/studio/studio-arch/#invariants">the studio</a>, the authoring side the
+  <a href="../../guides/signals/">signals guide</a>.</li>
+</ul>
 <p><strong>Decision.</strong></p>
 <ul>
-<li>A wire type declares <code>holds_absence</code>. <code>CallbackWire</code> is the only builtin one. <code>IType.create_field</code> gives a type that itself declares such a wire a field that can hold <code>None</code> (<code>_field_holding_absence</code>): <code>PrimitiveField</code> storage stores <code>None</code> past its coercion, and <code>BaseField</code> storage does too and starts and resets absent when its default kwargs are empty. A container or wrapper of such a type keeps its own field. <code>@type(default=None)</code> on such a wire stores an empty default, so the type's fields start absent.</li>
-<li>Callback types declare <code>default=None</code>. A pool of a callback element drops an absent entry; every present value, an empty name included, is a subscription.</li>
-<li><code>DataField.to_dict</code> and <code>from_dict</code> are template methods. A field that <code>accepts_absence()</code> and holds no own value saves JSON <code>null</code>, and <code>from_dict(None)</code> restores absence; a present value goes through <code>_own_to_dict</code> / <code>_own_from_dict</code>. <code>from_dict(None)</code> on a field that cannot hold absence raises. Array and map fields save each item as a field of the element type does.</li>
-<li><code>DataPort._fire_immediate</code> guards every edge's write into an immediate inlet, and the reveal on unlink. <strong>Echo guard:</strong> the write is stored, and <code>on_change</code> fires only when <code>get_value()</code> differs before and after. <strong>Re-entrancy guard:</strong> a thread-local set holds the inlets whose <code>on_change</code> is running; a write that reaches one of them is dropped, not stored, and logged as a warning.</li>
+<li><strong>Typed pub/sub.</strong> A <a href="../../reference/api/Signal/"><code>Signal</code></a> is a class; a handler subscribes
+  to a class, and a publish reaches only the handlers subscribed to <code>type(signal)</code>. No string
+  topics, no enum, no third-party bus.</li>
+<li><strong>Exact class.</strong> A handler subscribed to a class does not receive its subclasses. A grouping
+  base class is subscribed to only when it is published itself.</li>
+<li><strong>One private bus per peer.</strong> A peer is a session or the Farmhand host. A signal on one
+  peer's bus reaches no other peer.</li>
+<li><strong>A class flag crosses sessions.</strong> A class with <code>cross_session = True</code> is handed to a
+  dispatcher, which delivers it to every peer, the publisher included. The flag belongs to
+  the class, never to a publish call: a fact about app-wide state crosses, a fact about one
+  session does not.</li>
+<li><strong>A signal carries only what a subscriber cannot read from state</strong>: a delta, a reason, a
+  transient input. A signal that states a fact about state carries nothing, and the
+  subscriber reads the state from its owner.</li>
+<li><strong>A raising handler does not stop the others</strong>
+  (<a href="../0061-errors-reach-the-ledger-at-named-boundaries/">ADR 0061</a>).</li>
 </ul>
-<p><strong>Alternatives.</strong> <em>Keep the sentinel and make it configurable per type</em> — still in-band, and every pool must know it. <em><code>OPTIONAL[CALLBACK]</code> on every callback port</em> — an <code>OPTIONAL</code> outlet reports its element as stored type, so absence would be skipped at a plain callback inlet and a subscription would go stale; every declaration would change. <em>Wrap the field class in <code>@type</code></em> — assigning <code>field_class</code> after decoration is an established pattern, and a wrap at decoration time would be silently lost. <em>Detect loops at link time</em> — the cycle can pass through Subgraph boundaries and nodes that only relay on write; cutting at run time covers every shape, including the two-edge pair a future bidirectional port needs. <em>Store the dropped value</em> — the echo guard would then suppress a later write of that value, and the node would never hear of a value its inlet holds.</p>
+<p><strong>Considered.</strong></p>
+<ul>
+<li><em>Broadcast and filter</em> (the model before): every receiver sees every signal and must know
+  every class it cares about in advance; a host editor cannot.</li>
+<li><em>Subclass matching</em> (<code>isinstance</code>): a new subclass in one library would reach handlers in
+  another that never asked for it, and the order of delivery would depend on the hierarchy.</li>
+<li><em>One app-wide bus</em>: sessions would see each other's focus and selection; a session would
+  filter by id, which is broadcast-and-filter again.</li>
+<li><em>Signals that carry the new state</em>: a late or dropped signal would leave a subscriber
+  holding a stale copy; reading the owner is always current.</li>
+</ul>
 <p><strong>Consequences.</strong></p>
 <ul>
-<li>An unlinked callback port reads <code>None</code>. Tests and code reading <code>""</code> there change.</li>
-<li><code>OPTIONAL</code> saves absence as <code>null</code> where it saved <code>{"value": null}</code>; the old form still loads.</li>
-<li>A relay saved before this change holding <code>""</code> and with nothing upstream loads holding <code>""</code>, now a real name; relinking or deleting it fixes it. A relay with something upstream takes its value from upstream on load.</li>
-<li>In a loop of immediate edges, the dropped inlet and its upstream outlet disagree until the next write. A loop that relays the value unchanged ends at the echo guard, with no warning.</li>
-<li><code>ControlWire</code> holds no absence, so a pool of <code>EXEC</code> stays refused: an unfired control source still contributes its empty payload.</li>
-<li>This lifts ADR 0033's primitive-only restriction for types on a <code>holds_absence</code> wire.</li>
+<li>A library that subscribes to another library's signal class lists it as a dependency, so a
+  hot reload reloads both and the class still matches.</li>
+<li>The Farmhand host receives cross-session signals like a session, so agents see the same
+  app-wide facts.</li>
 </ul>
 
 

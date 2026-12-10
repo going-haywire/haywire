@@ -5829,12 +5829,16 @@ that one distribution, never what it pulled in.</p>
 <li><strong>Refresh is pull-only and the only network step.</strong> Nothing polls; browsing, inspecting
   and installing work offline from the last refresh.</li>
 <li><strong>Resolution stops after one hop.</strong> You trust who you follow, not everyone they follow.</li>
-<li><strong>Conflicts are settled at intake,</strong> where the user is adding a source and a question fits,
-  not during a refresh run to keep the catalog fresh.</li>
+<li><strong>Conflicts are settled where the user is asked.</strong> Add Source asks when the new source
+  claims a name already offered; the Refresh flow stops at its conflicts step when several
+  libraries claim one name, and shows a choice made before so it can be changed. A refresh
+  run without a user never asks: it takes the <code>preference</code> and otherwise the first source,
+  and reports the collision.</li>
 <li><strong>Soft signals inform; they do not act.</strong> Unavailable feeds, stale rows and drift are
   shown, never resolved automatically.</li>
 <li><strong>An install never moves the framework.</strong> A library that needs another framework version
-  fails at uv's resolver instead of replacing the running studio's packages.</li>
+  fails at uv's resolver instead of replacing the running studio's packages
+  (<a href="../../../adr/0106-a-marketplace-install-never-moves-the-framework/">ADR 0106</a>).</li>
 <li><strong>A library's enabled state belongs to the library system</strong>, not to this library.</li>
 </ul>
 <h2 id="what-the-library-manager-is-not">What the Library Manager is not<a class="headerlink" href="#what-the-library-manager-is-not" title="Permanent link">&para;</a></h2>
@@ -5858,7 +5862,8 @@ defaults come back on the next start). A malformed global file stops a refresh a
 repaired with Edit File; a malformed <code>[[caches]]</code> is discarded and fetched again.</p>
 <h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
 <p>Decisions: <a href="../../../adr/0001-haybale-marketplace-carveout/">0001</a>,
-<a href="../../../adr/0096-a-projects-haywire-folder-is-local/">0096</a>.
+<a href="../../../adr/0096-a-projects-haywire-folder-is-local/">0096</a>,
+<a href="../../../adr/0106-a-marketplace-install-never-moves-the-framework/">0106</a>.
 API: <a href="../../../reference/api/LibraryCatalogChanged/"><code>LibraryCatalogChanged</code></a>,
 <a href="../../../reference/api/BaseLibrary/"><code>BaseLibrary</code></a>.
 The runtime's contract is in the docstrings of <code>haywire.core.marketstall</code> (<code>refresh</code>,

@@ -141,19 +141,7 @@
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0039-propagation-mode-replaces-is-lazy/</loc>
-         <lastmod>2026-12-10</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0040-unlinking-reveals-the-own-value/</loc>
-         <lastmod>2026-12-10</lastmod>
-    </url>
-    <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0041-callbacks-cross-a-subgraph-boundary/</loc>
-         <lastmod>2026-12-10</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0042-wire-types-replace-flowtype/</loc>
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
@@ -161,23 +149,11 @@
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0044-link-ceiling/</loc>
-         <lastmod>2026-12-10</lastmod>
-    </url>
-    <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0045-edge-appearance/</loc>
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0046-callback-absence-and-immediate-guards/</loc>
-         <lastmod>2026-12-10</lastmod>
-    </url>
-    <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0047-edge-settings/</loc>
-         <lastmod>2026-12-10</lastmod>
-    </url>
-    <url>
-         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0048-swinglets/</loc>
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
@@ -394,6 +370,38 @@
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0104-a-run-is-app-wide/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0105-how-an-edge-carries-a-value-to-a-port/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0106-a-marketplace-install-never-moves-the-framework/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0107-a-components-key-names-the-library-that-holds-its-module/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0109-the-browser-runs-the-gesture-python-decides/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0110-one-workspace-layout-per-project-saved-on-purpose/</loc>
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
