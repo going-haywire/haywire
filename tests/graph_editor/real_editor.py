@@ -141,16 +141,15 @@ async def open_in_two_sessions(user: User, studio: Studio, *, nodes: Sequence[st
     return await _open_in_sessions(user, studio, [studio.session, studio.new_session()], nodes, None)
 
 
-async def open_side_by_side(
-    user: User, studio: Studio, documents: Sequence[Sequence[str]]
-) -> list[OpenGraph]:
-    """Open one graph per item of ``documents`` in an editor of its own, side by side, all in one session.
-
-    Two panes of one window, as the edit area and the aside each show a graph. Each item is the
-    ``nodes`` of :func:`open_graph_editor`; the last editor drawn holds the session.
-    """
-    made = [_new_graph(studio, nodes, None) for nodes in documents]
-    return await _draw_editors(user, studio, [(studio.session, entry, ids) for entry, ids in made])
+def _panel_of(user: User, wrapper: Any) -> Any:
+    """The tab panel a slot draws ``wrapper``'s editor in."""
+    assert user.client is not None
+    (panel,) = [
+        el
+        for el in user.client.elements.values()
+        if isinstance(el, ui.tab_panel) and el.props.get("data-hw-binding") == wrapper.editor_binding_id
+    ]
+    return panel
 
 
 async def _open_in_sessions(
@@ -273,47 +272,73 @@ async def open_graph_tabs(user: User, studio: Studio, documents: Sequence[Sequen
     Each item is the ``nodes`` of :func:`open_graph_editor`. A tab not shown has no editor yet
     (``OpenGraph.editor`` is ``None``): the slot makes and draws it the first time it is shown.
     """
+    from haywire.ui.editor.identity import SlotName
+
+    (tabs,) = await _open_slots(user, studio, [(SlotName.EDIT, documents)])
+    return tabs
+
+
+async def open_side_by_side(
+    user: User, studio: Studio, left: Sequence[Sequence[str]], right: Sequence[Sequence[str]]
+) -> tuple[GraphTabs, GraphTabs]:
+    """Open two panes side by side in one session: ``left`` in the edit area, ``right`` in the aside.
+
+    Each pane is a real slot holding its graphs as tabs, the first shown, as in
+    :func:`open_graph_tabs`. The right pane is drawn last, so it holds the session.
+    """
+    from haywire.ui.editor.identity import SlotName
+
+    left_tabs, right_tabs = await _open_slots(user, studio, [(SlotName.EDIT, left), (SlotName.ASIDE, right)])
+    return left_tabs, right_tabs
+
+
+async def _open_slots(
+    user: User, studio: Studio, panes: Sequence[tuple[Any, Sequence[Sequence[str]]]]
+) -> list[GraphTabs]:
+    """Draw a real ``TabSlot`` per ``(slot name, documents)`` in ``panes``, side by side on one page."""
     from haybale_graph_editor.editors.graph_editor import GraphEditor
     from haywire.ui.app.tab_slot import TabSlot
-    from haywire.ui.editor.identity import SlotName
     from haywire.ui.editor.registry import EditorRegistry
 
-    made = [_new_graph(studio, nodes, None) for nodes in documents]
+    made = [[_new_graph(studio, nodes, None) for nodes in documents] for _name, documents in panes]
     registry = studio.library_service.injector.get(EditorRegistry)
-    wrappers: list[Any] = []
+    wrappers: list[list[Any]] = [[] for _ in panes]
 
     @ui.page("/")
     def _page() -> None:
-        slot = TabSlot(studio.session, SlotName.EDIT, registry)
-        for i, (entry, _ids) in enumerate(made):
-            wrapper = slot.add_binding(
-                GraphEditor.class_identity.registry_key, GraphEditor, entry.binding_id, activate=i == 0
-            )
-            assert wrapper is not None
-            wrappers.append(wrapper)
-        with ui.element("div").classes("w-full h-screen") as area:
-            slot.render(area)
+        with ui.row().classes("w-full h-screen no-wrap gap-0"):
+            for (name, _documents), entries, mine in zip(panes, made, wrappers, strict=True):
+                mine.clear()
+                slot = TabSlot(studio.session, name, registry)
+                for i, (entry, _ids) in enumerate(entries):
+                    wrapper = slot.add_binding(
+                        GraphEditor.class_identity.registry_key,
+                        GraphEditor,
+                        entry.binding_id,
+                        activate=i == 0,
+                    )
+                    assert wrapper is not None
+                    mine.append(wrapper)
+                with ui.element("div").classes("h-full flex-1") as area:
+                    slot.render(area)
 
     await user.open("/")
-    assert user.client is not None
-    panels = {
-        el.props.get("data-hw-binding"): el
-        for el in user.client.elements.values()
-        if isinstance(el, ui.tab_panel) and "data-hw-binding" in el.props
-    }
-    return GraphTabs(
-        graphs=[
-            OpenGraph(
-                entry=entry,
-                editor=wrapper.instance,
-                wrapper=wrapper,
-                session=studio.session,
-                nodes=ids,
-                panel=panels[wrapper.editor_binding_id],
-            )
-            for (entry, ids), wrapper in zip(made, wrappers, strict=True)
-        ]
-    )
+    return [
+        GraphTabs(
+            graphs=[
+                OpenGraph(
+                    entry=entry,
+                    editor=wrapper.instance,
+                    wrapper=wrapper,
+                    session=studio.session,
+                    nodes=ids,
+                    panel=_panel_of(user, wrapper),
+                )
+                for (entry, ids), wrapper in zip(entries, mine, strict=True)
+            ]
+        )
+        for entries, mine in zip(made, wrappers, strict=True)
+    ]
 
 
 def _shown(element: Any) -> bool:

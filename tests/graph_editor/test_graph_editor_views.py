@@ -536,7 +536,9 @@ def _level_canvases(user: Any, opened: OpenGraph) -> list[Any]:
 
 async def test_a_click_on_the_stage_of_the_other_pane_moves_the_session_there(studio_user, studio) -> None:
     """The pointer is on that canvas, whatever pane the session was in before."""
-    left, right = await open_side_by_side(studio_user, studio, [[_PRINT], [_PRINT]])
+    left, right = (
+        pane.graphs[0] for pane in await open_side_by_side(studio_user, studio, [[_PRINT]], [[_PRINT]])
+    )
     _show(studio_user, "stage", right)
     _select(studio_user, left.nodes[0], active=left.nodes[0], opened=left)
     assert _edit_state(left).active_graph is left.entry.graph
@@ -549,7 +551,9 @@ async def test_a_click_on_the_stage_of_the_other_pane_moves_the_session_there(st
 async def test_clicking_the_view_switch_of_the_other_pane_moves_the_session_there(
     studio_user, studio
 ) -> None:
-    left, right = await open_side_by_side(studio_user, studio, [[_PRINT], [_PRINT]])
+    left, right = (
+        pane.graphs[0] for pane in await open_side_by_side(studio_user, studio, [[_PRINT]], [[_PRINT]])
+    )
     _select(studio_user, left.nodes[0], active=left.nodes[0], opened=left)
 
     _show(studio_user, "stage", right)
