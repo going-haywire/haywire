@@ -5485,6 +5485,25 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#amendment-2026-12-10-a-wider-list-for-outsiders-and-a-required-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (2026-12-10): a wider list for outsiders, and a required check
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -5532,6 +5551,12 @@
 <li>Reviewing a fork's pull request takes a deliberate extra step before anything runs locally.</li>
 <li>Changing an agent or CI file costs a line-by-line read, also for the maintainer's own pull requests.</li>
 <li>The reviewer agent is specified but not built (issue #99).</li>
+</ul>
+<h2 id="amendment-2026-12-10-a-wider-list-for-outsiders-and-a-required-check">Amendment (2026-12-10): a wider list for outsiders, and a required check<a class="headerlink" href="#amendment-2026-12-10-a-wider-list-for-outsiders-and-a-required-check" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>agent files</code> covers more for an author who cannot write to the repository:</strong> also <code>docs/</code> (served to agents through Farmhand), <code>.insights/</code>, <code>scripts/</code>, the Farmhand bridge (<code>packages/haywire-studio/src/haywire_studio/farmhand/</code>) and the dependencies (<code>pyproject.toml</code>, <code>uv.lock</code>, <code>packages/*/pyproject.toml</code>); in a library its <code>docs/</code>, <code>scripts/</code>, <code>pyproject.toml</code> and <code>uv.lock</code>. The maintainer's and collaborators' pull requests keep the list above.</li>
+<li><strong>The label holds the merge through the required check <code>intake</code></strong>, not only through the merge hook (<a href="../0079-a-first-contribution-starts-with-an-introduction/">ADR 0079</a>, amendment of 2026-12-10). It is a commit status that <code>pr-intake.yml</code> writes from <code>master</code>'s copy; a fork can write neither.</li>
+<li><strong>CI from a fork runs only after the maintainer approves it, for every outside contributor</strong>, not only a first-time one.</li>
 </ul>
 
 

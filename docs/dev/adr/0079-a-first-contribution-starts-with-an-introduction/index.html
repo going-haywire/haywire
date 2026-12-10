@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Before a first pull request, a contributor writes an introduction issue themselves and the maintainer accepts it with a label; a pull request without one is welcomed, labelled and held at the merge, never failed or closed">
+        <meta name="description" content="Before a first pull request, a contributor writes an introduction issue themselves and the maintainer accepts it with a label; a pull request without one is welcomed, labelled and held at the merge by the required check intake, never closed; an accepted introduction still gets a slower first review">
       
       
       
@@ -5485,6 +5485,25 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#amendment-2026-12-10-the-hold-is-a-required-check-and-the-first-review-is-slower" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (2026-12-10): the hold is a required check, and the first review is slower
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -5532,6 +5551,12 @@
 <li>The rule rests on trust: an agent-written introduction cannot be detected, only discouraged.</li>
 <li>The labels <code>introduction</code>, <code>introduction accepted</code> and <code>needs introduction</code> are part of the process; renaming one means changing the issue form, <code>pr-intake.yml</code>, the merge hook and the workflow skill together.</li>
 <li>Bot pull requests (Dependabot) get no intake labels; the maintainer reviews them anyway.</li>
+</ul>
+<h2 id="amendment-2026-12-10-the-hold-is-a-required-check-and-the-first-review-is-slower">Amendment (2026-12-10): the hold is a required check, and the first review is slower<a class="headerlink" href="#amendment-2026-12-10-the-hold-is-a-required-check-and-the-first-review-is-slower" title="Permanent link">&para;</a></h2>
+<p>For a week from 3 December 2026 intake failed at startup (<a href="https://github.com/going-haywire/haywire/issues/458">#458</a>). No label was set, and nothing stopped a merge: only the agents' merge hook read the labels, and a merge from the GitHub page never did. Two parts of the decision change:</p>
+<ul>
+<li><strong>The labels hold the merge through a required check.</strong> <code>pr-intake.yml</code> sets the commit status <code>intake</code> on the pull request's head: failed while <code>needs introduction</code> or <code>agent files</code> is on, passed once both are off. It reruns when a label is added or removed. Core's and every library's ruleset require it, so a missing status (intake did not run) holds the merge too. This replaces "the checks stay green" and "the merge hook is the only gate", and overrules <em>A failing required check</em> under <em>Considered</em>: a hold that depends on someone remembering it is no hold. The comment and the status's text say it is a step, not a verdict.</li>
+<li><strong>An accepted introduction still gets a slower first review.</strong> The introduction is a few lines of text an AI can write. Accepting it lets the pull request merge; it does not vouch for the code. The maintainer reads a new contributor's first pull requests line by line, as for <code>agent files</code>.</li>
 </ul>
 
 
