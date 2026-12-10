@@ -67,10 +67,10 @@ jobs:
           label=true
           case "$AUTHOR" in *'[bot]') label=false ;; esac
           if [ "$ACTION" = labeled ] || [ "$ACTION" = unlabeled ]; then
-            done=$(gh api "repos/$GH_REPO/commits/$SHA/statuses" --paginate \
+            labelled=$(gh api "repos/$GH_REPO/commits/$SHA/statuses" --paginate \
               --jq '[.[] | select(.context == "intake" and .state != "pending")] | length' \
               | awk '{ n += $1 } END { print n + 0 }')
-            [ "$done" != "0" ] && label=false
+            [ "$labelled" != "0" ] && label=false
           fi
           echo "label=$label" >> "$GITHUB_OUTPUT"
 
@@ -92,7 +92,7 @@ jobs:
         if: steps.mode.outputs.label == 'true'
         run: |
           paths='^(CLAUDE\.md|AGENTS\.md|\.mcp\.json|t3\.json|\.claude/|\.github/|dev/)'
-          listed='`CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `t3.json`, `.claude/`, `.github/`, `dev/`'
+          listed="\`CLAUDE.md\`, \`AGENTS.md\`, \`.mcp.json\`, \`t3.json\`, \`.claude/\`, \`.github/\`, \`dev/\`"
           # An author who cannot write to the repository: also what agents read as
           # instructions (the docs the bridge serves, the insights), what CI and agents run
           # (scripts, the bridge) and the dependencies. A failed lookup counts as an outsider.
@@ -147,10 +147,10 @@ jobs:
             view=$(gh pr view "$pr" --json headRefOid,labels)
             sha=$(echo "$view" | jq -r .headRefOid)
             # Only a commit a run has labelled: a newer push is still the run's to read.
-            done=$(gh api "repos/$GH_REPO/commits/$sha/statuses" --paginate \
+            labelled=$(gh api "repos/$GH_REPO/commits/$sha/statuses" --paginate \
               --jq '[.[] | select(.context == "intake" and .state != "pending")] | length' \
               | awk '{ n += $1 } END { print n + 0 }')
-            [ "$done" = "0" ] && continue
+            [ "$labelled" = "0" ] && continue
             held=$(echo "$view" | jq -r '[.labels[].name | select(. == "needs introduction" or . == "agent files")] | join(", ")')
             if [ -n "$held" ]; then
               state=failure description="Held until the maintainer removes: $held"
