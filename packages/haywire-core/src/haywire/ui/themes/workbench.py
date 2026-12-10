@@ -27,9 +27,8 @@ class BaseTheme:
     ``--hw-bg-page``. The design guide lists the tokens. A length carries its unit
     in the value (``"3px"``): the value is pasted into CSS as text.
 
-    Only the attributes in the class's own body count: until #384 is fixed, a
-    subclass of another theme does not inherit its values. A name that is not a token
-    is ignored, without an error.
+    A subclass of another theme inherits its values and overrides the ones it sets
+    itself. A name that is not a token is ignored, without an error.
 
     ``@theme(theme_type=...)`` decides where the values apply. A workbench theme
     applies to the whole studio and sets every token: one it leaves out keeps the
@@ -185,17 +184,22 @@ class BaseTheme:
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        # Fresh dict per class
+        # Fresh dict per class, collected along the MRO: the nearest class that
+        # names an attribute decides it, so a subclass overrides its parent.
         cls._fields = {}
-        for name, val in cls.__dict__.items():
-            if name.startswith("_"):
-                continue
-            if isinstance(val, str) and not callable(val):
-                proxy = _FieldProxy(default=val, attr_name=name)
-                cls._fields[name] = proxy
+        seen: set[str] = set()
+        for klass in cls.__mro__:
+            for name, val in vars(klass).items():
+                if name.startswith("_") or name in seen:
+                    continue
+                seen.add(name)
+                if isinstance(val, str) and not callable(val):
+                    cls._fields[name] = _FieldProxy(default=val, attr_name=name)
 
     def to_css_vars(self) -> dict[str, str]:
-        """Return ``{css_variable: value}`` for every token this class's own body sets.
+        """Return ``{css_variable: value}`` for every token the class or one of its parent themes sets.
+
+        When several classes in the chain set a token, the nearest one wins.
 
         Example::
 
