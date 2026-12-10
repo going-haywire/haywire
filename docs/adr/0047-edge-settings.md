@@ -2,7 +2,7 @@
 name: edge-settings
 description: EdgeSettings is the fifth settings flavour; a wire type names one as its style bag, and each edge holds one while it validates
 status: accepted
-see-also: ADR-0022, ADR-0042, ADR-0045
+see-also: ADR-0022, ADR-0105, ADR-0045
 ---
 
 # Edge settings: the style bag

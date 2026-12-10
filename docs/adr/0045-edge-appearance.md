@@ -2,7 +2,7 @@
 name: edge-appearance
 description: Edges render through CSS custom properties; computed edges take an arrow head and width from framework < graph defaults at the end their wire type names; state colours are theme tokens; every edge end stops at its pin's edge; heads are context-stroke markers on a path shortened further by the head
 status: accepted
-see-also: ADR-0022, ADR-0030, ADR-0031, ADR-0042, ADR-0044
+see-also: ADR-0022, ADR-0030, ADR-0031, ADR-0105
 ---
 
 # Edge appearance

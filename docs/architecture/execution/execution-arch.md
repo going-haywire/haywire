@@ -89,8 +89,9 @@ validates and its worker runs
 [ADR 0010](../../adr/0010-event-source-queue-mode.md) queue mode,
 [ADR 0036](../../adr/0036-groups-execute-through-their-boundary-nodes.md) Subgraphs run
 through their boundary nodes,
-[ADR 0039](../../adr/0039-propagation-mode-replaces-is-lazy.md) propagation,
 [ADR 0064](../../adr/0064-flows-that-share-a-node-share-a-runner.md) execution groups,
 [ADR 0066](../../adr/0066-a-worker-exception-bails-by-run-policy.md) bail policy,
 [ADR 0070](../../adr/0070-a-data-node-runs-at-least-once-per-instance.md) first run,
-[ADR 0097](../../adr/0097-pooled-callback-delivery.md) pooled delivery.
+[ADR 0097](../../adr/0097-pooled-callback-delivery.md) pooled delivery,
+[ADR 0104](../../adr/0104-a-run-is-app-wide.md) a run is app-wide,
+[ADR 0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md) edges, propagation and the deferred `on_change`.

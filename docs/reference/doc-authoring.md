@@ -178,7 +178,7 @@ from the latest ADR. Its `status` is one of:
 | `superseded by ADR-NNNN` | A later ADR replaced all of it, and the body says so. |
 
 The [ADR index](../adr/index.md) lists every ADR with its status and successor, generated
-from this front matter (§6). A number is never reused. Five are missing:
+from this front matter (§6). A number is never reused. Eleven are missing:
 
 | Number | What happened |
 |---|---|
@@ -187,6 +187,12 @@ from this front matter (§6). A number is never reused. Five are missing:
 | 0020 | *UiState, three-valued chrome*: named by the commits that built it (2026-07-06, `54552b7a5`) and linked from the setting canon, but the file was never committed; the dead link went on 2026-08-12 (`da98951b8`). The decision lives in the [setting canon](../components/settings/setting-canon.md) and the glossary's *UiState*; ADR 0033 still cites it. |
 | 0021 | *watch() is a shadow() preset*, added on 2026-07-07 (`062c36e48`) and deleted in the ADR clean-up of 2026-08-12 (`306279714`). The decision lives in the [setting canon](../components/settings/setting-canon.md). |
 | 0024 | *Library metadata, single source*, folded into [ADR 0025](../adr/0025-haybale-toml-is-canon.md) on 2026-08-12 (`306279714`). |
+| 0039 | *Propagation mode replaces is_lazy*, folded into [ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md) and deleted on 2026-12-10 ([#465](https://github.com/going-haywire/haywire/pull/465)). |
+| 0040 | *Unlinking reveals the own value*, folded into [ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md) and deleted on 2026-12-10 ([#465](https://github.com/going-haywire/haywire/pull/465)). |
+| 0042 | *Wire types replace FlowType*, folded into [ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md) and deleted on 2026-12-10 ([#465](https://github.com/going-haywire/haywire/pull/465)). |
+| 0044 | *The link ceiling*, folded into [ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md) and deleted on 2026-12-10 ([#465](https://github.com/going-haywire/haywire/pull/465)). |
+| 0046 | *Callback absence and the immediate guards*, folded into [ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md) and deleted on 2026-12-10 ([#465](https://github.com/going-haywire/haywire/pull/465)). |
+| 0048 | *Swinglets*, folded into [ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md) and deleted on 2026-12-10 ([#465](https://github.com/going-haywire/haywire/pull/465)). |
 
 ## 6. The build
 

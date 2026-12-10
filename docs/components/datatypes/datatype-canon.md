@@ -91,7 +91,7 @@ feeds a `TEST_FLOAT` inlet and that a `TEST_FLOAT` outlet does not reach a
   is a valid value of the parent.
 - **A type needs a wire type.** Pass `wire_type=`[`DataWire`](../../reference/api/DataWire.md)
   for an ordinary value, or derive from a type that has one; `@type` refuses a type
-  without one, whose pins could never link ([ADR 0042](../../adr/0042-wire-types-replace-flowtype.md)).
+  without one, whose pins could never link ([ADR 0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - **The widget belongs to the port.** `widget_key` on `@type` gives every port of the
   type that widget. Name it on the port instead (`as_inlet(id, widget=...)`), unless no
   other control makes sense for the type, as with a fixed list of options.

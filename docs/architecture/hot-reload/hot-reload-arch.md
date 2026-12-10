@@ -56,7 +56,7 @@ from scratch, under its `autorestart` policy ([execution](../execution/execution
   its old instance and shows the error on its card.
 - A wire type is not a component, so its module reloads as a helper of the modules that
   import it. A library imports a wire type by its module path, which the cascade follows
-  ([ADR 0042](../../adr/0042-wire-types-replace-flowtype.md)).
+  ([ADR 0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - A hot reload records no undo step ([ADR 0062](../../adr/0062-a-reload-keeps-the-previous-setup.md)).
 - Hot reload is for development. A module's old objects stay in memory while anything holds
   them; a restart is the only full clean-up.
@@ -64,9 +64,9 @@ from scratch, under its `autorestart` policy ([execution](../execution/execution
 ## Links
 
 Decisions: [0038](../../adr/0038-a-placements-interior-is-runtime-state.md),
-[0042](../../adr/0042-wire-types-replace-flowtype.md),
 [0058](../../adr/0058-a-broken-node-keeps-its-data.md),
-[0062](../../adr/0062-a-reload-keeps-the-previous-setup.md).
+[0062](../../adr/0062-a-reload-keeps-the-previous-setup.md),
+[0105](../../adr/0105-how-an-edge-carries-a-value-to-a-port.md).
 API: [`BaseNode.on_class_reloaded`](../../reference/api/BaseNode.md#on_class_reloaded),
 [`NodeWrapper`](../../reference/api/NodeWrapper.md),
 [`MacroRegistry`](../../reference/api/MacroRegistry.md),

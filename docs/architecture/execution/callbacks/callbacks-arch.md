@@ -51,7 +51,7 @@ the emitter sets.
 - A subscription takes effect when it is written, with no node running. It passes through
   reroutes and Subgraph boundaries at once, and removing any edge on its path unsubscribes
   ([ADR 0041](../../../adr/0041-callbacks-cross-a-subgraph-boundary.md),
-  [ADR 0046](../../../adr/0046-callback-absence-and-immediate-guards.md)).
+  [ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - A callback port can be absent, meaning no subscription; a pool drops an absent entry.
 - An emit never waits for a listener to run. It may wait up to 5 s for room, in a listener's
   full `BLOCK` queue or a full `Wait` backlog, but never on the runner thread of the group
@@ -71,7 +71,7 @@ the emitter sets.
 ## Decisions
 
 [ADR 0041](../../../adr/0041-callbacks-cross-a-subgraph-boundary.md) the Subgraph relay,
-[ADR 0046](../../../adr/0046-callback-absence-and-immediate-guards.md) absence and the
+[ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md) absence and the
 immediate guards,
 [ADR 0064](../../../adr/0064-flows-that-share-a-node-share-a-runner.md) execution groups,
 [ADR 0097](../../../adr/0097-pooled-callback-delivery.md) pooled delivery.

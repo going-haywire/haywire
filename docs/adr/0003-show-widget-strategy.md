@@ -1,13 +1,13 @@
 ---
 name: show-widget-strategy
 description: ShowWidgetStrategy enum gives each DataPort explicit per-direction control over inline widget visibility vs. link state, replacing one hardcoded rule
-status: superseded-in-part by ADR-0043, ADR-0044
-see-also: ADR-0043, ADR-0044
+status: superseded-in-part by ADR-0043, ADR-0105
+see-also: ADR-0043, ADR-0105
 ---
 
 # `ShowWidgetStrategy` — per-port control of widget visibility vs. link state
 
-> **Link counts are superseded by [ADR 0044](0044-link-ceiling.md)**: `allow_multiple_links` is gone, and a port's link count is a ceiling the framework derives. **Editing a pooled port's widget is refused, not crashed, per [ADR 0043](0043-refuse-only-what-breaks.md)**: showing it is still the author's call.
+> **Link counts are superseded by [ADR 0105](0105-how-an-edge-carries-a-value-to-a-port.md)**: `allow_multiple_links` is gone, and a port's link count is a ceiling the framework derives. **Editing a pooled port's widget is refused, not crashed, per [ADR 0043](0043-refuse-only-what-breaks.md)**: showing it is still the author's call.
 
 A `DataPort` may carry an inline editing **widget** (a slider, a text field, a dict editor). Until now the node skin decided whether to render that widget with one hardcoded rule:
 
@@ -36,7 +36,7 @@ class ShowWidgetStrategy(Enum):
 
 The sibling enum `StoreStrategy` is an `IntFlag` with a `NONE = 0` sentinel and OR-combinable members, because storage has **genuinely orthogonal triggers** (`HAS_WIDGET` and `NODE_SET` can each independently be true and are combined with OR).
 
-*(2026-09: `StoreStrategy.WHEN_LINKED` was removed by ADR 0040 — only a port's own value is saved.)*
+*(2026-09: `StoreStrategy.WHEN_LINKED` was removed by ADR 0105 — only a port's own value is saved.)*
 
 Widget visibility has **no such orthogonal dimension**. Link state is a single boolean; the widget shows in the linked state, the unlinked state, both, or neither — four mutually-exclusive outcomes. `ALWAYS` already *is* "linked or unlinked" and `NEVER` is the empty case, so there is nothing left to combine. Making it an `IntFlag` would:
 
@@ -128,4 +128,4 @@ Three consequences worth stating, because each is a place this could have been d
 - **The choice persists in the settings bag, not the port.** A promoted port is regenerated from the bag's `promoted` record on load rather than serialized, so the record is the only thing that survives. It widened from `key -> "outlet"` to `key -> {"direction": ..., "show_widget": ...}` — graph format **v3**, migrated by `UpgradeVersionThree`. `show_widget` is written only when it differs from the direction default, so a graph names visibility exactly where a human set it, and `default_show_widget()` now holds those defaults in one place (previously restated at each `as_*` factory plus this document's table).
 - **Both render surfaces stay coupled.** `should_show_widget()` remains the single predicate, so the node card and the Ports Panel (ADR 0008) continue to agree. The Properties-panel *settings row* is ungated by it, so a user who sets `NEVER` can still edit the value there — there is no way to make a promoted value uneditable.
 
-Demoting discards the choice: the promotion record is its only storage. Demote keeps a setting's own value (ADR 0040), which can represent real work; a view preference is one right-click to restore.
+Demoting discards the choice: the promotion record is its only storage. Demote keeps a setting's own value (ADR 0105), which can represent real work; a view preference is one right-click to restore.

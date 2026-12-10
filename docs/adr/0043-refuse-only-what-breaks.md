@@ -2,7 +2,7 @@
 name: refuse-only-what-breaks
 description: The framework refuses a configuration only where a mechanism breaks, and states the rule by that mechanism, not by a category of type or wire; it defuses the breaking path where it can
 status: accepted
-see-also: ADR-0003, ADR-0034, ADR-0042, ADR-0044
+see-also: ADR-0003, ADR-0034, ADR-0105
 ---
 
 # Refuse only what breaks
@@ -16,7 +16,7 @@ see-also: ADR-0003, ADR-0034, ADR-0042, ADR-0044
 - `@type` refuses a value type with no wire type, unless it is a container or wrapper (which takes its element's) or a bare `ADD` (the wildcard): its pins could never link.
 - Two bare `ADD` slots do not link: the edge has no wire type to take.
 - Pins on a `VISUAL` wire never make a node invalid, except on a reroute: they never take part in execution.
-- How many edges a port takes follows the same principle; see ADR 0044.
+- How many edges a port takes follows the same principle; see ADR 0105.
 
 **Alternatives.** *Keep category rules and add exceptions* — each exception is another category, and the rule still does not say what it protects. *Refuse nothing and document* — a pin that can never link, or a widget that crashes on first edit, fails silently or late.
 
