@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING
 
 from haybale_graph_editor.protocols import GraphContainer
 from haybale_haystack.settings.graph_run_settings import GraphRunSettings
+from haywire.api import HaywireException
 from haywire.api.workbench import get_library_state_container
-from haywire.core.errors import HaywireException
 from haywire.core.execution.compile_result import CompileResult
 from haywire.core.execution.interpreter import Interpreter
 

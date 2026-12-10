@@ -106,7 +106,7 @@ from haywire.core.adapter.registry import AdapterRegistry
 from haywire.core.edge.arrow_heads import NO_ARROW_HEAD
 from haywire.core.edge.style import dash_choices
 from haywire.core.catalog import CatalogEntry, CatalogRegistry, ModelFile, Resource
-from haywire.core.errors import Refusal, report_failure
+from haywire.core.errors import HaywireException, Refusal, report_failure
 from haywire.core.execution import (
     BacklogFull,
     CallbackEvent,
@@ -241,6 +241,7 @@ __all__ = [
     "SystemEvent",
     "SystemEventType",
     # Errors
+    "HaywireException",
     "Refusal",
     "report_failure",
     # Type

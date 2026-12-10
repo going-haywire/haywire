@@ -72,6 +72,7 @@ COMPONENT = [
     "FieldEntry",
     "FieldListWidget",
     "FoldWidget",
+    "HaywireException",
     "INT",
     "INTField",
     "IType",
