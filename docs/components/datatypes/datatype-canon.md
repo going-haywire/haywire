@@ -72,10 +72,10 @@ feeds a `TEST_FLOAT` inlet and that a `TEST_FLOAT` outlet does not reach a
 
 ## Rules
 
-- **A new primitive overrides `from_dict`.** Until
-  [#385](https://github.com/going-haywire/haywire/issues/385) is fixed, the inherited
-  one returns the `@type` default and ignores what was saved, so every saved value would
-  load as the default. A derived type inherits its parent's.
+- **A primitive saves its value as it is.** The inherited `to_dict` and `from_dict`
+  work while the value is JSON (a number, a string, a bool); a value that is not, such
+  as a vector or a path, needs both overridden. A value missing from what was saved
+  loads as the `@type` default. A derived type inherits its parent's.
 - **A list or dict in `default=` is shared.** Every field of the type is built from the
   one `default` dict, so until [#386](https://github.com/going-haywire/haywire/issues/386)
   is fixed a list in it is the same list in every port and in the type itself: one
