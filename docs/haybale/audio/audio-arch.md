@@ -141,7 +141,7 @@ nothing. The numbers go to the log, each line naming the node and its device (`D
 | Level | What |
 |---|---|
 | WARNING | each dropout, related to the buffer, written a second after it so its catch-up has come: the silence played, the hold that caused it and what the buffer held then, and how far the buffer grew, or that the graph skipped what it owed; dropouts within that second are summed into the line, and while dropouts go on one line in 5 s sums them; a line names a hold only once, and one that played less than a millisecond of silence is none. A stall, which no buffer helps. When the dropouts end, a summary with the Minimum latency, or the Buffer growth where it would have helped, that would have played them clean (`PlaybackLog`). Device In's lost input, as before (`DropoutWatch`). |
-| INFO | a device opens (its format and its own latency); playback or a recording starts; the buffer has grown, and when it drains; back at its least latency |
+| INFO | a device opens (its format and its own latency); playback or a recording starts; the buffer has grown, and what its drain waits for (the Drain delay with no hold, each hold restarting it, so no time); back at its least latency |
 | DEBUG | every 5 s while it plays or records: the latency, the buffer, its growth, the longest hold of the Drain delay and how much the buffer has to spare over it, the period, the counts |
 
 For example, through three holds with a growth of 200 ms, the last one skipped by a clock:
@@ -149,7 +149,7 @@ For example, through three holds with a growth of 200 ms, the last one skipped b
 ```text
 INFO    Device Out 'System default' on 'MacBook Pro Speakers': 2 ch at 48[kHz], latency 33[ms] set=20[ms] min=28[ms] | buffer 10[ms] (growth=200[ms] drains=5[ms/s] delay=30[s])
 WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropout, 107[ms] of silence: no delivery for 125[ms]; buffer held 10[ms]. It grew to 143[ms]: holds up to that play clean.
-INFO    Device Out 'System default' on 'MacBook Pro Speakers': latency 166[ms]; buffer 143[ms]: drains at 5[ms/s] from 06:29:01, back by 06:29:28
+INFO    Device Out 'System default' on 'MacBook Pro Speakers': latency 166[ms]; buffer 143[ms]: drains at 5[ms/s] once 30[s] pass with no hold over 11[ms]
 WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropout, 209[ms] of silence: no delivery for 351[ms]; buffer held 143[ms]. It grew by its growth of 200[ms]: longer holds still drop out.
 WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropout, 600[ms] of silence: no delivery for 806[ms]; buffer held 200[ms]. It did not grow: the graph skipped what it owed (a clock or file player over 0.5[s] behind).
 WARNING Device Out 'System default' on 'MacBook Pro Speakers': dropouts ended: 3 in 20[s], 917[ms] of silence; longest hold 806[ms], buffer 10 to 200[ms]. Would have played clean: Minimum latency 854[ms] (the graph skipped what it owed, so no growth keeps it).

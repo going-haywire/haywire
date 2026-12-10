@@ -374,15 +374,29 @@ def _numbers(text: str) -> set[int]:
 
 
 @pytest.mark.parametrize("speed", [0.005, 0.0], ids=["drains", "cut"])
-def test_the_log_says_when_the_grown_buffer_drains(no_watch, speed):
+def test_the_log_says_what_the_grown_buffer_waits_for_not_a_time(no_watch, speed):
+    """Live check of #446: "cut at 10:49:19" never came; each later hold restarts the drain delay."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04, drain_speed=speed)
+    out = _output(FakeBackend(), latency=0.04, drain_speed=speed, drain_delay=10.0)
     out.write(_block(0.1))
-    at = time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1))
-    _grown(out, LatencyRise(at, gap=0.082, held=0.080))
+    _grown(out, LatencyRise(time.mktime((2026, 12, 8, 12, 3, 10, 0, 0, -1)), gap=0.082, held=0.080))
     text = mod.grown_text(out)
-    assert "12:03:40" in text, "once the 30 s drain delay is over"
+    assert not re.search(r"\d\d:\d\d:\d\d", text), "no time it cannot keep"
+    assert {10, round(out.shortest_hold * 1000)} <= _numbers(text), "the delay, and the shortest hold"
     assert {round(out.queue_ms), 140} <= _numbers(text), "what the buffer holds, the latency"
+    out.close()
+
+
+def test_a_short_hold_is_not_said_to_be_skipped(no_watch):
+    """Live check of #446: after a 10 ms hold, "It did not grow: the graph skipped what it owed",
+    though only a graph more than 0.5 s behind skips; the floor's silence hid the small growth.
+    """
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    short = LatencyRise(0.0, gap=0.010, held=0.010, buffer=0.006)
+    assert out.queue_ms - out.floor_ms < short.gap * 1000 / 2, "beyond the floor, no growth of half the hold"
+    assert mod.catch_up_came(out, short), "too short to have been skipped"
     out.close()
 
 
@@ -559,7 +573,7 @@ def test_the_summary_offers_no_growth_where_the_graph_skipped_its_catch_up(no_wa
     now = [0.0]
     log = _log(mod, now)
     log.look(out)
-    _dropout(out, 0.3, catch_up=False)
+    _dropout(out, 0.6, catch_up=False)  # a clock more than 0.5 s behind skips
     log.look(out, DEVICE_DRY)
     caplog.clear()
     log.look(out, None)

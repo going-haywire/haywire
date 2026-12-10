@@ -390,6 +390,11 @@ class DeviceOutput:
         return self._floor_frames() * 1000 / self.sample_rate if self.sample_rate else 0.0
 
     @property
+    def shortest_hold(self) -> float:
+        """Seconds the producer must write nothing for, to count as a hold: two blocks; 0 before the Line."""
+        return 2 * self._block_frames / self.sample_rate if self.sample_rate else 0.0
+
+    @property
     def longest_recent_delay(self) -> float:
         """Seconds of the producer's longest delay within the last ``drain_delay``; 0 without one."""
         since = time.monotonic() - self._drain_delay

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from haybale_audio.emitter import STATUS_INTERVAL, post_setting
+from haybale_audio.emitter import RESYNC_AFTER, STATUS_INTERVAL, post_setting
 from haybale_audio.io.device import DEFAULT_DEVICE, DeviceOutput, LatencyRise
 from haybale_audio.manager.badge import AudioDeviceBadge
 from haybale_audio.manager.dropouts import (
@@ -586,10 +586,13 @@ def cause_text(rise: LatencyRise) -> str:
 def catch_up_came(out: DeviceOutput, delay: LatencyRise) -> bool:
     """Return whether the catch-up after ``delay`` came, so the buffer kept it.
 
-    The buffer then grew by the hold, or to its growth; a graph that skipped what it owed (a clock
-    more than ``RESYNC_AFTER`` behind) left it the floor's silence alone.
+    The buffer then grew by the hold, or to its growth. Only a graph more than ``RESYNC_AFTER``
+    behind skips what it owes (a clock or file player), leaving the buffer the floor's silence
+    alone; after a shorter hold that silence would hide a small growth, so it counts as come.
     """
-    return delay.over_growth or out.queue_ms - out.floor_ms >= delay.gap * 1000 / 2
+    if delay.over_growth or delay.gap < RESYNC_AFTER:
+        return True
+    return out.queue_ms - out.floor_ms >= delay.gap * 1000 / 2
 
 
 def dropout_text(
@@ -668,17 +671,15 @@ def summary_text(out: DeviceOutput, burst: _Burst, seconds: float) -> str:
 def grown_text(out: DeviceOutput) -> str:
     """Return the grown buffer of ``out`` and when it drains, for the log once it grew.
 
-    ``latency 75[ms]; buffer 52[ms]: drains at 5[ms/s] from 05:54:20, back by 05:54:29``. At
-    drain speed 0: ``cut at 05:54:20``. Both if no hold as long comes meanwhile.
+    ``latency 75[ms]; buffer 52[ms]: drains at 5[ms/s] once 30[s] pass with no hold over 11[ms]``;
+    at drain speed 0, ``cut to the minimum once …``. No time: each hold restarts the Drain delay,
+    and the debug line shows the longest hold of the delay.
     """
-    rise = out.rise
-    start = (rise.at if rise is not None else time.time()) + out.drain_delay
-    drain_at = time.strftime("%H:%M:%S", time.localtime(start))
     head = f"{_latency(out)}; buffer {round(out.queue_ms)}[ms]"
+    when = f"once {round(out.drain_delay)}[s] pass with no hold over {round(out.shortest_hold * 1000)}[ms]"
     if not out.drain_speed:
-        return f"{head}: cut at {drain_at}"
-    back = time.strftime("%H:%M:%S", time.localtime(time.time() + out.seconds_back))
-    return f"{head}: drains at {round(out.drain_speed * 1000)}[ms/s] from {drain_at}, back by {back}"
+        return f"{head}: cut to the minimum {when}"
+    return f"{head}: drains at {round(out.drain_speed * 1000)}[ms/s] {when}"
 
 
 def numbers_text(out: DeviceOutput) -> str:
