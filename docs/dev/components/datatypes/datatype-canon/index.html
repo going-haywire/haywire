@@ -5854,10 +5854,10 @@ feeds a <code>TEST_FLOAT</code> inlet and that a <code>TEST_FLOAT</code> outlet 
 <code>TEST_TEMPERATURE</code> inlet.</p>
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>A new primitive overrides <code>from_dict</code>.</strong> Until
-  <a href="https://github.com/going-haywire/haywire/issues/385">#385</a> is fixed, the inherited
-  one returns the <code>@type</code> default and ignores what was saved, so every saved value would
-  load as the default. A derived type inherits its parent's.</li>
+<li><strong>A primitive saves its value as it is.</strong> The inherited <code>to_dict</code> and <code>from_dict</code>
+  work while the value is JSON (a number, a string, a bool); a value that is not, such
+  as a vector or a path, needs both overridden. A value missing from what was saved
+  loads as the <code>@type</code> default. A derived type inherits its parent's.</li>
 <li><strong>A list or dict in <code>default=</code> is shared.</strong> Every field of the type is built from the
   one <code>default</code> dict, so until <a href="https://github.com/going-haywire/haywire/issues/386">#386</a>
   is fixed a list in it is the same list in every port and in the type itself: one
