@@ -111,6 +111,26 @@ class TestToCssVars:
         assert "--hw-bg-page" in css
         assert "--hw-accent" not in css  # not defined in _Sparse
 
+    def test_a_subclass_emits_its_parent_themes_tokens_with_the_nearest_value(self):
+        """#384: a theme derived from another lost every token its parents set."""
+
+        class _Base(BaseTheme):
+            bg_page = "#111111"
+            accent = "#222222"
+
+        class _Variant(_Base):
+            accent = "#333333"
+
+        class _Derived(_Variant):
+            text_body = "#444444"
+
+        css = _Derived().to_css_vars()
+        assert css == {
+            "--hw-bg-page": "#111111",
+            "--hw-accent": "#333333",
+            "--hw-text-body": "#444444",
+        }
+
     def test_edge_extra_lengths_emitted_only_when_set(self):
         """The selected/active edge extras are optional: unset, canvas.vue's 1px/2px fallbacks apply."""
 

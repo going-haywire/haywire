@@ -56,9 +56,9 @@ each one emits, their units, and the registry keys.
 
 ## Rules
 
-- **Set every token in the class itself.** A theme emits only the attributes in its own
-  body: until [#384](https://github.com/going-haywire/haywire/issues/384) is fixed, a
-  subclass of another theme does not inherit its values.
+- **A subclass of a theme inherits its tokens.** It emits every token its parent themes
+  set, and the ones it sets itself override them: derive a variant from a theme and set
+  only what differs.
 - **A workbench theme sets every token.** One it leaves out keeps the previous theme's
   value after a switch, and has none at startup. A node theme sets only what it changes.
 - **A misspelt token is silent.** A name that is not a token emits nothing and raises
