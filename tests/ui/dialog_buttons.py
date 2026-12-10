@@ -19,7 +19,7 @@ from tests.ui.user_wait import eventually
 
 def _is_open(element: ui.element) -> bool:
     if isinstance(element, Popup):
-        return element._is_open
+        return element.is_open
     if isinstance(element, ui.dialog):
         return bool(element.value)
     return False

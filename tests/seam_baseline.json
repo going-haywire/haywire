@@ -1,0 +1,1960 @@
+{
+ "tests/api/test_author_api.py": {
+  "private": 3
+ },
+ "tests/api/test_deprecated_names.py": {
+  "private": 1
+ },
+ "tests/audio/test_audio_device_names.py": {
+  "mocks": 1,
+  "private": 1
+ },
+ "tests/audio/test_audio_devices_editor.py": {
+  "mocks": 1,
+  "private": 30
+ },
+ "tests/audio/test_audio_devices_state.py": {
+  "private": 5
+ },
+ "tests/audio/test_audio_event_node.py": {
+  "mocks": 2
+ },
+ "tests/audio/test_audio_mixer.py": {
+  "mocks": 1,
+  "private": 1
+ },
+ "tests/audio/test_audio_monitor.py": {
+  "private": 1
+ },
+ "tests/audio/test_audio_settings_panel.py": {
+  "mocks": 2,
+  "new": 1
+ },
+ "tests/audio/test_clip_nodes.py": {
+  "call_asserts": 8,
+  "mocks": 1,
+  "private": 2
+ },
+ "tests/audio/test_convert_nodes.py": {
+  "call_asserts": 1,
+  "mocks": 6
+ },
+ "tests/audio/test_device_in.py": {
+  "call_asserts": 10,
+  "mocks": 2,
+  "private": 10
+ },
+ "tests/audio/test_device_out.py": {
+  "mocks": 9,
+  "private": 7
+ },
+ "tests/audio/test_dsp.py": {
+  "private": 1
+ },
+ "tests/audio/test_latency.py": {
+  "private": 4
+ },
+ "tests/audio/test_lines.py": {
+  "call_asserts": 3,
+  "mocks": 1,
+  "private": 1
+ },
+ "tests/audio/test_pump.py": {
+  "call_asserts": 2,
+  "mocks": 1,
+  "private": 2
+ },
+ "tests/audio/test_rt_streams.py": {
+  "private": 11
+ },
+ "tests/audio/test_saved_graphs.py": {
+  "private": 1
+ },
+ "tests/audio/test_source_nodes.py": {
+  "call_asserts": 8,
+  "mocks": 1,
+  "private": 1
+ },
+ "tests/auth/test_app_wiring.py": {
+  "new": 1,
+  "private": 4
+ },
+ "tests/auth/test_eviction.py": {
+  "call_asserts": 4,
+  "mocks": 2
+ },
+ "tests/auth/test_presence.py": {
+  "mocks": 2,
+  "private": 3
+ },
+ "tests/barn/builtin/test_builtin_library_loads.py": {
+  "private": 1
+ },
+ "tests/barn/builtin/test_metadata_node.py": {
+  "private": 2
+ },
+ "tests/barn/test_create_folder_node.py": {
+  "mocks": 4
+ },
+ "tests/barn/test_output_path_node.py": {
+  "mocks": 1
+ },
+ "tests/barn/test_path_demo_node.py": {
+  "mocks": 2,
+  "private": 2
+ },
+ "tests/barn/test_progress.py": {
+  "private": 7
+ },
+ "tests/barn/test_progress_demo_node.py": {
+  "mocks": 1
+ },
+ "tests/barn/test_questionnaire.py": {
+  "private": 1
+ },
+ "tests/barn/test_questionnaire_editor.py": {
+  "call_asserts": 3,
+  "mocks": 3,
+  "private": 18
+ },
+ "tests/barn/test_questionnaire_form.py": {
+  "private": 7
+ },
+ "tests/barn/test_settings_example.py": {
+  "private": 6
+ },
+ "tests/barn/test_split_path_node.py": {
+  "mocks": 3
+ },
+ "tests/barn/test_volumes_editor.py": {
+  "mocks": 6,
+  "private": 8
+ },
+ "tests/barn/test_widget_nodes.py": {
+  "call_asserts": 3,
+  "mocks": 3,
+  "private": 8
+ },
+ "tests/conftest.py": {
+  "mocks": 1,
+  "private": 9
+ },
+ "tests/core/node/test_boundary_nodes.py": {
+  "private": 21
+ },
+ "tests/core/node/test_pin_menu_value_verbs.py": {
+  "mocks": 4,
+  "private": 3
+ },
+ "tests/core/node/test_promote_demote.py": {
+  "mocks": 1,
+  "private": 2
+ },
+ "tests/core/node/test_promoted_port_write_policy.py": {
+  "mocks": 1,
+  "private": 7
+ },
+ "tests/core/node/test_promoted_show_widget.py": {
+  "private": 6
+ },
+ "tests/core/node/test_promotion_e2e.py": {
+  "private": 6
+ },
+ "tests/core/node/test_promotion_own_value.py": {
+  "private": 3
+ },
+ "tests/core/node/test_promotion_reset_on_old_format.py": {
+  "private": 5
+ },
+ "tests/core/node/test_promotion_roundtrip.py": {
+  "private": 8
+ },
+ "tests/core/node/test_promotion_serialization.py": {
+  "private": 6
+ },
+ "tests/core/node/test_promotion_single_cell.py": {
+  "private": 16
+ },
+ "tests/core/node/test_promotion_storage_key.py": {
+  "private": 3
+ },
+ "tests/core/node/test_reroute_node.py": {
+  "new": 1,
+  "private": 2
+ },
+ "tests/core/node/test_reroute_registry.py": {
+  "private": 10
+ },
+ "tests/core/settings/test_bag_node_ref.py": {
+  "private": 2
+ },
+ "tests/core/settings/test_node_size_props.py": {
+  "private": 3
+ },
+ "tests/core/settings/test_promotable_eligibility.py": {
+  "private": 6
+ },
+ "tests/core/settings/test_promote_demote_bag_api.py": {
+  "mocks": 2,
+  "private": 13
+ },
+ "tests/core/settings/test_promoted_shared_cell.py": {
+  "private": 4
+ },
+ "tests/core/signals/test_bus_boundary.py": {
+  "call_asserts": 1,
+  "mocks": 3,
+  "private": 5
+ },
+ "tests/core/test_assembly/test_subgraph_execution_edges.py": {
+  "private": 2
+ },
+ "tests/core/test_assembly/test_swinglet_assembly.py": {
+  "private": 2
+ },
+ "tests/core/test_authoring/test_templates_and_targets.py": {
+  "private": 1
+ },
+ "tests/core/test_authoring/test_write_node.py": {
+  "private": 5
+ },
+ "tests/core/test_catalog/test_catalog_registry.py": {
+  "private": 3
+ },
+ "tests/core/test_debug/test_logging_configurator.py": {
+  "private": 2
+ },
+ "tests/core/test_di/test_library_state_container_global.py": {
+  "mocks": 1,
+  "private": 2
+ },
+ "tests/core/test_di/test_session_manager_global.py": {
+  "mocks": 3,
+  "private": 1
+ },
+ "tests/core/test_di/test_session_manager_provider.py": {
+  "private": 9
+ },
+ "tests/core/test_di/test_settings_path_isolation.py": {
+  "private": 9
+ },
+ "tests/core/test_di/test_workspace_root_global.py": {
+  "private": 1
+ },
+ "tests/core/test_edge/test_disconnect_semantics.py": {
+  "private": 3
+ },
+ "tests/core/test_edge/test_drain_inlet_edge.py": {
+  "private": 4
+ },
+ "tests/core/test_edge/test_edge_propagation.py": {
+  "private": 8
+ },
+ "tests/core/test_edge/test_edge_style.py": {
+  "private": 5
+ },
+ "tests/core/test_edge/test_swinglet_links.py": {
+  "private": 2
+ },
+ "tests/core/test_edge/test_unlink_reveals_own_value.py": {
+  "private": 8
+ },
+ "tests/core/test_execution/test_array_loops.py": {
+  "private": 1
+ },
+ "tests/core/test_execution/test_data_node_first_run.py": {
+  "mocks": 3,
+  "private": 16
+ },
+ "tests/core/test_execution/test_exception_bail.py": {
+  "private": 2
+ },
+ "tests/core/test_execution/test_execution_context_data.py": {
+  "private": 2
+ },
+ "tests/core/test_execution/test_execution_group.py": {
+  "new": 1,
+  "private": 4
+ },
+ "tests/core/test_execution/test_execution_group_stop.py": {
+  "new": 1,
+  "private": 3
+ },
+ "tests/core/test_execution/test_for_each_file.py": {
+  "private": 1
+ },
+ "tests/core/test_execution/test_for_loop_stopped.py": {
+  "private": 1
+ },
+ "tests/core/test_execution/test_interpreter_library_state.py": {
+  "private": 2
+ },
+ "tests/core/test_execution/test_multiple_event_nodes.py": {
+  "private": 2
+ },
+ "tests/core/test_execution/test_pooled_delivery.py": {
+  "private": 3
+ },
+ "tests/core/test_execution/test_shared_node_concurrency.py": {
+  "private": 4
+ },
+ "tests/core/test_execution/test_structural_hold.py": {
+  "private": 11
+ },
+ "tests/core/test_execution/test_swinglet_values.py": {
+  "private": 3
+ },
+ "tests/core/test_execution/test_tick_emit_start_stop.py": {
+  "private": 5
+ },
+ "tests/core/test_execution/test_vm_error_flood.py": {
+  "mocks": 1,
+  "new": 1
+ },
+ "tests/core/test_execution/test_vm_library_state.py": {
+  "mocks": 2,
+  "private": 4
+ },
+ "tests/core/test_execution/test_vm_loopback_outlet_lookup.py": {
+  "call_asserts": 3,
+  "mocks": 10,
+  "private": 7
+ },
+ "tests/core/test_farmhand/test_registry.py": {
+  "private": 7
+ },
+ "tests/core/test_graph/test_canvas_expansion.py": {
+  "mocks": 1,
+  "private": 29
+ },
+ "tests/core/test_graph/test_clipboard_payload.py": {
+  "call_asserts": 1,
+  "mocks": 8
+ },
+ "tests/core/test_graph/test_compatibility_on_load.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_debounce_under_a_stream.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_declaration_change_on_load.py": {
+  "private": 2
+ },
+ "tests/core/test_graph/test_edge_carry.py": {
+  "private": 1
+ },
+ "tests/core/test_graph/test_edge_defaults.py": {
+  "private": 5
+ },
+ "tests/core/test_graph/test_edge_retyped_while_linking.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_edges.py": {
+  "private": 12
+ },
+ "tests/core/test_graph/test_edit_route.py": {
+  "private": 19
+ },
+ "tests/core/test_graph/test_edited_nodes.py": {
+  "mocks": 2,
+  "private": 7
+ },
+ "tests/core/test_graph/test_editor_boundary.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_editor_value_steps.py": {
+  "private": 1
+ },
+ "tests/core/test_graph/test_graph_cleanup_releases_nodes.py": {
+  "private": 3
+ },
+ "tests/core/test_graph/test_graph_node.py": {
+  "private": 3
+ },
+ "tests/core/test_graph/test_graph_node_promotion.py": {
+  "private": 3
+ },
+ "tests/core/test_graph/test_graph_props_serialization.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_layout_channel_moves.py": {
+  "private": 2
+ },
+ "tests/core/test_graph/test_port_declaration.py": {
+  "private": 1
+ },
+ "tests/core/test_graph/test_port_hidden.py": {
+  "private": 5
+ },
+ "tests/core/test_graph/test_previous_setup_copies.py": {
+  "private": 1
+ },
+ "tests/core/test_graph/test_show_widget_strategy.py": {
+  "private": 10
+ },
+ "tests/core/test_graph/test_stacking.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_stage_graph.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_store_strategy.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_subgraph_edits_reach_the_host.py": {
+  "call_asserts": 2,
+  "private": 11
+ },
+ "tests/core/test_graph/test_tree_validation_lock.py": {
+  "private": 6
+ },
+ "tests/core/test_graph/test_validation_boundary.py": {
+  "private": 6
+ },
+ "tests/core/test_graph/test_validation_readd.py": {
+  "private": 4
+ },
+ "tests/core/test_graph/test_validation_scheduler.py": {
+  "private": 10
+ },
+ "tests/core/test_graph/test_value_change_reason.py": {
+  "private": 18
+ },
+ "tests/core/test_libraries/test_disable_library_folder_guard.py": {
+  "call_asserts": 4,
+  "mocks": 1,
+  "private": 3
+ },
+ "tests/core/test_libraries/test_dispatcher_extension_guard.py": {
+  "private": 3
+ },
+ "tests/core/test_libraries/test_file_watcher.py": {
+  "private": 16
+ },
+ "tests/core/test_libraries/test_library_enabled_callbacks.py": {
+  "mocks": 1,
+  "private": 12
+ },
+ "tests/core/test_libraries/test_library_root_folder_guard.py": {
+  "private": 1
+ },
+ "tests/core/test_libraries/test_managed_module_demotion.py": {
+  "private": 9
+ },
+ "tests/core/test_libraries/test_registries.py": {
+  "private": 1
+ },
+ "tests/core/test_libraries/test_registry_remove_library.py": {
+  "mocks": 1,
+  "private": 7
+ },
+ "tests/core/test_libraries/test_watcher_metadata_refresh.py": {
+  "private": 5
+ },
+ "tests/core/test_libraries/test_wire_type_hot_reload.py": {
+  "private": 1
+ },
+ "tests/core/test_library/test_compatibility.py": {
+  "new": 1
+ },
+ "tests/core/test_macro/test_detach_placement.py": {
+  "private": 6
+ },
+ "tests/core/test_macro/test_macro_di_wiring.py": {
+  "private": 1
+ },
+ "tests/core/test_macro/test_macro_editing_surface.py": {
+  "mocks": 7,
+  "private": 6
+ },
+ "tests/core/test_macro/test_macro_kind_wiring.py": {
+  "private": 1
+ },
+ "tests/core/test_macro/test_macro_node.py": {
+  "mocks": 1,
+  "private": 3
+ },
+ "tests/core/test_macro/test_macro_origin.py": {
+  "mocks": 2
+ },
+ "tests/core/test_macro/test_promote_swap.py": {
+  "private": 1
+ },
+ "tests/core/test_node/test_annotation_node.py": {
+  "call_asserts": 1
+ },
+ "tests/core/test_node/test_base.py": {
+  "private": 2
+ },
+ "tests/core/test_node/test_companion_ports.py": {
+  "private": 4
+ },
+ "tests/core/test_node/test_factory.py": {
+  "private": 2
+ },
+ "tests/core/test_node/test_fold.py": {
+  "call_asserts": 1,
+  "private": 9
+ },
+ "tests/core/test_node/test_hidden.py": {
+  "private": 3
+ },
+ "tests/core/test_node/test_node_detail_collapse_tiers.py": {
+  "private": 8
+ },
+ "tests/core/test_node/test_node_layout_direction_graph_tier.py": {
+  "private": 6
+ },
+ "tests/core/test_node/test_node_lock_order.py": {
+  "private": 5
+ },
+ "tests/core/test_node/test_node_props_bag_override.py": {
+  "private": 6
+ },
+ "tests/core/test_node/test_node_skin_graph_tier.py": {
+  "private": 9
+ },
+ "tests/core/test_node/test_on_class_reloaded.py": {
+  "private": 8
+ },
+ "tests/core/test_node/test_port_reorder.py": {
+  "private": 1
+ },
+ "tests/core/test_node/test_port_swap_keeps_edges.py": {
+  "private": 9
+ },
+ "tests/core/test_node/test_position_single_source.py": {
+  "private": 6
+ },
+ "tests/core/test_node/test_post_value.py": {
+  "private": 1
+ },
+ "tests/core/test_node/test_previous_setup.py": {
+  "private": 1
+ },
+ "tests/core/test_node/test_props_redraw.py": {
+  "private": 6
+ },
+ "tests/core/test_node/test_reload_previous_setup.py": {
+  "private": 19
+ },
+ "tests/core/test_node/test_replace_warnings.py": {
+  "new": 1,
+  "private": 2
+ },
+ "tests/core/test_node/test_stand_in.py": {
+  "private": 3
+ },
+ "tests/core/test_node/test_structural_dirty_inline.py": {
+  "call_asserts": 1,
+  "mocks": 1,
+  "new": 1,
+  "private": 13
+ },
+ "tests/core/test_reactive.py": {
+  "private": 43
+ },
+ "tests/core/test_registry/test_component_registry.py": {
+  "private": 9
+ },
+ "tests/core/test_registry/test_reload_batch.py": {
+  "private": 2
+ },
+ "tests/core/test_registry/test_reload_boundary.py": {
+  "private": 5
+ },
+ "tests/core/test_session/test_context_access.py": {
+  "mocks": 2
+ },
+ "tests/core/test_session/test_context_data.py": {
+  "private": 3
+ },
+ "tests/core/test_session/test_context_reactive.py": {
+  "call_asserts": 2,
+  "mocks": 3
+ },
+ "tests/core/test_session/test_session.py": {
+  "mocks": 5,
+  "private": 2
+ },
+ "tests/core/test_session_context_target.py": {
+  "mocks": 3,
+  "private": 1
+ },
+ "tests/core/test_settings/conftest.py": {
+  "private": 3
+ },
+ "tests/core/test_settings/test_array_setting.py": {
+  "private": 6
+ },
+ "tests/core/test_settings/test_bag_accessor.py": {
+  "private": 5
+ },
+ "tests/core/test_settings/test_canonical_key.py": {
+  "private": 16
+ },
+ "tests/core/test_settings/test_cell_authoritative_read.py": {
+  "private": 1
+ },
+ "tests/core/test_settings/test_cell_subscription.py": {
+  "private": 20
+ },
+ "tests/core/test_settings/test_descriptor_map_cache.py": {
+  "private": 8
+ },
+ "tests/core/test_settings/test_edge_settings.py": {
+  "private": 7
+ },
+ "tests/core/test_settings/test_field_name_guard.py": {
+  "private": 1
+ },
+ "tests/core/test_settings/test_graph_mirror.py": {
+  "private": 13
+ },
+ "tests/core/test_settings/test_graph_settings.py": {
+  "private": 19
+ },
+ "tests/core/test_settings/test_hot_reload.py": {
+  "private": 2
+ },
+ "tests/core/test_settings/test_itype_cutover.py": {
+  "private": 1
+ },
+ "tests/core/test_settings/test_json_persistence.py": {
+  "private": 8
+ },
+ "tests/core/test_settings/test_mirror_cell_authoritative.py": {
+  "private": 16
+ },
+ "tests/core/test_settings/test_no_self_mirror.py": {
+  "private": 3
+ },
+ "tests/core/test_settings/test_optional_setting.py": {
+  "private": 14
+ },
+ "tests/core/test_settings/test_persistent_setting.py": {
+  "call_asserts": 1,
+  "mocks": 1,
+  "private": 7
+ },
+ "tests/core/test_settings/test_promote_default.py": {
+  "private": 17
+ },
+ "tests/core/test_settings/test_promoted_keys.py": {
+  "private": 62
+ },
+ "tests/core/test_settings/test_promotion_channel.py": {
+  "private": 13
+ },
+ "tests/core/test_settings/test_registry_cells.py": {
+  "private": 1
+ },
+ "tests/core/test_settings/test_rejig_from_subscription.py": {
+  "private": 2
+ },
+ "tests/core/test_settings/test_schema_rebasing.py": {
+  "private": 13
+ },
+ "tests/core/test_settings/test_schema_reregister_repopulate.py": {
+  "private": 13
+ },
+ "tests/core/test_settings/test_setting_store.py": {
+  "private": 1
+ },
+ "tests/core/test_settings/test_settings.py": {
+  "private": 46
+ },
+ "tests/core/test_settings/test_settings_fields.py": {
+  "private": 3
+ },
+ "tests/core/test_settings/test_single_cell.py": {
+  "new": 1,
+  "private": 55
+ },
+ "tests/core/test_settings/test_ui_state.py": {
+  "private": 73
+ },
+ "tests/core/test_signals/test_app_state_broadcast.py": {
+  "call_asserts": 3,
+  "mocks": 2,
+  "new": 1,
+  "private": 7
+ },
+ "tests/core/test_signals/test_container_session_stamping.py": {
+  "mocks": 1,
+  "private": 3
+ },
+ "tests/core/test_signals/test_dispatcher_and_peer.py": {
+  "mocks": 4
+ },
+ "tests/core/test_signals/test_signal_source_abc.py": {
+  "private": 1
+ },
+ "tests/core/test_skin/test_stage_skin_fields.py": {
+  "private": 8
+ },
+ "tests/core/test_state/test_container.py": {
+  "call_asserts": 4,
+  "mocks": 4,
+  "private": 24
+ },
+ "tests/core/test_state/test_container_session_scope.py": {
+  "private": 14
+ },
+ "tests/core/test_state/test_data_namespace.py": {
+  "private": 2
+ },
+ "tests/core/test_state/test_di_wiring.py": {
+  "private": 5
+ },
+ "tests/core/test_state/test_integration.py": {
+  "private": 6
+ },
+ "tests/core/test_state/test_registry.py": {
+  "private": 16
+ },
+ "tests/core/test_state/test_session_data_namespace.py": {
+  "private": 4
+ },
+ "tests/core/test_state/test_session_manager_attach.py": {
+  "mocks": 2,
+  "private": 8
+ },
+ "tests/core/test_state/test_session_state_integration.py": {
+  "mocks": 2,
+  "private": 4
+ },
+ "tests/core/test_types/test_add_type.py": {
+  "private": 12
+ },
+ "tests/core/test_types/test_callback_absence.py": {
+  "private": 2
+ },
+ "tests/core/test_types/test_choices_custom_value.py": {
+  "private": 1
+ },
+ "tests/core/test_types/test_choices_type.py": {
+  "private": 1
+ },
+ "tests/core/test_types/test_drain_type.py": {
+  "private": 1
+ },
+ "tests/core/test_types/test_empty_array_port.py": {
+  "private": 1
+ },
+ "tests/core/test_types/test_field_serialization.py": {
+  "private": 1
+ },
+ "tests/core/test_types/test_immediate_guards.py": {
+  "private": 1
+ },
+ "tests/core/test_types/test_set_widget_config.py": {
+  "call_asserts": 1,
+  "mocks": 4,
+  "private": 2
+ },
+ "tests/core/test_types/test_signal_serialization.py": {
+  "private": 2
+ },
+ "tests/core/test_types/test_swinglet_port.py": {
+  "private": 2
+ },
+ "tests/core/test_types/test_type_for_python_type.py": {
+  "private": 5
+ },
+ "tests/core/test_types/test_wire.py": {
+  "private": 2
+ },
+ "tests/core/test_undo/test_collapse_expand.py": {
+  "private": 2
+ },
+ "tests/core/test_undo/test_dissolve_reroute.py": {
+  "new": 2,
+  "private": 4
+ },
+ "tests/core/test_undo/test_history_boundary.py": {
+  "private": 10
+ },
+ "tests/core/test_undo/test_history_manager.py": {
+  "private": 6
+ },
+ "tests/core/test_undo/test_history_snapshot.py": {
+  "private": 6
+ },
+ "tests/core/test_undo/test_metadata_node_pins.py": {
+  "private": 3
+ },
+ "tests/core/test_undo/test_paste_action.py": {
+  "new": 2,
+  "private": 11
+ },
+ "tests/core/test_undo/test_port_metadata.py": {
+  "private": 1
+ },
+ "tests/core/test_undo/test_rebuild_nodes_action.py": {
+  "private": 11
+ },
+ "tests/core/test_undo/test_refusals.py": {
+  "private": 4
+ },
+ "tests/core/test_undo/test_remove_pin_hooks.py": {
+  "private": 3
+ },
+ "tests/core/test_undo/test_set_property_action.py": {
+  "private": 5
+ },
+ "tests/core/test_undo/test_split_edge_reroute.py": {
+  "new": 3,
+  "private": 8
+ },
+ "tests/core/test_undo/test_value_actions.py": {
+  "private": 9
+ },
+ "tests/core/test_undo/test_value_history.py": {
+  "private": 12
+ },
+ "tests/core/test_undo/test_value_steps.py": {
+  "private": 11
+ },
+ "tests/core/test_validation/test_visual_pins.py": {
+  "new": 1
+ },
+ "tests/core/test_volumes/conftest.py": {
+  "private": 2
+ },
+ "tests/core/test_volumes/test_resolve.py": {
+  "private": 2
+ },
+ "tests/core/test_volumes/test_store.py": {
+  "private": 1
+ },
+ "tests/core/types/test_port_type_owned_fields.py": {
+  "private": 3
+ },
+ "tests/core/types/test_primitive_port_default.py": {
+  "private": 2
+ },
+ "tests/farmhand/conftest.py": {
+  "private": 2
+ },
+ "tests/farmhand/test_activity.py": {
+  "mocks": 3,
+  "private": 2
+ },
+ "tests/farmhand/test_activity_settings.py": {
+  "private": 1
+ },
+ "tests/farmhand/test_authoring_tools.py": {
+  "private": 2
+ },
+ "tests/farmhand/test_baseline_tools.py": {
+  "private": 2
+ },
+ "tests/farmhand/test_farmhand_access.py": {
+  "mocks": 1
+ },
+ "tests/farmhand/test_host_errors.py": {
+  "private": 2
+ },
+ "tests/farmhand/test_host_unit.py": {
+  "new": 3,
+  "private": 29
+ },
+ "tests/farmhand/test_inspect_node_rows.py": {
+  "private": 25
+ },
+ "tests/farmhand/test_save_graph_macro_access.py": {
+  "call_asserts": 4,
+  "mocks": 4
+ },
+ "tests/farmhand/test_server_integration.py": {
+  "private": 1
+ },
+ "tests/graph_editor/conftest.py": {
+  "mocks": 1
+ },
+ "tests/graph_editor/test_appearance_dropdown.py": {
+  "mocks": 5,
+  "private": 6
+ },
+ "tests/graph_editor/test_arrange_submenu.py": {
+  "call_asserts": 3,
+  "mocks": 9,
+  "new": 2,
+  "private": 11
+ },
+ "tests/graph_editor/test_canvas_event_gating.py": {
+  "call_asserts": 26,
+  "mocks": 34,
+  "new": 7,
+  "private": 26
+ },
+ "tests/graph_editor/test_center_on_node.py": {
+  "call_asserts": 3,
+  "mocks": 1,
+  "new": 1
+ },
+ "tests/graph_editor/test_client_teardown.py": {
+  "call_asserts": 1,
+  "mocks": 1,
+  "new": 1,
+  "private": 4
+ },
+ "tests/graph_editor/test_collapse_toolbar_button.py": {
+  "mocks": 2,
+  "private": 6
+ },
+ "tests/graph_editor/test_context_menu_setting_verbs.py": {
+  "new": 1,
+  "private": 19
+ },
+ "tests/graph_editor/test_edit_instance.py": {
+  "call_asserts": 2,
+  "mocks": 4,
+  "private": 38
+ },
+ "tests/graph_editor/test_enter_by_navigation.py": {
+  "call_asserts": 3,
+  "mocks": 2,
+  "private": 8
+ },
+ "tests/graph_editor/test_fold_toggle_route.py": {
+  "private": 10
+ },
+ "tests/graph_editor/test_gesture_requires_map.py": {
+  "mocks": 6,
+  "new": 1,
+  "private": 4
+ },
+ "tests/graph_editor/test_graph_editor_commands.py": {
+  "call_asserts": 31,
+  "mocks": 40,
+  "new": 3,
+  "private": 77
+ },
+ "tests/graph_editor/test_graph_editor_dirty_sync.py": {
+  "call_asserts": 2,
+  "mocks": 6,
+  "new": 2,
+  "private": 6
+ },
+ "tests/graph_editor/test_graph_editor_levels.py": {
+  "call_asserts": 20,
+  "mocks": 46,
+  "private": 105
+ },
+ "tests/graph_editor/test_graph_editor_lock.py": {
+  "call_asserts": 4,
+  "mocks": 18,
+  "new": 2,
+  "private": 37
+ },
+ "tests/graph_editor/test_graph_editor_placement_levels.py": {
+  "call_asserts": 34,
+  "mocks": 32,
+  "new": 1,
+  "private": 120
+ },
+ "tests/graph_editor/test_graph_editor_reveal_instance.py": {
+  "call_asserts": 17,
+  "mocks": 26,
+  "private": 38
+ },
+ "tests/graph_editor/test_graph_editor_session_claim.py": {
+  "call_asserts": 3,
+  "mocks": 19,
+  "new": 1,
+  "private": 35
+ },
+ "tests/graph_editor/test_graph_editor_views.py": {
+  "call_asserts": 30,
+  "mocks": 34,
+  "new": 2,
+  "private": 112
+ },
+ "tests/graph_editor/test_group_verbs.py": {
+  "call_asserts": 6,
+  "mocks": 16,
+  "new": 3,
+  "private": 3
+ },
+ "tests/graph_editor/test_history_editor.py": {
+  "mocks": 1,
+  "private": 7
+ },
+ "tests/graph_editor/test_history_origins.py": {
+  "private": 9
+ },
+ "tests/graph_editor/test_inset_skin.py": {
+  "private": 10
+ },
+ "tests/graph_editor/test_inset_view.py": {
+  "private": 7
+ },
+ "tests/graph_editor/test_layout_submenu.py": {
+  "call_asserts": 14,
+  "mocks": 16,
+  "new": 5,
+  "private": 17
+ },
+ "tests/graph_editor/test_level_routes.py": {
+  "call_asserts": 1,
+  "private": 7
+ },
+ "tests/graph_editor/test_lock_toolbar_button.py": {
+  "mocks": 6,
+  "private": 9
+ },
+ "tests/graph_editor/test_locked_node_delete_skip.py": {
+  "call_asserts": 5,
+  "mocks": 3,
+  "new": 1
+ },
+ "tests/graph_editor/test_new_node_flow.py": {
+  "mocks": 3,
+  "new": 1
+ },
+ "tests/graph_editor/test_new_node_flow_render.py": {
+  "private": 1
+ },
+ "tests/graph_editor/test_port_pen.py": {
+  "call_asserts": 3,
+  "mocks": 3,
+  "private": 3
+ },
+ "tests/graph_editor/test_rebuild_submenu.py": {
+  "mocks": 2,
+  "private": 5
+ },
+ "tests/graph_editor/test_save_shown_only_when_dirty.py": {
+  "call_asserts": 9,
+  "mocks": 8,
+  "new": 3,
+  "private": 39
+ },
+ "tests/graph_editor/test_selection_toolbar_provider.py": {
+  "call_asserts": 22,
+  "mocks": 33,
+  "private": 26
+ },
+ "tests/graph_editor/test_stage_creation.py": {
+  "call_asserts": 1,
+  "mocks": 4,
+  "new": 1,
+  "private": 4
+ },
+ "tests/graph_editor/test_stage_folds.py": {
+  "private": 4
+ },
+ "tests/graph_editor/test_stage_parity.py": {
+  "call_asserts": 12,
+  "mocks": 19,
+  "new": 7,
+  "private": 18
+ },
+ "tests/graph_editor/test_stand_in_canvas.py": {
+  "call_asserts": 1,
+  "mocks": 5
+ },
+ "tests/graph_editor/test_structure_edits.py": {
+  "private": 2
+ },
+ "tests/graph_editor/test_subgraph_container.py": {
+  "mocks": 12
+ },
+ "tests/graph_editor/test_toolbar_follows_selection.py": {
+  "call_asserts": 6,
+  "mocks": 1,
+  "new": 1,
+  "private": 15
+ },
+ "tests/graph_editor/test_toolbar_wiring.py": {
+  "mocks": 1,
+  "private": 2
+ },
+ "tests/graph_editor/test_trim_canvas.py": {
+  "call_asserts": 11,
+  "mocks": 9,
+  "new": 2,
+  "private": 3
+ },
+ "tests/graph_editor/test_ui_node_resubscribe.py": {
+  "private": 12
+ },
+ "tests/graph_editor/test_ui_node_stacking.py": {
+  "private": 16
+ },
+ "tests/graph_editor/test_ui_node_stage_skin.py": {
+  "private": 10
+ },
+ "tests/haystack/test_autorestart.py": {
+  "mocks": 19,
+  "new": 1,
+  "private": 15
+ },
+ "tests/haystack/test_compile_leaves_nothing_running.py": {
+  "mocks": 1,
+  "private": 3
+ },
+ "tests/haystack/test_edit_macro_access.py": {
+  "call_asserts": 3,
+  "mocks": 4,
+  "private": 1
+ },
+ "tests/haystack/test_exception_bail_policy.py": {
+  "call_asserts": 6,
+  "mocks": 6,
+  "private": 4
+ },
+ "tests/haystack/test_flow_meter.py": {
+  "mocks": 6,
+  "private": 35
+ },
+ "tests/haystack/test_graph_entry.py": {
+  "call_asserts": 1,
+  "mocks": 28
+ },
+ "tests/haystack/test_graph_entry_compile.py": {
+  "call_asserts": 7,
+  "mocks": 15
+ },
+ "tests/haystack/test_graph_run_settings.py": {
+  "private": 5
+ },
+ "tests/haystack/test_graph_run_settings_panel.py": {
+  "mocks": 8
+ },
+ "tests/haystack/test_haystack_settings.py": {
+  "private": 2
+ },
+ "tests/haystack/test_haystack_settings_panel.py": {
+  "mocks": 2,
+  "new": 1,
+  "private": 1
+ },
+ "tests/haystack/test_haystack_state.py": {
+  "call_asserts": 19,
+  "mocks": 33,
+  "private": 98
+ },
+ "tests/haystack/test_macro_entries.py": {
+  "call_asserts": 1,
+  "mocks": 6,
+  "private": 14
+ },
+ "tests/haystack/test_notice_row.py": {
+  "call_asserts": 1,
+  "mocks": 6,
+  "private": 10
+ },
+ "tests/haystack/test_open_in_haystack_panel.py": {
+  "mocks": 3
+ },
+ "tests/haystack/test_persistence.py": {
+  "call_asserts": 4,
+  "mocks": 45
+ },
+ "tests/haystack/test_unsaved_markers.py": {
+  "call_asserts": 1,
+  "mocks": 3,
+  "private": 2
+ },
+ "tests/haystack/test_update_macro.py": {
+  "call_asserts": 16,
+  "mocks": 6,
+  "new": 1,
+  "private": 17
+ },
+ "tests/image/test_depth.py": {
+  "private": 1
+ },
+ "tests/image/test_image_event_node.py": {
+  "mocks": 2
+ },
+ "tests/image/test_image_fields.py": {
+  "private": 6
+ },
+ "tests/image/test_image_settings_panel.py": {
+  "mocks": 2,
+  "new": 1
+ },
+ "tests/image/test_image_types.py": {
+  "private": 2
+ },
+ "tests/image/test_image_value.py": {
+  "private": 4
+ },
+ "tests/image/test_load_image_node.py": {
+  "mocks": 6
+ },
+ "tests/image/test_save_image_node.py": {
+  "mocks": 3,
+  "private": 2
+ },
+ "tests/image/test_view_image_node.py": {
+  "mocks": 1
+ },
+ "tests/image/test_viewer_backend.py": {
+  "private": 3
+ },
+ "tests/libraries/test_clipboard_reactive.py": {
+  "call_asserts": 2,
+  "mocks": 7
+ },
+ "tests/libraries/test_surfaces_have_ids.py": {
+  "mocks": 2,
+  "private": 2
+ },
+ "tests/marketplace/test_component_drilldown.py": {
+  "private": 2
+ },
+ "tests/marketplace/test_deprecation_ui.py": {
+  "mocks": 6,
+  "private": 4
+ },
+ "tests/marketplace/test_fetch_overview_cached.py": {
+  "new": 1
+ },
+ "tests/marketplace/test_library_browser_render.py": {
+  "call_asserts": 3,
+  "mocks": 4,
+  "private": 10
+ },
+ "tests/marketplace/test_notes_click_target.py": {
+  "mocks": 1,
+  "private": 4
+ },
+ "tests/marketplace/test_update_identity_quoting.py": {
+  "mocks": 2,
+  "new": 2
+ },
+ "tests/marketstall/test_haybale_dataclass.py": {
+  "private": 1
+ },
+ "tests/marketstall/test_refresh.py": {
+  "mocks": 5
+ },
+ "tests/models/conftest.py": {
+  "private": 1
+ },
+ "tests/models/test_download.py": {
+  "private": 1
+ },
+ "tests/models/test_index.py": {
+  "call_asserts": 2
+ },
+ "tests/models/test_matcher.py": {
+  "new": 1
+ },
+ "tests/models/test_model_ref.py": {
+  "private": 1
+ },
+ "tests/models/test_model_ref_widget.py": {
+  "private": 31
+ },
+ "tests/models/test_model_tools.py": {
+  "private": 1
+ },
+ "tests/models/test_models_editor.py": {
+  "call_asserts": 3,
+  "mocks": 1,
+  "private": 38
+ },
+ "tests/models/test_models_settings_panel.py": {
+  "mocks": 2,
+  "new": 1
+ },
+ "tests/models/test_models_state.py": {
+  "private": 7
+ },
+ "tests/models/test_needs.py": {
+  "private": 41
+ },
+ "tests/models/test_receive.py": {
+  "private": 6
+ },
+ "tests/models/test_resolve_model.py": {
+  "private": 1
+ },
+ "tests/rename/test_keymap.py": {
+  "call_asserts": 1
+ },
+ "tests/security/test_no_false_negatives.py": {
+  "private": 2
+ },
+ "tests/share_flow/test_failure_posture.py": {
+  "call_asserts": 4
+ },
+ "tests/share_pipeline/test_dependencies_step.py": {
+  "private": 1
+ },
+ "tests/share_pipeline/test_framework_step.py": {
+  "mocks": 2,
+  "private": 2
+ },
+ "tests/share_pipeline/test_preconditions.py": {
+  "private": 5
+ },
+ "tests/studio/test_app/test_client_lifecycle.py": {
+  "call_asserts": 8,
+  "mocks": 9,
+  "new": 1,
+  "private": 13
+ },
+ "tests/studio/test_app/test_no_browser_flag.py": {
+  "call_asserts": 5,
+  "new": 1,
+  "private": 1
+ },
+ "tests/studio/test_code_intelligence_provider.py": {
+  "private": 1
+ },
+ "tests/studio/test_component_access_classification.py": {
+  "mocks": 3,
+  "private": 17
+ },
+ "tests/studio/test_docs/test_generate.py": {
+  "private": 5
+ },
+ "tests/studio/test_error_hooks.py": {
+  "call_asserts": 9,
+  "mocks": 6,
+  "private": 4
+ },
+ "tests/studio/test_error_navigation.py": {
+  "call_asserts": 19,
+  "mocks": 17,
+  "private": 5
+ },
+ "tests/studio/test_errors_editor_navigation.py": {
+  "mocks": 9,
+  "new": 5,
+  "private": 18
+ },
+ "tests/studio/test_file_viewer_on_focus.py": {
+  "mocks": 1
+ },
+ "tests/studio/test_graph_editor_on_focus.py": {
+  "mocks": 2,
+  "private": 3
+ },
+ "tests/studio/test_haystack_editor_remove.py": {
+  "call_asserts": 14,
+  "mocks": 13,
+  "private": 7
+ },
+ "tests/studio/test_haystack_editor_reveal_instance.py": {
+  "call_asserts": 6,
+  "mocks": 5,
+  "private": 6
+ },
+ "tests/studio/test_haystack_editor_tiers.py": {
+  "call_asserts": 20,
+  "mocks": 15,
+  "private": 24
+ },
+ "tests/studio/test_library_overview_on_context.py": {
+  "call_asserts": 1,
+  "mocks": 2,
+  "private": 4
+ },
+ "tests/studio/test_log_editor.py": {
+  "mocks": 2,
+  "private": 2
+ },
+ "tests/studio/test_network/test_ip_allowlist_wiring.py": {
+  "call_asserts": 7,
+  "new": 3,
+  "private": 9
+ },
+ "tests/studio/test_roster_editor.py": {
+  "call_asserts": 2,
+  "mocks": 3,
+  "private": 2
+ },
+ "tests/studio/test_shortcuts_editor.py": {
+  "call_asserts": 2,
+  "mocks": 1,
+  "private": 4
+ },
+ "tests/studio/test_volumes_changed_bridge.py": {
+  "private": 4
+ },
+ "tests/test_haystack_state_rename.py": {
+  "call_asserts": 1,
+  "mocks": 1,
+  "new": 1,
+  "private": 2
+ },
+ "tests/test_library_manager_dep_gating.py": {
+  "mocks": 10
+ },
+ "tests/test_library_manager_dry_run.py": {
+  "call_asserts": 5,
+  "mocks": 3,
+  "new": 1,
+  "private": 16
+ },
+ "tests/test_library_manager_hints.py": {
+  "mocks": 25
+ },
+ "tests/test_library_manager_marketplace_writes.py": {
+  "mocks": 1,
+  "new": 1
+ },
+ "tests/test_library_operation_progress_modal.py": {
+  "private": 21
+ },
+ "tests/test_marketplace_state.py": {
+  "private": 2
+ },
+ "tests/test_refresh_flow_ui.py": {
+  "mocks": 2
+ },
+ "tests/test_share_cli.py": {
+  "call_asserts": 1,
+  "mocks": 2
+ },
+ "tests/test_studio_cli.py": {
+  "private": 11
+ },
+ "tests/test_update_library_identity_os.py": {
+  "new": 2
+ },
+ "tests/ui/components/zoom/test_viewport_api.py": {
+  "private": 3
+ },
+ "tests/ui/graph_canvas/test_node_detail_attr.py": {
+  "call_asserts": 1,
+  "mocks": 3,
+  "new": 1,
+  "private": 8
+ },
+ "tests/ui/graph_canvas/test_node_enterable_attr.py": {
+  "mocks": 2,
+  "new": 1,
+  "private": 3
+ },
+ "tests/ui/graph_canvas/test_node_size_apply.py": {
+  "call_asserts": 9,
+  "mocks": 7,
+  "new": 1,
+  "private": 33
+ },
+ "tests/ui/graph_canvas/test_pin_menu_panels.py": {
+  "call_asserts": 1,
+  "mocks": 3,
+  "private": 2
+ },
+ "tests/ui/graph_canvas/test_selection_edit_menu.py": {
+  "mocks": 3,
+  "private": 4
+ },
+ "tests/ui/graph_canvas/test_session_context_menu_provider.py": {
+  "call_asserts": 7,
+  "mocks": 24,
+  "private": 52
+ },
+ "tests/ui/harness/routes.py": {
+  "mocks": 9,
+  "private": 27
+ },
+ "tests/ui/harness/test_hover_tip.py": {
+  "private": 1
+ },
+ "tests/ui/keymap/test_keymap.py": {
+  "call_asserts": 3,
+  "mocks": 7
+ },
+ "tests/ui/panel/render_ctx.py": {
+  "mocks": 3
+ },
+ "tests/ui/panel/test_delete_node_panel_example.py": {
+  "mocks": 1
+ },
+ "tests/ui/panel/test_developer_row_menu.py": {
+  "call_asserts": 2,
+  "private": 9
+ },
+ "tests/ui/panel/test_panel_access.py": {
+  "mocks": 5
+ },
+ "tests/ui/panel/test_panel_registry_class_keyed.py": {
+  "private": 9
+ },
+ "tests/ui/panel/test_panel_rendering.py": {
+  "call_asserts": 1,
+  "mocks": 14
+ },
+ "tests/ui/panel/test_phase1_integration.py": {
+  "mocks": 2,
+  "private": 4
+ },
+ "tests/ui/panel/test_ports_panel_reorder.py": {
+  "private": 14
+ },
+ "tests/ui/panel/test_ports_panel_visibility.py": {
+  "private": 9
+ },
+ "tests/ui/panel/test_promoted_row_state.py": {
+  "private": 13
+ },
+ "tests/ui/panel/test_readonly_row.py": {
+  "private": 1
+ },
+ "tests/ui/panel/test_redraw_coordinator.py": {
+  "private": 12
+ },
+ "tests/ui/panel/test_registry_row_reset.py": {
+  "private": 2
+ },
+ "tests/ui/panel/test_render_settings_echo.py": {
+  "private": 2
+ },
+ "tests/ui/panel/test_render_settings_route.py": {
+  "private": 25
+ },
+ "tests/ui/panel/test_render_settings_subscription.py": {
+  "private": 13
+ },
+ "tests/ui/panel/test_render_surface.py": {
+  "mocks": 2,
+  "private": 18
+ },
+ "tests/ui/panel/test_submenu_sibling_groups.py": {
+  "mocks": 2,
+  "private": 19
+ },
+ "tests/ui/panel/test_ui_state_row_state.py": {
+  "private": 30
+ },
+ "tests/ui/panels/test_selection_forms.py": {
+  "call_asserts": 2,
+  "mocks": 4,
+  "private": 11
+ },
+ "tests/ui/properties_editor/test_event_bus_migration.py": {
+  "mocks": 11,
+  "private": 20
+ },
+ "tests/ui/properties_editor/test_toolbar_discovery.py": {
+  "private": 11
+ },
+ "tests/ui/skin/test_annotation_skin.py": {
+  "private": 2
+ },
+ "tests/ui/skin/test_card_cleanup.py": {
+  "call_asserts": 5,
+  "mocks": 2,
+  "private": 1
+ },
+ "tests/ui/skin/test_collapsed_layout_direction.py": {
+  "private": 21
+ },
+ "tests/ui/skin/test_default_skins_home.py": {
+  "new": 1,
+  "private": 7
+ },
+ "tests/ui/skin/test_detail_render.py": {
+  "private": 6
+ },
+ "tests/ui/skin/test_fold_header.py": {
+  "private": 5
+ },
+ "tests/ui/skin/test_fold_lane_rendering.py": {
+  "private": 7
+ },
+ "tests/ui/skin/test_node_skin_is_collapsed.py": {
+  "new": 3
+ },
+ "tests/ui/skin/test_node_skin_settings.py": {
+  "private": 1
+ },
+ "tests/ui/skin/test_pin_icon_resolution.py": {
+  "private": 1
+ },
+ "tests/ui/skin/test_pin_icon_resolver.py": {
+  "private": 1
+ },
+ "tests/ui/skin/test_pin_native_tag_contract.py": {
+  "private": 9
+ },
+ "tests/ui/skin/test_pin_render_layout.py": {
+  "private": 11
+ },
+ "tests/ui/skin/test_pin_wire_attribute.py": {
+  "private": 4
+ },
+ "tests/ui/skin/test_port_row_depth_indent.py": {
+  "new": 1,
+  "private": 17
+ },
+ "tests/ui/skin/test_render_setting_widget.py": {
+  "call_asserts": 8,
+  "mocks": 7,
+  "private": 4
+ },
+ "tests/ui/skin/test_requires_stamp.py": {
+  "private": 9
+ },
+ "tests/ui/skin/test_skin_factory_subscribers.py": {
+  "call_asserts": 8,
+  "mocks": 10,
+  "new": 1,
+  "private": 5
+ },
+ "tests/ui/skin/test_skin_markers.py": {
+  "mocks": 1,
+  "private": 1
+ },
+ "tests/ui/skin/test_stage_render.py": {
+  "private": 30
+ },
+ "tests/ui/skin/test_title_skin.py": {
+  "private": 6
+ },
+ "tests/ui/skin/test_tooltip_triggers.py": {
+  "private": 9
+ },
+ "tests/ui/skin/test_widget_node_skin.py": {
+  "new": 1,
+  "private": 23
+ },
+ "tests/ui/test_account_menu.py": {
+  "call_asserts": 2,
+  "mocks": 15,
+  "private": 5
+ },
+ "tests/ui/test_active_slot_css.py": {
+  "private": 1
+ },
+ "tests/ui/test_activity_editor.py": {
+  "call_asserts": 2,
+  "mocks": 6,
+  "new": 2,
+  "private": 2
+ },
+ "tests/ui/test_activity_settings_panel.py": {
+  "mocks": 2,
+  "new": 1
+ },
+ "tests/ui/test_app_shell.py": {
+  "call_asserts": 9,
+  "mocks": 11,
+  "new": 1,
+  "private": 17
+ },
+ "tests/ui/test_canvas_edge_props.py": {
+  "private": 2
+ },
+ "tests/ui/test_canvas_handlers/test_chunked_sync_modal_teardown.py": {
+  "call_asserts": 3,
+  "mocks": 3,
+  "new": 1,
+  "private": 8
+ },
+ "tests/ui/test_canvas_handlers/test_context_menu_handlers.py": {
+  "call_asserts": 1,
+  "mocks": 2
+ },
+ "tests/ui/test_canvas_handlers/test_create_node_panel.py": {
+  "call_asserts": 2,
+  "mocks": 10
+ },
+ "tests/ui/test_canvas_handlers/test_edge_visual_state.py": {
+  "private": 1
+ },
+ "tests/ui/test_canvas_handlers/test_graph_load_modal.py": {
+  "call_asserts": 12,
+  "mocks": 3,
+  "private": 11
+ },
+ "tests/ui/test_canvas_handlers/test_haybale_context_menu_panels.py": {
+  "mocks": 5
+ },
+ "tests/ui/test_canvas_handlers/test_interaction_handlers.py": {
+  "call_asserts": 6,
+  "mocks": 1
+ },
+ "tests/ui/test_canvas_handlers/test_manager_props_subscriptions.py": {
+  "call_asserts": 3,
+  "mocks": 3,
+  "new": 1,
+  "private": 4
+ },
+ "tests/ui/test_canvas_handlers/test_node_errors_panel_focus.py": {
+  "mocks": 2
+ },
+ "tests/ui/test_canvas_handlers/test_resize_commit.py": {
+  "call_asserts": 15,
+  "mocks": 6
+ },
+ "tests/ui/test_canvas_handlers/test_selection_handlers.py": {
+  "call_asserts": 36,
+  "mocks": 41,
+  "new": 3,
+  "private": 4
+ },
+ "tests/ui/test_canvas_handlers/test_selection_panels_unified.py": {
+  "mocks": 3
+ },
+ "tests/ui/test_canvas_handlers/test_session_context_menu_provider.py": {
+  "call_asserts": 7,
+  "mocks": 16,
+  "private": 8
+ },
+ "tests/ui/test_canvas_handlers/test_stage_visual_layer.py": {
+  "call_asserts": 15,
+  "mocks": 12,
+  "private": 2
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_auto_wire.py": {
+  "call_asserts": 4,
+  "mocks": 7,
+  "private": 4
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_card_order.py": {
+  "mocks": 6
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_chunked_sync.py": {
+  "call_asserts": 5,
+  "mocks": 39,
+  "private": 14
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_handlers.py": {
+  "call_asserts": 24,
+  "mocks": 29,
+  "private": 1
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_new_node_access.py": {
+  "call_asserts": 6,
+  "mocks": 12
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_promote_access.py": {
+  "call_asserts": 3,
+  "mocks": 9
+ },
+ "tests/ui/test_canvas_handlers/test_visual_layer_revert.py": {
+  "call_asserts": 3,
+  "mocks": 11
+ },
+ "tests/ui/test_count_badge.py": {
+  "private": 2
+ },
+ "tests/ui/test_developer_mode_panel.py": {
+  "mocks": 3,
+  "new": 1,
+  "private": 3
+ },
+ "tests/ui/test_dropdown.py": {
+  "private": 27
+ },
+ "tests/ui/test_editor_base_render_tab.py": {
+  "private": 7
+ },
+ "tests/ui/test_editor_command_delivery.py": {
+  "mocks": 3,
+  "private": 1
+ },
+ "tests/ui/test_editor_handler_dispatch.py": {
+  "mocks": 3,
+  "private": 20
+ },
+ "tests/ui/test_editor_registry.py": {
+  "private": 20
+ },
+ "tests/ui/test_editor_wrapper.py": {
+  "private": 42
+ },
+ "tests/ui/test_editor_wrapper_set_dirty.py": {
+  "call_asserts": 3,
+  "mocks": 3,
+  "new": 4,
+  "private": 13
+ },
+ "tests/ui/test_file_browser_menu/test_file_surface.py": {
+  "mocks": 2
+ },
+ "tests/ui/test_file_browser_menu/test_open_in_panel_smoke.py": {
+  "call_asserts": 4,
+  "mocks": 10,
+  "private": 2
+ },
+ "tests/ui/test_file_browser_menu/test_session_file_menu_provider.py": {
+  "call_asserts": 7,
+  "mocks": 10,
+  "private": 1
+ },
+ "tests/ui/test_flyout_nesting.py": {
+  "private": 86
+ },
+ "tests/ui/test_key_hint.py": {
+  "private": 3
+ },
+ "tests/ui/test_menu_row.py": {
+  "private": 18
+ },
+ "tests/ui/test_nested_render_mechanics.py": {
+  "private": 7
+ },
+ "tests/ui/test_node_theme.py": {
+  "private": 9
+ },
+ "tests/ui/test_panel_redraw_union.py": {
+  "private": 5
+ },
+ "tests/ui/test_panel_registry.py": {
+  "private": 20
+ },
+ "tests/ui/test_popup_discard_lifecycle.py": {
+  "private": 3
+ },
+ "tests/ui/test_reveal_on_context.py": {
+  "private": 6
+ },
+ "tests/ui/test_reveal_on_dispatch.py": {
+  "private": 3
+ },
+ "tests/ui/test_select_field_popup_z.py": {
+  "private": 5
+ },
+ "tests/ui/test_session_manager.py": {
+  "mocks": 8,
+  "private": 2
+ },
+ "tests/ui/test_shell_account_chrome.py": {
+  "mocks": 2,
+  "private": 2
+ },
+ "tests/ui/test_shell_keymap.py": {
+  "call_asserts": 6,
+  "mocks": 1,
+  "private": 8
+ },
+ "tests/ui/test_signal_bus.py": {
+  "call_asserts": 3,
+  "mocks": 6,
+  "private": 1
+ },
+ "tests/ui/test_signals_vocabulary.py": {
+  "call_asserts": 10,
+  "mocks": 45,
+  "private": 2
+ },
+ "tests/ui/test_slot.py": {
+  "private": 45
+ },
+ "tests/ui/test_slot_access.py": {
+  "mocks": 6,
+  "private": 11
+ },
+ "tests/ui/test_slot_aside.py": {
+  "private": 14
+ },
+ "tests/ui/test_slot_bars.py": {
+  "private": 1
+ },
+ "tests/ui/test_slot_icon.py": {
+  "private": 10
+ },
+ "tests/ui/test_slot_on_focus.py": {
+  "mocks": 5,
+  "private": 9
+ },
+ "tests/ui/test_slot_tab.py": {
+  "private": 31
+ },
+ "tests/ui/test_theme_registry.py": {
+  "private": 3
+ },
+ "tests/ui/test_workbench_theme.py": {
+  "private": 9
+ },
+ "tests/ui/widget/_sync_fixtures.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_annotation_text_widget.py": {
+  "private": 3
+ },
+ "tests/ui/widget/test_array_widget.py": {
+  "private": 55
+ },
+ "tests/ui/widget/test_arrow_head_widget.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_bind_nested.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_button_widget.py": {
+  "private": 10
+ },
+ "tests/ui/widget/test_cleanup_after_field_swap.py": {
+  "private": 3
+ },
+ "tests/ui/widget/test_expects_arguments_cache.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_fold_widget.py": {
+  "private": 8
+ },
+ "tests/ui/widget/test_label_widget.py": {
+  "private": 2
+ },
+ "tests/ui/widget/test_linked_widget_writes.py": {
+  "private": 4
+ },
+ "tests/ui/widget/test_menu_widget_live_options.py": {
+  "private": 4
+ },
+ "tests/ui/widget/test_menu_widget_new_values.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_menu_widget_options.py": {
+  "call_asserts": 7,
+  "mocks": 6
+ },
+ "tests/ui/widget/test_number_widget_int_precision.py": {
+  "private": 7
+ },
+ "tests/ui/widget/test_optional_widget.py": {
+  "private": 22
+ },
+ "tests/ui/widget/test_path_widget.py": {
+  "private": 2
+ },
+ "tests/ui/widget/test_progress_widget.py": {
+  "private": 14
+ },
+ "tests/ui/widget/test_routed_widgets.py": {
+  "call_asserts": 4,
+  "mocks": 3,
+  "private": 14
+ },
+ "tests/ui/widget/test_set_enabled.py": {
+  "private": 4
+ },
+ "tests/ui/widget/test_single_activation.py": {
+  "private": 6
+ },
+ "tests/ui/widget/test_skin_render_profile.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_slider_widget_drag_end.py": {
+  "private": 2
+ },
+ "tests/ui/widget/test_text_widget_commit.py": {
+  "private": 6
+ },
+ "tests/ui/widget/test_widget_cleanup_anchor.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_widget_cost_attribution.py": {
+  "private": 1
+ },
+ "tests/ui/widget/test_widget_without_own_value.py": {
+  "private": 2
+ },
+ "tests/update/test_update_confirmed.py": {
+  "private": 1
+ }
+}

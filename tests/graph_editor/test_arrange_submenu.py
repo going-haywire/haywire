@@ -135,7 +135,7 @@ async def test_arrange_row_hosts_the_four_verbs_and_stays_live(user: User) -> No
     rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
     assert rows
     assert "hw-disabled" not in rows[0]._classes
-    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c._classes]
+    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c.classes]
     assert len(menu_rows) == 5, "the Arrange row plus its four verbs"
 
 
@@ -147,7 +147,7 @@ async def test_arrange_row_greys_without_a_selection(user: User) -> None:
     rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
     assert rows
     assert "hw-disabled" in rows[0]._classes
-    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c._classes]
+    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c.classes]
     assert len(menu_rows) == 1, "only the Arrange row, no verbs"
 
 

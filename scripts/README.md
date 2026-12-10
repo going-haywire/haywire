@@ -10,6 +10,7 @@ Maintenance scripts run by humans or CI.
 | `generate_marketstall.py`   | CI marketstall generator for the published packages.                 |
 | `generate_reference.py`     | Generate the API and CLI references and the ADR index into `docs/`; `--check` fails on a missing docstring or help text. |
 | `generate_scenes.py`        | Take the studio pictures the docs link (`docs/images/scenes/`) from a scratch studio, one per scene in `scenes.py`; `--check` fails on a scene no page links or a picture no scene makes. |
+| `test_seams.py`             | Count per test file the ways tests go around their seams (CS-V2, CS-V3); `--check` fails when a count rises above `tests/seam_baseline.json`. |
 | `bake_docs.py`              | Bake `docs/` for the haywire-core wheel, after `generate_reference.py`. |
 | `worktree_setup.py`         | Ready a new git worktree: branch, links, environment, studio port.   |
 | `release_sweep.py`          | Report what a release means for the organisation's libraries.        |
