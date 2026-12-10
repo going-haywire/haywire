@@ -5667,6 +5667,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#cs-v9-a-test-can-fail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CS-V9 · A test can fail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sources-for-tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6718,6 +6729,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#cs-v9-a-test-can-fail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CS-V9 · A test can fail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sources-for-tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7286,7 +7308,9 @@ behaviour:</p>
 change-detector test (<a href="#sources-for-tests">Google Testing Blog</a>).
 <strong>Enforced by</strong>: review; ruff <code>TID251</code> on <code>inspect.signature</code>, <code>inspect.getsource</code> and
 <code>inspect.getsourcelines</code> in <code>tests/</code> (<code>tests/ruff.toml</code>); a scan of a whole module for an
-invariant (its imports, its layering) keeps a <code>noqa</code> with its reason. <strong>Scope</strong>: repo.</p>
+invariant (its imports, its layering) keeps a <code>noqa</code> with its reason; <code>scripts/test_seams.py</code>
+in CI, whose counts of private reads and <code>__new__</code> builds per file (<code>tests/seam_baseline.json</code>)
+may only fall. <strong>Scope</strong>: repo.</p>
 <h3 id="cs-v3-a-double-stands-only-at-the-edge-of-the-process">CS-V3 · A double stands only at the edge of the process<a class="headerlink" href="#cs-v3-a-double-stands-only-at-the-edge-of-the-process" title="Permanent link">&para;</a></h3>
 <p>Fake what the test can't control: audio devices, the network, the clock, subprocesses,
 model downloads. Everything inside the process is real: a graph, a library system
@@ -7304,7 +7328,8 @@ value.</p>
 when the code is refactored (<a href="#sources-for-tests">Software Engineering at Google</a>, ch. 13).
 <code>master</code> carries 553 call assertions in 101 test files. A mock graph behaves unlike a real
 one: <a href="https://github.com/going-haywire/haywire/blob/master/.insights/project_execution_group_lock_order.md">project_execution_group_lock_order.md</a>.
-<strong>Enforced by</strong>: review. <strong>Scope</strong>: repo.</p>
+<strong>Enforced by</strong>: review; <code>scripts/test_seams.py</code> in CI, whose counts of mocks and call checks
+per file (<code>tests/seam_baseline.json</code>) may only fall. <strong>Scope</strong>: repo.</p>
 <h3 id="cs-v4-one-behaviour-per-test-and-one-case-per-path-and-per-boundary">CS-V4 · One behaviour per test, and one case per path and per boundary<a class="headerlink" href="#cs-v4-one-behaviour-per-test-and-one-case-per-path-and-per-boundary" title="Permanent link">&para;</a></h3>
 <p>The name states the behaviour as a sentence (<code>test_a_submitted_questionnaire_offers_discard_only</code>),
 not the method it calls. A parametrized case belongs if it takes a different path through
@@ -7358,6 +7383,24 @@ reads text belongs to the <code>user</code> fixture.</p>
 <p><strong>Why</strong>: on <code>master</code> at <code>-n 4</code>, 459 browser tests take 264 s and 10,964 others take 272 s,
 so a browser test costs about 23 times as much.
 <strong>Enforced by</strong>: review. <strong>Scope</strong>: repo.</p>
+<h3 id="cs-v9-a-test-can-fail">CS-V9 · A test can fail<a class="headerlink" href="#cs-v9-a-test-can-fail" title="Permanent link">&para;</a></h3>
+<p>Before it checks that something holds, a test makes sure the thing is there: <code>all()</code>,
+<code>every()</code> and a loop are true of nothing, a wait that times out returns <code>False</code> without
+raising, and a locator that finds no element finds no fault in it. Plant the bug the test
+is for (delete the call, flip the condition) and see it fail.</p>
+<p>✗ (<code>tests/ui/harness/test_inspector_gate.py</code>, before #442)</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">assert</span> <span class="n">page</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="s2">&quot;(sel) =&gt; [...document.querySelectorAll(sel + &#39; *&#39;)]&quot;</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>                     <span class="s2">&quot;.every((el) =&gt; !window.hwAccess.isGated(el))&quot;</span><span class="p">,</span> <span class="n">info</span><span class="p">)</span>
+</span></code></pre></div>
+<p>✓ check first that the panel drew its rows, then that none of them is gated:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">expect</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">locator</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">info</span><span class="si">}</span><span class="s2"> .q-btn&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">first</span><span class="p">)</span><span class="o">.</span><span class="n">to_be_visible</span><span class="p">()</span>
+</span></code></pre></div>
+<p><strong>Why</strong>: a test that cannot fail protects nothing and still counts as coverage. The
+inspector-gate check above passed on a panel with no rows; only a text locator, which
+CS-V6 removes, had kept it honest. In the purge passes of #441 and #442, planted bugs
+found 6 behaviours no test guarded.
+<strong>Enforced by</strong>: review, with a planted bug for each test written or deleted;
+mutation testing of changed code, nightly. <strong>Scope</strong>: repo.</p>
 <h3 id="sources-for-tests">Sources for tests<a class="headerlink" href="#sources-for-tests" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Vladimir Khorikov, <em>Unit Testing: Principles, Practices, and Patterns</em>,
