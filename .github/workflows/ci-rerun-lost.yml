@@ -1,0 +1,48 @@
+# Reruns, once, the macOS jobs of a CI run that GitHub lost: no macOS runner took them, so
+# GitHub cancelled them after 15 minutes without a step, with the annotation "The job was
+# not acquired by Runner of type hosted even after multiple attempts" (#454). The merge
+# guard wants a passed macOS check, so a lost job blocked the merge until a person reran
+# it. scripts/rerun_lost_jobs.py decides: first attempt only, every job that did not pass
+# is a lost macOS job, and no newer CI run exists for the branch; anything else is left
+# for a person.
+#
+# Runs on workflow_run, from master's copy of this file and of the script, with the rights
+# to rerun jobs. It checks out master, never the pull request's code, and reads the run's
+# jobs and annotations through the API as data. Only the run's numeric id reaches the
+# shell, through an environment variable.
+name: Rerun lost macOS jobs
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: rerun lost macOS jobs
+    # Only a pull request's ready run has macOS jobs; a lost job makes the run fail. The
+    # script checks the attempt again, from the API, before it reruns anything.
+    if: >
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.run_attempt == 1
+      && contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      # A workflow_run checks out the default branch's newest commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Rerun the lost jobs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 scripts/rerun_lost_jobs.py "$REPO" "$RUN_ID"
