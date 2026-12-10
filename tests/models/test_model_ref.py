@@ -37,7 +37,8 @@ def test_to_dict_omits_empty_fields():
 
 
 def test_both_forms_at_once_raises():
-    with pytest.raises(ValueError, match="catalog reference"):
+    # CS-V6: the message carries no fact to match.
+    with pytest.raises(ValueError):  # noqa: PT011
         ModelRef(catalog="a:catalog:b", urls=("https://x/y.pth",))
 
 

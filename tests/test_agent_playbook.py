@@ -65,10 +65,10 @@ def test_init_hints_at_distname_only_for_the_local_default(
 
     monkeypatch.chdir(tmp_path)
     init_project("plain", auto_sync=False)
-    assert "--distname haybale-<name>" in capsys.readouterr().out
+    assert "--distname" in capsys.readouterr().out
 
     init_project("named", auto_sync=False, distname="haybale-named")
-    assert "--distname haybale-<name>" not in capsys.readouterr().out
+    assert "--distname" not in capsys.readouterr().out
 
 
 def test_the_release_gates_section_creates_and_checks_every_label() -> None:

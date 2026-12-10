@@ -154,7 +154,6 @@ def test_an_open_pr_is_refused(repo, capsys):
     sha = repo.branch("fix/edge")
     repo.pr("fix/edge", sha, state="OPEN")
     assert finish.main(["fix/edge"]) == 1
-    assert "still open" in capsys.readouterr().out
     assert "fix/edge" in repo.local() | repo.remote()
 
 

@@ -309,8 +309,12 @@ def test_a_side_that_resumes_with_old_dropouts_is_no_new_trouble():
 
 def test_a_fold_out_names_the_format_and_the_dropouts_once_there_are_any():
     """#446: the period, the latency and the input missed are the log's, not the fold-out's."""
-    assert SideNumbers(48000, 256, 5.0, 0, 2, 120.0).text() == "48 kHz · 2 ch"
-    assert "3" in SideNumbers(48000, 256, 5.0, 3, 2).text()
+
+    def numbers(text: str) -> set[int]:
+        return {int(n) for n in "".join(c if c.isdigit() else " " for c in text).split()}
+
+    assert numbers(SideNumbers(48000, 256, 5.0, 0, 2, 120.0).text()) == {48, 2}, "the format alone"
+    assert 3 in numbers(SideNumbers(48000, 256, 5.0, 3, 2).text()), "and the dropouts once there are any"
 
 
 def test_a_peak_that_is_not_a_number_turns_the_row_bar_amber_at_full_scale():
@@ -340,12 +344,11 @@ def test_listening_opens_an_input_no_graph_uses_and_a_tap_follows_it(state, syst
     assert np.allclose(peaks, 0.25)
     numbers = side_numbers(line)
     assert (numbers.sample_rate, numbers.channels, numbers.period_frames) == (48000, 2, 256)
-    assert numbers.text() == "48 kHz · 2 ch", "no dropout, nothing said"
+    assert numbers.dropouts == 0, "nothing missed, nothing said"
     system.in_backend.stream.feed(missed=4800)
     system.in_backend.stream.feed(overflowed=True)
     numbers = side_numbers(line)
     assert (numbers.dropouts, numbers.missed_ms) == (2, 100.0), "a gap is a dropout too"
-    assert "2" in numbers.text().removeprefix("48 kHz · 2 ch"), "the dropouts, once there are any"
     line.remove_user(user)
     assert line.closed, "no grace period here: the last user closes it"
     assert tap.take() is None

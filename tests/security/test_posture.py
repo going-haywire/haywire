@@ -43,8 +43,9 @@ def _hardened() -> SecurityDocument:
     )
 
 
-def _headlines(posture):
-    return " ".join(f.headline for f in posture.findings)
+def _fixes(posture) -> set[str]:
+    """The command each finding names as its fix, by its first three words (CS-V6)."""
+    return {" ".join(f.fix.split()[:3]) for f in posture.findings}
 
 
 def test_loopback_default_is_clean():
@@ -67,7 +68,7 @@ def test_hand_edited_violation_is_critical():
     doc.auth.enabled = False  # only reachable by hand-editing
     posture = assess_document(doc, _tls(TlsState.OK))
     assert posture.worst is Severity.CRITICAL
-    assert "not in force" in _headlines(posture)
+    assert "haywire network seal," in _fixes(posture)
 
 
 def test_broken_tls_is_critical_even_on_loopback():
@@ -78,14 +79,14 @@ def test_broken_tls_is_critical_even_on_loopback():
 def test_no_admin_is_reported_without_exposure():
     doc = SecurityDocument(auth=Roster(enabled=True, principals=[]))
     posture = assess_document(doc, _tls(TlsState.OFF_LOOPBACK))
-    assert "no admin" in _headlines(posture)
+    assert "haywire user add" in _fixes(posture)
 
 
 def test_broad_allowlist_warns_when_reachable():
     doc = _hardened()
     doc.network.allowed_ranges = ("10.0.0.0/8",)
     posture = assess_document(doc, _tls(TlsState.OK))
-    assert "very broad" in _headlines(posture)
+    assert any("10.0.0.0/8" in f.headline for f in posture.findings)
 
 
 def test_broad_allowlist_is_silent_when_sealed():
@@ -93,14 +94,14 @@ def test_broad_allowlist_is_silent_when_sealed():
     doc.network.exposed = False
     doc.network.allowed_ranges = ("10.0.0.0/8",)
     posture = assess_document(doc, _tls(TlsState.OK))
-    assert "very broad" not in _headlines(posture)
+    assert not any("10.0.0.0/8" in f.headline for f in posture.findings)
 
 
 def test_farmhand_remote_without_auth_is_critical():
     doc = SecurityDocument(farmhand=FarmhandPolicy(restrict_to_loopback=False))
     posture = assess_document(doc, _tls(TlsState.OFF_LOOPBACK))
     assert posture.worst is Severity.CRITICAL
-    assert "DNS-rebinding" in _headlines(posture)
+    assert "haywire farmhand local-only" in _fixes(posture)
 
 
 def test_farmhand_remote_with_auth_is_a_note():
@@ -108,7 +109,7 @@ def test_farmhand_remote_with_auth_is_a_note():
     doc.farmhand.restrict_to_loopback = False
     posture = assess_document(doc, _tls(TlsState.OK))
     assert posture.worst is Severity.NOTE
-    assert "DNS-rebinding" in _headlines(posture)
+    assert "haywire farmhand local-only" in _fixes(posture)
 
 
 def test_farmhand_disabled_is_silent():

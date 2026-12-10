@@ -129,7 +129,6 @@ def test_without_the_package_the_blocking_streams_run(monkeypatch, caplog):
         assert rt_library() is None
     said = [r.getMessage() for r in caplog.records if r.name == rt_streams.__name__]
     assert len(said) == 1, "said once"
-    assert said[0].startswith("Audio runs PortAudio's blocking streams")
 
 
 def test_a_library_that_does_not_load_falls_back(monkeypatch):
@@ -226,7 +225,9 @@ def test_adc_gaps_and_overflows_go_with_the_next_block(rt):
 
 def test_a_hold_longer_than_the_ring_is_counted_as_missed(rt):
     stream, device, blocks = _open(rt, channels=1)
-    stream.start()
+    # Not started: the reader thread would drain the ring while the periods come, so what is
+    # left and what is missed would depend on the machine's timing (#447). The fake device
+    # calls the C callback all the same.
     ring = round(RING_SECONDS * RATE)
     periods = ring // 256 + 2  # two periods more than the ring holds, with no reader
     for _ in range(periods):

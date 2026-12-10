@@ -239,32 +239,32 @@ class TestEnterRow:
         assert EnterMenuPanel.poll(placement) is True
         assert EnterMenuPanel.poll(plain) is False
 
-    def test_group_panel_no_longer_offers_enter(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import GroupMenuPanel
+    @pytest.mark.parametrize(
+        ("panel_name", "action"),
+        [("GroupMenuPanel", "expand_group"), ("SaveNewMacroMenuPanel", "promote_to_macro")],
+    )
+    def test_group_row_runs_its_action_on_the_right_clicked_node(self, panel_name, action):
+        from unittest.mock import patch
 
-        ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
+        from haybale_graph_editor.panels.graph.menu.selection import selection
 
-        labels = _drawn_labels(GroupMenuPanel, ctx)
+        panel_cls = getattr(selection, panel_name)
+        node = _menu_node(is_graph_node=True)
+        panel = panel_cls.__new__(panel_cls)
+        panel.actions = MagicMock()
+        with patch.object(selection.hui, "menu_row") as row:
+            panel.draw(_menu_ctx(active_node=node), MagicMock())
+        (call,) = row.call_args_list
+        call.kwargs["on_click"]()
 
-        assert "Enter Group" not in labels
-        assert "Expand Group" in labels
-
-    def test_group_row_says_save_new_macro(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import SaveNewMacroMenuPanel
-
-        ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-
-        labels = _drawn_labels(SaveNewMacroMenuPanel, ctx)
-
-        assert "Save new Macro…" in labels
-        assert "Promote to Macro…" not in labels
+        getattr(panel.actions, action).assert_called_once_with(node.node_id)
 
     def test_enter_panel_draws_enter(self):
         from haybale_graph_editor.panels.graph.menu.selection.selection import EnterMenuPanel
 
         ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
 
-        assert _drawn_labels(EnterMenuPanel, ctx) == ["Enter"]
+        assert len(_drawn_labels(EnterMenuPanel, ctx)) == 1
 
 
 @pytest.mark.unit

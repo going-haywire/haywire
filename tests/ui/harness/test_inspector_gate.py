@@ -10,7 +10,7 @@ read-only rows stay live. F8, F9 and F10 move the session mode to ``view``,
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from tests.ui.harness.nav import goto_ready
 
@@ -94,7 +94,8 @@ def test_read_only_rows_stay_live_in_view(page: Page, harness):
     _open(page, harness, "view")
     info = _panel("NodeInfoPanel")
 
-    assert page.locator(info).get_by_text("Class").is_visible()
+    # The rows drew their copy buttons: without them `every` below passes on an empty panel.
+    expect(page.locator(f"{info} .q-btn").first).to_be_visible()
     # The info rows' copy buttons, and everything else in the panel, take input.
     assert page.evaluate(
         "(sel) => [...document.querySelectorAll(sel + ' *')].every((el) => !window.hwAccess.isGated(el))",

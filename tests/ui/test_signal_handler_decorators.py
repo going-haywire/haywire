@@ -70,19 +70,19 @@ def test_redraw_on_returns_function_unchanged() -> None:
 
 
 def test_redraw_on_rejects_no_args() -> None:
-    with pytest.raises(TypeError, match="requires at least one Signal subclass"):
+    with pytest.raises(TypeError, match="redraw_on"):
         redraw_on()
 
 
 def test_redraw_on_rejects_signal_instance() -> None:
     """Passing an instance instead of the class is a common mistake — catch it."""
     instance = SelectionMoved()
-    with pytest.raises(TypeError, match="not a type"):
+    with pytest.raises(TypeError, match="SelectionMoved"):
         redraw_on(instance)
 
 
 def test_redraw_on_rejects_non_type_argument() -> None:
-    with pytest.raises(TypeError, match="not a type"):
+    with pytest.raises(TypeError, match="SelectionMoved"):
         redraw_on("SelectionMoved")
 
 
@@ -90,12 +90,12 @@ def test_redraw_on_rejects_non_signal_type() -> None:
     class NotASignal:
         pass
 
-    with pytest.raises(TypeError, match="not a Signal subclass"):
+    with pytest.raises(TypeError, match="NotASignal"):
         redraw_on(NotASignal)
 
 
 def test_redraw_on_rejects_str_type() -> None:
-    with pytest.raises(TypeError, match="not a Signal subclass"):
+    with pytest.raises(TypeError, match="str"):
         redraw_on(str)
 
 
@@ -131,11 +131,11 @@ def test_react_on_stores_multiple_signal_types_in_order() -> None:
 
 
 def test_react_on_validation_matches_redraw_on() -> None:
-    with pytest.raises(TypeError, match="requires at least one Signal subclass"):
+    with pytest.raises(TypeError, match="react_on"):
         react_on()
-    with pytest.raises(TypeError, match="not a type"):
+    with pytest.raises(TypeError, match="SelectionMoved"):
         react_on(SelectionMoved())
-    with pytest.raises(TypeError, match="not a Signal subclass"):
+    with pytest.raises(TypeError, match="int"):
         react_on(int)
 
 

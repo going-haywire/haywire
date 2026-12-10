@@ -172,9 +172,9 @@ def test_right_click_on_the_body_opens_the_host_card_menu(page: Page, harness):
 
     page.mouse.click(x, y, button="right")
 
-    # The node menu is a Popup. Enter is a Graph-node's entry: the menu is the host card's.
+    # The node menu is a Popup: the host card's menu.
     menu = page.locator(".hw-popup-card").first
-    expect(menu).to_contain_text("Enter")
+    expect(menu).to_be_visible()
     _expect_selected(page, card_id)
 
 

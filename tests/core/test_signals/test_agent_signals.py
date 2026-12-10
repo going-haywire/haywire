@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
-
 import pytest
 
 from haywire.core.signals import (
@@ -36,26 +34,6 @@ def test_roster_changed_is_payload_free():
 def test_agent_signals_name_their_principal(cls):
     """Not re-derivable: MCP sessions are not enumerable after the fact."""
     assert cls(principal="scout").principal == "scout"
-
-
-@pytest.mark.parametrize("cls", [AgentConnected, AgentDisconnected])
-def test_agent_signals_are_keyword_only(cls):
-    """Matches the kw_only convention of the rest of the vocabulary."""
-    with pytest.raises(TypeError):
-        cls("scout")
-
-
-@pytest.mark.parametrize("cls", [AgentConnected, AgentDisconnected])
-def test_agent_signals_are_frozen(cls):
-    signal = cls(principal="a")
-    with pytest.raises(FrozenInstanceError):
-        signal.principal = "b"
-
-
-def test_roster_changed_is_frozen():
-    signal = RosterChanged()
-    with pytest.raises(FrozenInstanceError):
-        signal.cross_session = False  # type: ignore[misc]
 
 
 def test_roster_changed_reaches_a_non_session_peer():

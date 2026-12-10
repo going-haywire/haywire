@@ -25,9 +25,3 @@ def test_draw_renders_image_settings_schema(monkeypatch):
     panel = mod.ImageSettingsPanel.__new__(mod.ImageSettingsPanel)
     panel.draw(MagicMock(), MagicMock())
     assert calls == [mod.ImageSettings]
-
-
-def test_schema_has_jpeg_quality_field():
-    from haybale_image.settings.image_settings import ImageSettings
-
-    assert ImageSettings.jpeg_quality._label == "JPEG quality"

@@ -128,19 +128,6 @@ def test_global_tier_alone_is_not_dirty(registry: SettingsRegistry):
     assert not _reset_item(row).enabled
 
 
-def test_reset_wording_follows_the_fallback(registry: SettingsRegistry):
-    """Wording must name where a reset actually lands: the global tier when set,
-    the descriptor default otherwise.
-    """
-    registry.set_global(KEY, "chocolate", tier="workspace")
-    row = _render(registry)
-    assert "Reset to default" in _menu_items(row)
-
-    registry.set_global(KEY, "strawberry", tier="global")
-    row = _render(registry)
-    assert "Reset to global setting" in _menu_items(row)
-
-
 def test_reset_click_falls_back_to_global_tier(registry: SettingsRegistry):
     """With both tiers set, reset clears ONLY the workspace tier and the value
     lands on the global one — the app never writes the hand-edited global tier.

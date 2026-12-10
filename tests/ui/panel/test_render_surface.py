@@ -61,6 +61,11 @@ def _make_ctx():
     )
 
 
+def _error_labels(user: User) -> list:
+    """The inline error labels on the page, found by the class ``hui.error_label`` gives them."""
+    return [el for el in user.find(kind=ui.label).elements if "hw-text-danger" in el.classes]
+
+
 def _mount_hosting_panel(hosting_cls, registry: PanelRegistry) -> PanelLayout:
     """Mount ``hosting_cls`` (a real @panel-decorated BasePanel with a
     non-empty hosts=) through render_panel, exactly as a host does — this is
@@ -125,7 +130,7 @@ async def test_render_surface_of_a_surface_not_in_hosts_renders_error_and_draws_
     # The target surface's own panel never drew.
     assert target_drew == []
     # An inline error rendered instead.
-    user.find(kind=ui.label, content="does not declare hosts")
+    assert len(_error_labels(user)) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +185,7 @@ async def test_render_surface_reentry_into_the_same_surface_renders_one_error_an
     # mount, then the one nested level the empty starting path permits), and
     # the third attempt is refused with an inline error.
     assert draw_count == [True, True]
-    user.find(kind=ui.label, content="already being rendered")
+    assert len(_error_labels(user)) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +320,7 @@ async def test_render_surface_errors_when_the_chosen_host_does_not_satisfy_provi
     await user.open("/")
 
     assert target_drew == []
-    user.find(kind=ui.label, content="does not satisfy")
+    assert len(_error_labels(user)) == 1
 
 
 @pytest.mark.unit

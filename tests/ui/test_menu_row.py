@@ -127,7 +127,8 @@ async def test_disabled_menu_row_keeps_pointer_events_so_a_tooltip_works(user: U
         for el in user._client.elements.values()
         if isinstance(el, ui.tooltip) and el.props.get("target") == f"#{row.html_id}"
     ]
-    assert [t.text for t in targeted] == ["Only a promoted pin can be detached"]
+    assert len(targeted) == 1
+    assert targeted[0].text
 
 
 @pytest.mark.unit

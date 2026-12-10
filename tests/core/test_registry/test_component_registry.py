@@ -147,7 +147,8 @@ def test_base_is_free_of_module_reload_machinery():
 
     from haywire.core.registry import component
 
-    tree = ast.parse(inspect.getsource(component))
+    # Scans the module for reload machinery: an invariant of the whole module.
+    tree = ast.parse(inspect.getsource(component))  # noqa: TID251
     for stmt in ast.walk(tree):
         if isinstance(stmt, ast.Import):
             names = [alias.name for alias in stmt.names]

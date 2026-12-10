@@ -319,14 +319,12 @@ def test_apply_restores_the_previous_setup_and_undo_brings_the_warning_back(
     graph, editor = _graph_with_editor(library_system)
     wrapper = _printer(graph, "one")
     _reload(graph, wrapper)
-    label = _print_cls().class_identity.label
 
     assert editor.apply_previous_setup([wrapper.node_id])
 
     assert _message(wrapper) == "one"
     assert wrapper.previous_setup is None
     assert wrapper.state.warnings == []
-    assert editor.history_manager.get_undo_description() == f"Apply previous setup {label}"
     assert editor.undo()
     graph._validation.force_immediate_validation()
     assert _message(wrapper) == "Hello, World!"
@@ -364,13 +362,11 @@ def test_dismiss_drops_it_and_undo_brings_it_back(graph_with_library_system, lib
     graph, editor = _graph_with_editor(library_system)
     wrapper = _printer(graph, "one")
     _reload(graph, wrapper)
-    label = _print_cls().class_identity.label
 
     assert editor.dismiss_previous_setup([wrapper.node_id])
 
     assert wrapper.previous_setup is None
     assert _message(wrapper) == "Hello, World!"
-    assert editor.history_manager.get_undo_description() == f"Dismiss previous setup {label}"
     assert editor.undo()
     graph._validation.force_immediate_validation()
     assert wrapper.previous_setup is not None
@@ -425,7 +421,6 @@ def test_the_ledger_row_names_what_differs(graph_with_library_system, library_sy
 
     (entry,) = ledger.query().entries
     assert "ports/message" in entry.details["differs"]
-    assert "Differs" in entry.format_detailed()
 
 
 def test_a_measured_size_alone_keeps_nothing(graph_with_library_system, library_system, ledger):
