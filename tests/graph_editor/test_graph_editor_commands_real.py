@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from nicegui.testing.user_interaction import UserInteraction
 
 from haywire.api.workbench import hui
 from haywire.core.access import AccessTier, access_provider, set_access_provider
@@ -335,3 +336,75 @@ async def test_saving_a_macro_needs_admin(studio_user, studio, tmp_path, tier, l
     _send(studio_user, opened, Save)
     await eventually(lambda: not opened.entry.unsaved, timeout_s=5.0 if saves else 0.5)
     assert (not opened.entry.unsaved) is saves
+
+
+# The header's Undo, Redo and Save buttons call the editor directly, past the wrapper's tier check
+# and ``accepts_command``: the editor's own checks are the only ones on this path. A button is
+# hidden when it can't act, but a click sent before the page caught up still arrives.
+
+
+def _header_button(user: Any, icon: str) -> Any:
+    """The header button showing ``icon`` (``undo``, ``redo``, ``save``)."""
+    (button,) = [el for el in user.client.elements.values() if el.props.get("icon") == icon]
+    return button
+
+
+def _click(user: Any, button: Any) -> None:
+    """Click ``button`` as the browser does, shown or not: a click already sent still arrives."""
+    UserInteraction(user, {button}, None).click()
+
+
+@pytest.mark.anyio
+async def test_the_undo_and_redo_buttons_walk_the_history(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio)
+    _node(opened)
+    _send(studio_user, opened, SelectAll, Delete)
+    assert await eventually(lambda: _count(opened) == 0)
+
+    undo, redo = _header_button(studio_user, "undo"), _header_button(studio_user, "redo")
+
+    assert await eventually(lambda: undo.enabled), "enabled once there is a step to undo"
+    _click(studio_user, undo)
+    assert await eventually(lambda: _count(opened) == 1)
+    assert await eventually(lambda: redo.enabled)
+    _click(studio_user, redo)
+    assert await eventually(lambda: _count(opened) == 0)
+
+
+@pytest.mark.anyio
+async def test_a_locked_level_hides_undo_and_refuses_a_click_in_flight(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio)
+    _node(opened)
+    _send(studio_user, opened, SelectAll, Delete)
+    assert await eventually(lambda: _count(opened) == 0)
+    undo = _header_button(studio_user, "undo")
+    assert await eventually(lambda: undo.enabled), "a click would act: there is a step to undo"
+
+    _send(studio_user, opened, ToggleLock)
+    assert await eventually(lambda: not undo.visible)
+    _click(studio_user, undo)
+    await eventually(lambda: _count(opened) == 1, timeout_s=0.5)
+    assert _count(opened) == 0
+
+
+@pytest.mark.anyio
+async def test_the_save_button_saves(studio_user, studio, tmp_path) -> None:
+    opened = await _saved(studio_user, studio, tmp_path)
+    save = _header_button(studio_user, "save")
+    assert await eventually(lambda: save.visible), "shown while the document has unsaved edits"
+
+    _click(studio_user, save)
+    assert await eventually(lambda: not opened.entry.unsaved)
+
+
+@pytest.mark.anyio
+async def test_a_save_click_after_losing_edit_access_is_refused(studio_user, studio, tmp_path, tier) -> None:
+    """Access is read live on every action, so a principal demoted with the page open can't save."""
+    opened = await _saved(studio_user, studio, tmp_path)
+    save = _header_button(studio_user, "save")
+    assert await eventually(lambda: save.visible)
+
+    tier(AccessTier.OPERATE)
+    _click(studio_user, save)
+    await eventually(lambda: not opened.entry.unsaved, timeout_s=0.5)
+    assert opened.entry.unsaved
