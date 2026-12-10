@@ -388,6 +388,8 @@ DEBUG_EVERY_S = 5.0
 #: Seconds a dropout's warning waits after it: the hold's catch-up has come by then, so the line
 #: says how far the buffer really grew. Dropouts within it are summed into the one line.
 SETTLE_S = 1.0
+#: Seconds between two warnings while dropouts go on: those between are summed into the next.
+BURST_LINE_S = 5.0
 
 
 @dataclass
@@ -441,6 +443,9 @@ class PlaybackLog:
         self._shown: Dropout | None = None
         self._burst: _Burst | None = None
         self._quiet_since = 0.0
+        self._line_at = -math.inf
+        self._named: LatencyRise | None = None
+        """The hold the last warning named: a later one names it again only as no new hold."""
 
     def look(self, out: DeviceOutput, shown: Dropout | None = None) -> None:
         """Log what changed since the last look at ``out``; ``shown``: the cause the node shows now."""
@@ -448,7 +453,8 @@ class PlaybackLog:
         new = self._note_dropouts(out, now)
         ending = shown is None and self._shown is not None
         since = self._pending_since
-        if since is not None and (ending or now - since >= SETTLE_S):
+        wait = BURST_LINE_S if self._burst is not None else 0.0  # while they go on, one line in 5 s
+        if since is not None and (ending or (now - since >= SETTLE_S and now - self._line_at >= wait)):
             self._log_dropouts(out)
         if ending:
             self._log_summary(out, now)
@@ -496,21 +502,24 @@ class PlaybackLog:
         self._pending_late = self._pending_stalls = self._pending_silent = 0
         started, self._pending_since = self._pending_since, None
         self._quiet_since = self._clock()
-        if not stalls and not silent:
-            return  # the ring was found dry, but no silence was heard: no dropout
+        if not stalls and _ms(silent, out) < 1:
+            return  # the ring was found dry, but less than a millisecond was silent: no dropout heard
+        self._line_at = self._clock()
+        delay = out.last_delay if out.last_delay is not self._named else None  # a new hold, or none
         burst = self._burst = self._burst or _Burst(started=started if started is not None else 0.0)
         burst.dropouts += late
         burst.stalls += stalls
         burst.silent_frames += silent
-        delay = out.last_delay
         if delay is not None:
             if delay.gap >= burst.longest_hold:
                 burst.longest_came = catch_up_came(out, delay)
             burst.longest_hold = max(burst.longest_hold, delay.gap)
             burst.least_buffer = min(burst.least_buffer, delay.buffer)
             burst.most_buffer = max(burst.most_buffer, delay.buffer)
+        if delay is not None:
+            self._named = delay
         if logger.isEnabledFor(logging.WARNING):
-            logger.warning("%s: %s", self._what(), dropout_text(out, late, stalls, silent))
+            logger.warning("%s: %s", self._what(), dropout_text(out, late, stalls, silent, delay))
 
     def _log_summary(self, out: DeviceOutput, now: float) -> None:
         burst, self._burst = self._burst, None
@@ -579,21 +588,25 @@ def catch_up_came(out: DeviceOutput, delay: LatencyRise) -> bool:
     return delay.over_growth or out.queue_ms - out.floor_ms >= delay.gap * 1000 / 2
 
 
-def dropout_text(out: DeviceOutput, late: int, stalls: int, silent_frames: int) -> str:
+def dropout_text(
+    out: DeviceOutput, late: int, stalls: int, silent_frames: int, delay: LatencyRise | None
+) -> str:
     """Return a warning's text for the dropouts since the last one, once their catch-up came.
 
     ``dropout, 7[ms] of silence: no delivery for 26[ms]; buffer held 16[ms]. It grew to 52[ms]:
-    holds up to that play clean.`` Several are summed: ``3 dropouts, …; the last: …``. The growth is
-    measured: a graph that skipped its catch-up (a clock or file player more than 0.5 s behind)
-    left the buffer nothing to keep. A stall says the graph stopped, which no buffer helps.
+    holds up to that play clean.`` Several are summed: ``3 dropouts, …; the last: …``. ``delay`` is
+    the hold noted since the last warning, ``None`` without one. The growth is measured: a graph
+    that skipped its catch-up (a clock or file player more than 0.5 s behind) left the buffer
+    nothing to keep. A stall says the graph stopped, which no buffer helps.
     """
-    delay = out.last_delay
     if stalls and not late:
         nothing = f" for {delay.gap * 1000:.0f}[ms]" if delay is not None else ""
         return f"stalled: no delivery{nothing}, the buffer ran empty. No buffer helps: the graph stopped."
     what = "dropout" if late == 1 else f"{late} dropouts"
     silence = f"{what}, {_ms(silent_frames, out)}[ms] of silence"
     if delay is None:
+        if out.fixed:
+            return f"{silence}; no hold noted: the graph's jitter outlasts the buffer, which may not grow."
         return f"{silence}; no hold noted: the graph delivers too slowly, or the device took more."
     last = "" if late == 1 else "the last: "
     held = f"{last}{_cause(delay)}; buffer held {delay.buffer * 1000:.0f}[ms]"

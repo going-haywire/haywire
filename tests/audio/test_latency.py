@@ -456,6 +456,57 @@ def test_dropouts_while_one_waits_are_summed_into_its_line(no_watch, caplog):
     out.close()
 
 
+def test_a_dry_ring_that_played_no_silence_is_no_dropout_line(no_watch, caplog):
+    """Live check round 2 of #446: lines said "0[ms] of silence"."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, _ = _playing(FakeBackend(), latency=0.03)
+    _play(out, 0.5)
+    now = [0.0]
+    log = _log(mod, now)
+    log.look(out)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    out.late += 1  # found dry, with no frame of silence played
+    log.look(out)
+    now[0] += 1.0
+    log.look(out)
+    assert not _warnings(caplog, mod)
+    out.close()
+
+
+def test_a_line_names_only_a_hold_noted_since_the_last_and_bursts_are_summed(no_watch, caplog):
+    """Live check round 2 of #446: lines named the same long-past hold again and again, one a second."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    out, stream = _playing(FakeBackend(), latency=0.03, growth=0.0)
+    _play(out, 0.5)
+    now = [0.0]
+    log = _log(mod, now)
+    log.look(out)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    _dropout(out, 0.15)
+    log.look(out)
+    now[0] += 1.0
+    log.look(out)
+    (first,) = _warnings(caplog, mod)
+    hold = out.last_delay
+    assert hold is not None
+    assert round(hold.gap * 1000) in _numbers(first)
+    for _ in range(10):  # the flow writes on, slower than the device plays: dry again, with no new hold
+        out.write(_block(0.5))
+        for _ in range(3):
+            stream.period(BLOCK)
+    _look(out)
+    assert out.late == 2
+    now[0] += 1.0
+    log.look(out)
+    assert len(_warnings(caplog, mod)) == 1, "while dropouts go on, one line in 5 s"
+    now[0] += 4.0
+    log.look(out)
+    second = _warnings(caplog, mod)[-1]
+    assert out.last_delay is hold, "no new hold came"
+    assert round(hold.gap * 1000) not in _numbers(second), "not named again"
+    out.close()
+
+
 def test_a_catch_up_the_graph_skipped_does_not_creep_the_buffer_up(no_watch):
     """Live check of #446: the rate controller stretched the audio towards a hold whose catch-up
     never came, so the buffer grew by 1 ms a second for nothing.
@@ -583,7 +634,8 @@ def test_a_hold_longer_than_the_growth_is_logged_with_the_growth(no_watch):
     out = _output(FakeBackend(), latency=0.04, growth=0.3)
     out.write(_block(0.1))
     out.last_delay = LatencyRise(0.0, gap=0.8, held=0.8, over_growth=True, buffer=0.05)
-    assert {800, 50, 300} <= _numbers(mod.dropout_text(out, 1, 0, 0)), "the hold, the buffer, the growth"
+    text = mod.dropout_text(out, 1, 0, 0, out.last_delay)
+    assert {800, 50, 300} <= _numbers(text), "the hold, the buffer, the growth"
     out.close()
 
 
