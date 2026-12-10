@@ -458,13 +458,22 @@ def test_dropouts_while_one_waits_are_summed_into_its_line(no_watch, caplog):
 def test_a_dry_ring_that_played_no_silence_is_no_dropout_line(no_watch, caplog):
     """Live check round 2 of #446: lines said "0[ms] of silence"."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out, _ = _playing(FakeBackend(), latency=0.03)
+    out, stream = _playing(FakeBackend(), latency=0.03)
     _play(out, 0.5)
     now = [0.0]
     log = _log(mod, now)
     log.look(out)
     caplog.set_level(logging.WARNING, logger=mod.__name__)
-    out.late += 1  # found dry, with no frame of silence played
+    _look(out)
+    for _ in range(out.depth // BLOCK):  # the device plays the ring down to less than a period
+        stream.period(BLOCK)
+    short = BLOCK - out.depth % BLOCK - 6
+    if short > 0:
+        out.write(_block(0.5, frames=short))  # tops it up to a few frames less than a period
+    stream.period(BLOCK)
+    _look(out)
+    assert out.late == 1, "found dry"
+    assert 0 < out.silent_frames < RATE // 1000, "less than a millisecond of silence"
     log.look(out)
     now[0] += 1.0
     log.look(out)
@@ -600,18 +609,25 @@ def test_the_debug_line_says_how_much_the_buffer_has_to_spare_over_the_holds(no_
 def test_the_log_tells_each_growth_once_and_when_the_buffer_is_back(no_watch, caplog):
     """The numbers go to the log, not the node's status (#446): one line a change, not a stream."""
     mod = importlib.import_module("haybale_audio.nodes.device_out")
-    out = _output(FakeBackend(), latency=0.04)
-    out.write(_block(0.1))
-    log = mod.PlaybackLog(lambda: "Device Out 'Speakers'", clock=lambda: 0.0)
+    out, _ = _playing(FakeBackend(), latency=0.03, drain_speed=0.02, drain_delay=0.0)
+    _play(out, 0.5)
+    now = [0.0]
+    log = _log(mod, now)
     caplog.set_level(logging.INFO, logger=mod.__name__)
-    _grown(out, LatencyRise(0.0, gap=0.082, held=0.080))
     log.look(out)
+    _dropout(out)
+    _play(out, 0.2)
+    for _ in range(4):  # it waits for the catch-up, the dropout's line, the growth, then nothing new
+        now[0] += 1.0
+        log.look(out)
+    assert out.grown
+    _play(out, 15.0)  # drains at 20 ms a second
+    assert not out.grown
+    now[0] += 1.0
     log.look(out)
-    out._fill = out.target_frames
-    log.look(out)
-    lines = [r.getMessage() for r in caplog.records if r.name == mod.__name__]
-    assert len(lines) == 3, "playing, grown once, back"
-    assert all(line.startswith("Device Out 'Speakers'") for line in lines), "naming the node"
+    infos = [r.getMessage() for r in caplog.records if r.name == mod.__name__ and r.levelno == logging.INFO]
+    assert len(infos) == 3, "playing, grown once, back"
+    assert all(line.startswith("Device Out 'Speakers'") for line in infos), "naming the node"
     out.close()
 
 

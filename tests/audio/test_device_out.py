@@ -779,7 +779,7 @@ def test_node_writes_its_status_only_when_its_state_changes(graph_with_library_s
     monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend))
     node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
     writes: list[Any] = []
-    node.output._subscribe_field("status", lambda value, old: writes.append(value))
+    node.ports["output.status"].data.on_changed += writes.append  # the card's status port
     write = SimpleNamespace(control_pin="write")  # all the worker reads of its context
     for _ in range(5):
         node.hb_status_at = 0.0
