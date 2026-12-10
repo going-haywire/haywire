@@ -883,12 +883,6 @@
   "new": 2,
   "private": 11
  },
- "tests/graph_editor/test_canvas_event_gating.py": {
-  "call_asserts": 26,
-  "mocks": 34,
-  "new": 7,
-  "private": 26
- },
  "tests/graph_editor/test_center_on_node.py": {
   "call_asserts": 3,
   "mocks": 1,
@@ -925,12 +919,6 @@
   "mocks": 6,
   "new": 1,
   "private": 4
- },
- "tests/graph_editor/test_graph_editor_commands.py": {
-  "call_asserts": 31,
-  "mocks": 40,
-  "new": 3,
-  "private": 77
  },
  "tests/graph_editor/test_graph_editor_dirty_sync.py": {
   "call_asserts": 2,
@@ -1371,6 +1359,12 @@
   "call_asserts": 2,
   "mocks": 3,
   "private": 2
+ },
+ "tests/studio/test_save_command.py": {
+  "call_asserts": 2,
+  "mocks": 4,
+  "new": 3,
+  "private": 23
  },
  "tests/studio/test_shortcuts_editor.py": {
   "call_asserts": 2,
