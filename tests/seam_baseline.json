@@ -873,11 +873,6 @@
  "tests/graph_editor/conftest.py": {
   "mocks": 1
  },
- "tests/graph_editor/level_doubles.py": {
-  "call_asserts": 1,
-  "mocks": 19,
-  "private": 19
- },
  "tests/graph_editor/test_appearance_dropdown.py": {
   "mocks": 5,
   "private": 6
@@ -935,9 +930,6 @@
  "tests/graph_editor/test_history_editor.py": {
   "mocks": 1,
   "private": 7
- },
- "tests/graph_editor/test_history_origins.py": {
-  "private": 9
  },
  "tests/graph_editor/test_inset_skin.py": {
   "private": 10
