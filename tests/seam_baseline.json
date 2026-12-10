@@ -907,11 +907,6 @@
   "new": 1,
   "private": 19
  },
- "tests/graph_editor/test_enter_by_navigation.py": {
-  "call_asserts": 3,
-  "mocks": 2,
-  "private": 8
- },
  "tests/graph_editor/test_fold_toggle_route.py": {
   "private": 10
  },
