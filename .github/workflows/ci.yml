@@ -43,6 +43,10 @@ jobs:
         run: uv run ruff check .
       - name: ruff format --check
         run: uv run ruff format --check .
+      # The tests go around their seams (private members, __new__, mocks, call checks) no more
+      # than tests/seam_baseline.json allows: CS-V2 and CS-V3, a count that may only fall.
+      - name: test seams
+        run: uv run python scripts/test_seams.py --check
 
   # The docs site as docs.yml deploys it: strict, so a dead link, a bad anchor or a missing
   # snippet file or tag fails (validation: in mkdocs.yml, ADR 0098). The API and CLI references

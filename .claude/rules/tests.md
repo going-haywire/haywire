@@ -18,5 +18,6 @@ Before writing, changing or deleting a test, read
 - CS-V6 · A test never pins wording
 - CS-V7 · A test says why when its assertion doesn't
 - CS-V8 · A test runs in the cheapest tier that can see the behaviour
+- CS-V9 · A test can fail
 
 Running tests, tiers, fixtures and waiting: [tests/README.md](../../tests/README.md).
