@@ -1,31 +1,21 @@
-"""The level mode gates canvas events, the context menu and the selection toolbar."""
+"""The level mode gates what the browser's canvas sends: gestures, context menus and the toolbar.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) receives each event as the canvas's
+Vue component emits it, and the test reads the graph, the session or what the server sent the
+browser back. The level mode comes from the principal's tier (``VIEW``, ``OPERATE``, ``EDIT``)
+or from the lock.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from collections.abc import Iterator
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.event_handlers import (
-    build_event_handler_map,
-    handler_requires,
-    handles_event,
-)
-from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-from haybale_graph_editor.editors.graph_canvas.handlers import selection as selection_module
-from haybale_graph_editor.editors.graph_canvas.handlers.context_menu import ContextMenuHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.interaction import InteractionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.selection import SelectionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import (
-    SelectionToolbarHandlers,
-    SelectionToolbarProvider,
-)
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
 from haybale_graph_editor.states.edit_state import EditState
-from haywire.core.access import LevelMode
-from haywire.core.graph.edit_route import EditRoute
+from haywire.core.access import AccessTier, LevelMode, access_provider, set_access_provider
+from haywire.core.signals import RevealComponentDocs, SubgraphNavigation, ToggleLock
 from haywire.ui.components.graph.event_definitions import (
     ContextMenuCanvasEvent,
     ContextMenuEdgeEvent,
@@ -35,141 +25,198 @@ from haywire.ui.components.graph.event_definitions import (
     EnterGroupEvent,
     SelectionBoundsEvent,
     SelectionChangedEvent,
-    SyncNodeSizeEvent,
+    ShowNodeDocsEvent,
     UserCopySelectedEvent,
     UserDragEndEvent,
     UserRemoveEvent,
     UserResizeEndEvent,
 )
+from haywire.ui.components.popup.popup import Popup
+from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import (
+    OpenGraph,
+    browser_sends,
+    canvas_of,
+    open_graph_editor,
+    record_browser,
+)
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = pytest.mark.integration
 
-
-class _Stub:
-    """Handler source recording what reached it."""
-
-    def __init__(self) -> None:
-        self.calls: list[str] = []
-
-    @handles_event(UserRemoveEvent)
-    def remove(self, event: Any) -> None:
-        self.calls.append("remove")
-
-    @handles_event(UserDragEndEvent)
-    def drag_end(self, event: Any) -> None:
-        self.calls.append("drag_end")
-
-    @handles_event(UserResizeEndEvent)
-    def resize_end(self, event: Any) -> None:
-        self.calls.append("resize_end")
-
-    @handles_event(SelectionChangedEvent, requires=LevelMode.VIEW)
-    def selection(self, event: Any) -> None:
-        self.calls.append("selection")
+_TIER = {
+    LevelMode.VIEW: AccessTier.VIEW,
+    LevelMode.OPERATE: AccessTier.OPERATE,
+    LevelMode.EDIT: AccessTier.EDIT,
+}
+_BELOW_EDIT = [LevelMode.VIEW, LevelMode.OPERATE]
 
 
-def _manager(mode: LevelMode) -> tuple[Any, _Stub]:
-    """A GraphCanvasManager with only what ``_handle_canvas_event`` reads."""
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.route = EditRoute(lambda: MagicMock(), lambda: mode)
-    manager.visual_layer = MagicMock()
-    stub = _Stub()
-    manager._event_handlers = build_event_handler_map([stub])
-    return manager, stub
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_unmarked_handlers_need_edit(mode):
-    manager, stub = _manager(mode)
-    manager._handle_canvas_event(UserRemoveEvent(nodes=["a"], edges=[]))
-    assert stub.calls == []
+@pytest.fixture
+def at_mode(studio_user, studio) -> Iterator[Any]:
+    """Open a graph editor whose level is in ``mode``, set by the principal's tier, with one node."""
+    previous = access_provider()
+
+    async def open_at(mode: LevelMode) -> tuple[OpenGraph, str]:
+        from haywire.barn.builtin.nodes.annotation import AnnotationNode
+
+        set_access_provider(TierStub(lambda _name: _TIER[mode]))
+        opened = await open_graph_editor(
+            studio_user, studio, nodes=[AnnotationNode.class_identity.registry_key]
+        )
+        return opened, opened.nodes[0]
+
+    yield open_at
+    set_access_provider(previous)
 
 
-def test_unmarked_handlers_run_in_edit():
-    manager, stub = _manager(LevelMode.EDIT)
-    manager._handle_canvas_event(UserRemoveEvent(nodes=["a"], edges=[]))
-    assert stub.calls == ["remove"]
+def _count(opened: OpenGraph) -> int:
+    return len(opened.entry.graph.node_wrappers)
 
 
+def _open_popups(user: Any) -> list[Popup]:
+    """The menus and toolbars open on the page."""
+    return [el for el in user.client.elements.values() if isinstance(el, Popup) and el.is_open]
+
+
+def _listen(opened: OpenGraph, signal_type: type) -> list[Any]:
+    heard: list[Any] = []
+    opened.session.subscribe(signal_type, heard.append)
+    return heard
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("mode", "removes"), [(LevelMode.VIEW, False), (LevelMode.OPERATE, False), (LevelMode.EDIT, True)]
+)
+async def test_a_removal_from_the_browser_needs_edit(studio_user, at_mode, mode, removes) -> None:
+    opened, node = await at_mode(mode)
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
+    await eventually(lambda: _count(opened) == 0, timeout_s=5.0 if removes else 0.5)
+    assert (_count(opened) == 0) is removes
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("mode", list(LevelMode))
-def test_view_handlers_run_in_every_mode(mode):
-    manager, stub = _manager(mode)
-    manager._handle_canvas_event(SelectionChangedEvent(selectedNodes=["a"], selectedEdges=[]))
-    assert stub.calls == ["selection"]
+async def test_a_selection_is_taken_in_every_mode(studio_user, at_mode, mode) -> None:
+    """A view or operate session selects too, so Component Docs follows the clicked node."""
+    opened, node = await at_mode(mode)
 
-
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_refused_drag_end_resyncs_positions(mode):
-    manager, stub = _manager(mode)
-    manager._handle_canvas_event(UserDragEndEvent(nodes=["a", "b"]))
-    assert stub.calls == []
-    manager.visual_layer.resync_positions.assert_called_once_with(["a", "b"])
-
-
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_refused_resize_end_resyncs_position_and_size(mode):
-    manager, stub = _manager(mode)
-    manager._handle_canvas_event(
-        UserResizeEndEvent(nodeId="a", width=200.0, height=100.0, size_adapt="manual")
+    browser_sends(
+        studio_user, SelectionChangedEvent(selectedNodes=[node], selectedEdges=[], activeNodeId=node)
     )
-    assert stub.calls == []
-    manager.visual_layer.resync_positions.assert_called_once_with(["a"])
-    manager.visual_layer.resync_size.assert_called_once_with("a")
+    context = opened.session.context
+    assert await eventually(lambda: context.data[EditState].selected_nodes == {node})
+    assert context.active_component == opened.entry.graph.get_node_wrapper(node).registry_key
 
 
-def test_resync_size_restores_the_model_size_in_the_browser():
-    layer: Any = object.__new__(VisualLayerHandlers)
-    props = SimpleNamespace(size_adapt="manual_width", width=140.0, height=80.0)
-    ui_node = MagicMock()
-    ui_node.wrapper = SimpleNamespace(node=SimpleNamespace(props=props))
-    layer.node_panels = {"a": ui_node}
-    layer.canvas_vue = MagicMock()
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode", list(LevelMode))
+async def test_show_node_docs_reveals_the_component_in_every_mode(studio_user, at_mode, mode) -> None:
+    opened, node = await at_mode(mode)
+    revealed = _listen(opened, RevealComponentDocs)
 
-    layer.resync_size("a")
-    layer.resync_size("gone")
-
-    ui_node._apply_slot_style.assert_called_once_with()
-    (event,), _ = layer.canvas_vue.emit_sync_event.call_args
-    assert event == SyncNodeSizeEvent(nodeId="a", size_adapt="manual_width", width=140.0, height=80.0)
-    layer.canvas_vue.emit_sync_event.assert_called_once()
+    browser_sends(studio_user, ShowNodeDocsEvent(node_id=node))
+    key = opened.entry.graph.get_node_wrapper(node).registry_key
+    assert await eventually(lambda: revealed == [RevealComponentDocs(registry_key=key)])
 
 
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_other_refusals_do_not_resync(mode):
-    manager, _ = _manager(mode)
-    manager._handle_canvas_event(UserRemoveEvent(nodes=["a"], edges=[]))
-    manager.visual_layer.resync_positions.assert_not_called()
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("mode", "enters"), [(LevelMode.VIEW, False), (LevelMode.OPERATE, True), (LevelMode.EDIT, True)]
+)
+async def test_entering_a_group_needs_operate(studio_user, at_mode, mode, enters) -> None:
+    """The canvas asks the session's editors to enter; the editor showing the node answers."""
+    opened, node = await at_mode(mode)
+    asked = _listen(opened, SubgraphNavigation)
+
+    browser_sends(studio_user, EnterGroupEvent(node_id=node))
+    await eventually(lambda: bool(asked), timeout_s=5.0 if enters else 0.5)
+    assert [signal.node_id for signal in asked] == ([node] if enters else [])
 
 
-def test_view_mode_events():
-    """Only the events that change nothing in the graph run at view access; selecting is one."""
-    handler_classes = [
-        VisualLayerHandlers,
-        SelectionHandlers,
-        InteractionHandlers,
-        ContextMenuHandlers,
-        SelectionToolbarHandlers,
-    ]
-    view_events: set[str] = set()
-    for cls in handler_classes:
-        for name in dir(cls):
-            method = getattr(cls, name)
-            if getattr(method, "_handles_event_requires", None) == LevelMode.VIEW:
-                view_events.update(e.event_type for e in method._handles_event_classes)
-    assert view_events == {
-        "edgeClicked",
-        "selectionBounds",
-        "selectionBoundsHide",
-        "selectionChanged",
-        "selectConnected",
-        "canvasMounted",
-        "nodesMeasured",
-        "showNodeDocs",
-    }
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("mode", "copies"), [(LevelMode.VIEW, False), (LevelMode.OPERATE, False), (LevelMode.EDIT, True)]
+)
+async def test_a_copy_from_the_browser_needs_edit(studio_user, at_mode, mode, copies) -> None:
+    opened, node = await at_mode(mode)
+    edit_state = opened.session.context.data[EditState]
+
+    browser_sends(studio_user, UserCopySelectedEvent(selectedNodes=[node], selectedEdges=[]))
+    await eventually(lambda: edit_state.clipboard is not None, timeout_s=5.0 if copies else 0.5)
+    assert (edit_state.clipboard is not None) is copies
 
 
-def test_enter_group_declares_operate():
-    assert handler_requires(VisualLayerHandlers.process_enter_group) is LevelMode.OPERATE
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode", _BELOW_EDIT)
+async def test_a_refused_drag_puts_the_nodes_back(studio_user, at_mode, mode) -> None:
+    """The browser already moved the cards; a refused drag sends them back to the model's positions."""
+    opened, node = await at_mode(mode)
+    sent = record_browser(studio_user)
+
+    browser_sends(studio_user, UserDragEndEvent(nodes=[node, "gone"]))
+    assert await eventually(lambda: bool(sent.of_type("syncNodePosition")))
+    assert sent.of_type("syncNodePosition") == [{"nodeId": node, "position": {"x": 10.0, "y": 10.0}}], (
+        "back where the node was added"
+    )
+    assert not opened.wrapper.state.get_errors(), "a node gone since is skipped"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode", _BELOW_EDIT)
+async def test_a_refused_resize_puts_the_node_back(studio_user, at_mode, mode) -> None:
+    opened, node = await at_mode(mode)
+    sent = record_browser(studio_user)
+    props = opened.entry.graph.get_node_wrapper(node).node.props
+
+    browser_sends(
+        studio_user, UserResizeEndEvent(nodeId=node, width=999.0, height=999.0, size_adapt="manual")
+    )
+    assert await eventually(lambda: bool(sent.of_type("syncNodeSize")))
+    (size,) = sent.of_type("syncNodeSize")
+    assert (size["nodeId"], size["width"], size["height"]) == (node, props.width, props.height)
+    assert [moved["nodeId"] for moved in sent.of_type("syncNodePosition")] == [node]
+
+
+@pytest.mark.anyio
+async def test_a_refused_removal_sends_nothing_back(studio_user, at_mode) -> None:
+    """Only a gesture the browser already showed is undone there; a removal waits for the server."""
+    opened, node = await at_mode(LevelMode.OPERATE)
+    sent = record_browser(studio_user)
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
+    await eventually(lambda: bool(sent.events), timeout_s=0.5)
+    assert sent.of_type("syncNodePosition") == []
+
+
+_VIEW_GESTURES = {
+    "edgeClicked",
+    "selectionBounds",
+    "selectionBoundsHide",
+    "selectionChanged",
+    "selectConnected",
+    "canvasMounted",
+    "nodesMeasured",
+    "showNodeDocs",
+}
+
+
+@pytest.mark.anyio
+async def test_the_browser_is_told_what_each_gesture_needs(studio_user, at_mode) -> None:
+    """Only gestures that change nothing in the graph start at view access; selecting is one."""
+    await at_mode(LevelMode.EDIT)
+    needs = canvas_of(studio_user).props["gestureRequires"]
+
+    assert {event for event, mode in needs.items() if mode == LevelMode.VIEW.value} == _VIEW_GESTURES
+    assert needs[EnterGroupEvent(node_id="n").event_type] == LevelMode.OPERATE.value
+    assert needs[UserRemoveEvent(nodes=[], edges=[]).event_type] == LevelMode.EDIT.value
 
 
 _MENU_EVENTS = [
@@ -181,265 +228,73 @@ _MENU_EVENTS = [
     ContextMenuSurfaceEvent(screenX=1, screenY=2, canvasX=3, canvasY=4, nodeId="a", surfaceId="s"),
     ContextMenuPortEvent(screenX=1, screenY=2, canvasX=3, canvasY=4, nodeId="a", portId="p"),
 ]
-_MENU_INTENTS = (
-    "on_canvas_context",
-    "on_edge_context",
-    "on_selection_context",
-    "on_surface_context",
-    "on_port_context",
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode", _BELOW_EDIT)
+async def test_no_context_menu_opens_below_edit(studio_user, at_mode, mode) -> None:
+    await at_mode(mode)
+
+    for event in _MENU_EVENTS:
+        browser_sends(studio_user, event)
+    await eventually(lambda: bool(_open_popups(studio_user)), timeout_s=0.5)
+    assert _open_popups(studio_user) == []
+
+
+@pytest.mark.anyio
+async def test_a_context_menu_opens_in_edit(studio_user, at_mode) -> None:
+    await at_mode(LevelMode.EDIT)
+
+    browser_sends(studio_user, _MENU_EVENTS[0])
+    assert await eventually(lambda: len(_open_popups(studio_user)) == 1)
+
+
+async def _select_and_report_bounds(user: Any, node: str) -> None:
+    """What the browser sends when a node is clicked: the selection, then where it sits."""
+    browser_sends(user, SelectionChangedEvent(selectedNodes=[node], selectedEdges=[], activeNodeId=node))
+    browser_sends(user, SelectionBoundsEvent(left=0.0, top=0.0, right=10.0, bottom=10.0))
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("mode", "shown"), [(LevelMode.VIEW, False), (LevelMode.OPERATE, False), (LevelMode.EDIT, True)]
 )
+async def test_the_selection_toolbar_shows_only_in_edit(studio_user, at_mode, mode, shown) -> None:
+    _, node = await at_mode(mode)
+
+    await _select_and_report_bounds(studio_user, node)
+    await eventually(lambda: bool(_open_popups(studio_user)), timeout_s=5.0 if shown else 0.5)
+    assert bool(_open_popups(studio_user)) is shown
 
 
-def _menu_manager(mode: LevelMode) -> tuple[Any, MagicMock]:
-    """A manager whose handler map holds the real ``process_context_menu`` over a mock provider."""
-    manager, _ = _manager(mode)
-    provider = MagicMock()
-    handlers = ContextMenuHandlers(visual_layer=MagicMock(), provider=provider)
-    manager._event_handlers = build_event_handler_map([handlers])
-    return manager, provider
-
-
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-@pytest.mark.parametrize("event", _MENU_EVENTS)
-def test_no_menu_below_edit(mode, event):
-    manager, provider = _menu_manager(mode)
-    manager._handle_canvas_event(event)
-    for name in _MENU_INTENTS:
-        getattr(provider, name).assert_not_called()
-
-
-def test_menu_opens_in_edit():
-    manager, provider = _menu_manager(LevelMode.EDIT)
-    manager._handle_canvas_event(_MENU_EVENTS[0])
-    provider.on_canvas_context.assert_called_once()
-
-
-def test_context_menu_events_need_edit():
-    assert handler_requires(ContextMenuHandlers.process_context_menu) is LevelMode.EDIT
-
-
-def test_a_handler_without_requires_needs_edit():
-    @handles_event(UserRemoveEvent)
-    def remove(event: Any) -> None: ...
-
-    assert handler_requires(remove) is LevelMode.EDIT
-
-
-@pytest.mark.parametrize(("mode", "runs"), [(LevelMode.OPERATE, False), (LevelMode.EDIT, True)])
-def test_a_handler_without_the_marker_needs_edit(mode, runs):
-    called: list[str] = []
-
-    class _Unmarked:
-        def remove(self, event: Any) -> None:
-            called.append("remove")
-
-    source = _Unmarked()
-    # Classes marked, no mode marker: the dispatcher treats it as EDIT.
-    setattr(_Unmarked.remove, "_handles_event_classes", (UserRemoveEvent,))  # noqa: B010
-    manager, _ = _manager(mode)
-    manager._event_handlers = build_event_handler_map([source])
-    assert handler_requires(manager._event_handlers["userRemove"]) is LevelMode.EDIT
-
-    manager._handle_canvas_event(UserRemoveEvent(nodes=["a"], edges=[]))
-
-    assert called == (["remove"] if runs else [])
-
-
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_no_toolbar_below_edit(mode):
-    manager, _ = _manager(mode)
-    provider = SelectionToolbarProvider(
-        context=MagicMock(),
-        session=MagicMock(),
-        panel_registry=MagicMock(),
-        menu_provider=MagicMock(),
-        allows=manager.route.allows,
-    )
-    provider.hide = MagicMock()  # type: ignore[method-assign]
-    handlers = SelectionToolbarHandlers(provider=provider)
-    handlers.process_selection_bounds(SelectionBoundsEvent(left=0.0, top=0.0, right=10.0, bottom=10.0))
-    provider.hide.assert_called_once()
-    assert provider._toolbar_popup is None
-
-
-def test_resync_positions_restores_model_positions():
-    layer: Any = object.__new__(VisualLayerHandlers)
-    props = SimpleNamespace(posX=10.0, posY=20.0, get_position=lambda channel: (10.0, 20.0))
-    wrapper = SimpleNamespace(node=SimpleNamespace(props=props))
-    layer.graph = SimpleNamespace(get_node_wrapper={"a": wrapper}.get)
-    layer.update_node_position = MagicMock()
-    layer.resync_positions(["a", "gone"])
-    layer.update_node_position.assert_called_once_with("a", (10.0, 20.0))
-
-
-def _lockable_manager(mode: LevelMode) -> Any:
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.selection = MagicMock()
-    manager.visual_layer = MagicMock()
-    manager.route = EditRoute(lambda: MagicMock(), lambda: mode)
-    manager.canvas_vue = MagicMock()
-    manager._toolbar_provider = MagicMock()
-    manager.context_menu_handlers = SimpleNamespace(provider=MagicMock())
-    return manager
-
-
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_refresh_mode_below_edit_hides_toolbar_and_closes_menu(mode):
-    manager = _lockable_manager(mode)
-    manager.refresh_mode()
-    manager.canvas_vue.set_level_mode.assert_called_once_with(mode)
-    manager._toolbar_provider.hide.assert_called_once()
-    manager.context_menu_handlers.provider.close_open_menu.assert_called_once()
-
-
-def test_refresh_mode_in_edit_reopens_nothing():
-    manager = _lockable_manager(LevelMode.EDIT)
-    manager.refresh_mode()
-    manager.canvas_vue.set_level_mode.assert_called_once_with(LevelMode.EDIT)
-    manager._toolbar_provider.hide.assert_not_called()
-    manager._toolbar_provider.show_at.assert_not_called()
-    manager.context_menu_handlers.provider.close_open_menu.assert_not_called()
-
-
-def test_refresh_mode_follows_the_route_mode_now():
-    mode = [LevelMode.EDIT]
-    manager = _lockable_manager(LevelMode.EDIT)
-    manager.route = EditRoute(lambda: MagicMock(), lambda: mode[0])
-    manager.refresh_mode()
-    mode[0] = LevelMode.OPERATE
-    manager.refresh_mode()
-    assert [c.args for c in manager.canvas_vue.set_level_mode.call_args_list] == [
-        (LevelMode.EDIT,),
-        (LevelMode.OPERATE,),
-    ]
-
-
+@pytest.mark.anyio
 @pytest.mark.parametrize("mode", list(LevelMode))
-def test_refresh_mode_pushes_the_route_mode(mode):
-    manager = _lockable_manager(mode)
-    manager.refresh_mode()
-    manager.canvas_vue.set_level_mode.assert_called_once_with(mode)
+async def test_a_canvas_starts_in_the_mode_of_its_level(studio_user, at_mode, mode) -> None:
+    await at_mode(mode)
+    assert canvas_of(studio_user).props["levelMode"] == mode.value
 
 
-def test_a_canvas_pushes_its_mode_when_built(monkeypatch):
-    """A canvas built on an operate level starts in operate in the browser, with no refresh call."""
-    from haybale_graph_editor.editors.graph_canvas import graph_canvas_manager as manager_module
+@pytest.mark.anyio
+async def test_locking_tells_the_browser_and_closes_the_toolbar_keeping_the_selection(
+    studio_user, at_mode
+) -> None:
+    opened, node = await at_mode(LevelMode.EDIT)
+    await _select_and_report_bounds(studio_user, node)
+    assert await eventually(lambda: bool(_open_popups(studio_user)))
 
-    for name in (
-        "VisualLayerHandlers",
-        "SelectionHandlers",
-        "InteractionHandlers",
-        "SessionContextMenuProvider",
-        "ContextMenuHandlers",
-        "SelectionToolbarProvider",
-        "SelectionToolbarHandlers",
-    ):
-        monkeypatch.setattr(manager_module, name, MagicMock())
-    monkeypatch.setattr(manager_module, "build_event_handler_map", lambda sources: {})
-    canvas_vue = MagicMock()
-    monkeypatch.setattr(GraphCanvasManager, "_setup_canvas", lambda self: (MagicMock(), canvas_vue))
-    monkeypatch.setattr(GraphCanvasManager, "_follow_graph_props", lambda self: None)
-    route = EditRoute(lambda: MagicMock(), lambda: LevelMode.OPERATE)
-
-    GraphCanvasManager(
-        route=route,
-        skin_factory=MagicMock(),
-        node_factory=MagicMock(),
-        panel_registry=MagicMock(),
-        session=MagicMock(session_id="session-1"),
-    )
-
-    canvas_vue.set_level_mode.assert_called_once_with(LevelMode.OPERATE)
+    with studio_user:
+        opened.session.publish(ToggleLock(binding_id=opened.wrapper.editor_binding_id))
+    assert await eventually(lambda: canvas_of(studio_user).props["levelMode"] == LevelMode.OPERATE.value)
+    assert _open_popups(studio_user) == []
+    assert opened.session.context.data[EditState].selected_nodes == {node}, "selecting is looking"
 
 
-@pytest.mark.parametrize("mode", list(LevelMode))
-def test_refresh_mode_keeps_the_canvas_selection(mode):
-    """Selection is looking, so a mode change leaves it alone."""
-    manager = _lockable_manager(mode)
-    manager.selection.selected_nodes = {"a"}
-    manager.refresh_mode()
-    assert manager.selection.selected_nodes == {"a"}
-    manager.visual_layer.sync_selections.assert_not_called()
+@pytest.mark.anyio
+async def test_locking_closes_an_open_context_menu(studio_user, at_mode) -> None:
+    opened, _ = await at_mode(LevelMode.EDIT)
+    browser_sends(studio_user, _MENU_EVENTS[0])
+    assert await eventually(lambda: bool(_open_popups(studio_user)))
 
-
-def _selection_manager(mode: LevelMode) -> tuple[Any, SimpleNamespace, MagicMock]:
-    """A canvas manager over a real ``SelectionHandlers``, plus the session's EditState and session."""
-    edit_state = SimpleNamespace(
-        active_node=None, active_edge=None, selected_nodes=set(), selected_edges=set(), clipboard=None
-    )
-    session = MagicMock()
-    session.context.data = {EditState: edit_state}
-    session.context.active_component = None
-    graph = MagicMock()
-    graph.get_node_wrapper.side_effect = lambda node_id: SimpleNamespace(
-        node_id=node_id, registry_key="lib:node:Blur"
-    )
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.route = EditRoute(lambda: MagicMock(), lambda: mode)
-    manager.visual_layer = MagicMock()
-    selection = SelectionHandlers(graph=graph, route=manager.route, session_id="s1", session=session)
-    manager._event_handlers = build_event_handler_map([selection])
-    return manager, SimpleNamespace(state=edit_state, selection=selection), session
-
-
-@pytest.mark.parametrize("mode", list(LevelMode))
-def test_a_selection_change_is_taken_in_every_mode(mode):
-    """A view or operate session selects, so Component Docs follows the clicked node."""
-    manager, parts, session = _selection_manager(mode)
-    manager._handle_canvas_event(
-        SelectionChangedEvent(selectedNodes=["n1"], selectedEdges=[], activeNodeId="n1")
-    )
-    assert parts.state.selected_nodes == {"n1"}
-    assert parts.state.active_node is not None
-    assert session.context.active_component == "lib:node:Blur"
-
-
-@pytest.mark.parametrize("mode", [LevelMode.VIEW, LevelMode.OPERATE])
-def test_copy_is_refused_below_edit(mode, monkeypatch):
-    manager, parts, _ = _selection_manager(mode)
-    monkeypatch.setattr(selection_module, "build_clipboard_payload", MagicMock())
-    manager._handle_canvas_event(UserCopySelectedEvent(selectedNodes=["n1"], selectedEdges=[]))
-    assert parts.state.clipboard is None
-    selection_module.build_clipboard_payload.assert_not_called()  # type: ignore[attr-defined]
-
-
-def _enter_group_manager(mode: LevelMode) -> tuple[Any, Any]:
-    """A manager whose handler map holds the real ``process_enter_group``."""
-    manager, _ = _manager(mode)
-    layer: Any = object.__new__(VisualLayerHandlers)
-    layer.context = MagicMock()
-    layer.graph = SimpleNamespace(graph_id="doc_graph")
-    manager._event_handlers = build_event_handler_map([layer])
-    return manager, layer
-
-
-def test_enter_group_needs_operate():
-    from haywire.core.signals import SubgraphNavigation
-
-    view, view_layer = _enter_group_manager(LevelMode.VIEW)
-    view._handle_canvas_event(EnterGroupEvent(node_id="GraphNode_1"))
-    view_layer.context.session.publish.assert_not_called()
-
-    operate, operate_layer = _enter_group_manager(LevelMode.OPERATE)
-    operate._handle_canvas_event(EnterGroupEvent(node_id="GraphNode_1"))
-    (signal,), _ = operate_layer.context.session.publish.call_args
-    assert isinstance(signal, SubgraphNavigation)
-    assert signal.node_id == "GraphNode_1"
-
-
-def test_show_node_docs_reveals_the_nodes_component_docs():
-    from types import SimpleNamespace
-    from unittest.mock import MagicMock
-
-    from haywire.core.signals import RevealComponentDocs
-    from haywire.ui.components.graph.event_definitions import ShowNodeDocsEvent
-
-    handlers: Any = object.__new__(VisualLayerHandlers)
-    wrapper = SimpleNamespace(registry_key="lib:node:Thing")
-    handlers.graph = SimpleNamespace(get_node_wrapper=lambda node_id: wrapper if node_id == "n1" else None)
-    handlers.context = SimpleNamespace(session=MagicMock())
-
-    VisualLayerHandlers.process_show_node_docs(handlers, ShowNodeDocsEvent(node_id="n1"))
-
-    (published,) = [c.args[0] for c in handlers.context.session.publish.call_args_list]
-    assert published == RevealComponentDocs(registry_key="lib:node:Thing")
+    with studio_user:
+        opened.session.publish(ToggleLock(binding_id=opened.wrapper.editor_binding_id))
+    assert await eventually(lambda: _open_popups(studio_user) == [])

@@ -11,20 +11,26 @@ another.
 The container is the test's own: the session library system's shared one enabled its states
 before any workspace root existed, and a haystack shared across tests would leak graphs.
 
-    async def test_x(user, studio):
-        opened = await open_graph_editor(user, studio)
-        node = opened.entry.editor.create_node(...)
+    async def test_x(studio_user, studio):
+        opened = await open_graph_editor(studio_user, studio)
+        opened.entry.editor.create_wrapper(registry_key, position=(10, 10))
+
+The browser is the one thing outside the process: ``browser_sends`` delivers an event as the
+canvas's Vue component does, and ``BrowserLog`` records what the server sends the canvas back.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+import json
+import re
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from nicegui import ui
 from nicegui.testing import User
+from nicegui.testing.user_interaction import UserInteraction
 
 
 class _Project:
@@ -64,6 +70,7 @@ class OpenGraph:
     editor: Any  # haybale_graph_editor.editors.graph_editor.GraphEditor
     wrapper: Any  # haywire.ui.editor.wrapper.EditorWrapper
     session: Any  # the session the editor draws in; publish commands on it
+    nodes: list[str] = field(default_factory=list)  # ids of the nodes added before the draw, in order
 
 
 def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
@@ -98,8 +105,14 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
         container.on_library_disabled(library)
 
 
-async def open_graph_editor(user: User, studio: Studio, *, drawn: bool = True) -> OpenGraph:
+async def open_graph_editor(
+    user: User, studio: Studio, *, drawn: bool = True, nodes: Sequence[str] = ()
+) -> OpenGraph:
     """Create a graph in the haystack, as "New graph" does, and draw its editor on a page.
+
+    ``nodes`` are registry keys of nodes in the graph before the editor draws, as in a graph
+    opened from its file: their cards are on the canvas from the first draw. A node added later
+    gets its card once the graph's validation has run.
 
     With ``drawn=False`` only the editor's tab is drawn, as for a tab in the bar that was never
     activated: the editor exists and its command handlers are live, but its body is not drawn.
@@ -110,6 +123,12 @@ async def open_graph_editor(user: User, studio: Studio, *, drawn: bool = True) -
     from haywire.ui.editor.wrapper import EditorWrapper
 
     entry = studio.session.context.app_data[HaystackState].create_new()
+    node_ids = []
+    for i, key in enumerate(nodes):
+        added = entry.editor.create_wrapper(key, position=(10.0 + 200 * i, 10.0))
+        assert added is not None, f"could not add {key}"
+        node_ids.append(added.node_id)
+    entry.editor.history_manager.clear()
     registry = studio.library_service.injector.get(EditorRegistry)
     wrapper = EditorWrapper(
         GraphEditor.class_identity.registry_key,
@@ -131,4 +150,57 @@ async def open_graph_editor(user: User, studio: Studio, *, drawn: bool = True) -
     await user.open("/")
     errors = wrapper.state.get_errors()
     assert not errors, f"the graph editor failed to draw: {errors}"
-    return OpenGraph(entry=entry, editor=wrapper.instance, wrapper=wrapper, session=studio.session)
+    return OpenGraph(
+        entry=entry, editor=wrapper.instance, wrapper=wrapper, session=studio.session, nodes=node_ids
+    )
+
+
+def canvas_of(user: User) -> Any:
+    """The one graph canvas on the page (``GraphCanvasVue``)."""
+    from haywire.ui.components.graph.canvas import GraphCanvasVue
+
+    assert user.client is not None
+    (canvas,) = [el for el in user.client.elements.values() if isinstance(el, GraphCanvasVue)]
+    return canvas
+
+
+def browser_sends(user: User, event: Any) -> None:
+    """Deliver ``event`` (a ``BaseGraphEvent``) from the browser, as the canvas's Vue component emits it."""
+    UserInteraction(user, {canvas_of(user)}, None).trigger("canvasEvent", event.to_dict())
+
+
+_SYNC_CALL = re.compile(r'return runMethod\((\d+), "handleSyncEvent", (.*)\)', re.S)
+
+
+@dataclass
+class BrowserLog:
+    """The sync events the server sent the canvas in the browser, as the browser receives them.
+
+    Each entry is the wire form of a ``BaseGraphEvent``: ``{"event_type": ..., "data": {...}}``.
+    """
+
+    events: list[dict[str, Any]] = field(default_factory=list)
+
+    def of_type(self, event_type: str) -> list[dict[str, Any]]:
+        """The ``data`` of each sent event of ``event_type``, in order."""
+        return [e["data"] for e in self.events if e["event_type"] == event_type]
+
+
+def record_browser(user: User) -> BrowserLog:
+    """Record from now on the sync events the server sends the page's canvas.
+
+    The browser is outside the process (CS-V3), so the record is taken where the server hands a
+    call to it: the client's ``run_javascript``, which every ``run_method`` goes through.
+    """
+    client = user.client
+    assert client is not None
+    log = BrowserLog()
+    send = client.run_javascript
+
+    def run_javascript(code: str, *, timeout: float = 1.0) -> Any:
+        if (match := _SYNC_CALL.fullmatch(code)) is not None:
+            log.events.extend(json.loads(match.group(2)))
+        return send(code, timeout=timeout)
+
+    client.run_javascript = run_javascript  # type: ignore[method-assign]
+    return log
