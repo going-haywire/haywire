@@ -401,14 +401,20 @@ def test_a_short_hold_is_not_said_to_be_skipped(no_watch):
 
 
 def _dropout(out: DeviceOutput, hold: float = 0.1, *, catch_up: bool = True) -> None:
-    """A hold longer than the buffer: the ring runs dry once, then the flow catches up, or skips it."""
-    if catch_up:
-        _hold(out, hold)
-    else:  # a clock more than RESYNC_AFTER behind skips what it owes
-        stream = _stream_of(out)
-        for _ in range(round(hold * RATE / BLOCK)):
-            stream.period(BLOCK)
-        time.sleep(hold)
+    """A hold longer than the buffer: the ring runs dry once, then the flow catches up, or skips it.
+
+    The device plays for as long as the runner really slept, and the catch-up is as long, as a paced
+    source owes: the hold the writer measures and the catch-up are one length (to a period), however
+    late a loaded runner wakes (CI on macOS slept 169 ms for 100).
+    """
+    stream = _stream_of(out)
+    started = time.monotonic()
+    time.sleep(hold)
+    played = 0
+    while played * BLOCK / RATE < time.monotonic() - started:
+        stream.period(BLOCK)
+        played += 1
+    for _ in range(played if catch_up else 1):  # a clock more than RESYNC_AFTER behind skips what it owes
         out.write(_block(0.5))
     _look(out)
 
@@ -629,7 +635,8 @@ def test_the_log_tells_each_growth_once_and_when_the_buffer_is_back(no_watch, ca
     log = _log(mod, now)
     caplog.set_level(logging.INFO, logger=mod.__name__)
     log.look(out)
-    _dropout(out)
+    _hold(out, 0.1)  # a growth of 100 ms, however long the runner sleeps: 15 s drain it
+    _look(out)
     _play(out, 0.2)
     for _ in range(4):  # it waits for the catch-up, the dropout's line, the growth, then nothing new
         now[0] += 1.0
