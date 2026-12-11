@@ -95,6 +95,35 @@ with an untested boundary, which review and coverage both missed.
   ran), also as an artifact. It fails nothing at first. Whether a survivor later fails the
   nightly, or opens an issue, is the owner's decision once the noise is known.
 
+**Built** on `test/nightly-mutation`: `.github/workflows/mutation.yml` calls
+`scripts/mutation.py` (`plan`, `run`, `report`; tests in `tests/scripts/test_mutation.py`), and
+`tests/README.md`, *Nightly mutation testing*, says how to read and run it. As designed, with
+these differences:
+
+- **cosmic-ray as a library, not its CLI.** Its `exec` runs one test command for every mutant;
+  the script takes cosmic-ray's operators and its in-place mutation, and runs each mutant's own
+  tests. `cosmic-ray==8.9.0` is a pinned dev dependency.
+- **More filters.** Besides annotations, docstrings and log calls: an `if TYPE_CHECKING:` block,
+  the bare `*` or `/` of a signature (the trial's "keyword-only `*` changed"), and a mutant that
+  does not compile (the trial counted those 21 as kills).
+- **A line only an import runs** (a constant such as `_ORDER`, a decorator, a default) executes
+  under no test, so the map gives it every test of its file. A mutant on a line no test runs at
+  all is not run; the report lists those lines instead.
+- **Four workers are four runners**, since a mutant is written into the checkout: each stops
+  starting mutants after 60 minutes, so the nightly takes about an hour and a half with setup.
+- **"Since the last nightly"** is the commit of the last successful run on `master`, asked of
+  GitHub (`actions: read`); without one, or when `master` no longer holds it, a day back. A
+  manual run takes `since`.
+- **A test that fails in the mapping run** is left out of every mutant's tests, so it cannot
+  count as a kill. A mutant's tests time out after 60 s plus ten times their mapped duration.
+
+The trial again, through the script (`plan --paths …/posture.py --tests="-n 4 tests/security"`):
+195 mutants, as in the trial: 66 dropped as annotations, 22 as signature markers (the 21 that
+do not compile and one `*` made `/`), 6 on lines `tests/security` never runs (184, 190–191,
+229, 583–584), and 101 run in 3 minutes (one worker): 75 killed, 26 survived. The trial's 96
+kills are these 75 and the 21 that do not compile; its 33 survivors are these 26, the 6 not
+run and the `/`. The survivors hold the gaps listed above (585, 463, 543, `_ORDER` at 54).
+
 ## 3. Pass 3: CS-V3, doubles of Haywire's own code (after 2a merges)
 
 The ratchet's counts say where: `tests/graph_editor` and `tests/ui/test_canvas_handlers` hold

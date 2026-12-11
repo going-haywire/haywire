@@ -114,6 +114,52 @@ regenerating and `git checkout`-ing the same directory. The
 (`test_generate_renders_explicit_version_over_declared`) reads another
 worker's QUICKREF.
 
+## Nightly mutation testing
+
+A test can pass and protect nothing ([CS-V9](../docs/reference/coding-standards.md#cs-v9-a-test-can-fail)).
+Every night `.github/workflows/mutation.yml` makes small changes (*mutants*: `<` for `<=`, a
+`not` added, a decorator dropped) to the production lines under `packages/` and `barn/` that
+changed since the last successful nightly, and runs against each mutant the tests that execute
+its lines. A mutant no test fails on *survives*: a behaviour no test checks, or a change that
+makes no difference. The tool is cosmic-ray, which writes each mutant into the file itself, so
+the workspace's editable installs import it; mutmut copies the code elsewhere and the editable
+installs never see its mutants. The logic is `scripts/mutation.py`; the design and the trial
+behind it are §2b of `workbench/plans/2026-12-09-test-signal-and-pass-3.md`.
+
+- **Which tests.** One run of the non-browser tier with `--cov-context=test` maps each line to
+  the tests that execute it. A line that only runs when its module is imported (a constant, a
+  decorator, a default) maps to every test of that file. A test that already failed in that run
+  is left out, so it cannot kill a mutant.
+- **What is dropped.** A mutant in a type annotation or an `if TYPE_CHECKING:` block (never
+  evaluated), a docstring, a log call, the bare `*` or `/` of a signature, and one that does not
+  compile.
+- **The budget.** Four shards on four runners, each stopping after 60 minutes; a mutant left
+  over is counted `budget`. A mutant's tests stop after 60 s plus ten times what they took in
+  the mapping run; a timeout counts as a kill.
+- **The report** is the run's job summary, and the `mutation-report` artifact (the plan with
+  every mutant's tests, each shard's results, the report). It lists each survivor (file, line,
+  the change, the tests that ran) and the lines no test runs. It fails nothing and opens no
+  issue: whether a survivor ever does is the owner's decision once a week of reports shows how
+  much of it is noise.
+
+**Reading a survivor.** Some are noise: `frozen=True` dropped, a default every caller passes.
+The rest are a boundary or a branch no test reaches; a test for it goes in with the next
+change to that file, and it fails against the mutant before it passes (CS-V9).
+
+**Running it locally**, on a clean checkout (it writes into the file it mutates, and puts it
+back; `run` refuses a file that changed since `plan`):
+
+```sh
+uv run python scripts/mutation.py plan --out .mutation/plan.json \
+    --paths packages/haywire-studio/src/haywire_studio/security/posture.py --tests="-n 4 tests/security"
+uv run python scripts/mutation.py run .mutation/plan.json --out .mutation/results.json
+uv run python scripts/mutation.py report .mutation/plan.json .mutation/results.json
+```
+
+`plan --since <commit>` takes the changed lines instead of whole files; without `--tests` the
+mapping runs the whole non-browser tier. A run on GitHub with another base: *Actions →
+Mutation → Run workflow*, with `since`.
+
 ## Reading a long run
 
 `addopts` includes `-v`, so a full run emits thousands of lines and the tail is

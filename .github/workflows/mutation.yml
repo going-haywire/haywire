@@ -1,0 +1,131 @@
+# Nightly mutation testing of the production lines changed since the last nightly (CS-V9: a test
+# can fail). Report-only: the job summary and the `mutation-report` artifact list each mutant no
+# test killed; nothing fails on a survivor and nothing opens an issue. The logic is
+# scripts/mutation.py; tests/README.md, *Nightly mutation testing*, says how to read a report.
+#
+# Runs at night on master, and by hand (workflow_dispatch), which only someone with write access
+# can do and only on a branch of this repository: it never runs a fork's pull request (ADR 0080).
+name: Mutation
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      since:
+        description: Mutate the lines changed since this commit (empty = since the last successful nightly on master)
+        required: false
+        default: ''
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+# Read-only, no secrets. actions: read lets the plan find the last successful nightly.
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  # The changed lines, their mutants, and one instrumented run of the non-browser tests that maps
+  # each line to the tests that execute it.
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      mutants: ${{ steps.plan.outputs.mutants }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --all-extras --dev
+      - name: Raise the file-watch limit
+        run: sudo sysctl -w fs.inotify.max_user_instances=8192
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+        run: >
+          uv run python scripts/mutation.py plan --since "$SINCE"
+          --out mutation/plan.json --github-output "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-plan
+          path: mutation/plan.json
+
+  # Four workers, each on its own runner: a mutant is written into its file in place, so two
+  # workers never share a checkout. Each stops starting mutants after 60 minutes.
+  mutate:
+    name: mutate (${{ matrix.shard }}/4)
+    needs: plan
+    if: needs.plan.outputs.mutants != '0'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --all-extras --dev
+      - name: Raise the file-watch limit
+        run: sudo sysctl -w fs.inotify.max_user_instances=8192
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutation-plan
+          path: mutation
+      - name: Run the shard's mutants
+        run: >
+          uv run python scripts/mutation.py run mutation/plan.json
+          --shard ${{ matrix.shard }}/4 --budget-minutes 60
+          --out mutation/results-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-results-${{ matrix.shard }}
+          path: mutation/results-${{ matrix.shard }}.json
+
+  # The survivors in the job summary, and plan, results and report as one artifact. A shard that
+  # failed leaves its mutants "not run" in the report.
+  report:
+    name: report
+    needs: [plan, mutate]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --dev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-*
+          path: mutation
+          merge-multiple: true
+      - name: Report
+        env:
+          BLOB_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}
+        # nullglob: with no mutant to run, no shard ran and there is no results file.
+        run: >
+          shopt -s nullglob;
+          uv run python scripts/mutation.py report mutation/plan.json mutation/results-*.json
+          --summary "$GITHUB_STEP_SUMMARY" --out mutation/report.md --blob-url "$BLOB_URL"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: mutation/

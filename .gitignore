@@ -53,6 +53,8 @@ coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
+# scripts/mutation.py run locally (tests/README.md, *Nightly mutation testing*)
+.mutation/
 .pytest_cache/
 cover/
 
