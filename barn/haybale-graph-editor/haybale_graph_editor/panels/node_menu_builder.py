@@ -38,6 +38,10 @@ _FOCUS_WHEN_SHOWN = """(() => {
 #: The class of the search result Enter picks (design guide: active row).
 _HIGHLIGHT_CLASS = "hw-list-item-active"
 
+#: The accent ring on that result, as on a keyboard focus (design guide 2.5: active markers):
+#: the active row's background alone is too faint to follow while typing.
+_HIGHLIGHT_STYLE = "box-shadow: inset 0 0 0 2px var(--hw-accent)"
+
 
 class NodeMenuBuilder:
     """Builds organized, hierarchical menus from node identity information.
@@ -167,17 +171,25 @@ class NodeMenuBuilder:
                 return
             for node_info in self._results:
                 self._result_rows.append(self._create_search_result_item(node_info))
-        self._result_rows[0].classes(add=_HIGHLIGHT_CLASS)
+        self._set_highlighted(self._result_rows[0], True)
 
     def _move_highlight(self, step: int) -> None:
         """Move the highlight ``step`` rows down (up when negative), wrapping at either end."""
         if not self._result_rows:
             return
-        self._result_rows[self._highlight].classes(remove=_HIGHLIGHT_CLASS)
+        self._set_highlighted(self._result_rows[self._highlight], False)
         self._highlight = (self._highlight + step) % len(self._result_rows)
         row = self._result_rows[self._highlight]
-        row.classes(add=_HIGHLIGHT_CLASS)
+        self._set_highlighted(row, True)
         ui.run_javascript(f"getHtmlElement({row.id})?.scrollIntoView({{block: 'nearest'}})")
+
+    @staticmethod
+    def _set_highlighted(row: ui.button, on: bool) -> None:
+        """Mark ``row`` as the result Enter picks, or unmark it."""
+        if on:
+            row.classes(add=_HIGHLIGHT_CLASS).style(add=_HIGHLIGHT_STYLE)
+        else:
+            row.classes(remove=_HIGHLIGHT_CLASS).style(remove=_HIGHLIGHT_STYLE)
 
     def _pick_highlighted(self) -> None:
         """Pick the highlighted result; nothing while there is none."""
