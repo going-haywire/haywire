@@ -892,10 +892,6 @@
   "mocks": 2,
   "private": 6
  },
- "tests/graph_editor/test_context_menu_setting_verbs.py": {
-  "new": 1,
-  "private": 19
- },
  "tests/graph_editor/test_fold_toggle_route.py": {
   "private": 10
  },
