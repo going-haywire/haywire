@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-11 (Q1 d · Q2–Q4 a · Q5 a · Q6–Q9 a; ranking → #489) |
+| Status | decided 2026-12-11 (Q1 d · Q2–Q4 a · Q5 a · Q6–Q9 a; ranking → #489); live-checked 2026-12-12 ([#490, *Live check*](https://github.com/going-haywire/haywire/pull/490)) |
 | Issue | [#488](https://github.com/going-haywire/haywire/issues/488), branch `feat/canvas-search-shortcut` |
 
 ## Today
