@@ -1,13 +1,13 @@
 [project]
 name = "haybale-audio"
-version = "0.6.10"
+version = "0.6.11"
 description = "Audio blocks, events and routing shared by speech and streaming libraries"
 requires-python = ">=3.12"
 license = {text = "MIT"}
 
 dependencies = [
-    "haywire-core>=0.6.10",
-    "haybale-core>=0.6.10",
+    "haywire-core>=0.6.11",
+    "haybale-core>=0.6.11",
     "fastapi>=0.109.1",
     "nicegui>=3.18.0",
     "numpy>=1.26",
