@@ -5519,7 +5519,7 @@
 <p>Record a caught exception in the error ledger; call it from an <code>except</code> block.</p>
 <p>A <a href="../Refusal/"><code>Refusal</code></a> is not recorded, only logged at <code>INFO</code>, and yields <code>None</code>, unless
 <code>refusals_fail</code> is set, in which case it is recorded like any other exception. A
-<code>HaywireException</code> is reused and keeps the context it already holds; only its
+<a href="../HaywireException/"><code>HaywireException</code></a> is reused and keeps the context it already holds; only its
 empty fields are filled. Any other exception is wrapped. Recording the same
 exception twice adds no second entry. Never raises.</p>
 <p><strong>Parameters</strong></p>
@@ -5535,7 +5535,7 @@ exception twice adds no second entry. Never raises.</p>
 </ul>
 <p><strong>Returns</strong></p>
 <ul>
-<li><code>HaywireException | None</code>: The logged <code>HaywireException</code>, or <code>None</code> for a refusal or if recording failed.</li>
+<li><a href="../HaywireException/"><code>HaywireException</code></a><code>| None</code>: The logged <a href="../HaywireException/"><code>HaywireException</code></a>, or <code>None</code> for a refusal or if recording failed.</li>
 </ul>
 <p>Back to the <a href="../">API reference</a>.</p>
 

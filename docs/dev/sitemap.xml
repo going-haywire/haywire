@@ -2,1710 +2,1714 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0001-haybale-marketplace-carveout/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0002-validation-scheduler-injection/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0003-show-widget-strategy/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0004-semantic-slot-names/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0005-compatibility-warnings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0006-node-render-performance/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0007-widget-unification-basewidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0008-ports-panel-widget-rendering/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0009-surface-id-stable-key/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0010-event-source-queue-mode/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0011-collapse-settings-tiers/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0012-settings-json-persistence/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0013-settings-single-cell/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0014-promotion-as-direction/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0017-widget-selection-port-contract/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0018-port-widget-config-serialization-boundary/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0019-settings-owned-promotion/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0022-graph-settings-tier/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0023-project-scoped-lockstep-sharing/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0025-haybale-toml-is-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0026-studio-network-exposure/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0027-studio-authentication/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0028-security-document/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0029-surface-model/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0030-node-theme-cascade/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0031-theme-full-vocabulary-and-collapse/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0032-node-detail-and-collapse/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0033-absence-is-a-type/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0034-add-is-a-type/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0035-fold-replaces-group-and-section/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0036-groups-execute-through-their-boundary-nodes/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0037-macros-are-node-kind-components/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0038-a-placements-interior-is-runtime-state/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0041-callbacks-cross-a-subgraph-boundary/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0043-refuse-only-what-breaks/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0045-edge-appearance/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0047-edge-settings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0049-selection-forms-and-verbs/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0050-keyboard-commands-are-editor-addressed-command-signals/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0051-operate-tier-and-the-canvas-lock/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0052-instance-edit-by-detach-with-origin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0053-position-lives-in-props/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0054-the-stage-view/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0055-every-user-edit-takes-the-edit-route/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0056-the-view-picks-the-skin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0057-the-default-skins-live-in-the-graph-editor/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0058-a-broken-node-keeps-its-data/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0059-reload-and-reset-are-undoable/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0060-the-browser-projects-the-route/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0061-errors-reach-the-ledger-at-named-boundaries/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0062-a-reload-keeps-the-previous-setup/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0063-undo-steps-carry-their-origin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0064-flows-that-share-a-node-share-a-runner/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0065-named-volumes-instead-of-absolute-paths/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0066-a-worker-exception-bails-by-run-policy/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0067-models-are-identified-by-digest/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0068-the-hugging-face-cache-is-a-volume/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0069-graph-notices-are-a-library-extensible-store/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0070-a-data-node-runs-at-least-once-per-instance/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0071-a-model-loader-lives-with-its-framework-library/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0072-model-sources/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0073-framework-caches-are-removable-for-fetched-files/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0074-the-catalog-entry-entitles-remove/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0075-fields-travel-on-a-carrier/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0076-a-graph-file-stores-what-differs-from-the-code/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0077-a-changed-declaration-resets-the-node/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0078-a-node-follows-its-changed-code-where-nothing-conflicts/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0079-a-first-contribution-starts-with-an-introduction/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0080-untrusted-pull-requests-meet-nothing-with-power/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0081-libraries-from-other-repositories-run-from-an-umbrella-environment/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0082-a-removed-pin-reaches-its-node-through-the-undo-step/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0083-questionnaires-use-the-surveyjs-format-with-our-own-renderer/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0084-a-library-imports-the-framework-through-the-author-api/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0085-a-name-leaves-the-author-api-through-a-deprecation-window/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0086-the-simple-path-is-the-floor/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0087-releases-are-batched-and-a-librarys-dependency-floor-guards-its-release/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0088-a-release-is-the-merge-of-a-release-pr-and-ci-tags-it/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0089-permanent-refs-have-no-bypass-and-agents-clean-up-only-through-finish/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0090-orchestrators-plug-into-four-task-events-through-one-slot-per-tool/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0091-a-release-that-renames-components-migrates-graphs-on-load/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0092-agent-tooling-comes-from-the-place-of-work/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0093-the-farmhand-bridge-replaces-the-proxy/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0094-an-orchestrators-text-lives-in-the-docs/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0096-a-projects-haywire-folder-is-local/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0097-pooled-callback-delivery/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0098-docs-say-what-the-code-cant/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0099-one-sound-system-per-operating-system/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0100-audio-devices-are-named-per-machine/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0101-one-line-per-device-and-direction/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0102-lost-audio-is-counted-and-a-silent-device-is-revived/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0104-a-run-is-app-wide/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0105-how-an-edge-carries-a-value-to-a-port/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0106-a-marketplace-install-never-moves-the-framework/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0107-a-components-key-names-the-library-that-holds-its-module/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0109-the-browser-runs-the-gesture-python-decides/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0110-one-workspace-layout-per-project-saved-on-purpose/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/agents/start/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/design/stepper-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/errors/errors-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/execution/execution-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/execution/assembly/assembly-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/execution/callbacks/callbacks-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/execution/edges/edges-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/execution/failures/exceptions-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/graph/graph-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/hot-reload/hot-reload-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/library-system/library-system-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/overview/overview-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/session-and-state/session-and-state-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/settings/settings-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/sharing/share-pipeline-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/studio/studio-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/studio/app-shell/app-shell-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/studio/canvas/canvas-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/studio/rendering/rendering-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/architecture/volumes/volumes-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/archive/whitepaper/Haywire_design/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/agent-tooling/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/basics/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/brief/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/contributing/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/core-and-library-change/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/core-release/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/first-contribution/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/fork-pull-request/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/lead-and-tasks/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/library-release/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/new-org-library/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/rename-then-share/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/second-machine/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/share-an-update/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/task-with-live-check/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/workflow/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/workstation/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/orchestrators/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/orchestrators/herdr-agent/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/orchestrators/herdr/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/orchestrators/t3-agent/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/collaboration/orchestrators/t3/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/adapters/adapter-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/datatypes/datatype-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/editors/editor-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/farmhands/farmhand-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/nodes/node-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/panels/panel-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/settings/setting-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/skins/skin-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/states/state-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/themes/theme-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/components/widgets/widget-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/development/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/flow-meters/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/graph-notices/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/model-catalogs/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/node-roles/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/panels/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/ports/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/publish-to-pypi/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/rename-components/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/rename-library/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/security/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/sharing-libraries/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/signals/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/guides/subscribing-to-marketplaces/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/haybale/haybale-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/haybale/metadata-flow/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/haybale/audio/audio-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/haybale/marketplace/curated-marketplace/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/haybale/marketplace/haybale-marketplace-arch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/haybale/marketplace/marketplace-canon/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/coding-standards/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/component-naming/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/design-guide/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/design-principles/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/doc-authoring/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/docs-pipeline/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/glossary/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/publish_releases/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/questionnaire/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ADDField/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AccessTier/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AccountMenuSurface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ActiveGraphMoved/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AdapterRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AgentPrincipal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AnnotationTextWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AppSettingsSurface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/AppState/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ArrowHeadWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BacklogFull/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BacklogSettings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BarnsSurface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseAdapter/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseEditor/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseGraph/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseLibrary/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseNode/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BasePanel/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseSkin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseTheme/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BaseWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BindingConverter/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/BroadcastClose/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ButtonWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CallbackEvent/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CallbackWire/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CanvasSettingsSurface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CarrierField/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CarrierValue/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CatalogEntry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CatalogRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CheckboxWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Close/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ColorStr/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ColorWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CommandSignal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CompatibilityWarning/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/CompoundType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ControlWire/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Converters/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Copy/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Cut/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/DataField/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/DataPort/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/DataWire/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/DebugSurface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Delete/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Delivery/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/DeliverySettings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Drained/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Duplicate/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/EdgeSettings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/EditorCommand/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/EditorRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/EditorWrapper/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ErrorLedgerChanged/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ErrorLogged/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Event/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ExecutionContext/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ExecutionInspectorSurface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FLOATField/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Farmhand/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FarmhandContext/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FarmhandError/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FarmhandRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FieldEntry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FieldListWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/FoldWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/GraphDataMutated/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/GraphUnsavedChanged/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/HaywireException/</loc>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/INTField/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/IType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/LabelWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/LayoutDirection/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/LevelMode/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/LibraryCatalogChanged/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/LibrarySettings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/LibraryState/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/MacroRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Mat3/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Mat4/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/MatrixWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/MenuWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ModelFile/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/NodeRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/NodeSettings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/NodeType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/NodeWarning/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/NodeWrapper/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/NumberWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/OpenBehavior/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/OptionalWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PanelLayout/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PanelRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Paste/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PathWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PortOrigin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PortType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PrimitiveField/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PrimitiveType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/PrimitiveUnwrappingConverter/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ProgressSettings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ProgressSpan/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ProgressWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Promotable/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/QueueMode/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Redo/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Refusal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Resource/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Reveal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/RevealAddVolume/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/RevealComponentDocs/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/RevealComponentSource/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/RevealGraphInstance/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/RevealSignal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/RevealSource/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Save/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SelectAll/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SelectionMoved/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SessionContext/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SessionState/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Settings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SettingsRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ShowWidgetStrategy/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Signal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SkinRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SliderWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SlotName/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/StateRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/StoreStrategy/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Surface/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SystemEvent/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/SystemEventType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/TextWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ThemeRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ToggleWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ToolAnnotations/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/TypeRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/UiState/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Undo/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Vec2f/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Vec2i/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Vec3f/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Vec3i/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Vec4f/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/Vec4i/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/VectorWidget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/VolumeError/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/VolumePath/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/VolumeStatus/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/VolumesChanged/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/WidgetRegistry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/WireRole/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/WireType/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/adapter/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/agent_principals/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/bag/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/confirm_modal/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/constants/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/dash_choices/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/declaring_type_of/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/demote_setting/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/editor/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/element_from_dict/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/element_to_dict/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/ensure_volume/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/farmhand-function/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/fields_from_text/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/fields_to_text/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/get_activity_tracker/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/get_catalog_registry/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/get_library_state_container/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/get_widget_class/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/get_workspace_root/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/hui/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/is_valid_field_key/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/library/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/library_storage_dir/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/list_volumes/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/node/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/panel/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/progress_field/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/promote_setting/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/react_on/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/read_toml/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/redraw_on/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/render_pin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/render_schema/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/render_settings/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/report_failure/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/resolve_tier/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/resolve_volume_path/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/reveal_on/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/set_hover_tip/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/setting/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/settings-function/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/settings_fields/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/shadow/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/signal_field/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/skin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/skin_choices/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/stamp_requires/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/state/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/theme/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/to_builtin/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/truncation_note/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/type/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/types/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/volume_location/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/volume_name/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/watch/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/widget/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/widget_node_stage_skin_choices/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/write_toml/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/auth/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/deps/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/docs/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/farmhand/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/init/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/network/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/rename/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/security/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/share/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/ssl/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/studio/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/user/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/verify/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/cli/volumes/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/files/haybale-toml/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/files/marketplace-toml/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/files/marketstall-toml/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/files/pyproject-toml/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/use/create-and-share/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/use/first-graph/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/use/install-and-run/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/use/studio-tour/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/use/subscribe-and-install/</loc>
-         <lastmod>2026-12-10</lastmod>
+         <lastmod>2026-12-11</lastmod>
     </url>
 </urlset>
