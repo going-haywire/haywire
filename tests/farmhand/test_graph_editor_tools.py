@@ -538,6 +538,17 @@ def test_inspect_data_all_carries_constraints(farmhand_call):
         _close(farmhand_call, bid)
 
 
+def test_inspect_data_all_reports_a_promoted_settings_direction(farmhand_call):
+    """A promoted setting carries the direction it is promoted to (#311: it raised instead)."""
+    bid = _new_graph(farmhand_call)
+    try:
+        node_id = _add(farmhand_call, bid, key="haybale-core:node:RunButtonNode")
+        rows = _settings_by_name(_inspect(farmhand_call, bid, node_id, ["settings"], data="all"))
+        assert rows["run"]["promoted_as"] == "config"
+    finally:
+        _close(farmhand_call, bid)
+
+
 def test_inspect_ports_grouped_by_direction(farmhand_call):
     """Ports come back as inlets/outlets/configs — how they are declared and wired."""
     bid = _new_graph(farmhand_call)

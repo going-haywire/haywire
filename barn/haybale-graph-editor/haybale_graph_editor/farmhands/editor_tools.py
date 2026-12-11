@@ -322,7 +322,7 @@ def _inspect_setting_row(
         if descriptor.is_graph_mirror:
             row["graph_mirror"] = True
         if bag._is_promoted(name):
-            direction = bag.get_promoted_direction(name)
+            direction = bag._get_promoted_direction(name)
             row["promoted_as"] = direction.value if direction is not None else None
         # Composed presentation state (imperative seed + enabled_when /
         # visible_when gates), severity-max. watch() seeds DISABLED — read-only is
