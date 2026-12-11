@@ -5947,8 +5947,7 @@ ports: <a href="../../components/nodes/node-canon/#changing-ports-at-runtime">ch
 </span></code></pre></div>
 <p><a href="../../reference/api/BaseNode/#value"><code>BaseNode.value</code></a> and
 <a href="../../reference/api/BaseNode/#out"><code>BaseNode.out</code></a> take and give values unwrapped, in
-every shape: a pooled inlet reads as a dict keyed by the id of each feeding edge (haybale-core's
-pooled type still says node ids, until <a href="https://github.com/going-haywire/haywire/issues/423">#423</a> is fixed), an array as a list. <a href="../../reference/api/DataPort/#is_linked"><code>DataPort.is_linked</code></a> says whether an
+every shape: a pooled inlet reads as a dict keyed by the id of each feeding edge, an array as a list. <a href="../../reference/api/DataPort/#is_linked"><code>DataPort.is_linked</code></a> says whether an
 edge holds the port, and <a href="../../reference/api/DataPort/#data"><code>DataPort.data</code></a> is the field
 behind it.</p>
 <h2 id="arranging-ports">Arranging ports<a class="headerlink" href="#arranging-ports" title="Permanent link">&para;</a></h2>
