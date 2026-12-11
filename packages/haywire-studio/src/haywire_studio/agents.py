@@ -81,6 +81,7 @@ CI_FILES = {
     ".github/workflows/ci.yml": "workflow-templates/ci.yml",
     ".github/workflows/nightly.yml": "workflow-templates/nightly.yml",
     ".github/workflows/pr-intake.yml": "workflow-templates/pr-intake.yml",
+    ".github/workflows/ci-rerun-lost.yml": "workflow-templates/ci-rerun-lost.yml",
     ".github/dependabot.yml": "workflow-templates/dependabot.yml",
 }
 CORE = "../haywire-repo"
