@@ -5,7 +5,7 @@
 window.GraphEvents = {
   UserInteractions: {
     USER_DRAG_START: 'userDragStart', // User started dragging nodes
-    USER_DRAG_UPDATE: 'userDragUpdate', // User is dragging nodes
+    USER_DRAG_UPDATE: 'userDragUpdate', // Drag ended: final snapped node positions
     USER_DRAG_END: 'userDragEnd', // User finished dragging nodes
     USER_RESIZE_END: 'userResizeEnd', // User finished resizing a node via the gadget
     NODES_MEASURED: 'nodesMeasured', // One frame's worth of host-slot measurements (auto-axis write-back, rAF-batched)

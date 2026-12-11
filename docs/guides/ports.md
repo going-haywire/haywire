@@ -79,8 +79,7 @@ def worker(self, context: ExecutionContext, value: float, name: str = "default")
 
 [`BaseNode.value`](../reference/api/BaseNode.md#value) and
 [`BaseNode.out`](../reference/api/BaseNode.md#out) take and give values unwrapped, in
-every shape: a pooled inlet reads as a dict keyed by the id of each feeding edge (haybale-core's
-pooled type still says node ids, until [#423](https://github.com/going-haywire/haywire/issues/423) is fixed), an array as a list. [`DataPort.is_linked`](../reference/api/DataPort.md#is_linked) says whether an
+every shape: a pooled inlet reads as a dict keyed by the id of each feeding edge, an array as a list. [`DataPort.is_linked`](../reference/api/DataPort.md#is_linked) says whether an
 edge holds the port, and [`DataPort.data`](../reference/api/DataPort.md#data) is the field
 behind it.
 
@@ -137,7 +136,7 @@ being closed, so neither has an eye
 
 A swinglet is a port that may be either end of an edge, on any wire type, so a card needs
 one pin where an inlet and an outlet would need two
-([ADR 0048](../adr/0048-swinglets.md)):
+([ADR 0105](../adr/0105-how-an-edge-carries-a-value-to-a-port.md)):
 
 ```python
 self.add(FLOAT.as_swinglet("value", default=0.0))

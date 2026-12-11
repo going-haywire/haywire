@@ -232,6 +232,50 @@ check's section G):
   controller is a PI controller in seconds with a time constant of 20 s and a weak integral
   that learns only while the trim is below its limit: it lands within half a millisecond.
 
+## Decided (the owner, 2026-12-09): how far and how fast (#446)
+
+Loading the webcam graph's models held the program for 1.3 to 1.9 s at a time. The latency rose
+to the 500 ms ceiling, and the status said nine minutes back. The owner read about 1000 ms:
+two rings in a row, Mic → Device Out on BlackHole → Device In → Device Out on the speakers, each
+at its ceiling. Two faults came to light:
+
+- **A: the rate controller aimed above the ring.** After a hold longer than the ring, it held
+  the fill at the whole hold (2 s), so for 30 s it steered more into a full ring, which refused
+  it in small skips (736 frames in 10 s, measured). The held target now stops a floor below the
+  ceiling.
+- **B: the ceiling never fell.** A ring made larger for a Minimum latency of 900 ms kept its size
+  and its ceiling once the minimum was lowered. The ceiling now comes from the least latency and
+  the Buffer growth alone.
+
+The choices:
+
+1. **Latency and buffer are two words.** The latency is what you hear, measured: what the buffer
+   holds and the device's own latency. The buffer is the tank, Device Out's ring. The Minimum
+   latency keeps its #444 meaning and its name.
+2. **Buffer growth (ms)**, 500 by default, from 0 to 2000: how far the buffer may grow above the
+   minimum. 0: it never grows, and a catch-up refills the ring to the minimum alone. The writer
+   skips what would grow it further.
+3. **Buffer drain (ms/s)**, 5 by default, from 0 to 20 (2 % faster, a third of a semitone). It eases
+   in and out at 0.2 % a second, so the pitch never jumps. At 0 the grown part is cut at once, once
+   the Drain delay is over: one dropout, no button.
+4. **Drain delay (s)**, 30 by default, from 0 to 300: Audio's alone.
+5. **Where they are set:** growth and drain are Audio settings, and each Device Out can set its own
+   (`shadow()`). The Minimum latency stays on the device: it is what the device needs, while the
+   growth and the drain are what the listener accepts.
+6. **The numbers go to the log, not the node.** A node's status is one word, written only when the
+   state changes; its badge names the cause and what to change. The log names the node and the
+   device: dropouts as warnings, the buffer growing and draining as info, the numbers every 5 s as
+   debug, at haybale-audio's log level (Properties, Debug, Log Levels). The Audio Devices editor's
+   fold-out keeps the meters, the format and the dropouts.
+7. **The Audio Mixer's own input buffer**, which may grow with a hold too, gets its own issue (#452).
+8. **The log relates each dropout to the buffer:** a warning per dropout (at most one a second)
+   with the silence played, the hold and what the buffer held; a summary when they end, with
+   the Minimum latency or Buffer growth that would have played them clean; at debug, how much the
+   buffer has to spare over the longest recent hold. No setting for how fast the buffer grows: it
+   grows by the hold, at once; growing slower would only drop part of each catch-up.
+9. **The hold ticker sleeps 5 ms** (0.3 % of a core while a Device Out plays; 1 ms cost 0.9 %).
+   The device watch stays at 100 ms, its reasons written beside `WATCH_SECONDS`.
+
 ## Not in this design
 
 - **Plug and unplug.** On macOS and Windows, PortAudio sees a new device only after a restart that
@@ -250,4 +294,23 @@ check's section G):
 3. Latency that follows the load (point 2), and its feedback (point 3), with one latency setting
    that changes while it plays (*Decided (2026-12-08)* 3 and 7). **Done** (2026-12-08,
    `feat/audio-latency-follows-load`; *Decided (2026-12-08): step 3's choices*).
-4. Live check: the tone test in the studio on the MacBook speakers, with the owner.
+4. Live check: the tone test in the studio on the MacBook speakers, with the owner. **Done**
+   (2026-12-10; *Live check (2026-12-10)*).
+
+## Live check (2026-12-10)
+
+Studio on master `96c674f07`, macOS, MacBook Pro Speakers. Graph: two File Players → Audio Mixer
+(Audio Clock) → Device Out on System default. Load: a 512-node graph, then a webcam graph that
+loads its models.
+
+1. **Plays clean:** ok.
+2. **Under load:** holds of 1.4–1.7 s (the webcam graph's model load holds the interpreter) drop
+   out and do not grow the buffer, by design: the Audio Clock skips its backlog after 0.5 s, and
+   1.6 s is beyond Buffer growth's 500 ms. They need the model load out of the audio process:
+   #428 or #427. Short holds grow the buffer by the hold (11 → 22 ms, up to 212 ms).
+3. **Buffer growth 0:** dropouts, no growth: ok.
+4. **Minimum latency 80 ms:** the node plays 81 ms: ok.
+
+Findings, in [#452](https://github.com/going-haywire/haywire/issues/452#issuecomment-7601383222):
+dropouts while the buffer held more than the hold, after Audio Mixer waits; a log line that names
+the wrong cause and "It grew to 0[ms]".

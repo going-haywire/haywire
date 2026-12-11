@@ -2,31 +2,21 @@
 
 Multi-source aggregation
 
-Pooled compound type for multi-source aggregation.
+An inlet that takes many edges and keeps one value per edge.
 
-Pooled inlets accept connections from multiple upstream nodes
-and aggregate their values into a dictionary keyed by source ID.
+The worker reads a pooled inlet as a dict from the id of each feeding edge to that
+edge's value, unwrapped (`42.0`, not `FLOAT(42.0)`). The keys are edge ids, not
+node ids: two edges from one node give two entries.
 
-Usage:
-    # Pooled floats
-    POOLED[FLOAT].as_inlet(id='values')
+```python
+POOLED[FLOAT].as_inlet("values")
+POOLED[MeshData].as_inlet("mesh_collection")
+```
 
-    # Pooled meshes
-    POOLED[MeshData].as_inlet(id='mesh_collection')
-
-Note: Pooled is INLET-ONLY - cannot be used with outlets!
-
-Its field keeps one value per source, so the inlet takes many edges (see `DataPort.takes_many_links`).
-
-Important:
-    as_inlet() refuses a wire_type kwarg; the port travels on its element type's wire type.
-
-Storage: PooledField stores Dict[str, T] with unwrapped values
-Worker Access: Dict[str, T] or List[T]
-
-Hooks:
-- _validate_port_type: Overridden to prevent outlets
-- _configure_port: takes the element's colour and refuses a control element
+A pooled port is inlet-only: `as_outlet` raises; fan out with `ARRAY[T].as_outlet`.
+The port takes its element type's colour and wire type, and `as_inlet` refuses a
+`wire_type`. A control element type is refused. When the element type holds absence,
+an edge that delivers nothing drops out of the dict.
 
 ## Reference
 

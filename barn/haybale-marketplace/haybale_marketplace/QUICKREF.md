@@ -1,4 +1,4 @@
-# haybale-marketplace — component index (v0.6.10)
+# haybale-marketplace — component index (v0.6.11)
 
 ## setting
 - `haybale-marketplace:setting:MarketplaceSettings` — Marketplace — How libraries are installed

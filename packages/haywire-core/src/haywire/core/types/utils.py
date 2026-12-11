@@ -100,7 +100,7 @@ def create_port_spec(type_cls: type[IType], port_type: PortType, id: str, **kwar
         raise TypeError(
             f"{type_cls.__name__}.as_{port_type.value}({id!r}): allow_multiple_links is not a port "
             f"setting: a port's link count is its link ceiling, derived from its wire role and field "
-            f"(DataPort.takes_many_links, ADR 0044). Pass single_link=True to narrow it to one."
+            f"(DataPort.takes_many_links, ADR 0105). Pass single_link=True to narrow it to one."
         )
     merged_kwargs = {
         **type_owned_kwargs(type_cls),  # Identity defaults

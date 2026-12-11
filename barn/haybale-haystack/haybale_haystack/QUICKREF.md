@@ -1,4 +1,4 @@
-# haybale-haystack — component index (v0.6.10)
+# haybale-haystack — component index (v0.6.11)
 
 ## setting
 - `haybale-haystack:setting:FlowMeterSettings` — Flow meters — Meters on the rows of running graphs

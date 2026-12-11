@@ -81,6 +81,7 @@ CI_FILES = {
     ".github/workflows/ci.yml": "workflow-templates/ci.yml",
     ".github/workflows/nightly.yml": "workflow-templates/nightly.yml",
     ".github/workflows/pr-intake.yml": "workflow-templates/pr-intake.yml",
+    ".github/workflows/ci-rerun-lost.yml": "workflow-templates/ci-rerun-lost.yml",
     ".github/dependabot.yml": "workflow-templates/dependabot.yml",
 }
 CORE = "../haywire-repo"
@@ -156,7 +157,7 @@ def _t3_json(project: Path) -> list[Path]:
     finish = (
         f'main=$(cd "{common}/.." && pwd -P); here=$(pwd -P); [ "$here" = "$main" ] && exit 0; '
         'b=$(git branch --show-current); cd "$main" || exit 1; '
-        f'if [ -n "$b" ]; then python3 {CORE}/dev/scripts/finish.py "$b"; '
+        f'if [ -n "$b" ]; then python3 {CORE}/dev/scripts/finish.py --require-pr "$b"; '
         'else git worktree remove "$here"; fi'
     )
     scripts = {

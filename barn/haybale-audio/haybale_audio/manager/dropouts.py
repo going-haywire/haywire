@@ -63,12 +63,14 @@ class DropoutWatch:
     A cause shows once it dropped out in ``REPEATS`` looks within ``hold_s``, and until it is clean
     for ``hold_s``: a single dropout, such as one short input gap a minute, is counted and logged
     but not shown. Logged as warnings (the audio is degraded, still running): a single dropout, and
-    a burst when it starts and when it ends, with each cause's count since the node started.
+    a burst when it starts and when it ends, with each cause's count since the node started;
+    unless ``log`` is off, for a node that logs its dropouts with their numbers itself (Device Out).
 
     Args:
         hold_s: Seconds a cause is shown after its last dropout.
         clock: Returns the time in seconds.
         what: Returns the node and device the log names, such as ``Device Out 'Speakers'``.
+        log: Whether the watch logs the dropouts itself.
 
     Example::
 
@@ -83,10 +85,12 @@ class DropoutWatch:
         hold_s: float = HOLD_S,
         clock: Callable[[], float] = time.monotonic,
         what: Callable[[], str] = lambda: "An audio node",
+        log: bool = True,
     ) -> None:
         self._hold_s = hold_s
         self._clock = clock
         self._what = what
+        self._log = log
         self._shown: Dropout | None = None
         self._counts: dict[Dropout, int] = {}
         self._seen: dict[Dropout, list[float]] = {}
@@ -119,7 +123,9 @@ class DropoutWatch:
             del self._held[cause]
         shown = min(held, key=lambda cause: cause.rank) if held else None
         totals = ", ".join(f"{cause.name} {count}" for cause, count in self._counts.items())
-        if (shown is None) != (self._shown is None):
+        if not self._log:
+            pass
+        elif (shown is None) != (self._shown is None):
             if shown is not None:
                 logger.warning("%s: dropouts start. %s (%s)", self._what(), shown.hint, totals)
             else:

@@ -1,6 +1,6 @@
 ---
 name: a-release-is-the-merge-of-a-release-pr-and-ci-tags-it
-description: A release is the merge of a release PR holding only the version bump; the merge run passes the PR gate, builds, tags and publishes in one run, so the user no longer pushes tags and "who may publish" becomes "who may merge"
+description: A release is the merge of a release PR holding only the version bump; share commits and tags only on the default branch, PR mode being the one way round; the merge run passes the PR gate, builds, tags and publishes in one run, so the user no longer pushes tags and "who may publish" becomes "who may merge"
 status: accepted
 see-also: ADR-0087, ADR-0089
 ---
@@ -20,11 +20,13 @@ see-also: ADR-0087, ADR-0089
 - **The merge run tags and publishes in the same run.** Its order is gate → build → tag → publish, so a failed gate leaves no tag.
 - **`share` gains an opt-in PR mode** that opens the release PR. Core's release PR already exists. The simple path (push to the default branch) is unchanged.
 - **The user no longer pushes tags.** Who may publish is who may merge.
+- **`share` commits and tags only on the default branch, with no bypass** (recorded 2026-12-10, #405). Without PR mode it refuses any other branch and a detached `HEAD`, so the tag and the marketstall URLs point at a ref that still exists after a feature branch merges and is deleted. PR mode is the one way round: it tags nothing on the branch it starts from and puts its commit on a fresh `release/v<version>` branch, so it accepts any branch at the default branch's tip, a worktree's task branch included.
 
 **Considered.**
 
 - *An automated dispatch with a bypass credential.* A secret that can publish, held by CI, for a gain the merge run already gives.
 - *Dynamic versioning (version from the tag).* Removes the bump commit but changes every package's build and the lockstep scripts, and leaves master without the released version.
+- *`share` publishing from any branch at the default branch's tip* (E2 in `workbench/plans/2026-11-26-lead-task-information.md`): rejected for a release that pushes; releases are the lead's, from the main folder. PR mode needs no such rule, since its commit never lands on the starting branch.
 
 **Consequences.**
 

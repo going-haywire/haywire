@@ -12,8 +12,9 @@ output's Minimum latency: the least delay heard from every Device Out on it, the
 latency included, which holds raise. The refresh button reads the devices again at once.
 
 The chevron folds a row out to monitor its device, side by side: one meter per channel with a
-clip mark, the sample rate, channels, period, latency and dropouts, and for an input the audio
-it missed (`missed 120 ms`: input the device skipped while the program was busy). *Listen*
+clip mark, the sample rate and channels, and the dropouts once there are any. The period, the
+latency and the input missed are in the log: the device logs its format and latency when it
+opens, and Device In and Device Out their numbers, at the level of Audio's log level. *Listen*
 (OPERATE) opens an input no graph uses, so its meters show; *Test tone* (OPERATE) plays a
 short, quiet tone on an output. Folded in, the row shows one bar: its loudest channel, held for
 two seconds, green, amber after a clip or a dropout, red while the device does not work. The

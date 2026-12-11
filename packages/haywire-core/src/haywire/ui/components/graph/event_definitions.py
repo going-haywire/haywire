@@ -92,7 +92,7 @@ class UserDragStartEvent(BaseGraphEvent):
     nodes: list[str]  # List of node IDs being dragged
 
 
-@graph_event("userDragUpdate", category="user", description="User is dragging nodes")
+@graph_event("userDragUpdate", category="user", description="Drag ended: final snapped node positions")
 @dataclass
 class UserDragUpdateEvent(BaseGraphEvent):
     positions: dict[str, dict[str, float]]  # {nodeId: {x, y}} absolute snapped positions

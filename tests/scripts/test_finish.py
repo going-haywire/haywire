@@ -15,6 +15,7 @@ from scripts.studio import scope_unit
 
 pytestmark = pytest.mark.unit
 
+ROOT = Path(__file__).resolve().parents[2]
 SLUG_URL = "git@github.com:going-haywire/haywire.git"
 
 GH = """#!{python}
@@ -162,6 +163,93 @@ def test_no_pr_is_refused(repo, capsys):
     assert finish.main(["fix/edge"]) == 1
     assert "no pull request found" in capsys.readouterr().out
     assert "fix/edge" in repo.local()
+
+
+def test_an_empty_branch_with_no_pr_loses_its_worktree_and_branch(repo, capsys):
+    """A task whose work all landed in other repositories leaves such a branch (#472)."""
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    assert finish.main(["chore/elsewhere"]) == 0
+    assert not tree.exists()
+    assert repo.local() == {"master"}
+
+
+def test_an_empty_pushed_branch_with_no_pr_loses_its_remote_branch(repo):
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    git(repo.main, "push", "-q", "origin", "chore/elsewhere")
+    assert finish.main(["chore/elsewhere"]) == 0
+    assert repo.local() == {"master"}
+    assert repo.remote() == {"master"}
+
+
+def test_an_empty_branch_whose_remote_has_a_commit_and_no_pr_is_refused(repo, capsys):
+    repo.branch("chore/elsewhere")
+    git(repo.main, "branch", "-q", "-f", "chore/elsewhere", "master")
+    assert finish.main(["chore/elsewhere"]) == 1
+    assert "origin/chore/elsewhere" in capsys.readouterr().out
+    assert "chore/elsewhere" in repo.local()
+    assert "chore/elsewhere" in repo.remote()
+
+
+def test_a_dirty_worktree_of_an_empty_branch_with_no_pr_is_refused_and_kept(repo):
+    """Uncommitted work is all such a branch can lose."""
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    (tree / "scratch.txt").write_text("wip")
+    assert finish.main(["chore/elsewhere"]) == 1
+    assert tree.exists()
+    assert "chore/elsewhere" in repo.local()
+
+
+def test_require_pr_leaves_an_empty_branch_with_no_pr(repo):
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    assert finish.main(["chore/elsewhere", "--require-pr"]) == 1
+    assert tree.exists()
+    assert "chore/elsewhere" in repo.local()
+
+
+def test_require_pr_still_finishes_a_merged_branch(repo):
+    repo.pr("fix/edge", repo.branch("fix/edge"))
+    assert finish.main(["fix/edge", "--require-pr"]) == 0
+    assert repo.local() == {"master"}
+
+
+def test_the_t3_settle_script_leaves_an_empty_branch_with_no_pr(repo):
+    """T3 settles a task whenever its turn ends, before any commit too: only a merged PR finishes it."""
+    (repo.main / "scripts").mkdir()
+    (repo.main / "scripts" / "finish.py").symlink_to(ROOT / "dev" / "scripts" / "finish.py")
+    settle = next(s for s in json.loads((ROOT / "t3.json").read_text())["scripts"] if s.get("runOnSettle"))
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    ran = subprocess.run(["bash", "-c", settle["command"]], cwd=tree, capture_output=True, text=True)
+    assert ran.stdout.startswith("error:"), f"finish answered, not the shell: {ran.stderr}"
+    assert tree.exists()
+    assert "chore/elsewhere" in repo.local()
+
+
+def test_the_default_branch_is_refused_even_when_not_a_permanent_name(tmp_path, monkeypatch):
+    """It holds nothing beyond itself, so without the refusal it would pass as an empty branch."""
+    repo = Repo(tmp_path, monkeypatch, default="develop")
+    git(repo.main, "switch", "-q", "-c", "other")
+    assert finish.main(["develop"]) == 1
+    assert "develop" in repo.local()
+    assert repo.remote() == {"develop"}
+
+
+def _push_from_elsewhere(repo: Repo, branch: str) -> None:
+    """Push *branch* with a commit from another clone, which this clone has not fetched."""
+    other = repo.tmp / "other"
+    subprocess.run(["git", "clone", "-q", str(repo.origin), str(other)], check=True)
+    git(other, "switch", "-q", "-c", branch)
+    commit(other, "elsewhere")
+    git(other, "push", "-q", "origin", branch)
+
+
+def test_a_remote_branch_with_a_commit_this_clone_lacks_and_no_pr_is_refused(repo):
+    _push_from_elsewhere(repo, "chore/elsewhere")
+    assert finish.main(["chore/elsewhere"]) == 1
+    assert "chore/elsewhere" in repo.remote()
 
 
 def test_a_closed_pr_needs_abandon(repo, capsys):
@@ -417,6 +505,48 @@ def test_sweep_never_acts_on_a_gone_upstream_without_a_pr(repo, capsys):
     rows = json.loads(capsys.readouterr().out)["leftovers"]
     assert rows[0]["status"].startswith("skip: upstream gone")
     assert "fix/mystery" in repo.local()
+
+
+def test_sweep_yes_cleans_an_empty_branch_with_no_pr(repo, capsys):
+    """The case of #472: an unpushed branch with no commits, held by a clean worktree."""
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    finish.main(["--sweep", "--yes", "--json"])
+    rows = json.loads(capsys.readouterr().out)["leftovers"]
+    assert [(r["name"], r["status"]) for r in rows] == [("chore/elsewhere", "done")]
+    assert not tree.exists()
+    assert repo.local() == {"master"}
+
+
+def test_sweep_yes_cleans_an_empty_remote_branch_with_no_pr(repo, capsys):
+    git(repo.main, "push", "-q", "origin", "master:chore/elsewhere")
+    finish.main(["--sweep", "--yes", "--json"])
+    rows = json.loads(capsys.readouterr().out)["leftovers"]
+    assert [(r["kind"], r["status"]) for r in rows] == [("remote branch", "done")]
+    assert repo.remote() == {"master"}
+
+
+def test_sweep_never_lists_a_branch_with_commits_and_no_pr(repo, capsys):
+    repo.branch("fix/local", push=False)
+    repo.branch("fix/remote")
+    git(repo.main, "branch", "-q", "-D", "fix/remote")
+    finish.main(["--sweep", "--yes", "--json"])
+    assert json.loads(capsys.readouterr().out)["leftovers"] == []
+    assert "fix/local" in repo.local()
+    assert "fix/remote" in repo.remote()
+
+
+def test_sweep_never_lists_a_remote_branch_with_a_commit_this_clone_lacks(repo, capsys):
+    _push_from_elsewhere(repo, "chore/elsewhere")
+    finish.main(["--sweep", "--yes", "--json"])
+    assert json.loads(capsys.readouterr().out)["leftovers"] == []
+    assert "chore/elsewhere" in repo.remote()
+
+
+def test_sweep_never_lists_the_default_branch(tmp_path, capsys, monkeypatch):
+    Repo(tmp_path, monkeypatch, default="develop")
+    finish.main(["--sweep", "--json"])
+    assert json.loads(capsys.readouterr().out)["leftovers"] == []
 
 
 def test_sweep_with_nothing_to_do_says_so(repo, capsys):

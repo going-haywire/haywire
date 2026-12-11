@@ -113,6 +113,8 @@ def test_org_files_wire_core_s_hooks_from_the_clone_beside_it(tmp_path: Path) ->
     assert 'developer-docs = "../haywire-repo/docs"' in (library / "pyproject.toml").read_text()
     assert not (library / ".gitignore").exists()
     assert "worktree_setup.py" in (library / "t3.json").read_text()
+    # The settle script runs on every settle: an empty branch waits for a merged PR (#472).
+    assert "../haywire-repo/dev/scripts/finish.py --require-pr" in (library / "t3.json").read_text()
     assert "../haywire-repo/dev/scripts/studio.py start" in (library / "t3.json").read_text()
     assert "## Working in this repository" in (library / "CLAUDE.md").read_text()
     assert "../haywire-repo/dev/scripts/studio.py start" in (library / "CLAUDE.md").read_text()

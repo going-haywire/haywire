@@ -1259,6 +1259,7 @@ class HaywireException(Exception):
         return "\n".join(lines)
 
     def debug_traceback(self, lines: list[str], user_frame_index: int) -> None:
+        """Append every traceback frame to *lines*, marking user code and the frame at *user_frame_index*."""
         # =======================================================================
         # DEBUG SECTION - Complete traceback analysis
         # =======================================================================

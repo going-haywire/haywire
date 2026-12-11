@@ -15,7 +15,7 @@ see-also:
 An **edge** connects an outlet to an inlet. What it does is decided by its **wire type**,
 which it takes from its ports: a data wire carries values, a control wire the order of
 execution, a callback wire a subscription, and a visual wire is only drawn
-([ADR 0042](../../../adr/0042-wire-types-replace-flowtype.md)). An **edge wrapper** owns each
+([ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)). An **edge wrapper** owns each
 edge: it builds it, links it at both ports, and keeps it in the graph when it cannot work,
 drawn invalid, so a user's wiring is never dropped behind their back.
 
@@ -41,13 +41,14 @@ drawn invalid, so a user's wiring is never dropped behind their back.
 - Each port end has a **link ceiling** derived from its wire role and its field's storage:
   outlets take many edges except a control outlet, inlets take one except a control or
   visual inlet and a pooled one. A port can only narrow it, with `single_link`
-  ([ADR 0044](../../../adr/0044-link-ceiling.md)).
+  ([ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - Only a valid edge, built and linked at both ends, carries values. An edge that fails stays
   in the graph, drawn invalid, and delivers nothing.
 - A new edge on a full end **displaces** the active one, which is kept. When an active edge
-  is deleted or stops working, the first displaced edge that still works takes over.
+  is deleted or stops working, the oldest displaced edge that still works takes over
+  ([ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - When an inlet loses its last edge and nothing takes over, it shows its own value again
-  ([ADR 0040](../../../adr/0040-unlinking-reveals-the-own-value.md)).
+  ([ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 
 **Carrying values.**
 
@@ -55,11 +56,11 @@ drawn invalid, so a user's wiring is never dropped behind their back.
   marks the inlet and the node pulls the outlet's current value when it runs. A wire type
   may lock it (a callback edge has none), an edge out of a promoted outlet is locked lazy,
   and one into a drain inlet eager, so an edge from a promoted outlet into a drain inlet is
-  invalid. A lock is never read from a saved graph ([ADR 0039](../../../adr/0039-propagation-mode-replaces-is-lazy.md)).
+  invalid. A lock is never read from a saved graph ([ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - An edge's write never fires the inlet's `on_change` at write time: it fires once, just
-  before the node's worker, however many edges wrote. An **immediate** inlet (a callback
+  before the node validates and its worker runs, however many edges wrote. An **immediate** inlet (a callback
   wire) is the exception: it fires at once, once per change, and a loop of immediate edges
-  ends after one pass ([ADR 0046](../../../adr/0046-callback-absence-and-immediate-guards.md)).
+  ends after one pass ([ADR 0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md)).
 - A newly linked or rebuilt edge delivers the outlet's current value without any node
   running, except into a **drain inlet**, which keeps every value its edge writes, in order,
   until its node takes them as [`Drained`](../../../reference/api/Drained.md).
@@ -77,15 +78,12 @@ drawn invalid, so a user's wiring is never dropped behind their back.
 
 ## Decisions
 
-[0033](../../../adr/0033-absence-is-a-type.md),
-[0039](../../../adr/0039-propagation-mode-replaces-is-lazy.md),
-[0040](../../../adr/0040-unlinking-reveals-the-own-value.md),
-[0042](../../../adr/0042-wire-types-replace-flowtype.md),
-[0044](../../../adr/0044-link-ceiling.md),
-[0045](../../../adr/0045-edge-appearance.md),
-[0046](../../../adr/0046-callback-absence-and-immediate-guards.md),
-[0047](../../../adr/0047-edge-settings.md),
-[0048](../../../adr/0048-swinglets.md) (a swinglet holds edges at both ends).
+[0033](../../../adr/0033-absence-is-a-type.md) (absence on settings),
+[0045](../../../adr/0045-edge-appearance.md) (appearance),
+[0047](../../../adr/0047-edge-settings.md) (the style bag),
+[0105](../../../adr/0105-how-an-edge-carries-a-value-to-a-port.md) (wire types, link ceiling and link sets,
+displacement, swinglets, own and linked value, propagation, the deferred `on_change`,
+the immediate guards, absence).
 API: [`DataPort`](../../../reference/api/DataPort.md),
 [`DataField`](../../../reference/api/DataField.md),
 [`EdgeSettings`](../../../reference/api/EdgeSettings.md),

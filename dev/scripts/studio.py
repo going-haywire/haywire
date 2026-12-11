@@ -29,18 +29,16 @@ turn) would otherwise stop the studio with it. After ``start`` it says whether t
 runs in that scope; a studio started another way does not, and stops with its session.
 ``stop`` also stops the scope, with whatever the studio left in it; ``status`` names it.
 
-On macOS, ``start`` runs as a launchd job of the user's GUI domain,
-``haywire-studio-<folder>-<path hash>``, and waits for it, printing what it printed. The
-studio is then not a descendant of the session: stopping a session's turn (T3 Code's Stop)
-kills the turn's background tasks, and with them a studio its task started, even a detached
-one. The job's plist is ``.haywire/studio-job.plist``, never in ``~/Library/LaunchAgents``,
-so it does not come back at login; it carries the ``PATH`` and the folder, and sets
-``AbandonProcessGroup`` so the studio outlives the job. ``.haywire/studio-job.json`` records
-the studio the job started. After ``start`` it says whether the studio runs in the job, as
-on Linux. ``stop`` also boots the job out; ``status`` names it.
+On macOS, ``start`` runs the start in a process forked twice from this one, in a session of
+its own, and waits for it, printing what it printed (``.haywire/studio-start.log``). The
+studio is then never a descendant of the session nor in its process groups: stopping a
+session's turn (T3 Code's Stop) kills the turn's processes and theirs, which once took a
+detached studio with them (#340). It is still started by the session's app, so it runs at
+the app's priority and may use the camera and microphone the user allowed the app; a launchd
+job had neither (#443).
 
-Without systemd or launchd, or when either refuses (``start`` says so), the studio is a
-detached process of the session.
+Elsewhere, or where systemd refuses (``start`` says so), the studio is a detached process of
+the session.
 
 Standard library only, like the other scripts here.
 """
@@ -51,13 +49,14 @@ import contextlib
 import hashlib
 import json
 import os
-import plistlib
 import re
+import select
 import shutil
 import subprocess
 import sys
-import time
+import traceback
 from pathlib import Path
+from typing import NoReturn
 
 UMBRELLA = "haywire-studio"
 ACTIONS = ("start", "stop", "status")
@@ -66,10 +65,7 @@ OWN = (
     "studio: this checkout's environment only; libraries from other repositories are missing "
     "(link the umbrella's bin/haywire-studio onto the PATH for the full studio)"
 )
-JOB_PLIST = ".haywire/studio-job.plist"
-JOB_LOG = ".haywire/studio-job.log"
-JOB_RECORD = ".haywire/studio-job.json"
-JOB_WAIT = 1800.0
+START_LOG = ".haywire/studio-start.log"
 
 
 def command(action: str, args: list[str], umbrella: str | None) -> tuple[list[str], str | None]:
@@ -91,25 +87,20 @@ def command(action: str, args: list[str], umbrella: str | None) -> tuple[list[st
     return own, OWN
 
 
-def job_label(root: Path) -> str:
-    """The name of the launchd job the folder's studio runs in on macOS.
+def scope_unit(root: Path) -> str:
+    """The name of the systemd scope the folder's studio runs in on Linux.
 
     Args:
         root: The checkout or worktree.
 
     Returns:
-        ``haywire-studio-<folder>-<hash>``: the folder's name, with every character a unit
+        ``haywire-studio-<folder>-<hash>.scope``: the folder's name, with every character a unit
         name cannot hold as ``-``, and 8 hex digits of its full path, so two folders of the same
-        name never share a job.
+        name never share a scope.
     """
     path = root.resolve()
     digest = hashlib.sha256(str(path).encode()).hexdigest()[:8]
-    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', path.name)}-{digest}"
-
-
-def scope_unit(root: Path) -> str:
-    """The name of the systemd scope the folder's studio runs in: ``job_label`` and ``.scope``."""
-    return f"{job_label(root)}.scope"
+    return f"haywire-studio-{re.sub(r'[^A-Za-z0-9_.-]', '-', path.name)}-{digest}.scope"
 
 
 def in_scope(argv: list[str], unit: str) -> list[str]:
@@ -265,74 +256,6 @@ def start(root: Path, argv: list[str], note: str, unit: str) -> int:
     return code
 
 
-def launchd_domain() -> str | None:
-    """The user's launchd GUI domain, ``gui/<uid>``, or ``None`` off macOS or without ``launchctl``."""
-    if sys.platform != "darwin" or shutil.which("launchctl") is None:
-        return None
-    return f"gui/{os.getuid()}"
-
-
-def job_plist(label: str, argv: list[str], root: Path, path: str) -> dict[str, object]:
-    """The plist of the transient job that runs ``argv`` once, leaving what it detaches running.
-
-    Args:
-        label: The job's name (``job_label``).
-        argv: The start command; its program is looked up on ``path`` (launchd does not).
-        root: The checkout or worktree, the job's working folder.
-        path: The ``PATH`` the job runs with.
-
-    Returns:
-        The plist as a dictionary, for ``plistlib``.
-    """
-    program = shutil.which(argv[0], path=path) or argv[0]
-    log = str(root / JOB_LOG)
-    return {
-        "Label": label,
-        "ProgramArguments": [program, *argv[1:]],
-        "WorkingDirectory": str(root),
-        "EnvironmentVariables": {"PATH": path},
-        "AbandonProcessGroup": True,
-        "RunAtLoad": True,
-        "StandardOutPath": log,
-        "StandardErrorPath": log,
-    }
-
-
-def job_state(domain: str, label: str) -> tuple[str, int | None] | None:
-    """The state of the job and its last exit code, or ``None`` when it is not loaded.
-
-    Args:
-        domain: The launchd domain (``launchd_domain``).
-        label: The job's name.
-
-    Returns:
-        ``("running", None)``, ``("not running", <code>)`` and the like, read from
-        ``launchctl print``; the code is ``None`` until the job has exited once.
-    """
-    try:
-        result = subprocess.run(
-            ["launchctl", "print", f"{domain}/{label}"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    state = re.search(r"^\tstate = (.+)$", result.stdout, re.MULTILINE)
-    if result.returncode != 0 or state is None:
-        return None
-    code = re.search(r"^\tlast exit code = (-?\d+)", result.stdout, re.MULTILINE)
-    return state.group(1).strip(), int(code.group(1)) if code else None
-
-
-def bootout(domain: str, label: str) -> None:
-    """Remove the job from launchd; the studio it left running keeps running."""
-    subprocess.run(
-        ["launchctl", "bootout", f"{domain}/{label}"], capture_output=True, timeout=30, check=False
-    )
-
-
 def studio_pid(root: Path) -> int | None:
     """The pid of the folder's studio when it runs, from ``.haywire/studio.json``."""
     try:
@@ -348,82 +271,92 @@ def studio_pid(root: Path) -> int | None:
     return pid
 
 
-def studio_in_job(root: Path, label: str) -> bool:
-    """Whether the folder's running studio is the one the job ``label`` started."""
-    pid = studio_pid(root)
-    try:
-        record = json.loads((root / JOB_RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return pid is not None and isinstance(record, dict) and record == {"label": label, "pid": pid}
+def detach(root: Path, argv: list[str]) -> int:
+    """Run ``argv`` in a process forked twice from this one and wait for it, printing its output.
 
-
-def run_job(root: Path, argv: list[str], label: str, domain: str) -> int | None:
-    """Run ``argv`` as the launchd job ``label`` and wait for it, printing its output.
+    The first fork starts a session of its own and exits once it has forked the second, so the
+    process that runs ``argv`` is an orphan before it starts anything: neither it nor what it
+    starts is ever a descendant of this process or in one of the session's process groups.
 
     Args:
-        root: The checkout or worktree.
-        argv: The start command.
-        label: The job's name.
-        domain: The launchd domain.
+        root: The checkout or worktree, where ``argv`` runs.
+        argv: The command; its output goes to ``START_LOG``, which this prints as it grows.
 
     Returns:
-        The job's exit code, 1 when it did not end within ``JOB_WAIT`` seconds or vanished, or
-        ``None`` when launchd refused it, so nothing ran.
+        The command's exit code, or 1 when it could not run (the output says why).
     """
-    plist, log = root / JOB_PLIST, root / JOB_LOG
-    plist.parent.mkdir(parents=True, exist_ok=True)
-    plist.write_bytes(plistlib.dumps(job_plist(label, argv, root, os.environ.get("PATH", ""))))
-    log.write_text("", encoding="utf-8")
-    (root / JOB_RECORD).unlink(missing_ok=True)
-    bootout(domain, label)  # a job an earlier start left loaded holds the name
-    loaded = subprocess.run(
-        ["launchctl", "bootstrap", domain, str(plist)], capture_output=True, timeout=30, check=False
-    )
-    if loaded.returncode != 0:
-        return None
+    log = root / START_LOG
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_bytes(b"")
+    done_read, done_write = os.pipe()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    first = os.fork()
+    if first == 0:
+        os.close(done_read)
+        orphan(root, argv, log, done_write)
+    os.close(done_write)
+    os.waitpid(first, 0)
     shown = 0
-    deadline = time.monotonic() + JOB_WAIT
-    while True:
-        state = job_state(domain, label)
-        with contextlib.suppress(OSError), log.open("rb") as out:
-            out.seek(shown)
-            new = out.read()
-            shown += len(new)
-            sys.stdout.write(new.decode(errors="replace"))
-            sys.stdout.flush()
-        if state is None:
-            return 1
-        if state[0] != "running" and state[1] is not None:
-            return state[1]
-        if time.monotonic() > deadline:
-            print(f"studio.py: the launchd job {label} did not end within {JOB_WAIT:.0f} s")
-            return 1
-        time.sleep(0.5)
+    with os.fdopen(done_read, "rb") as done:
+        while True:
+            ended = select.select([done], [], [], 0.5)[0]
+            with contextlib.suppress(OSError), log.open("rb") as out:
+                out.seek(shown)
+                new = out.read()
+                shown += len(new)
+                sys.stdout.write(new.decode(errors="replace"))
+                sys.stdout.flush()
+            if ended:
+                try:
+                    return int(done.read())
+                except ValueError:
+                    return 1
 
 
-def start_in_job(root: Path, argv: list[str], note: str, label: str, domain: str) -> int:
-    """Run ``argv`` (a ``start``) as the folder's launchd job, unless a studio already runs.
+def orphan(root: Path, argv: list[str], log: Path, done: int) -> NoReturn:
+    """``detach``'s forked side: leave the session, fork again, run ``argv``, send its exit code.
+
+    Args:
+        root: Where ``argv`` runs.
+        argv: The command.
+        log: Where its output goes, and this process's.
+        done: The pipe ``detach`` waits on; it gets the exit code, and an end without one when
+            this process dies first.
+    """
+    code = 1
+    try:
+        os.setsid()
+        if os.fork() != 0:
+            os._exit(0)  # the second fork is now an orphan, adopted by launchd
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+        output = os.open(log, os.O_WRONLY | os.O_APPEND)
+        os.dup2(output, 1)
+        os.dup2(output, 2)
+        code = subprocess.run(argv, cwd=root, check=False).returncode
+    except Exception:  # a boundary: the traceback goes to the log, which detach prints
+        traceback.print_exc()
+    finally:
+        sys.stderr.flush()
+        with contextlib.suppress(OSError):  # detach was stopped; what argv started runs on
+            os.write(done, str(code).encode())
+        os._exit(0)
+
+
+def start_detached(root: Path, argv: list[str], note: str) -> int:
+    """Run ``argv`` (a ``start``) detached from this session (``detach``): ``start`` on macOS.
 
     Args:
         root: The checkout or worktree.
         argv: The start command (``command``).
         note: The line saying which studio starts.
-        label: The folder's job (``job_label``).
-        domain: The launchd domain (``launchd_domain``).
 
     Returns:
         The command's exit code, or 1 when the studio's interpreter is gone.
     """
     print(note, flush=True)
     launched = studio_pid(root) is None
-    code = run_job(root, argv, label, domain) if launched else None
-    if code is None:
-        if launched:
-            print("studio: launchd refused the job; the studio is a detached process of this session")
-        code = subprocess.run(argv, cwd=root).returncode
-    elif code == 0 and (pid := studio_pid(root)) is not None:
-        (root / JOB_RECORD).write_text(json.dumps({"label": label, "pid": pid}), encoding="utf-8")
+    code = detach(root, argv)
     if code != 0:
         return code
     gone = gone_environment(root)
@@ -433,32 +366,9 @@ def start_in_job(root: Path, argv: list[str], note: str, label: str, domain: str
             "whatever runs its interpreter later fails. Stop it and start it again."
         )
         return 1
-    if studio_in_job(root, label):
-        print(f"studio: runs as a launchd job of its own, {label}, so it outlives this session")
-    elif not launched:
-        print(
-            f"studio.py: this studio runs outside its launchd job {label} (it was started another "
-            "way), so stopping the session that started it can stop it. To keep it, stop it and "
-            "start it again."
-        )
+    if launched and studio_pid(root) is not None:
+        print("studio: runs detached from this session, so stopping its turn leaves it running")
     return code
-
-
-def job_line(root: Path, label: str, loaded: bool) -> str | None:
-    """The ``status`` line about the folder's launchd job, or ``None`` when there is nothing to say.
-
-    Args:
-        root: The checkout or worktree.
-        label: The job's name.
-        loaded: Whether launchd has the job loaded.
-    """
-    if loaded and studio_in_job(root, label):
-        return f"Job:    {label}; the studio outlives the session that started it"
-    if studio_pid(root) is not None:
-        return "Job:    none; the studio runs outside a launchd job and can stop with its session"
-    if loaded:
-        return f"Job:    {label} is loaded without the studio; 'studio.py stop' boots it out"
-    return None
 
 
 def gone_environment(root: Path) -> Path | None:
@@ -481,35 +391,6 @@ def gone_environment(root: Path) -> Path | None:
     return Path(executable).parent.parent
 
 
-def job_main(root: Path, action: str, argv: list[str], note: str, domain: str) -> int:
-    """``main`` on macOS: ``action`` with the folder's launchd job.
-
-    Args:
-        root: The checkout or worktree.
-        action: One of ``ACTIONS``.
-        argv: Its command (``command``).
-        note: For ``start``, the line saying which studio starts.
-        domain: The launchd domain.
-
-    Returns:
-        The command's exit code.
-    """
-    label = job_label(root)
-    if action == "start":
-        return start_in_job(root, argv, note, label, domain)
-    code = subprocess.run(argv, cwd=root).returncode
-    loaded = job_state(domain, label) is not None
-    if action == "stop" and code == 0:
-        if loaded:
-            bootout(domain, label)
-        (root / JOB_RECORD).unlink(missing_ok=True)
-    if action == "status":
-        line = job_line(root, label, loaded)
-        if line:
-            print(line)
-    return code
-
-
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in ACTIONS:
         print(f"usage: studio.py {{{'|'.join(ACTIONS)}}} [options of haywire studio]")
@@ -523,9 +404,8 @@ def main(argv: list[str]) -> int:
         return 1
     folder = Path(root)
     argv_, note = command(argv[0], argv[1:], shutil.which(UMBRELLA))
-    domain = launchd_domain()
-    if domain is not None:
-        return job_main(folder, argv[0], argv_, note or "", domain)
+    if argv[0] == "start" and sys.platform == "darwin":
+        return start_detached(folder, argv_, note or "")
     unit = scope_unit(folder)
     if argv[0] == "start":
         return start(folder, argv_, note or "", unit)

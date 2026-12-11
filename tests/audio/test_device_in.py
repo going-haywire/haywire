@@ -21,7 +21,7 @@ from haybale_audio.io.lines import LINE_BLOCK
 from haybale_audio.io.streams import InputCallback
 from haybale_audio.manager.dropouts import BUSY, DropoutWatch, input_dropouts
 from tests.conftest import make_node
-from tests.wait import wait_until
+from tests.wait import linux_only, wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -206,6 +206,7 @@ def test_channels_the_device_does_not_have_are_refused():
         DeviceInput(None, channels=tuple(range(3, 10)), backend=FakeInputBackend(channels=8)).open()
 
 
+@linux_only
 def test_a_line_that_delivers_nothing_is_silent_until_it_delivers_again(monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     device, stream = _opened(FakeInputBackend())
@@ -350,6 +351,20 @@ def test_node_closes_the_device_on_shutdown(graph_with_library_system, monkeypat
     assert backend.stream is not None
     assert backend.stream.state == "closed"
     assert node.hb_pump is None
+
+
+def test_the_status_is_the_state_alone_and_the_log_has_the_numbers():
+    """#446: the status carried the numbers, which changed it on every report; they are the log's."""
+    mod = importlib.import_module("haybale_audio.nodes.device_in")
+    dropouts = importlib.import_module("haybale_audio.manager.dropouts")
+    device, stream = _opened(FakeInputBackend(rate=48000, channels=2), block_size=256)
+    stream.feed()
+    assert not any(c.isdigit() for c in mod.status_text(device)), "the state alone, no numbers"
+    assert mod.status_text(device, BUSY) == dropouts.DROPOUTS
+    text = mod.recording_text(device)
+    numbers = {int(n) for n in "".join(c if c.isdigit() else " " for c in text).split()}
+    assert {2, 48, 5} <= numbers, "channels, rate, latency"
+    device.close()
 
 
 def test_counters_say_what_the_recording_lost():

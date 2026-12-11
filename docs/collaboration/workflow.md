@@ -284,10 +284,16 @@ them.
    `git worktree remove <path>` from the main folder.
 
    - A PR closed without a merge needs `--abandon`, on the user's word only.
+   - A branch with no PR is finished only when neither it nor its remote branch has a
+     commit not on the default branch: a task whose work all landed in other
+     repositories. A branch with commits of its own still needs its merged PR.
+     `--require-pr` refuses a branch with no PR in every case: an orchestrator's
+     settle script, which runs before any merge too, passes it.
    - From the main folder `finish <branch>` also removes the branch's worktree, if it is
      clean.
    - `finish --sweep` lists leftovers (merged or closed branches, remote branches of
-     finished PRs, detached clean worktrees); `--sweep --yes` cleans them. Run it only on
+     finished PRs, branches with no PR and no commits of their own, detached clean
+     worktrees); `--sweep --yes` cleans them. Run it only on
      the user's word.
 
 ## Releasing
@@ -401,12 +407,14 @@ only the main folder, so search with grep there.
   start it again before a live check. `status` names the scope. The studio runs until
   `python3 <core>/dev/scripts/studio.py stop`, which also stops the scope with anything
   left in it: stop it once the live check is recorded. `finish` stops it before it
-  removes or detaches the worktree. On macOS, `start` runs as a launchd job,
-  `haywire-studio-<folder>-<path hash>`, so the studio is never part of the session: Stop on a
-  turn kills the turn's background tasks, and with them a studio one of them started. `start`
-  says whether the studio runs in the job, `status` names it, and `stop` boots it out.
-  Without systemd or launchd, or where either refuses (`start` says so), the studio is a
-  detached process of the session.
+  removes or detaches the worktree. On macOS, `start` runs the start in a process forked
+  twice from the session, in a session of its own, so the studio is never one of the
+  session's processes: Stop on a turn kills the turn's processes, their descendants and their
+  process groups. macOS still counts it as started by the app the session runs in (T3 Code, a
+  terminal), so it runs at normal priority and may use the camera and microphone the user
+  allowed that app; a launchd job, used before, ran throttled and had neither (#443).
+  Elsewhere, or where systemd refuses (`start` says so), the studio is a detached process of
+  the session.
 
 **A second machine** works on its own clone: [second-machine.md](second-machine.md).
 
@@ -502,6 +510,8 @@ core beside it, through the library's committed files (`.claude/settings.json`, 
 - **CI** is `ci.yml`, calling the org's `library-ci.yml`: the library's tests against core's
   `master`, Linux on a draft, macOS added once the PR is ready; `nightly.yml` runs the same
   every night. The merge guard wants every check passed, a macOS check among them.
+  `ci-rerun-lost.yml` reruns, once, a pull request's macOS jobs GitHub found no runner for,
+  with core's `scripts/rerun_lost_jobs.py` (going-haywire/.github's README, *Lost macOS jobs*).
 - **A change that needs unreleased core** raises the library's dependency floor in the same
   commit; CI passes because it runs against core's `master`, and the library is released
   once core is.

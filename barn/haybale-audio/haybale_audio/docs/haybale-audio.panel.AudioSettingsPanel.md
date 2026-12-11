@@ -1,8 +1,8 @@
 # Audio
 
-How the sound devices are watched, kept open and metered.
+How the sound devices are watched, kept open and metered, and how far and how fast Device Out's buffer grows and drains.
 
-The audio device manager's settings: device watch, grace period, meters.
+Audio's settings: device watch, grace period, meters, Buffer growth, Buffer drain, Drain delay.
 
 ## Reference
 

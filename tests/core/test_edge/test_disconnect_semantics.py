@@ -1,7 +1,7 @@
 """What a port holds once the edge driving it is removed, and callbacks passing through reroutes.
 
 An inlet shows the value its edge delivers while linked and its own value once
-the last edge is gone (ADR 0040).
+the last edge is gone (ADR 0105).
 """
 
 from __future__ import annotations

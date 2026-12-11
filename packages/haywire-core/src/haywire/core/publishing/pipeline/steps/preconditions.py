@@ -963,17 +963,13 @@ def _release_base_failure(
 
 
 def _wrong_branch_failure(pipeline: SharePipeline, *, current: str, default: str) -> PreconditionFailure:
-    """On a branch that is not the remote's default. Same shape as detached HEAD.
+    """Return the failure for a branch that is not the remote's default.
 
-    Publishing is default-branch-only (see the arch doc's §5), and the safe
-    condition for repairing it is identical: switching is lossless exactly
-    when the current branch's commits are already contained in the default
-    branch — i.e. the branch has nothing unmerged on it.
-
-    A branch with unmerged work is the interesting case, and it must NOT offer
-    a button. Nothing is destroyed by switching (the branch still holds the
-    commits), but the user almost certainly wants to merge or abandon that work
-    deliberately rather than have a publish wizard silently move them off it.
+    A release is made only from the default branch
+    (``docs/architecture/sharing/share-pipeline-arch.md``, *Invariants*). When
+    the default branch already contains every commit of the current one, the
+    failure offers a *Switch* fix; otherwise it offers no fix and tells the
+    user to merge the branch first.
     """
     contained = git(["merge-base", "--is-ancestor", "HEAD", default], cwd=pipeline.repo_root, timeout=10.0)
     blocked = (

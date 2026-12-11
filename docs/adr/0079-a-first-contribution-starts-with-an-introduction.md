@@ -1,6 +1,6 @@
 ---
 name: a-first-contribution-starts-with-an-introduction
-description: Before a first pull request, a contributor writes an introduction issue themselves and the maintainer accepts it with a label; a pull request without one is welcomed, labelled and held at the merge, never failed or closed
+description: Before a first pull request, a contributor writes an introduction issue themselves and the maintainer accepts it with a label; a pull request without one is welcomed, labelled and held at the merge by the required check intake, never closed; an accepted introduction still gets a slower first review
 status: accepted
 see-also: ADR-0080
 ---
@@ -36,3 +36,10 @@ see-also: ADR-0080
 - The rule rests on trust: an agent-written introduction cannot be detected, only discouraged.
 - The labels `introduction`, `introduction accepted` and `needs introduction` are part of the process; renaming one means changing the issue form, `pr-intake.yml`, the merge hook and the workflow skill together.
 - Bot pull requests (Dependabot) get no intake labels; the maintainer reviews them anyway.
+
+## Amendment (2026-12-10): the hold is a required check, and the first review is slower
+
+For a week from 3 December 2026 intake failed at startup ([#458](https://github.com/going-haywire/haywire/issues/458)). No label was set, and nothing stopped a merge: only the agents' merge hook read the labels, and a merge from the GitHub page never did. Two parts of the decision change:
+
+- **The labels hold the merge through a required check.** `pr-intake.yml` sets the commit status `intake` on the pull request's head: failed while `needs introduction` or `agent files` is on, passed once both are off. It reruns when a label is added or removed. Core's and every library's ruleset require it, so a missing status (intake did not run) holds the merge too. This replaces "the checks stay green" and "the merge hook is the only gate", and overrules *A failing required check* under *Considered*: a hold that depends on someone remembering it is no hold. The comment and the status's text say it is a step, not a verdict.
+- **An accepted introduction still gets a slower first review.** The introduction is a few lines of text an AI can write. Accepting it lets the pull request merge; it does not vouch for the code. The maintainer reads a new contributor's first pull requests line by line, as for `agent files`.

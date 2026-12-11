@@ -23,6 +23,9 @@ those leave out.
   for the branch. A job lost again, or lost beside a real failure, waits for a person:
   `gh run rerun <id> --failed`. A job cancelled by a newer push is not lost; its annotation
   names the concurrency group.
+  A library gets the same from `.github`'s reusable `ci-rerun-lost.yml`, which runs this
+  script at a core commit it pins: a change to the script reaches the libraries only once
+  that pin moves and `.github` releases.
 - **Three workflows run from `master`, never from the pull request.** `test-results.yml`
   (`workflow_run`, after CI) publishes the test report, `ci-rerun-lost.yml` (the same) reruns
   lost macOS jobs, and `pr-intake.yml` (`pull_request_target`) sets `needs introduction`
@@ -69,6 +72,10 @@ those leave out.
   (even one that changes no agent file) or marking the PR ready puts the label back after
   the maintainer removed it, and the guard refuses the merge again. Mark the PR ready and
   push everything before asking the maintainer to remove it; the agent never removes it.
+  Removing it by hand reruns intake, which then only rechecks the required status `intake`.
+- **A label set or removed by a workflow's own token starts no run.** So `pr-intake.yml`
+  sets the `intake` status in the same job as its labels, and the `issues` job that lifts
+  `needs introduction` sets it for each pull request it releases.
 - **Only line-comment threads can block a merge.** A conversation comment has no resolved
   state, and Claude comments with the user's account, so no hook can tell whether one was
   answered; the workflow has Claude read them all before merging. Feedback that must block

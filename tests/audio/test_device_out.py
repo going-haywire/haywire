@@ -7,6 +7,7 @@ import re
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -21,7 +22,7 @@ from haybale_audio.io.streams import OutputRing
 from haybale_audio.manager.dropouts import DEVICE_DRY, DropoutWatch
 from haybale_audio.value import AudioBlock
 from tests.conftest import make_node
-from tests.wait import wait_until
+from tests.wait import linux_only, wait_until
 
 pytestmark = pytest.mark.unit
 
@@ -203,25 +204,20 @@ def test_output_plays_nothing_until_its_ring_holds_its_least_latency(no_watch):
     out.close()
 
 
-def test_the_ring_holds_the_latency_asked_for_and_up_to_the_ceiling(no_watch):
-    from haybale_audio.io.device import CEILING_SECONDS
-
+def test_the_ring_holds_the_latency_asked_for_and_its_growth(no_watch):
     backend = FakeBackend()
-    out = _output(backend, latency=0.1)
+    out = _output(backend, latency=0.1, growth=0.3)
     out.write(_block(0.5))
     assert backend.latency == 0.1, "the latency is passed on to the device"
     assert out.target_frames == 4800 - 240, "less the device's own 5 ms"
-    assert out.ceiling_frames == round(CEILING_SECONDS * 48000)
+    assert out.ceiling_frames == out.target_frames + 14400, "and 300 ms of growth on top"
     out.close()
 
 
-def test_a_latency_above_the_ceiling_gets_a_ring_that_holds_it_and_a_catch_up(no_watch):
-    from haybale_audio.io.device import RING_HEADROOM_BLOCKS
-
-    out = _output(FakeBackend(), latency=0.8)
-    out.write(_block(0.5))
+def test_a_high_minimum_latency_plays_with_its_growth_on_top(no_watch):
+    out, _ = _playing(FakeBackend(), latency=0.8)  # the growth: 500 ms by default
     assert out.target_frames == 38400 - 240, "less the device's own 5 ms"
-    assert out.ceiling_frames == out.target_frames + RING_HEADROOM_BLOCKS * 256
+    assert out.ceiling_frames == out.target_frames + 24000
     out.close()
 
 
@@ -246,20 +242,17 @@ def test_output_resamples_to_the_device_rate(no_watch):
     out.close()
 
 
-def test_a_catch_up_is_kept_up_to_the_ceiling_and_the_rest_counted(no_watch):
-    """After a hold the flow writes what it owes at once: the ring keeps what fits, a skip beyond."""
-    from haybale_audio.io.lines import LINE_BLOCK
-
+def test_a_catch_up_is_kept_up_to_the_growth_and_the_rest_counted(no_watch):
+    """After a hold the flow writes what it owes at once: the ring keeps what the growth allows."""
     backend = FakeBackend()
-    out, stream = _playing(backend)
+    out, stream = _playing(backend, growth=0.3)
     stream.period(256)
     assert out.dropped_frames == 0
     for _ in range(round(0.8 * 48000 / 256)):  # 0.8 s at once
         out.write(_block(0.5))
-    room = out.ceiling_frames + LINE_BLOCK
-    assert out.dropped_frames > 0.8 * 48000 - room
+    assert out.dropped_frames > 0.8 * 48000 - out.ceiling_frames - 512
     _look(out)
-    assert out.depth == room, "the ring is full: playback runs that much later, not 0.8 s"
+    assert out.depth == out.ceiling_frames, "playback runs 300 ms later, not 0.8 s"
     out.close()
 
 
@@ -371,6 +364,7 @@ def test_a_device_whose_stream_failed_closes_its_line_and_the_next_write_takes_a
     out.close()
 
 
+@linux_only
 def test_a_device_that_takes_no_audio_is_silent_until_it_takes_again(monkeypatch):
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "NO_AUDIO_SECONDS", 0.2)
     monkeypatch.setattr(importlib.import_module("haybale_audio.io.lines"), "WATCH_SECONDS", 0.01)
@@ -542,19 +536,26 @@ def test_node_write_without_a_block_is_an_error(graph_with_library_system):
 def test_output_absorbs_an_input_device_clock_offset(ppm, no_watch):
     """An input device's blocks played by an output device on its own clock, as spike S9: the
     ring stays near its target, with no dropout once playing, by the drift controller alone.
+
+    Device Out reads the two clocks' time, not the test's: on the wall clock, a pause of the
+    machine running the test is a hold of the producer, which raises the ring (#479).
     """
     n, rate = 256, 48000
+    now = [0.0]
     backend = FakeBackend(rate=rate)
-    out = _output(backend, latency=n * 8 / rate)
+    out = _output(backend, latency=n * 8 / rate, clock=lambda: now[0])
     out.write(AudioBlock.silence(1, n, rate))
     stream = _stream(backend)
-    input_clock = n / (rate * (1 + ppm * 1e-6))
+    input_period = n / (rate * (1 + ppm * 1e-6))
+    input_clock = input_period
     depths = []
     look_every = round(0.1 * rate / n)  # the Line's watch
     for tick in range(1, int(300 * rate / n)):  # five minutes of device periods
         while input_clock <= tick * n / rate:
+            now[0] = input_clock  # the input device delivers each block on its own clock
             out.write(AudioBlock.silence(1, n, rate))
-            input_clock += n / (rate * (1 + ppm * 1e-6))
+            input_clock += input_period
+        now[0] = tick * n / rate
         if out.playing:
             stream.period(n)
         if tick % look_every == 0:
@@ -617,7 +618,7 @@ def test_a_device_whose_latency_exceeds_the_setting_says_so_in_the_status(no_wat
     out.write(_block(0.1))
     text = latency_text(out)
     assert _minimum_shown(text) == 25
-    assert {20, 15} <= {int(n) for n in re.findall(r"\d+", text)}, "the device's latency, and the setting"
+    assert 15 in {int(n) for n in re.findall(r"\d+", text)}, "the setting, below the minimum"
     out.close()
 
 
@@ -635,21 +636,27 @@ def test_a_device_latency_that_moves_with_the_period_moves_the_least_latency(no_
 
 
 def _minimum_shown(status: str) -> int:
-    found = re.search(r"minimum (\d+)", status)
+    found = re.search(r"min=(\d+)", status)
     assert found is not None
     return int(found.group(1))
 
 
 def test_status_shows_what_plays_and_its_latency(no_watch):
     """The latency is what the ring holds (492 frames, 10.25 ms) and the device's own (5 ms)."""
-    status_text = importlib.import_module("haybale_audio.nodes.device_out").status_text
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
     backend = FakeBackend()
     out = _output(backend, latency=0.04)
     out.write(_block(0.1, frames=512))
     assert out.depth == 492, "the converter's first block is short"
-    assert status_text(out) == "Playing · 2 ch · 48 kHz · latency 15 ms (minimum 40)"
-    assert status_text(out, DEVICE_DRY) == "Dropouts · 2 ch · 48 kHz · latency 15 ms (minimum 40)"
+    assert not _numbers(mod.status_text(out)), "the state alone, no numbers (#446)"
+    assert mod.status_text(out, DEVICE_DRY) == mod.DROPOUTS
+    playing = mod.start_text(out)
+    assert {"2", "48", "15", "40", "500"} <= set(_numbers(playing)), "ch, rate, latency, minimum, growth"
     out.close()
+
+
+def _numbers(text: str) -> list[str]:
+    return re.findall(r"\d+", text)
 
 
 def test_status_while_the_device_is_not_there_says_what_it_waits_for():
@@ -750,6 +757,58 @@ def test_node_says_dropouts_until_it_plays_clean_for_the_hold_time(graph_with_li
     node.hb_status_at = 0.0
     node.worker(write, audio=_block(0.5))
     assert node.hb_dropouts.shown is None
+    node.hb_close()
+
+
+@pytest.mark.integration
+def test_node_applies_its_growth_and_drain_at_once(graph_with_library_system, monkeypatch):
+    """Both follow Audio settings until set on the node; a change reaches the playing output (#446)."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend))
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    write = SimpleNamespace(control_pin="write")  # all the worker reads of its context
+    node.worker(write, audio=_block(0.5))
+    output = node.hb_output
+    assert (output.growth, output.drain_speed, output.drain_delay) == (0.5, 0.005, 30.0), "Audio's defaults"
+    node.output.buffer_growth_ms = 200
+    node.output.buffer_drain_ms_s = 0
+    node.hb_status_at = 0.0
+    node.worker(write, audio=_block(0.5))
+    assert (output.growth, output.drain_speed) == (0.2, 0.0)
+    node.hb_close()
+
+
+@pytest.mark.integration
+def test_node_writes_its_depth_with_its_report_not_on_every_block(graph_with_library_system, monkeypatch):
+    """#446: written on every block, the depth redrew a widget showing it 190 times a second."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend))
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    writes: list[Any] = []
+    node.ports["depth"].data.on_changed += writes.append
+    write = SimpleNamespace(control_pin="write")  # all the worker reads of its context
+    for _ in range(5):  # within one report interval
+        node.worker(write, audio=_block(0.5))
+    assert len(writes) == 1, "once, with the first report"
+    node.hb_close()
+
+
+@pytest.mark.integration
+def test_node_writes_its_status_only_when_its_state_changes(graph_with_library_system, monkeypatch):
+    """#446: a status that carried the latency changed on nearly every report, twice a second."""
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    backend = FakeBackend()
+    monkeypatch.setattr(mod, "device_lines", lambda: own_lines(output_backend=backend))
+    node: Any = make_node(graph_with_library_system, mod.DeviceOutNode.class_identity.registry_key).node
+    writes: list[Any] = []
+    node.ports["output.status"].data.on_changed += writes.append  # the card's status port
+    write = SimpleNamespace(control_pin="write")  # all the worker reads of its context
+    for _ in range(5):
+        node.hb_status_at = 0.0
+        node.worker(write, audio=_block(0.5))
+    assert len(writes) == 1, "once, when it started playing"
     node.hb_close()
 
 

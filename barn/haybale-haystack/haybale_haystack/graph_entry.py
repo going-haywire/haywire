@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from haybale_graph_editor.protocols import GraphContainer
 from haybale_haystack.settings.graph_run_settings import GraphRunSettings
+from haywire.api import HaywireException
 from haywire.api.workbench import get_library_state_container
 from haywire.core.execution.compile_result import CompileResult
 from haywire.core.execution.interpreter import Interpreter
@@ -138,10 +139,8 @@ class GraphEntry(GraphContainer):
         Returns:
             ``ok`` when the graph assembled (or is already running), otherwise
             the reason assembly or this entry gave, with no interpreter kept.
-
-        Raises:
-            HaywireException: If a node's ``on_assembly()`` reports it not
-                ready, until #388 is fixed.
+            A node whose ``on_assembly()`` reports it not ready, or raises, fails
+            the compile with the reason naming that node.
         """
         if not self.kind.is_executable():
             return CompileResult(
@@ -178,7 +177,7 @@ class GraphEntry(GraphContainer):
         )
         try:
             interpreter.load_graph(self.graph)
-        except RuntimeError as exc:
+        except (RuntimeError, HaywireException) as exc:
             logger.warning(f"Compile failed for graph '{self.display_name}': {exc}")
             self.interpreter = None
             return CompileResult(ok=False, error=str(exc))
