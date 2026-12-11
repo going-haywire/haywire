@@ -1,7 +1,7 @@
 # Audio Mixer: its input buffer after a hold (#452)
 
 Status: decided 2026-12-11 (1 a · 2 a · 3 a · 4 a), built on the branch `fix/audio-mixer-buffer`
-(*Built* below) and live-checked (round 1 passed, PR #487, *Live check*). Findings 1 and 2 of the live
+(*Built* below) and live-checked (rounds 1 and 2 passed, PR #487, *Live check*). Findings 1 and 2 of the live
 check ([#452 comment](https://github.com/going-haywire/haywire/issues/452#issuecomment-7601383222))
 are explained and fixed on the branch.
 
@@ -174,7 +174,7 @@ The probe with the fix (Device Out asks for 50 ms, Prefill 8 blocks):
 | The grown input, no wait for 58 s | (none) | holds 112 ms for the 30 s Drain delay, drains at 5 ms/s, back at its Prefill at 46 s |
 | Sources first, any wait | clean | clean, unchanged |
 
-## The live check, round 1
+## The live check
 
 The tone through an Audio Mixer (Audio Clock) on the MacBook Pro Speakers, under the 512-node
 graph opened three times and the webcam graph loading its models: three checks passed. The log
@@ -188,7 +188,15 @@ showed two things:
 - **Open: an input below its Prefill after a hold the clock skipped.** The two pumps resync at
   different moments, so a File Player can end up behind the clock: In 0 held 21 of 43 ms after a
   hold of 1381 ms and rose at the drift controller's 1 ms a second for 35 s; a wait longer than it
-  held then ran it dry. Master does the same.
+  held then ran it dry. Master does the same. Follow-up: #491.
+- **Open, not the mixer's: Device Out's INFO lines flip** between "drains" and "back at its least
+  latency" every second or two while its buffer hovers at the line where it counts as grown.
+  Follow-up: #492.
+
+Round 2, on the fix, the 512-node graph opened three times: passed, "no gaps to hear". That load
+reached the mixer less than in round 1 (one wait of 51 ms after the start, no input ran dry), so
+the round confirms nothing got worse; the fix's own case is the test
+`test_a_dry_is_put_down_to_the_longest_wait_whose_catch_up_still_runs`.
 
 ## After the decisions
 
