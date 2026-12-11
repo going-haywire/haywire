@@ -602,9 +602,10 @@ def dropout_text(
 
     ``dropout, 7[ms] of silence: no delivery for 26[ms]; buffer held 16[ms]. It grew to 52[ms]:
     holds up to that play clean.`` Several are summed: ``3 dropouts, …; the last: …``. ``delay`` is
-    the hold noted since the last warning, ``None`` without one. The growth is measured: a graph
-    that skipped its catch-up (a clock or file player more than 0.5 s behind) left the buffer
-    nothing to keep. A stall says the graph stopped, which no buffer helps.
+    the hold the last of them followed (``DeviceOutput.last_delay``), ``None`` when the last warning
+    named it already or none was noted. The growth is measured: a graph that skipped its catch-up
+    (a clock or file player more than 0.5 s behind) left the buffer nothing to keep. A stall says
+    the graph stopped, which no buffer helps.
     """
     if stalls and not late:
         nothing = f" for {delay.gap * 1000:.0f}[ms]" if delay is not None else ""
