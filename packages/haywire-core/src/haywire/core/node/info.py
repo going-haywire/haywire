@@ -24,14 +24,15 @@ class NodeInfo:
 
 
 def matches_query(node_info: NodeInfo, query: str) -> bool:
-    """Whether *query* occurs, case-insensitively, in the node's label, description or a search tag.
+    """Whether every word of *query* occurs in the node's label, description or a search tag.
 
-    An empty query matches every node.
+    The match is case-insensitive and ignores the order of the words, and each word may
+    occur in a different field: ``"image event"`` matches what ``"event image"`` does.
+    A query with no words matches every node.
     """
-    query_lower = query.lower()
     searchable = [
         node_info.identity.label.lower(),
         node_info.identity.description.lower(),
         *[tag.lower() for tag in node_info.identity.search_tags],
     ]
-    return any(query_lower in text for text in searchable)
+    return all(any(word in text for text in searchable) for word in query.lower().split())
