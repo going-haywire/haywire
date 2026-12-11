@@ -5903,7 +5903,9 @@ for the full studio (<em>Starting the studio</em>).</p>
   never started (T3 runs no script in a worktree it re-creates after a merge) gets no wait:
   the agent is told to run the setup.</li>
 <li><strong>Finish merged task</strong> runs from the main folder: once the PR is merged it removes the
-  worktree and both branches; before the merge it refuses and removes nothing.</li>
+  worktree and both branches; before the merge it refuses and removes nothing. It passes
+  <code>--require-pr</code>, so a branch with no PR stays even when it has no commits of its own.
+  After updating to a core whose <code>t3.json</code> changed, import the scripts again (step 2).</li>
 </ul>
 <h3 id="the-agent-checks-the-setup">The agent checks the setup<a class="headerlink" href="#the-agent-checks-the-setup" title="Permanent link">&para;</a></h3>
 <p>With the start of each T3 thread, including the lead's and in any repository, the agent first checks T3's own settings (<em>Once, in T3's settings</em>), and lists what is wrong in its first reply (T3 does not show a hook's own message). You then change them manually in T3. <code>python3 dev/orchestrators/t3/doctor.py --check</code> in core runs the same check in a terminal. A project's scripts it does not check: T3 shows those itself (step 3).</p>

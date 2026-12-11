@@ -6139,10 +6139,16 @@ them.</p>
    <code>git worktree remove &lt;path&gt;</code> from the main folder.</p>
 <ul>
 <li>A PR closed without a merge needs <code>--abandon</code>, on the user's word only.</li>
+<li>A branch with no PR is finished only when neither it nor its remote branch has a
+     commit not on the default branch: a task whose work all landed in other
+     repositories. A branch with commits of its own still needs its merged PR.
+     <code>--require-pr</code> refuses a branch with no PR in every case: an orchestrator's
+     settle script, which runs before any merge too, passes it.</li>
 <li>From the main folder <code>finish &lt;branch&gt;</code> also removes the branch's worktree, if it is
      clean.</li>
 <li><code>finish --sweep</code> lists leftovers (merged or closed branches, remote branches of
-     finished PRs, detached clean worktrees); <code>--sweep --yes</code> cleans them. Run it only on
+     finished PRs, branches with no PR and no commits of their own, detached clean
+     worktrees); <code>--sweep --yes</code> cleans them. Run it only on
      the user's word.</li>
 </ul>
 <h2 id="releasing">Releasing<a class="headerlink" href="#releasing" title="Permanent link">&para;</a></h2>
