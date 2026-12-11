@@ -74,7 +74,7 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.core.macro.source:origin_label",
         "haywire.core.node.factory:NodeFactory",
         "haywire.core.node.info:NodeInfo",
-        "haywire.core.node.info:matches_query",
+        "haywire.core.node.info:search_tier",
         "haywire.core.node.inspector:NodeInstanceInspector",
         "haywire.core.node.inspector:PortInfo",
         "haywire.core.node.inspector:SettingInfo",

@@ -133,7 +133,7 @@ class NodeMenuBuilder:
         """Draw a search field and its results, driven from the keyboard.
 
         The field takes focus as soon as it shows. Typing lists the nodes every word
-        matches (see ``matches_query``), the first highlighted; Up and Down move the
+        finds, best first (see ``search_tier``), the first highlighted; Up and Down move the
         highlight, Enter picks it and Escape calls ``on_dismiss``. A click picks a result
         too. A pick calls ``on_node_selected``.
 

@@ -34,7 +34,8 @@
 | Q8 | `Shift+A` during an edge drag pauses it and opens search; picking a node wires it; Esc or close resumes the drag. |
 | Q9 | Double-click on empty canvas: out of scope. |
 | +1 | The search field has focus the moment the popup opens: the user types at once. (Autofocus into a popup shown later can no-op silently — `.insights/feedback_nicegui_outbox_updatevalue_stomp.md`; a browser test asserts the focus.) |
-| +2 | Word order does not matter: the query splits on whitespace and a node matches when **every** word occurs in its label, description or a search tag (each word may hit a different field). Lives in `matches_query`, so the New Node wizard gains it too. |
+| +2 | Word order does not matter: the query splits on whitespace and a node matches when **every** word occurs in its label, description or a search tag (each word may hit a different field). The New Node wizard gains it too. |
+| +3 | (After live check 3.) A word matches only at the **start of a word** ("tick" no longer finds "sticks"), and results rank in four tiers: label starts with the query, every word in the label, in label or tags, some word only in the description; then by label. `search_tier` in `haywire/core/node/info.py` replaces `matches_query`; `NodeFactory.search_nodes` and the wizard (within its groups) order by it. |
 
 ## Out of scope: compatible nodes first
 
