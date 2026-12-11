@@ -6,9 +6,12 @@ import logging
 import threading
 import time
 
-from haybale_audio.dsp.buffer import PullBuffer
+from haybale_audio.dsp.buffer import CATCH_UP_SECONDS, PullBuffer, Refill
 from haybale_audio.dsp.mix import mix
-from haybale_audio.emitter import STATUS_INTERVAL, set_status
+from haybale_audio.emitter import RESYNC_AFTER, STATUS_INTERVAL, set_status
+from haybale_audio.io.device import START_SECONDS
+from haybale_audio.manager.dropouts import DROPOUTS, Dropout, DropoutWatch
+from haybale_audio.settings.audio_settings import AudioSettings
 from haybale_audio.value import AudioBlock
 from haywire.api import (
     ADD,
@@ -35,6 +38,10 @@ _PREFIX = "in_"
 _INPUT_BLOCKS = 192
 #: A wait between two ticks longer than this is logged.
 LONG_WAIT = 0.05
+#: Seconds between two debug lines of a playing mixer's numbers.
+DEBUG_EVERY_S = 5.0
+#: An input ran dry while it played: the mix played silence for it.
+INPUT_DRY = Dropout(2, "dry", "Dropouts: an input of the Audio Mixer ran dry.")
 
 
 class MixerSettings(NodeSettings):
@@ -46,7 +53,10 @@ class MixerSettings(NodeSettings):
         max=64,
         label="Prefill",
         category="Mixer",
-        description="Blocks an input queues before it is mixed. More blocks ride out longer stalls.",
+        description=(
+            "Blocks an input queues before it is mixed: the least it holds. After a wait for a tick "
+            "longer than that, the input grows by itself, by Audio's Buffer growth at most."
+        ),
         promotable=Promotable.CONFIG,
     )
 
@@ -76,7 +86,22 @@ class AudioMixerNode(BaseNode):
     sum is not limited, so loud sources can exceed ±1; the output has the most channels of any input, and
     a mono input plays on all of them. An input holds 192 blocks between two ticks (about a second of
     256-sample blocks at 48 kHz); when the ticks stop for longer, the oldest blocks are dropped and the
-    status counts them.
+    log counts them.
+
+    An input's buffer follows the load, as Device Out's does. When Haywire held the mixer, the
+    clock's catch-up ticks may reach it before its source's catch-up: the input runs dry once, a
+    dropout, then keeps the source's catch-up and plays a block and 20 ms more of silence first. It
+    has grown by the wait, and waits as long play clean. A wait in the first second (the device
+    opening) does not grow it. It grows by Audio's Buffer growth at most,
+    stays grown until no wait as long came for Audio's Drain delay, then drains back to its prefill
+    at Audio's Buffer drain; these apply from the next start. A wait over 0.5 s that the clock skips
+    (an Audio Clock or a File Player as the tick) is skipped by every input too: a source that keeps
+    its backlog, such as Device In, would otherwise play that much later for minutes. An input that
+    runs dry with no wait (its source stopped) plays again at its prefill.
+
+    The status is one word: Playing, Dropouts (an input ran dry twice within 10 s, and since), or
+    Idle. The numbers go to the haybale-audio log: each dropout with the wait, what the input held
+    and what it grew to; what a skip dropped; and, at debug level, every input's numbers.
 
     Inputs:
         tick: Mix one block (wire it to the clock's Block Ready); the triggering block sets the output
@@ -108,6 +133,20 @@ class AudioMixerNode(BaseNode):
         self.hb_started = 0.0  # when the first tick came; log lines show the time since
         self.hb_tick_gap = 0.0  # longest wait between two ticks, in seconds
         self.hb_dropped = 0  # blocks the inputs dropped since the start
+        self.hb_long_wait = 0.0
+        """The wait before the last tick, where it was over ``RESYNC_AFTER``: the clock may skip it."""
+        self.hb_skip: tuple[float, float, dict[int, int]] | None = None
+        """A skip not yet logged: when, the wait skipped, and each input's ``skipped`` before it."""
+        self.hb_refills: dict[int, Refill | None] = {}
+        """The refill of each input the log last named."""
+        self.hb_grown: dict[int, bool] = {}
+        """Whether each input was grown at the last tick."""
+        self.hb_debug_at = 0.0
+        self.hb_status: str | None = None
+        """The status last written, so an unchanged one is not written again."""
+        self.hb_audio = AudioSettings()
+        """Audio's settings: how far an input grows, and how it drains."""
+        self.hb_watch = DropoutWatch(log=False)  # the mixer logs its dropouts with their numbers
         self._upgrade_saved_inputs()
 
     def hb_resolve(self, port, edge_wrapper) -> None:
@@ -145,20 +184,34 @@ class AudioMixerNode(BaseNode):
         rate, frames = clock.sample_rate, clock.frames
         now = time.monotonic()
         with self.hb_lock:
-            if self.hb_tick_at:
-                self.hb_tick_gap = max(self.hb_tick_gap, now - self.hb_tick_at)
-                if now - self.hb_tick_at > LONG_WAIT:
-                    logger.warning(
-                        "Audio Mixer: waited %.0f ms for a tick at %.1f s",
-                        (now - self.hb_tick_at) * 1000,
-                        now - self.hb_started,
-                    )
+            waited = now - self.hb_tick_at if self.hb_tick_at else 0.0
+            if waited > LONG_WAIT:
+                logger.warning(
+                    "Audio Mixer: waited %.0f ms for a tick at %.1f s", waited * 1000, now - self.hb_started
+                )
             if not self.hb_tick_at:
                 self.hb_started = now
             self.hb_tick_at = now
+            self.hb_tick_gap = max(self.hb_tick_gap, waited)
+            skipped = self._clock_skipped(now, waited, frames / rate)
+            # A wait of two blocks or more is a hold. Within the first second it is the start's own:
+            # the first block took the device's Line (Device Out's START_SECONDS), which no later wait
+            # repeats, so the inputs do not grow by it.
+            hold = waited > 2 * frames / rate and now - self.hb_started >= START_SECONDS
+            for buffer in self.hb_buffers.values():
+                if skipped:  # the wait before the last tick; this tick's own comes after
+                    buffer.skip()
+                if hold:
+                    buffer.note_wait(waited)
             for index in self._inputs():
                 batch = self.drain(f"{_PREFIX}{index}")
-                self.hb_dropped += batch.dropped
+                if batch.dropped:
+                    self.hb_dropped += batch.dropped
+                    logger.warning(
+                        "Audio Mixer In %d: dropped %d blocks: no tick came to take them",
+                        index,
+                        batch.dropped,
+                    )
                 for block in batch:
                     self._buffer(index, block, rate).write(block)
             buffers = dict(self.hb_buffers)
@@ -170,17 +223,83 @@ class AudioMixerNode(BaseNode):
             if data is not None and not self.value(f"mute_{index}")
         ]
         self.out("mixed", AudioBlock(mix(parts, channels, frames), rate))
+        self._log_inputs(buffers)
         now = time.monotonic()
         if now - self.hb_status_at >= STATUS_INTERVAL:
             self.hb_status_at = now
-            playing = sum(1 for b in buffers.values() if b.playing)
-            stalls = sum(b.restarts for b in buffers.values())
-            set_status(
-                self,
-                f"{playing} of {len(buffers)} inputs playing, stalls {stalls}, "
-                f"dropped {self.hb_dropped}, longest wait for a tick {self.hb_tick_gap * 1000:.0f} ms",
-            )
+            self._report(buffers, now)
         return "next"
+
+    def _clock_skipped(self, now: float, waited: float, block: float) -> bool:
+        """Return whether the tick clock skipped the wait before the last tick: this one came at its pace.
+
+        A clock more than ``RESYNC_AFTER`` behind (an Audio Clock, a File Player) skips what it owes
+        and ticks at its pace again; a Device In ticks what it owes back to back. Call with
+        ``hb_lock`` held.
+        """
+        long_wait, self.hb_long_wait = self.hb_long_wait, waited if waited > RESYNC_AFTER else 0.0
+        if not long_wait or waited < block / 2:
+            return False
+        self.hb_skip = (now, long_wait, {index: b.skipped for index, b in self.hb_buffers.items()})
+        return True
+
+    def _log_inputs(self, buffers: dict[int, PullBuffer]) -> None:
+        """Log each input that played again after it ran dry, and each that is back at its prefill."""
+        for index, buffer in buffers.items():
+            refill = buffer.last_refill
+            if refill is not None and refill is not self.hb_refills.get(index):
+                self.hb_refills[index] = refill
+                if refill.wait:
+                    logger.warning("Audio Mixer In %d: %s", index, dropout_text(buffer, refill))
+                else:
+                    logger.info(
+                        "Audio Mixer In %d: ran dry and plays again at its prefill after %d[ms] of silence",
+                        index,
+                        _ms(refill.silent, buffer),
+                    )
+            grown, was = buffer.grown, self.hb_grown.get(index, False)
+            self.hb_grown[index] = grown
+            if was and not grown:
+                logger.info(
+                    "Audio Mixer In %d: back at its prefill: %d[ms]", index, _ms(buffer.target, buffer)
+                )
+
+    def _report(self, buffers: dict[int, PullBuffer], now: float) -> None:
+        """Show the state as one word, log what a skip dropped, and the numbers at debug level."""
+        skip = self.hb_skip
+        if skip is not None and now - skip[0] >= CATCH_UP_SECONDS:
+            self.hb_skip = None
+            at, wait, before = skip
+            for index, buffer in buffers.items():
+                dropped = buffer.skipped - before.get(index, 0)
+                if dropped:
+                    logger.warning(
+                        "Audio Mixer In %d: skipped %d[ms] of its source's catch-up: the tick clock "
+                        "skipped a wait of %d[ms]",
+                        index,
+                        _ms(dropped, buffer),
+                        round(wait * 1000),
+                    )
+        shown = self.hb_watch.look({INPUT_DRY: sum(b.restarts for b in buffers.values())})
+        playing = sum(1 for b in buffers.values() if b.playing)
+        self._say(DROPOUTS if shown is not None else "Playing" if playing else "Idle")
+        if now - self.hb_debug_at >= DEBUG_EVERY_S and logger.isEnabledFor(logging.DEBUG):
+            self.hb_debug_at = now
+            logger.debug(
+                "Audio Mixer: %d of %d inputs playing, dropped %d blocks, longest wait for a tick "
+                "%d[ms]; %s",
+                playing,
+                len(buffers),
+                self.hb_dropped,
+                round(self.hb_tick_gap * 1000),
+                "; ".join(f"In {index} {numbers_text(b)}" for index, b in buffers.items()),
+            )
+
+    def _say(self, text: str) -> None:
+        """Show ``text`` as the status, from any thread; an unchanged one is not written again."""
+        if text != self.hb_status:
+            self.hb_status = text
+            set_status(self, text)
 
     def hb_reset(self) -> None:
         # post_init() may never have run (init() failed during a reset or reload).
@@ -192,8 +311,14 @@ class AudioMixerNode(BaseNode):
                 self.drain(f"{_PREFIX}{index}")  # blocks from before the stop must not play after a start
             self.hb_buffers.clear()
             self.hb_tick_at = self.hb_started = 0.0
-            self.hb_tick_gap = 0.0
+            self.hb_tick_gap = self.hb_long_wait = 0.0
             self.hb_dropped = 0
+            self.hb_skip = None
+            self.hb_refills.clear()
+            self.hb_grown.clear()
+            self.hb_watch.reset()
+        if self.hb_status not in (None, "Idle"):
+            self._say("Idle")
 
     def _buffer(self, index: int, first: AudioBlock, rate: int) -> PullBuffer:
         """Return the input's buffer at the output *rate*, created from its first block.
@@ -202,11 +327,15 @@ class AudioMixerNode(BaseNode):
         """
         buffer = self.hb_buffers.get(index)
         if buffer is None:
+            audio = self.hb_audio
             buffer = PullBuffer(
                 rate,
                 first.channels,
                 max(1, round(first.frames * rate / first.sample_rate)),
                 int(self.mixer.prefill),
+                growth=audio.buffer_growth_ms / 1000,
+                drain_speed=audio.buffer_drain_ms_s / 1000,
+                drain_delay=float(audio.drain_delay_s),
             )
             self.hb_buffers[index] = buffer
         return buffer
@@ -269,3 +398,30 @@ class AudioMixerNode(BaseNode):
             for p in self.get_all_ports()
             if p.id.startswith(_PREFIX) and p.queues_values
         ]
+
+
+def _ms(frames: int, buffer: PullBuffer) -> int:
+    return round(frames * 1000 / buffer.sample_rate)
+
+
+def dropout_text(buffer: PullBuffer, refill: Refill) -> str:
+    """Return a mixer input's dropout after a wait for a tick, for the log.
+
+    ``75[ms] of silence: it ran dry after a wait of 88[ms] for a tick; it held 43[ms]. It grew to
+    114[ms]``; with no growth (Audio's Buffer growth 0), that it plays at its prefill again.
+    """
+    text = (
+        f"{_ms(refill.silent, buffer)}[ms] of silence: it ran dry after a wait of "
+        f"{_ms(refill.wait, buffer)}[ms] for a tick; it held {_ms(refill.held, buffer)}[ms]."
+    )
+    if buffer.ceiling <= buffer.target:
+        return f"{text} Buffer growth 0: it plays at its prefill of {_ms(refill.kept, buffer)}[ms] again."
+    return f"{text} It grew to {_ms(refill.kept, buffer)}[ms]."
+
+
+def numbers_text(buffer: PullBuffer) -> str:
+    """Return a mixer input's numbers for the debug log: ``holds 43[ms] held=43[ms] dry=0 skipped=0[ms]``."""
+    return (
+        f"holds {_ms(buffer.depth, buffer)}[ms] held={_ms(buffer.held, buffer)}[ms] "
+        f"dry={buffer.restarts} skipped={_ms(buffer.skipped, buffer)}[ms]"
+    )

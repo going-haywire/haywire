@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import logging
+import re
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -209,17 +212,18 @@ def test_input_that_has_not_filled_its_prefill_is_silent(graph_with_library_syst
 
 
 @pytest.mark.integration
-def test_blocks_beyond_an_inputs_limit_are_dropped_and_counted(graph_with_library_system):
+def test_blocks_beyond_an_inputs_limit_are_dropped_counted_and_logged(graph_with_library_system, caplog):
     g = graph_with_library_system
     mixer = _mixer(g)
     (event,) = _sources(g, mixer, 1)
     for _ in range(198):
         event.out("audio", _block(0.4))
 
-    mixer.node.worker(_pin("tick", _block(0.0)))
+    with caplog.at_level(logging.WARNING, logger="haybale_audio.nodes.audio_mixer"):
+        mixer.node.worker(_pin("tick", _block(0.0)))
 
     assert mixer.node.hb_dropped == 6
-    assert "dropped 6" in mixer.node.value("status")
+    assert caplog.records, "no loss is silent: the status is one word, so the log says it"
 
 
 @pytest.mark.integration
@@ -319,3 +323,314 @@ def test_buffer_restarting_during_a_ramp_keeps_both_edges_smooth():
     silence = np.zeros((1, 64), np.float32)
     signal = np.concatenate([p if p is not None else silence for p in pieces], axis=1)[0]
     assert _steps(signal) < 0.1
+
+
+# An input's buffer follows the load (#452): in simulated time, a block of 256 frames at 48 kHz a tick.
+RATE, BLOCK, PREFILL = 48000, 256, 8
+STEP = BLOCK / RATE
+
+
+def _input(growth: float = 0.5, drain_speed: float = 0.005, drain_delay: float = 30.0) -> PullBuffer:
+    """An input as the mixer makes it: its prefill, and Audio settings' growth and drain (defaults)."""
+    return PullBuffer(
+        RATE, 1, BLOCK, PREFILL, growth=growth, drain_speed=drain_speed, drain_delay=drain_delay
+    )
+
+
+def _play(buf: PullBuffer, seconds: float) -> None:
+    """The source delivers a block and the clock ticks, at their pace."""
+    for _ in range(round(seconds / STEP)):
+        buf.write(_block(0.5))
+        buf.read(BLOCK)
+
+
+def _wait(buf: PullBuffer, seconds: float) -> None:
+    """Haywire held both for ``seconds``; the clock's catch-up then reaches the input before the source's."""
+    owed = round(seconds / STEP)
+    buf.note_wait(seconds)
+    for _ in range(owed):  # the clock's catch-up, back to back
+        buf.read(BLOCK)
+    for _ in range(owed):  # then the source's
+        buf.write(_block(0.5))
+
+
+def _ms(frames: int) -> float:
+    return frames * 1000 / RATE
+
+
+@pytest.mark.unit
+def test_an_input_dry_after_a_wait_keeps_its_sources_catch_up_so_a_wait_as_long_plays_clean():
+    buf = _input()
+    _play(buf, 2.0)
+    _wait(buf, 0.088)
+    _play(buf, 2.0)
+    assert buf.restarts == 1, "a wait longer than the prefill runs it dry once"
+    assert buf.grown
+
+    _wait(buf, 0.088)
+    _play(buf, 1.0)
+
+    assert buf.restarts == 1, "it grew by the wait: a wait as long plays clean"
+
+
+@pytest.mark.unit
+def test_a_dry_is_put_down_to_the_longest_wait_whose_catch_up_still_runs():
+    """Under load the clock's catch-up is not back to back: a gap in it is a wait too (#452 live check)."""
+    buf = _input()
+    _play(buf, 2.0)
+    held = buf.depth
+    owed = round(0.088 / STEP)
+    buf.note_wait(0.088)
+    for _ in range(6):
+        buf.read(BLOCK)
+    buf.note_wait(0.012)  # a gap in the catch-up, just before the input runs dry
+    for _ in range(owed - 6):
+        buf.read(BLOCK)
+    for _ in range(owed):
+        buf.write(_block(0.5))
+    _play(buf, 1.0)
+
+    refill = buf.last_refill
+    assert refill is not None
+    assert (refill.wait, refill.held) == (round(0.088 * RATE), held), (
+        "the wait that ran it dry, and what it held then"
+    )
+    assert buf.grown
+
+
+@pytest.mark.unit
+def test_with_no_growth_an_input_runs_dry_at_every_wait_longer_than_its_prefill():
+    buf = _input(growth=0.0)
+    for _ in range(2):
+        _play(buf, 2.0)
+        _wait(buf, 0.088)
+    _play(buf, 1.0)
+
+    assert buf.restarts == 2
+    assert buf.depth <= buf.target
+
+
+@pytest.mark.unit
+def test_an_input_grows_by_its_growth_at_most():
+    buf = _input(growth=0.05)
+    _play(buf, 2.0)
+    _wait(buf, 0.213)
+    _play(buf, 1.0)
+
+    assert buf.grown
+    assert buf.depth <= buf.ceiling, "the catch-up beyond the growth is not kept"
+
+
+@pytest.mark.unit
+def test_an_input_whose_source_stopped_plays_again_at_its_prefill():
+    buf = _input()
+    _play(buf, 2.0)
+    for _ in range(40):  # the source stopped: the clock ticks on, nothing comes
+        buf.read(BLOCK)
+    for _ in range(40):  # it comes back with what it held
+        buf.write(_block(0.5))
+    _play(buf, 0.1)
+
+    assert buf.restarts == 1
+    assert not buf.grown, "no wait for a tick made it run dry, so no wait as long needs a larger buffer"
+    assert buf.depth <= buf.target
+
+
+@pytest.mark.unit
+def test_a_grown_input_holds_for_the_drain_delay_then_drains_back_to_its_prefill():
+    buf = _input(drain_speed=0.02, drain_delay=2.0)
+    _play(buf, 2.0)
+    _wait(buf, 0.088)
+    _play(buf, 0.5)
+    grown = buf.depth
+    _play(buf, 1.4)
+    assert abs(buf.depth - grown) < BLOCK, "held while a wait as long may come again"
+
+    _play(buf, 20.0)
+
+    assert not buf.grown
+    assert buf.depth <= buf.target + 2 * BLOCK
+    assert buf.restarts == 1, "it drains by playing faster, not by a cut"
+
+
+@pytest.mark.unit
+def test_at_drain_speed_0_a_grown_input_is_cut_back_once_the_drain_delay_passed():
+    buf = _input(drain_speed=0.0, drain_delay=1.0)
+    _play(buf, 2.0)
+    _wait(buf, 0.088)
+    _play(buf, 0.8)
+    assert buf.grown
+
+    _play(buf, 0.5)
+
+    assert not buf.grown
+    assert buf.depth <= buf.target
+
+
+@pytest.mark.unit
+def test_after_a_skip_the_sources_catch_up_is_cut_to_what_the_input_held():
+    """A clock more than 0.5 s behind skips what it owes; a Device In delivers it all, late (#452)."""
+    buf = _input()
+    _play(buf, 2.0)
+    buf.note_wait(1.0)
+    buf.read(BLOCK)  # the clock's one tick after the hold
+    buf.skip()  # it ticks at its pace again: it skipped the rest
+    for _ in range(round(1.0 / STEP)):  # the source's catch-up comes after
+        buf.write(_block(0.5))
+    _play(buf, 0.1)
+
+    assert buf.depth <= buf.target, "the hold is not kept as latency"
+    assert _ms(buf.skipped) > 900
+    assert buf.restarts == 0
+
+
+@pytest.fixture
+def ticks(monkeypatch) -> list[float]:
+    """The mixer's monotonic clock, moved on by the test."""
+    now = [1000.0]
+    clock = SimpleNamespace(monotonic=lambda: now[0])
+    monkeypatch.setattr(importlib.import_module("haybale_audio.nodes.audio_mixer"), "time", clock)
+    return now
+
+
+def _ticker(mixer: Any, now: list[float]):
+    clock = _block(0.0)
+
+    def tick(after: float) -> None:
+        now[0] += after
+        mixer.node.worker(_pin("tick", clock))
+
+    return tick
+
+
+@pytest.mark.integration
+def test_after_a_wait_the_tick_clock_skipped_each_input_skips_its_sources_catch_up(
+    graph_with_library_system, ticks, caplog
+):
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+    for _ in range(188):  # a Device In's catch-up of a hold of 1 s
+        event.out("audio", _block(0.4))
+
+    with caplog.at_level(logging.WARNING, logger="haybale_audio.nodes.audio_mixer"):
+        tick(1.0)  # an Audio Clock's one tick after the hold
+        for _ in range(400):  # then it ticks at its pace: it skipped the rest
+            event.out("audio", _block(0.4))
+            tick(STEP)
+
+    buffer = mixer.node.hb_buffers[0]
+    assert buffer.depth <= buffer.target, "the hold is not kept as latency"
+    skips = [r for r in caplog.records if round(_ms(buffer.skipped)) in _numbers(r.getMessage())]
+    assert skips, "what it skipped is logged"
+
+
+@pytest.mark.integration
+def test_a_tick_clock_that_catches_up_back_to_back_skips_nothing(graph_with_library_system, ticks):
+    """A Device In as the tick delivers what it owes after a hold, back to back: nothing is skipped."""
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+    for _ in range(188):
+        event.out("audio", _block(0.4))
+
+    tick(1.0)
+    for _ in range(187):
+        tick(0.0001)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    buffer = mixer.node.hb_buffers[0]
+    assert buffer.skipped == 0
+    assert buffer.restarts == 0
+
+
+@pytest.mark.integration
+def test_a_wait_in_the_mixers_first_second_does_not_grow_its_inputs(graph_with_library_system, ticks):
+    """The first block takes the device's Line, which can hold the mixer's flow for 300 ms at every start."""
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(20):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    tick(0.3)  # the clock's ticks waited in its queue: they come back to back
+    for _ in range(56):
+        tick(0.0001)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    buffer = mixer.node.hb_buffers[0]
+    assert buffer.restarts == 1
+    assert not buffer.grown, "no later wait repeats the start's own"
+
+
+def _numbers(text: str) -> set[int]:
+    return {int(n) for n in re.findall(r"\d+", text)}
+
+
+@pytest.mark.integration
+def test_an_inputs_dropout_after_a_wait_is_logged_with_the_wait_and_what_it_grew_to(
+    graph_with_library_system, ticks, caplog
+):
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    with caplog.at_level(logging.WARNING, logger="haybale_audio.nodes.audio_mixer"):
+        tick(0.088)  # the clock's catch-up first, back to back
+        for _ in range(16):
+            tick(0.0001)
+        for _ in range(17):  # then the source's
+            event.out("audio", _block(0.4))
+        for _ in range(50):
+            event.out("audio", _block(0.4))
+            tick(STEP)
+
+    buffer = mixer.node.hb_buffers[0]
+    refill = buffer.last_refill
+    assert refill is not None
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    named = [line for line in lines if {88, round(_ms(refill.kept))} <= _numbers(line)]
+    assert named, "the dropout's line names the wait and what the input grew to"
+
+
+@pytest.mark.integration
+def test_the_status_is_one_word_and_says_dropouts_once_an_input_ran_dry_twice(
+    graph_with_library_system, ticks
+):
+    from haybale_audio.manager.dropouts import DROPOUTS
+
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+    assert mixer.node.value("status") == "Playing"
+
+    for _ in range(2):  # the source stops twice, each long enough to run its input dry
+        for _ in range(20):
+            tick(STEP)
+        for _ in range(200):
+            event.out("audio", _block(0.4))
+            tick(STEP)
+
+    assert mixer.node.value("status") == DROPOUTS

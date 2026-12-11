@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from haybale_audio.dsp.buffer import FADE_SECONDS, fade_in_gains
+from haybale_audio.dsp.buffer import FADE_SECONDS, JITTER_SECONDS, fade_in_gains
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.reblock import Reblocker
 from haybale_audio.dsp.resample import LatencyController, StreamResampler
@@ -42,9 +42,6 @@ from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
 
-#: Seconds of the flow's jitter a raised ring holds beyond the producer's delay and a device period
-#: (spikes S2b, S7), and the fallback's ring beyond a period (``OutputLine.holds_buffer``).
-JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
 #: Seconds an output ring holds at least, so a change of the buffer growth seldom takes a new ring.
@@ -325,7 +322,13 @@ class DeviceOutput:
         self._last_fill = 0
         """``_fill`` at the last write: what the buffer held before a delay that follows it."""
         self.last_delay: LatencyRise | None = None
-        """The producer's last long delay, whether or not the longest: what the last dropout followed."""
+        """The producer's delay the last dropout followed (``_note_dropout``), kept until another
+        dropout's: a delay after the dropout, before its log line, does not take its place (#452)."""
+        self._noted: tuple[LatencyRise, float] | None = None
+        """The producer's longest delay since the Line's last look, and when it wrote again (monotonic)."""
+        self._dry_waits = False
+        """A look found the ring dry while the producer's longest delay still went on: the next delay
+        noted is the dropout's."""
         self._dry_seen = False
         """The writer found the ring had run dry (``RingCounts.ran_dry``); the next look counts it."""
         self.rise: LatencyRise | None = None
@@ -496,9 +499,9 @@ class DeviceOutput:
         if self._line is None and not self._attach(block):
             self.dropped += 1
             return
-        gap = self._note_write(self._clock(), block.frames / block.sample_rate)
-        self._last_fill = self._fill
         with self._lock:
+            gap = self._note_write(self._clock(), block.frames / block.sample_rate)
+            self._last_fill = self._fill
             line, ring = self._line, self._ring
             resampler, controller = self._resampler, self._controller
             if line is None or ring is None or resampler is None or controller is None:
@@ -687,6 +690,7 @@ class DeviceOutput:
         if now - self._looked_at <= io_lines.WATCH_SECONDS + LATE_LOOK_SECONDS:
             self._steer_fill = counts.fill
         self._looked_at = now
+        noted, self._noted = self._noted, None
         idle = counts.fill == 0 and self._written == self._looked_written
         self._looked_written = self._written
         self._idle_looks = self._idle_looks + 1 if idle else 0
@@ -694,6 +698,7 @@ class DeviceOutput:
             line.pause(ring)
             self._restart()
             self.stalls += 1
+            self._note_dropout(now, noted)
             return 0
         holding = controller.target = self._held_target(now)
         controller.band = self._margin_frames() / self.sample_rate
@@ -702,20 +707,38 @@ class DeviceOutput:
             line.pause(ring)
             self._restart()
             return 0
+        ran_dry, self._dry_seen = counts.ran_dry or self._dry_seen, False
+        dropout = ran_dry and not idle
+        if dropout:
+            self._note_dropout(now, noted)
         refused, self._looked_refused = self._looked_refused, self._refused
         rise, delay = self.rise, self.last_delay
         if refused < self._refused:
-            for noted in (rise, delay):
-                if noted is not None:
-                    noted.over_growth = True
-        for noted, mono in ((rise, self._rise_mono), (delay, self._delay_mono)):
-            if noted is not None and now - mono < 1.0:  # the ticker may note the hold late
-                noted.held = max(noted.held, self._lines.hold_watch.longest(mono - noted.gap, mono))
-        ran_dry, self._dry_seen = counts.ran_dry or self._dry_seen, False
-        if ran_dry and not idle:
+            for delayed in (rise, delay):
+                if delayed is not None:
+                    delayed.over_growth = True
+        for delayed, mono in ((rise, self._rise_mono), (delay, self._delay_mono)):
+            if delayed is not None and now - mono < 1.0:  # the ticker may note the hold late
+                delayed.held = max(delayed.held, self._lines.hold_watch.longest(mono - delayed.gap, mono))
+        if dropout:
             self.late += 1
             return 1
         return 0
+
+    def _note_dropout(self, now: float, noted: tuple[LatencyRise, float] | None) -> None:
+        """Make the producer's delay the dropout just counted followed the ``last_delay`` (lock held).
+
+        It is the longest of the delays noted since the look before (``noted``) and the one still
+        going on, which the next write notes: after a hold of the whole program the watch may look
+        before the producer writes again, and a graph that delivers late is found dry while it
+        waits. A delay that comes later, the catch-up's jitter, is not the dropout's. Without
+        either the ring ran dry with no hold, and ``last_delay`` stays the dropout's before.
+        """
+        going = now - self._wrote_at
+        if going > self.shortest_hold and (noted is None or going > noted[0].gap):
+            self._dry_waits = True
+        elif noted is not None:
+            self.last_delay, self._delay_mono = noted
 
     def close(self) -> None:
         """Give the Line back; the next ``write`` takes it again."""
@@ -725,7 +748,8 @@ class DeviceOutput:
     def _note_write(self, now: float, block_seconds: float) -> float:
         """Note the time since the last write; return it when it was long (the producer's delay), else 0.
 
-        A delay longer than any of the last ``drain_delay`` seconds becomes the ``rise``.
+        Lock held. A delay longer than any of the last ``drain_delay`` seconds becomes the ``rise``;
+        one a look waits for (``_note_dropout``) becomes the ``last_delay``.
         """
         wrote_at, self._wrote_at = self._wrote_at, now
         gap = now - wrote_at if wrote_at else 0.0
@@ -736,10 +760,14 @@ class DeviceOutput:
             self._gaps.popleft()
         held = self._lines.hold_watch.longest(now - gap, now)
         buffer = self._last_fill / self.sample_rate if self.sample_rate else 0.0
-        self.last_delay = LatencyRise(time.time(), gap=gap, held=held, buffer=buffer)
-        self._delay_mono = now
+        delay = LatencyRise(time.time(), gap=gap, held=held, buffer=buffer)
+        if self._noted is None or gap >= self._noted[0].gap:
+            self._noted = (delay, now)
+        if self._dry_waits:
+            self._dry_waits = False
+            self.last_delay, self._delay_mono = delay, now
         if all(gap >= recent for _, _, recent in self._gaps):
-            self.rise = self.last_delay
+            self.rise = delay
             self._rise_mono = now
         self._gaps.append((now, time.time(), gap))
         return gap
@@ -891,6 +919,7 @@ class DeviceOutput:
                 self._wrote_at = 0.0
                 self._gaps.clear()
                 self.rise = self.last_delay = None
+                self._noted, self._dry_waits = None, False
                 self.longest_gap = 0.0
         if reason is not None:
             line.remove_user(self)

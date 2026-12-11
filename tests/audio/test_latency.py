@@ -558,6 +558,67 @@ def test_a_line_names_only_a_hold_noted_since_the_last_and_bursts_are_summed(no_
     out.close()
 
 
+def test_a_dropouts_line_names_the_hold_it_followed_not_a_delay_after_its_catch_up(no_watch, caplog):
+    """#452, live check of #449: after the mixer waited 88 ms, "dropout, 12[ms] of silence: no
+    delivery for 12[ms]; buffer held 122[ms]. The hold was shorter than the buffer". The line,
+    written a second later, named the catch-up's jitter and what the grown buffer held before it.
+    """
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    clock = _Clock()
+    out, _ = _playing(FakeBackend(), latency=0.03, clock=clock)
+    _play(out, 0.5, clock)
+    before = round(out.queue_ms)
+    now = [0.0]
+    log = _log(mod, now)
+    log.look(out)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    _dropout(out, clock, 0.088)
+    log.look(out)
+    _play(out, 0.1, clock)
+    _hold(out, 0.012, clock)  # the catch-up's jitter, before the line is written
+    _play(out, 0.2, clock)
+    now[0] += 1.0
+    log.look(out)
+    (line,) = _warnings(caplog, mod)
+    numbers = _numbers(line)
+    assert {88, before} <= numbers, "the hold it followed, and what the buffer held before it"
+    assert 12 not in numbers, "not the delay after the catch-up"
+    out.close()
+
+
+def test_a_dropout_after_a_hold_the_clock_skipped_names_that_hold_and_no_growth(no_watch, caplog):
+    """#452, live check of #449: "dropout, 1684[ms] of silence: no delivery for 11[ms]; buffer held
+    0[ms]. It grew to 0[ms]" after the mixer waited 1741 ms. The watch looked before the flow wrote
+    again, and the line named a delay after the dropout.
+    """
+    mod = importlib.import_module("haybale_audio.nodes.device_out")
+    clock = _Clock()
+    out, stream = _playing(FakeBackend(), latency=0.05, clock=clock)
+    _play(out, 0.5, clock)
+    before = round(out.queue_ms)
+    now = [0.0]
+    log = _log(mod, now)
+    log.look(out)
+    caplog.set_level(logging.WARNING, logger=mod.__name__)
+    for _ in range(round(0.7 * RATE / BLOCK)):  # the program is held: the device plays on
+        stream.period(BLOCK)
+    clock.now += 0.7
+    _look(out)  # the watch wakes first
+    out.write(_block(0.5))  # a clock more than 0.5 s behind skips what it owes
+    log.look(out)
+    _play(out, 0.1, clock)
+    _hold(out, 0.011, clock)  # the catch-up's jitter, before the line is written
+    _play(out, 0.2, clock)
+    now[0] += 1.0
+    log.look(out)
+    (line,) = _warnings(caplog, mod)
+    numbers = _numbers(line)
+    assert {700, before} <= numbers, "the hold it followed, and what the buffer held before it"
+    assert 11 not in numbers, "not the delay after it"
+    assert round(out.queue_ms) not in numbers, "no growth claimed: the clock skipped what it owed"
+    out.close()
+
+
 def test_a_catch_up_the_graph_skipped_does_not_creep_the_buffer_up(no_watch):
     """Live check of #446: the rate controller stretched the audio towards a hold whose catch-up
     never came, so the buffer grew by 1 ms a second for nothing.
