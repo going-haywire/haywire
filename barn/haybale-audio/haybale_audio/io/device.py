@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from haybale_audio.dsp.buffer import FADE_SECONDS, fade_in_gains
+from haybale_audio.dsp.buffer import FADE_SECONDS, JITTER_SECONDS, fade_in_gains
 from haybale_audio.dsp.channels import fit
 from haybale_audio.dsp.reblock import Reblocker
 from haybale_audio.dsp.resample import LatencyController, StreamResampler
@@ -42,9 +42,6 @@ from haywire.api import Refusal
 
 logger = logging.getLogger(__name__)
 
-#: Seconds of the flow's jitter a raised ring holds beyond the producer's delay and a device period
-#: (spikes S2b, S7), and the fallback's ring beyond a period (``OutputLine.holds_buffer``).
-JITTER_SECONDS = 0.020
 #: Seconds between a waiting user's tries to take its Line when nothing changed meanwhile.
 RETRY_SECONDS = 2.0
 #: Seconds an output ring holds at least, so a change of the buffer growth seldom takes a new ring.

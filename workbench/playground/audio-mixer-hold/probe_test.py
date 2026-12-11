@@ -242,3 +242,18 @@ def test_a_second_hold_as_long(world, order, caplog):
     w = world("file", order)
     w.run(6.0, [(2.0, 0.088), (4.0, 0.088)])
     _report(w, f"file, {order}: holds of 88 ms at 2 s and at 4 s", 6.0, caplog)
+
+
+@pytest.mark.integration
+def test_the_grown_input_drains_after_the_drain_delay(world, caplog):
+    """#452, decision 2 a: the input grown by a wait holds it for the Drain delay, then drains."""
+    caplog.set_level(logging.INFO, logger="haybale_audio.nodes.audio_mixer")
+    w = world("file", "clock first")
+    w.run(60.0, [(2.0, 0.088)])
+    times, depth, *_ = np.array(w.samples).T
+    print("\n=== file, clock first: a hold of 88 ms at 2 s, then 58 s with no hold")
+    for at in (3.0, 20.0, 31.0, 32.0, 35.0, 40.0, 45.0, 50.0, 55.0, 59.0):
+        print(f"t={at:5.1f}s  mixer input {depth[int(np.searchsorted(times, at))]:6.1f}[ms]")
+    for record in caplog.records:
+        if record.name.endswith("audio_mixer") and record.levelno >= logging.INFO:
+            print("LOG", record.getMessage())

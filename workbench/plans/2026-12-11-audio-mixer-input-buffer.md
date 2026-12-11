@@ -1,9 +1,9 @@
 # Audio Mixer: its input buffer after a hold (#452)
 
-Status: measured, waiting for the owner's decisions (*Decisions* below). Branch
-`fix/audio-mixer-buffer`. Findings 1 and 2 of the live check
-([#452 comment](https://github.com/going-haywire/haywire/issues/452#issuecomment-7601383222)) are
-explained and fixed on the branch. The mixer's own buffer is not changed until the owner decides.
+Status: decided 2026-12-11 (1 a · 2 a · 3 a · 4 a) and built on the branch
+`fix/audio-mixer-buffer` (*Built* below); the live check is owed. Findings 1 and 2 of the live
+check ([#452 comment](https://github.com/going-haywire/haywire/issues/452#issuecomment-7601383222))
+are explained and fixed on the branch.
 
 ## How it was measured
 
@@ -134,6 +134,42 @@ said "It grew to" what the ring held.
    carrying them.
 
 Recommended: 1 a · 2 a · 3 a · 4 a
+
+Decided by the owner on 2026-12-11: 1 a · 2 a · 3 a · 4 a.
+
+## Built
+
+- **`PullBuffer`** (`haybale_audio/dsp/buffer.py`) takes the growth, the drain speed and the drain
+  delay. The mixer tells each input how long it waited for a tick (`note_wait`). An input that
+  runs dry within that wait's catch-up keeps the source's catch-up when it comes, up to its Prefill
+  and the growth, after a block and 20 ms more of silence (`JITTER_SECONDS`, now here and imported
+  by Device Out). It holds the longest wait of the drain delay and that floor, at most what it
+  grew to, then drains with Device Out's easing (`Glide`, taken out of `LatencyController`
+  unchanged), or at drain speed 0 is cut back, cross-faded. Its time is the frames it read, so
+  the drain delay stands still while no tick comes. A dry with no wait plays again at the held
+  depth. Each start after a dry is a `Refill`, for the log.
+- **The skip (1 a).** When the tick after a wait over `RESYNC_AFTER` comes at its pace (at least
+  half a block after it), the clock skipped: every input `skip`s, and for `CATCH_UP_SECONDS` (1 s)
+  of reads whatever stands above its held depth is cut, cross-faded, and counted. One reading of
+  the decision: the input keeps what it held before the wait, its Prefill or what an earlier wait
+  grew it to, rather than always the Prefill, so a growth decision 2 a made is not undone by a
+  skip. A Device In as the tick catches up back to back, and nothing is skipped.
+- **The status (4 a):** `Playing`, `Dropouts` (`DropoutWatch`: an input ran dry twice within
+  10 s), `Idle`. The log: each dropout after a wait with the silence, the wait, what the input held
+  and what it grew to; what a skip cut; blocks dropped when no tick came; an input back at its
+  Prefill; the numbers at debug level every 5 s.
+- **The settings (3 a):** Audio settings' three, for every input, from its next start; no new
+  setting.
+
+The probe with the fix (Device Out asks for 50 ms, Prefill 8 blocks):
+
+| Case | Before | After |
+|---|---|---|
+| Device In, hold of 1 s, either order | input 995 ms for minutes, end to end 1027 ms | input 37 ms at once (991 ms skipped and logged), end to end 69–98 ms as with a File Player |
+| Clock first, waits of 58 / 88 / 213 ms | 11 / 43 / 165 ms of silence at every wait | 42 / 74 / 197 ms once, the input grows to 91 / 117 / 245 ms |
+| Clock first, a second wait of 88 ms | 43 ms of silence again | clean |
+| The grown input, no wait for 58 s | (none) | holds 112 ms for the 30 s Drain delay, drains at 5 ms/s, back at its Prefill at 46 s |
+| Sources first, any wait | clean | clean, unchanged |
 
 ## After the decisions
 

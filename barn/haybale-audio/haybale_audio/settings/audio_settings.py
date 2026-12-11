@@ -1,8 +1,9 @@
-"""AudioSettings — the audio device manager, and how far and how fast Device Out's buffer grows.
+"""AudioSettings — the audio device manager, and how far and how fast the playback buffers grow.
 
 The manager watches, keeps open and meters this machine's devices. The buffer fields say how far
-Device Out's buffer may grow after Haywire was busy, how long it stays grown and how fast it
-drains. How much the audio nodes log is the library's log level (Properties, Debug, Log Levels).
+Device Out's buffer, and each Audio Mixer input's, may grow after Haywire was busy, how long it
+stays grown and how fast it drains. How much the audio nodes log is the library's log level
+(Properties, Debug, Log Levels).
 """
 
 from __future__ import annotations
@@ -24,10 +25,11 @@ MAX_DRAIN_DELAY_S = 300
 
 @settings(namespace="audio", label="Audio", description="The audio device manager")
 class AudioSettings(LibrarySettings):
-    """How the devices are watched and metered, and how far and how fast Device Out's buffer grows.
+    """How the devices are watched and metered, and how far and how fast the playback buffers grow.
 
     ``buffer_growth_ms`` and ``buffer_drain_ms_s`` are defaults: each Device Out follows them until
-    it sets its own. ``drain_delay_s`` is the library's alone.
+    it sets its own. ``drain_delay_s`` is the library's alone. Every Audio Mixer input follows all
+    three, from its next start.
     """
 
     device_watch_s = setting[FLOAT](
@@ -82,7 +84,8 @@ class AudioSettings(LibrarySettings):
             "play clean; it grows by this at most, and the rest of the catch-up is skipped. 0: it "
             "never grows, the latency stays at the minimum and every such hold is a dropout. Applies "
             "at once: a buffer grown beyond a smaller growth is cut, with one dropout. Each Device "
-            "Out can set its own."
+            "Out can set its own. An Audio Mixer input grows the same way above its Prefill, after "
+            "a wait for a tick it ran dry in, from its next start."
         ),
         category="Buffer",
     )
@@ -98,7 +101,7 @@ class AudioSettings(LibrarySettings):
             "meanwhile, and a little higher, easing in and out: 1 ms/s is 0.1 % (2 cents, which "
             "nobody hears), 5 ms/s 0.5 % (9 cents), 20 ms/s 2 % (34 cents, a third of a semitone). "
             "0: the grown part is cut at once after the Drain delay, with one dropout. Each Device "
-            "Out can set its own."
+            "Out can set its own. An Audio Mixer input drains the same way, from its next start."
         ),
         category="Buffer",
     )
@@ -112,7 +115,7 @@ class AudioSettings(LibrarySettings):
             "Seconds a grown buffer stays grown after the last hold as long, before it drains. "
             "Loading models holds Haywire in bursts: a buffer that drained between them would drop "
             "out at the next. 0: it drains at once, and the next hold as long drops out again. "
-            "Applies at once to every Device Out."
+            "Applies at once to every Device Out, and to an Audio Mixer input from its next start."
         ),
         category="Buffer",
     )
