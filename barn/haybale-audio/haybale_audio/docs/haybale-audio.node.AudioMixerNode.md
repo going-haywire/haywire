@@ -24,7 +24,8 @@ log counts them.
 An input's buffer follows the load, as Device Out's does. When Haywire held the mixer, the
 clock's catch-up ticks may reach it before its source's catch-up: the input runs dry once, a
 dropout, then keeps the source's catch-up and plays a block and 20 ms more of silence first. It
-has grown by the wait, and waits as long play clean. It grows by Audio's Buffer growth at most,
+has grown by the wait, and waits as long play clean. A wait in the first second (the device
+opening) does not grow it. It grows by Audio's Buffer growth at most,
 stays grown until no wait as long came for Audio's Drain delay, then drains back to its prefill
 at Audio's Buffer drain; these apply from the next start. A wait over 0.5 s that the clock skips
 (an Audio Clock or a File Player as the tick) is skipped by every input too: a source that keeps

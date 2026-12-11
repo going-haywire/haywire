@@ -146,7 +146,9 @@ threads (ADR 0064), and the input follows the load by Device Out's rules (#452):
   silence first (joining the dropout's own). Waits as long then play clean, in the mixer and in
   Device Out. The cost: such a wait raises the latency twice, in the input and in Device Out's
   ring, since both had to cover it. An input that runs dry with no wait (its source stopped, or
-  came late on its own) plays again at its Prefill.
+  came late on its own) plays again at its Prefill, and so does one a wait in the mixer's first
+  second ran dry: the first block takes the device's Line, which no later wait repeats (Device
+  Out's own start is skipped the same way).
 - **Holding and draining.** The input holds the longest wait of the last Drain delay and that
   floor, at most what it grew to; once no wait came for the Drain delay, it drains at the Buffer
   drain by playing faster, easing in and out as Device Out's ring does (`Glide`), or at 0 it is

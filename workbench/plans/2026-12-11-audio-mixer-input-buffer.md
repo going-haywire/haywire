@@ -148,6 +148,9 @@ Decided by the owner on 2026-12-11: 1 a · 2 a · 3 a · 4 a.
   unchanged), or at drain speed 0 is cut back, cross-faded. Its time is the frames it read, so
   the drain delay stands still while no tick comes. A dry with no wait plays again at the held
   depth. Each start after a dry is a `Refill`, for the log.
+- **The start.** The mixer notes no wait in its first second (`START_SECONDS`, Device Out's): its
+  first block takes the device's Line, 287 ms in the studio on the MacBook, and the clock's ticks
+  then come back to back. Noting it grew both inputs at every start and logged two dropouts.
 - **The skip (1 a).** When the tick after a wait over `RESYNC_AFTER` comes at its pace (at least
   half a block after it), the clock skipped: every input `skip`s, and for `CATCH_UP_SECONDS` (1 s)
   of reads whatever stands above its held depth is cut, cross-faded, and counted. One reading of

@@ -529,6 +529,29 @@ def test_a_tick_clock_that_catches_up_back_to_back_skips_nothing(graph_with_libr
     assert buffer.restarts == 0
 
 
+@pytest.mark.integration
+def test_a_wait_in_the_mixers_first_second_does_not_grow_its_inputs(graph_with_library_system, ticks):
+    """The first block takes the device's Line, which can hold the mixer's flow for 300 ms at every start."""
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(20):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    tick(0.3)  # the clock's ticks waited in its queue: they come back to back
+    for _ in range(56):
+        tick(0.0001)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    buffer = mixer.node.hb_buffers[0]
+    assert buffer.restarts == 1
+    assert not buffer.grown, "no later wait repeats the start's own"
+
+
 def _numbers(text: str) -> set[int]:
     return {int(n) for n in re.findall(r"\d+", text)}
 

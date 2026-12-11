@@ -9,6 +9,7 @@ import time
 from haybale_audio.dsp.buffer import CATCH_UP_SECONDS, PullBuffer, Refill
 from haybale_audio.dsp.mix import mix
 from haybale_audio.emitter import RESYNC_AFTER, STATUS_INTERVAL, set_status
+from haybale_audio.io.device import START_SECONDS
 from haybale_audio.manager.dropouts import DROPOUTS, Dropout, DropoutWatch
 from haybale_audio.settings.audio_settings import AudioSettings
 from haybale_audio.value import AudioBlock
@@ -90,7 +91,8 @@ class AudioMixerNode(BaseNode):
     An input's buffer follows the load, as Device Out's does. When Haywire held the mixer, the
     clock's catch-up ticks may reach it before its source's catch-up: the input runs dry once, a
     dropout, then keeps the source's catch-up and plays a block and 20 ms more of silence first. It
-    has grown by the wait, and waits as long play clean. It grows by Audio's Buffer growth at most,
+    has grown by the wait, and waits as long play clean. A wait in the first second (the device
+    opening) does not grow it. It grows by Audio's Buffer growth at most,
     stays grown until no wait as long came for Audio's Drain delay, then drains back to its prefill
     at Audio's Buffer drain; these apply from the next start. A wait over 0.5 s that the clock skips
     (an Audio Clock or a File Player as the tick) is skipped by every input too: a source that keeps
@@ -192,8 +194,12 @@ class AudioMixerNode(BaseNode):
             self.hb_tick_at = now
             self.hb_tick_gap = max(self.hb_tick_gap, waited)
             skipped = self._clock_skipped(now, waited, frames / rate)
+            # A wait of two blocks or more is a hold. Within the first second it is the start's own:
+            # the first block took the device's Line (Device Out's START_SECONDS), which no later wait
+            # repeats, so the inputs do not grow by it.
+            hold = waited > 2 * frames / rate and now - self.hb_started >= START_SECONDS
             for buffer in self.hb_buffers.values():
-                if waited > 2 * frames / rate:  # a wait of two blocks or more: a hold
+                if hold:
                     buffer.note_wait(waited)
                 if skipped:
                     buffer.skip()
@@ -247,8 +253,7 @@ class AudioMixerNode(BaseNode):
                     logger.warning("Audio Mixer In %d: %s", index, dropout_text(buffer, refill))
                 else:
                     logger.info(
-                        "Audio Mixer In %d: plays again after %d[ms] of silence: its source delivered "
-                        "nothing for that long",
+                        "Audio Mixer In %d: ran dry and plays again at its prefill after %d[ms] of silence",
                         index,
                         _ms(refill.silent, buffer),
                     )
