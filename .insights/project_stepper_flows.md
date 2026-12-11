@@ -1,15 +1,17 @@
 ---
-name: Multi-step flows use the shared stepper, and only the last step may write
-description: haywire.ui.components.stepper requires the underlying operation be split into read-only phases plus one terminal mutating phase before a stepper UI can be built over it. Click handlers must RETURN the coroutine, never schedule it.
+name: Multi-step flows use the shared stepper, and each writing step follows a read-only one
+description: haywire.ui.components.stepper requires the underlying operation be split into read-only phases and a writing phase before a stepper UI can be built over it; a second writing step only after a step the user can end at (Add Source). Click handlers return the coroutine, never schedule it.
 type: project
 ---
 
-# Multi-step flows use the shared stepper, and only the last step may write
+# Multi-step flows use the shared stepper, and each writing step follows a read-only one
 
 The rules: [stepper-arch.md](../docs/architecture/design/stepper-arch.md), *Invariants*
-(plan before apply: split the operation into read-only phases and one terminal mutating
-phase in the pipeline first, then build the panels; return the coroutine from a click
-handler, never schedule it: [feedback_nicegui_async.md](feedback_nicegui_async.md)).
+(plan before apply: split the operation into read-only phases and a writing phase in the
+pipeline first, then build the panels; one writing step, or a second only after a step the
+user can end at, as Add Source subscribes and then offers *Refresh now*; return the
+coroutine from a click handler, never schedule it:
+[feedback_nicegui_async.md](feedback_nicegui_async.md)).
 
 Traps the page does not carry:
 

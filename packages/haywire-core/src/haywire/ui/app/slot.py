@@ -728,11 +728,10 @@ class Slot(ABC):
         on the returned wrapper.
 
         Returns the newly-constructed wrapper, or ``None`` when ``editor_cls``
-        is above this principal's access tier. Refusing here rather than only
-        at render time keeps the binding out of ``_bindings`` entirely, so
-        ``to_snapshot`` cannot persist it into the principal's
-        ``workspace_state.json`` and ``reveal`` cannot activate it through
-        ``find_binding``.
+        is above this principal's access tier. A refused binding never enters
+        ``_bindings``, so ``to_snapshot`` cannot persist it into the project's
+        ``workspace_state.json``, which every principal shares, and ``reveal``
+        cannot activate it through ``find_binding``.
         """
         if not self._editor_accessible(editor_cls):
             logger.info(

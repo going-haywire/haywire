@@ -1,15 +1,15 @@
 """The step-flow state machine base, free of NiceGUI calls.
 
 A :class:`StepFlow` subclass owns the transitions; the render helpers in
-``chrome.py`` read the state it exposes. That split is what makes a flow
-testable without a browser — the same posture the Share Project wizard
-established.
+``chrome.py`` read the state it exposes, so a flow is testable without a
+browser.
 
-Failure posture: a failed step stays put with an inline error and is
-retryable in place. Nothing is rolled back, because a well-built flow does
-not mutate until its final step — every precondition is checkable without
-mutation, so the user can abandon a flow at any read-only step and leave
-nothing behind.
+A failed step stays put with an inline error and is retryable in place;
+nothing is rolled back. Every step that writes follows a read-only step that
+shows what it will do, and a flow has one writing step unless the user can
+stop between two (Add Source subscribes, then offers *Refresh now* or
+*Done*). The rules: ``docs/architecture/design/stepper-arch.md``,
+*Invariants*.
 """
 
 from __future__ import annotations
