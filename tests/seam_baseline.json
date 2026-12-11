@@ -900,12 +900,6 @@
   "new": 1,
   "private": 4
  },
- "tests/graph_editor/test_graph_editor_dirty_sync.py": {
-  "call_asserts": 2,
-  "mocks": 6,
-  "new": 2,
-  "private": 6
- },
  "tests/graph_editor/test_history_editor.py": {
   "mocks": 1,
   "private": 7

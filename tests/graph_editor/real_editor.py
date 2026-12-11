@@ -256,6 +256,10 @@ class GraphTabs:
         """Whether ``opened``'s tab is still in the slot's bar."""
         return self._tab(user, opened) is not None
 
+    def label(self, user: User, opened: OpenGraph) -> str:
+        """The name ``opened``'s tab shows in the slot's bar."""
+        return _label_of(self._tab(user, opened))
+
     @staticmethod
     def _tab(user: User, opened: OpenGraph) -> Any:
         assert user.client is not None
