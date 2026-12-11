@@ -1,4 +1,4 @@
-# haybale-image — component index (v0.6.10)
+# haybale-image — component index (v0.6.11)
 
 ## node
 - `haybale-image:node:ImageEventNode` — Image Event — Triggered for each image a connected image emitter delivers  _tags: image, frame, event, callback, receive, stream, camera_
