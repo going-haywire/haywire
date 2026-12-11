@@ -83,7 +83,7 @@ def _edges(opened: OpenGraph) -> dict[str, str]:
 async def _menu(user: Any, *nodes: str, edges: tuple[str, ...] = ()) -> Popup:
     """Select ``nodes`` (and ``edges``) and right-click them; return the menu that opens."""
     selection = SelectionChangedEvent(
-        selectedNodes=list(nodes), selectedEdges=list(edges), activeNodeId=nodes[0]
+        selectedNodes=list(nodes), selectedEdges=list(edges), activeNodeId=nodes[0] if nodes else ""
     )
     browser_sends(user, selection)
     browser_sends(

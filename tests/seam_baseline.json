@@ -877,12 +877,6 @@
   "mocks": 5,
   "private": 6
  },
- "tests/graph_editor/test_arrange_submenu.py": {
-  "call_asserts": 3,
-  "mocks": 9,
-  "new": 2,
-  "private": 11
- },
  "tests/graph_editor/test_center_on_node.py": {
   "call_asserts": 3,
   "mocks": 1,
