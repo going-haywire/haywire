@@ -965,9 +965,6 @@
  "tests/graph_editor/test_ui_node_resubscribe.py": {
   "private": 12
  },
- "tests/graph_editor/test_ui_node_stacking.py": {
-  "private": 16
- },
  "tests/graph_editor/test_ui_node_stage_skin.py": {
   "private": 10
  },
