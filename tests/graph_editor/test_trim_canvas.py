@@ -1,100 +1,167 @@
-"""The "Trim Canvas" shortcut on the canvas menu's toolbar, its provider verb, and its handler."""
+"""Trim Canvas, the icon on the canvas menu's toolbar: centre the nodes on a canvas trimmed to them.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens on two nodes far from the
+canvas's corner. The right-click comes from the browser as the canvas's Vue component sends it;
+a test clicks the toolbar's Trim icon, found by its icon, and reads where the nodes went, the
+undo history, and when the server asks the browser to fit the view.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
 
-from haybale_graph_editor.editors.graph_canvas.handlers.context_menu import SessionContextMenuProvider
-from haybale_graph_editor.editors.graph_canvas.handlers.selection import SelectionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haybale_graph_editor.panels.graph.menu.graph.context import FocusGraphPanel, TrimCanvasPanel
-from haybale_graph_editor.states.edit_state import EditState
-from haybale_graph_editor.surfaces import GraphToolBar
+import pytest
+
+from haywire.api.workbench import hui
 from haywire.core.node.layout import PATCH, STAGE
-from haywire.ui.components.graph.event_definitions import TrimCanvasEvent
-from tests.conftest import edit_route
+from haywire.ui.components.graph.event_definitions import ContextMenuCanvasEvent
+from tests.graph_editor.real_editor import (
+    BrowserLog,
+    OpenGraph,
+    browser_sends,
+    open_graph_editor,
+    record_browser,
+)
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_graph_editor_views import _on_stage
+from tests.graph_editor.test_selection_toolbar_provider import _buttons, _click, _icon_of
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ADD = "haybale-testing:node:AddFloatProbeNode"
+_AT: dict[str, Any] = {"screenX": 1, "screenY": 2, "canvasX": 3, "canvasY": 4}
+_FAR = [(3000.0, 2500.0), (3400.0, 2700.0)]
 
 
-def _ctx(graph: Any) -> Any:
-    data = MagicMock()
-    data.__getitem__.side_effect = lambda key: (
-        SimpleNamespace(active_graph=graph) if key is EditState else MagicMock()
-    )
-    return SimpleNamespace(data=data)
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-def _handlers(editor: Any, positions: dict, channel=PATCH) -> tuple[SelectionHandlers, MagicMock, MagicMock]:
-    graph = MagicMock()
-    graph.trimmed_positions.return_value = positions
-    visual_layer = MagicMock()
-    handlers = SelectionHandlers(
-        graph=graph,
-        route=edit_route(editor),
-        session_id="t",
-        visual_layer=visual_layer,
-        channel=channel,
-    )
-    return handlers, graph, visual_layer
+def _far(*, stage: bool = False) -> Any:
+    """A ``prepare`` putting the nodes far from the corner, in the patch and on the stage."""
+
+    def prepare(entry: Any) -> None:
+        wrappers = list(entry.graph.node_wrappers.values())
+        for wrapper, (x, y) in zip(wrappers, _FAR[: len(wrappers)], strict=True):
+            props = wrapper.node.props
+            props.posX, props.posY = x, y
+            props.stage_x, props.stage_y = x, y
+        if stage:
+            _on_stage(0, 1, open_view="stage")(entry)
+        entry.editor.history_manager.clear()
+
+    return prepare
 
 
-def test_the_panel_sits_next_to_focus_on_the_toolbar() -> None:
-    assert TrimCanvasPanel.class_identity.surface is GraphToolBar
-    assert FocusGraphPanel.class_identity.order < TrimCanvasPanel.class_identity.order < 30
+async def _opened(user: Any, studio: Any, *, count: int = 2, stage: bool = False) -> OpenGraph:
+    opened = await open_graph_editor(user, studio, nodes=[_ADD] * count, prepare=_far(stage=stage))
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    return opened
 
 
-def test_the_panel_shows_only_for_a_graph_with_nodes() -> None:
-    assert TrimCanvasPanel.poll(_ctx(None)) is False
-    assert TrimCanvasPanel.poll(_ctx(SimpleNamespace(node_wrappers={}))) is False
-    assert TrimCanvasPanel.poll(_ctx(SimpleNamespace(node_wrappers={"a": object()}))) is True
+def _at(opened: OpenGraph, node: str, channel: Any = PATCH) -> tuple[float, float]:
+    return opened.entry.graph.get_node_wrapper(node).node.props.get_position(channel)
 
 
-def test_the_provider_emits_a_trim_event() -> None:
-    provider: Any = object.__new__(SessionContextMenuProvider)
-    provider._emit = MagicMock()
-    provider.trim_canvas()
-    provider._emit.assert_called_once_with(TrimCanvasEvent())
+def _everywhere(opened: OpenGraph) -> dict[str, Any]:
+    return {n: (_at(opened, n), _at(opened, n, STAGE)) for n in opened.nodes}
 
 
-def test_a_trim_moves_the_trimmed_positions_then_fits_after_validation() -> None:
-    editor = MagicMock()
-    positions = {"a": {"x": 1.0, "y": 2.0}}
-    handlers, graph, visual_layer = _handlers(editor, positions)
-    handlers.process_trim(TrimCanvasEvent())
-    graph.trimmed_positions.assert_called_once_with(PATCH)
-    editor.move_nodes_to.assert_called_once_with(positions, PATCH)
-    visual_layer.fit_view_after_validation.assert_called_once_with()
-    visual_layer.fit_view.assert_not_called()
+async def _toolbar_icons(user: Any) -> list[str]:
+    """Right-click the canvas; return the icons of the menu's toolbar buttons, in order."""
+    browser_sends(user, ContextMenuCanvasEvent(**_AT))
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (menu,) = _open_popups(user)
+    return [str(_icon_of(el)) for el in menu.descendants() if el.props.get("icon") is not None]
 
 
-def test_an_already_trimmed_canvas_only_fits_the_view() -> None:
-    editor = MagicMock()
-    handlers, graph, visual_layer = _handlers(editor, {})
-    handlers.process_trim(TrimCanvasEvent())
-    editor.move_nodes_to.assert_not_called()
-    visual_layer.fit_view.assert_called_once_with()
+async def _trim(user: Any) -> None:
+    """Right-click the canvas and click Trim in the menu that opens."""
+    browser_sends(user, ContextMenuCanvasEvent(**_AT))
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (menu,) = _open_popups(user)
+    assert hui.icon.trim_canvas in _buttons(menu)
+    (button,) = [el for el in menu.descendants() if _icon_of(el) == hui.icon.trim_canvas]
+    _click(user, button)
 
 
-def test_a_stage_canvas_declines_to_trim() -> None:
-    editor = MagicMock()
-    handlers, graph, visual_layer = _handlers(editor, {"a": {"x": 1.0, "y": 2.0}}, channel=STAGE)
-    with patch("haybale_graph_editor.editors.graph_canvas.handlers.selection.ui.notify") as notify:
-        handlers.process_trim(TrimCanvasEvent())
-    editor.move_nodes_to.assert_not_called()
-    visual_layer.fit_view.assert_not_called()
-    notify.assert_called_once()
+def _fits(log: BrowserLog) -> int:
+    """How many times the server asked the browser to fit the view to the cards."""
+    return sum(1 for _el, method, _args in log.calls if method == "fitToContent")
 
 
-def test_a_pending_fit_runs_once_at_the_end_of_the_next_validation() -> None:
-    layer: Any = object.__new__(VisualLayerHandlers)
-    layer._fit_pending = False
-    layer.canvas_vue = MagicMock()
-    layer.channel = PATCH
-    result = SimpleNamespace(total_changes=0, validation_time_ms=0.0, canvas_sizes={}, nodes={}, edges={})
+@pytest.mark.parametrize(("count", "offered"), [(0, False), (1, True)], ids=["empty", "one-node"])
+async def test_trim_is_offered_next_to_focus_once_the_graph_has_a_node(studio_user, studio, count, offered):
+    await _opened(studio_user, studio, count=count)
 
-    layer.fit_view_after_validation()
-    layer.on_validated(result)
-    layer.on_validated(result)
+    icons = await _toolbar_icons(studio_user)
 
-    layer.canvas_vue.zoom_container.center_on_content.assert_called_once_with()
+    assert (hui.icon.trim_canvas in icons) is offered
+    if offered:
+        assert icons[icons.index(hui.icon.focus_graph) + 1] == hui.icon.trim_canvas
+
+
+async def test_trim_centres_the_nodes_on_a_trimmed_canvas_as_one_step(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    a, b = opened.nodes
+    before = _everywhere(opened)
+
+    await _trim(studio_user)
+
+    assert await eventually(lambda: _at(opened, a) != before[a][0])
+    assert _at(opened, a)[0] < before[a][0][0], "toward the corner"
+    (ax, ay), (bx, by) = _at(opened, a), _at(opened, b)
+    assert (bx - ax, by - ay) == (400.0, 200.0), "the nodes move together"
+    assert opened.entry.graph.trimmed_positions(PATCH) == {}, "a second trim has nothing to move"
+    assert {n: s for n, (_p, s) in _everywhere(opened).items()} == {n: s for n, (_p, s) in before.items()}
+
+    assert opened.entry.editor.undo()
+    assert _everywhere(opened) == before
+    assert not opened.entry.editor.can_undo()
+
+
+async def test_the_view_fits_once_the_moved_cards_are_drawn(studio_user, studio):
+    """The fit waits for the validation that moves and resizes the cards, so it fits where they end."""
+    opened = await _opened(studio_user, studio)
+    log = record_browser(studio_user)
+
+    await _trim(studio_user)
+    assert _fits(log) == 0, "not before the cards have moved"
+
+    assert await eventually(lambda: _fits(log) == 1)
+    a, b = opened.nodes
+    sent = len(log.events)
+    assert opened.entry.editor.create_edge(a, "result", b, "value_a")
+    assert await eventually(lambda: len(log.events) > sent), "the edge's validation reached the canvas"
+    assert _fits(log) == 1, "a later validation fits nothing more"
+
+
+async def test_a_trimmed_canvas_only_fits_the_view(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    first = record_browser(studio_user)
+    await _trim(studio_user)
+    assert await eventually(lambda: _fits(first) == 1), "the first trim's fit is done"
+    trimmed, steps = _everywhere(opened), opened.entry.editor.history_manager.undo_redo_count
+    log = record_browser(studio_user)
+
+    await _trim(studio_user)
+
+    assert await eventually(lambda: _fits(log) == 1)
+    assert _everywhere(opened) == trimmed
+    assert opened.entry.editor.history_manager.undo_redo_count == steps
+
+
+async def test_the_stage_declines_to_trim(studio_user, studio):
+    opened = await _opened(studio_user, studio, stage=True)
+    before = _everywhere(opened)
+    log = record_browser(studio_user)
+
+    await _trim(studio_user)
+
+    assert await eventually(lambda: bool(studio_user.notify.messages)), "the user is told why"
+    await eventually(lambda: _fits(log) > 0, timeout_s=0.5)
+    assert _fits(log) == 0
+    assert _everywhere(opened) == before
+    assert not opened.entry.editor.can_undo()
