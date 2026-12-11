@@ -937,12 +937,6 @@
  "tests/graph_editor/test_inset_view.py": {
   "private": 7
  },
- "tests/graph_editor/test_layout_submenu.py": {
-  "call_asserts": 14,
-  "mocks": 16,
-  "new": 5,
-  "private": 17
- },
  "tests/graph_editor/test_level_routes.py": {
   "call_asserts": 1,
   "private": 7
