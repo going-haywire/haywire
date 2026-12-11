@@ -16,9 +16,6 @@ on:
         description: Mutate the lines changed since this commit (empty = since the last successful nightly on master)
         required: false
         default: ''
-  # TEMPORARY: registers the workflow so a dispatch on this branch works; removed before review.
-  push:
-    branches: [test/nightly-mutation]
 
 concurrency:
   group: mutation-${{ github.ref }}
