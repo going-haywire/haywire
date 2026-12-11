@@ -958,9 +958,6 @@
   "mocks": 1,
   "private": 2
  },
- "tests/graph_editor/test_ui_node_resubscribe.py": {
-  "private": 12
- },
  "tests/graph_editor/test_ui_node_stage_skin.py": {
   "private": 10
  },
