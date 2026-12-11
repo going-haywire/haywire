@@ -1,10 +1,6 @@
-"""Pooled Compound Type - Final Simplified Version
+"""The ``POOLED`` compound type and its field, ``PooledField``.
 
-Key changes:
-1. Uses hooks from IType (_validate_port_type, _configure_port)
-2. _validate_port_type: Prevents outlet creation
-3. _configure_port: takes the element's colour
-4. Clean and focused - just overrides what's needed
+A pooled inlet takes many edges and keeps one value per edge, keyed by edge id.
 """
 
 from __future__ import annotations
@@ -29,31 +25,21 @@ T = TypeVar("T")
     default={"value": {}},
 )
 class POOLED(CompoundType[T]):
-    """Pooled compound type for multi-source aggregation.
+    """An inlet that takes many edges and keeps one value per edge.
 
-    Pooled inlets accept connections from multiple upstream nodes
-    and aggregate their values into a dictionary keyed by source ID.
+    The worker reads a pooled inlet as a dict from the id of each feeding edge to that
+    edge's value, unwrapped (`42.0`, not `FLOAT(42.0)`). The keys are edge ids, not
+    node ids: two edges from one node give two entries.
 
-    Usage:
-        # Pooled floats
-        POOLED[FLOAT].as_inlet(id='values')
+    ```python
+    POOLED[FLOAT].as_inlet("values")
+    POOLED[MeshData].as_inlet("mesh_collection")
+    ```
 
-        # Pooled meshes
-        POOLED[MeshData].as_inlet(id='mesh_collection')
-
-    Note: Pooled is INLET-ONLY - cannot be used with outlets!
-
-    Its field keeps one value per source, so the inlet takes many edges (see `DataPort.takes_many_links`).
-
-    Important:
-        as_inlet() refuses a wire_type kwarg; the port travels on its element type's wire type.
-
-    Storage: PooledField stores Dict[str, T] with unwrapped values
-    Worker Access: Dict[str, T] or List[T]
-
-    Hooks:
-    - _validate_port_type: Overridden to prevent outlets
-    - _configure_port: takes the element's colour and refuses a control element
+    A pooled port is inlet-only: `as_outlet` raises; fan out with `ARRAY[T].as_outlet`.
+    The port takes its element type's colour and wire type, and `as_inlet` refuses a
+    `wire_type`. A control element type is refused. When the element type holds absence,
+    an edge that delivers nothing drops out of the dict.
     """
 
     field_class: builtins.type[DataField] | None = None  # Will be set to PooledField after it's defined
@@ -64,9 +50,10 @@ class POOLED(CompoundType[T]):
 
     @classmethod
     def _validate_port_type(cls, port_type: PortType) -> None:
-        """Override: Pooled only supports inlets.
+        """Refuse any port but an inlet.
 
-        Pooled fields aggregate multiple inputs - they can't be outputs.
+        Raises:
+            ValueError: If ``port_type`` is not ``PortType.INLET``.
         """
         if port_type != PortType.INLET:
             raise ValueError("POOLED supports inlets only: pooled fields aggregate multiple inputs.")
@@ -89,7 +76,7 @@ class POOLED(CompoundType[T]):
 
     @property
     def value(self):
-        """Pooled types don't have instances - this is for type checking only"""
+        """Raise ``NotImplementedError``: ``POOLED`` describes a port and has no instances."""
         raise NotImplementedError("POOLED is a type descriptor, not instantiable")
 
 
@@ -100,15 +87,19 @@ class POOLED(CompoundType[T]):
 
 @dataclass
 class PooledField(DataField):
-    """Field implementation for POOLED.
+    """The field of a ``POOLED`` port: one unwrapped value per feeding edge, keyed by edge id.
 
-    Stores dict of source_id -> unwrapped value.
-    Essential for multi-source aggregation where each source
-    needs to be tracked and can be updated independently.
+    Each edge's write sets or replaces its own entry, and removing the edge removes the
+    entry. The field has no value besides its edges' values: a write without an edge id
+    raises. ``get_value`` returns the whole mapping, ``get_values_list`` only the values.
 
-    Storage: Dict[str, T] where T is unwrapped (42.0 not FLOAT(42.0))
-    Worker Access: Dict[str, T] or List[T]
-    Transfer: Not allowed (inlet-only)
+    Example::
+
+        field.set_value(42.0, source_id="edge-a")
+        field.set_value(15.0, source_id="edge-b")
+        field.get_value()  # {"edge-a": 42.0, "edge-b": 15.0}
+        field.remove_source("edge-a")
+        field.get_value()  # {"edge-b": 15.0}
     """
 
     def keeps_value_per_source(self) -> bool:
@@ -144,37 +135,28 @@ class PooledField(DataField):
         self._element_holds_absence = create is not None and create().accepts_absence()
 
     def get_value(self) -> dict[str, Any]:
-        """Get dict of all source values.
+        """Return a copy of the pool: each feeding edge's id mapped to that edge's unwrapped value.
 
         Returns:
-            {"node1": 42.0, "node2": 15.0}  # Primitives unwrapped
-            or
-            {"node1": MeshData(...), "node2": MeshData(...)}  # Complex as-is
+            A new dict such as ``{"edge-a": 42.0, "edge-b": 15.0}``; empty when no edge
+            has delivered a value.
         """
         return dict(self._sources)
 
     def set_value(self, value: Any, source_id: str | None = None) -> None:
-        """Set value from a specific source.
+        """Set the entry of the edge ``source_id`` to ``value``.
 
-        Source tracking is ESSENTIAL for pooled fields:
-        - Each upstream node has a unique source_id
-        - Values can be updated per-source
-        - Sources can be disconnected individually
+        A value equal to the edge's current entry changes nothing. For an element type
+        that holds absence, ``None`` removes the edge's entry instead, and does nothing
+        without a ``source_id``.
 
-        Examples:
-            # From node1:
-            field.set_value(FLOAT(42.0), source_id="node1")
-            # Stored: {"node1": 42.0}
+        Args:
+            value: The edge's value, stored as given.
+            source_id: The id of the edge that delivers ``value``.
 
-            # From node2:
-            field.set_value(FLOAT(15.0), source_id="node2")
-            # Stored: {"node1": 42.0, "node2": 15.0}
-
-            # Update from node1:
-            field.set_value(FLOAT(99.0), source_id="node1")
-            # Stored: {"node1": 99.0, "node2": 15.0}
-
-        For an element type that holds absence, ``None`` removes the source's entry.
+        Raises:
+            ValueError: If ``source_id`` is ``None`` and ``value`` is not an absence
+                this field holds.
         """
         if value is None and self._element_holds_absence:
             # With no source there is no entry to end.
@@ -218,12 +200,12 @@ class PooledField(DataField):
         raise ValueError("PooledField requires source_id")
 
     def reset(self) -> None:
-        """Clear all sources"""
+        """Remove every edge's entry."""
         self._sources.clear()
         self.is_dirty = True
 
     def has_data(self) -> bool:
-        """Check if has any sources"""
+        """Return whether any edge has an entry."""
         return len(self._sources) > 0
 
     # ========================================================================
@@ -231,10 +213,10 @@ class PooledField(DataField):
     # ========================================================================
 
     def remove_source(self, source_id: str) -> None:
-        """Remove a disconnected source.
+        """Remove the entry of a removed edge; an id with no entry changes nothing.
 
         Args:
-            source_id: Node ID to remove
+            source_id: The id of the edge whose entry goes.
         """
         if source_id in self._sources:
             old = dict(self._sources) if self.on_changed.has_observers() else None
@@ -243,19 +225,11 @@ class PooledField(DataField):
             self.fire(dict(self._sources), old)
 
     def get_values_list(self) -> list[Any]:
-        """Get values as list (for iteration).
-
-        Returns:
-            [42.0, 15.0]
-        """
+        """Return the edges' values, in the order their edges first delivered one."""
         return list(self._sources.values())
 
     def get_source_ids(self) -> list[str]:
-        """Get list of source node IDs.
-
-        Returns:
-            ["node1", "node2"]
-        """
+        """Return the ids of the edges that have an entry, in the order they first delivered one."""
         return list(self._sources.keys())
 
 
