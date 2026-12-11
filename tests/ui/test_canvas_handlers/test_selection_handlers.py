@@ -840,6 +840,34 @@ def test_cut_is_one_undo_step(graph_with_library_system, library_system, session
     assert set(graph.node_wrappers) == {kept.node_id, cut.node_id}
 
 
+@pytest.mark.integration
+def test_select_all_on_the_stage_leaves_out_off_stage_nodes(
+    graph_with_library_system, library_system, session, edit_state_cls
+):
+    """Cut and Delete act on this selection, so an off-stage node in it is lost unseen (#469)."""
+    from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
+    from haywire.core.graph.editor import Editor
+    from haywire.core.node.layout import STAGE
+    from tests.conftest import make_node
+
+    graph = graph_with_library_system
+    key = AddFloatProbeNode.class_identity.registry_key
+    on_stage = make_node(graph, key, position=(100, 100))
+    off_stage = make_node(graph, key, position=(300, 100))
+    assert isinstance(on_stage.node, AddFloatProbeNode)
+    assert isinstance(off_stage.node, AddFloatProbeNode)
+    on_stage.node.props.on_stage = True
+    editor = Editor(graph, library_system.get_node_factory())
+    selection = SelectionHandlers(
+        graph=graph, route=edit_route(editor), session_id="sess", session=session, channel=STAGE
+    )
+
+    selection.select_all_toggle(lambda node_id: bool(graph.node_wrappers[node_id].node.props.locked))
+
+    assert selection.selected_nodes == {on_stage.node_id}
+    assert session.context.data[edit_state_cls].selected_nodes == {on_stage.node_id}
+
+
 # ---------------------------------------------------------------------------
 # prune_node — a node that left the canvas leaves the selection
 # ---------------------------------------------------------------------------
