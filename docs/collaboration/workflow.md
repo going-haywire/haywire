@@ -504,6 +504,8 @@ core beside it, through the library's committed files (`.claude/settings.json`, 
 - **CI** is `ci.yml`, calling the org's `library-ci.yml`: the library's tests against core's
   `master`, Linux on a draft, macOS added once the PR is ready; `nightly.yml` runs the same
   every night. The merge guard wants every check passed, a macOS check among them.
+  `ci-rerun-lost.yml` reruns, once, a pull request's macOS jobs GitHub found no runner for,
+  with core's `scripts/rerun_lost_jobs.py` (going-haywire/.github's README, *Lost macOS jobs*).
 - **A change that needs unreleased core** raises the library's dependency floor in the same
   commit; CI passes because it runs against core's `master`, and the library is released
   once core is.

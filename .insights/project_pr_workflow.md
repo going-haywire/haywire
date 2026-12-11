@@ -23,6 +23,9 @@ those leave out.
   for the branch. A job lost again, or lost beside a real failure, waits for a person:
   `gh run rerun <id> --failed`. A job cancelled by a newer push is not lost; its annotation
   names the concurrency group.
+  A library gets the same from `.github`'s reusable `ci-rerun-lost.yml`, which runs this
+  script at a core commit it pins: a change to the script reaches the libraries only once
+  that pin moves and `.github` releases.
 - **Three workflows run from `master`, never from the pull request.** `test-results.yml`
   (`workflow_run`, after CI) publishes the test report, `ci-rerun-lost.yml` (the same) reruns
   lost macOS jobs, and `pr-intake.yml` (`pull_request_target`) sets `needs introduction`
