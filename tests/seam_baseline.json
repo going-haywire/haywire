@@ -968,12 +968,6 @@
  "tests/graph_editor/test_subgraph_container.py": {
   "mocks": 12
  },
- "tests/graph_editor/test_toolbar_follows_selection.py": {
-  "call_asserts": 6,
-  "mocks": 1,
-  "new": 1,
-  "private": 15
- },
  "tests/graph_editor/test_toolbar_wiring.py": {
   "mocks": 1,
   "private": 2
