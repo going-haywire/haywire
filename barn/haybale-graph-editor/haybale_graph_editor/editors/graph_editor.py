@@ -166,6 +166,8 @@ class _Level:
     """The keep-alive panels inside ``panel``, one per mounted view."""
     watched_props: Any | None = field(default=None, repr=False)
     """The card's ``props`` bag this level's name is read from, while watched."""
+    tab_name: ui.label | None = field(default=None, repr=False)
+    """The label naming the level on its tab in the level bar, while the bar shows it."""
     locked: bool = False
     """Whether this session's canvas for the level is locked; per session, per level."""
     inside_placement: bool = False
@@ -1402,6 +1404,8 @@ class GraphEditor(BaseEditor):
         if self._level_bar is None:
             return
         self._level_bar.clear()
+        for level in self._levels.values():
+            level.tab_name = None
         self._level_bar.set_visibility(len(self._levels) > 1)
         if len(self._levels) < 2:
             return
@@ -1421,7 +1425,7 @@ class GraphEditor(BaseEditor):
                     with ui.tab(name=level.key, label="").props("no-caps"):
                         with ui.row().classes("items-center gap-1 no-wrap"):
                             ui.icon(self._level_icon(level), size="12px")
-                            ui.label(level.container.display_name).classes("text-xs")
+                            level.tab_name = ui.label(level.container.display_name).classes("text-xs")
                             if level.key != DOCUMENT_LEVEL:
                                 (
                                     ui.button(
@@ -1487,7 +1491,7 @@ class GraphEditor(BaseEditor):
         self._dirty_marker.set_visibility(shown)
 
     def _update_header(self, context: SessionContext) -> None:
-        """Refresh the name label, undo/redo buttons and breadcrumb."""
+        """Refresh the name label, undo/redo buttons, breadcrumb and the names on the level bar's tabs."""
         if self._path_line is None:
             return
         document = self._document()
@@ -1517,6 +1521,14 @@ class GraphEditor(BaseEditor):
         self._update_view_switch(self._levels.get(self._active_level))
         self._sync_tab_dirty(document)
         self._update_breadcrumb(context)
+        self._update_level_names()
+
+    def _update_level_names(self) -> None:
+        """Show each level's current name on its tab; a save-as renames the document's."""
+        for level in self._levels.values():
+            if level.tab_name is not None:
+                # Sends nothing when the name is unchanged.
+                level.tab_name.set_text(level.container.display_name)
 
     def _sync_tab_dirty(self, document: GraphContainer) -> None:
         """Mirror the document's state to the tab bar.
