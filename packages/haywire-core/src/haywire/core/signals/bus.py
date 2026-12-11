@@ -19,14 +19,14 @@ S = TypeVar("S", bound=Signal)
 
 
 class SignalBus:
-    """A typed pub/sub bus, session-scoped.
+    """A typed pub/sub bus, private to one signal peer.
 
-    One instance lives on each :class:`~haywire.core.session.session.Session`.
+    Each :class:`~haywire.core.signals.peer.SignalPeer` owns one: a browser
+    :class:`~haywire.core.session.session.Session` and the Farmhand host alike.
     Subscribers register a handler for an exact signal class; publishes fan
     out only to handlers registered for ``type(signal)``.
 
-    Not thread-safe by design — all session work runs on the NiceGUI event
-    loop's main thread.
+    Not thread-safe: publish and subscribe on the event loop's thread.
     """
 
     def __init__(self) -> None:
