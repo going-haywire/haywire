@@ -910,11 +910,6 @@
   "new": 2,
   "private": 6
  },
- "tests/graph_editor/test_graph_editor_reveal_instance.py": {
-  "call_asserts": 17,
-  "mocks": 26,
-  "private": 38
- },
  "tests/graph_editor/test_group_verbs.py": {
   "call_asserts": 6,
   "mocks": 16,
