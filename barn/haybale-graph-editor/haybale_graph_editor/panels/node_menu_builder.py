@@ -21,6 +21,20 @@ _MACRO_ICON = "🧩"
 #: The most results a search lists.
 _MAX_RESULTS = 20
 
+#: Focus the input ``c<id>`` as soon as it shows and keeps the focus; gives up after ~1.5 s.
+_FOCUS_WHEN_SHOWN = """(() => {
+    let frames = 0;
+    const tick = () => {
+        const input = document.getElementById('c%d');
+        if (input && input.getClientRects().length) {
+            input.focus();
+            if (document.activeElement === input) return;
+        }
+        if (++frames < 90) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+})()"""
+
 #: The class of the search result Enter picks (design guide: active row).
 _HIGHLIGHT_CLASS = "hw-list-item-active"
 
@@ -125,8 +139,10 @@ class NodeMenuBuilder:
             field = hui.input_field(
                 placeholder="Search nodes...",
                 on_change=lambda e: self._show_results(e.value or ""),
-                autofocus=True,
             ).classes("min-w-64")
+            # Retried each frame until it holds: the popup shows the field a little after it
+            # is drawn, and a single timed focus() lands too early in some browsers (Firefox).
+            ui.run_javascript(_FOCUS_WHEN_SHOWN % field.id)
             field.on("keydown.down.prevent", lambda: self._move_highlight(1))
             field.on("keydown.up.prevent", lambda: self._move_highlight(-1))
             field.on("keydown.enter.prevent", self._pick_highlighted)

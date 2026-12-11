@@ -164,8 +164,14 @@ def test_shift_a_during_a_wire_drag_wires_the_picked_node(page: Page, harness):
     assert wait_until(page, lambda: any(new_id in edge for edge in _edge_ids(page))), _edge_ids(page)
 
 
-def test_escape_during_a_wire_drag_resumes_the_drag(page: Page, harness):
-    """Closing the search without a pick hands the wire back to the pointer, as the canvas menu does."""
+@pytest.mark.parametrize("focus_in_field", [True, False])
+def test_escape_during_a_wire_drag_resumes_the_drag(page: Page, harness, focus_in_field):
+    """Closing the search without a pick hands the wire back to the pointer, as the canvas menu does.
+
+    With the focus outside the field the popup closes too, rather than the canvas dropping the
+    wire under an open search; and the resumed drag draws one preview wire, not a second one
+    beside a stale copy (live check, #488).
+    """
     _open(page, harness)
     outlet = _pin_center(page, "exec@BeginPlayProbe")
     page.mouse.move(outlet["x"], outlet["y"])
@@ -175,14 +181,16 @@ def test_escape_during_a_wire_drag_resumes_the_drag(page: Page, harness):
     page.mouse.move(spot["x"], spot["y"])
     page.keyboard.press("Shift+A")
     page.wait_for_selector(_POPUP)
-    wait_until(page, lambda: _search_focused(page))
+    assert wait_until(page, lambda: _search_focused(page))
+    if not focus_in_field:
+        page.evaluate("() => document.activeElement.blur()")
 
     page.keyboard.press("Escape")
 
     expect(page.locator(_POPUP)).to_have_count(0)
-    preview = "#connection-svg path.hw-edge-preview"
+    preview = page.locator("#connection-svg path.hw-edge-preview")
     page.mouse.move(spot["x"] + 30, spot["y"] + 10)
-    assert wait_until(page, lambda: page.locator(preview).count() > 0)
+    expect(preview).to_have_count(1)
 
 
 def test_the_canvas_menu_has_no_search_field_and_its_icon_opens_the_search(page: Page, harness):

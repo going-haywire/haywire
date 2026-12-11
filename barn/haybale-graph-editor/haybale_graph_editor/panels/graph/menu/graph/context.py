@@ -49,6 +49,7 @@ class GraphContextPanel(BasePanel):
 
     def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
         with layout:
+            _close_on_escape()
             with ui.row().classes("items-center justify-end gap-1 w-full"):
                 self.render_surface(GraphToolBar, ctx)
             with ui.column().classes("w-full"):
@@ -284,7 +285,18 @@ class NodeSearchPanel(BasePanel):
         dismiss = hui.menu_dismiss()
 
         with layout:
+            _close_on_escape()
             _node_menu_builder(self.actions, ctx, dismiss).create_search(on_dismiss=dismiss)
+
+
+def _close_on_escape() -> None:
+    """Close the menu being drawn on Escape, wherever the focus is.
+
+    Closing resumes a connection drag the canvas paused for the menu, which the canvas
+    leaves to the menu (#488). A focused text field handles its own Escape.
+    """
+    dismiss = hui.menu_dismiss()
+    ui.keyboard(lambda e: dismiss() if e.key.name == "Escape" and e.action.keydown else None)
 
 
 def _node_menu_builder(

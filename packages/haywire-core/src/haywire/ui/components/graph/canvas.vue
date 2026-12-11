@@ -1921,10 +1921,9 @@ export default {
         },
 
         handleKeyDown(e) {
-            // Escape inside a popup is the popup's: the node search closes on it, and its
-            // close resumes a paused drag rather than cancelling it.
-            const inPopup = e.target instanceof Element && e.target.closest('.hw-popup-overlay');
-            if (e.key === 'Escape' && this.edgeDrag.mode !== 'idle' && !inPopup) {
+            // A paused drag belongs to the menu or search open over it: Escape closes that,
+            // and its close resumes the drag. Only a drag following the pointer is cancelled.
+            if (e.key === 'Escape' && this.edgeDrag.mode === 'active') {
                 this._returnToIdleEdge();
             }
         },
@@ -3008,6 +3007,8 @@ export default {
             const startPos = this._pinEdgePoint(pin, [dirX, dirY]);
             const pinColor = pin.dataset.pinColor || 'currentColor';
 
+            // A resumed drag draws a fresh preview: drop the one drawn before the pause.
+            if (this.edgeDrag.previewPath) this.edgeDrag.previewPath.remove();
             this.edgeDrag.previewPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             this.edgeDrag.previewPath.classList.add('hw-edge-preview');
             const initialPath = this._createBezierPath(startPos, startPos, [dirX, dirY], [-dirX, -dirY]);
