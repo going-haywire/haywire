@@ -113,3 +113,19 @@ def test_a_read_only_component_source_is_not_saved(tmp_path, monkeypatch):
     source._on_save(SimpleNamespace(), Save(binding_id="source"))
 
     assert (tmp_path / "toggle.py").read_text(encoding="utf-8") == "old"
+
+
+def test_component_source_hides_save_after_saving(tmp_path, monkeypatch):
+    """Moved from ``tests/graph_editor/test_save_shown_only_when_dirty.py``.
+
+    On a real editor the save would write a library's own source file, so the case stays on a
+    built editor with this file's others until they move to a real one together.
+    """
+    source = _component_source(tmp_path / "toggle.py", monkeypatch, editable=True)
+    del source._refresh_chrome  # the editor's own: it shows Save while the text differs
+    source._pin_banner = source._conflict_banner = None
+    source._save_button = MagicMock()
+
+    source._save()
+
+    source._save_button.set_visibility.assert_called_with(False)

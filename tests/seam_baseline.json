@@ -955,12 +955,6 @@
   "mocks": 2,
   "private": 5
  },
- "tests/graph_editor/test_save_shown_only_when_dirty.py": {
-  "call_asserts": 9,
-  "mocks": 8,
-  "new": 3,
-  "private": 39
- },
  "tests/graph_editor/test_stage_creation.py": {
   "call_asserts": 1,
   "mocks": 4,
@@ -1291,10 +1285,10 @@
   "private": 2
  },
  "tests/studio/test_save_command.py": {
-  "call_asserts": 2,
-  "mocks": 4,
+  "call_asserts": 3,
+  "mocks": 5,
   "new": 3,
-  "private": 23
+  "private": 29
  },
  "tests/studio/test_shortcuts_editor.py": {
   "call_asserts": 2,
