@@ -1,7 +1,7 @@
 # Audio Mixer: its input buffer after a hold (#452)
 
-Status: decided 2026-12-11 (1 a · 2 a · 3 a · 4 a) and built on the branch
-`fix/audio-mixer-buffer` (*Built* below); the live check is owed. Findings 1 and 2 of the live
+Status: decided 2026-12-11 (1 a · 2 a · 3 a · 4 a), built on the branch `fix/audio-mixer-buffer`
+(*Built* below) and live-checked (round 1 passed, PR #487, *Live check*). Findings 1 and 2 of the live
 check ([#452 comment](https://github.com/going-haywire/haywire/issues/452#issuecomment-7601383222))
 are explained and fixed on the branch.
 
@@ -173,6 +173,22 @@ The probe with the fix (Device Out asks for 50 ms, Prefill 8 blocks):
 | Clock first, a second wait of 88 ms | 43 ms of silence again | clean |
 | The grown input, no wait for 58 s | (none) | holds 112 ms for the 30 s Drain delay, drains at 5 ms/s, back at its Prefill at 46 s |
 | Sources first, any wait | clean | clean, unchanged |
+
+## The live check, round 1
+
+The tone through an Audio Mixer (Audio Clock) on the MacBook Pro Speakers, under the 512-node
+graph opened three times and the webcam graph loading its models: three checks passed. The log
+showed two things:
+
+- **Fixed: under load the clock's catch-up is not back to back.** Its gaps over two blocks are
+  waits too, and the input put a dry down to the last wait, often such a gap: its line named the
+  wrong wait and what the input held then ("it held 299[ms]" before a dry), and it did not grow
+  by the wait that ran it dry (five dries after a wait of 491 ms read as plain restarts). Each wait
+  now keeps what the input held, and a dry goes to the longest wait whose catch-up still runs.
+- **Open: an input below its Prefill after a hold the clock skipped.** The two pumps resync at
+  different moments, so a File Player can end up behind the clock: In 0 held 21 of 43 ms after a
+  hold of 1381 ms and rose at the drift controller's 1 ms a second for 35 s; a wait longer than it
+  held then ran it dry. Master does the same.
 
 ## After the decisions
 

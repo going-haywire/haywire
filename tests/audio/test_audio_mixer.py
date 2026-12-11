@@ -374,6 +374,31 @@ def test_an_input_dry_after_a_wait_keeps_its_sources_catch_up_so_a_wait_as_long_
 
 
 @pytest.mark.unit
+def test_a_dry_is_put_down_to_the_longest_wait_whose_catch_up_still_runs():
+    """Under load the clock's catch-up is not back to back: a gap in it is a wait too (#452 live check)."""
+    buf = _input()
+    _play(buf, 2.0)
+    held = buf.depth
+    owed = round(0.088 / STEP)
+    buf.note_wait(0.088)
+    for _ in range(6):
+        buf.read(BLOCK)
+    buf.note_wait(0.012)  # a gap in the catch-up, just before the input runs dry
+    for _ in range(owed - 6):
+        buf.read(BLOCK)
+    for _ in range(owed):
+        buf.write(_block(0.5))
+    _play(buf, 1.0)
+
+    refill = buf.last_refill
+    assert refill is not None
+    assert (refill.wait, refill.held) == (round(0.088 * RATE), held), (
+        "the wait that ran it dry, and what it held then"
+    )
+    assert buf.grown
+
+
+@pytest.mark.unit
 def test_with_no_growth_an_input_runs_dry_at_every_wait_longer_than_its_prefill():
     buf = _input(growth=0.0)
     for _ in range(2):

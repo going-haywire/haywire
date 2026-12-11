@@ -199,10 +199,10 @@ class AudioMixerNode(BaseNode):
             # repeats, so the inputs do not grow by it.
             hold = waited > 2 * frames / rate and now - self.hb_started >= START_SECONDS
             for buffer in self.hb_buffers.values():
+                if skipped:  # the wait before the last tick; this tick's own comes after
+                    buffer.skip()
                 if hold:
                     buffer.note_wait(waited)
-                if skipped:
-                    buffer.skip()
             for index in self._inputs():
                 batch = self.drain(f"{_PREFIX}{index}")
                 if batch.dropped:

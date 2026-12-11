@@ -134,10 +134,9 @@ class PullBuffer:
         """Frames read so far: the buffer's time, which stands still while the consumer waits."""
         self._waits: deque[tuple[int, int]] = deque()
         """The consumer's waits of the last ``drain_delay``: (``_read`` when it came, frames)."""
-        self._wait = (0, 0)
-        """The consumer's last wait: (``_read`` when it came, frames)."""
-        self._wait_held = 0
-        """Frames queued when the last wait came."""
+        self._catching_up: list[tuple[int, int, int]] = []
+        """The consumer's waits whose catch-up may still run: (``_read`` when it came, frames,
+        frames queued then). A catch-up under load is not back to back, and its gaps are waits too."""
         self._grown_to = 0
         """Frames it held as it played again after its last growth; 0 while at its prefill."""
         self._grown_before = 0
@@ -148,6 +147,8 @@ class PullBuffer:
         """Frames the drift controller holds the queue at, as of the last read."""
         self._dry_wait = 0
         """Frames of the wait that made the queue run dry; 0 when none did."""
+        self._dry_held = 0
+        """Frames queued when that wait came."""
         self._silent = 0
         """Frames of silence read since the queue ran dry."""
         self._pad = 0
@@ -192,10 +193,9 @@ class PullBuffer:
     def note_wait(self, seconds: float) -> None:
         """Note that the consumer waited ``seconds`` since its last read: it may read what it owes now."""
         frames = round(seconds * self.sample_rate)
-        self._wait = (self._read, frames)
-        self._wait_held = self._fifo.depth
+        self._catching_up = [*self._still_catching_up(), (self._read, frames, self._fifo.depth)]
         self._grown_before = self._grown_to
-        self._waits.append(self._wait)
+        self._waits.append((self._read, frames))
         self._forget_waits()
 
     def skip(self) -> None:
@@ -206,7 +206,7 @@ class PullBuffer:
         """
         self._skip_until = self._read + round(CATCH_UP_SECONDS * self.sample_rate)
         self._grown_to = self._grown_before
-        self._wait = (self._read, 0)
+        self._catching_up = []
         self._dry_wait = self._pad = 0
 
     def write(self, block: AudioBlock) -> None:
@@ -293,7 +293,7 @@ class PullBuffer:
             self._held = self._held_depth()
         if self._started:
             wait = self._dry_wait
-            self.last_refill = Refill(self._silent, wait, self._wait_held if wait else 0, kept)
+            self.last_refill = Refill(self._silent, wait, self._dry_held if wait else 0, kept)
         self._drift.reset()
         self._glide.reset()
         self._started = self._playing = True
@@ -306,12 +306,16 @@ class PullBuffer:
         self.restarts += 1
         self._playing = False
         self._silent = silent
-        at, wait = self._wait
-        # Within the catch-up of a wait the consumer reads what it owes back to back: the wait made
-        # it run dry, and the producer's catch-up comes after.
-        if wait and self._read - at <= wait + self._block:
-            self._dry_wait = wait
+        # Within the catch-up of a wait the consumer reads what it owes: the longest wait whose
+        # catch-up still runs made it run dry, and the producer's catch-up comes after.
+        waits = self._still_catching_up()
+        if waits:
+            _, self._dry_wait, self._dry_held = max(waits, key=lambda wait: wait[1])
             self._pad = self._floor
+
+    def _still_catching_up(self) -> list[tuple[int, int, int]]:
+        """Return the waits whose catch-up may still run: read no more than they owe, and a block."""
+        return [w for w in self._catching_up if self._read - w[0] <= w[1] + self._block]
 
     def _held_depth(self) -> int:
         """Return the frames to hold the queue at now; forget a growth it is back from.
