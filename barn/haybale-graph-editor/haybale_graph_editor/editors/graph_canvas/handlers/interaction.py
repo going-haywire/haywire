@@ -75,7 +75,11 @@ class InteractionHandlers:
 
     @handles_event(UserDragUpdateEvent)
     def process_drag_update(self, event: UserDragUpdateEvent):
-        """Forward absolute positions to editor (records MoveNodesToAction)."""
+        """Commit a drag's final positions (records MoveNodesToAction).
+
+        The browser sends this once, at drag end, with the final snapped
+        positions; no frame waits on it.
+        """
         editor = self.route.editor()
         if editor is None:
             return
