@@ -914,10 +914,6 @@
   "call_asserts": 1,
   "private": 7
  },
- "tests/graph_editor/test_lock_toolbar_button.py": {
-  "mocks": 6,
-  "private": 9
- },
  "tests/graph_editor/test_locked_node_delete_skip.py": {
   "call_asserts": 5,
   "mocks": 3,
