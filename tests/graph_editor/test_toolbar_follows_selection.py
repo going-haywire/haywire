@@ -1,90 +1,109 @@
-"""The selection toolbar re-renders when a validation batch names a selected node or edge."""
+"""The selection toolbar redraws when an edit names something selected, and only then.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens on Add nodes; the selection and
+where it sits come from the browser, and the toolbar is the popup that opens above it. Every
+edit of a node or an edge, by any session, an agent, an undo or a redo, reaches the graph's
+validation, which this test runs as the studio's tick does. A redraw clears the toolbar and draws
+it anew, so a test reads whether the buttons it saw are still on the page, or which ones show.
+``test_selection_toolbar_provider.py`` has the edit of the selected node made from elsewhere.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
+from nicegui import ui
 
-from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-from haywire.core.graph.types import ChangeReason, ValidationResult
+from haywire.api.workbench import hui
+from haywire.core.types.enums import Propagation
+from haywire.ui.components.graph.event_definitions import SelectionChangedEvent
+from haywire.ui.components.popup.popup import Popup
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_selection_toolbar_provider import (
+    _BOUNDS,
+    _buttons,
+    _fold,
+    _reasons,
+    _ticked,
+    _toolbar,
+)
+from tests.ui.user_wait import eventually
 
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-def _manager(nodes: set[str] = frozenset(), edges: set[str] = frozenset()) -> Any:  # type: ignore[assignment]
-    """A GraphCanvasManager with only what ``_refresh_toolbar_for`` reads."""
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.selection = SimpleNamespace(selected_nodes=set(nodes), selected_edges=set(edges))
-    manager._toolbar_provider = MagicMock()
-    return manager
-
-
-@pytest.mark.unit
-def test_a_batch_naming_a_selected_node_refreshes_the_toolbar():
-    manager = _manager(nodes={"a"})
-    manager._refresh_toolbar_for(ValidationResult(nodes={"a": ChangeReason.NODE_VALUE_CHANGED}))
-    manager._toolbar_provider.refresh.assert_called_once_with()
-
-
-@pytest.mark.unit
-def test_a_batch_naming_a_selected_edge_refreshes_the_toolbar():
-    manager = _manager(edges={"e"})
-    manager._refresh_toolbar_for(ValidationResult(edges={"e": ChangeReason.NODE_VALUE_CHANGED}))
-    manager._toolbar_provider.refresh.assert_called_once_with()
+_ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-@pytest.mark.unit
-def test_a_batch_naming_only_other_elements_leaves_the_toolbar():
-    manager = _manager(nodes={"a"}, edges={"e"})
-    manager._refresh_toolbar_for(
-        ValidationResult(
-            nodes={"b": ChangeReason.NODE_VALUE_CHANGED}, edges={"f": ChangeReason.NODE_VALUE_CHANGED}
-        )
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def _wired(entry: Any) -> None:
+    """Wire ``a.result → b.value_a``; a float edge, which can be lazy or eager."""
+    a, b = entry.graph.node_wrappers
+    assert entry.editor.create_edge(a, "result", b, "value_a")
+
+
+async def _opened(user: Any, studio: Any) -> OpenGraph:
+    """An editor over two Add nodes ``a → b``."""
+    opened = await open_graph_editor(user, studio, nodes=[_ADD, _ADD], prepare=_wired)
+    _ticked(opened)  # the studio's tick has run since the graph was made
+    return opened
+
+
+def _drawn(toolbar: Popup) -> set[int]:
+    """The ids of the buttons the toolbar shows now."""
+    return {el.id for el in toolbar.descendants() if isinstance(el, ui.button)}
+
+
+def _redrawn(user: Any, before: set[int]) -> bool:
+    """Whether the toolbar was drawn anew since it showed the buttons ``before``."""
+    return before.isdisjoint(user.client.elements)
+
+
+async def test_an_undo_and_a_redo_of_the_selection_each_redraw_the_toolbar(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    toolbar = await _toolbar(studio_user, node)
+    _fold(opened, node)
+    assert await eventually(lambda: _ticked(opened) and hui.icon.node_expand in _buttons(toolbar))
+
+    opened.entry.editor.undo()
+    assert await eventually(lambda: _ticked(opened) and hui.icon.node_collapse in _buttons(toolbar))
+
+    opened.entry.editor.redo()
+    assert await eventually(lambda: _ticked(opened) and hui.icon.node_expand in _buttons(toolbar))
+
+
+async def test_an_edit_of_a_selected_edge_redraws_the_toolbar(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    (edge,) = opened.entry.graph.edge_wrappers
+    browser_sends(
+        studio_user, SelectionChangedEvent(selectedNodes=[], selectedEdges=[edge], activeNodeId="")
     )
-    manager._toolbar_provider.refresh.assert_not_called()
+    browser_sends(studio_user, _BOUNDS)
+    assert await eventually(lambda: len(_open_popups(studio_user)) == 1)
+    (toolbar,) = _open_popups(studio_user)
+    before = _drawn(toolbar)
+    assert before
+
+    assert opened.entry.editor.set_edge_propagation(edge, Propagation.EAGER)
+
+    assert await eventually(lambda: _ticked(opened) and _redrawn(studio_user, before))
 
 
-class TestEveryWriterReachesIt:
-    """A route write, an undo and a redo of a selected node's setting each report that node."""
+async def test_an_edit_of_a_node_not_selected_leaves_the_toolbar_as_drawn(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    selected, other = opened.nodes
+    toolbar = await _toolbar(studio_user, selected)
+    before = _drawn(toolbar)
+    reported = _reasons(opened)
 
-    @pytest.fixture
-    def live(self, library_system):
-        from haywire.core.access import LevelMode
-        from haywire.core.graph.base import BaseGraph
-        from haywire.core.graph.edit_route import EditRoute
-        from haywire.core.graph.editor import Editor
-        from haywire.core.graph.scheduler import ThreadingTimerScheduler
-        from tests.conftest import make_node
+    _fold(opened, other)
 
-        graph = BaseGraph(
-            filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-        )
-        editor = Editor(graph, library_system.get_node_factory())
-        route = EditRoute(lambda: editor, lambda: LevelMode.EDIT)
-        wrapper = make_node(graph, "haybale-testing:node:AddFloatProbeNode")
-        graph._validation.force_immediate_validation()
-        manager = _manager(nodes={wrapper.node_id})
-        graph.subscribe_to_validation(manager._refresh_toolbar_for)
-        yield graph, editor, route, wrapper.node.props, manager
-        graph.unsubscribe_from_validation(manager._refresh_toolbar_for)
-        graph._validation.clear()
-        graph.cleanup()
-
-    def test_a_route_write_undo_and_redo_each_refresh(self, live):
-        from haywire.core.access import LevelMode
-
-        graph, editor, route, props, manager = live
-        refresh = manager._toolbar_provider.refresh
-
-        assert route.set_setting(props, "locked", True, minimum=LevelMode.EDIT)
-        graph._validation.force_immediate_validation()
-        assert refresh.call_count == 1
-
-        editor.undo()
-        graph._validation.force_immediate_validation()
-        assert refresh.call_count == 2
-
-        editor.redo()
-        graph._validation.force_immediate_validation()
-        assert refresh.call_count == 3
+    assert await eventually(lambda: _ticked(opened) and other in reported), "the edit reached the canvas"
+    assert not _redrawn(studio_user, before)
+    assert _open_popups(studio_user) == [toolbar]

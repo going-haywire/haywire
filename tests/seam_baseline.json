@@ -877,18 +877,6 @@
   "mocks": 5,
   "private": 6
  },
- "tests/graph_editor/test_arrange_submenu.py": {
-  "call_asserts": 3,
-  "mocks": 9,
-  "new": 2,
-  "private": 11
- },
- "tests/graph_editor/test_canvas_event_gating.py": {
-  "call_asserts": 26,
-  "mocks": 34,
-  "new": 7,
-  "private": 26
- },
  "tests/graph_editor/test_center_on_node.py": {
   "call_asserts": 3,
   "mocks": 1,
@@ -908,16 +896,6 @@
   "new": 1,
   "private": 19
  },
- "tests/graph_editor/test_edit_instance.py": {
-  "call_asserts": 2,
-  "mocks": 4,
-  "private": 38
- },
- "tests/graph_editor/test_enter_by_navigation.py": {
-  "call_asserts": 3,
-  "mocks": 2,
-  "private": 8
- },
  "tests/graph_editor/test_fold_toggle_route.py": {
   "private": 10
  },
@@ -926,76 +904,21 @@
   "new": 1,
   "private": 4
  },
- "tests/graph_editor/test_graph_editor_commands.py": {
-  "call_asserts": 31,
-  "mocks": 40,
-  "new": 3,
-  "private": 77
- },
  "tests/graph_editor/test_graph_editor_dirty_sync.py": {
   "call_asserts": 2,
   "mocks": 6,
   "new": 2,
   "private": 6
  },
- "tests/graph_editor/test_graph_editor_levels.py": {
-  "call_asserts": 20,
-  "mocks": 46,
-  "private": 105
- },
- "tests/graph_editor/test_graph_editor_lock.py": {
-  "call_asserts": 4,
-  "mocks": 18,
-  "new": 2,
-  "private": 37
- },
- "tests/graph_editor/test_graph_editor_placement_levels.py": {
-  "call_asserts": 34,
-  "mocks": 32,
-  "new": 1,
-  "private": 120
- },
- "tests/graph_editor/test_graph_editor_reveal_instance.py": {
-  "call_asserts": 17,
-  "mocks": 26,
-  "private": 38
- },
- "tests/graph_editor/test_graph_editor_session_claim.py": {
-  "call_asserts": 3,
-  "mocks": 19,
-  "new": 1,
-  "private": 35
- },
- "tests/graph_editor/test_graph_editor_views.py": {
-  "call_asserts": 30,
-  "mocks": 34,
-  "new": 2,
-  "private": 112
- },
- "tests/graph_editor/test_group_verbs.py": {
-  "call_asserts": 6,
-  "mocks": 16,
-  "new": 3,
-  "private": 3
- },
  "tests/graph_editor/test_history_editor.py": {
   "mocks": 1,
   "private": 7
- },
- "tests/graph_editor/test_history_origins.py": {
-  "private": 9
  },
  "tests/graph_editor/test_inset_skin.py": {
   "private": 10
  },
  "tests/graph_editor/test_inset_view.py": {
   "private": 7
- },
- "tests/graph_editor/test_layout_submenu.py": {
-  "call_asserts": 14,
-  "mocks": 16,
-  "new": 5,
-  "private": 17
  },
  "tests/graph_editor/test_level_routes.py": {
   "call_asserts": 1,
@@ -1026,17 +949,6 @@
   "mocks": 2,
   "private": 5
  },
- "tests/graph_editor/test_save_shown_only_when_dirty.py": {
-  "call_asserts": 9,
-  "mocks": 8,
-  "new": 3,
-  "private": 39
- },
- "tests/graph_editor/test_selection_toolbar_provider.py": {
-  "call_asserts": 22,
-  "mocks": 33,
-  "private": 26
- },
  "tests/graph_editor/test_stage_creation.py": {
   "call_asserts": 1,
   "mocks": 4,
@@ -1045,12 +957,6 @@
  },
  "tests/graph_editor/test_stage_folds.py": {
   "private": 4
- },
- "tests/graph_editor/test_stage_parity.py": {
-  "call_asserts": 12,
-  "mocks": 19,
-  "new": 7,
-  "private": 18
  },
  "tests/graph_editor/test_stand_in_canvas.py": {
   "call_asserts": 1,
@@ -1062,21 +968,9 @@
  "tests/graph_editor/test_subgraph_container.py": {
   "mocks": 12
  },
- "tests/graph_editor/test_toolbar_follows_selection.py": {
-  "call_asserts": 6,
-  "mocks": 1,
-  "new": 1,
-  "private": 15
- },
  "tests/graph_editor/test_toolbar_wiring.py": {
   "mocks": 1,
   "private": 2
- },
- "tests/graph_editor/test_trim_canvas.py": {
-  "call_asserts": 11,
-  "mocks": 9,
-  "new": 2,
-  "private": 3
  },
  "tests/graph_editor/test_ui_node_resubscribe.py": {
   "private": 12
@@ -1371,6 +1265,12 @@
   "call_asserts": 2,
   "mocks": 3,
   "private": 2
+ },
+ "tests/studio/test_save_command.py": {
+  "call_asserts": 3,
+  "mocks": 5,
+  "new": 3,
+  "private": 29
  },
  "tests/studio/test_shortcuts_editor.py": {
   "call_asserts": 2,

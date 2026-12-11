@@ -2,31 +2,29 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import Any, cast
+from pathlib import Path
+from typing import Any
 
 import pytest
 
+from haybale_graph_editor.farmhands.editor_tools import GraphEditorAddNodeTool
+from haybale_graph_editor.protocols import GraphContainer
 from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haywire.core.graph.editor import Editor
+from haybale_haystack.states.haystack_state import HaystackState
+from haywire.core.farmhand.context import FarmhandContext
 from haywire.core.signals import GraphHistoryChanged
-from haywire.core.undo.config import UndoConfig
-from haywire.core.undo.history_manager import HistoryManager
 from haywire.core.undo.origin import StepOrigin
+from haywire.ui.components.graph.event_definitions import UserRemoveEvent
+from tests.graph_editor.real_editor import OpenGraph, Studio, browser_sends, open_graph_editor
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
-
-
-def _editor() -> Editor:
-    return Editor(cast(Any, SimpleNamespace(graph_id="g")), cast(Any, None), UndoConfig())
-
-
-def _container(binding_id: str, editor: Editor | None = None) -> Any:
-    return SimpleNamespace(binding_id=binding_id, editor=editor or _editor())
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-def _history(container: Any) -> HistoryManager:
-    return cast(HistoryManager, container.editor.history_manager)
+@pytest.mark.unit
+def test_a_session_origin_shortens_the_session_id():
+    assert StepOrigin.of_session("alice", "3f2a9b1c") == StepOrigin("alice", "3f2a", "canvas")
+    assert StepOrigin.of_session(None, "") == StepOrigin(None, None, "canvas")
 
 
 # ---------------------------------------------------------------------------
@@ -34,32 +32,36 @@ def _history(container: Any) -> HistoryManager:
 # ---------------------------------------------------------------------------
 
 
-def test_a_session_origin_shortens_the_session_id():
-    assert StepOrigin.of_session("alice", "3f2a9b1c") == StepOrigin("alice", "3f2a", "canvas")
-    assert StepOrigin.of_session(None, "") == StepOrigin(None, None, "canvas")
+async def _signed_in(user: Any, studio: Studio, principal: str) -> OpenGraph:
+    """An editor drawn in a session signed in as ``principal``, as the studio's page handler sets it."""
+    studio.session.context.principal = principal
+    return await open_graph_editor(user, studio, nodes=[_PRINT, _PRINT])
 
 
-def test_a_level_route_credits_the_session():
-    from tests.graph_editor.test_graph_editor_levels import DOCUMENT_LEVEL
-    from tests.graph_editor.test_graph_editor_levels import _editor as level_editor
-
-    editor, context, _ = level_editor()
-
-    route = editor._levels[DOCUMENT_LEVEL].route
-    assert route is not None
-    assert route.origin == StepOrigin.of_session(context.principal, context.session_id)
+def _session_origin(opened: OpenGraph) -> StepOrigin:
+    context = opened.session.context
+    return StepOrigin.of_session(context.principal, context.session_id)
 
 
-def test_a_farmhand_editor_credits_the_calling_principal():
-    from haybale_graph_editor.farmhands import editor_tools
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_canvas_edit_is_credited_to_the_session(studio_user, studio):
+    opened = await _signed_in(studio_user, studio, "alice")
 
-    container = _container("doc")
-    ctx: Any = SimpleNamespace(principal="agent", state=lambda cls: SimpleNamespace(get=lambda b: container))
+    browser_sends(studio_user, UserRemoveEvent(nodes=[opened.nodes[0]], edges=[]))
 
-    editor = editor_tools._editor(ctx, "doc")
+    assert await eventually(lambda: opened.entry.editor.history_manager.snapshot())
+    assert opened.entry.editor.history_manager.snapshot()[-1].origin == _session_origin(opened)
 
-    assert editor.origin == StepOrigin("agent", None, "farmhand")
-    assert editor.history_manager is container.editor.history_manager
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_farmhand_edit_is_credited_to_the_calling_principal(studio):
+    entry = studio.session.context.app_data[HaystackState].create_new()
+
+    await GraphEditorAddNodeTool().run(FarmhandContext(principal="agent"), entry.binding_id, _PRINT)
+
+    assert entry.editor.history_manager.snapshot()[-1].origin == StepOrigin("agent", None, "farmhand")
 
 
 # ---------------------------------------------------------------------------
@@ -67,65 +69,79 @@ def test_a_farmhand_editor_credits_the_calling_principal():
 # ---------------------------------------------------------------------------
 
 
-def test_a_registered_file_is_listened_to_until_unregistered():
-    state = GraphAppState()
-    container = _container("doc")
-
-    state.register(container)
-    assert state._on_history_changed in _history(container)._listeners
-
-    state.unregister("doc")
-    assert _history(container)._listeners == []
+def _heard(studio: Studio) -> list[Any]:
+    heard: list[Any] = []
+    studio.session.subscribe(GraphHistoryChanged, heard.append)
+    return heard
 
 
-def test_replacing_a_container_stops_listening_to_the_old_history():
-    state = GraphAppState()
-    old, new = _container("doc"), _container("doc")
+async def _only_the_marker_is_heard(heard: list[Any], marker: Any) -> None:
+    """Change ``marker``'s history, which is listened to, and wait for it.
 
-    state.register(old)
-    state.register(new)
-
-    assert _history(old)._listeners == []
-    assert _history(new)._listeners == [state._on_history_changed]
-
-
-class _Loop:
-    def __init__(self, running: bool):
-        self.running = running
-        self.calls: list[tuple] = []
-
-    def is_running(self) -> bool:
-        return self.running
-
-    def call_soon_threadsafe(self, fn, *args) -> None:
-        self.calls.append((fn, *args))
+    Signals reach the loop in the order they were sent, so a change sent before the marker's
+    would be heard first: one signal heard means the earlier change published nothing.
+    """
+    marker.editor.history_manager.add_fence()
+    assert await eventually(lambda: heard)
+    assert len(heard) == 1
 
 
-def test_a_history_change_publishes_on_the_loop(monkeypatch):
-    from nicegui import core
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_change_to_an_open_file_history_is_heard(studio_user, studio):
+    await open_graph_editor(studio_user, studio)  # the page's loop carries the signal
+    entry = studio.session.context.app_data[HaystackState].create_new()
+    heard = _heard(studio)
 
-    loop = _Loop(running=True)
-    monkeypatch.setattr(core, "loop", loop)
-    state = GraphAppState()
-    container = _container("doc")
-    state.register(container)
+    entry.editor.history_manager.add_fence()
 
-    _history(container).add_fence()
-
-    ((fn, signal),) = loop.calls
-    assert fn == state._signal_emit
-    assert isinstance(signal, GraphHistoryChanged)
+    assert await eventually(lambda: heard)
 
 
-def test_a_history_change_without_a_running_loop_is_dropped(monkeypatch):
-    from nicegui import core
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_closed_file_history_is_no_longer_heard(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio)
+    haystack = studio.session.context.app_data[HaystackState]
+    closed = haystack.create_new()
+    haystack.remove_entry(closed)
+    heard = _heard(studio)
 
-    loop = _Loop(running=False)
-    monkeypatch.setattr(core, "loop", loop)
-    state = GraphAppState()
-    container = _container("doc")
-    state.register(container)
+    closed.editor.history_manager.add_fence()
 
-    _history(container).add_fence()
+    await _only_the_marker_is_heard(heard, opened.entry)
 
-    assert loop.calls == []
+
+class _OtherSource(GraphContainer):
+    """A graph from a source library of the test's own, registered under a binding already taken."""
+
+    def __init__(self, binding_id: str, editor: Any) -> None:
+        self._binding_id = binding_id
+        self.editor = editor
+        self.path: Path | None = None
+        self.unsaved = False
+
+    @property
+    def binding_id(self) -> str:
+        return self._binding_id
+
+    @property
+    def display_name(self) -> str:
+        return self._binding_id
+
+    def save(self, save_as: Path | None = None) -> str | None:
+        return None
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_graph_replaced_under_its_binding_is_no_longer_heard(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio)
+    haystack = studio.session.context.app_data[HaystackState]
+    replaced, other = haystack.create_new(), haystack.create_new()
+    studio.session.context.app_data[GraphAppState].register(_OtherSource(replaced.binding_id, other.editor))
+    heard = _heard(studio)
+
+    replaced.editor.history_manager.add_fence()
+
+    await _only_the_marker_is_heard(heard, opened.entry)

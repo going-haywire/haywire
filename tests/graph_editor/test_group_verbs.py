@@ -1,19 +1,39 @@
-"""The Group verbs: the Editor's collapse/expand, and what gates the menu rows."""
+"""The Group verbs: the Editor's collapse and expand, and the rows of the selection menu that run them.
+
+The menu half opens a real graph editor (``tests/graph_editor/real_editor.py``) on a Group's card,
+a macro placement or a modified instance, right-clicks it as the canvas's Vue component does and
+reads the menu that opens. The Group rows share the Group icon and the macro rows the macro icon,
+so a row is told by where it stands among them and by what clicking it does, never by its text.
+"""
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+import logging
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
+from nicegui import ui
 
+from haywire.api.workbench import hui
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.editor import Editor
+from haywire.core.macro.source import is_macro_placement, modified_instance_origin
+from tests.access_stubs import TierStub
 from tests.conftest import make_node
+from tests.graph_editor.real_editor import OpenGraph, level_bar, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_graph_editor_placement_levels import Macros
+from tests.graph_editor.test_layout_submenu import _click, _menu
+from tests.graph_editor.test_selection_toolbar_provider import _icon_of, _is_row, _opens_a_submenu, _rows
+from tests.ui.user_wait import eventually
 
 _PRINT = "haybale-testing:node:PrintProbeNode"
 _CARD = "haywire-core:node:GraphNode"
 _INPUT = "haywire-core:node:SubgraphInputNode"
 _OUTPUT = "haywire-core:node:SubgraphOutputNode"
+_BLUR = "testlib:macro:Blur"  # a Print node between its boundaries (the ``macros`` fixture)
 
 
 @pytest.fixture
@@ -128,243 +148,258 @@ class TestDiscovery:
         assert library_system.get_node_factory().get_graph_node() is GraphNode
 
 
-def _menu_ctx(*, active_node=None, selected: set[str] | None = None):
-    from haybale_graph_editor.states.edit_state import EditState
+# ---------------------------------------------------------------------------
+# the selection menu, on a real editor
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.EDIT)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
+
+
+def _wired(entry: Any) -> None:
+    """Wire the document's two Print nodes ``done → exec``."""
+    a, b = entry.graph.node_wrappers
+    assert entry.editor.create_edge(a, "done", b, "exec")
+
+
+def _grouped(entry: Any) -> None:
+    _wired(entry)
+    card_id, reason = _collapse(entry.editor, list(entry.graph.node_wrappers))
+    assert card_id is not None, reason
+
+
+def _detached(entry: Any) -> None:
+    (placement,) = entry.graph.node_wrappers
+    entry.graph.force_validation()
+    card_id, reason = entry.editor.detach_placement_from_macro(placement, _CARD)
+    assert card_id is not None, reason
+
+
+async def _open(user: Any, studio: Any, what: str) -> tuple[OpenGraph, list[str]]:
+    """An editor over ``what``; the second item is the selection to right-click.
+
+    ``what`` is ``"a node"``, ``"two nodes"``, ``"an edge"`` (the one between them, its ids the
+    selection), ``"a Group"`` (the two nodes collapsed), ``"a placement"`` of ``Blur`` or
+    ``"a modified instance"`` (that placement detached).
+    """
+    nodes, prepare = {
+        "a node": ([_PRINT], None),
+        "two nodes": ([_PRINT, _PRINT], _wired),
+        "an edge": ([_PRINT, _PRINT], _wired),
+        "a Group": ([_PRINT, _PRINT], _grouped),
+        "a placement": ([_BLUR], None),
+        "a modified instance": ([_BLUR], _detached),
+    }[what]
+    opened = await open_graph_editor(user, studio, nodes=nodes, prepare=prepare)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    if what == "an edge":
+        return opened, list(opened.entry.graph.edge_wrappers)
+    selection = list(opened.entry.graph.node_wrappers)
+    return opened, selection if what == "two nodes" else selection[:1]
+
+
+def _group_rows(menu: Any) -> list[Any]:
+    """The rows of the menu itself that show the Group icon, in order: Enter, Collapse, Expand."""
+    return _rows(menu, hui.icon.subgraph)
+
+
+def _macro_submenu(menu: Any) -> Any | None:
+    rows = [
+        el
+        for el in menu.descendants()
+        if _is_row(el) and _opens_a_submenu(el) and _icon_of(el) == hui.icon.macro
+    ]
+    return rows[0] if rows else None
+
+
+def _macro_rows(menu: Any, *, greyed: bool = False) -> list[Any]:
+    """The rows of the "Macro" submenu that can be clicked, or those greyed."""
+    submenu = _macro_submenu(menu)
+    assert submenu is not None
+    if not greyed:
+        return _rows(submenu, hui.icon.macro)
+    return [
+        el
+        for el in submenu.descendants()
+        if _is_row(el) and "hw-disabled" in el.classes and _icon_of(el) == hui.icon.macro
+    ]
+
+
+def _tooltip_of(menu: Any, row: Any) -> str:
+    """The text of the tooltip NiceGUI draws beside ``row``, pointed at it."""
+    (tooltip,) = [
+        el
+        for el in menu.descendants()
+        if isinstance(el, ui.tooltip) and el.props.get("target") == f"#{row.html_id}"
+    ]
+    return str(tooltip.text)
+
+
+def _card(opened: OpenGraph) -> Any:
+    """The one card at the top of the document."""
+    (card,) = opened.entry.graph.node_wrappers.values()
+    return card
 
-    edit = MagicMock()
-    edit.active_node = active_node
-    edit.selected_nodes = selected or set()
-    edit.selected_edges = set()
 
-    ctx = MagicMock()
-    ctx.data = {EditState: edit}
-    return ctx
+def _kind(opened: OpenGraph) -> str:
+    """What the document's one card is now: a placement, a modified instance or a plain Group."""
+    node = _card(opened).node
+    if is_macro_placement(node):
+        return "placement"
+    return "modified instance" if modified_instance_origin(node) is not None else "plain Group"
 
 
-def _menu_node(*, is_graph_node: bool):
-    wrapper = MagicMock()
-    wrapper.node.identity._is_graph_node = is_graph_node
-    return wrapper
+@pytest.mark.parametrize(
+    ("what", "group_rows", "macro_submenu"),
+    [
+        ("a node", 0, False),
+        ("an edge", 0, False),  # a menu with no node in it
+        ("two nodes", 1, False),  # Collapse
+        ("a Group", 2, True),  # Enter, Expand
+        ("a placement", 1, True),  # Enter: its interior is the macro's, not the graph's to expand
+    ],
+)
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_the_rows_offered_follow_what_was_right_clicked(
+    studio_user, studio, macros: Macros, caplog, what, group_rows, macro_submenu
+):
+    """A row whose check raised would be left out too, with a warning, so the log is read as well."""
+    _opened, selection = await _open(studio_user, studio, what)
+    caplog.clear()
 
+    if what == "an edge":
+        menu = await _menu(studio_user, edges=tuple(selection))
+    else:
+        menu = await _menu(studio_user, *selection)
 
-def _menu_placement(*, is_macro: bool):
-    """A card whose CLASS identity carries the macro flag."""
+    assert len(_group_rows(menu)) == group_rows
+    assert (_macro_submenu(menu) is not None) is macro_submenu
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
 
-    class _Node:
-        class class_identity:
-            _is_macro_node = is_macro
 
-    wrapper = MagicMock()
-    wrapper.node = _Node()
-    return wrapper
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_collapse_makes_the_two_nodes_one_group(studio_user, studio):
+    opened, selection = await _open(studio_user, studio, "two nodes")
+    (collapse,) = _group_rows(await _menu(studio_user, *selection))
 
+    _click(studio_user, collapse)
 
-def _drawn_labels(panel_cls, ctx) -> list[str]:
-    from unittest.mock import patch
+    assert await eventually(lambda: len(opened.entry.graph.subgraphs) == 1)
+    assert opened.entry.graph.get_node_wrapper(selection[0]) is None
 
-    panel = panel_cls.__new__(panel_cls)
-    panel.actions = MagicMock()
-    with patch("haybale_graph_editor.panels.graph.menu.selection.selection.hui.menu_row") as row:
-        panel.draw(ctx, MagicMock())
-    return [call.args[0] for call in row.call_args_list]
 
+@pytest.mark.parametrize("what", ["a Group", "a placement"])
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_enter_opens_the_card_as_a_level(studio_user, studio, macros: Macros, what):
+    opened, selection = await _open(studio_user, studio, what)
+    assert level_bar(studio_user).tabs == []
+    enter = _group_rows(await _menu(studio_user, *selection))[0]
 
-@pytest.mark.unit
-class TestMenuGating:
-    """Which rows the selection menu offers."""
+    _click(studio_user, enter)
 
-    def test_group_rows_show_only_on_a_graph_node(self):
-        from haybale_graph_editor.panels._gating import is_graph_node
+    assert await eventually(lambda: len(level_bar(studio_user).tabs) == 2)
 
-        assert is_graph_node(_menu_ctx(active_node=_menu_node(is_graph_node=True))) is True
-        assert is_graph_node(_menu_ctx(active_node=_menu_node(is_graph_node=False))) is False
 
-    def test_group_rows_are_hidden_with_nothing_selected(self):
-        from haybale_graph_editor.panels._gating import is_graph_node
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_expand_puts_the_group_back_into_the_graph(studio_user, studio):
+    opened, selection = await _open(studio_user, studio, "a Group")
+    expand = _group_rows(await _menu(studio_user, *selection))[-1]
 
-        assert is_graph_node(_menu_ctx()) is False
+    _click(studio_user, expand)
 
-    def test_collapse_needs_at_least_two_nodes(self):
-        from haybale_graph_editor.panels._gating import is_collapsible_selection
+    assert await eventually(lambda: opened.entry.graph.subgraphs == {})
+    assert set(opened.entry.graph.node_wrappers) == set(opened.nodes)
 
-        assert is_collapsible_selection(_menu_ctx(selected=set())) is False
-        assert is_collapsible_selection(_menu_ctx(selected={"a"})) is False
-        assert is_collapsible_selection(_menu_ctx(selected={"a", "b"})) is True
 
-    def test_the_macro_row_shows_only_on_a_placement(self):
-        from haybale_graph_editor.panels._gating import is_macro_placement
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_save_new_macro_opens_its_flow_over_the_group(studio_user, studio):
+    _opened, selection = await _open(studio_user, studio, "a Group")
+    menu = await _menu(studio_user, *selection)
+    (save,) = _macro_rows(menu)
 
-        assert is_macro_placement(_menu_ctx(active_node=_menu_placement(is_macro=True))) is True
-        assert is_macro_placement(_menu_ctx(active_node=_menu_placement(is_macro=False))) is False
+    _click(studio_user, save)
 
-    def test_the_macro_row_is_hidden_with_nothing_selected(self):
-        from haybale_graph_editor.panels._gating import is_macro_placement
+    assert await eventually(lambda: [p for p in _open_popups(studio_user) if p is not menu] != [])
+    (flow,) = _open_popups(studio_user)
+    assert any(isinstance(el, ui.input) for el in flow.descendants())  # the macro's name
 
-        assert is_macro_placement(_menu_ctx()) is False
 
-    def test_a_placement_is_not_offered_the_group_rows(self):
-        """MacroNode clears _is_graph_node so the two gates stay disjoint."""
-        from haywire.barn.builtin.nodes.macro_node import MacroNode
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_save_new_macro_is_not_offered_below_admin(studio_user, studio, tier):
+    """Saving a macro writes into a library, which needs admin."""
+    _opened, selection = await _open(studio_user, studio, "a Group")
+    tier(AccessTier.EDIT)
 
-        assert MacroNode.class_identity._is_graph_node is False
-        assert MacroNode.class_identity._is_macro_node is True
+    menu = await _menu(studio_user, *selection)
 
-    def test_detach_and_promote_are_offered_on_opposite_cards(self):
-        """A Group can be promoted; a placement can be detached. Never both."""
-        from haybale_graph_editor.panels._gating import is_graph_node, is_macro_placement
+    assert _macro_submenu(menu) is None or _macro_rows(menu) == []
 
-        group = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-        placement = _menu_ctx(active_node=_menu_placement(is_macro=True))
 
-        assert is_graph_node(group) is True
-        assert is_macro_placement(placement) is True
-        # The Group card carries no macro flag, so Detach never shows on it.
-        assert is_macro_placement(_menu_ctx(active_node=_menu_placement(is_macro=False))) is False
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_edit_instance_turns_the_placement_into_a_modified_instance(studio_user, studio, macros, tier):
+    """Below admin, Edit Macro (which edits the macro's own file) is not offered; Edit Instance is."""
+    opened, selection = await _open(studio_user, studio, "a placement")
+    tier(AccessTier.EDIT)
+    (edit_instance,) = _macro_rows(await _menu(studio_user, *selection))
 
+    _click(studio_user, edit_instance)
 
-@pytest.mark.unit
-class TestEnterRow:
-    """Enter is its own panel, offered on every Graph-node and macro placement."""
+    assert await eventually(lambda: _kind(opened) == "modified instance")
 
-    def test_enter_row_shows_for_groups_and_placements(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import EnterMenuPanel
 
-        group = _menu_ctx(active_node=_menu_node(is_graph_node=True))
-        card = _menu_placement(is_macro=True)
-        card.node.identity = MagicMock(_is_graph_node=False)
-        placement = _menu_ctx(active_node=card)
-        plain = _menu_ctx(active_node=_menu_node(is_graph_node=False))
-
-        assert EnterMenuPanel.poll(group) is True
-        assert EnterMenuPanel.poll(placement) is True
-        assert EnterMenuPanel.poll(plain) is False
-
-    @pytest.mark.parametrize(
-        ("panel_name", "action"),
-        [("GroupMenuPanel", "expand_group"), ("SaveNewMacroMenuPanel", "promote_to_macro")],
-    )
-    def test_group_row_runs_its_action_on_the_right_clicked_node(self, panel_name, action):
-        from unittest.mock import patch
-
-        from haybale_graph_editor.panels.graph.menu.selection import selection
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_modified_instance_is_offered_revert_and_forget(studio_user, studio, macros, tier):
+    """One row puts the card back as a placement of the macro, the other keeps it as a plain Group.
 
-        panel_cls = getattr(selection, panel_name)
-        node = _menu_node(is_graph_node=True)
-        panel = panel_cls.__new__(panel_cls)
-        panel.actions = MagicMock()
-        with patch.object(selection.hui, "menu_row") as row:
-            panel.draw(_menu_ctx(active_node=node), MagicMock())
-        (call,) = row.call_args_list
-        call.kwargs["on_click"]()
+    Each row is clicked on a menu of its own, the first undone before the second.
+    """
+    opened, selection = await _open(studio_user, studio, "a modified instance")
+    tier(AccessTier.EDIT)  # leaves out Update Macro and Save new Macro, which write into the library
+    done = []
+    for index in range(2):
+        rows = _macro_rows(await _menu(studio_user, _card(opened).node_id))
+        assert len(rows) == 2
 
-        getattr(panel.actions, action).assert_called_once_with(node.node_id)
+        _click(studio_user, rows[index])
 
-    def test_enter_panel_draws_enter(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import EnterMenuPanel
+        assert await eventually(lambda: _kind(opened) != "modified instance")
+        done.append(_kind(opened))
+        opened.entry.editor.undo()
+        assert await eventually(lambda: _kind(opened) == "modified instance")
 
-        ctx = _menu_ctx(active_node=_menu_node(is_graph_node=True))
+    assert sorted(done) == ["placement", "plain Group"]
 
-        assert len(_drawn_labels(EnterMenuPanel, ctx)) == 1
 
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_with_the_macro_gone_revert_greys_and_forget_still_acts(studio_user, studio, macros, tier):
+    opened, selection = await _open(studio_user, studio, "a modified instance")
+    tier(AccessTier.EDIT)
+    macros.registry.remove_folder(str(macros.folder), macros.identity)
 
-@pytest.mark.unit
-class TestEditInstanceRow:
-    """The placement's row is Edit Instance; it replaced Detach from Macro."""
+    menu = await _menu(studio_user, *selection)
+    (revert,) = _macro_rows(menu, greyed=True)
+    (forget,) = _macro_rows(menu)
+    assert "Blur" in _tooltip_of(menu, revert)  # names the macro that is missing
 
-    def test_edit_instance_row(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import EditInstanceMenuPanel
+    _click(studio_user, forget)
 
-        card = _menu_placement(is_macro=True)
-        placement = _menu_ctx(active_node=card)
-        plain = _menu_ctx(active_node=_menu_placement(is_macro=False))
-
-        assert EditInstanceMenuPanel.poll(placement) is True
-        assert EditInstanceMenuPanel.poll(plain) is False
-        assert _drawn_labels(EditInstanceMenuPanel, placement) == [
-            EditInstanceMenuPanel.class_identity.label
-        ]
-
-
-@pytest.mark.unit
-class TestRevertToMacroRow:
-    """Revert to Macro shows on a modified instance, and greys when the macro is gone."""
-
-    _KEY = "testlib:macro:Blur"
-
-    def _instance(self, *, origin=True, label="Blur copy"):
-        from haywire.core.macro.origin import MacroOrigin
-
-        wrapper = MagicMock()
-        wrapper.node_id = "card1"
-        wrapper.node.resolve_definition.return_value = MagicMock(
-            origin=MacroOrigin(key=self._KEY, hash="h") if origin else None,
-            label=label,
-            template_key=None,
-        )
-        return wrapper
-
-    def _drawn(self, ctx, template):
-        from unittest.mock import patch
-
-        from haybale_graph_editor.panels.graph.menu.selection.selection import ModifiedInstanceMenuPanel
-
-        panel = ModifiedInstanceMenuPanel.__new__(ModifiedInstanceMenuPanel)
-        panel.actions = MagicMock()
-        library_system = MagicMock()
-        library_system.get_macro_registry.return_value.template.return_value = template
-        with (
-            patch("haywire.core.di.config.get_library_system", return_value=library_system),
-            patch("haybale_graph_editor.panels.graph.menu.selection.selection.hui.menu_row") as row,
-        ):
-            panel.draw(ctx, MagicMock())
-        return panel, row
-
-    def test_row_shows_only_on_a_modified_instance(self):
-        from haybale_graph_editor.panels.graph.menu.selection.selection import ModifiedInstanceMenuPanel
-
-        modified = _menu_ctx(active_node=self._instance())
-        plain_group = _menu_ctx(active_node=self._instance(origin=False))
-        placement = _menu_ctx(active_node=_menu_placement(is_macro=True))
-
-        assert ModifiedInstanceMenuPanel.class_identity.order == 40
-        assert ModifiedInstanceMenuPanel.poll(modified) is True
-        assert ModifiedInstanceMenuPanel.poll(plain_group) is False
-        assert ModifiedInstanceMenuPanel.poll(placement) is False
-        assert ModifiedInstanceMenuPanel.poll(_menu_ctx()) is False
-
-    def test_row_acts_when_the_macro_is_installed(self):
-        template = MagicMock()
-        template.class_identity.label = "Blur"
-        ctx = _menu_ctx(active_node=self._instance())
-
-        panel, row = self._drawn(ctx, template)
-
-        revert = self._call(row, "Revert to Macro")
-        assert revert.kwargs.get("enabled", True) is True
-        revert.kwargs["on_click"]()
-        panel.actions.revert_to_macro.assert_called_once_with("card1")
-
-    def test_revert_row_disabled_when_the_macro_is_gone(self):
-        ctx = _menu_ctx(active_node=self._instance(label="Blur copy"))
-
-        panel, row = self._drawn(ctx, None)
-
-        revert = self._call(row, "Revert to Macro")
-        assert revert.kwargs["enabled"] is False
-        assert "Blur copy" in revert.kwargs["tooltip"]
-
-    @pytest.mark.parametrize("installed", [True, False])
-    def test_forget_row_acts_whether_or_not_the_macro_is_installed(self, installed):
-        ctx = _menu_ctx(active_node=self._instance())
-
-        panel, row = self._drawn(ctx, MagicMock() if installed else None)
-
-        forget = self._call(row, "Forget Macro Origin")
-        assert forget.kwargs.get("enabled", True) is True
-        forget.kwargs["on_click"]()
-        panel.actions.forget_macro_origin.assert_called_once_with("card1")
-
-    @staticmethod
-    def _call(row, label):
-        (call,) = [c for c in row.call_args_list if c.args[0] == label]
-        return call
+    assert await eventually(lambda: _kind(opened) == "plain Group")

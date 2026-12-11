@@ -1,279 +1,289 @@
-"""GraphEditor's self-matching handler for RevealGraphInstance.
+"""A graph editor answering a reveal: the node or edge it names is shown and selected.
 
-The editor answers for every level it has open, not just the one on screen, and
-opens a level for a Subgraph of this document that has none yet.
+A real graph editor (``tests/graph_editor/real_editor.py``) hears ``RevealGraphInstance`` on its
+session, as a search result or a problem's link publishes it. It answers for every level it has
+open, and opens the levels down to a Group of its document that has none yet. A tab the haystack
+opened for a reveal finds it waiting in ``EditState.pending_reveal`` when it first draws. A test
+reads the session's selection, the level bar, the ``Reveal`` that brings the tab forward and what
+the server asked the browser to do.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
-pytestmark = pytest.mark.unit
+from haybale_graph_editor.states.edit_state import EditState
+from haywire.core.access import AccessTier, access_provider, set_access_provider
+from haywire.core.signals import Reveal, RevealGraphInstance
+from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import (
+    OpenGraph,
+    canvas_of,
+    level_bar,
+    open_graph_editor,
+    open_graph_tabs,
+    open_side_by_side,
+    record_browser,
+)
+from tests.graph_editor.test_graph_editor_levels import (
+    _collapse,
+    _in_group,
+    _interior,
+)
+from tests.ui.user_wait import eventually
 
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_PRINT = "haybale-testing:node:PrintProbeNode"
+_CARD = "haywire-core:node:GraphNode"
 
-def _edit_route(container: Any):
-    """A level route at level mode ``EDIT`` over ``container``."""
-    from haywire.core.access import LevelMode
-    from haywire.core.graph.edit_route import EditRoute
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
 
-    return EditRoute(lambda: container.editor, lambda: LevelMode.EDIT)
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
 
 
-def _make_editor(*graphs, active: int = 0):
-    """A GraphEditor with one level per graph, the ``active``-th on screen."""
-    from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor, _Level
-    from haywire.ui.editor.wrapper import EditorWrapper
+def _reveal(user: Any, opened: OpenGraph, **named: Any) -> None:
+    """Publish a reveal on the session, as a search result or a problem's link does."""
+    with user:
+        opened.session.publish(RevealGraphInstance(**named))
 
-    # A plain object() rejects attribute assignment at runtime (cast() is a
-    # mypy-only no-op) — use a SimpleNamespace so we can set _binding_id.
-    wrapper = SimpleNamespace(_binding_id="/tmp/webcam.haywire")
-    editor = GraphEditor(cast(EditorWrapper, wrapper))
 
-    keys = [DOCUMENT_LEVEL, *(f"sg_{i}" for i in range(1, len(graphs)))][: len(graphs)]
-    for key, graph in zip(keys, graphs, strict=True):
-        container = SimpleNamespace(
-            editor=SimpleNamespace(graph=graph, history_manager=MagicMock()),
-            display_name=graph.filestem,
-            path=None,
-        )
-        level = _Level(key=key, container=cast(Any, container))
-        level.route = _edit_route(container)
-        editor._levels[key] = level
-    if graphs:
-        editor._active_level = keys[active]
-    editor._switch_level = MagicMock()  # type: ignore[method-assign]
-    editor._claim_session_state = MagicMock()  # type: ignore[method-assign]
-    return editor
+def _edit(opened: OpenGraph) -> Any:
+    return opened.session.context.data[EditState]
 
 
-def _graph(graph_id: str, **kwargs):
-    graph = SimpleNamespace(graph_id=graph_id, filestem=graph_id, subgraphs={}, **kwargs)
-    return graph
+def _active(opened: OpenGraph) -> tuple[str | None, str | None]:
+    """The ids of the session's active node and active edge."""
+    edit = _edit(opened)
+    node = edit.active_node.node_id if edit.active_node is not None else None
+    edge = edit.active_edge.edge_id if edit.active_edge is not None else None
+    return node, edge
 
 
-def _context():
-    edit_stub = SimpleNamespace(active_node=None, active_edge=None)
-    data = MagicMock()
-    data.__getitem__.return_value = edit_stub
-    return SimpleNamespace(data=data, session=MagicMock(), app_data=MagicMock()), edit_stub
+def _heard(opened: OpenGraph) -> list[Any]:
+    """Each ``Reveal`` the session hears from now on: the shell brings its editor's tab forward."""
+    heard: list[Any] = []
+    opened.session.subscribe(Reveal, heard.append)
+    return heard
 
 
-def test_no_levels_is_noop():
-    from haywire.core.signals import RevealGraphInstance
+def _centred(sent: Any) -> bool:
+    """Whether the server asked the browser to pan a canvas onto a point."""
+    return any(method == "centerOn" for _element, method, _args in sent.calls)
 
-    editor = _make_editor()
-    context, _edit = _context()
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", node_id="n1"))
+def _linked(entry: Any) -> None:
+    """A ``prepare`` linking the first node's ``done`` to the second's ``exec``."""
+    first, second = entry.graph.node_wrappers
+    assert entry.editor.create_edge(first, "done", second, "exec")
 
-    context.session.publish.assert_not_called()
 
+# ---------------------------------------------------------------------------
+# the document on screen
+# ---------------------------------------------------------------------------
 
-def test_graph_id_in_no_level_is_noop():
-    from haywire.core.signals import RevealGraphInstance
 
-    editor = _make_editor(_graph("other_graph"))
-    context, _edit = _context()
+async def test_a_node_reveal_selects_the_node_brings_the_tab_forward_and_centres_on_it(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT])
+    node = opened.nodes[1]
+    heard = _heard(opened)
+    sent = record_browser(studio_user)
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", node_id="n1"))
+    _reveal(studio_user, opened, graph_id=opened.entry.graph.graph_id, node_id=node)
 
-    context.session.publish.assert_not_called()
+    assert _active(opened) == (node, None)
+    assert [r.binding_id for r in heard] == [opened.entry.binding_id]
+    assert await eventually(lambda: _centred(sent))
 
 
-def test_matching_graph_id_selects_node_and_publishes():
-    from haywire.core.signals import RevealGraphInstance
+async def test_an_edge_reveal_selects_the_edge_and_leaves_the_viewport(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT], prepare=_linked)
+    (edge,) = opened.entry.graph.edge_wrappers
+    heard = _heard(opened)
+    sent = record_browser(studio_user)
 
-    node_wrapper = MagicMock()
-    graph = _graph("webcam", get_node_wrapper=MagicMock(return_value=node_wrapper))
-    editor = _make_editor(graph)
-    context, edit_stub = _context()
+    _reveal(studio_user, opened, graph_id=opened.entry.graph.graph_id, edge_id=edge)
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", node_id="n1"))
+    assert _active(opened) == (None, edge)
+    assert len(heard) == 1
+    await eventually(lambda: _centred(sent), timeout_s=0.5)
+    assert not _centred(sent)
 
-    graph.get_node_wrapper.assert_called_once_with("n1")
-    assert edit_stub.active_node is node_wrapper
-    assert context.session.publish.call_count == 2  # Reveal + SelectionMoved
 
+@pytest.mark.parametrize(
+    "named",
+    [
+        {"node_id": "gone"},
+        {"edge_id": "gone"},
+        {},
+        {"graph_id": "stranger", "node_id": "first"},
+    ],
+    ids=["a-node-gone", "an-edge-gone", "nothing-named", "a-graph-of-another-document"],
+)
+async def test_a_reveal_of_nothing_here_does_nothing(studio_user, studio, named):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    named = {"graph_id": opened.entry.graph.graph_id, **named}
+    if named.get("node_id") == "first":
+        named["node_id"] = opened.nodes[0]
+    heard = _heard(opened)
 
-def test_matching_graph_id_selects_edge():
-    from haywire.core.signals import RevealGraphInstance
+    _reveal(studio_user, opened, **named)
 
-    edge_wrapper = MagicMock()
-    graph = _graph("webcam", edge_wrappers={"a[o]->b[i]": edge_wrapper})
-    editor = _make_editor(graph)
-    context, edit_stub = _context()
+    assert heard == []
+    assert _active(opened) == (None, None)
+    assert level_bar(studio_user).tabs == [], "no level opened beside the document"
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", edge_id="a[o]->b[i]"))
 
-    assert edit_stub.active_edge is edge_wrapper
-    assert context.session.publish.call_count == 2
+# ---------------------------------------------------------------------------
+# Groups: open behind, not open yet
+# ---------------------------------------------------------------------------
 
 
-def test_node_gone_is_noop():
-    from haywire.core.signals import RevealGraphInstance
+async def test_a_reveal_into_a_level_open_behind_switches_to_it(studio_user, studio):
+    opened, _card, inside = await _in_group(studio_user, studio)
+    level_bar(studio_user).click(studio_user, opened.entry.display_name)
 
-    graph = _graph("webcam", get_node_wrapper=MagicMock(return_value=None))
-    editor = _make_editor(graph)
-    context, _edit = _context()
+    _reveal(studio_user, opened, graph_id=_interior(_card).graph_id, node_id=inside)
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", node_id="gone"))
+    bar = level_bar(studio_user)
+    assert (bar.tabs, bar.shown) == ([opened.entry.display_name, "Filter"], "Filter")
+    assert _active(opened) == (inside, None)
 
-    context.session.publish.assert_not_called()
 
+async def test_a_reveal_into_a_group_with_no_level_opens_one_and_selects_there(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT])
+    inside = opened.nodes[0]
+    card = _collapse(studio_user, opened, inside)
 
-def test_a_match_on_a_background_level_switches_to_it():
-    """The graph named may be a Group the user is not looking at."""
-    from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL
-    from haywire.core.signals import RevealGraphInstance
+    _reveal(studio_user, opened, graph_id=_interior(card).graph_id, node_id=inside)
 
-    document = _graph("webcam")
-    inside = _graph("group_graph", get_node_wrapper=MagicMock(return_value=MagicMock()))
-    editor = _make_editor(document, inside, active=0)
-    context, _edit = _context()
+    bar = level_bar(studio_user)
+    assert (bar.tabs, bar.shown) == ([opened.entry.display_name, "Filter"], "Filter")
+    assert _edit(opened).active_graph is _interior(card)
+    assert _active(opened) == (inside, None)
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="group_graph", node_id="n1"))
 
-    editor._switch_level.assert_called_once_with(context, "sg_1")
-    assert editor._active_level == DOCUMENT_LEVEL  # the stub does not move it
+async def test_a_reveal_into_a_group_inside_a_group_opens_each_level_down_to_it(studio_user, studio):
+    opened, card, inside = await _in_group(studio_user, studio)
+    inner = _collapse(studio_user, opened, inside, label="Inner")
+    level_bar(studio_user).click(studio_user, opened.entry.display_name)
+    level_bar(studio_user).close(studio_user, "Filter")
+    assert level_bar(studio_user).tabs == [], "no level opened beside the document"
 
+    _reveal(studio_user, opened, graph_id=_interior(inner).graph_id, node_id=inside)
 
-def test_a_node_reveal_centres_the_canvas_on_the_node():
-    from haywire.core.signals import RevealGraphInstance
+    bar = level_bar(studio_user)
+    assert (bar.tabs, bar.shown) == ([opened.entry.display_name, "Filter", "Inner"], "Inner")
+    assert _active(opened) == (inside, None)
 
-    graph = _graph("webcam", get_node_wrapper=MagicMock(return_value=MagicMock()))
-    editor = _make_editor(graph)
-    canvas = MagicMock()
-    editor._levels[editor._active_level].canvases["patch"] = canvas
-    context, _edit = _context()
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", node_id="n1"))
+async def test_a_reveal_below_an_open_group_keeps_its_level_and_opens_the_next(studio_user, studio):
+    """The Group's level stays the one already open, with its canvas, and the level below opens."""
+    opened, _card, inside = await _in_group(studio_user, studio)
+    inner = _collapse(studio_user, opened, inside, label="Inner")
+    canvas = canvas_of(studio_user)
+    level_bar(studio_user).click(studio_user, opened.entry.display_name)
 
-    canvas.center_on_node.assert_called_once_with("n1")
+    _reveal(studio_user, opened, graph_id=_interior(inner).graph_id, node_id=inside)
 
+    bar = level_bar(studio_user)
+    assert (bar.tabs, bar.shown) == ([opened.entry.display_name, "Filter", "Inner"], "Inner")
+    level_bar(studio_user).click(studio_user, "Filter")
+    assert canvas_of(studio_user) is canvas
 
-def test_an_edge_reveal_leaves_the_viewport():
-    from haywire.core.signals import RevealGraphInstance
 
-    graph = _graph("webcam", edge_wrappers={"a[o]->b[i]": MagicMock()})
-    editor = _make_editor(graph)
-    canvas = MagicMock()
-    editor._levels[editor._active_level].canvases["patch"] = canvas
-    context, _edit = _context()
+async def test_a_viewer_is_not_opened_a_level_by_a_reveal(studio_user, studio, tier):
+    """Below edit, a level opens only for a Group the viewer enters (see the levels file)."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT])
+    inside = opened.nodes[0]
+    card = _collapse(studio_user, opened, inside)
+    tier(AccessTier.VIEW)
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", edge_id="a[o]->b[i]"))
+    _reveal(studio_user, opened, graph_id=_interior(card).graph_id, node_id=inside)
 
-    canvas.center_on_node.assert_not_called()
+    assert level_bar(studio_user).tabs == [], "no level opened beside the document"
+    assert _active(opened) != (inside, None)
 
 
-def test_a_match_on_the_level_already_on_screen_does_not_switch():
-    from haywire.core.signals import RevealGraphInstance
+# ---------------------------------------------------------------------------
+# the session, held by another pane
+# ---------------------------------------------------------------------------
 
-    graph = _graph("webcam", get_node_wrapper=MagicMock(return_value=MagicMock()))
-    editor = _make_editor(graph)
-    context, _edit = _context()
 
-    editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="webcam", node_id="n1"))
+async def test_a_reveal_in_the_pane_not_holding_the_session_moves_the_session_there(studio_user, studio):
+    """The right pane is drawn last and holds the session; the reveal names the left one's node."""
+    (left,), (right,) = (
+        tabs.graphs for tabs in await open_side_by_side(studio_user, studio, [[_PRINT]], [[_PRINT]])
+    )
+    assert _edit(left).active_graph is right.entry.graph
+    node = left.nodes[0]
 
-    editor._switch_level.assert_not_called()
-    # Still claims, so a reveal from another tab moves the session here before it selects.
-    cast(Any, editor._claim_session_state).assert_called_once_with(context)
+    _reveal(studio_user, left, graph_id=left.entry.graph.graph_id, node_id=node)
 
+    assert _edit(left).active_graph is left.entry.graph
+    assert _active(left) == (node, None)
 
-class TestOpeningALevelForIt:
-    """A Subgraph of this document with no level open yet gets one."""
 
-    def test_a_subgraph_of_the_document_is_opened(self):
-        from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL
-        from haywire.core.signals import RevealGraphInstance
+# ---------------------------------------------------------------------------
+# a reveal waiting for its tab to draw
+# ---------------------------------------------------------------------------
 
-        definition = _graph("group_graph", key="sg_a", label="Filter")
-        definition.get_node_wrapper = MagicMock(return_value=MagicMock())
-        document = _graph("webcam")
-        document.subgraphs = {"sg_a": definition}
 
-        editor = _make_editor(document)
-        editor._project_state = cast(Any, SimpleNamespace(node_factory=MagicMock()))
-        opened: list = []
-        editor._open_level = MagicMock(side_effect=lambda _ctx, container: opened.append(container))
-        context, _edit = _context()
+def _grouped(opened: OpenGraph) -> tuple[str, str]:
+    """Collapse the first node of a document not drawn yet into a Group, as its file could hold one.
 
-        editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="group_graph", node_id="n1"))
+    Returns the Group's graph id and the id of the node inside it.
+    """
+    inside = opened.nodes[0]
+    card_id, reason = opened.entry.editor.collapse_to_group(
+        node_ids=[inside],
+        card_registry_key=_CARD,
+        input_registry_key="haywire-core:node:SubgraphInputNode",
+        output_registry_key="haywire-core:node:SubgraphOutputNode",
+        label="Filter",
+    )
+    assert card_id is not None, reason
+    return _interior(opened.entry.graph.get_node_wrapper(card_id)).graph_id, inside
 
-        assert len(opened) == 1
-        assert opened[0].definition is definition
-        assert opened[0].host is editor._levels[DOCUMENT_LEVEL].container
 
-    def test_a_graph_in_no_document_of_ours_opens_nothing(self):
-        from haywire.core.signals import RevealGraphInstance
+@pytest.mark.parametrize("where", ["the document", "a Group of it"])
+async def test_a_tab_opened_for_a_reveal_carries_it_out_when_it_draws(studio_user, studio, where):
+    tabs = await open_graph_tabs(studio_user, studio, [[_PRINT], [_PRINT, _PRINT]])
+    shown, hidden = tabs.graphs
+    if where == "the document":
+        graph_id, node = hidden.entry.graph.graph_id, hidden.nodes[1]
+    else:
+        graph_id, node = _grouped(hidden)
+    _edit(hidden).pending_reveal = RevealGraphInstance(graph_id=graph_id, node_id=node)
 
-        editor = _make_editor(_graph("webcam"))
-        editor._project_state = cast(Any, SimpleNamespace(node_factory=MagicMock()))
-        editor._open_level = MagicMock()
-        context, _edit = _context()
+    tabs.focus(studio_user, hidden)
 
-        editor._on_reveal_graph_instance(context, RevealGraphInstance(graph_id="stranger", node_id="n1"))
+    assert await eventually(lambda: _active(hidden) == (node, None))
+    assert _edit(hidden).pending_reveal is None
+    assert _edit(hidden).active_graph.graph_id == graph_id
+    assert level_bar(studio_user, hidden).shown == (None if where == "the document" else "Filter")
 
-        editor._open_level.assert_not_called()
-        context.session.publish.assert_not_called()
 
+async def test_a_reveal_waiting_for_another_document_is_left_waiting(studio_user, studio):
+    tabs = await open_graph_tabs(studio_user, studio, [[_PRINT], [_PRINT]])
+    shown, hidden = tabs.graphs
+    pending = RevealGraphInstance(graph_id="stranger", node_id=shown.nodes[0])
+    _edit(hidden).pending_reveal = pending
 
-class TestARevealWaitingForTheTab:
-    """A tab opened for a reveal carries out the reveal waiting in ``EditState.pending_reveal``."""
+    tabs.focus(studio_user, hidden)
 
-    @staticmethod
-    def _editor_with_interior():
-        document = _graph("webcam")
-        document.subgraphs = {"sg_a": _graph("group_graph", key="sg_a")}
-        editor = _make_editor(document)
-        editor._on_reveal_graph_instance = MagicMock()
-        return editor
-
-    def test_a_reveal_into_an_interior_of_this_document_is_carried_out_and_cleared(self):
-        from haywire.core.signals import RevealGraphInstance
-
-        editor = self._editor_with_interior()
-        context, edit_stub = _context()
-        pending = RevealGraphInstance(graph_id="group_graph", node_id="n1")
-        edit_stub.pending_reveal = pending
-
-        editor._take_pending_reveal(context)
-
-        cast(Any, editor._on_reveal_graph_instance).assert_called_once_with(context, pending)
-        assert edit_stub.pending_reveal is None
-
-    def test_a_reveal_into_the_document_itself_is_carried_out(self):
-        from haywire.core.signals import RevealGraphInstance
-
-        editor = self._editor_with_interior()
-        context, edit_stub = _context()
-        edit_stub.pending_reveal = RevealGraphInstance(graph_id="webcam", node_id="n1")
-
-        editor._take_pending_reveal(context)
-
-        cast(Any, editor._on_reveal_graph_instance).assert_called_once()
-
-    def test_a_reveal_for_another_document_is_left_waiting(self):
-        from haywire.core.signals import RevealGraphInstance
-
-        editor = self._editor_with_interior()
-        context, edit_stub = _context()
-        pending = RevealGraphInstance(graph_id="stranger", node_id="n1")
-        edit_stub.pending_reveal = pending
-
-        editor._take_pending_reveal(context)
-
-        cast(Any, editor._on_reveal_graph_instance).assert_not_called()
-        assert edit_stub.pending_reveal is pending
-
-    def test_no_waiting_reveal_does_nothing(self):
-        editor = self._editor_with_interior()
-        context, edit_stub = _context()
-        edit_stub.pending_reveal = None
-
-        editor._take_pending_reveal(context)
-
-        cast(Any, editor._on_reveal_graph_instance).assert_not_called()
+    assert await eventually(lambda: _edit(hidden).active_graph is hidden.entry.graph)
+    assert _edit(hidden).pending_reveal is pending
+    assert _active(hidden) == (None, None)

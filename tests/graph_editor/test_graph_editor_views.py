@@ -1,763 +1,628 @@
-"""GraphEditor's two views per level: the patch and the stage, switched in the header."""
+"""Each level of the graph editor has two views, the patch and the stage, switched in its header.
+
+A real editor over a real haystack graph (``tests/graph_editor/real_editor.py``). A node is on
+the stage when its ``on_stage`` is set. A view's canvas is built the first time it is shown and
+kept after: switching back shows the same canvas, where it looked and with what it selected,
+and the lock of a level reaches both. A test reads what the user sees (which canvas is on
+screen, the pressed button of the switch, what the browser was told to do) and what the
+session's panels read (``EditState``).
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from collections.abc import Iterator
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.access import level_mode
-from haybale_graph_editor.editors import graph_editor as graph_editor_module
-from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map, handles_event
-from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-from haybale_graph_editor.editors.graph_editor import DOCUMENT_LEVEL, GraphEditor
+from haybale_graph_editor.signals import ActiveNodeRedrawn
 from haybale_graph_editor.states.edit_state import EditState
 from haywire.core.access import AccessTier, LevelMode, access_provider, set_access_provider
-from haywire.core.graph.edit_route import EditRoute
+from haywire.core.graph.types import ChangeReason
 from haywire.core.node.layout import STAGE
-from haywire.core.session.handlers import _REACT_ON_ATTR
-from haywire.core.signals import (
-    Copy,
-    Cut,
-    Delete,
-    Duplicate,
-    Paste,
-    Redo,
-    SelectAll,
-    SelectionMoved,
-    ToggleLock,
-    ToggleStageView,
-    Undo,
-)
-from haywire.ui.components.graph.event_definitions import BaseGraphEvent, SelectionChangedEvent
-from haywire.ui.components.zoom.pan import Viewport
+from haywire.core.signals import Delete, GraphDataMutated, ToggleLock, ToggleStageView
+from haywire.ui.components.graph.event_definitions import SelectionBoundsEvent, SelectionChangedEvent
+from haywire.ui.components.popup.popup import Popup
+from haywire.ui.components.zoom.pan import ZoomPanContainer
 from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import (
+    OpenGraph,
+    _shown,
+    browser_sends,
+    canvas_of,
+    canvases_of,
+    open_graph_editor,
+    open_graph_tabs,
+    open_side_by_side,
+    record_browser,
+)
+from tests.graph_editor.test_graph_editor_placement_levels import (
+    _accept,
+    _blur_with_another_node,
+    _confirm,
+    _in_blur,
+    _undo,
+)
+from tests.ui.user_wait import eventually
 
-from .test_graph_editor_levels import _editor, _FakeDocument, _FakeGraph
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-pytestmark = pytest.mark.unit
-
-BINDING = "/tmp/graphs/main.haywire"
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-@pytest.fixture(autouse=True)
-def _restore_resolver():
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
     previous = access_provider()
-    yield
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
     set_access_provider(previous)
 
 
-def _real_context(tier: AccessTier) -> Any:
-    from haywire.core.session.context import SessionContext
-
-    set_access_provider(TierStub(lambda name: tier))
-    app = MagicMock()
-    app.library_state_container = MagicMock()
-    ctx = SessionContext(session_id="s1", app=app)
-    ctx.principal = "someone"
-    return ctx
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
 
 
-def _canvas(level: Any) -> Any:
-    """A stand-in canvas that records the level mode it last showed, as ``refresh_mode`` reads it.
+def _on_stage(*nodes: int, open_view: str | None = None) -> Any:
+    """A ``prepare`` putting the nodes at ``nodes`` (indexes) on the stage, and setting ``open_view``."""
 
-    Like the real canvas, it keeps its selection in every mode.
+    def prepare(entry: Any) -> None:
+        wrappers = list(entry.graph.node_wrappers.values())
+        for i in nodes:
+            wrappers[i].node.props.on_stage = True
+        if open_view is not None:
+            entry.graph.props.open_view = open_view
+
+    return prepare
+
+
+def _view(canvas: Any) -> str:
+    """Which view ``canvas`` draws, as the page marks a stage canvas."""
+    return "stage" if canvas.props.get("data-hw-stage") else "patch"
+
+
+def _view_on_screen(user: Any, opened: OpenGraph | None = None) -> str:
+    return _view(canvas_of(user, opened))
+
+
+def _switch(user: Any, opened: OpenGraph | None = None) -> dict[str, Any]:
+    """The buttons of the Patch | Stage switch on screen, by view; the patch's comes first."""
+    buttons = [
+        el
+        for el in user.client.elements.values()
+        if isinstance(el, ui.button) and "aria-pressed" in el.props and _shown(el)
+    ]
+    if opened is not None:
+        inside = {id(el) for el in opened.panel.descendants()}
+        buttons = [b for b in buttons if id(b) in inside]
+    patch, stage = buttons
+    return {"patch": patch, "stage": stage}
+
+
+def _pressed(user: Any, opened: OpenGraph | None = None) -> list[str]:
+    """The views whose button the switch shows pressed."""
+    return [view for view, button in _switch(user, opened).items() if button.props["aria-pressed"] == "true"]
+
+
+def _show(user: Any, view: str, opened: OpenGraph | None = None) -> None:
+    """Click ``view``'s button in the switch."""
+    UserInteraction(user, {_switch(user, opened)[view]}, None).click()
+
+
+def _select(user: Any, *nodes: str, active: str, opened: OpenGraph | None = None) -> None:
+    """Select ``nodes`` on the canvas on screen (``opened``'s), ``active`` the one clicked last."""
+    event = SelectionChangedEvent(selectedNodes=list(nodes), selectedEdges=[], activeNodeId=active)
+    browser_sends(user, event, opened)
+
+
+def _edit_state(opened: OpenGraph) -> Any:
+    return opened.session.context.data[EditState]
+
+
+def _listen(opened: OpenGraph, signal_type: type) -> list[Any]:
+    heard: list[Any] = []
+    opened.session.subscribe(signal_type, heard.append)
+    return heard
+
+
+def _send(user: Any, opened: OpenGraph, command: type) -> None:
+    with user:
+        opened.session.publish(command(binding_id=opened.wrapper.editor_binding_id))
+
+
+def _zoom_of(canvas: Any) -> ZoomPanContainer:
+    """The zoom-and-pan container ``canvas`` sits in."""
+    element = canvas
+    while not isinstance(element, ZoomPanContainer):
+        element = element.parent_slot.parent
+    return element
+
+
+def _browser_reports_viewport(user: Any, canvas: Any, zoom: float, pan_x: float, pan_y: float) -> None:
+    """Report where ``canvas`` looks, as the browser does after each settled gesture (and once mounted)."""
+    args = {"zoom": zoom, "panX": pan_x, "panY": pan_y, "width": 800, "height": 600}
+    UserInteraction(user, {_zoom_of(canvas)}, None).trigger("transformChanged", args)
+
+
+def _zoom_moves(log: Any, canvas: Any) -> list[tuple[str, list[Any]]]:
+    """What the server told ``canvas``'s zoom container to do, as the browser received it."""
+    return log.methods_run_on(_zoom_of(canvas))
+
+
+def _open_toolbars(user: Any) -> int:
+    return len([p for p in user.client.elements.values() if isinstance(p, Popup) and p.is_open])
+
+
+# ---------------------------------------------------------------------------
+# the switch
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("open_view", ["patch", "stage"])
+async def test_a_graph_opens_on_its_open_view(studio_user, studio, open_view) -> None:
+    await open_graph_editor(studio_user, studio, prepare=_on_stage(open_view=open_view))
+
+    assert _view_on_screen(studio_user) == open_view
+    assert _pressed(studio_user) == [open_view]
+
+
+async def test_clicking_a_view_shows_it_and_presses_its_button(studio_user, studio) -> None:
+    await open_graph_editor(studio_user, studio)
+
+    _show(studio_user, "stage")
+    assert (_view_on_screen(studio_user), _pressed(studio_user)) == ("stage", ["stage"])
+
+    _show(studio_user, "patch")
+    assert (_view_on_screen(studio_user), _pressed(studio_user)) == ("patch", ["patch"])
+
+
+async def test_a_view_is_built_once_and_shown_again_after(studio_user, studio) -> None:
+    """The same canvas, so a view keeps where it looked and what it selected."""
+    opened = await open_graph_editor(studio_user, studio)
+    patch = canvas_of(studio_user)
+    _show(studio_user, "stage")
+    stage = canvas_of(studio_user)
+
+    _show(studio_user, "patch")
+    assert canvas_of(studio_user) is patch
+    _show(studio_user, "stage")
+    assert canvas_of(studio_user) is stage
+    assert canvases_of(studio_user, opened) == [patch, stage]
+
+
+async def test_clicking_the_view_on_screen_builds_nothing(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio)
+    patch = canvas_of(studio_user)
+
+    _show(studio_user, "patch")
+
+    assert canvases_of(studio_user, opened) == [patch]
+    assert _pressed(studio_user) == ["patch"]
+
+
+async def test_the_toggle_switches_the_view_even_locked_and_at_view_tier(studio_user, studio, tier) -> None:
+    """Switching views is looking: it needs no edit, and the lock does not hold it."""
+    opened = await open_graph_editor(
+        studio_user, studio, prepare=lambda e: setattr(e.graph.props, "open_locked", True)
+    )
+    tier(AccessTier.VIEW)
+
+    _send(studio_user, opened, ToggleStageView)
+    assert _view_on_screen(studio_user) == "stage"
+    _send(studio_user, opened, ToggleStageView)
+    assert _view_on_screen(studio_user) == "patch"
+
+
+# ---------------------------------------------------------------------------
+# the selection across views
+# ---------------------------------------------------------------------------
+
+
+async def test_the_selection_follows_to_the_stage_as_far_as_the_stage_shows_it(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT], prepare=_on_stage(0))
+    on_stage, off_stage = opened.nodes
+    _select(studio_user, on_stage, off_stage, active=on_stage)
+
+    _show(studio_user, "stage")
+
+    edit = _edit_state(opened)
+    assert edit.selected_nodes == {on_stage}
+    assert edit.active_node is not None
+    assert edit.active_node.node_id == on_stage
+
+
+async def test_an_active_node_the_stage_does_not_show_is_no_longer_active(studio_user, studio) -> None:
+    """The panels show nothing for it: the user could not see what they edit."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT], prepare=_on_stage(0))
+    on_stage, off_stage = opened.nodes
+    _select(studio_user, on_stage, off_stage, active=off_stage)
+
+    _show(studio_user, "stage")
+
+    assert _edit_state(opened).active_node is None
+    assert opened.session.context.active_component is None
+
+
+async def test_the_browser_is_told_each_views_selection(studio_user, studio) -> None:
+    """The canvas left selects nothing; the canvas shown selects what the session kept."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT], prepare=_on_stage(0))
+    on_stage, off_stage = opened.nodes
+    patch = canvas_of(studio_user)
+    _select(studio_user, on_stage, off_stage, active=on_stage)
+    log = record_browser(studio_user)
+
+    _show(studio_user, "stage")
+
+    stage = canvas_of(studio_user)
+    assert _selection_sent(log, patch) == set()
+    assert _selection_sent(log, stage) == {on_stage}
+
+
+def _selection_sent(log: Any, canvas: Any) -> set[str] | None:
+    """The node selection the server last sent ``canvas``, or ``None`` when it sent none."""
+    sent = [
+        event["data"]["nodes"]
+        for name, args in log.methods_run_on(canvas)
+        if name == "handleSyncEvent"
+        for event in args
+        if event["event_type"] == "syncSelections"
+    ]
+    return set(sent[-1]) if sent else None
+
+
+async def test_switching_the_view_hides_the_selection_toolbar(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    _select(studio_user, opened.nodes[0], active=opened.nodes[0])
+    browser_sends(studio_user, SelectionBoundsEvent(left=10, top=100, right=200, bottom=180))
+    assert _open_toolbars(studio_user) == 1
+
+    _show(studio_user, "stage")
+
+    assert _open_toolbars(studio_user) == 0
+
+
+# ---------------------------------------------------------------------------
+# the lock
+# ---------------------------------------------------------------------------
+
+
+async def test_the_lock_reaches_both_views(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio)
+    _show(studio_user, "stage")
+    _show(studio_user, "patch")
+
+    _send(studio_user, opened, ToggleLock)
+
+    assert [c.props["levelMode"] for c in canvases_of(studio_user, opened)] == [LevelMode.OPERATE.value] * 2
+
+
+async def test_a_stage_first_shown_after_the_lock_is_locked(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio)
+    _send(studio_user, opened, ToggleLock)
+
+    _show(studio_user, "stage")
+
+    assert canvas_of(studio_user).props["levelMode"] == LevelMode.OPERATE.value
+
+
+async def test_a_view_shown_again_shows_the_tier_the_session_has_now(studio_user, studio, tier) -> None:
+    """The principal's tier can change while a view is out of sight."""
+    await open_graph_editor(studio_user, studio)
+    _show(studio_user, "stage")
+    tier(AccessTier.OPERATE)
+
+    _show(studio_user, "patch")
+
+    assert canvas_of(studio_user).props["levelMode"] == LevelMode.OPERATE.value
+
+
+async def test_locking_keeps_the_selection(studio_user, studio) -> None:
+    """Selecting is looking; only acting on the selection needs edit."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    node = opened.nodes[0]
+    _select(studio_user, node, active=node)
+
+    _send(studio_user, opened, ToggleLock)
+
+    edit = _edit_state(opened)
+    assert edit.selected_nodes == {node}
+    assert edit.active_node is not None
+    assert edit.active_node.node_id == node
+
+
+@pytest.mark.parametrize("locked", [False, True], ids=["unlocked", "locked"])
+async def test_a_command_on_the_stage_is_gated_as_on_the_patch(studio_user, studio, locked) -> None:
+    opened = await open_graph_editor(
+        studio_user, studio, nodes=[_PRINT], prepare=_on_stage(0, open_view="stage")
+    )
+    node = opened.nodes[0]
+    _select(studio_user, node, active=node)
+    if locked:
+        _send(studio_user, opened, ToggleLock)
+
+    _send(studio_user, opened, Delete)
+
+    assert (opened.entry.graph.get_node_wrapper(node) is not None) is locked
+
+
+# ---------------------------------------------------------------------------
+# where a view looks
+# ---------------------------------------------------------------------------
+
+
+async def test_an_empty_stage_looks_at_its_origin_corner(studio_user, studio) -> None:
+    """The stage's origin sits away from the canvas corner; its cards are placed from there."""
+    await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    _show(studio_user, "stage")
+    stage = canvas_of(studio_user)
+    log = record_browser(studio_user)
+
+    _browser_reports_viewport(studio_user, stage, 1.0, 0.0, 0.0)
+
+    assert _zoom_moves(log, stage)[0] == ("centerOn", [STAGE.origin + 400, STAGE.origin + 300])
+
+
+async def test_a_stage_with_nodes_fits_them(studio_user, studio) -> None:
+    await open_graph_editor(studio_user, studio, nodes=[_PRINT], prepare=_on_stage(0))
+    _show(studio_user, "stage")
+    stage = canvas_of(studio_user)
+    log = record_browser(studio_user)
+
+    _browser_reports_viewport(studio_user, stage, 1.0, 0.0, 0.0)
+
+    assert _zoom_moves(log, stage)[0] == ("fitToContent", [])
+
+
+async def test_an_empty_patch_looks_at_the_middle_of_the_canvas(studio_user, studio) -> None:
+    await open_graph_editor(studio_user, studio)
+    patch = canvas_of(studio_user)
+    log = record_browser(studio_user)
+
+    _browser_reports_viewport(studio_user, patch, 1.0, 0.0, 0.0)
+
+    assert _zoom_moves(log, patch)[0] == ("centerOn", [3750, 3750])
+
+
+async def test_a_large_graph_fits_where_its_nodes_were_saved_then_its_cards(studio_user, studio) -> None:
+    """Its cards arrive in chunks; fitting the saved positions first lands each in view as it comes."""
+    from haybale_graph_editor.editors.graph_editor import CHUNKED_LOAD_THRESHOLD
+
+    await open_graph_editor(studio_user, studio, nodes=[_PRINT] * CHUNKED_LOAD_THRESHOLD)
+    patch = canvas_of(studio_user)
+    log = record_browser(studio_user)
+
+    _browser_reports_viewport(studio_user, patch, 1.0, 0.0, 0.0)
+
+    first, args = _zoom_moves(log, patch)[0]
+    assert first == "fitToRect"
+    assert args[:2] == [10.0, 10.0]  # the first node's saved position
+    assert await eventually(lambda: ("fitToContent", []) in _zoom_moves(log, patch))
+
+
+# ---------------------------------------------------------------------------
+# a redraw, and closing the editor
+# ---------------------------------------------------------------------------
+
+
+async def test_a_redraw_brings_each_view_back_where_it_looked(studio_user, studio) -> None:
+    """A slot redraws its editor when the editor's class is reloaded; the canvases are built anew."""
+    (opened,) = (await open_graph_tabs(studio_user, studio, [[_PRINT]])).graphs
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.0, 0.0, 0.0)  # mounted: fitted
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.5, -10.0, -20.0)
+    _show(studio_user, "stage")
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.0, 0.0, 0.0)
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 0.5, -30.0, -40.0)
+    old = canvases_of(studio_user, opened)
+    log = record_browser(studio_user)
+
+    with studio_user:
+        opened.wrapper.redraw()
+
+    assert _view_on_screen(studio_user) == "stage"
+    canvases = canvases_of(studio_user, opened)
+    assert not {id(c) for c in canvases} & {id(c) for c in old}
+    patch, stage = sorted(canvases, key=_view)
+    for canvas in (patch, stage):
+        _browser_reports_viewport(studio_user, canvas, 1.0, 0.0, 0.0)
+    assert _zoom_moves(log, patch)[:2] == [("setZoom", [1.5]), ("setPan", [-10.0, -20.0])]
+    assert _zoom_moves(log, stage)[:2] == [("setZoom", [0.5]), ("setPan", [-30.0, -40.0])]
+
+
+async def test_a_redraw_leaves_a_view_never_shown_unbuilt(studio_user, studio) -> None:
+    (opened,) = (await open_graph_tabs(studio_user, studio, [[]])).graphs
+    old = canvas_of(studio_user)
+
+    with studio_user:
+        opened.wrapper.redraw()
+
+    assert canvas_of(studio_user) is not old
+    assert [_view(c) for c in canvases_of(studio_user, opened)] == ["patch"]
+
+
+async def test_a_redraw_lets_go_of_the_canvases_it_replaces(studio_user, studio) -> None:
+    """A canvas let go of no longer follows the graph, which would draw each change for nobody."""
+    (opened,) = (await open_graph_tabs(studio_user, studio, [[_PRINT]])).graphs
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.0, 0.0, 0.0)
+    _show(studio_user, "stage")
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.0, 0.0, 0.0)
+    followers = _followers(opened)  # both views come back: each looked somewhere
+
+    with studio_user:
+        opened.wrapper.redraw()
+
+    assert _followers(opened) == followers
+
+
+async def test_closing_the_editor_lets_go_of_both_views(studio_user, studio) -> None:
+    tabs = await open_graph_tabs(studio_user, studio, [[_PRINT], [_PRINT]])
+    opened = tabs.graphs[0]
+    patch_only = _followers(opened)
+    _show(studio_user, "stage")
+    per_view = _followers(opened) - patch_only
+
+    tabs.close(studio_user, opened)
+
+    assert await eventually(lambda: not tabs.is_open(studio_user, opened))
+    assert _followers(opened) == patch_only - per_view
+
+
+def _followers(opened: OpenGraph) -> int:
+    """How many listeners the graph tells of each change it validates."""
+    return opened.entry.graph.get_validation_stats()["subscriber_count"]
+
+
+# ---------------------------------------------------------------------------
+# a level replaced under its key
+# ---------------------------------------------------------------------------
+
+
+async def test_a_save_of_the_macro_keeps_the_view_and_where_each_looked(studio_user, studio, macros) -> None:
+    opened = await _in_blur(studio_user, studio)
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.0, 0.0, 0.0)  # mounted: fitted
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.5, -10.0, -20.0)
+    _show(studio_user, "stage")
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 1.0, 0.0, 0.0)
+    _browser_reports_viewport(studio_user, canvas_of(studio_user), 0.5, -30.0, -40.0)
+    old = canvas_of(studio_user)
+    heard = _listen(opened, GraphDataMutated)
+    log = record_browser(studio_user)
+
+    macros.save("Blur", _blur_with_another_node())
+    assert await eventually(lambda: heard and canvas_of(studio_user) is not old)
+
+    assert _view_on_screen(studio_user) == "stage"
+    stage = canvas_of(studio_user)
+    _browser_reports_viewport(studio_user, stage, 1.0, 0.0, 0.0)
+    assert _zoom_moves(log, stage)[:2] == [("setZoom", [0.5]), ("setPan", [-30.0, -40.0])]
+    _show(studio_user, "patch")
+    patch = canvas_of(studio_user)
+    _browser_reports_viewport(studio_user, patch, 1.0, 0.0, 0.0)
+    assert _zoom_moves(log, patch)[:2] == [("setZoom", [1.5]), ("setPan", [-10.0, -20.0])]
+
+
+@pytest.mark.usefixtures("macros")
+async def test_undoing_edit_instance_locks_both_views(studio_user, studio) -> None:
+    opened = await _in_blur(studio_user, studio)
+    _show(studio_user, "stage")
+    _send(studio_user, opened, ToggleLock)
+    _accept(studio_user, _confirm(studio_user))
+    assert {c.props["levelMode"] for c in _level_canvases(studio_user, opened)} == {LevelMode.EDIT.value}
+
+    _undo(studio_user, opened)
+
+    assert {c.props["levelMode"] for c in _level_canvases(studio_user, opened)} == {LevelMode.OPERATE.value}
+
+
+def _level_canvases(user: Any, opened: OpenGraph) -> list[Any]:
+    """Both canvases of the level on screen: the one shown and its sibling view."""
+    shown = canvas_of(user, opened)
+    panels = shown
+    while not isinstance(panels, ui.tab_panels) or panels.props.get("keep-alive") is None:
+        panels = panels.parent_slot.parent
+    return [c for c in canvases_of(user, opened) if id(c) in {id(el) for el in panels.descendants()}]
+
+
+# ---------------------------------------------------------------------------
+# two panes, one session
+# ---------------------------------------------------------------------------
+
+
+async def test_a_click_on_the_stage_of_the_other_pane_moves_the_session_there(studio_user, studio) -> None:
+    """The pointer is on that canvas, whatever pane the session was in before."""
+    left, right = (
+        pane.graphs[0] for pane in await open_side_by_side(studio_user, studio, [[_PRINT]], [[_PRINT]])
+    )
+    _show(studio_user, "stage", right)
+    _select(studio_user, left.nodes[0], active=left.nodes[0], opened=left)
+    assert _edit_state(left).active_graph is left.entry.graph
+
+    _select(studio_user, right.nodes[0], active=right.nodes[0], opened=right)
+
+    assert _edit_state(right).active_graph is right.entry.graph
+
+
+async def test_clicking_the_view_switch_of_the_other_pane_moves_the_session_there(
+    studio_user, studio
+) -> None:
+    left, right = (
+        pane.graphs[0] for pane in await open_side_by_side(studio_user, studio, [[_PRINT]], [[_PRINT]])
+    )
+    _select(studio_user, left.nodes[0], active=left.nodes[0], opened=left)
+
+    _show(studio_user, "stage", right)
+
+    assert _edit_state(right).active_graph is right.entry.graph
+
+
+# ---------------------------------------------------------------------------
+# what only a level's first canvas does
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("first", ["patch", "stage"])
+async def test_a_load_reports_its_compatibility_once(studio_user, studio, first) -> None:
+    def prepare(entry: Any) -> None:
+        entry.graph.props.open_view = first
+        entry.graph.library_compatibility_findings = ["a library is newer than the graph"]
+
+    await open_graph_editor(studio_user, studio, prepare=prepare)
+    assert len(studio_user.notify.messages) == 1
+
+    _show(studio_user, "stage" if first == "patch" else "patch")
+
+    assert len(studio_user.notify.messages) == 1
+
+
+@pytest.mark.parametrize("first", ["patch", "stage"])
+async def test_a_redraw_of_the_selected_node_tells_the_panels_once(studio_user, studio, first) -> None:
+    """Once, though both views redraw its card: the panels rebuild once."""
+    opened = await open_graph_editor(
+        studio_user, studio, nodes=[_PRINT], prepare=_on_stage(0, open_view=first)
+    )
+    node = opened.nodes[0]
+    _show(studio_user, "stage" if first == "patch" else "patch")
+    _select(studio_user, node, active=node)
+    heard = _listen(opened, ActiveNodeRedrawn)
+    redrawn = _redraws_of(opened, node)
+
+    opened.entry.graph.get_node_wrapper(node).redraw()
+
+    assert await eventually(lambda: redrawn), "the card was never redrawn"
+    assert len(heard) == 1
+
+
+async def test_a_redraw_of_another_node_tells_the_panels_nothing(studio_user, studio) -> None:
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT])
+    selected, other = opened.nodes
+    _select(studio_user, selected, active=selected)
+    heard = _listen(opened, ActiveNodeRedrawn)
+    redrawn = _redraws_of(opened, other)
+
+    opened.entry.graph.get_node_wrapper(other).redraw()
+
+    assert await eventually(lambda: redrawn), "the card was never redrawn"
+    assert heard == []
+
+
+def _redraws_of(opened: OpenGraph, node: str) -> list[Any]:
+    """Each validation batch from now on that redraws ``node``; the canvases drew it before it lands here.
+
+    The canvases subscribed to the graph's validation before this, so they see each batch first.
     """
-    canvas = MagicMock()
-    canvas.mode = level.route.mode()
-
-    def refresh_mode() -> None:
-        canvas.mode = level.route.mode()
-
-    canvas.refresh_mode.side_effect = refresh_mode
-    return canvas
-
-
-def _views_editor(open_view: str = "patch", mounted: tuple[str, ...] | None = None) -> tuple[Any, Any]:
-    """An editor over a document whose canvases are stand-ins built by a stubbed ``_mount_view``.
-
-    ``mounted`` names the views already built; by default just ``open_view``.
-    """
-    document = _FakeDocument()
-    document.editor.graph.props = SimpleNamespace(open_locked=False, open_view=open_view)  # type: ignore[assignment]
-    editor, context, _ = _editor(document)
-    context.can_access = AccessTier.ADMIN.satisfies
-    editor._levels[DOCUMENT_LEVEL] = editor._new_level(context, DOCUMENT_LEVEL, document)
-    level = editor._levels[DOCUMENT_LEVEL]
-    level.view_panels = MagicMock()
-    mounts: list[str] = []
-
-    def mount_view(_context: Any, lvl: Any, view: str, viewport: Any = None) -> None:
-        mounts.append(view)
-        lvl.canvases[view] = _canvas(lvl)
-
-    editor._mount_view = mount_view  # type: ignore[method-assign,assignment]
-    editor.mounts = mounts  # type: ignore[attr-defined]
-    for view in mounted if mounted is not None else (open_view,):
-        mount_view(context, level, view)
-    mounts.clear()
-    context.data = {
-        EditState: SimpleNamespace(
-            active_graph=None,
-            active_node=None,
-            selected_nodes=set(),
-            selected_edges=set(),
-            active_edge=None,
-            active_route=None,
-        )
-    }
-    context.level_mode = LevelMode.VIEW
-    context.active_component = None
-    return editor, context
-
-
-def _route_for(editor: Any, ctx: Any) -> None:
-    """Give the document level a route whose mode follows ``ctx`` and the level's lock."""
-    level = editor._levels[DOCUMENT_LEVEL]
-    level.route = EditRoute(lambda: level.container.editor, lambda: level_mode(ctx.can_access, level.locked))
-
-
-class _FakeButton:
-    """Records the classes and props a header view button is given."""
-
-    def __init__(self) -> None:
-        self.cls: set[str] = set()
-        self.pressed = ""
-
-    def classes(self, add: str | None = None, remove: str | None = None) -> _FakeButton:
-        self.cls -= set((remove or "").split())
-        self.cls |= set((add or "").split())
-        return self
-
-    def props(self, text: str) -> _FakeButton:
-        self.pressed = text.split("=", 1)[1]
-        return self
-
-
-def _with_buttons(editor: Any) -> dict[str, _FakeButton]:
-    buttons = {"patch": _FakeButton(), "stage": _FakeButton()}
-    editor._view_buttons = buttons
-    editor._update_view_switch(editor._levels[DOCUMENT_LEVEL])
-    return buttons
-
-
-class TestViewSwitchMarking:
-    @staticmethod
-    def _active(buttons: dict[str, _FakeButton]) -> list[str]:
-        marked = [v for v, b in buttons.items() if "hw-shell-toolbar-btn-active" in b.cls]
-        assert marked == [v for v, b in buttons.items() if b.pressed == "true"]
-        return marked
-
-    def test_the_patch_is_marked_on_open(self):
-        editor, _ = _views_editor()
-        assert self._active(_with_buttons(editor)) == ["patch"]
-
-    def test_open_view_stage_marks_the_stage(self):
-        editor, _ = _views_editor("stage")
-        assert self._active(_with_buttons(editor)) == ["stage"]
-
-    def test_switching_moves_the_mark(self):
-        editor, context = _views_editor()
-        buttons = _with_buttons(editor)
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-        assert self._active(buttons) == ["stage"]
-        editor._switch_view(context, DOCUMENT_LEVEL, "patch")
-        assert self._active(buttons) == ["patch"]
-
-    def test_the_toggle_command_moves_the_mark(self):
-        editor, context = _views_editor()
-        buttons = _with_buttons(editor)
-        editor._on_toggle_stage_view(context, ToggleStageView(binding_id=""))
-        assert self._active(buttons) == ["stage"]
-
-    def test_a_level_change_shows_that_levels_view(self):
-        editor, _ = _views_editor("stage")
-        buttons = _with_buttons(editor)
-        other = SimpleNamespace(key="other", view="patch")
-        editor._update_view_switch(other)  # not the level on screen: ignored
-        assert self._active(buttons) == ["stage"]
-        other.key = editor._active_level
-        editor._update_view_switch(other)
-        assert self._active(buttons) == ["patch"]
-
-
-class TestTwoCanvasesPerLevel:
-    def test_first_switch_mounts_the_stage_and_later_switches_reuse_both(self):
-        editor, context = _views_editor()
-        level = editor._levels[DOCUMENT_LEVEL]
-        patch = level.canvases["patch"]
-
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-        stage = level.canvases["stage"]
-        editor._switch_view(context, DOCUMENT_LEVEL, "patch")
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-
-        assert editor.mounts == ["stage"]
-        assert level.canvases == {"patch": patch, "stage": stage}
-        assert level.canvas_manager is stage
-        assert level.view == "stage"
-        level.view_panels.set_value.assert_any_call("patch")
-        level.view_panels.set_value.assert_called_with("stage")
-
-    def test_switching_to_the_view_on_screen_does_nothing(self):
-        editor, context = _views_editor()
-        editor._switch_view(context, DOCUMENT_LEVEL, "patch")
-        editor._switch_view(context, DOCUMENT_LEVEL, "nonsense")
-        assert editor.mounts == []
-        assert editor._levels[DOCUMENT_LEVEL].view == "patch"
-
-    def test_the_visible_canvas_is_the_levels_canvas_manager(self):
-        editor, context = _views_editor()
-        level = editor._levels[DOCUMENT_LEVEL]
-        assert editor._canvas_manager is level.canvases["patch"]
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-        assert editor._canvas_manager is level.canvases["stage"]
-
-    def test_switch_empties_the_canvas_left_and_shows_the_session_selection_on_the_one_shown(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        patch, stage = level.canvases["patch"], level.canvases["stage"]
-
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-
-        patch.clear_selection.assert_called_once_with()
-        stage.show_session_selection.assert_called_once_with()
-        patch.show_session_selection.assert_not_called()
-
-    def test_a_level_off_screen_does_not_touch_the_session_selection(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        editor._active_level = "elsewhere"
-        stage = editor._levels[DOCUMENT_LEVEL].canvases["stage"]
-
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-
-        stage.show_session_selection.assert_not_called()
-
-    def test_a_switch_claims_the_session_for_the_editor(self):
-        editor, context = _views_editor()
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-        editor._claim_session_state.assert_called_once_with(context)
-
-    def test_a_switch_hides_the_selection_toolbars(self):
-        editor, context = _views_editor()
-        provider = MagicMock()
-        editor._levels[DOCUMENT_LEVEL].canvases["patch"]._toolbar_provider = provider
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-        provider.hide.assert_called_once_with()
-
-
-def _select_node(editor: Any, context: Any) -> Any:
-    """Select node ``n1`` for the session on the document level, which the session is on."""
-    level = editor._levels[DOCUMENT_LEVEL]
-    edit_state = context.data[EditState]
-    edit_state.active_graph = level.container.editor.graph
-    edit_state.active_node = MagicMock(name="node")
-    edit_state.selected_nodes = {"n1"}
-    edit_state.selected_edges = {"e1"}
-    context.active_component = "lib:node:Blur"
-    context.session = MagicMock()
-    context.can_edit = lambda: True
-    return edit_state
-
-
-def _published(context: Any, kind: type) -> int:
-    return sum(isinstance(call.args[0], kind) for call in context.session.publish.call_args_list)
-
-
-class TestLockingKeepsTheSelection:
-    def test_locking_the_level_on_screen_keeps_the_selection(self):
-        """Selection is looking; only acting on it needs edit."""
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        edit_state = _select_node(editor, context)
-        level = editor._levels[DOCUMENT_LEVEL]
-
-        assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-
-        assert edit_state.selected_nodes == {"n1"}
-        assert edit_state.selected_edges == {"e1"}
-        assert edit_state.active_node is not None
-        assert context.active_component == "lib:node:Blur"
-        level.canvases["patch"].clear_selection.assert_not_called()
-        level.canvases["stage"].clear_selection.assert_not_called()
-
-    def test_locking_a_level_off_screen_leaves_the_session_selection(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        edit_state = _select_node(editor, context)
-        editor._active_level = "elsewhere"
-
-        assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-
-        assert edit_state.selected_nodes == {"n1"}
-        assert edit_state.active_node is not None
-        assert _published(context, SelectionMoved) == 0
-
-    def test_unlocking_keeps_the_selection(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        _select_node(editor, context)
-        editor.set_level_locked(context, DOCUMENT_LEVEL, True)
-
-        assert editor.set_level_locked(context, DOCUMENT_LEVEL, False) is True
-
-        edit_state = context.data[EditState]
-        assert edit_state.selected_nodes == {"n1"}
-        assert edit_state.active_node is not None
-
-
-class TestTheLockReachesBothCanvases:
-    def test_lock_applies_to_both_canvases(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        context.can_edit = lambda: True
-        level = editor._levels[DOCUMENT_LEVEL]
-
-        assert editor.set_level_locked(context, DOCUMENT_LEVEL, True) is True
-
-        assert level.canvases["patch"].mode is LevelMode.OPERATE
-        assert level.canvases["stage"].mode is LevelMode.OPERATE
-
-    def test_a_stage_mounted_after_the_lock_is_locked(self):
-        editor, context = _views_editor()
-        context.can_edit = lambda: True
-        editor.set_level_locked(context, DOCUMENT_LEVEL, True)
-        editor._switch_view(context, DOCUMENT_LEVEL, "stage")
-        assert editor._levels[DOCUMENT_LEVEL].canvases["stage"].mode is LevelMode.OPERATE
-
-
-class TestOpenView:
-    def test_a_level_opens_on_the_graphs_open_view(self):
-        editor, _ = _views_editor("stage")
-        assert editor._levels[DOCUMENT_LEVEL].view == "stage"
-
-    def test_an_unknown_open_view_opens_the_patch(self):
-        editor, _ = _views_editor("sideways")
-        assert editor._levels[DOCUMENT_LEVEL].view == "patch"
-
-    def test_open_view_stage_opens_on_the_stage_and_mounts_the_patch_lazily(self):
-        editor, context = _views_editor("stage")
-        level = editor._levels[DOCUMENT_LEVEL]
-        assert list(level.canvases) == ["stage"]
-        assert level.canvas_manager is level.canvases["stage"]
-
-        editor._switch_view(context, DOCUMENT_LEVEL, "patch")
-
-        assert editor.mounts == ["patch"]
-        assert set(level.canvases) == {"patch", "stage"}
-
-    def test_the_first_canvas_a_level_mounts_reports_compatibility(self, monkeypatch):
-        editor, context, _ = _real_mount_editor(monkeypatch)
-        level = editor._levels[DOCUMENT_LEVEL]
-        level.view = "stage"
-        built: list[Any] = []
-
-        def build_canvas(*_args: Any, **kwargs: Any) -> Any:
-            built.append(kwargs)
-            return MagicMock()
-
-        editor._build_canvas = build_canvas  # type: ignore[method-assign]
-
-        GraphEditor._mount_view(editor, context, level, "stage")
-        GraphEditor._mount_view(editor, context, level, "patch")
-
-        assert [k["reports_compatibility"] for k in built] == [True, False]
-        assert [k["view"] for k in built] == ["stage", "patch"]
-
-
-def _real_mount_editor(monkeypatch: Any) -> tuple[GraphEditor, Any, Any]:
-    editor, context, document = _editor()
-    monkeypatch.setattr(graph_editor_module, "ui", MagicMock())
-    editor._level_panels = MagicMock()
-    editor._levels[DOCUMENT_LEVEL].view_panels = MagicMock()
-    return editor, context, document
-
-
-class TestCommandsInStageView:
-    def test_toggle_stage_view_works_at_view_tier_and_on_a_locked_level(self):
-        editor, context = _views_editor()
-        level = editor._levels[DOCUMENT_LEVEL]
-        level.locked = True
-        ctx = _real_context(AccessTier.VIEW)
-        _route_for(editor, ctx)
-
-        assert ToggleStageView.requires is AccessTier.VIEW
-        assert editor.accepts_command(ctx, ToggleStageView(binding_id=BINDING)) is True
-
-        editor._on_toggle_stage_view(context, ToggleStageView(binding_id=BINDING))
-        assert level.view == "stage"
-        editor._on_toggle_stage_view(context, ToggleStageView(binding_id=BINDING))
-        assert level.view == "patch"
-
-    def test_the_editor_reacts_to_toggle_stage_view(self):
-        assert getattr(GraphEditor._on_toggle_stage_view, _REACT_ON_ATTR, ()) == (ToggleStageView,)
-
-    def test_stage_view_accepts_every_command_patch_view_accepts(self):
-        stage, _ = _views_editor("stage")
-        patch_, _ = _views_editor("patch")
-        ctx = _real_context(AccessTier.ADMIN)
-        _route_for(stage, ctx)
-        _route_for(patch_, ctx)
-
-        for command in (
-            Paste,
-            Cut,
-            Duplicate,
-            Delete,
-            Undo,
-            Redo,
-            Copy,
-            SelectAll,
-            ToggleLock,
-            ToggleStageView,
-        ):
-            assert stage.accepts_command(ctx, command(binding_id=BINDING)) is True, command
-            assert patch_.accepts_command(ctx, command(binding_id=BINDING)) is True, command
-
-    def test_patch_view_still_accepts_paste(self):
-        editor, _ = _views_editor("patch")
-        ctx = _real_context(AccessTier.ADMIN)
-        _route_for(editor, ctx)
-        assert editor.accepts_command(ctx, Paste(binding_id=BINDING)) is True
-
-    def test_a_locked_stage_view_is_capped_exactly_as_a_locked_patch_view(self):
-        ctx = _real_context(AccessTier.ADMIN)
-        for view in ("stage", "patch"):
-            editor, _ = _views_editor(view)
-            editor._levels[DOCUMENT_LEVEL].locked = True
-            _route_for(editor, ctx)
-            for command in (Delete, Paste, Duplicate, Cut, Copy):
-                assert editor.accepts_command(ctx, command(binding_id=BINDING)) is False, (view, command)
-            for allowed in (ToggleStageView, SelectAll):
-                assert editor.accepts_command(ctx, allowed(binding_id=BINDING)) is True, (view, allowed)
-
-
-class TestTeardownAndRepoint:
-    def test_teardown_and_repoint_handle_both_canvases(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        level.view = "stage"
-        patch, stage = level.canvases["patch"], level.canvases["stage"]
-        patch.zoom_container.get_viewport.return_value = Viewport(zoom=1.5, pan_x=-10.0, pan_y=-20.0)
-        stage.zoom_container.get_viewport.return_value = Viewport(zoom=0.5, pan_x=-30.0, pan_y=-40.0)
-        editor._level_panels = MagicMock()
-        editor._mount_level = MagicMock()
-        calls: list[tuple[str, Any]] = []
-        editor._mount_view = lambda ctx, lvl, view, viewport=None: calls.append((view, viewport))
-        editor._teardown_level = lambda old: GraphEditor._teardown_canvas(editor, old)
-        container = level.container
-
-        editor._repoint_level(context, level, container)
-
-        patch.cleanup.assert_called_once_with()
-        stage.cleanup.assert_called_once_with()
-        assert level.canvases == {}
-        replacement = editor._levels[DOCUMENT_LEVEL]
-        assert replacement is not level
-        assert replacement.view == "stage"
-        editor._mount_level.assert_called_once_with(
-            context, replacement, viewport=Viewport(zoom=0.5, pan_x=-30.0, pan_y=-40.0)
-        )
-        assert calls == [("patch", Viewport(zoom=1.5, pan_x=-10.0, pan_y=-20.0))]
-
-    def test_a_redraw_brings_every_mounted_view_back_at_its_viewport(self):
-        """A full redraw rebuilds the canvases; each view mounted before keeps its zoom and pan."""
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        patch, stage = level.canvases["patch"], level.canvases["stage"]
-        patch.zoom_container.get_viewport.return_value = Viewport(zoom=1.5, pan_x=-10.0, pan_y=-20.0)
-        stage.zoom_container.get_viewport.return_value = Viewport(zoom=0.5, pan_x=-30.0, pan_y=-40.0)
-        editor._level_panels = MagicMock()
-        mounted_levels: list[tuple[str, Any]] = []
-        editor._mount_level = lambda ctx, lvl, viewport=None: mounted_levels.append((lvl.view, viewport))
-        views: list[tuple[str, Any]] = []
-        editor._mount_view = lambda ctx, lvl, view, viewport=None: views.append((view, viewport))
-
-        kept = editor._teardown_canvases_keeping_viewports()
-        editor._mount_levels(context, kept)
-
-        patch.cleanup.assert_called_once_with()
-        stage.cleanup.assert_called_once_with()
-        assert mounted_levels == [("patch", Viewport(zoom=1.5, pan_x=-10.0, pan_y=-20.0))]
-        assert views == [("stage", Viewport(zoom=0.5, pan_x=-30.0, pan_y=-40.0))]
-
-    def test_a_redraw_leaves_a_view_never_mounted_lazy(self):
-        editor, context = _views_editor(mounted=("patch",))
-        level = editor._levels[DOCUMENT_LEVEL]
-        patch = level.canvases["patch"]
-        patch.zoom_container.get_viewport.return_value = Viewport(zoom=2.0, pan_x=0.0, pan_y=0.0)
-        editor._level_panels = MagicMock()
-        editor._mount_level = MagicMock()
-        views: list[str] = []
-        editor._mount_view = lambda ctx, lvl, view, viewport=None: views.append(view)
-
-        editor._mount_levels(context, editor._teardown_canvases_keeping_viewports())
-
-        assert views == []
-
-    def test_cleanup_releases_every_canvas_of_every_level(self):
-        editor, _ = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        patch, stage = level.canvases["patch"], level.canvases["stage"]
-
-        editor.cleanup()
-
-        patch.cleanup.assert_called_once_with()
-        stage.cleanup.assert_called_once_with()
-
-    def test_rekey_locks_both_canvases_of_a_level_that_became_a_placement(self, monkeypatch):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        monkeypatch.setattr(graph_editor_module, "level_key_for", lambda container: DOCUMENT_LEVEL)
-        monkeypatch.setattr(graph_editor_module, "inside_placement", lambda container: True)
-
-        editor._rekey_level(context, level)
-
-        assert level.locked is True
-        assert level.canvases["patch"].mode is LevelMode.OPERATE
-        assert level.canvases["stage"].mode is LevelMode.OPERATE
-
-    def test_hiding_toolbars_reaches_both_canvases(self):
-        editor, _ = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        for canvas in level.canvases.values():
-            canvas._toolbar_provider = MagicMock()
-        editor._hide_toolbars()
-        for canvas in level.canvases.values():
-            canvas._toolbar_provider.hide.assert_called_once_with()
-
-
-class TestAPointerGestureOnTheStageClaimsTheSession:
-    def test_pointer_gesture_on_the_stage_canvas_claims_the_session(self):
-        editor, context = _views_editor(mounted=("patch", "stage"))
-        level = editor._levels[DOCUMENT_LEVEL]
-        level.view = "stage"
-        claimed: list[Any] = []
-        editor._claim_session_state = lambda ctx: claimed.append(ctx)
-        stage = level.canvases["stage"]
-        patch = level.canvases["patch"]
-
-        editor._on_canvas_gesture(context, patch)
-        assert claimed == []  # the canvas that is not on screen claims nothing
-        editor._on_canvas_gesture(context, stage)
-        assert claimed == [context]
-
-    def test_the_real_stage_manager_reports_the_gesture_before_dispatching(self):
-        """Through ``_handle_canvas_event``: the stage canvas calls ``on_user_event`` for a pointer event."""
-
-        class _Source:
-            @handles_event(SelectionChangedEvent, requires=LevelMode.VIEW)
-            def seen(self, event: BaseGraphEvent) -> None:
-                pass
-
-        reported: list[bool] = []
-        manager: Any = object.__new__(GraphCanvasManager)
-        manager.channel = STAGE
-        manager.route = SimpleNamespace(allows=lambda minimum: True, mode=lambda: LevelMode.EDIT)
-        manager._on_user_event = lambda: reported.append(True)
-        manager._event_handlers = build_event_handler_map([_Source()])
-
-        manager._handle_canvas_event(SelectionChangedEvent(selectedNodes=[], selectedEdges=[]))
-
-        assert reported == [True]
-
-
-class TestTheNewLevelFakeStillOpens:
-    def test_a_level_over_a_graph_without_open_view_opens_the_patch(self):
-        document = _FakeDocument()
-        group = _FakeGraph("g")
-        assert not hasattr(group.props, "open_view")
-        editor, context, _ = _editor(document)
-        level = editor._new_level(context, "sg", SimpleNamespace(editor=SimpleNamespace(graph=group)))  # type: ignore[arg-type]
-        assert level.view == "patch"
-
-
-class TestTheEmptyStageViewport:
-    """A stage canvas with no nodes centres on the stage origin corner, not the patch's midpoint."""
-
-    @staticmethod
-    def _built(monkeypatch: Any, view: str, on_stage: int) -> Any:
-        editor, context, _ = _editor()
-        editor._project_state = MagicMock()
-        manager = MagicMock()
-        manager.visual_layer.included_node_count.return_value = on_stage
-        monkeypatch.setattr(graph_editor_module, "GraphCanvasManager", MagicMock(return_value=manager))
-        route = SimpleNamespace(graph=SimpleNamespace(node_wrappers={"n1": object()}))
-        context.session_id = "session-1"
-        GraphEditor._build_canvas(editor, context, route, view=view)  # type: ignore[arg-type]
-        return manager.zoom_container
-
-    def test_an_empty_stage_centres_on_the_origin_corner(self, monkeypatch):
-        zoom = self._built(monkeypatch, "stage", on_stage=0)
-        zoom._on_ready()
-        zoom.center_on.assert_called_once_with(STAGE.origin + 400, STAGE.origin + 300)
-
-    def test_a_stage_with_nodes_fits_its_content(self, monkeypatch):
-        zoom = self._built(monkeypatch, "stage", on_stage=1)
-        assert zoom._on_ready == zoom.center_on_content
-
-    def test_an_empty_patch_still_centres_on_the_canvas_midpoint(self, monkeypatch):
-        editor, context, _ = _editor()
-        editor._project_state = MagicMock()
-        manager = MagicMock()
-        monkeypatch.setattr(graph_editor_module, "GraphCanvasManager", MagicMock(return_value=manager))
-        route = SimpleNamespace(graph=SimpleNamespace(node_wrappers={}))
-        context.session_id = "session-1"
-        GraphEditor._build_canvas(editor, context, route)  # type: ignore[arg-type]
-        manager.zoom_container._on_ready()
-        manager.zoom_container.center_on.assert_called_once_with(3750, 3750)
-
-
-class TestTheLargeGraphViewport:
-    """A graph loaded in chunks is fitted to its saved positions before the first node arrives."""
-
-    @staticmethod
-    def _built(monkeypatch: Any, node_count: int) -> Any:
-        editor, context, _ = _editor()
-        editor._project_state = MagicMock()
-        manager = MagicMock()
-        manager.visual_layer.content_bounds.return_value = (10.0, 20.0, 700.0, 400.0)
-        monkeypatch.setattr(graph_editor_module, "GraphCanvasManager", MagicMock(return_value=manager))
-        route = SimpleNamespace(
-            graph=SimpleNamespace(node_wrappers={f"n{i}": object() for i in range(node_count)}, filestem="g")
-        )
-        context.session_id = "session-1"
-        GraphEditor._build_canvas(editor, context, route)  # type: ignore[arg-type]
-        return manager
-
-    def test_a_large_graph_fits_its_bounds_when_the_canvas_mounts(self, monkeypatch):
-        manager = self._built(monkeypatch, graph_editor_module.CHUNKED_LOAD_THRESHOLD)
-        zoom = manager.zoom_container
-
-        zoom._on_ready()
-
-        zoom.fit_to_rect.assert_called_once_with(10.0, 20.0, 700.0, 400.0)
-        zoom.center_on_content.assert_not_called()
-
-    def test_a_large_graph_still_fits_its_drawn_cards_once_mounted(self, monkeypatch):
-        manager = self._built(monkeypatch, graph_editor_module.CHUNKED_LOAD_THRESHOLD)
-
-        kwargs = manager.start_chunked_sync.call_args.kwargs
-        assert kwargs["on_nodes_mounted"] == manager.zoom_container.center_on_content
-
-    def test_a_small_graph_does_not_measure_its_bounds(self, monkeypatch):
-        """Only a chunked load fits to saved bounds; a small graph's walk over every node is wasted."""
-        manager = self._built(monkeypatch, 3)
-
-        manager.visual_layer.content_bounds.assert_not_called()
-
-    def test_a_small_graph_fits_its_drawn_cards(self, monkeypatch):
-        manager = self._built(monkeypatch, graph_editor_module.CHUNKED_LOAD_THRESHOLD - 1)
-
-        assert manager.zoom_container._on_ready == manager.zoom_container.center_on_content
-
-
-class TestShowSessionSelection:
-    """``show_session_selection`` prunes the session's selection to what the canvas draws."""
-
-    @staticmethod
-    def _manager(shown_nodes: set[str], shown_edges: set[str], edit: Any) -> Any:
-        manager: Any = object.__new__(GraphCanvasManager)
-        manager._session = MagicMock()
-        manager._session.context.data = {EditState: edit}
-        manager.visual_layer = MagicMock()
-        manager.visual_layer.shows_node.side_effect = lambda n: n in shown_nodes
-        manager.visual_layer.shows_edge.side_effect = lambda e: e in shown_edges
-        manager.selection = SimpleNamespace(selected_nodes=set(), selected_edges=set())
-        return manager
-
-    @staticmethod
-    def _edit(nodes: set[str], active: str | None) -> Any:
-        return SimpleNamespace(
-            selected_nodes=set(nodes),
-            selected_edges=set(),
-            active_node=SimpleNamespace(node_id=active, registry_key="k") if active else None,
-            active_edge=None,
-        )
-
-    def test_the_selection_is_pruned_to_the_canvas_and_pushed(self):
-        edit = self._edit({"a", "b"}, active="a")
-        manager = self._manager({"a"}, set(), edit)
-
-        manager.show_session_selection()
-
-        assert edit.selected_nodes == {"a"}
-        assert manager.selection.selected_nodes == {"a"}
-        assert edit.active_node.node_id == "a"
-        args = manager.visual_layer.sync_selections.call_args
-        assert args.args[0] == {"a"}
-        assert args.kwargs["active"] == {"kind": "node", "id": "a"}
-        assert isinstance(manager._session.publish.call_args.args[0], SelectionMoved)
-
-    def test_an_active_node_the_canvas_does_not_show_is_cleared(self):
-        edit = self._edit({"a", "b"}, active="b")
-        manager = self._manager({"a"}, set(), edit)
-        manager._session.context.active_component = "k"
-
-        manager.show_session_selection()
-
-        assert edit.active_node is None
-        assert manager._session.context.active_component is None
-        assert manager.visual_layer.sync_selections.call_args.kwargs["active"] == {"kind": "", "id": ""}
-
-    def test_patch_stage_patch_round_trip_keeps_only_what_both_show(self):
-        edit = self._edit({"a", "b"}, active="a")
-        stage = self._manager({"a"}, set(), edit)
-        patch = self._manager({"a", "b"}, set(), edit)
-
-        stage.show_session_selection()
-        patch.show_session_selection()
-
-        assert edit.selected_nodes == {"a"}
-        assert patch.selection.selected_nodes == {"a"}
-
-
-class TestActiveNodeRedrawn:
-    """The level's first canvas tells the session's panels when the selected node is redrawn."""
-
-    @staticmethod
-    def _mount_both(monkeypatch: Any, first: str) -> tuple[Any, Any, dict[str, Any]]:
-        editor, context, _ = _real_mount_editor(monkeypatch)
-        level = editor._levels[DOCUMENT_LEVEL]
-        level.view = first
-        built: dict[str, Any] = {}
-
-        def build_canvas(*_args: Any, **kwargs: Any) -> Any:
-            manager = SimpleNamespace(visual_layer=SimpleNamespace(on_nodes_redrawn=None))
-            built[kwargs["view"]] = manager
-            return manager
-
-        editor._build_canvas = build_canvas  # type: ignore[method-assign]
-        second = "patch" if first == "stage" else "stage"
-        GraphEditor._mount_view(editor, context, level, first)
-        GraphEditor._mount_view(editor, context, level, second)
-        return editor, context, built
-
-    @pytest.mark.parametrize("first", ["patch", "stage"])
-    def test_only_the_first_canvas_reports_redrawn_nodes(self, monkeypatch, first):
-        _editor_, _context, built = self._mount_both(monkeypatch, first)
-        second = "patch" if first == "stage" else "stage"
-
-        assert built[first].visual_layer.on_nodes_redrawn is not None
-        assert built[second].visual_layer.on_nodes_redrawn is None
-
-    def test_a_redraw_of_the_selected_node_publishes(self, monkeypatch):
-        from haybale_graph_editor.signals import ActiveNodeRedrawn
-
-        _editor_, context, built = self._mount_both(monkeypatch, "patch")
-        selected, other = MagicMock(), MagicMock()
-        context.data = {EditState: SimpleNamespace(active_node=selected)}
-        context.session = MagicMock()
-
-        built["patch"].visual_layer.on_nodes_redrawn([other, selected])
-
-        context.session.publish.assert_called_once_with(ActiveNodeRedrawn())
-
-    @pytest.mark.parametrize("active", ["other", "none"])
-    def test_a_redraw_of_another_node_publishes_nothing(self, monkeypatch, active):
-        _editor_, context, built = self._mount_both(monkeypatch, "patch")
-        other = MagicMock()
-        context.data = {EditState: SimpleNamespace(active_node=MagicMock() if active == "other" else None)}
-        context.session = MagicMock()
-
-        built["patch"].visual_layer.on_nodes_redrawn([other])
-
-        context.session.publish.assert_not_called()
+    batches: list[Any] = []
+
+    def seen(result: Any) -> None:
+        if result.nodes.get(node) is ChangeReason.NODE_REDRAW_REQUESTED:
+            batches.append(result)
+
+    graph = opened.entry.graph
+    graph.force_validation()  # the nodes added before the draw, as a graph opened from its file is
+    graph.subscribe_to_validation(seen)
+    return batches

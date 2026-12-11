@@ -1,349 +1,353 @@
-"""Stage view edits like patch view: canvas events, menus, toolbar polls and the stage rows."""
+"""The stage view edits like the patch view: gestures, the lock, menus, the selection toolbar and commands.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens on its stage canvas; each event
+comes from the browser as the canvas's Vue component emits it. A test reads the graph, the
+session, the menus open on the page or what the server sent the browser back.
+"""
 
 from __future__ import annotations
 
-import functools
-from collections.abc import Callable
-from types import SimpleNamespace
+from collections.abc import Iterator
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.access import level_mode
-from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
-from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-from haybale_graph_editor.editors.graph_canvas.handlers.context_menu import (
-    ContextMenuHandlers,
-    SessionContextMenuProvider,
-)
-from haybale_graph_editor.editors.graph_canvas.handlers.interaction import InteractionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.selection import SelectionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import (
-    SelectionToolbarHandlers,
-    SelectionToolbarProvider,
-)
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haybale_graph_editor.panels.graph.menu.selection.stage import (
-    AddToStageMenuPanel,
-    RemoveFromStageMenuPanel,
-)
+from haybale_graph_editor.editors.graph_canvas.handlers.selection import DUPLICATE_OFFSET
 from haybale_graph_editor.states.edit_state import EditState
-from haybale_graph_editor.surfaces import SelectionMenu
-from haywire.core.access import AccessTier
-from haywire.core.graph.edit_route import EditRoute
-from haywire.core.graph.editor import Editor
+from haywire.api.workbench import hui
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.node.layout import PATCH, STAGE
+from haywire.core.signals import Cut, Duplicate, ToggleLock
 from haywire.ui.components.graph.event_definitions import (
-    AddToStageEvent,
     ContextMenuCanvasEvent,
     ContextMenuEdgeEvent,
-    EdgeCreatedEvent,
-    NodeCreateRequestEvent,
+    ContextMenuSelectedEvent,
     RemoveFromStageEvent,
     SelectionChangedEvent,
-    SyncEdgeReconnectEvent,
     UserDragEndEvent,
     UserDragStartEvent,
     UserDragUpdateEvent,
-    UserPasteClipboardEvent,
     UserRemoveEvent,
-    UserResizeEndEvent,
 )
-from tests.conftest import edit_route
-
-pytestmark = pytest.mark.unit
-
-
-# ---------------------------------------------------------------------------
-# Dispatch on a stage canvas
-# ---------------------------------------------------------------------------
-
-_SOURCES = (
-    VisualLayerHandlers,
-    SelectionHandlers,
-    InteractionHandlers,
-    ContextMenuHandlers,
-    SelectionToolbarHandlers,
+from haywire.ui.components.popup.popup import Popup
+from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import (
+    OpenGraph,
+    browser_sends,
+    canvas_of,
+    open_graph_editor,
+    record_browser,
 )
+from tests.graph_editor.test_canvas_event_gating import _open_popups, _select_and_report_bounds
+from tests.graph_editor.test_graph_editor_views import _on_stage, _show, _view_on_screen
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_PRINT = "haybale-testing:node:PrintProbeNode"
+_ANNOTATION = "haywire-core:node:AnnotationNode"
 
 
-def _recording_map(calls: list[str]) -> dict[str, Callable]:
-    """The real handler map, each handler replaced by one that records its event type."""
-    sources = [object.__new__(cls) for cls in _SOURCES]
-    real = build_event_handler_map(sources)
-    recorded: dict[str, Callable] = {}
-    for event_type, handler in real.items():
-
-        def record(event, _t=event_type):
-            calls.append(_t)
-
-        # Keeps the _handles_event_* markers the dispatcher reads.
-        recorded[event_type] = functools.wraps(handler)(record)
-    return recorded
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-def _manager(channel, tier: AccessTier = AccessTier.EDIT) -> tuple[Any, list[str]]:
-    calls: list[str] = []
-    manager: Any = object.__new__(GraphCanvasManager)
-    manager.route = EditRoute(lambda: MagicMock(), lambda: level_mode(tier.satisfies, False))
-    manager.channel = channel
-    manager.visual_layer = MagicMock()
-    manager._event_handlers = _recording_map(calls)
-    return manager, calls
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
 
 
-_EDIT_EVENTS = [
-    UserDragStartEvent(nodes=["a"]),
-    UserDragUpdateEvent(positions={"a": {"x": 1.0, "y": 2.0}}),
-    UserDragEndEvent(nodes=["a"]),
-    UserResizeEndEvent(nodeId="a", width=200.0, height=100.0, size_adapt="manual"),
-    SelectionChangedEvent(selectedNodes=["a"], selectedEdges=[]),
-    UserRemoveEvent(nodes=["a"], edges=[]),
-    RemoveFromStageEvent(node_ids=["a"]),
-    AddToStageEvent(node_ids=["a"]),
-    UserPasteClipboardEvent(canvasX=0.0, canvasY=0.0, clipboardText=""),
-    NodeCreateRequestEvent(registryKey="k", position={"x": 0.0, "y": 0.0}),
-    EdgeCreatedEvent(sourceNodeId="a", outletPinId="o", sinkNodeId="b", inletPinId="i"),
-    SyncEdgeReconnectEvent(edge_id="e", anchorNodeId="a", anchorPinId="o", anchorEnd="outlet"),
-]
-
-
-@pytest.mark.parametrize("event", _EDIT_EVENTS, ids=lambda e: type(e).__name__)
-def test_stage_canvas_runs_every_edit_gesture_at_edit(event):
-    manager, calls = _manager(STAGE)
-    manager._handle_canvas_event(event)
-    assert calls == [event.event_type]
-
-
-def test_stage_and_patch_canvases_dispatch_the_same_events_at_every_tier():
-    for tier in (AccessTier.VIEW, AccessTier.OPERATE, AccessTier.EDIT, AccessTier.ADMIN):
-        stage, stage_calls = _manager(STAGE, tier)
-        patch_, patch_calls = _manager(PATCH, tier)
-        for event in _EDIT_EVENTS:
-            stage._handle_canvas_event(event)
-            patch_._handle_canvas_event(event)
-        assert stage_calls == patch_calls, tier
-
-
-def test_a_locked_stage_canvas_is_capped_at_operate_as_in_patch_view():
-    for channel in (STAGE, PATCH):
-        manager, calls = _manager(channel, tier=AccessTier.OPERATE)
-        manager._handle_canvas_event(UserRemoveEvent(nodes=["a"], edges=[]))
-        assert calls == [], channel
-        manager._handle_canvas_event(SelectionChangedEvent(selectedNodes=["a"], selectedEdges=[]))
-        assert calls == ["selectionChanged"], channel  # selecting is looking
-
-
-def test_a_refused_stage_drag_snaps_back():
-    manager, calls = _manager(STAGE, tier=AccessTier.OPERATE)
-    manager._handle_canvas_event(UserDragEndEvent(nodes=["a", "b"]))
-    manager.visual_layer.resync_positions.assert_called_once_with(["a", "b"])
-
-
-def test_stage_canvas_duplicates_and_cuts():
-    manager, _ = _manager(STAGE)
-    manager.selection = MagicMock()
-    manager.copy_selection = MagicMock()
-    manager.delete_selection = MagicMock()
-    manager._own_selection = MagicMock(return_value=(["a"], []))
-    manager.duplicate_selection()
-    manager.cut_selection()
-    manager.selection.duplicate_selection.assert_called_once_with(["a"], [])
-    manager.copy_selection.assert_called_once_with()
-    manager.delete_selection.assert_called_once_with()
-
-
-# ---------------------------------------------------------------------------
-# Menus
-# ---------------------------------------------------------------------------
-
-
-def _handlers() -> tuple[ContextMenuHandlers, MagicMock]:
-    provider = MagicMock()
-    handlers = ContextMenuHandlers(visual_layer=MagicMock(), provider=provider)
-    return handlers, provider
-
-
-def test_the_background_menu_opens():
-    handlers, provider = _handlers()
-    handlers.process_context_menu(ContextMenuCanvasEvent(screenX=1, screenY=2, canvasX=3, canvasY=4))
-    provider.on_canvas_context.assert_called_once()
-
-
-def test_the_edge_menu_opens():
-    handlers, provider = _handlers()
-    handlers.process_context_menu(
-        ContextMenuEdgeEvent(screenX=1, screenY=2, canvasX=3, canvasY=4, edge_id="e")
+async def _stage(user: Any, studio: Any, *on_stage: int) -> OpenGraph:
+    """An editor on its stage canvas over two nodes; those at ``on_stage`` (both by default) are on it."""
+    opened = await open_graph_editor(
+        user, studio, nodes=[_PRINT, _PRINT], prepare=_on_stage(*(on_stage or (0, 1)), open_view="stage")
     )
-    provider.on_edge_context.assert_called_once()
+    assert _view_on_screen(user) == "stage"
+    _ticked(opened)  # the studio's tick has run since the graph was made
+    staged = [opened.nodes[i] for i in on_stage or (0, 1)]
+    assert await eventually(lambda: _cards(user) == set(staged)), "the canvas has mounted its cards"
+    return opened
 
 
-def test_the_selection_menu_is_the_selection_menu():
-    provider: Any = object.__new__(SessionContextMenuProvider)
-    provider._context = MagicMock()
-    provider._open_menu = MagicMock()
-    provider.on_selection_context((1, 2), ["a"], [])
-    provider._open_menu.assert_called_once_with(SelectionMenu, (1, 2))
+def _cards(user: Any) -> set[str]:
+    """The ids of the nodes whose card the canvas on screen shows."""
+    return {el.props["data-node-id"] for el in canvas_of(user).descendants() if "data-node-id" in el.props}
 
 
-def test_the_toolbar_provider_forwards_the_stage_verbs():
-    menu_provider = MagicMock()
-    toolbar: Any = object.__new__(SelectionToolbarProvider)
-    toolbar._menu_provider = menu_provider
-    toolbar.add_to_stage()
-    toolbar.remove_from_stage()
-    menu_provider.add_to_stage.assert_called_once_with()
-    menu_provider.remove_from_stage.assert_called_once_with()
+def _props(opened: OpenGraph, node: str) -> Any:
+    return opened.entry.graph.get_node_wrapper(node).node.props
 
 
-def test_both_hosts_satisfy_the_stage_verbs():
-    for host in (SessionContextMenuProvider, SelectionToolbarProvider):
-        for verb in ("add_to_stage", "remove_from_stage"):
-            assert hasattr(host, verb), f"{host.__name__} lacks {verb}"
+def _selected(opened: OpenGraph) -> set[str]:
+    return set(opened.session.context.data[EditState].selected_nodes)
 
 
-def _ctx(flags: dict[str, bool]):
-    """A context whose selection is every node in ``flags``, each on or off stage."""
-    wrappers = {
-        nid: SimpleNamespace(node=SimpleNamespace(props=SimpleNamespace(on_stage=on)))
-        for nid, on in flags.items()
+def _select(user: Any, *nodes: str) -> None:
+    browser_sends(
+        user, SelectionChangedEvent(selectedNodes=list(nodes), selectedEdges=[], activeNodeId=nodes[0])
+    )
+
+
+def _ticked(opened: OpenGraph) -> bool:
+    """Run the graph's validation, as the studio's tick does; a canvas follows what it reports."""
+    opened.entry.graph.force_validation()
+    return True
+
+
+def _send(user: Any, opened: OpenGraph, *commands: type) -> None:
+    with user:
+        for command in commands:
+            opened.session.publish(command(binding_id=opened.wrapper.editor_binding_id))
+
+
+# ---------------------------------------------------------------------------
+# gestures
+# ---------------------------------------------------------------------------
+
+
+async def test_a_drag_on_the_stage_moves_the_card_on_the_stage_only(studio_user, studio):
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+    patch_before = _props(opened, node).get_position(PATCH)
+
+    browser_sends(studio_user, UserDragStartEvent(nodes=[node]))
+    browser_sends(studio_user, UserDragUpdateEvent(positions={node: {"x": 900.0, "y": 700.0}}))
+    browser_sends(studio_user, UserDragEndEvent(nodes=[node]))
+
+    assert await eventually(
+        lambda: STAGE.to_canvas(*_props(opened, node).get_position(STAGE)) == (900.0, 700.0)
+    )
+    assert _props(opened, node).get_position(PATCH) == patch_before
+
+
+async def test_a_removal_on_the_stage_deletes_the_node_in_one_undo_step(studio_user, studio):
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
+    assert await eventually(lambda: opened.entry.graph.get_node_wrapper(node) is None)
+
+    assert opened.entry.editor.undo()
+    assert opened.entry.graph.get_node_wrapper(node) is not None
+
+
+async def test_taking_a_node_off_the_stage_takes_it_out_of_the_stage_selection(studio_user, studio):
+    opened = await _stage(studio_user, studio)
+    node, other = opened.nodes
+    _select(studio_user, node, other)
+    assert await eventually(lambda: _selected(opened) == {node, other})
+
+    browser_sends(studio_user, RemoveFromStageEvent(node_ids=[node]))
+    assert await eventually(lambda: _props(opened, node).on_stage is False)
+
+    assert await eventually(lambda: _ticked(opened) and _cards(studio_user) == {other})
+    assert _selected(opened) == {other}
+
+
+# ---------------------------------------------------------------------------
+# below edit: the tier and the lock
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("below", [AccessTier.VIEW, AccessTier.OPERATE])
+async def test_below_edit_the_stage_refuses_a_removal_and_takes_a_selection(
+    studio_user, studio, tier, below
+):
+    tier(below)
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
+    _select(studio_user, node)
+
+    assert await eventually(lambda: _selected(opened) == {node}), "selecting is looking"
+    assert opened.entry.graph.get_node_wrapper(node) is not None
+
+
+async def test_a_locked_stage_refuses_a_removal(studio_user, studio):
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+    _send(studio_user, opened, ToggleLock)
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[node], edges=[]))
+    _select(studio_user, node)
+
+    assert await eventually(lambda: _selected(opened) == {node})
+    assert opened.entry.graph.get_node_wrapper(node) is not None
+
+
+async def test_a_refused_stage_drag_puts_the_card_back_where_it_sits_on_the_stage(studio_user, studio, tier):
+    """The browser already moved the card; the server sends it back to its stage spot, not its patch one."""
+    tier(AccessTier.OPERATE)
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+    sent = record_browser(studio_user)
+
+    browser_sends(studio_user, UserDragEndEvent(nodes=[node]))
+
+    assert await eventually(lambda: bool(sent.of_type("syncNodePosition")))
+    x, y = STAGE.to_canvas(*_props(opened, node).get_position(STAGE))
+    assert sent.of_type("syncNodePosition") == [{"nodeId": node, "position": {"x": x, "y": y}}]
+
+
+# ---------------------------------------------------------------------------
+# menus and the selection toolbar
+# ---------------------------------------------------------------------------
+
+_AT: dict[str, Any] = {"screenX": 1, "screenY": 2, "canvasX": 3, "canvasY": 4}
+
+
+def _linked(entry: Any) -> None:
+    """Put both annotations on the stage, linked as the stage shows a link."""
+    _on_stage(0, 1, open_view="stage")(entry)
+    first, second = entry.graph.node_wrappers
+    assert entry.editor.create_edge(first, "bottom_0", second, "top_0")
+
+
+def _menus(opened: OpenGraph) -> dict[str, Any]:
+    (edge,) = opened.entry.graph.edge_wrappers
+    return {
+        "background": ContextMenuCanvasEvent(**_AT),
+        "edge": ContextMenuEdgeEvent(**_AT, edge_id=edge),
+        "selection": ContextMenuSelectedEvent(**_AT, selectedNodes=[opened.nodes[0]], selectedEdges=[]),
     }
-    graph = SimpleNamespace(get_node_wrapper=wrappers.get)
-    edit = SimpleNamespace(selected_nodes=set(flags), selected_edges=set(), active_graph=graph)
-    data = MagicMock()
-    data.__getitem__.side_effect = lambda key: edit if key is EditState else MagicMock()
-    return SimpleNamespace(data=data)
 
 
-def test_add_to_stage_row_shows_for_off_stage_nodes_in_either_view():
-    assert AddToStageMenuPanel.poll(_ctx({"a": False})) is True
-    assert AddToStageMenuPanel.poll(_ctx({"a": False, "b": True})) is True
-    assert AddToStageMenuPanel.poll(_ctx({"a": True})) is False
-    assert AddToStageMenuPanel.poll(_ctx({})) is False
-    assert AddToStageMenuPanel.class_identity.surface is SelectionMenu
+@pytest.mark.parametrize("menu", ["background", "edge", "selection"])
+async def test_a_context_menu_opens_on_the_stage(studio_user, studio, menu):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_ANNOTATION, _ANNOTATION], prepare=_linked)
+    assert _view_on_screen(studio_user) == "stage"
+
+    browser_sends(studio_user, _menus(opened)[menu])
+
+    assert await eventually(lambda: len(_open_popups(studio_user)) == 1)
 
 
-def test_remove_from_stage_row_shows_for_on_stage_nodes_in_either_view():
-    assert RemoveFromStageMenuPanel.poll(_ctx({"a": True})) is True
-    assert RemoveFromStageMenuPanel.poll(_ctx({"a": False, "b": True})) is True
-    assert RemoveFromStageMenuPanel.poll(_ctx({"a": False})) is False
-    assert RemoveFromStageMenuPanel.class_identity.surface is SelectionMenu
+def _stage_rows(popup: Popup) -> dict[str, Any]:
+    """The rows in ``popup`` that put the selection on the stage or take it off, by their icon."""
+    rows: dict[str, Any] = {}
+    for icon in popup.descendants():
+        if isinstance(icon, ui.icon) and icon.props.get("name") in (
+            hui.icon.stage_add,
+            hui.icon.stage_remove,
+        ):
+            assert icon.parent_slot is not None
+            row = icon.parent_slot.parent
+            rows["add" if icon.props["name"] == hui.icon.stage_add else "remove"] = row
+    return rows
 
 
-@pytest.mark.parametrize("cls", [AddToStageMenuPanel, RemoveFromStageMenuPanel])
-def test_the_stage_verbs_need_edit(cls):
-    assert cls.class_identity.requires is AccessTier.EDIT
+async def _selection_menu(user: Any, opened: OpenGraph, *nodes: str) -> dict[str, Any]:
+    """Right-click the selection ``nodes``; return the stage rows of the menu that opens."""
+    _select(user, *nodes)
+    browser_sends(user, ContextMenuSelectedEvent(**_AT, selectedNodes=list(nodes), selectedEdges=[]))
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (menu,) = _open_popups(user)
+    return _stage_rows(menu)
 
 
-def test_the_provider_emits_the_stage_events_for_the_selection():
-    provider: Any = object.__new__(SessionContextMenuProvider)
-    provider._context = _ctx({"a": False, "b": False})
-    provider._emit = MagicMock()
-    provider.add_to_stage()
-    provider.remove_from_stage()
-    added, removed = (c.args[0] for c in provider._emit.call_args_list)
-    assert isinstance(added, AddToStageEvent)
-    assert isinstance(removed, RemoveFromStageEvent)
-    assert sorted(added.node_ids) == ["a", "b"]
-    assert sorted(removed.node_ids) == ["a", "b"]
+async def test_the_stage_selection_menu_takes_a_node_off_the_stage(studio_user, studio):
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+
+    rows = await _selection_menu(studio_user, opened, node)
+    assert set(rows) == {"remove"}, "an on-stage selection has nothing to add"
+    UserInteraction(studio_user, {rows["remove"]}, None).click()
+
+    assert await eventually(lambda: _props(opened, node).on_stage is False)
+
+
+async def test_the_patch_selection_menu_puts_a_node_on_the_stage(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    node = opened.nodes[0]
+
+    rows = await _selection_menu(studio_user, opened, node)
+    assert set(rows) == {"add"}, "an off-stage selection has nothing to remove"
+    UserInteraction(studio_user, {rows["add"]}, None).click()
+
+    assert await eventually(lambda: _props(opened, node).on_stage is True)
+
+
+async def test_a_selection_half_on_the_stage_is_offered_both_rows(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT], prepare=_on_stage(0))
+
+    assert set(await _selection_menu(studio_user, opened, *opened.nodes)) == {"add", "remove"}
+
+
+def _icons(popup: Popup) -> set[str]:
+    """What the toolbar shows: the icon of each of its buttons and rows."""
+    return {
+        str(el.props.get("icon") or el.props.get("name"))
+        for el in popup.descendants()
+        if isinstance(el, ui.button | ui.icon) and (el.props.get("icon") or el.props.get("name"))
+    }
+
+
+async def _toolbar(user: Any, node: str) -> Popup:
+    await _select_and_report_bounds(user, node)
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (toolbar,) = _open_popups(user)
+    return toolbar
+
+
+async def test_the_selection_toolbar_on_the_stage_offers_what_it_offers_in_the_patch(studio_user, studio):
+    opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+    on_stage = _icons(await _toolbar(studio_user, node))
+
+    _show(studio_user, "patch")
+    assert await eventually(lambda: _view_on_screen(studio_user) == "patch")
+    in_patch = _icons(await _toolbar(studio_user, node))
+
+    assert on_stage
+    assert on_stage == in_patch
+
+
+@pytest.mark.parametrize(("row", "on_stage"), [("remove", False), ("add", True)])
+async def test_the_selection_toolbar_moves_a_node_on_or_off_the_stage(studio_user, studio, row, on_stage):
+    if on_stage:
+        opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    else:
+        opened = await _stage(studio_user, studio)
+    node = opened.nodes[0]
+
+    rows = _stage_rows(await _toolbar(studio_user, node))
+    UserInteraction(studio_user, {rows[row]}, None).click()
+
+    assert await eventually(lambda: _props(opened, node).on_stage is on_stage)
 
 
 # ---------------------------------------------------------------------------
-# Delete in stage view is the ordinary delete
+# commands
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.integration
-def test_delete_in_stage_view_deletes_the_node(graph_with_library_system, library_system):
-    from haybale_testing.nodes.testbed.print_probe import PrintProbeNode
+async def test_duplicate_on_the_stage_puts_the_copy_beside_the_original_on_the_stage(studio_user, studio):
+    opened = await _stage(studio_user, studio, 0)
+    original = opened.nodes[0]
+    x, y = _props(opened, original).get_position(STAGE)
 
-    graph = graph_with_library_system
-    editor = Editor(graph, library_system.get_node_factory())
-    key = PrintProbeNode.class_identity.registry_key
-    wrapper = graph.create_node_wrapper(key, position=(0.0, 0.0))
-    node_id = wrapper.node_id
-    editor.add_to_stage([node_id])
+    _select(studio_user, original)
+    _send(studio_user, opened, Duplicate)
 
-    layer: Any = object.__new__(VisualLayerHandlers)
-    layer.route = edit_route(editor)
-    layer.graph = graph
-    layer.channel = STAGE
-    layer.node_panels = {}
-    layer.is_locked = lambda _nid: False
-
-    manager, _ = _manager(STAGE)
-    manager._event_handlers = build_event_handler_map([layer])
-
-    with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui.notify"):
-        manager._handle_canvas_event(UserRemoveEvent(nodes=[node_id], edges=[]))
-        assert graph.get_node_wrapper(node_id) is None
-        assert editor.undo()
-        assert graph.get_node_wrapper(node_id) is not None
+    assert await eventually(lambda: len(opened.entry.graph.node_wrappers) == 3)
+    (copy,) = set(opened.entry.graph.node_wrappers) - set(opened.nodes)
+    assert _props(opened, copy).on_stage is True
+    assert _props(opened, copy).get_position(STAGE) == (x + DUPLICATE_OFFSET, y + DUPLICATE_OFFSET)
 
 
-# --- the selection toolbar polls as in patch view ---------------------------
+async def test_cut_on_the_stage_takes_the_selection(studio_user, studio):
+    opened = await _stage(studio_user, studio, 0)
+    on_stage, off_stage = opened.nodes
+    _select(studio_user, on_stage)
 
+    _send(studio_user, opened, Cut)
 
-def _toolbar_ctx():
-    """A context with one unlocked node selected."""
-    node = SimpleNamespace(props=SimpleNamespace(on_stage=True, locked=False))
-    wrapper = SimpleNamespace(node=node)
-    graph = SimpleNamespace(get_node_wrapper=lambda _nid: wrapper)
-    edit = SimpleNamespace(
-        selected_nodes={"a"}, selected_edges=set(), active_graph=graph, active_node=wrapper
-    )
-    data = MagicMock()
-    data.__getitem__.side_effect = lambda key: edit if key is EditState else MagicMock()
-    return SimpleNamespace(data=data)
-
-
-def test_the_toolbar_panels_poll_in_a_stage_view_as_in_patch_view():
-    from haybale_graph_editor.panels.graph.toolbar.appearance import AppearanceToolbarPanel
-    from haybale_graph_editor.panels.graph.toolbar.selection import (
-        CollapseToolbarPanel,
-        LockToolbarPanel,
-    )
-    from haybale_graph_editor.panels.graph.toolbar.style import EdgeStyleToolbarPanel
-
-    ctx = _toolbar_ctx()
-    with (
-        patch("haybale_graph_editor.panels.graph.toolbar.selection.is_reroute_node", return_value=False),
-        patch(
-            "haybale_graph_editor.panels.graph.toolbar.selection.selection_has_locked", return_value=False
-        ),
-        patch("haybale_graph_editor.panels.graph.toolbar.selection.locked_bag", return_value=object()),
-        patch(
-            "haybale_graph_editor.panels.graph.toolbar.appearance.node_appearance_subject",
-            return_value=SimpleNamespace(editable=True),
-        ),
-        patch(
-            "haybale_graph_editor.panels.graph.toolbar.style.edge_style_subject",
-            return_value=SimpleNamespace(editable=True),
-        ),
-    ):
-        polls = {
-            "collapse": CollapseToolbarPanel.poll(ctx),
-            "appearance": AppearanceToolbarPanel.poll(ctx),
-            "lock": LockToolbarPanel.poll(ctx),
-            "style": EdgeStyleToolbarPanel.poll(ctx),
-        }
-    assert polls == {"collapse": True, "appearance": True, "lock": True, "style": True}
-
-
-# --- a node leaving the stage leaves the stage canvas's selection ---------
-
-
-def test_a_node_unmounted_from_the_stage_canvas_is_reported_for_selection_pruning():
-    layer: Any = object.__new__(VisualLayerHandlers)
-    layer.channel = STAGE
-    layer.node_panels = {"n1": MagicMock()}
-    layer.on_node_unmounted = MagicMock()
-    layer.remove_node_visual = MagicMock()
-    wrapper = SimpleNamespace(node=SimpleNamespace(props=SimpleNamespace(on_stage=False)))
-    layer.graph = SimpleNamespace(get_node_wrapper=lambda _nid: wrapper)
-
-    layer._follow_membership("n1", [])
-
-    layer.remove_node_visual.assert_called_once_with("n1")
-    layer.on_node_unmounted.assert_called_once_with("n1")
+    assert await eventually(lambda: opened.entry.graph.get_node_wrapper(on_stage) is None)
+    assert opened.entry.graph.get_node_wrapper(off_stage) is not None
