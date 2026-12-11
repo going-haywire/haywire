@@ -124,6 +124,8 @@ and 10; the convention it reads is in
 # After the PR merged: delete the local and remote branch, and the worktree.
 uv run python scripts/finish.py fix/edge-drag
 uv run python scripts/finish.py fix/old-idea --abandon   # PR closed without a merge (the user's word)
+uv run python scripts/finish.py chore/elsewhere          # no PR, no commits beyond master
+uv run python scripts/finish.py fix/edge-drag --require-pr  # only after a PR (T3's settle script)
 
 # Leftovers across the clone: list, then clean what is merged.
 uv run python scripts/finish.py --sweep
@@ -132,7 +134,8 @@ uv run python scripts/finish.py --sweep --yes [--abandon]
 
 The only way agents delete branches: the hook blocks the raw local and remote deletions.
 It refuses unless the branch's PR is merged (or closed, with `--abandon`) and the local
-branch holds nothing the PR's head lacks. Inside the branch's worktree it detaches the
+branch holds nothing the PR's head lacks, or the branch has no PR and neither it nor its
+remote branch holds a commit not on `master` (refused with `--require-pr`). Inside the branch's worktree it detaches the
 folder at `master`; from another folder it removes a clean worktree. A contributor's
 clone reads the PR on `upstream` and deletes on the fork (`origin`). Running it again is
 a no-op. Output is `key: value` lines (`--json` for one object); exit 1 means refused or

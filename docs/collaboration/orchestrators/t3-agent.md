@@ -79,9 +79,11 @@ the worktree and the branch from local `master` (#198). Instead the lead checks 
 CI itself (step 4), then re-settles the thread, and the settle script runs `finish`.
 
 The settle script from `t3.json`, once imported into the T3 project, runs each time a
-worktree thread settles: from the main folder it runs `finish <branch>`, which removes the
-worktree and both branches, or removes a worktree left detached. `finish` refuses before the
-merge, so an early settle removes nothing.
+worktree thread settles: from the main folder it runs `finish --require-pr <branch>`, which
+removes the worktree and both branches, or removes a worktree left detached. `finish` refuses
+before the merge, so an early settle removes nothing. With `--require-pr` a branch with no PR
+stays too, even one with no commits of its own (a task whose work all landed in other
+repositories): the lead finishes that one with a plain `finish <branch>` from the main folder.
 
 **Re-settle after a merge.** A task thread can settle by itself before its PR merges (when
 its last turn ends); the settle script then finds the PR unmerged and leaves everything.
