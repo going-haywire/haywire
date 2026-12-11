@@ -4,14 +4,18 @@
 The only way agents delete branches: the hook blocks raw ``git branch -D`` and
 ``git push --delete``. ``finish`` deletes a branch only after it has found the
 branch's pull request and seen it merged, and only when every commit of the local
-branch is in the pull request's head or on the default branch.
+branch is in the pull request's head or on the default branch. A branch with no pull
+request is deleted only when it holds nothing beyond the default branch.
 
 ``finish <branch>``
-    Refuses ``master``, ``main`` and ``gh-pages``. Refuses unless the pull request is
-    ``MERGED``, or ``CLOSED`` with ``--abandon`` (the user's word), and refuses when
-    the local branch has a commit found neither in the pull request's head nor on
-    ``<remote>/<default branch>`` (fetched first; a failed fetch refuses), so a branch
-    re-created from the default branch is finished. Inside the branch's
+    Refuses ``master``, ``main``, ``gh-pages`` and the default branch. Refuses unless the
+    pull request is ``MERGED``, or ``CLOSED`` with ``--abandon`` (the user's word), and
+    refuses when the local branch has a commit found neither in the pull request's head
+    nor on ``<remote>/<default branch>`` (fetched first; a failed fetch refuses), so a
+    branch re-created from the default branch is finished. A branch with no pull request
+    is finished when neither its local nor its remote branch has a commit not on
+    ``<remote>/<default branch>`` (a task whose work all landed in other repositories),
+    and refused otherwise. Inside the branch's
     worktree it detaches to ``<remote>/<default branch>``; from another folder it
     removes the branch's worktree if that is clean. Either way it first stops the
     worktree's studio when it runs in a scope of its own (``studio.py start`` on Linux):
@@ -20,8 +24,9 @@ branch is in the pull request's head or on the default branch.
     and the remote branch if it still exists. Running it again changes nothing.
 ``finish --sweep``
     Lists leftovers: local branches whose pull request merged or closed or whose
-    upstream is gone, remote branches of finished pull requests, and detached clean
-    worktrees. Acts only with ``--yes``; closed pull requests also need ``--abandon``.
+    upstream is gone, remote branches of finished pull requests, branches with no pull
+    request and nothing beyond the default branch, and detached clean worktrees. Acts
+    only with ``--yes``; closed pull requests also need ``--abandon``.
 
 Works in any GitHub repository of the organisation, core or a library. A maintainer's
 clone has one remote, ``origin`` (the organisation's repository). A contributor's has
@@ -227,6 +232,45 @@ def pull_requests(ctx: Context, branch: str | None = None) -> dict[str, dict]:
 # --- finishing one branch ----------------------------------------------------
 
 
+def fetch_default(ctx: Context, branch: str) -> str:
+    """Fetch the default branch and return its remote ref; a failed fetch refuses *branch*."""
+    target = f"{ctx.pr_remote}/{ctx.default_branch}"
+    try:
+        run("git", "fetch", "--quiet", ctx.pr_remote, ctx.default_branch)
+    except CommandFailed as exc:
+        raise Refused(f"cannot compare {branch} with {target}: {exc}") from exc
+    return target
+
+
+def commits_off(target: str, rev: str, *also: str) -> int:
+    """Count the commits of *rev* found neither on *target* nor in any of *also*."""
+    return int(run("git", "rev-list", "--count", rev, *(f"^{ref}" for ref in also), f"^{target}").strip())
+
+
+def holds_nothing(target: str, rev: str) -> bool:
+    """Return whether every commit of *rev* (a ref or a sha) is on *target*."""
+    # A commit this clone lacks cannot be on the fetched target.
+    return succeeds("git", "cat-file", "-e", f"{rev}^{{commit}}") and not commits_off(target, rev)
+
+
+def check_empty(ctx: Context, branch: str, have_local: bool, remote_sha: str | None) -> str:
+    """Raise ``Refused`` unless the local and remote *branch* hold nothing beyond the default branch.
+
+    *remote_sha* is the remote branch's head, ``None`` when there is none. Returns the
+    default branch's remote ref.
+    """
+    target = fetch_default(ctx, branch)
+    remote = f"{ctx.branch_remote}/{branch}"
+    for rev, where in ((branch if have_local else None, branch), (remote_sha, remote)):
+        if rev and not holds_nothing(target, rev):
+            raise Refused(
+                f"no pull request found for {branch} in {ctx.pr_repo}, "
+                f"and {where} has commits not on {target}",
+                "a branch with commits of its own needs its merged PR as proof; check the branch name",
+            )
+    return target
+
+
 def check_provable(ctx: Context, branch: str, pr: dict, abandon: bool, have_local: bool) -> None:
     """Raise ``Refused`` unless *pr* shows the branch is done and nothing local is lost."""
     state = pr["state"]
@@ -248,12 +292,8 @@ def check_provable(ctx: Context, branch: str, pr: dict, abandon: bool, have_loca
         except CommandFailed as exc:
             raise Refused(f"cannot compare {branch} with {pr['url']}: {exc}") from exc
     # A branch re-created from the default branch carries its commits; those are not lost.
-    target = f"{ctx.pr_remote}/{ctx.default_branch}"
-    try:
-        run("git", "fetch", "--quiet", ctx.pr_remote, ctx.default_branch)
-    except CommandFailed as exc:
-        raise Refused(f"cannot compare {branch} with {target}: {exc}") from exc
-    ahead = int(run("git", "rev-list", "--count", branch, f"^{head}", f"^{target}").strip())
+    target = fetch_default(ctx, branch)
+    ahead = commits_off(target, branch, head)
     if ahead:
         raise Refused(
             f"{branch} has {ahead} commit(s) found neither in the pull request's head nor on {target}",
@@ -263,10 +303,14 @@ def check_provable(ctx: Context, branch: str, pr: dict, abandon: bool, have_loca
 
 def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = None) -> dict:
     """Finish *branch* and return what was done; raise ``Refused`` or ``CommandFailed``."""
-    if branch in PROTECTED:
-        raise Refused(f"{branch} is a permanent branch", "finish never touches master, main or gh-pages")
+    if branch in PROTECTED or branch == ctx.default_branch:
+        raise Refused(
+            f"{branch} is a permanent branch",
+            "finish never touches master, main, gh-pages or the default branch",
+        )
     have_local = succeeds("git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}")
-    have_remote = branch in remote_branches(ctx)
+    remote_sha = remote_branches(ctx).get(branch)
+    have_remote = remote_sha is not None
     holder = next((w for w in worktrees() if w.branch == branch), None)
     result: dict = {"branch": branch, "actions": []}
     if not (have_local or have_remote or holder):
@@ -274,12 +318,11 @@ def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = No
         return result
     pr = pr or pull_requests(ctx, branch).get(branch)
     if pr is None:
-        raise Refused(
-            f"no pull request found for {branch} in {ctx.pr_repo}",
-            "finish needs the merged PR as proof; check the branch name",
-        )
-    check_provable(ctx, branch, pr, abandon, have_local)
-    result["pr"] = f"#{pr['number']} {pr['state'].lower()} {pr['url']}"
+        target = check_empty(ctx, branch, have_local, remote_sha)
+        result["pr"] = f"none; nothing beyond {target}"
+    else:
+        check_provable(ctx, branch, pr, abandon, have_local)
+        result["pr"] = f"#{pr['number']} {pr['state'].lower()} {pr['url']}"
 
     here, main = toplevel(), worktrees()[0].path
     if holder and not is_clean(holder.path):
@@ -322,6 +365,8 @@ def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = No
 def sweep_rows(ctx: Context, abandon: bool) -> list[dict]:
     """Return one row per leftover, with a ``status`` of ``ready``, ``needs --abandon`` or ``skip: ...``."""
     prs = pull_requests(ctx)
+    target = fetch_default(ctx, "the branches")
+    permanent = PROTECTED | {ctx.default_branch}
     here = toplevel()
     rows: list[dict] = []
 
@@ -330,11 +375,13 @@ def sweep_rows(ctx: Context, abandon: bool) -> list[dict]:
 
     locals_ = local_branches()
     for branch, track in sorted(locals_.items()):
-        if branch in PROTECTED:
+        if branch in permanent:
             continue
         pr = prs.get(branch)
         if pr and pr["state"] in DONE_STATES:
             rows.append({"kind": "branch", "name": branch, "status": status_of(pr), "pr": pr})
+        elif pr is None and holds_nothing(target, branch):
+            rows.append({"kind": "branch", "name": branch, "status": "ready", "pr": None})
         elif pr is None and track == "[gone]":
             rows.append(
                 {"kind": "branch", "name": branch, "status": "skip: upstream gone, no PR to prove a merge"}
@@ -342,7 +389,11 @@ def sweep_rows(ctx: Context, abandon: bool) -> list[dict]:
     remotes = remote_branches(ctx)
     for branch, sha in sorted(remotes.items()):
         pr = prs.get(branch)
-        if branch in PROTECTED or branch in locals_ or not pr or pr["state"] not in DONE_STATES:
+        if branch in permanent or branch in locals_:
+            continue
+        if pr is None and holds_nothing(target, sha):
+            rows.append({"kind": "remote branch", "name": branch, "status": "ready"})
+        if not pr or pr["state"] not in DONE_STATES:
             continue
         if sha != pr["headRefOid"]:
             rows.append(

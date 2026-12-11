@@ -284,10 +284,14 @@ them.
    `git worktree remove <path>` from the main folder.
 
    - A PR closed without a merge needs `--abandon`, on the user's word only.
+   - A branch with no PR is finished only when neither it nor its remote branch has a
+     commit not on the default branch: a task whose work all landed in other
+     repositories. A branch with commits of its own still needs its merged PR.
    - From the main folder `finish <branch>` also removes the branch's worktree, if it is
      clean.
    - `finish --sweep` lists leftovers (merged or closed branches, remote branches of
-     finished PRs, detached clean worktrees); `--sweep --yes` cleans them. Run it only on
+     finished PRs, branches with no PR and no commits of their own, detached clean
+     worktrees); `--sweep --yes` cleans them. Run it only on
      the user's word.
 
 ## Releasing

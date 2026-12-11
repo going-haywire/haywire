@@ -81,7 +81,9 @@ CI itself (step 4), then re-settles the thread, and the settle script runs `fini
 The settle script from `t3.json`, once imported into the T3 project, runs each time a
 worktree thread settles: from the main folder it runs `finish <branch>`, which removes the
 worktree and both branches, or removes a worktree left detached. `finish` refuses before the
-merge, so an early settle removes nothing.
+merge, so an early settle removes nothing of a branch with commits. A branch with none (its
+work landed in other repositories, or none is committed yet) has no PR to wait for: settling
+removes it when its worktree is clean.
 
 **Re-settle after a merge.** A task thread can settle by itself before its PR merges (when
 its last turn ends); the settle script then finds the PR unmerged and leaves everything.
