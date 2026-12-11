@@ -6351,7 +6351,9 @@ core beside it, through the library's committed files (<code>.claude/settings.js
   each with <code>uv run --frozen</code>.</li>
 <li><strong>CI</strong> is <code>ci.yml</code>, calling the org's <code>library-ci.yml</code>: the library's tests against core's
   <code>master</code>, Linux on a draft, macOS added once the PR is ready; <code>nightly.yml</code> runs the same
-  every night. The merge guard wants every check passed, a macOS check among them.</li>
+  every night. The merge guard wants every check passed, a macOS check among them.
+  <code>ci-rerun-lost.yml</code> reruns, once, a pull request's macOS jobs GitHub found no runner for,
+  with core's <code>scripts/rerun_lost_jobs.py</code> (going-haywire/.github's README, <em>Lost macOS jobs</em>).</li>
 <li><strong>A change that needs unreleased core</strong> raises the library's dependency floor in the same
   commit; CI passes because it runs against core's <code>master</code>, and the library is released
   once core is.</li>

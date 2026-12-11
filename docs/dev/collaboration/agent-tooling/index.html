@@ -5744,7 +5744,7 @@ the steps.</p>
 <td><strong>① Repo tooling</strong></td>
 <td>GitHub and CI: checks, rulesets, publishing</td>
 <td>the CI callers and <code>dependabot.yml</code> (from <code>.github</code>'s workflow templates); the rulesets and merge settings (<code>library-settings.sh</code>)</td>
-<td><code>ci.yml</code>, <code>nightly.yml</code>, <code>pr-intake.yml</code> calling <code>.github</code>'s reusable workflows; <code>publish.yml</code></td>
+<td><code>ci.yml</code>, <code>nightly.yml</code>, <code>pr-intake.yml</code>, <code>ci-rerun-lost.yml</code> calling <code>.github</code>'s reusable workflows; <code>publish.yml</code></td>
 </tr>
 <tr>
 <td><strong>② Agent tooling</strong></td>
@@ -5890,19 +5890,21 @@ orchestrator · <code>CLI</code> the <code>haywire</code> command · <code>CI</c
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>ci.yml<span class="w">           </span><span class="c1"># CI (1)</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>nightly.yml<span class="w">      </span><span class="c1"># CI (2)</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>pr-intake.yml<span class="w">    </span><span class="c1"># CI (3)</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>publish.yml<span class="w">      </span><span class="c1"># CI (4)</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>│<span class="w">   </span>└──<span class="w"> </span>dependabot.yml<span class="w">       </span><span class="c1"># GitHub (5)</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>├──<span class="w"> </span>.mcp.json<span class="w">                </span><span class="c1"># Claude (6)</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>├──<span class="w"> </span>.claude/
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>│<span class="w">   </span>└──<span class="w"> </span>settings.json<span class="w">        </span><span class="c1"># Claude (7)</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>├──<span class="w"> </span>pyproject.toml<span class="w">           </span><span class="c1"># bridge (8)</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>├──<span class="w"> </span>t3.json<span class="w">                  </span><span class="c1"># T3 (9)</span>
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>└──<span class="w"> </span>CLAUDE.md<span class="w">                </span><span class="c1"># agent (10)</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>ci-rerun-lost.yml<span class="w"> </span><span class="c1"># CI (4)</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>publish.yml<span class="w">      </span><span class="c1"># CI (5)</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>│<span class="w">   </span>└──<span class="w"> </span>dependabot.yml<span class="w">       </span><span class="c1"># GitHub (6)</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>├──<span class="w"> </span>.mcp.json<span class="w">                </span><span class="c1"># Claude (7)</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>├──<span class="w"> </span>.claude/
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>│<span class="w">   </span>└──<span class="w"> </span>settings.json<span class="w">        </span><span class="c1"># Claude (8)</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>├──<span class="w"> </span>pyproject.toml<span class="w">           </span><span class="c1"># bridge (9)</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>├──<span class="w"> </span>t3.json<span class="w">                  </span><span class="c1"># T3 (10)</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>└──<span class="w"> </span>CLAUDE.md<span class="w">                </span><span class="c1"># agent (11)</span>
 </span></code></pre></div>
 <ol>
 <li><strong>① CI caller</strong> · Calls <code>.github</code>'s <code>library-ci.yml</code>, pinned to the commit of a <code>.github</code> release, on every pull request and on the default branch. Written once from <code>.github</code>'s workflow template, then the library's own.</li>
 <li><strong>① CI caller</strong> · The same checks every night against core's <code>master</code> as it is then.</li>
 <li><strong>① CI caller</strong> · Calls <code>.github</code>'s <code>pr-intake.yml</code>: labels and welcomes pull requests.</li>
+<li><strong>① CI caller</strong> · Calls <code>.github</code>'s <code>ci-rerun-lost.yml</code> after CI: reruns, once, the macOS jobs of a pull request's run that GitHub found no runner for.</li>
 <li><strong>① Workflow</strong> · Generated by <code>haywire share</code>: publishes the library on a release tag.</li>
 <li><strong>① Config</strong> · Moves the CI callers' pins to <code>.github</code>'s next commit, weekly.</li>
 <li><strong>② Harness config</strong> · Starts the Farmhand bridge from the library's environment.</li>
@@ -5919,23 +5921,27 @@ Only the workflow templates take part in a library's files.</p>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>│<span class="w">   </span>├──<span class="w"> </span>ci.yml<span class="w">               </span><span class="c1"># CLI (1)</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>│<span class="w">   </span>├──<span class="w"> </span>nightly.yml<span class="w">          </span><span class="c1"># CLI (2)</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>│<span class="w">   </span>├──<span class="w"> </span>pr-intake.yml<span class="w">        </span><span class="c1"># CLI (3)</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>│<span class="w">   </span>├──<span class="w"> </span>*.properties.json<span class="w">    </span><span class="c1"># GitHub (4)</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>│<span class="w">   </span>└──<span class="w"> </span>dependabot.yml<span class="w">       </span><span class="c1"># CLI (5)</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>├──<span class="w"> </span>.github/workflows/
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>│<span class="w">   </span>├──<span class="w"> </span>library-ci.yml<span class="w">       </span><span class="c1"># CI (6)</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>│<span class="w">   </span>└──<span class="w"> </span>pr-intake.yml<span class="w">        </span><span class="c1"># CI (7)</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>├──<span class="w"> </span>rulesets/library/<span class="w">        </span><span class="c1"># you (8)</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>├──<span class="w"> </span>scripts/library-settings.sh<span class="w"> </span><span class="c1"># you (9)</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>└──<span class="w"> </span>CONTRIBUTING.md,<span class="w"> </span>SECURITY.md,<span class="w"> </span>CODE_OF_CONDUCT.md,<span class="w"> </span>.github/<span class="w"> </span><span class="c1"># GitHub (10)</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>│<span class="w">   </span>├──<span class="w"> </span>ci-rerun-lost.yml<span class="w">    </span><span class="c1"># CLI (4)</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>│<span class="w">   </span>├──<span class="w"> </span>*.properties.json<span class="w">    </span><span class="c1"># GitHub (5)</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>│<span class="w">   </span>└──<span class="w"> </span>dependabot.yml<span class="w">       </span><span class="c1"># CLI (6)</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>├──<span class="w"> </span>.github/workflows/
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>│<span class="w">   </span>├──<span class="w"> </span>library-ci.yml<span class="w">       </span><span class="c1"># CI (7)</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>│<span class="w">   </span>├──<span class="w"> </span>pr-intake.yml<span class="w">        </span><span class="c1"># CI (8)</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>│<span class="w">   </span>└──<span class="w"> </span>ci-rerun-lost.yml<span class="w">    </span><span class="c1"># CI (9)</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>├──<span class="w"> </span>rulesets/library/<span class="w">        </span><span class="c1"># you (10)</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>├──<span class="w"> </span>scripts/library-settings.sh<span class="w"> </span><span class="c1"># you (11)</span>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>└──<span class="w"> </span>CONTRIBUTING.md,<span class="w"> </span>SECURITY.md,<span class="w"> </span>CODE_OF_CONDUCT.md,<span class="w"> </span>.github/<span class="w"> </span><span class="c1"># GitHub (12)</span>
 </span></code></pre></div>
 <ol>
 <li><strong>① Template</strong> · A library's CI caller, with <code>$default-branch</code> and <code>@main</code>; <code>haywire init --org-files</code> fills in the branch and pins the commit.</li>
 <li><strong>① Template</strong> · The nightly caller.</li>
 <li><strong>① Template</strong> · The intake caller.</li>
+<li><strong>① Template</strong> · The rerun caller.</li>
 <li><strong>① Template metadata</strong> · Makes GitHub offer the callers under <em>Actions → New workflow</em>.</li>
 <li><strong>① Template</strong> · A library's <code>dependabot.yml</code> (no metadata: GitHub does not offer it, the command copies it).</li>
 <li><strong>① Reusable workflow</strong> · A library's lint and tests against core's <code>master</code>.</li>
 <li><strong>① Reusable workflow</strong> · The intake: labels from a pull request's metadata, never its code.</li>
+<li><strong>① Reusable workflow</strong> · The rerun: core's <code>scripts/rerun_lost_jobs.py</code> at a pinned core commit decides, with a token that can rerun jobs and nothing more.</li>
 <li><strong>① Rulesets</strong> · <em>Permanent refs</em>, <em>Release tags</em>, <em>PR gate</em>.</li>
 <li><strong>① Script</strong> · Applies the rulesets, merge settings and labels to one library repository (an admin, once).</li>
 <li><strong>① Community files</strong> · GitHub shows them in every repository that has none of its own: the contributing pointer, the security policy, the code of conduct, the PR template, the libraries' issue templates.</li>
