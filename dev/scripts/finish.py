@@ -15,7 +15,8 @@ request is deleted only when it holds nothing beyond the default branch.
     branch re-created from the default branch is finished. A branch with no pull request
     is finished when neither its local nor its remote branch has a commit not on
     ``<remote>/<default branch>`` (a task whose work all landed in other repositories),
-    and refused otherwise. Inside the branch's
+    and refused otherwise; ``--require-pr`` refuses it too (the T3 settle script, which
+    runs on every settle, merged or not). Inside the branch's
     worktree it detaches to ``<remote>/<default branch>``; from another folder it
     removes the branch's worktree if that is clean. Either way it first stops the
     worktree's studio when it runs in a scope of its own (``studio.py start`` on Linux):
@@ -37,6 +38,7 @@ Usage (standard library only; core also has it at ``scripts/finish.py``)::
 
     python3 finish.py fix/edge-drag
     python3 finish.py fix/old-idea --abandon
+    python3 finish.py fix/edge-drag --require-pr   # only with a merged PR, never as empty
     python3 finish.py --sweep               # list only
     python3 finish.py --sweep --yes         # clean what is merged
     python3 finish.py --sweep --yes --abandon --json
@@ -301,8 +303,13 @@ def check_provable(ctx: Context, branch: str, pr: dict, abandon: bool, have_loca
         )
 
 
-def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = None) -> dict:
-    """Finish *branch* and return what was done; raise ``Refused`` or ``CommandFailed``."""
+def finish_branch(
+    ctx: Context, branch: str, abandon: bool, pr: dict | None = None, require_pr: bool = False
+) -> dict:
+    """Finish *branch* and return what was done; raise ``Refused`` or ``CommandFailed``.
+
+    With *require_pr*, a branch with no pull request is refused even when it holds nothing.
+    """
     if branch in PROTECTED or branch == ctx.default_branch:
         raise Refused(
             f"{branch} is a permanent branch",
@@ -317,6 +324,12 @@ def finish_branch(ctx: Context, branch: str, abandon: bool, pr: dict | None = No
         result["note"] = "already finished: no local branch, remote branch or worktree (no-op)"
         return result
     pr = pr or pull_requests(ctx, branch).get(branch)
+    if pr is None and require_pr:
+        raise Refused(
+            f"no pull request found for {branch} in {ctx.pr_repo}",
+            "--require-pr finishes only after a merged PR; without it, finish takes a branch "
+            "with no commits of its own",
+        )
     if pr is None:
         target = check_empty(ctx, branch, have_local, remote_sha)
         result["pr"] = f"none; nothing beyond {target}"
@@ -465,12 +478,19 @@ def main(argv: list[str] | None = None) -> int:
         "--sweep", action="store_true", help="list leftovers instead of finishing one branch"
     )
     parser.add_argument("--yes", action="store_true", help="with --sweep: act on the ready rows")
+    parser.add_argument(
+        "--require-pr",
+        action="store_true",
+        help="refuse a branch with no pull request, even one with no commits of its own",
+    )
     parser.add_argument("--json", action="store_true", help="one JSON object on stdout")
     args = parser.parse_args(argv)
     if args.sweep == bool(args.branch):
         parser.error("give a branch, or --sweep")
     if args.yes and not args.sweep:
         parser.error("--yes belongs to --sweep")
+    if args.require_pr and args.sweep:
+        parser.error("--require-pr belongs to finishing one branch")
 
     try:
         ctx = detect_context()
@@ -484,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print_sweep(shown, args.yes)
             return 0
-        result = finish_branch(ctx, args.branch, args.abandon)
+        result = finish_branch(ctx, args.branch, args.abandon, require_pr=args.require_pr)
     except Refused as exc:
         return error(str(exc), exc.help)
     except CommandFailed as exc:

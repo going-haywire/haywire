@@ -156,7 +156,7 @@ def _t3_json(project: Path) -> list[Path]:
     finish = (
         f'main=$(cd "{common}/.." && pwd -P); here=$(pwd -P); [ "$here" = "$main" ] && exit 0; '
         'b=$(git branch --show-current); cd "$main" || exit 1; '
-        f'if [ -n "$b" ]; then python3 {CORE}/dev/scripts/finish.py "$b"; '
+        f'if [ -n "$b" ]; then python3 {CORE}/dev/scripts/finish.py --require-pr "$b"; '
         'else git worktree remove "$here"; fi'
     )
     scripts = {

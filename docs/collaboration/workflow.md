@@ -287,6 +287,8 @@ them.
    - A branch with no PR is finished only when neither it nor its remote branch has a
      commit not on the default branch: a task whose work all landed in other
      repositories. A branch with commits of its own still needs its merged PR.
+     `--require-pr` refuses a branch with no PR in every case: an orchestrator's
+     settle script, which runs before any merge too, passes it.
    - From the main folder `finish <branch>` also removes the branch's worktree, if it is
      clean.
    - `finish --sweep` lists leftovers (merged or closed branches, remote branches of

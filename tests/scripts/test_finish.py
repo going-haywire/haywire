@@ -15,6 +15,7 @@ from scripts.studio import scope_unit
 
 pytestmark = pytest.mark.unit
 
+ROOT = Path(__file__).resolve().parents[2]
 SLUG_URL = "git@github.com:going-haywire/haywire.git"
 
 GH = """#!{python}
@@ -196,6 +197,33 @@ def test_a_dirty_worktree_of_an_empty_branch_with_no_pr_is_refused_and_kept(repo
     tree = repo.worktree("chore/elsewhere")
     (tree / "scratch.txt").write_text("wip")
     assert finish.main(["chore/elsewhere"]) == 1
+    assert tree.exists()
+    assert "chore/elsewhere" in repo.local()
+
+
+def test_require_pr_leaves_an_empty_branch_with_no_pr(repo):
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    assert finish.main(["chore/elsewhere", "--require-pr"]) == 1
+    assert tree.exists()
+    assert "chore/elsewhere" in repo.local()
+
+
+def test_require_pr_still_finishes_a_merged_branch(repo):
+    repo.pr("fix/edge", repo.branch("fix/edge"))
+    assert finish.main(["fix/edge", "--require-pr"]) == 0
+    assert repo.local() == {"master"}
+
+
+def test_the_t3_settle_script_leaves_an_empty_branch_with_no_pr(repo):
+    """T3 settles a task whenever its turn ends, before any commit too: only a merged PR finishes it."""
+    (repo.main / "scripts").mkdir()
+    (repo.main / "scripts" / "finish.py").symlink_to(ROOT / "dev" / "scripts" / "finish.py")
+    settle = next(s for s in json.loads((ROOT / "t3.json").read_text())["scripts"] if s.get("runOnSettle"))
+    git(repo.main, "branch", "-q", "chore/elsewhere", "master")
+    tree = repo.worktree("chore/elsewhere")
+    ran = subprocess.run(["bash", "-c", settle["command"]], cwd=tree, capture_output=True, text=True)
+    assert ran.stdout.startswith("error:"), f"finish answered, not the shell: {ran.stderr}"
     assert tree.exists()
     assert "chore/elsewhere" in repo.local()
 
