@@ -33,19 +33,22 @@ Then follow from step 5 to see the result.
 
 ## 2. Three nodes
 
-A node appears with its top left corner where you right-clicked, so leave room around each.
+A node appears with its top left corner where the pointer was, so leave room around each.
 
-1. Right-click an empty spot of the graph, near its top left. A menu opens with a
-   **Search nodes...** field. Type `begin` and click **Begin Play Event**. This node starts
-   the graph's work once, each time the graph starts.
-2. Right-click a free spot to the right of it, search `print` and click **Print**. Print
-   writes its message to the studio's log. Its **String** field holds the message,
-   *Hello, World!* for now.
-3. Right-click a free spot below Begin Play Event, search `text` and click **Text**. A Text
-   node holds a line you type.
+1. Click an empty spot of the graph, near its top left, and press **Shift+A**. The node
+   search opens there, ready to type. Type `begin` and click **Begin Play Event** (Enter
+   takes the highlighted result). This node starts the graph's work once, each time the
+   graph starts.
+2. Point at a free spot to the right of it, press **Shift+A**, type `print` and pick
+   **Print**. Print writes its message to the studio's log. Its **String** field holds the
+   message, *Hello, World!* for now.
+3. Point at a free spot below Begin Play Event, press **Shift+A**, type `text` and pick
+   **Text**. A Text node holds a line you type.
 
-The **+** beside the search field lists every node by category instead. To move a node, drag
-it by its title; Cmd+Z (Ctrl+Z) undoes a step.
+The words you type can come in any order. ↑ and ↓ move through the results, Esc closes the
+search. Right-clicking an empty spot opens a menu that lists every node by category instead;
+its magnifier icon opens the same search. To move a node, drag it by its title; Cmd+Z
+(Ctrl+Z) undoes a step.
 
 ## 3. Two wires
 

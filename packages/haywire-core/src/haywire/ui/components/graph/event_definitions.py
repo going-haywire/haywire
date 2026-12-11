@@ -484,6 +484,27 @@ class ContextMenuCanvasEvent(BaseGraphEvent):
     pendingDataType: str = ""  # data-type registry key or ''
 
 
+@graph_event("nodeSearchCanvas", category="user", description="Node search requested on the canvas")
+@dataclass
+class NodeSearchCanvasEvent(BaseGraphEvent):
+    """The canvas's answer to ``SyncRequestNodeSearchEvent``: where the search opens.
+
+    The position is the pointer's when it is inside the canvas viewport, else the
+    viewport's centre. The pending fields are those of ``ContextMenuCanvasEvent``.
+    """
+
+    screenX: float
+    screenY: float
+    canvasX: float
+    canvasY: float
+    # Non-empty when requested while a connection drag was in progress; the drag is paused.
+    pendingPinId: str = ""
+    pendingNodeId: str = ""
+    pendingPinDir: str = ""  # 'inlet' | 'outlet' | 'swinglet' | ''
+    pendingWire: str = ""  # the dragged pin's wire key ('*' for a bare ADD slot) or ''
+    pendingDataType: str = ""  # data-type registry key or ''
+
+
 @graph_event("contextMenuEdge", category="user", description="Connection context menu triggered")
 @dataclass
 class ContextMenuEdgeEvent(BaseGraphEvent):
@@ -713,3 +734,13 @@ class SyncEdgeConnectCancelEvent(BaseGraphEvent):
 class SyncRequestClipboardPasteEvent(BaseGraphEvent):
     canvasX: float
     canvasY: float
+
+
+@graph_event(
+    "syncRequestNodeSearch",
+    category="sync",
+    description="Ask Vue where the node search opens; it answers with nodeSearchCanvas",
+)
+@dataclass
+class SyncRequestNodeSearchEvent(BaseGraphEvent):
+    pass

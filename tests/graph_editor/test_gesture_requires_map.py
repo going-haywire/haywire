@@ -33,6 +33,7 @@ GESTURE_EVENT_TYPES = {
     "contextMenuEdge",
     "contextMenuPort",
     "contextMenuSurface",
+    "nodeSearchCanvas",
     "enterGroup",
     "selectionChanged",
     "showNodeDocs",

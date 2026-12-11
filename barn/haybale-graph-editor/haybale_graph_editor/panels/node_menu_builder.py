@@ -18,6 +18,12 @@ _MACRO_CATEGORY = "Macros"
 #: each search result.
 _MACRO_ICON = "🧩"
 
+#: The most results a search lists.
+_MAX_RESULTS = 20
+
+#: The class of the search result Enter picks (design guide: active row).
+_HIGHLIGHT_CLASS = "hw-list-item-active"
+
 
 class NodeMenuBuilder:
     """Builds organized, hierarchical menus from node identity information.
@@ -37,6 +43,10 @@ class NodeMenuBuilder:
         self._on_context_click = on_context_click
         self._menu_cache: dict[str, list[NodeInfo]] | None = None
         self._menu_tree_cache: dict | None = None
+        # The keyboard search (create_search): its results, their rows, and which one Enter picks.
+        self._results: list[NodeInfo] = []
+        self._result_rows: list[ui.button] = []
+        self._highlight = 0
 
     def invalidate_cache(self):
         """Invalidate menu caches when nodes are hot-reloaded."""
@@ -91,6 +101,73 @@ class NodeMenuBuilder:
 
         return menu_container
 
+    def create_category_rows(self) -> None:
+        """Draw the node categories as hover-opening rows at the current slot, macros last.
+
+        The rows form one flyout sibling group of their own: opening one category closes
+        the others.
+        """
+        top_level: FlyoutSiblings = []
+        self._build_hierarchical_menu(top_level)
+
+    def create_search(self, on_dismiss: Callable[[], None]) -> ui.input:
+        """Draw a search field and its results, driven from the keyboard.
+
+        The field takes focus as soon as it shows. Typing lists the nodes every word
+        matches (see ``matches_query``), the first highlighted; Up and Down move the
+        highlight, Enter picks it and Escape calls ``on_dismiss``. A click picks a result
+        too. A pick calls ``on_node_selected``.
+
+        Returns:
+            The search field.
+        """
+        with ui.column().classes("w-full gap-1"):
+            field = hui.input_field(
+                placeholder="Search nodes...",
+                on_change=lambda e: self._show_results(e.value or ""),
+                autofocus=True,
+            ).classes("min-w-64")
+            field.on("keydown.down.prevent", lambda: self._move_highlight(1))
+            field.on("keydown.up.prevent", lambda: self._move_highlight(-1))
+            field.on("keydown.enter.prevent", self._pick_highlighted)
+            field.on("keydown.esc", lambda: on_dismiss())
+            self._search_results = ui.column().classes("w-full gap-1")
+        self._show_results("")
+        return field
+
+    def _show_results(self, query: str) -> None:
+        """List the nodes ``query`` matches, highlighting the first; a hint while it has no words."""
+        self._search_results.clear()
+        self._result_rows = []
+        self._highlight = 0
+        words = query.split()
+        self._results = self.node_factory.search_nodes(query)[:_MAX_RESULTS] if words else []
+        with self._search_results:
+            if not words:
+                ui.label("Type to find a node").classes("hw-text-muted text-sm p-2")
+                return
+            if not self._results:
+                ui.label("No nodes found").classes("hw-text-muted text-sm p-2")
+                return
+            for node_info in self._results:
+                self._result_rows.append(self._create_search_result_item(node_info))
+        self._result_rows[0].classes(add=_HIGHLIGHT_CLASS)
+
+    def _move_highlight(self, step: int) -> None:
+        """Move the highlight ``step`` rows down (up when negative), wrapping at either end."""
+        if not self._result_rows:
+            return
+        self._result_rows[self._highlight].classes(remove=_HIGHLIGHT_CLASS)
+        self._highlight = (self._highlight + step) % len(self._result_rows)
+        row = self._result_rows[self._highlight]
+        row.classes(add=_HIGHLIGHT_CLASS)
+        ui.run_javascript(f"getHtmlElement({row.id})?.scrollIntoView({{block: 'nearest'}})")
+
+    def _pick_highlighted(self) -> None:
+        """Pick the highlighted result; nothing while there is none."""
+        if self._results:
+            self._on_node_selected(self._results[self._highlight])
+
     def _handle_search(self, query: str, container: ui.column):
         """Handle search input changes."""
         if not query.strip():
@@ -126,7 +203,7 @@ class NodeMenuBuilder:
                 for node_info in results[:20]:  # Limit to 10 results
                     self._create_search_result_item(node_info)
 
-    def _create_search_result_item(self, node_info: NodeInfo):
+    def _create_search_result_item(self, node_info: NodeInfo) -> ui.button:
         """Create a search result item."""
         library_id = node_info.library.label if node_info.library else "Unknown"
         deprecation_warning = node_info.identity.deprecation_warning
@@ -162,6 +239,7 @@ class NodeMenuBuilder:
                         ui.label(deprecation_warning)
         btn.on("mouseenter", lambda _: tip.run_method("show"))
         btn.on("mouseleave", lambda _: tip.run_method("hide"))
+        return btn
 
     def _add_recent_nodes_section(self, recent_nodes: list[str], siblings: FlyoutSiblings):
         """Add a hover-opening flyout submenu for recently created nodes."""

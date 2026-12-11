@@ -16,6 +16,7 @@ from haybale_graph_editor.surfaces.graph_context import (
     GraphContextBody,
     GraphMoreActions,
     GraphToolBar,
+    NodeSearch,
 )
 from haybale_graph_editor.surfaces.node import NodeInspector, SettingsInspector
 from haybale_graph_editor.surfaces.pin import PinEditMenu, PinMenu, PinWidgetMenu, PortActions
@@ -48,6 +49,7 @@ __all__ = [
     "GraphToolBar",
     "NodeAppearance",
     "NodeInspector",
+    "NodeSearch",
     "PinEditMenu",
     "PinMenu",
     "PinWidgetMenu",

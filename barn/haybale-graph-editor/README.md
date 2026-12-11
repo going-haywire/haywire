@@ -55,7 +55,7 @@ Visual graph editor library — host-agnostic
 - **Connection Warnings** — Edge warnings panel for the context menu.
 - **Connection Warnings** — Edge warnings panel for PropertiesEditor.
 - **Copy Selection** — Copy the selected nodes and edges to the clipboard.
-- **Create Node** — The hierarchical node-creation menu, search and tree together.
+- **Create Node** — The node categories, each a row that opens its nodes.
 - **Delete Connection** — Delete the right-clicked connection.
 - **Delete Selection** — Delete every node and edge in the current selection in one undoable step.
 - **Detach from setting** — Removes a pin the user added, on the pin that carries it.
@@ -108,6 +108,8 @@ Visual graph editor library — host-agnostic
 - **Rotate Clockwise** — Turn the layout of the selected nodes a quarter turn clockwise, in place.
 - **Rotate Counter-clockwise** — Turn the layout of the selected nodes a quarter turn counter-clockwise, in place.
 - **Save new Macro** — Save a Group as a new macro. Only visible when the right-clicked node is a Graph-node.
+- **Search Nodes** — A search field whose results create a node at the search's position.
+- **Search Nodes** — Open the node search at the click position, as an icon shortcut.
 - **Select** — The "Select" row: a submenu selecting the nodes downstream or upstream of this node.
 - **Select Downstream** — Select every node downstream of this node, instead of this node.
 - **Select Upstream** — Select every node upstream of this node, instead of this node.

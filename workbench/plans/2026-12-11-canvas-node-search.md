@@ -1,7 +1,9 @@
 # Canvas node search: its own popup and shortcut
 
-Issue [#488](https://github.com/going-haywire/haywire/issues/488), branch `feat/canvas-search-shortcut`. Design round 2026-12-11. Status: decided; compatible-port ranking moved to
-its own issue (see *Out of scope*).
+| | |
+|---|---|
+| Status | decided 2026-12-11 (Q1 d · Q2–Q4 a · Q5 a · Q6–Q9 a; ranking → #489) |
+| Issue | [#488](https://github.com/going-haywire/haywire/issues/488), branch `feat/canvas-search-shortcut` |
 
 ## Today
 

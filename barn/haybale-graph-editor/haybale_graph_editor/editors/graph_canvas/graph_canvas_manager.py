@@ -53,6 +53,7 @@ from haywire.ui.components.graph.event_definitions import (
     EdgeReconnectStartedEvent,
     EnterGroupEvent,
     SelectionChangedEvent,
+    SyncRequestNodeSearchEvent,
     UserDragEndEvent,
     UserDragStartEvent,
     UserPasteClipboardEvent,
@@ -541,6 +542,15 @@ class GraphCanvasManager:
         """
         x, y = position
         self._handle_canvas_event(UserPasteClipboardEvent(canvasX=x, canvasY=y, clipboardText=text))
+
+    def request_node_search(self) -> None:
+        """Ask the browser to open the node search on this canvas.
+
+        The canvas answers with ``NodeSearchCanvasEvent`` (where the pointer is, and the
+        connection being dragged), which opens the ``NodeSearch`` popup there. A canvas not
+        mounted in a browser never answers.
+        """
+        self.canvas_vue.emit_sync_event(SyncRequestNodeSearchEvent())
 
     def _own_selection(self) -> tuple[list[str], list[str]]:
         """The session's selected node and edge ids that exist in this canvas's graph."""
