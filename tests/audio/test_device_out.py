@@ -536,19 +536,26 @@ def test_node_write_without_a_block_is_an_error(graph_with_library_system):
 def test_output_absorbs_an_input_device_clock_offset(ppm, no_watch):
     """An input device's blocks played by an output device on its own clock, as spike S9: the
     ring stays near its target, with no dropout once playing, by the drift controller alone.
+
+    Device Out reads the two clocks' time, not the test's: on the wall clock, a pause of the
+    machine running the test is a hold of the producer, which raises the ring (#479).
     """
     n, rate = 256, 48000
+    now = [0.0]
     backend = FakeBackend(rate=rate)
-    out = _output(backend, latency=n * 8 / rate)
+    out = _output(backend, latency=n * 8 / rate, clock=lambda: now[0])
     out.write(AudioBlock.silence(1, n, rate))
     stream = _stream(backend)
-    input_clock = n / (rate * (1 + ppm * 1e-6))
+    input_period = n / (rate * (1 + ppm * 1e-6))
+    input_clock = input_period
     depths = []
     look_every = round(0.1 * rate / n)  # the Line's watch
     for tick in range(1, int(300 * rate / n)):  # five minutes of device periods
         while input_clock <= tick * n / rate:
+            now[0] = input_clock  # the input device delivers each block on its own clock
             out.write(AudioBlock.silence(1, n, rate))
-            input_clock += n / (rate * (1 + ppm * 1e-6))
+            input_clock += input_period
+        now[0] = tick * n / rate
         if out.playing:
             stream.period(n)
         if tick % look_every == 0:
