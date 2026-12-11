@@ -1077,7 +1077,10 @@ def input_field(
 
     if autofocus:
         ui.timer(
-            0.1, lambda: ui.run_javascript(f'document.getElementById("c{inp.id}")?.focus();'), once=True
+            # getHtmlElement, not getElementById("c…"): NiceGUI 4 prefixes ids with "ng-".
+            0.1,
+            lambda: ui.run_javascript(f"getHtmlElement({inp.id})?.focus();"),
+            once=True,
         )
 
     return inp

@@ -21,11 +21,12 @@ _MACRO_ICON = "🧩"
 #: The most results a search lists.
 _MAX_RESULTS = 20
 
-#: Focus the input ``c<id>`` as soon as it shows and keeps the focus; gives up after ~1.5 s.
+#: Focus the element ``<id>`` as soon as it shows and keeps the focus; gives up after ~1.5 s.
+#: ``getHtmlElement`` adds the page's id prefix, which NiceGUI 4 changed from ``c`` to ``ng-``.
 _FOCUS_WHEN_SHOWN = """(() => {
     let frames = 0;
     const tick = () => {
-        const input = document.getElementById('c%d');
+        const input = getHtmlElement(%d);
         if (input && input.getClientRects().length) {
             input.focus();
             if (document.activeElement === input) return;
