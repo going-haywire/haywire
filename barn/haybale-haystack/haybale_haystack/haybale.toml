@@ -4,6 +4,7 @@
 
 name = "haybale-haystack"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Haystack"
 description = "File-centric multi-graph manager"
 tags = ["graph-management"]

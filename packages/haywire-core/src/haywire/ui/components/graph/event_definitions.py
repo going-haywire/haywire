@@ -143,8 +143,9 @@ class NodeCreateRequestEvent(BaseGraphEvent):
     position: dict[str, float]  # {x: float, y: float}
     # Set when the canvas context menu was opened mid-drag from a pin.
     # The visual-layer handler uses it to auto-wire the new node to a
-    # compatible port. Carries pin_id, node_id, pin_dir, wire, data_type.
-    pending_connection: dict[str, str] | None = None
+    # compatible port. Carries pin_id, node_id, pin_dir, wire, data_type, and
+    # "type", the chain of registry keys the pin's values travel as.
+    pending_connection: dict[str, Any] | None = None
 
 
 @graph_event(

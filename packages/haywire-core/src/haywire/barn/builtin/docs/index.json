@@ -1,0 +1,251 @@
+{
+  "examples": {},
+  "files": [],
+  "library": "haywire-core",
+  "nodes": {
+    "haywire-core:node:AnnotationNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:EXEC"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "done",
+          "type": [
+            "haywire-core:type:EXEC"
+          ],
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:ANNOTATION"
+          ],
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "top_0",
+          "type": [
+            "haywire-core:type:ADD",
+            "haywire-core:type:ANNOTATION"
+          ],
+          "wire": "haywire-core:wire:AnnotationWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:ANNOTATION"
+          ],
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "right_0",
+          "type": [
+            "haywire-core:type:ADD",
+            "haywire-core:type:ANNOTATION"
+          ],
+          "wire": "haywire-core:wire:AnnotationWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:ANNOTATION"
+          ],
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "bottom_0",
+          "type": [
+            "haywire-core:type:ADD",
+            "haywire-core:type:ANNOTATION"
+          ],
+          "wire": "haywire-core:wire:AnnotationWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:ANNOTATION"
+          ],
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "left_0",
+          "type": [
+            "haywire-core:type:ADD",
+            "haywire-core:type:ANNOTATION"
+          ],
+          "wire": "haywire-core:wire:AnnotationWire"
+        }
+      ]
+    },
+    "haywire-core:node:DataNodeTemplate": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "result",
+          "type": [
+            "haywire-core:type:FLOAT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haywire-core:node:ErrorNode": {
+      "ports": []
+    },
+    "haywire-core:node:GraphNode": {
+      "ports": []
+    },
+    "haywire-core:node:MacroNode": {
+      "ports": []
+    },
+    "haywire-core:node:MetadataInfoNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:CARRIER"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "carrier",
+          "type": [
+            "haywire-core:type:CARRIER"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "text",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:INT"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "count",
+          "type": [
+            "haywire-core:type:INT"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haywire-core:node:MetadataNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:CARRIER"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "carrier_inlet",
+          "type": [
+            "haywire-core:type:CARRIER"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": [
+            "haywire-core:type:CARRIER"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "carrier_outlet",
+          "type": [
+            "haywire-core:type:CARRIER"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haywire-core:node:NewBundleNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:BUNDLE"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "bundle",
+          "type": [
+            "haywire-core:type:BUNDLE"
+          ],
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haywire-core:node:RerouteNode": {
+      "ports": []
+    },
+    "haywire-core:node:SubgraphInputNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:ADD"
+          ],
+          "direction": "outlet",
+          "hidden": false,
+          "id": "slot_0",
+          "type": [
+            "haywire-core:type:ADD"
+          ],
+          "wire": "*"
+        }
+      ]
+    },
+    "haywire-core:node:SubgraphOutputNode": {
+      "ports": [
+        {
+          "data_type": [
+            "haywire-core:type:ADD"
+          ],
+          "direction": "inlet",
+          "hidden": false,
+          "id": "slot_0",
+          "type": [
+            "haywire-core:type:ADD"
+          ],
+          "wire": "*"
+        }
+      ]
+    }
+  },
+  "schema": 1,
+  "source": {
+    "examples": "",
+    "origin": "https://github.com/going-haywire/haywire",
+    "path": "",
+    "ref": "v0.6.11"
+  },
+  "version": "0.6.11"
+}

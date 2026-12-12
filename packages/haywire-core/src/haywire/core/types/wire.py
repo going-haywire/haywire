@@ -12,6 +12,7 @@ ids, or a bare ``ADD`` slot, whose key is ``WILDCARD``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from enum import Enum
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -198,3 +199,75 @@ def wires_match(a: str | None, b: str | None) -> bool:
     if a == WILDCARD and b == WILDCARD:
         return False
     return a == b or a == WILDCARD or b == WILDCARD
+
+
+#: The directions a new node's port may have to take a wire dragged from a pin of each direction.
+_FITTING_DIRECTIONS = {
+    "outlet": ("inlet", "swinglet"),
+    "swinglet": ("inlet", "swinglet"),
+    "inlet": ("outlet", "swinglet"),
+}
+
+
+def port_fits(
+    dragged_direction: str,
+    dragged_wire: str | None,
+    dragged_type: Sequence[str],
+    direction: str,
+    wire: str | None,
+    stored: Sequence[str],
+    *,
+    declared: Sequence[str] = (),
+    loose: bool = False,
+    hidden: bool = False,
+) -> bool:
+    """Return whether a port of a new node takes a wire dragged from a pin.
+
+    The port must face the dragged pin (an inlet for a dragged outlet or swinglet, an outlet
+    for a dragged inlet; a swinglet is both) and its wire key must match (``wires_match``).
+    Its type must fit the drag's:
+
+    - **exactly**, as auto-wiring decides: the type the port's values travel as (*stored*)
+      is the drag's, link by link from the outside. Where one of the two stops early (a
+      bare ``ARRAY``) the other's further links are taken, so ``ARRAY`` fits
+      ``ARRAY[STRING]``;
+    - with *loose*, also when the drag's type occurs anywhere in the port's type as
+      declared (*declared*): ``STRING`` fits a ``POOLED[STRING]`` port exactly and an
+      ``ARRAY[STRING]`` one loosely. Node search lists loose fits after exact ones;
+      auto-wiring takes none.
+
+    A type is a chain of names, outermost first (``("ARRAY", "STRING")``); a name is a
+    registry key or its id (``STRING``), in any case. A hidden port never fits.
+
+    Args:
+        dragged_direction: The dragged pin's direction: ``"inlet"``, ``"outlet"`` or
+            ``"swinglet"``.
+        dragged_wire: The dragged pin's wire key, or ``None`` when any wire will do (a
+            typed search token).
+        dragged_type: The chain of the type the dragged pin's values travel as; empty when
+            any type will do.
+        direction: The port's direction, one of the above or ``"config"``.
+        wire: The port's wire key.
+        stored: The chain of the type the port's values travel as: ``(INT,)`` for an
+            ``OPTIONAL[INT]`` port, ``(ARRAY, STRING)`` for ``POOLED[ARRAY[STRING]]``.
+        declared: The chain of the port's type as declared, for *loose*.
+        loose: Whether a loose fit counts.
+    """
+    if hidden or direction not in _FITTING_DIRECTIONS.get(dragged_direction, ()):
+        return False
+    if dragged_wire is not None and not wires_match(dragged_wire, wire):
+        return False
+    if not dragged_type or _chains_meet(dragged_type, stored):
+        return True
+    return loose and any(_chains_meet(dragged_type, declared[start:]) for start in range(len(declared)))
+
+
+def _chains_meet(names: Sequence[str], keys: Sequence[str]) -> bool:
+    """Whether every name of *names* names its key of *keys*, until the shorter chain stops."""
+    return bool(keys) and all(_names(name, key) for name, key in zip(names, keys, strict=False))
+
+
+def _names(name: str, key: str) -> bool:
+    """Whether *name* is the registry key *key* or its id, ignoring case."""
+    wanted = name.lower()
+    return wanted in (key.lower(), key.rsplit(":", 1)[-1].lower())

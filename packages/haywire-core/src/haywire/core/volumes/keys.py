@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 
 __all__ = [
+    "BUILT_IN_KEYS",
+    "EXAMPLES_KEY",
     "PROJECT_KEY",
     "VOLUME_KEY_RE",
     "is_user_volume_key",
@@ -18,6 +20,13 @@ _NAME_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 
 PROJECT_KEY = "haywire-core:volume:project"
 """The built-in volume at the open project's folder."""
+
+EXAMPLES_KEY = "haywire-core:volume:examples"
+"""The built-in volume at the open project's ``examples`` folder, which holds one folder of
+examples per library (``<haybale-name>/``)."""
+
+BUILT_IN_KEYS = (PROJECT_KEY, EXAMPLES_KEY)
+"""The volumes every project has, never stored in the volumes file and never changed."""
 
 
 def user_volume_key(name: str) -> str:

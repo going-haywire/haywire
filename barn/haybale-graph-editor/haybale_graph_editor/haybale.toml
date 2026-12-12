@@ -4,6 +4,7 @@
 
 name = "haybale-graph-editor"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Graph Editor"
 description = "Visual graph editor library — host-agnostic"
 tags = ["graph", "editor", "visualize", "render", "edit", "patching"]

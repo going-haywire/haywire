@@ -14,6 +14,8 @@ import tomlkit
 
 from haywire.core.tomlio import read_toml, to_builtin
 from haywire.core.volumes.keys import (
+    BUILT_IN_KEYS,
+    EXAMPLES_KEY,
     PROJECT_KEY,
     VOLUME_KEY_RE,
     is_user_volume_key,
@@ -66,8 +68,9 @@ class VolumeStore:
     absolute ``location`` and, for a library's volume, the absolute ``suggested``
     location its library gave. Only a user volume (``user:volume:<name>``) can be
     deleted; a library's volume is reset to its suggested location. The project
-    volume (``PROJECT_KEY``) is built in: it is the open project's folder, never
-    stored, and cannot be changed. An entry in the
+    volume (``PROJECT_KEY``) and the Examples volume (``EXAMPLES_KEY``) are built
+    in: the open project's folder and its ``examples`` folder, never stored, and
+    they cannot be changed. An entry in the
     older ``[volumes] name = "/abs"`` form reads as the user volume ``name`` and is
     rewritten in the table form on the next write. Bad entries are logged and
     skipped; an unreadable file lists only the project volume and refuses writes.
@@ -125,14 +128,15 @@ class VolumeStore:
     # ------------------------------------------------------------------ reads
 
     def entries(self) -> list[VolumeEntry]:
-        """Return the project volume, then every stored volume sorted by label."""
+        """Return the project volume, the Examples volume, then every stored volume sorted by label."""
         stored = sorted(self._stored().values(), key=lambda e: (e.label.casefold(), e.key))
-        return [_project_entry(), *stored]
+        return [*_built_in_entries(), *stored]
 
     def entry(self, key: str) -> VolumeEntry | None:
         """Return the volume with *key*, or ``None`` if there is none."""
-        if key == PROJECT_KEY:
-            return _project_entry()
+        for built_in in _built_in_entries():
+            if built_in.key == key:
+                return built_in
         return self._stored().get(key)
 
     def _stored(self) -> dict[str, VolumeEntry]:
@@ -198,8 +202,8 @@ class VolumeStore:
         else:
             logger.warning("Ignoring volume %r in %s: not a table", raw_key, self.path)
             return None
-        if key == PROJECT_KEY:
-            logger.warning("Ignoring volume %r in %s: the project volume is built in", key, self.path)
+        if key in BUILT_IN_KEYS:
+            logger.warning("Ignoring volume %r in %s: it is built in", key, self.path)
             return None
         if not isinstance(location, str) or not Path(location).is_absolute():
             logger.warning("Ignoring volume %r in %s: location must be an absolute path", key, self.path)
@@ -425,26 +429,35 @@ def _sync(
             table[key] = item
 
 
-def _project_entry() -> VolumeEntry:
+def _built_in_entries() -> tuple[VolumeEntry, VolumeEntry]:
+    """The project volume and the Examples volume, at the open project's folder and its ``examples``."""
     from haywire.core.di.context import get_workspace_root
 
     try:
         root: Path | None = get_workspace_root()
     except RuntimeError:
         root = None
-    return VolumeEntry(PROJECT_KEY, "Project", "The open project's folder", root)
+    return (
+        VolumeEntry(PROJECT_KEY, "Project", "The open project's folder", root),
+        VolumeEntry(
+            EXAMPLES_KEY,
+            "Examples",
+            "The open project's examples, one folder per library",
+            root / "examples" if root is not None else None,
+        ),
+    )
 
 
 def _check_key(key: str) -> None:
-    if key == PROJECT_KEY:
-        raise ValueError("The project volume is built in and cannot be changed")
+    if key in BUILT_IN_KEYS:
+        raise ValueError(f"The volume {key} is built in and cannot be changed")
     if not VOLUME_KEY_RE.match(key):
         raise ValueError(f"Invalid volume key {key!r}: expected '<library>:volume:<name>'")
 
 
 def _check_writable(key: str) -> None:
-    if key == PROJECT_KEY:
-        raise ValueError("The project volume is built in and cannot be changed")
+    if key in BUILT_IN_KEYS:
+        raise ValueError(f"The volume {key} is built in and cannot be changed")
 
 
 def _check_location(location: Path) -> None:

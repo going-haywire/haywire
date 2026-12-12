@@ -2833,21 +2833,24 @@ def register_routes(library_service) -> None:
         _stamp_synced()
 
     # -------------------------------------------------------------------------
-    # GET /graph-node-search
+    # GET /graph-node-search[?arrays=1]
     #
     # The /graph-connect pair (Begin Play Probe, Print Probe) on the full editor
     # stack, inside a graph editor binding whose keymap the KeymapListener holds;
     # ``search_nodes`` (Shift+A) asks the canvas to open the node search, as
-    # GraphEditor does. Backs test_node_search.py.
+    # GraphEditor does. With ``arrays=1`` an Edge Link Probe stands right of them,
+    # whose ``ARRAY[TEST_*]`` outlets a drag can start from. Backs test_node_search.py.
     # -------------------------------------------------------------------------
 
     @ui.page("/graph-node-search")
-    async def graph_node_search_page():
+    async def graph_node_search_page(arrays: bool = False):
         from haybale_graph_editor.editors.graph_editor import GraphEditor
         from haywire.ui.components.keymap import KeymapListener
         from haywire.ui.keymap import build_keymap
 
         graph, editor = _build_connect_graph(library_service.get_node_factory())
+        if arrays:
+            assert graph.create_node_wrapper(_EDGE_LINK_KEY, position=(4300.0, 3700.0)) is not None
         with (
             ui.element("div").props('data-hw-slot="edit"'),
             ui.element("div").props('data-hw-binding="graph::main" data-hw-editor="graph"'),

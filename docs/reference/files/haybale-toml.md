@@ -151,10 +151,10 @@ Every field this file may declare, and which file each one reaches.
 | `os`                           | list[str] | no       | ●       | ●           |                            | `macos`/`linux`/`windows`. Empty = everywhere. The only field that blocks installation            |
 | `on_reload`                    | string    | no       | ●       | ●           |                            | `none` (default) / `refresh` / `restart`                                                          |
 | `linked_libraries`             | list[str] | no       | ●       | ●           |                            | **Module** names. Hot-reload scope, and enable/uninstall gating                                   |
-| `origin`                       | string    | no       | ●       | ●           | `urls.Source`              | The repository this publishes from. Every declared path resolves against it                       |
+| `origin`                       | string    | no       | ●       | ●           | `urls.Source`              | The repository this publishes from. Every declared path resolves against it; the library index records it |
 | `origin_provider`              | string    | no       | ●       | ●           |                            | `github` / `gitlab`. Lets a consumer build URLs with no local host config                         |
 | `notes`                        | string    | no       | ●       | ●           |                            | A bare filename in this directory — one supplementary page                                        |
-| `examples_path`                | string    | no       | ●       | ●           |                            | Project-relative path. Trailing slash marks a directory                                           |
+| `examples_path`                | string    | no       | ●       | ●           |                            | The library's example folder, `examples/<haybale-name>/` ([the library index](library-index.md)) |
 | `tests_path`                   | string    | no       | ●       | ●           |                            | Project-relative path. Not surfaced in the UI                                                     |
 | `homepage_url`                 | string    | no       | ●       | ●           | `urls.Homepage`            | Absolute URL, verbatim                                                                            |
 | `documentation_url`            | string    | no       | ●       | ●           | `urls.Documentation`       | Absolute URL, verbatim                                                                            |
@@ -258,6 +258,11 @@ platform.
 
 Project-relative — from the directory holding `.haywire/`, which preflight
 requires to be the git root.
+
+`examples_path` is the library's own folder of examples, `examples/<haybale-name>/`: share
+preflight offers to set it when that folder exists, and refuses an example that would not
+work where the library is installed. How a library ships examples, and the index that lists
+them: [the library index](library-index.md).
 
 In a wheel installed by a consumer these point into the *publisher's* project
 and mean nothing locally. They are publisher-side coordinates, resolved against

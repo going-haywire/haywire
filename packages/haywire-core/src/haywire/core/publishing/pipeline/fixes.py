@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 import toml
 
+from haywire.core.library.examples import default_examples_path
 from haywire.core.library.haybale_toml import HaybaleTomlError
 from haywire.core.publishing.git import git
 from haywire.core.publishing.manifest.errors import ManifestReadError
@@ -202,6 +203,24 @@ def _fix_set_declared_path(pipeline: SharePipeline, field: str, **kwargs: str) -
     pipeline.record([source])
 
 
+def _fix_use_library_examples_folder(pipeline: SharePipeline, **kwargs: str) -> None:
+    """Point the library's ``examples_path`` at its own folder, ``examples/<name>/``."""
+    from haywire.core.tomlio import edit_toml
+
+    lib_dir_rel = kwargs.get("lib_dir")
+    if not lib_dir_rel:
+        raise PipelineStateError(
+            "apply_precondition_fix('use_library_examples_folder', ...) requires a lib_dir kwarg."
+        )
+    source = _haybale_toml_of(pipeline.repo_root / lib_dir_rel)
+    try:
+        with edit_toml(source) as doc:
+            doc["examples_path"] = default_examples_path(str(doc.get("name") or Path(lib_dir_rel).name))
+    except _MANIFEST_FAILURE_TYPES as exc:
+        raise ManifestError(str(exc)) from exc
+    pipeline.record([source])
+
+
 def _fix_sync_pyproject(pipeline: SharePipeline, **kwargs: str) -> None:
     """Regenerate a library's [project] fields from its haybale.toml.
 
@@ -289,6 +308,7 @@ _PRECONDITION_FIXES: dict[str, Callable[..., None]] = {
     "clear_tests_path": partial(_fix_clear_declared_path, field="tests_path"),
     "set_examples_path": partial(_fix_set_declared_path, field="examples_path"),
     "set_tests_path": partial(_fix_set_declared_path, field="tests_path"),
+    "use_library_examples_folder": _fix_use_library_examples_folder,
     "add_origin": _fix_add_origin,
     "commit_dirty_tree": _fix_commit_dirty_tree,
     "switch_branch": _fix_switch_branch,

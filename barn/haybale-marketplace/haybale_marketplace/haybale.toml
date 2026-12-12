@@ -3,6 +3,7 @@
 # Edited in the studio's library overview — no reinstall, no reload.
 
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 
 # --8<-- [start:marketplace_metadata]
 name = "haybale-marketplace"

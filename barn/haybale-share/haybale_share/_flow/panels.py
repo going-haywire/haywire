@@ -114,7 +114,7 @@ def _render_fix(flow: ShareFlow, failure, note: ui.label) -> None:
             kwargs["url"] = (field.value or "").strip() if field else ""
         elif fix_id == "commit_dirty_tree":
             kwargs["message"] = (field.value or "").strip() if field else ""
-        elif fix_id in ("strip_os", "sync_pyproject"):
+        elif fix_id in ("strip_os", "sync_pyproject", "use_library_examples_folder"):
             kwargs["lib_dir"] = failure.lib_dir or ""
         elif fix_id == "add_host_config":
             written = _write_host_config(failure.lib_dir or "")

@@ -6,6 +6,7 @@
 
 name = "haywire-core"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Builtin"
 description = "Framework-owned primitive types and adapters"
 tags = ["builtin", "types", "adapters", "nodes", "skins"]

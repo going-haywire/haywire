@@ -1,0 +1,14 @@
+{
+  "examples": {},
+  "files": [],
+  "library": "haybale-share",
+  "nodes": {},
+  "schema": 1,
+  "source": {
+    "examples": "",
+    "origin": "https://github.com/going-haywire/haywire",
+    "path": "barn/haybale-share",
+    "ref": "v0.6.11"
+  },
+  "version": "0.6.11"
+}

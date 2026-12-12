@@ -7,7 +7,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from haywire.core.volumes.keys import PROJECT_KEY, volume_owner
+from haywire.core.volumes.keys import BUILT_IN_KEYS, volume_owner
 from haywire.core.volumes.store import VolumeStore, get_volume_store
 from haywire.core.volumes.value import VolumePath
 
@@ -149,7 +149,7 @@ class VolumeStatus:
 
 
 def list_volumes(store: VolumeStore | None = None) -> list[VolumeStatus]:
-    """Return every volume on this machine: the project volume first, the rest sorted by label.
+    """Return every volume on this machine: the project and Examples volumes first, the rest sorted by label.
 
     Read-only: it never creates a folder or writes the volumes file. A library offers
     volumes from it, as a picker::
@@ -170,7 +170,7 @@ def list_volumes(store: VolumeStore | None = None) -> list[VolumeStatus]:
                 description=entry.description,
                 location=entry.location,
                 exists=exists,
-                editable=entry.key != PROJECT_KEY,
+                editable=entry.key not in BUILT_IN_KEYS,
                 suggested=entry.suggested,
                 owner=volume_owner(entry.key),
             )

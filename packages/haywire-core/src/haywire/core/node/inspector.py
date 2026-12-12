@@ -27,6 +27,12 @@ class PortInfo:
     data_type: str | None
     hidden: bool
     deprecation: str
+    type_chain: tuple[str, ...] = ()
+    """The port's type written out, outermost first: ``(POOLED, ARRAY, STRING)`` for a
+    ``POOLED[ARRAY[STRING]]`` port, each a registry key; empty without a type identity."""
+    stored_chain: tuple[str, ...] = ()
+    """The type a value travels on an edge as, written out the same way: ``(ARRAY, STRING)``
+    for that port, ``(INT,)`` for ``OPTIONAL[INT]``. Auto-wiring compares this one."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +69,37 @@ def _port_type_key(port: Any) -> str | None:
     return getattr(identity, "registry_key", None)
 
 
+#: Deeper than any type a node declares; stops a type that names itself as its element.
+_CHAIN_LIMIT = 8
+
+
+def _type_chain(type_cls: Any) -> tuple[str, ...]:
+    """The registry keys of *type_cls* and its elements, outermost first.
+
+    Every type family names its element as ``element_type_cls`` (``ARRAY[STRING]`` →
+    ``STRING``), so a wrapper added later needs no case here. The walk stops at an element
+    without a registry key: a Python type (``STRING``'s ``str``) or none (a bare ``ARRAY``).
+    """
+    keys: list[str] = []
+    while type_cls is not None and len(keys) < _CHAIN_LIMIT:
+        key = getattr(getattr(type_cls, "class_identity", None), "registry_key", None)
+        if not isinstance(key, str):
+            break
+        keys.append(key)
+        element = getattr(type_cls, "element_type_cls", None)
+        type_cls = None if element is type_cls else element
+    return tuple(keys)
+
+
+def _stored_chain(port: Any) -> tuple[str, ...]:
+    """The chain of the type the port's values travel as; empty for a port without a field."""
+    try:
+        stored = port.stored_type
+    except AttributeError:
+        return ()
+    return _type_chain(stored)
+
+
 def _validator_fields(descriptor: Any) -> tuple[str | None, str | None]:
     validator = getattr(descriptor, "_validator", None)
     if validator is None:
@@ -93,6 +130,8 @@ class NodeInstanceInspector:
                     data_type=_port_type_key(port),
                     hidden=bool(port.hidden),
                     deprecation=port.deprecation_warning or "",
+                    type_chain=_type_chain(getattr(port, "type_cls", None)),
+                    stored_chain=_stored_chain(port),
                 )
             )
         return rows

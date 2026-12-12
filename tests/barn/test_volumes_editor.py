@@ -21,7 +21,14 @@ from haybale_studio.editors.volumes_editor import VolumesEditor
 from haybale_studio.states.volumes_state import VolumesState
 from haywire.core.access import AccessTier
 from haywire.core.signals import RevealAddVolume, SignalDispatcher, SignalPeer, VolumesChanged
-from haywire.core.volumes import PROJECT_KEY, VolumeEntry, VolumeStore, set_volume_store, user_volume_key
+from haywire.core.volumes import (
+    BUILT_IN_KEYS,
+    PROJECT_KEY,
+    VolumeEntry,
+    VolumeStore,
+    set_volume_store,
+    user_volume_key,
+)
 from haywire.ui import elements as hui
 from haywire.ui.app.icon_slot import IconSlot
 from haywire.ui.app.shell import AppShell
@@ -55,7 +62,7 @@ SCANS = "user:volume:scans"
 
 
 def _fresh(store: VolumeStore) -> dict[str, VolumeEntry]:
-    return {e.key: e for e in VolumeStore(store.path).entries() if e.key != PROJECT_KEY}
+    return {e.key: e for e in VolumeStore(store.path).entries() if e.key not in BUILT_IN_KEYS}
 
 
 def _scans(store: VolumeStore, location: Path) -> None:

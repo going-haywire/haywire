@@ -4,6 +4,7 @@
 
 name = "haybale-audio"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Audio"
 description = "Audio blocks, events and routing shared by speech and streaming libraries"
 tags = ["audio"]

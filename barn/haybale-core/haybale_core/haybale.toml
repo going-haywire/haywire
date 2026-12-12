@@ -4,6 +4,7 @@
 
 name = "haybale-core"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Core"
 description = "Fundamental components for haywire graphs"
 tags = ["core", "types", "widgets", "skins", "adapters"]

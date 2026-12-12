@@ -143,6 +143,11 @@ which concerns installed libraries, not saved graphs.
   release, then synced into `pyproject.toml`) and `origin`; the
   `[project]` fields of `pyproject.toml` that `haybale.toml` describes are generated, and
   publishing overwrites an edit to them.
+- **Examples** live in the project at `examples/<haybale-name>/`, with the files they use
+  under `assets/`, referred to through the Examples volume. `haywire docs` lists them in
+  the library's index, Component Detail shows them under each node they place, and
+  preflight refuses one that places nodes of a library you do not depend on: [the library
+  index](../reference/files/library-index.md#how-a-library-ships-examples).
 - **A private repository needs its subscribers' own git credentials;** say which in
   `NOTES.md`.
 - **A library that does not appear:** check that its entry point is installed

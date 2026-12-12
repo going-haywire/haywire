@@ -99,7 +99,7 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.core.types.enums:Propagation",
         "haywire.core.types.utils:is_cattrs_serializable",
         "haywire.core.types.utils:resolve_options",
-        "haywire.core.types.wire:wires_match",
+        "haywire.core.types.wire:port_fits",
         "haywire.core.types:ArrowAt",
         "haywire.core.types:NodeDetail",
         "haywire.core.undo.actions.graph_actions:ClipboardData",

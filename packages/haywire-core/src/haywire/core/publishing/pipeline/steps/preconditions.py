@@ -13,6 +13,13 @@ from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from haywire.core.library.dep_detect import find_module_dir
+from haywire.core.library.examples import (
+    allowed_libraries,
+    default_examples_path,
+    example_problems,
+    examples_folder,
+    scan_examples,
+)
 from haywire.core.library.haybale_toml import HAYBALE_TOML, read_raw
 from haywire.core.marketstall.host_providers import resolve_host, ssh_to_https
 from haywire.core.publishing.generate import pyproject_drift
@@ -127,6 +134,48 @@ def _path_candidates(project_root: Path, field: str) -> list[str]:
     if root_level.is_dir():
         found.insert(0, f"{wanted}/")
     return found
+
+
+def _examples_failure(
+    repo_root: Path, lib_dir: Path, module_dir: Path | None, declared: dict, rel_lib_dir: Path
+) -> PreconditionFailure | None:
+    """Why the library's examples cannot be published, or ``None``.
+
+    A library whose ``examples/<name>/`` folder exists declares it as ``examples_path``,
+    and each of its examples places only nodes of the library and its dependencies and
+    refers only to files that travel with it (see ``example_problems``).
+    """
+    if module_dir is None:
+        return None
+    name = str(declared.get("name") or lib_dir.name)
+    own = default_examples_path(name)
+    if (repo_root / own).is_dir() and declared.get("examples_path") != own:
+        return PreconditionFailure(
+            message=f"{rel_lib_dir} has examples in {own}, but its examples_path does not name the folder.",
+            remedy=f"Set examples_path = {own!r} in its {HAYBALE_TOML}.",
+            kind="act",
+            fix_id="use_library_examples_folder",
+            fix_label=f"Set examples_path to {own}",
+            lib_dir=str(rel_lib_dir),
+        )
+    folder = examples_folder(repo_root, module_dir, name)
+    if folder is None:
+        return None
+    graphs, _files, problems = scan_examples(folder)
+    allowed = allowed_libraries(name, lib_dir)
+    for graph in graphs:
+        problems.extend(example_problems(graph, name, allowed))
+    if not problems:
+        return None
+    return PreconditionFailure(
+        message=f"{rel_lib_dir}'s examples would not work where it is installed: " + "; ".join(problems),
+        remedy=(
+            "An example may place only nodes of its library and of the libraries it depends on, "
+            "and keep its files in its library's folder of the Examples volume. Fix the examples, "
+            "or add the missing dependency."
+        ),
+        lib_dir=str(rel_lib_dir),
+    )
 
 
 def check(pipeline: SharePipeline) -> PreconditionsReport:
@@ -388,6 +437,11 @@ def check(pipeline: SharePipeline) -> PreconditionsReport:
                 remote_url=None,
                 barn_libraries=barn_libraries,
             )
+
+        # ── examples must work where the library is installed ──────────
+        failure = _examples_failure(pipeline.repo_root, lib_dir, module_dir, declared, rel_lib_dir)
+        if failure is not None:
+            return PreconditionsReport(failures=[failure], remote_url=None, barn_libraries=barn_libraries)
 
         # ── pyproject must agree with haybale.toml ──────────────────────
         # No per-field choice: haybale.toml wins. This exists to tell the

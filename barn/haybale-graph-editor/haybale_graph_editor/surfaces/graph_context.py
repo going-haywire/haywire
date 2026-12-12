@@ -40,6 +40,9 @@ class GraphActions(Protocol):
     # Closes the menu and opens the node search at this click, handing over a dragged connection.
     def open_node_search(self) -> None: ...
 
+    # The connection dragged when the menu opened (pin_dir, wire, data_type, …), or None.
+    def pending_connection(self) -> dict | None: ...
+
     # ADR 0032. The counterpart to the graph-tier card settings: mirrors are
     # "unset tracks, set ignores", so a graph whose nodes have been folded or
     # re-ranked by hand can never have its tier reassert over them again

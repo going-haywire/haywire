@@ -40,8 +40,9 @@ from haywire.core.execution import gc_freeze
 from haywire.core.graph.stacking import Restack
 from haywire.core.graph.stage import stage_takes_edge
 from haywire.core.graph.types import ChangeReason, ValidationResult
+from haywire.core.node.inspector import NodeInstanceInspector
 from haywire.core.node.layout import PATCH, LayoutChannel
-from haywire.core.types.wire import wires_match
+from haywire.core.types.wire import port_fits
 from haywire.ui.components.graph.event_definitions import (
     AddToStageEvent,
     CanvasMountedEvent,
@@ -1480,14 +1481,15 @@ class VisualLayerHandlers:
         return card_cls, input_cls, output_cls
 
     def _try_auto_wire(self, wrapper, pending: dict) -> None:
-        """Auto-wire a node created from a mid-drag context menu to a compatible port.
+        """Auto-wire a node created from a mid-drag menu or search to its first port that fits.
 
-        The port is on the dragged-from pin's side.
+        A port fits by ``port_fits``, exactly: node search lists a loose fit too, but its
+        values would not travel as the drag's. Without one the edge goes to the node's
+        ghost pin.
 
-        ``pending`` carries the dragged-from pin's metadata (pin_id, node_id,
-        pin_dir, wire, data_type) — see NodeCreateRequestEvent.
-
-        TODO: Static port-type introspection (before instantiation) is not yet supported.
+        ``pending`` carries the dragged-from pin's metadata (pin_id, node_id, pin_dir,
+        wire, data_type, and ``type``: the chain its values travel as) — see
+        NodeCreateRequestEvent.
         """
         editor = self.route.editor()
         if editor is None:
@@ -1497,7 +1499,8 @@ class VisualLayerHandlers:
 
         pending_pin_dir = pending.get("pin_dir", "")  # 'inlet', 'outlet' or 'swinglet'
         pending_wire = pending.get("wire", "")
-        pending_data = pending.get("data_type", "")
+        # The chain the dragged pin's values travel as; a drag without one names only its key.
+        pending_type = pending.get("type") or [pending.get("data_type") or ""]
         pending_node_id = pending.get("node_id", "")
         pending_pin_id = pending.get("pin_id", "")
 
@@ -1506,21 +1509,19 @@ class VisualLayerHandlers:
         # The new node's compatible direction is the opposite of the dragged pin.
         target_dir = "inlet" if as_outlet else "outlet"
 
-        compatible_ports = []
-        for port_id, port in wrapper.node.ports.items():
-            if target_dir == "inlet" and not port.is_inlet():
-                continue
-            if target_dir == "outlet" and not port.is_outlet():
-                continue
-            # The wire types must match, as a drag onto the pin would require.
-            if not wires_match(pending_wire or None, port.wire_key):
-                continue
-            # For data pins, data type must match if provided
-            if pending_data:
-                type_key = port.stored_type.class_identity.registry_key
-                if type_key != pending_data:
-                    continue
-            compatible_ports.append(port_id)
+        compatible_ports = [
+            port.id
+            for port in NodeInstanceInspector(wrapper.node).ports()
+            if port_fits(
+                pending_pin_dir,
+                pending_wire,
+                [name for name in pending_type if name],
+                port.direction,
+                port.wire_type,
+                port.stored_chain,
+                hidden=port.hidden,
+            )
+        ]
 
         if not compatible_ports:
             logger.debug(

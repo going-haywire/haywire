@@ -29,7 +29,7 @@ written by hand, which are generated, and where each pipeline runs. How to write
 | Studio pictures | `docs/images/scenes/` | [`scripts/generate_scenes.py`](https://github.com/going-haywire/haywire/blob/master/scripts/generate_scenes.py), one scene each in [`scripts/scenes.py`](https://github.com/going-haywire/haywire/blob/master/scripts/scenes.py) | no |
 | Embedded code | inlined at build time | `--8<--` tag embeds of real files in `barn/` | the source file |
 | Baked docs | `packages/haywire-core/src/haywire/_baked_docs/` | [`scripts/bake_docs.py`](https://github.com/going-haywire/haywire/blob/master/scripts/bake_docs.py) ([below](#the-bake)) | no |
-| Library docs | each library's `README.md`, `OVERVIEW.md`, `QUICKREF.md`, `docs/*.md` | `uv run haywire docs` ([CLI reference](cli/index.md)) | yes |
+| Library docs | each library's `README.md`, `OVERVIEW.md`, `QUICKREF.md`, `docs/*.md` and its index `docs/index.json` ([the library index](files/library-index.md)) | `uv run haywire docs` ([CLI reference](cli/index.md)) | yes |
 
 The library docs are a separate pipeline: they live in each library, not in `docs/`, and
 are committed. CI's `docs` job regenerates them for every in-repo library and fails when
