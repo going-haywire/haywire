@@ -1,67 +1,112 @@
-"""A level's edit route reaches the canvas: its cards, its structure handlers and the Ports panel.
+"""A level's edit route reaches what writes to the graph: the cards' fields, the Ports panel and a drag.
 
-A node card's widgets write at level mode operate; the Ports panel's widgets need
-edit, which a locked level refuses even to an admin. Structure handlers do nothing
-while the route hands out no ``Editor``.
+A node card's fields write at level mode operate, and a lock leaves them writable; the Ports panel's
+fields need edit, which a locked level refuses even to an admin. A real graph editor
+(``tests/graph_editor/real_editor.py``) draws the cards, and the session's real Properties editor beside
+it shows the Ports tab. A field is a number field, set as the browser sends a new value, and found by
+the value it shows; a test reads the port, and whether the document has something to save.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import patch
+from pathlib import Path
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.access import level_mode
-from haybale_graph_editor.editors.graph_canvas.handlers.interaction import InteractionHandlers
-from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
-from haybale_graph_editor.states.edit_state import EditState
-from haywire.core.access import AccessTier, LevelMode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.edit_route import EditRoute
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
-from haywire.core.graph.types import ChangeReason
-from haywire.ui.components.graph.event_definitions import UserDragUpdateEvent
-from haywire.ui.widget.base import BaseWidget
-from tests.conftest import edit_route, make_node
+from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
+from haywire.api.workbench import hui
+from haywire.core.access import AccessTier, access_provider, set_access_provider
+from haywire.core.signals import ToggleLock
+from haywire.ui.components.graph.event_definitions import SelectionChangedEvent, UserDragUpdateEvent
+from haywire.ui.components.number.drag import NumberDrag
+from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import (
+    Inspector,
+    OpenGraph,
+    browser_sends,
+    canvas_of,
+    open_graph_editor,
+    open_with_inspector,
+)
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
-
-
-@pytest.fixture
-def held_graph(library_system) -> Iterator[BaseGraph]:
-    """A graph whose debounce never fires on its own, so a test drains it explicitly."""
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
-    yield graph
-    graph._validation.clear()
-    graph.cleanup()
+_ADD = "haybale-testing:node:AddFloatProbeNode"
+_A = 1.0  # value_a's value as saved: the field showing it is value_a's
 
 
 @pytest.fixture
-def editor(library_system, held_graph: BaseGraph) -> Editor:
-    return Editor(held_graph, library_system.get_node_factory())
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-def _add_node(graph: BaseGraph) -> Any:
-    from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
 
-    wrapper = make_node(graph, AddFloatProbeNode.class_identity.registry_key)
-    graph._validation.force_immediate_validation()
-    return wrapper
+
+def _values(entry: Any) -> None:
+    """A ``prepare`` giving ``value_a`` and ``value_b`` values of their own, each shown by its own field."""
+    (wrapper,) = entry.graph.node_wrappers.values()
+    wrapper.node.ports["value_a"].set_value(_A)
+    wrapper.node.ports["value_b"].set_value(2.0)
 
 
-def _locked_admin_route(editor: Editor) -> EditRoute:
-    return EditRoute(lambda: editor, lambda: level_mode(AccessTier.ADMIN.satisfies, True))
+async def _saved(opened: OpenGraph, tmp_path: Path) -> OpenGraph:
+    """Write ``opened``'s document to ``tmp_path``: from here on it has nothing to save."""
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    opened.entry.save(save_as=tmp_path / "a.haywire")
+    assert not opened.entry.unsaved
+    return opened
+
+
+def _value_a(opened: OpenGraph) -> Any:
+    return opened.entry.graph.get_node_wrapper(opened.nodes[0]).node.ports["value_a"].get_value()
+
+
+def _field(within: Any) -> NumberDrag:
+    """The number field under ``within`` showing value_a's saved value."""
+    (field,) = [el for el in within.descendants() if isinstance(el, NumberDrag) and el.value == _A]
+    return field
+
+
+def _type(user: Any, field: NumberDrag, value: float) -> None:
+    """Set ``field`` to ``value`` as the browser does once the user has typed or dragged it."""
+    UserInteraction(user, {field}, None).trigger("update:modelValue", value)
+
+
+def _lock(user: Any, opened: OpenGraph) -> None:
+    """Lock the level on screen, as the shell's lock command does."""
+    with user:
+        opened.session.publish(ToggleLock(binding_id=opened.wrapper.editor_binding_id))
+
+
+async def _card_field(user: Any, studio: Any, tmp_path: Path) -> tuple[OpenGraph, NumberDrag]:
+    opened = await _saved(await open_graph_editor(user, studio, nodes=[_ADD], prepare=_values), tmp_path)
+    canvas = canvas_of(user)
+    assert await eventually(lambda: any(isinstance(el, NumberDrag) for el in canvas.descendants()))
+    return opened, _field(canvas)
+
+
+async def _ports_field(user: Any, studio: Any, tmp_path: Path) -> tuple[OpenGraph, NumberDrag]:
+    opened, inspector = await open_with_inspector(user, studio, nodes=[_ADD], prepare=_values)
+    await _saved(opened, tmp_path)
+    node = opened.nodes[0]
+    browser_sends(user, SelectionChangedEvent(selectedNodes=[node], selectedEdges=[], activeNodeId=node))
+    await inspector.show(user, hui.icon.node_ports)
+    return opened, await _section_field(inspector)
+
+
+async def _section_field(inspector: Inspector) -> NumberDrag:
+    assert await eventually(lambda: inspector.section(NodePortsPanel) is not None)
+    return _field(inspector.section(NodePortsPanel))
 
 
 # =============================================================================
@@ -69,60 +114,35 @@ def _locked_admin_route(editor: Editor) -> EditRoute:
 # =============================================================================
 
 
-def _card_widget(library_system, wrapper: Any, route: EditRoute) -> tuple[BaseWidget, UINode]:
-    """Render ``wrapper``'s card through UINode with ``route``; return its ``value_a`` widget."""
-    from haywire.ui.skin.factory import SkinFactory
+async def test_a_card_field_writes_for_an_operator(studio_user, studio, tier, tmp_path):
+    tier(AccessTier.OPERATE)
+    opened, field = await _card_field(studio_user, studio, tmp_path)
 
-    port = wrapper.node.ports["value_a"]
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        container = ui.element("div")
-        ui_node = UINode(container, wrapper, library_system.injector.get(SkinFactory), route)
-        ui_node.refresh(ChangeReason.NODE_ADDED)
-    assert ui_node.current_ui_card is not None
-    widgets = [
-        widget
-        for widget in ui_node.current_ui_card.widget_instances.values()
-        if isinstance(widget, BaseWidget) and widget.port.data is port.data
-    ]
-    assert len(widgets) == 1
-    return widgets[0], ui_node
+    _type(studio_user, field, 9.0)
+
+    assert _value_a(opened) == 9.0
+    assert await eventually(lambda: opened.entry.unsaved)
 
 
-def test_a_card_widget_writes_for_operate_and_refuses_view(library_system, held_graph, editor):
-    wrapper = _add_node(held_graph)
-    port = wrapper.node.ports["value_a"]
+async def test_a_card_field_writes_nothing_for_a_viewer(studio_user, studio, tier, tmp_path):
+    tier(AccessTier.VIEW)
+    opened, field = await _card_field(studio_user, studio, tmp_path)
 
-    viewer, viewer_node = _card_widget(library_system, wrapper, edit_route(editor, LevelMode.VIEW))
-    try:
-        viewer.set_value(9.0)
-    finally:
-        viewer_node.teardown_subscriptions()
-    assert port.data.get_own_value() == 0.0
-    assert held_graph._validation.force_immediate_validation() is None
+    _type(studio_user, field, 9.0)
 
-    operator, operator_node = _card_widget(library_system, wrapper, edit_route(editor, LevelMode.OPERATE))
-    try:
-        operator.set_value(9.0)
-    finally:
-        operator_node.teardown_subscriptions()
-    assert port.get_value() == 9.0
-    result = held_graph._validation.force_immediate_validation()
-    assert result is not None
-    assert result.nodes == {wrapper.node_id: ChangeReason.NODE_VALUE_CHANGED}
-    assert result.requires_save() is True
+    assert _value_a(opened) == _A
+    await eventually(lambda: opened.entry.unsaved, timeout_s=0.5)
+    assert not opened.entry.unsaved
 
 
-def test_a_card_widget_stays_writable_on_a_locked_level(library_system, held_graph, editor):
-    wrapper = _add_node(held_graph)
+async def test_a_card_field_stays_writable_on_a_locked_level(studio_user, studio, tmp_path):
+    """A lock freezes the structure, not the values a performer turns."""
+    opened, field = await _card_field(studio_user, studio, tmp_path)
+    _lock(studio_user, opened)
 
-    widget, ui_node = _card_widget(library_system, wrapper, _locked_admin_route(editor))
-    try:
-        widget.set_value(2.0)
-    finally:
-        ui_node.teardown_subscriptions()
+    _type(studio_user, field, 9.0)
 
-    assert wrapper.node.ports["value_a"].get_value() == 2.0
+    assert _value_a(opened) == 9.0
 
 
 # =============================================================================
@@ -130,84 +150,52 @@ def test_a_card_widget_stays_writable_on_a_locked_level(library_system, held_gra
 # =============================================================================
 
 
-class _RecordingWidgetFactory:
-    """The real widget factory, keeping each widget it renders."""
+async def test_a_ports_panel_field_writes_in_edit(studio_user, studio, tmp_path):
+    opened, field = await _ports_field(studio_user, studio, tmp_path)
 
-    def __init__(self, factory: Any) -> None:
-        self._factory = factory
-        self.instances: list[BaseWidget] = []
+    _type(studio_user, field, 9.0)
 
-    def render_widget(self, *args: Any, **kwargs: Any) -> Any:
-        widget, element = self._factory.render_widget(*args, **kwargs)
-        self.instances.append(widget)
-        return widget, element
+    assert _value_a(opened) == 9.0
+    assert await eventually(lambda: opened.entry.unsaved)
 
 
-def _ports_panel_widget(library_system, wrapper: Any, route: EditRoute) -> BaseWidget:
-    """Draw the Ports panel row of ``wrapper``'s ``value_a`` with ``route`` on screen; return its widget."""
-    from haybale_graph_editor.panels.properties.introspect.node_ports import NodePortsPanel
-    from haywire.ui.widget.factory import WidgetFactory
+async def test_a_ports_panel_field_writes_nothing_for_an_operator(studio_user, studio, tier, tmp_path):
+    tier(AccessTier.OPERATE)
+    opened, field = await _ports_field(studio_user, studio, tmp_path)
 
-    edit = SimpleNamespace(active_route=route, active_node=wrapper)
-    ctx = SimpleNamespace(can_access=AccessTier.ADMIN.satisfies, data={EditState: edit})
-    factory = _RecordingWidgetFactory(library_system.injector.get(WidgetFactory))
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        with ui.column():
-            NodePortsPanel()._render_port(
-                wrapper.node.ports["value_a"], wrapper.node_id, factory, cast(Any, ctx)
-            )
-    assert len(factory.instances) == 1
-    return factory.instances[0]
+    _type(studio_user, field, 9.0)
+
+    assert _value_a(opened) == _A
 
 
-def test_a_ports_panel_widget_needs_edit(library_system, held_graph, editor):
-    wrapper = _add_node(held_graph)
-    port = wrapper.node.ports["value_a"]
+async def test_a_ports_panel_field_drawn_before_the_lock_writes_nothing_and_shows_the_value_again(
+    studio_user, studio, tmp_path
+):
+    """A lock refuses the Ports panel even to an admin; the field drawn in edit is not drawn anew."""
+    opened, field = await _ports_field(studio_user, studio, tmp_path)
+    _lock(studio_user, opened)
 
-    locked = _ports_panel_widget(library_system, wrapper, _locked_admin_route(editor))
-    locked.set_value(9.0)
-    assert port.data.get_own_value() == 0.0
-    assert held_graph._validation.force_immediate_validation() is None
+    _type(studio_user, field, 9.0)
 
-    operator = _ports_panel_widget(library_system, wrapper, edit_route(editor, LevelMode.OPERATE))
-    operator.set_value(9.0)
-    assert port.data.get_own_value() == 0.0
-
-    editing = _ports_panel_widget(library_system, wrapper, edit_route(editor, LevelMode.EDIT))
-    editing.set_value(9.0)
-    assert port.data.get_own_value() == 9.0
-    result = held_graph._validation.force_immediate_validation()
-    assert result is not None
-    assert result.nodes == {wrapper.node_id: ChangeReason.NODE_VALUE_CHANGED}
-
-
-def test_a_ports_panel_row_drawn_before_the_lock_refuses(library_system, held_graph, editor):
-    wrapper = _add_node(held_graph)
-    port = wrapper.node.ports["value_a"]
-    mode = [LevelMode.EDIT]
-    widget = _ports_panel_widget(library_system, wrapper, EditRoute(lambda: editor, lambda: mode[0]))
-
-    mode[0] = LevelMode.OPERATE
-    with patch.object(widget, "on_model_changed") as shown:
-        widget.set_value(9.0)
-
-    assert port.data.get_own_value() == 0.0
-    shown.assert_called_once_with(0.0)
+    assert _value_a(opened) == _A
+    assert field.value == _A, "the field shows the port's value, not the refused one"
 
 
 # =============================================================================
-# Structure handlers
+# Structure
 # =============================================================================
 
 
-def test_structure_handlers_do_nothing_without_an_editor(held_graph, editor):
-    wrapper = _add_node(held_graph)
-    before = wrapper.node.props.get_position()
+async def test_a_drag_from_the_browser_moves_nothing_on_a_locked_level(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_ADD])
+    node = opened.nodes[0]
+    props = opened.entry.graph.get_node_wrapper(node).node.props
+    before = props.get_position()
+    _lock(studio_user, opened)
 
-    InteractionHandlers(edit_route(editor, LevelMode.VIEW)).process_drag_update(
-        UserDragUpdateEvent(positions={wrapper.node_id: {"x": before[0] + 500.0, "y": before[1] + 500.0}})
+    browser_sends(
+        studio_user, UserDragUpdateEvent(positions={node: {"x": before[0] + 500.0, "y": before[1] + 500.0}})
     )
 
-    assert wrapper.node.props.get_position() == before
-    assert editor.history_manager.can_undo() is False
+    assert props.get_position() == before
+    assert not opened.entry.editor.can_undo()

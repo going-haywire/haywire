@@ -1,54 +1,79 @@
-"""``GraphCanvasManager.center_on_node`` pans the canvas to a node's card; a reveal uses it."""
+"""A reveal pans the canvas on screen so the middle of the node's card sits in the middle of the viewport.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) hears ``RevealGraphInstance``, as a search
+result or a problem's link publishes it, and a test reads the point the server asks the browser's zoom
+container to centre on. The zoom container measures the viewport in the browser, so the point is what
+the server decides. That a reveal selects the node and brings the tab forward is
+``test_graph_editor_reveal_instance.py``'s.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
+from haywire.core.node.layout import STAGE
+from haywire.core.signals import RevealGraphInstance
+from tests.graph_editor.real_editor import OpenGraph, open_graph_editor, record_browser
+from tests.graph_editor.test_graph_editor_views import _view_on_screen
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-class TestCentreOnNode:
-    """``center_on_node`` pans this canvas to the node's centre, in the canvas's own channel."""
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
-    def _manager(self, props: Any, *, shown: bool = True, channel: Any = None) -> Any:
-        from haywire.core.node.layout import PATCH
 
-        manager: Any = object.__new__(GraphCanvasManager)
-        manager.channel = channel or PATCH
-        wrapper = SimpleNamespace(node=SimpleNamespace(props=props))
-        manager.graph = SimpleNamespace(get_node_wrapper=lambda node_id: wrapper if shown else None)
-        manager.visual_layer = SimpleNamespace(shows_node=lambda node_id: shown)
-        manager.zoom_container = MagicMock()
-        return manager
+def _laid_out(view: str, *, on_stage: bool, **layout: float) -> Any:
+    """A ``prepare`` giving the one node ``layout`` and a place on the stage or not, opened on ``view``."""
 
-    @pytest.mark.unit
-    def test_it_pans_to_the_middle_of_the_card(self):
-        props = SimpleNamespace(posX=100.0, posY=40.0, width=200.0, height=60.0)
-        manager = self._manager(props)
+    def prepare(entry: Any) -> None:
+        (wrapper,) = entry.graph.node_wrappers.values()
+        props = wrapper.node.props
+        props.on_stage = on_stage
+        for name, value in layout.items():
+            setattr(props, name, value)
+        entry.graph.props.open_view = view
 
-        manager.center_on_node("n1")
+    return prepare
 
-        manager.zoom_container.center_on.assert_called_once_with(200.0, 70.0)
 
-    @pytest.mark.unit
-    def test_a_stage_canvas_adds_its_origin(self):
-        from haywire.core.node.layout import STAGE
+async def _centred_on(user: Any, opened: OpenGraph) -> list[list[Any]]:
+    """Reveal the node; the points the server then asks the browser to centre on."""
+    sent = record_browser(user)
+    with user:
+        opened.session.publish(
+            RevealGraphInstance(graph_id=opened.entry.graph.graph_id, node_id=opened.nodes[0])
+        )
+    return [args for _element, method, args in sent.calls if method == "centerOn"]
 
-        props = SimpleNamespace(**{STAGE.x: 10.0, STAGE.y: 20.0, STAGE.width: 40.0, STAGE.height: 20.0})
-        manager = self._manager(props, channel=STAGE)
 
-        manager.center_on_node("n1")
+async def test_a_reveal_pans_to_the_middle_of_the_card(studio_user, studio):
+    layout = {"posX": 100.0, "posY": 40.0, "width": 200.0, "height": 60.0}
+    prepare = _laid_out("patch", on_stage=False, **layout)
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT], prepare=prepare)
 
-        manager.zoom_container.center_on.assert_called_once_with(STAGE.origin + 30.0, STAGE.origin + 30.0)
+    assert await _centred_on(studio_user, opened) == [[200.0, 70.0]]
 
-    @pytest.mark.unit
-    def test_a_node_this_canvas_does_not_show_leaves_the_viewport(self):
-        manager = self._manager(SimpleNamespace(), shown=False)
 
-        manager.center_on_node("n1")
+async def test_a_reveal_on_the_stage_pans_to_the_card_on_the_stage(studio_user, studio):
+    """The stage draws its cards ``STAGE.origin`` in from the canvas's corner, and by their stage layout."""
+    layout = {"posX": 900.0, "stage_x": 10.0, "stage_y": 20.0, "stage_width": 40.0, "stage_height": 20.0}
+    prepare = _laid_out("stage", on_stage=True, **layout)
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT], prepare=prepare)
+    assert _view_on_screen(studio_user) == "stage"
 
-        manager.zoom_container.center_on.assert_not_called()
+    assert await _centred_on(studio_user, opened) == [[STAGE.origin + 30.0, STAGE.origin + 30.0]]
+
+
+async def test_a_reveal_of_a_node_the_stage_does_not_show_leaves_the_viewport(studio_user, studio):
+    opened = await open_graph_editor(
+        studio_user, studio, nodes=[_PRINT], prepare=_laid_out("stage", on_stage=False)
+    )
+    assert _view_on_screen(studio_user) == "stage"
+
+    assert await _centred_on(studio_user, opened) == []

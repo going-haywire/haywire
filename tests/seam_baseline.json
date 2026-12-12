@@ -876,11 +876,6 @@
  "tests/graph_editor/test_appearance_dropdown.py": {
   "private": 1
  },
- "tests/graph_editor/test_center_on_node.py": {
-  "call_asserts": 3,
-  "mocks": 1,
-  "new": 1
- },
  "tests/graph_editor/test_client_teardown.py": {
   "call_asserts": 1,
   "mocks": 1,
@@ -900,25 +895,12 @@
  "tests/graph_editor/test_inset_view.py": {
   "private": 7
  },
- "tests/graph_editor/test_level_routes.py": {
-  "call_asserts": 1,
-  "private": 7
- },
  "tests/graph_editor/test_new_node_flow.py": {
   "mocks": 3,
   "new": 1
  },
  "tests/graph_editor/test_new_node_flow_render.py": {
   "private": 1
- },
- "tests/graph_editor/test_port_pen.py": {
-  "call_asserts": 3,
-  "mocks": 3,
-  "private": 3
- },
- "tests/graph_editor/test_rebuild_submenu.py": {
-  "mocks": 2,
-  "private": 5
  },
  "tests/graph_editor/test_stage_creation.py": {
   "call_asserts": 1,
