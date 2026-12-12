@@ -1,43 +1,46 @@
-"""The toolbar's Appearance dropdown: SelectionToolbar -> NodeAppearance.
+"""The selection toolbar's Appearance dropdown: the node's appearance fields, and only for nodes.
 
-The nesting itself is ordinary (ADR-0029, same as the Rebuild submenu); what is
-worth pinning is what makes *this* one a dropdown rather than a menu — a
-content surface whose rows are the live ``appearance`` slice of the node's own
-props bag, gated on there being a node at all.
+What makes it a dropdown rather than a menu: it holds the live ``appearance`` slice of the node's own
+props, as fields, not command rows, and it is offered only when there is a node to style. A
+selection holding an edge has no shared appearance.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) receives the selection and its bounds as
+the canvas's Vue component sends them, and draws the toolbar; a test reads the toolbar and the
+fields its dropdown holds.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from types import SimpleNamespace
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 from nicegui import ui
-from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
-from haybale_graph_editor.panels.graph.toolbar.appearance import (
-    APPEARANCE_CATEGORY,
-    AppearanceToolbarPanel,
-    NodeAppearancePanel,
-)
-from haybale_graph_editor.surfaces import NodeAppearance, SelectionToolbar
-from haywire.core.library.identity import LibraryIdentity
+from haybale_graph_editor.panels.graph.toolbar.appearance import APPEARANCE_CATEGORY
+from haywire.api.workbench import hui
 from haywire.core.node.properties import NodeProperties
-from haywire.ui import elements as hui
+from haywire.core.settings.settings import settings_fields
+from haywire.ui.components.graph.event_definitions import SelectionChangedEvent
+from haywire.ui.components.popup.popup import Popup
 from haywire.ui.elements.elements import MENU_ROW_CLASS
-from haywire.ui.panel import PanelRegistry
-from haywire.ui.panel.host_rendering import render_panel
-from haywire.ui.panel.layout import PanelLayout
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_selection_toolbar_provider import _BOUNDS, _buttons, _icon_of, _toolbar
+from tests.ui.user_wait import eventually
 
-_FAKE_LIBRARY_IDENTITY = LibraryIdentity(
-    label="graph editor test",
-    version="0.0.1",
-    folder_path="/tmp/appearance-dropdown-test",
-    module_name="haybale_graph_editor",
-    name="graph_editor",
-)
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ADD = "haybale-testing:node:AddFloatProbeNode"
+
+
+def _appearance_fields() -> set[str]:
+    """The node settings of the appearance category.
+
+    Read from the settings themselves: a setting's category has no public accessor, and the slice
+    changes as fields are added.
+    """
+    fields = settings_fields(NodeProperties)
+    return {name for name, field in fields.items() if field._category == APPEARANCE_CATEGORY}
 
 
 @pytest.fixture
@@ -45,146 +48,64 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+def _wired(entry: Any) -> None:
+    a, b = entry.graph.node_wrappers
+    assert entry.editor.create_edge(a, "result", b, "value_a")
 
 
-def _node(*, reroute: bool = False):
-    behavior = SimpleNamespace(is_reroute_node=reroute)
-    return SimpleNamespace(props=NodeProperties(), behavior=behavior)
+async def _opened(user: Any, studio: Any) -> OpenGraph:
+    """Two nodes joined by an edge."""
+    opened = await open_graph_editor(user, studio, nodes=[_ADD, _ADD], prepare=_wired)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    return opened
 
 
-def _ctx(with_node=False, *, nodes=None, edges=()):  # untyped stand-in for SessionContext
-    """A selection of *nodes* (id -> node) and edge ids; ``with_node`` selects one plain node."""
-    if nodes is None:
-        nodes = {"n1": _node()} if with_node else {}
-    graph = SimpleNamespace(
-        get_node_wrapper=lambda node_id: SimpleNamespace(node=nodes[node_id]) if node_id in nodes else None,
-        get_edge_wrapper=lambda _edge_id: None,
+async def _toolbar_over(user: Any, nodes: list[str], edges: list[str]) -> Popup:
+    browser_sends(
+        user,
+        SelectionChangedEvent(
+            selectedNodes=nodes, selectedEdges=edges, activeNodeId=nodes[0] if nodes else ""
+        ),
     )
-    edit = SimpleNamespace(
-        active_node=None,
-        active_graph=graph,
-        active_route=MagicMock(),  # a level is open; the form draws only with a route
-        selected_nodes=set(nodes),
-        selected_edges=set(edges),
-    )
-    data = MagicMock()
-    data.__getitem__.return_value = edit
-    return SimpleNamespace(
-        data=data,
-        app=MagicMock(),
-        session_id="t",
-        can_access=lambda required: True,
-        developer_mode=False,
-    )
+    browser_sends(user, _BOUNDS)
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (toolbar,) = _open_popups(user)
+    return toolbar
 
 
-def _registry() -> PanelRegistry:
-    registry = PanelRegistry()
-    registry._register_class(NodeAppearancePanel, _FAKE_LIBRARY_IDENTITY)
-    return registry
+def _anchor(toolbar: Popup) -> Any:
+    (button,) = [
+        el for el in toolbar.descendants() if isinstance(el, ui.button) and _icon_of(el) == hui.icon.theme
+    ]
+    return button
 
 
-# ---------------------------------------------------------------------------
-# Wiring
-# ---------------------------------------------------------------------------
+async def test_one_node_is_offered_its_appearance_fields(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+
+    toolbar = await _toolbar(studio_user, opened.nodes[0])
+
+    inside = list(_anchor(toolbar).descendants())
+    fields = {el.props["data-field"] for el in inside if el.props.get("data-field")}
+    assert fields == _appearance_fields(), "exactly the appearance slice, nothing else"
+    assert not [el for el in inside if MENU_ROW_CLASS in el.classes], "fields, not menu rows"
 
 
-def test_the_icon_sits_on_the_toolbar_and_hosts_the_appearance_surface():
-    assert AppearanceToolbarPanel.class_identity.surface is SelectionToolbar
-    assert AppearanceToolbarPanel.class_identity.hosts == (NodeAppearance,)
-    assert NodeAppearancePanel.class_identity.surface is NodeAppearance
+async def test_an_edge_alone_is_offered_no_appearance(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    (edge,) = opened.entry.graph.edge_wrappers
+
+    toolbar = await _toolbar_over(studio_user, [], [edge])
+
+    assert _buttons(toolbar), "the toolbar is drawn"
+    assert hui.icon.theme not in _buttons(toolbar), "not even greyed"
 
 
-def test_the_appearance_surface_declares_no_contract():
-    """Its panels edit the node's own bag; there is no verb for a host."""
-    assert NodeAppearance.provides is None
-    assert NodeAppearance.presentation is None  # a dropdown, not a properties tab
+async def test_nodes_with_an_edge_are_offered_no_appearance(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    (edge,) = opened.entry.graph.edge_wrappers
 
+    toolbar = await _toolbar_over(studio_user, list(opened.nodes), [edge])
 
-def test_it_polls_for_a_node_not_merely_a_selection():
-    """SelectionToolbar.poll is "something is selected", which an edges-only
-    selection satisfies — there is nothing to style without a node.
-    """
-    assert AppearanceToolbarPanel.poll(_ctx(with_node=True)) is True
-    assert AppearanceToolbarPanel.poll(_ctx(edges=["e1"])) is False
-    assert NodeAppearancePanel.poll(_ctx(edges=["e1"])) is False
-
-
-def test_a_selection_with_edges_hides_it():
-    """Cross-kind: nodes and edges together have no shared appearance."""
-    assert AppearanceToolbarPanel.poll(_ctx(with_node=True, edges=["e1"])) is False
-
-
-# ---------------------------------------------------------------------------
-# What it renders
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.anyio
-async def test_the_dropdown_renders_the_appearance_slice_and_stays_live(user: User) -> None:
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with hui.open_flyout_group():
-            layout = PanelLayout(ui.column())
-            render_panel(
-                AppearanceToolbarPanel,
-                _ctx(with_node=True),
-                layout,
-                actions_host=MagicMock(),
-                registry=_registry(),
-            )
-            captured["layout"] = layout
-
-    await user.open("/")
-
-    layout: PanelLayout = captured["layout"]  # type: ignore[assignment]
-    descendants = list(layout.container.descendants())
-
-    fields = [el._props["data-field"] for el in descendants if getattr(el, "_props", {}).get("data-field")]
-    assert fields, "the appearance fields should have rendered inside the dropdown"
-    appearance_fields = {
-        name
-        for name, defn in NodeProperties._settings_descriptors().items()
-        if defn._category == APPEARANCE_CATEGORY
-    }
-    assert set(fields) == appearance_fields, "exactly the appearance slice, nothing else"
-
-    # A dropdown holds content, so nothing here is a menu row...
-    assert not [el for el in descendants if MENU_ROW_CLASS in el._classes]
-    # ...and the icon stayed live (a panel drew inside it).
-    buttons = [el for el in descendants if isinstance(el, ui.button)]
-    assert buttons, "the dropdown anchor should have rendered"
-    assert "hw-disabled" not in buttons[0]._classes
-
-
-@pytest.mark.anyio
-async def test_nothing_renders_without_a_node(user: User) -> None:
-    """An edges-only selection is cross-kind for Appearance: the icon is not
-    there at all, not even greyed.
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with hui.open_flyout_group():
-            layout = PanelLayout(ui.column())
-            render_panel(
-                AppearanceToolbarPanel,
-                _ctx(edges=["e1"]),
-                layout,
-                actions_host=MagicMock(),
-                registry=_registry(),
-                disabled=True,
-            )
-            captured["layout"] = layout
-
-    await user.open("/")
-
-    layout: PanelLayout = captured["layout"]  # type: ignore[assignment]
-    assert not list(layout.container.descendants())
+    assert hui.icon.node_collapse in _buttons(toolbar), "the toolbar is drawn"
+    assert hui.icon.theme not in _buttons(toolbar)
