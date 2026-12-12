@@ -6,7 +6,6 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -20,19 +19,22 @@ LIST_FILES = "haybale-core:node:ListFilesNode"
 
 @pytest.fixture
 def haystack(library_system, project_root: Path) -> Iterator[Any]:
-    """A HaystackState over this repository as the project: haybale-example is one of its libraries."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
-    from haybale_haystack.states.haystack_state import HaystackState
+    """The library system's own HaystackState, enabled with this repository as the open project.
 
-    state = HaystackState()
-    state._dispatcher = MagicMock()
-    state._dispatcher.return_value = state._dispatcher
-    state._workspace_root = project_root
-    state._node_factory = library_system.get_node_factory()
-    state._graph_app_state = GraphAppState()
+    haybale-example lies below the project's barn/, so it is one of the project's libraries.
+    """
+    from haybale_haystack.states.haystack_state import HaystackState
+    from haywire.core.di import context as di_context
+    from haywire.core.state import LibraryStateContainer
+
+    state = library_system.injector.get(LibraryStateContainer).get(HaystackState)
+    di_context.set_workspace_root(project_root)
+    state.on_enable()
+    before = {entry.binding_id for entry in state.all_entries()}
     yield state
     for entry in state.all_entries():
-        state.remove_entry(entry)
+        if entry.binding_id not in before:
+            state.remove_entry(entry)
 
 
 @pytest.fixture
