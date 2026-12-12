@@ -1025,6 +1025,8 @@ class VisualLayerHandlers:
     def process_element_removal(self, event: UserRemoveEvent):
         """Handle unified element removal, skipping locked nodes.
 
+        Nodes and edges the graph no longer has are dropped, and the rest is deleted.
+
         The primary guard is upstream, in the selection model: canvas.vue keeps
         a locked node out of any multi-selection, so the usual delete never
         carries one. What reaches here is the case that survives that rule — a
@@ -1043,17 +1045,21 @@ class VisualLayerHandlers:
         editor = self.route.editor()
         if editor is None:
             return
-        nodes = [n for n in event.nodes if not self.is_locked(n)]
-        skipped = len(event.nodes) - len(nodes)
+        # A selection can name an element deleted under a menu that was already open;
+        # remove_elements refuses the whole call for one id the graph lacks.
+        present = [n for n in event.nodes if self.graph.get_node_wrapper(n) is not None]
+        edges = [e for e in event.edges if self.graph.get_edge_wrapper(e) is not None]
+        nodes = [n for n in present if not self.is_locked(n)]
+        skipped = len(present) - len(nodes)
 
-        if not nodes and not event.edges:
+        if not nodes and not edges:
             if skipped:
                 ui.notify(f"{skipped} locked node(s) — nothing deleted", type="warning")
             return
 
-        total = len(nodes) + len(event.edges)
-        logger.info(f"🗑️ Removing {total} elements: {len(nodes)} nodes, {len(event.edges)} connections")
-        if editor.remove_elements(nodes, event.edges):
+        total = len(nodes) + len(edges)
+        logger.info(f"🗑️ Removing {total} elements: {len(nodes)} nodes, {len(edges)} connections")
+        if editor.remove_elements(nodes, edges):
             msg = f"Deleted {total} element(s)"
             if skipped:
                 msg += f" — {skipped} locked node(s) skipped"
