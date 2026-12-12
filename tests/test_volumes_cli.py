@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from haywire.core.volumes import PROJECT_KEY, VolumeEntry, VolumeStore, set_volume_store
+from haywire.core.volumes import BUILT_IN_KEYS, PROJECT_KEY, VolumeEntry, VolumeStore, set_volume_store
 from haywire_studio.cli import volumescmd
 
 pytestmark = pytest.mark.unit
@@ -41,7 +41,7 @@ def test_list_prints_key_label_location_and_missing(store, tmp_path, capsys):
     assert _run(["volumes", "list"]) == 0
     lines = {ln.split()[0]: ln for ln in capsys.readouterr().out.splitlines()}
 
-    assert set(lines) == {PROJECT_KEY, MODELS, SCANS}
+    assert set(lines) == {*BUILT_IN_KEYS, MODELS, SCANS}
     assert "Models" in lines[MODELS]
     assert str(tmp_path / "gone") in lines[MODELS]
     assert lines[MODELS].endswith("(missing)")

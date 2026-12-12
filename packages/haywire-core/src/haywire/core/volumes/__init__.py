@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from haywire.core.volumes.keys import (
+    BUILT_IN_KEYS,
+    EXAMPLES_KEY,
     PROJECT_KEY,
     VOLUME_KEY_RE,
     is_user_volume_key,
@@ -29,6 +31,8 @@ from haywire.core.volumes.store import (
 from haywire.core.volumes.value import VolumePath
 
 __all__ = [
+    "BUILT_IN_KEYS",
+    "EXAMPLES_KEY",
     "PROJECT_KEY",
     "VOLUME_KEY_RE",
     "VolumeEntry",
