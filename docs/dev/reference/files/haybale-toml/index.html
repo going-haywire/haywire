@@ -5180,6 +5180,8 @@
       
         
       
+        
+      
     
     
     
@@ -5572,6 +5574,41 @@
   
   
     <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library-index/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    docs/index.json
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -6109,7 +6146,7 @@ time.</p>
 <td style="text-align: center;">●</td>
 <td style="text-align: center;">●</td>
 <td style="text-align: center;"><code>urls.Source</code></td>
-<td>The repository this publishes from. Every declared path resolves against it</td>
+<td>The repository this publishes from. Every declared path resolves against it; the library index records it</td>
 </tr>
 <tr>
 <td><code>origin_provider</code></td>
@@ -6136,7 +6173,7 @@ time.</p>
 <td style="text-align: center;">●</td>
 <td style="text-align: center;">●</td>
 <td style="text-align: center;"></td>
-<td>Project-relative path. Trailing slash marks a directory</td>
+<td>The library's example folder, <code>examples/&lt;haybale-name&gt;/</code> (<a href="../library-index/">the library index</a>)</td>
 </tr>
 <tr>
 <td><code>tests_path</code></td>
@@ -6327,6 +6364,10 @@ platform.</p>
 <h3 id="examples_path-and-tests_path"><code>examples_path</code> and <code>tests_path</code><a class="headerlink" href="#examples_path-and-tests_path" title="Permanent link">&para;</a></h3>
 <p>Project-relative — from the directory holding <code>.haywire/</code>, which preflight
 requires to be the git root.</p>
+<p><code>examples_path</code> is the library's own folder of examples, <code>examples/&lt;haybale-name&gt;/</code>: share
+preflight offers to set it when that folder exists, and refuses an example that would not
+work where the library is installed. How a library ships examples, and the index that lists
+them: <a href="../library-index/">the library index</a>.</p>
 <p>In a wheel installed by a consumer these point into the <em>publisher's</em> project
 and mean nothing locally. They are publisher-side coordinates, resolved against
 <code>origin</code> at <code>install_spec</code>'s ref, never read as local paths — except when the

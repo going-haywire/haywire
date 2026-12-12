@@ -5662,6 +5662,8 @@
       
         
       
+        
+      
     
     
     
@@ -5842,6 +5844,41 @@
   
   
     <span class="md-status md-status--draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../files/library-index/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    docs/index.json
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--current"></span>
   
 
   
@@ -7324,6 +7361,16 @@ Macro is registered and placed.</p>
 <td>haybale-gen-docs (retired skill, superseded)</td>
 </tr>
 <tr>
+<td><strong>Library index</strong></td>
+<td><code>&lt;module&gt;/docs/index.json</code>, written by <strong>haywire docs</strong>: every node and macro of a library with the ports it has when built with its defaults (direction, wire key, the port's type written out and the type a value travels as), the library's <strong>Example</strong>s with what each places and wires, and where the library was published from. Lets node search filter by port, and Component Detail list examples, without building a node. See <a href="../files/library-index/">the library index</a></td>
+<td>port index, node index</td>
+</tr>
+<tr>
+<td><strong>Example</strong></td>
+<td>A <code>.haywire</code> graph a library ships to show its nodes in use, kept in its project at <code>examples/&lt;haybale-name&gt;/</code> with the files it uses, outside the package. It places only nodes of its library, its dependencies and the builtin library, and refers only to its folder of the <strong>Examples volume</strong> or a library's volume; share preflight refuses one that does not. Not a component: no registry</td>
+<td>demo, sample, example graph</td>
+</tr>
+<tr>
 <td><strong>Compatibility Warning</strong></td>
 <td>An advisory, author-declared notice that a graph saved by an older library version may not reflect a later behavioural change. Declared as an append-only history via <code>BaseLibrary.compatibility_warnings()</code>; each entry is a <code>CompatibilityWarning(version, component, message)</code>. On load, the <code>CompatibilityChecker</code> fires it when a node's saved <code>library.version</code> is <em>below</em> the entry's <code>version</code>. Read-only — never mutates saved data; the suggested remedy is the Reset Node action. See <a href="../../adr/0005-compatibility-warnings/">ADR-0005</a>.</td>
 <td>migration (implies data transformation — this never transforms), changelog</td>
@@ -7966,13 +8013,18 @@ Macro is registered and placed.</p>
 <tbody>
 <tr>
 <td><strong>Volume</strong></td>
-<td>A named root folder that graphs refer to instead of an absolute path. Every volume is an entry in the <strong>Volumes file</strong> (key, label, description, location) except the built-in project volume, the open project's folder. A library adds its own volume from its <code>AppState.on_enable</code> with <code>ensure_volume</code>; a user adds one in the Volumes editor or the CLI. See <a href="../../architecture/volumes/volumes-arch/">volumes architecture</a> and <a href="../../adr/0065-named-volumes-instead-of-absolute-paths/">ADR 0065</a></td>
+<td>A named root folder that graphs refer to instead of an absolute path. Every volume is an entry in the <strong>Volumes file</strong> (key, label, description, location) except the two built in: the project volume, the open project's folder, and the <strong>Examples volume</strong>. A library adds its own volume from its <code>AppState.on_enable</code> with <code>ensure_volume</code>; a user adds one in the Volumes editor or the CLI. See <a href="../../architecture/volumes/volumes-arch/">volumes architecture</a> and <a href="../../adr/0065-named-volumes-instead-of-absolute-paths/">ADR 0065</a></td>
 <td>Anchor (see Flagged ambiguities), mount, root</td>
 </tr>
 <tr>
 <td><strong>Volume key</strong></td>
 <td>A volume's identity, in the registry-key pattern <code>&lt;library-id&gt;:volume:&lt;name&gt;</code> (<code>haybale-models:volume:models</code>); a volume a user adds is <code>user:volume:&lt;name&gt;</code>, and the project volume is <code>haywire-core:volume:project</code>. The prefix says who added the volume. A key never changes once the volume exists; a graph stores it in every <strong>Volume path</strong></td>
 <td>Volume name (the name is only the key's last part)</td>
+</tr>
+<tr>
+<td><strong>Examples volume</strong></td>
+<td>The built-in volume <code>haywire-core:volume:examples</code> at the open project's <code>examples</code> folder, one folder per library (<code>&lt;haybale-name&gt;/</code>). A library's <strong>Example</strong>s refer to their files through it, so the folder works wherever it is copied to. Never stored, never changed. See <a href="../files/library-index/#how-a-library-ships-examples">the library index</a></td>
+<td>examples folder (the folder; the volume is its name in a graph)</td>
 </tr>
 <tr>
 <td><strong>Volume path</strong></td>
