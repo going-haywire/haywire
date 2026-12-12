@@ -64,6 +64,9 @@ dev = [
     "mike==2.2.0",
     "deptry>=0.25.1",
     "griffe>=2.4.1",
+    # The nightly mutation run (scripts/mutation.py, .github/workflows/mutation.yml) mutates
+    # with it, and its tests run it. Pinned: a new operator changes what the nightly reports.
+    "cosmic-ray==8.9.0",
 ]
 
 [tool.mypy]
@@ -114,6 +117,8 @@ mypy_path = [
 [[tool.mypy.overrides]]
 module = [
     "toml",
+    "cosmic_ray",
+    "cosmic_ray.*",
     "nicegui.*",
     "jedi",
     "jedi.*",

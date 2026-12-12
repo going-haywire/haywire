@@ -1,13 +1,11 @@
 # Create Node
 
-The hierarchical node-creation menu, search and tree together.
+The node categories, each a row that opens its nodes.
 
-The hierarchical node-creation menu, search and tree together.
+The node categories, each a row that opens its nodes.
 
-Kept whole in the prime area: ``NodeMenuBuilder`` couples search and tree
-through mutable element handles on one instance, so splitting them across
-two panels needs its own design. Moving the tree into the "…" flyout is a
-follow-up.
+Picking a node creates it at the click. Searching is the ``NodeSearch`` popup's
+(Shift+A, or the toolbar's search icon).
 
 ## Reference
 

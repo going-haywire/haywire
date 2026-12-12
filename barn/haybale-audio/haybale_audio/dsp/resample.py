@@ -83,6 +83,40 @@ class DriftController:
 GLIDE_EASE = 2e-3
 
 
+class Glide:
+    """The return of a grown buffer: a speed up to ``speed`` that eases in and out at ``GLIDE_EASE``.
+
+    ``update`` takes how far the buffer stands above where its return ends, in seconds, and returns
+    the speed for the next stretch of audio, as a fraction of the rate: it rises towards the speed
+    the excess asks and slows as the excess runs out, so it stops there and the pitch never jumps.
+    Device Out's ring returns with it (``LatencyController``), and so does an Audio Mixer input
+    (``PullBuffer``).
+
+    Args:
+        speed: The return speed, in seconds of buffer a second; 0 none.
+    """
+
+    def __init__(self, speed: float = 0.0) -> None:
+        self.speed = speed
+        """The return speed; its owner may change it while it plays."""
+        self._now = 0.0
+        """The return's speed now, as a fraction of the rate: it eases towards what the excess asks."""
+
+    def update(self, excess: float, seconds: float) -> float:
+        """Return the speed for the next ``seconds`` of audio, given ``excess`` seconds above the end."""
+        # The speed that stops at the end when it slows at GLIDE_EASE: v = sqrt(2 a d).
+        wanted = min(self.speed, math.sqrt(2 * GLIDE_EASE * max(0.0, excess)))
+        step = GLIDE_EASE * seconds
+        if wanted > self._now:
+            self._now = min(wanted, self._now + step)
+        else:  # it slows at GLIDE_EASE on its way down; a fill read low does not stop it short
+            self._now = max(wanted, self._now - 2 * step)
+        return self._now
+
+    def reset(self) -> None:
+        self._now = 0.0
+
+
 class LatencyController:
     """Turns an output ring's fill into the ``trim`` that holds it at its least latency, ``target``.
 
@@ -95,9 +129,9 @@ class LatencyController:
 
     **The return.** A fill more than ``band`` seconds above the target, a latency the load raised,
     glides down faster than the PI steers: at ``glide`` seconds a second (the return speed, 0.005
-    for 5 ms a second). It eases in and out at ``GLIDE_EASE``, so the playback speed changes
-    smoothly, and it reaches ``band`` as it slows to the PI's own steer, which then lands on the
-    target. A ``glide`` at or below ``max_trim`` adds nothing: the fill glides at ``max_trim``.
+    for 5 ms a second). It eases in and out at ``GLIDE_EASE`` (``Glide``), so the playback speed
+    changes smoothly, and it reaches ``band`` as it slows to the PI's own steer, which then lands
+    on the target. A ``glide`` at or below ``max_trim`` adds nothing: the fill glides at ``max_trim``.
 
     Args:
         target: Frames the ring holds at its least latency.
@@ -123,15 +157,21 @@ class LatencyController:
         """Frames the fill is held at; its owner may move it while it plays."""
         self.rate = rate
         self.max_trim = max_trim
-        self.glide = glide
-        """The return speed; its owner may change it while it plays."""
+        self._glide = Glide(glide)
         self.band = band
         """Seconds above the target where the return ends; its owner may move it while it plays."""
         self.kp = 2.0 / settle_s
         self.ki = self.kp**2 / 20
         self._integral = 0.0
-        self._speed = 0.0
-        """The return's speed now, as a fraction of the rate: it eases towards what the fill asks."""
+
+    @property
+    def glide(self) -> float:
+        """The return speed; its owner may change it while it plays."""
+        return self._glide.speed
+
+    @glide.setter
+    def glide(self, speed: float) -> None:
+        self._glide.speed = speed
 
     def update(self, fill: int, seconds: float) -> float:
         """Return the trim for the next ``seconds`` of audio, given the frames the ring holds now."""
@@ -140,14 +180,8 @@ class LatencyController:
         if abs(trim) < self.max_trim:
             self._integral += error * seconds
         trim = max(-self.max_trim, min(self.max_trim, trim))
-        # The speed that stops at the band when it slows at GLIDE_EASE: v = sqrt(2 a d).
-        wanted = min(self.glide, math.sqrt(2 * GLIDE_EASE * max(0.0, error - self.band)))
-        step = GLIDE_EASE * seconds
-        if wanted > self._speed:
-            self._speed = min(wanted, self._speed + step)
-        else:  # it slows at GLIDE_EASE on its way down; a fill read low does not stop it short
-            self._speed = max(wanted, self._speed - 2 * step)
-        return max(trim, self._speed) if self._speed > 0 else trim  # a slow producer steers below 0
+        speed = self._glide.update(error - self.band, seconds)
+        return max(trim, speed) if speed > 0 else trim  # a slow producer steers below 0
 
     def seconds_to(self, excess: float) -> float:
         """Return the seconds the return takes from rest over ``excess`` seconds of fill above ``band``."""
@@ -162,4 +196,4 @@ class LatencyController:
 
     def reset(self) -> None:
         self._integral = 0.0
-        self._speed = 0.0
+        self._glide.reset()

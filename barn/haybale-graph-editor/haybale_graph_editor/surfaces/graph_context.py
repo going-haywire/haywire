@@ -37,6 +37,9 @@ class GraphActions(Protocol):
     # Opens the New Node wizard; Place later puts the node at this click.
     def open_new_node_wizard(self) -> None: ...
 
+    # Closes the menu and opens the node search at this click, handing over a dragged connection.
+    def open_node_search(self) -> None: ...
+
     # ADR 0032. The counterpart to the graph-tier card settings: mirrors are
     # "unset tracks, set ignores", so a graph whose nodes have been folded or
     # re-ranked by hand can never have its tier reassert over them again
@@ -80,3 +83,20 @@ class GraphMoreActions(Surface):
 
     id = "graph-more"
     provides = GraphActions
+
+
+class NodeSearch(Surface):
+    """The node search popup, opened by ``SearchNodes`` (Shift+A) or the canvas menu's search icon.
+
+    Opens at a canvas point; the node picked is created there, wired to the connection
+    being dragged when there is one.
+    """
+
+    id = "node-search"
+    provides = GraphActions
+
+    @classmethod
+    def poll(cls, ctx: SessionContext) -> bool:
+        from haybale_graph_editor.states.edit_state import EditState
+
+        return ctx.data[EditState].active_graph is not None

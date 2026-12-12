@@ -38,7 +38,7 @@ from haywire.core.authoring import (
     write_node,
 )
 from haywire.core.library.utils import NODE, reg_key
-from haywire.core.node.info import NodeInfo, matches_query
+from haywire.core.node.info import NodeInfo, search_tier
 from haywire.ui.components.popup import Popup
 from haywire.ui.components.stepper import StepFlow
 
@@ -139,14 +139,16 @@ class NewNodeFlow(StepFlow):
         """The rows the Source step lists for the current mode and query, as ``(group, info)``.
 
         Templates group by library, clone sources by menu path; both sort by
-        group, then label.
+        group, then by how well the query finds the row (``search_tier``), then label.
         """
         if self.mode == "template":
             rows = [(library, info) for library, infos in self.templates.items() for info in infos]
         else:
             rows = [(info.identity.menu or "misc", info) for info in self.clone_sources]
-        rows = [(group, info) for group, info in rows if matches_query(info, self.query)]
-        return sorted(rows, key=lambda row: (row[0].lower(), row[1].identity.label.lower()))
+        ranked = [(group, info, search_tier(info, self.query)) for group, info in rows]
+        found = [(group, info, tier) for group, info, tier in ranked if tier is not None]
+        found.sort(key=lambda row: (row[0].lower(), row[2], row[1].identity.label.lower()))
+        return [(group, info) for group, info, _ in found]
 
     def pick(self, info: NodeInfo) -> bool:
         """Make ``info``'s class the source. Returns ``False`` when its class no longer resolves."""

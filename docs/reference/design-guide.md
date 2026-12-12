@@ -1589,11 +1589,13 @@ def render(self, container, context):
 
 Quasar's `QScrollArea` renders a custom scrollbar. Style it via the
 `thumb-style` and `bar-style` props — do not use `::-webkit-scrollbar` CSS.
+Both take an object, bound with `:`: a style string breaks the rendering of
+the element and everything around it (a popup then never shows).
 
 ```python
 ui.scroll_area().props(
-    'thumb-style="background: var(--hw-border-strong); border-radius: 4px; width: 4px;"'
-    ' bar-style="background: transparent; width: 4px;"'
+    ":thumb-style=\"{background: 'var(--hw-border-strong)', borderRadius: '4px', width: '4px'}\""
+    " :bar-style=\"{background: 'transparent', width: '4px'}\""
 )
 ```
 

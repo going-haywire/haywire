@@ -19,7 +19,22 @@ An input is mixed once its prefill is queued, and again after a stall; until the
 sum is not limited, so loud sources can exceed ±1; the output has the most channels of any input, and
 a mono input plays on all of them. An input holds 192 blocks between two ticks (about a second of
 256-sample blocks at 48 kHz); when the ticks stop for longer, the oldest blocks are dropped and the
-status counts them.
+log counts them.
+
+An input's buffer follows the load, as Device Out's does. When Haywire held the mixer, the
+clock's catch-up ticks may reach it before its source's catch-up: the input runs dry once, a
+dropout, then keeps the source's catch-up and plays a block and 20 ms more of silence first. It
+has grown by the wait, and waits as long play clean. A wait in the first second (the device
+opening) does not grow it. It grows by Audio's Buffer growth at most,
+stays grown until no wait as long came for Audio's Drain delay, then drains back to its prefill
+at Audio's Buffer drain; these apply from the next start. A wait over 0.5 s that the clock skips
+(an Audio Clock or a File Player as the tick) is skipped by every input too: a source that keeps
+its backlog, such as Device In, would otherwise play that much later for minutes. An input that
+runs dry with no wait (its source stopped) plays again at its prefill.
+
+The status is one word: Playing, Dropouts (an input ran dry twice within 10 s, and since), or
+Idle. The numbers go to the haybale-audio log: each dropout with the wait, what the input held
+and what it grew to; what a skip dropped; and, at debug level, every input's numbers.
 
 Inputs:
     tick: Mix one block (wire it to the clock's Block Ready); the triggering block sets the output
@@ -46,7 +61,7 @@ Outputs:
 
 ## Settings
 
-- **Prefill** (mixer) · default `8` — Blocks an input queues before it is mixed. More blocks ride out longer stalls.
+- **Prefill** (mixer) · default `8` — Blocks an input queues before it is mixed: the least it holds. After a wait for a tick longer than that, the input grows by itself, by Audio's Buffer growth at most.
 
 ## Reference
 

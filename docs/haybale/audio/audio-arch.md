@@ -100,7 +100,8 @@ less than the longest hold, so Device Out does not guess it: the device's Minimu
   grown beyond a smaller growth is cut at once, one dropout. The buffer can only keep a catch-up
   the graph delivers: Device In delivers up to the 2 s its input keeps, but the Audio Clock and
   the File Player skip a backlog of more than 0.5 s (`RESYNC_AFTER`), so in a graph they pace the
-  growth bridges holds of 0.5 s at most (carrying a longer catch-up: #452).
+  growth bridges holds of 0.5 s at most; an Audio Mixer they tick skips a longer catch-up too
+  (below).
 - **Holding.** A rate controller (`LatencyController`) holds the ring's fill at the producer's
   longest delay of the last Drain delay (30 s by default) and the floor, at most the ceiling less
   the floor and at most what the catch-up brought (it never stretches the audio up towards a hold
@@ -131,6 +132,36 @@ less than the longest hold, so Device Out does not guess it: the device's Minimu
   plays once it holds the new least latency, one dropout. A new growth, drain or drain delay
   applies at once too, without a dropout unless the buffer grew beyond the new growth.
 
+### An Audio Mixer's inputs
+
+An Audio Mixer puts a queue in front of Device Out for each source (`PullBuffer`,
+`haybale_audio/dsp/buffer.py`): its source delivers on its own flow, and each tick of the clock
+takes one block from every input. Its least is the mixer's Prefill (8 blocks, 43 ms at 48 kHz).
+After a hold, the clock's catch-up ticks and the source's catch-up blocks race on their own
+threads (ADR 0064), and the input follows the load by Device Out's rules (#452):
+
+- **Growing.** The mixer tells each input how long it waited for a tick. When the clock's
+  catch-up comes first and the input runs dry within it, the source's catch-up comes after: the
+  input keeps it, up to the Buffer growth above its Prefill, and plays a block and 20 ms more of
+  silence first (joining the dropout's own). Waits as long then play clean, in the mixer and in
+  Device Out. The cost: such a wait raises the latency twice, in the input and in Device Out's
+  ring, since both had to cover it. An input that runs dry with no wait (its source stopped, or
+  came late on its own) plays again at its Prefill, and so does one a wait in the mixer's first
+  second ran dry: the first block takes the device's Line, which no later wait repeats (Device
+  Out's own start is skipped the same way).
+- **Holding and draining.** The input holds the longest wait of the last Drain delay and that
+  floor, at most what it grew to; once no wait came for the Drain delay, it drains at the Buffer
+  drain by playing faster, easing in and out as Device Out's ring does (`Glide`), or at 0 it is
+  cut back at once, cross-faded.
+- **A skipped wait.** A clock more than 0.5 s behind skips what it owes and ticks at its pace
+  again; a source that keeps its backlog (Device In, up to 2 s) still delivers it. When the tick
+  after a wait over 0.5 s comes at its pace, the mixer tells every input to skip the catch-up too:
+  for a second, whatever stands above what the input held is cut, cross-faded, and the log counts
+  it. Without it the input played a second late for about 16 minutes. A Device In as the tick
+  ticks what it owes back to back, and nothing is skipped.
+- **Where they are set.** Audio settings' Buffer growth, Buffer drain and Drain delay, for every
+  input, from its next start; the Prefill is the mixer's.
+
 ## What the nodes show and what the log says
 
 A node's status is one word, written only when the state changes: `Playing`, `Listening`,
@@ -140,9 +171,15 @@ nothing. The numbers go to the log, each line naming the node and its device (`D
 
 | Level | What |
 |---|---|
-| WARNING | each dropout, related to the buffer, written a second after it so its catch-up has come: the silence played, the hold that caused it and what the buffer held then, and how far the buffer grew, or that the graph skipped what it owed; dropouts within that second are summed into the line, and while dropouts go on one line in 5 s sums them; a line names a hold only once, and one that played less than a millisecond of silence is none. A stall, which no buffer helps. When the dropouts end, a summary with the Minimum latency, or the Buffer growth where it would have helped, that would have played them clean (`PlaybackLog`). Device In's lost input, as before (`DropoutWatch`). |
+| WARNING | each dropout, related to the buffer, written a second after it so its catch-up has come: the silence played, the hold it followed (the longest delay of the producer around it, never a later one such as the catch-up's jitter) and what the buffer held before that hold, and how far the buffer grew, or that the graph skipped what it owed; dropouts within that second are summed into the line, and while dropouts go on one line in 5 s sums them; a line names a hold only once, and one that played less than a millisecond of silence is none. A stall, which no buffer helps. When the dropouts end, a summary with the Minimum latency, or the Buffer growth where it would have helped, that would have played them clean (`PlaybackLog`). Device In's lost input, as before (`DropoutWatch`). |
 | INFO | a device opens (its format and its own latency); playback or a recording starts; the buffer has grown, and what its drain waits for (the Drain delay with no hold, each hold restarting it, so no time); back at its least latency |
 | DEBUG | every 5 s while it plays or records: the latency, the buffer, its growth, the longest hold of the Drain delay and how much the buffer has to spare over it, the period, the counts |
+
+An Audio Mixer's status is one word too: `Playing`, `Dropouts` (an input ran dry twice within
+10 s), or `Idle`. Its log names the input (`Audio Mixer In 0`): at WARNING each wait for a tick
+over 50 ms, each dropout after a wait (the silence, the wait, what the input held and what it grew
+to), what a skip cut, and blocks dropped when no tick came; at INFO an input that plays again after
+its source stopped, and one back at its Prefill; at DEBUG, every 5 s, each input's numbers.
 
 For example, through three holds with a growth of 200 ms, the last one skipped by a clock:
 
@@ -170,9 +207,12 @@ format and the dropouts once there are any.
   PortAudio's blocking streams everywhere else; Device In's Counters name the path (`callback=C`).
 - **No loss is silent.** Each place audio can be lost has a counter, in the node's Counters:
   Device In's `lost`, `overflow` and `missed`; Device Out's `stalls`, `late` and `dropped`.
-- **Live output has one buffer**: Device Out's ring, up to its least latency and the Buffer
-  growth. A catch-up beyond it is skipped and counted, never queued in front of the ring; a
-  recording keeps it, only the playback skips.
+- **Live output has one buffer per stage that delivers on its own clock**: Device Out's ring, up
+  to its least latency and the Buffer growth, and, in a graph with an Audio Mixer, each input's
+  queue in front of it, up to its Prefill and the Buffer growth. A catch-up beyond the growth is
+  skipped and counted, never queued in front of the ring; one the tick clock skipped is skipped by
+  the mixer's inputs too, so a hold never stays as latency; a recording keeps it, only the
+  playback skips.
 - **The buffer only grows after a dropout, and only drains once no hold as long came for the
   Drain delay**: by the rate controller at the Buffer drain, or at 0 by one cut. A grown buffer
   trimmed at once made every following hold drop out (#375).
@@ -189,8 +229,8 @@ format and the dropouts once there are any.
 - **No JACK client's thread is cancelled** by PipeWire: the studio runs under a PipeWire
   configuration of its own (`.insights/project_pipewire_jack_cancel_hang.md`).
 - **Every playback start fades in**, 5 ms, in every Device Out and every Audio Mixer input, with
-  no setting. A dry Audio Mixer input ramps to silence; a dry Device Out ring plays silence at
-  once, since the device's callback only reads it.
+  no setting. A dry Audio Mixer input ramps to silence, and a cut one cross-fades; a dry Device
+  Out ring plays silence at once, since the device's callback only reads it.
 - **A revive names the device it suspends**, or fails with the reason: never a guess.
 
 ## What differs per operating system

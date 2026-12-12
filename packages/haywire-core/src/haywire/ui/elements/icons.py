@@ -143,6 +143,8 @@ class AppIcon:
     """New Node wizard: write a new node class into a library."""
     node_clone: Final[str] = "file_copy"
     """Clone a node's class into a library, through the New Node wizard."""
+    node_search: Final[str] = "manage_search"
+    """Node search: find a node by name and create it on the canvas."""
     keyboard: Final[str] = "keyboard"
     """Keyboard shortcuts editor."""
 

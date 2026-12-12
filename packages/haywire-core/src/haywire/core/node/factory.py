@@ -10,7 +10,7 @@ from haywire.core.errors.haywire_exception import HaywireException
 from ..library.utils import get_kind_from_key
 from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent, LifeCycleEventCallback
 from . import BaseNode, NodeRegistry
-from .info import NodeInfo, matches_query
+from .info import NodeInfo, search_tier
 
 if TYPE_CHECKING:
     # Type-only: macro.registry imports haywire.core.node, so a runtime import here is a cycle.
@@ -285,18 +285,21 @@ class NodeFactory:
         return menu
 
     def search_nodes(self, query: str) -> list[NodeInfo]:
-        """Return the visible nodes whose label, description or search tags contain *query*.
+        """Return the visible nodes *query* finds, best first.
 
-        The match is case-insensitive.
+        Ordered by ``search_tier`` (the label starting with the query first, a match only
+        in the description last), then by label. See ``search_tier`` for which nodes match.
         """
-        results: list[NodeInfo] = []
-
+        ranked: list[tuple[int, str, NodeInfo]] = []
         for key in self._visible_keys():
             node_info = self._build_node_info(key)
-            if node_info is not None and matches_query(node_info, query):
-                results.append(node_info)
-
-        return results
+            if node_info is None:
+                continue
+            tier = search_tier(node_info, query)
+            if tier is not None:
+                ranked.append((tier, node_info.identity.label.lower(), node_info))
+        ranked.sort(key=lambda entry: entry[:2])
+        return [node_info for _, _, node_info in ranked]
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.
