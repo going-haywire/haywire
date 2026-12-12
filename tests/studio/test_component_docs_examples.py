@@ -1,7 +1,9 @@
-"""Component Detail lists the examples that place a node, from the library indexes (#489)."""
+"""Component Detail lists the examples on this machine that place a node (#489, #505)."""
 
 from __future__ import annotations
 
+import json
+import shutil
 from collections.abc import AsyncGenerator, Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +15,7 @@ from nicegui.testing.user_simulation import user_simulation
 
 from haybale_studio.editors.component_docs_editor import ComponentDocsEditor
 from haywire.core.di import context as di_context
+from haywire.core.library.example_download import STAMP_FILE
 from haywire.core.volumes import VolumeStore, set_volume_store
 
 pytestmark = pytest.mark.integration
@@ -55,24 +58,36 @@ async def _open(user: User, library_system) -> None:
 
 
 @pytest.mark.anyio
-async def test_an_example_that_is_not_here_links_to_the_repository(
+async def test_an_example_that_is_not_on_this_machine_is_not_listed(
     user: User, library_system, elsewhere
 ) -> None:
     await _open(user, library_system)
 
-    await user.should_see(marker=EXAMPLE_MARKER)
-    await user.should_see(marker=f"{EXAMPLE_MARKER}-repository")
+    await user.should_not_see(marker=EXAMPLE_MARKER)
 
 
 @pytest.mark.anyio
-async def test_an_example_in_the_examples_volume_is_found_here(
-    user: User, library_system, elsewhere
-) -> None:
-    downloaded = elsewhere / "examples" / "haybale-example"
-    downloaded.mkdir(parents=True)
-    (downloaded / "path_demo.haywire").write_text("{}")
+async def test_a_downloaded_example_is_listed(user: User, library_system, elsewhere, project_root) -> None:
+    shutil.copytree(
+        project_root / "examples" / "haybale-example", elsewhere / "examples" / "haybale-example"
+    )
 
     await _open(user, library_system)
 
     await user.should_see(marker=EXAMPLE_MARKER)
-    await user.should_not_see(marker=f"{EXAMPLE_MARKER}-repository")
+    await user.should_not_see(marker="example-newer")
+
+
+@pytest.mark.anyio
+async def test_an_example_of_a_newer_release_says_so(
+    user: User, library_system, elsewhere, project_root
+) -> None:
+    folder = elsewhere / "examples" / "haybale-example"
+    shutil.copytree(project_root / "examples" / "haybale-example", folder)
+    (folder / STAMP_FILE).write_text(
+        json.dumps({"schema": 1, "library": "haybale-example", "version": "999.0.0"})
+    )
+
+    await _open(user, library_system)
+
+    await user.should_see(marker="example-newer")

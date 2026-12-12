@@ -2,7 +2,7 @@
 
 Renders in the right area and follows ``SessionContext.active_component``. Below the
 header come foldable panels: *Documentation* (the generated page, open), for a node or
-macro *Examples* (the example graphs that place it, open), and *Identifiers* (key, class,
+macro *Examples* (the example graphs on this machine that place it, open), and *Identifiers* (key, class,
 module, menu and usage snippets, folded).
 """
 
@@ -237,34 +237,27 @@ class ComponentDocsEditor(BaseEditor):
                             self._render_usage(comp_type, module_path, actual_name)
 
     def _render_example(self, context, registry_key, example):
-        """One example that places the component: its title, its library and the ports it wires.
+        """One example on this machine that places the component: its title, library and wired ports.
 
-        An example on this machine opens the file menu (Load into Haystack, …) on a click; one
-        that is not here links to its page in the library's repository.
+        A click opens the file menu (Load into Haystack, …). A downloaded example of a newer
+        release than the installed library says so: it may use what this version lacks.
         """
-        wired = example.uses.get(registry_key, [])
+        graph = example.graph
+        wired = graph.uses.get(registry_key, [])
         sublabel = example.library + (f" · {', '.join(wired)}" if wired else "")
-        local = example.local_file()
-        if local is not None:
-            row = hui.list_item(example.label or example.path, sublabel=sublabel, caption=example.path)
-            row.mark(f"example-{example.library}-{example.path}")
-            row.on(
-                "click",
-                lambda e, path=local: self._open_file_menu(context, e.args, path),
-                ["clientX", "clientY"],
-            )
-            return
-        with ui.row().classes("w-full items-center no-wrap gap-1"):
-            hui.list_item(
-                example.label or example.path, sublabel=sublabel, caption="Not on this machine"
-            ).mark(f"example-{example.library}-{example.path}")
-            url = example.url()
-            if url:
-                hui.icon_action(
-                    hui.icon.open_external,
-                    tooltip="Open in the library's repository",
-                    on_click=lambda u=url: ui.navigate.to(u, new_tab=True),
-                ).mark(f"example-{example.library}-{example.path}-repository")
+        caption = graph.path
+        if example.newer_version:
+            caption = f"{graph.path} · made for {example.newer_version}, this project has an older release"
+        row = hui.list_item(graph.label or graph.path, sublabel=sublabel, caption=caption)
+        markers = [f"example-{example.library}-{graph.path}"]
+        if example.newer_version:
+            markers.append("example-newer")
+        row.mark(*markers)
+        row.on(
+            "click",
+            lambda e, path=example.file: self._open_file_menu(context, e.args, path),
+            ["clientX", "clientY"],
+        )
 
     def _open_file_menu(self, context: SessionContext, args: dict, path: Path) -> None:
         """Open the file menu for *path* at the click in *args* (``clientX``, ``clientY``)."""

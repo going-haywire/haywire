@@ -11,6 +11,7 @@ from haybale_graph_editor.editors.graph_save_as import open_graph_save_as_dialog
 from haybale_graph_editor.notices import GraphNotice, GraphNoticesChanged
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
+from haybale_haystack.editors.save_as_example import open_save_as_example_dialog
 from haybale_haystack.flow_meter import FlowMeterView
 from haybale_haystack.graph_entry import EntryKind, GraphEntry
 from haybale_haystack.signals import HaystackReloaded, HaystackTeardown
@@ -32,10 +33,12 @@ from haywire.api.workbench import (
     SlotName,
     confirm_modal,
     editor,
+    example_targets,
     hui,
     react_on,
     redraw_on,
 )
+from haywire.core.di.config import get_library_system
 from haywire.core.execution.flow_metrics import FlowMeterSampler
 from haywire.core.session import IAppState
 from haywire.ui.components.popup import Popup
@@ -394,6 +397,10 @@ class HaystackEditor(BaseEditor):
                                 on_click=lambda eid=eid: self._on_entry_save_as(eid, context),
                             )
                             ui.menu_item(
+                                "Save as Example…",
+                                on_click=lambda eid=eid: self._on_entry_save_as_example(eid, context),
+                            ).mark("entry-save-as-example")
+                            ui.menu_item(
                                 "Rename…",
                                 on_click=lambda eid=eid: self._on_entry_rename(eid, context),
                             )
@@ -615,6 +622,40 @@ class HaystackEditor(BaseEditor):
                     session.publish(ActiveGraphMoved())
 
         open_graph_save_as_dialog(app=app, entry=entry, save_fn=_save_fn, on_success=_on_success)
+
+    def _on_entry_save_as_example(self, binding_id: str, context: SessionContext) -> None:
+        """Save the graph into the example folder of one of the project's libraries."""
+        if not context.can_edit():
+            ui.notify("Saving needs edit access", type="warning", position="top-right")
+            return
+        app = context.app
+        entry = self._resolve_entry(binding_id, context)
+        if app is None or entry is None:
+            return
+        targets = example_targets(get_library_system().get_library_registry(), Path(app.workspace_root))
+        if not targets:
+            ui.notify(
+                "This project has no library of its own to save an example for",
+                type="warning",
+                position="top-right",
+            )
+            return
+        hs = context.app_data[HaystackState]
+
+        def _save_fn(save_path: Path) -> bool:
+            return hs.save_graph(entry, save_as=save_path)
+
+        def _on_success(save_path: Path) -> None:
+            if entry.graph is context.data[EditState].active_graph:
+                context.data[EditState].active_graph_path = save_path
+                session = context.session
+                if session:
+                    session.publish(ActiveGraphMoved())
+
+        graph_name = getattr(entry.editor.graph, "name", None) or (entry.path.stem if entry.path else "")
+        open_save_as_example_dialog(
+            targets=targets, graph_name=graph_name, save_fn=_save_fn, on_success=_on_success
+        )
 
     def _on_entry_rename(self, binding_id: str, context: SessionContext) -> None:
         """Rename: inline edit for file-backed graphs, save-as for untitled."""

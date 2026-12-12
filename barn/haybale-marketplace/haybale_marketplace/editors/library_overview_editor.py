@@ -32,6 +32,7 @@ from haybale_marketplace.editors._overview_actions import (
     reload_installed,
 )
 from haybale_marketplace.editors._overview_edit_dialog import build_edit_dialog
+from haybale_marketplace.editors._overview_examples import render_examples_row
 from haybale_marketplace.editors._overview_install_flow import (
     install_with_safety_check,
     open_version_picker,
@@ -668,6 +669,9 @@ class LibraryOverviewEditor(BaseEditor):
                     with ui.row().classes("gap-1 mt-2 flex-wrap"):
                         for tag in tags:
                             hui.tag(tag)
+
+                if installed_lib:
+                    render_examples_row(installed_lib.identity.folder_path, self.wrapper.redraw)
 
                 # ── Tabs bar (only when library is installed) ──────────────────
                 if installed_lib:
