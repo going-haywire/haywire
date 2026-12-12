@@ -35,7 +35,7 @@ def render_examples_row(library_folder: str, on_done: Callable[[], None]) -> Non
     summary = f"{files} file{'s' if files != 1 else ''} · {_size(download.total_size)}"
     with ui.row().classes("items-center gap-2 mt-1 flex-wrap").mark("library-examples"):
         hui.hint("Examples")
-        ui.label(summary).classes("text-xs hw-text-muted").tooltip(str(download.folder))
+        hui.hint(summary).tooltip(str(download.folder))
         _render_action(download, on_done)
 
 
