@@ -943,15 +943,21 @@ class GraphEditor(BaseEditor):
         file path) but cannot reach this tab's wrapper to follow. The result
         is that the document stops resolving — the tab keeps its stale label
         and dirty marker. The graph object itself survives the rekey, so we
-        recover the container by identity and repayload the tab.
+        recover the container by identity and repayload the tab. A tab never
+        shown has drawn nothing and holds no document to match by, so it
+        follows its old ``binding_id`` to the key the rekey moved it to (#496).
         """
-        document = self._document()
-        if document is None:
-            return
         if self._resolve_document(context) is not None:
             return  # binding_id still resolves — nothing to recover
         graph_app_state = context.app_data[GraphAppState]
-        entry = graph_app_state.get_by_graph(document.editor.graph)
+        document = self._document()
+        binding_id = self.wrapper._binding_id
+        if document is not None:
+            entry = graph_app_state.get_by_graph(document.editor.graph)
+        elif binding_id is not None:
+            entry = graph_app_state.follow(binding_id)
+        else:
+            return
         if entry is None or entry.binding_id == self.wrapper._binding_id:
             return
         self.wrapper.repayload(entry.binding_id, new_label=entry.display_name)

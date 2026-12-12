@@ -119,14 +119,11 @@ async def test_a_tab_never_shown_hears_an_edit_and_stays_as_it_was(studio_user, 
     assert not hidden.wrapper.state.get_errors()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#496: a tab never shown keeps the old key, and closes when it is first clicked",
-)
 async def test_a_tab_never_shown_follows_a_save_as_of_its_document(studio_user, studio, tmp_path):
     """A tab not shown yet has drawn nothing, so it has no document of its own to match the new key by.
 
-    It keeps the key the save-as replaced; clicking it finds no document there and closes the tab.
+    Were it to keep the key the save-as replaced, clicking it would find no document there and close
+    the tab (#496).
     """
     tabs = await open_graph_tabs(studio_user, studio, [[_PRINT], [_PRINT]])
     _shown, hidden = tabs.graphs
