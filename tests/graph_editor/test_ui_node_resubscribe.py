@@ -1,137 +1,88 @@
-"""A card's prop subscriptions follow its node across a rebuild (Reset, hot reload)."""
+"""A card follows its node across a rebuild: what the node's props say after it, the card shows.
+
+A rebuild replaces the node, and its props drop the card's subscriptions with it; the card must
+subscribe to the new node, or a resize, a lock or a detail rank set after a Reset never reaches it.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) draws the card, and the node is rebuilt
+from the selection menu's Rebuild ▸ Reset, which the browser right-clicks
+(``test_ui_node_stacking._reset``). A test then writes the new node's props and reads the card's
+element on the page. A hot reload goes through the same refresh of the card, which reads no reason;
+how the reloaded node keeps its data is core's (``tests/core/test_node/test_reload_previous_setup.py``).
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
 
-from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
-from haywire.core.graph.types import ChangeReason
-from haywire.ui.skin.factory import SkinFactory
-from tests.conftest import edit_route, make_node
+from haywire.core.types import NodeDetail
+from tests.graph_editor.real_editor import OpenGraph
+from tests.graph_editor.test_ui_node_stacking import _card, _opened, _reset
+from tests.ui.user_wait import eventually
 
-
-def _noop_page() -> None:
-    pass
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 @pytest.fixture
-def held_graph(library_system) -> Iterator[BaseGraph]:
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
-    yield graph
-    graph._validation.clear()
-    graph.cleanup()
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-@pytest.fixture
-def card(library_system, held_graph: BaseGraph) -> Iterator[tuple[UINode, Any, BaseGraph]]:
-    from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
-
-    wrapper = make_node(held_graph, AddFloatProbeNode.class_identity.registry_key)
-    held_graph._validation.force_immediate_validation()
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        container = ui.element("div")
-        ui_node = UINode(
-            container,
-            wrapper,
-            library_system.injector.get(SkinFactory),
-            edit_route(Editor(held_graph, library_system.get_node_factory())),
-        )
-        ui_node.refresh(ChangeReason.NODE_ADDED)
-    yield ui_node, wrapper, held_graph
-    ui_node.teardown_subscriptions()
-
-
-def _rebuild(graph: BaseGraph, wrapper: Any, how: str) -> Any:
+async def _rebuilt(user: Any, studio: Any) -> tuple[OpenGraph, Any]:
+    """An editor on one node, rebuilt from the menu; the second item is the new node's props."""
+    opened = await _opened(user, studio, "patch")
+    wrapper = opened.entry.graph.get_node_wrapper(opened.nodes[0])
     old = wrapper.node
-    if how == "reset":
-        graph.request_node_rebuild(wrapper.node_id)
-    else:
-        graph._validation.mark_node_dirty(wrapper.node_id, ChangeReason.NODE_HOT_RELOADED)
-    graph._validation.force_immediate_validation()
-    assert wrapper.node is not old, "rebuild must produce a new node instance"
-    return wrapper.node
+
+    await _reset(user, opened)
+    assert await eventually(lambda: opened.entry.graph.force_validation() or wrapper.node is not old)
+    return opened, wrapper.node.props
 
 
-def _refresh(ui_node: UINode) -> None:
-    # What on_validated does for a redraw reason.
-    ui_node.refresh(ChangeReason.NODE_HOT_RELOADED)
+def _slot(user: Any, opened: OpenGraph) -> Any:
+    """The element the card's skin is drawn in, which carries its size."""
+    (slot,) = [el for el in _card(user, opened).descendants() if "ui-node-slot" in el.classes]
+    return slot
 
 
-@pytest.mark.integration
-@pytest.mark.parametrize("how", ["reset", "hot_reload"])
-def test_slot_restyle_follows_the_node_across_a_rebuild(card, how: str):
-    ui_node, wrapper, graph = card
-    node = _rebuild(graph, wrapper, how)
-    _refresh(ui_node)
+async def test_a_size_set_after_a_reset_sizes_the_card(studio_user, studio):
+    opened, props = await _rebuilt(studio_user, studio)
 
-    node.props.width = 333
-    node.props.size_adapt = "manual"
+    props.width = 333
+    props.size_adapt = "manual"
 
-    assert ui_node.container_slot is not None
-    assert ui_node.container_slot._style.get("min-width") == "333px"
+    assert _slot(studio_user, opened).style.get("min-width") == "333px"
 
 
-@pytest.mark.integration
-@pytest.mark.parametrize("how", ["reset", "hot_reload"])
-def test_locked_attr_follows_the_node_across_a_rebuild(card, how: str):
-    ui_node, wrapper, graph = card
-    node = _rebuild(graph, wrapper, how)
-    _refresh(ui_node)
+async def test_a_lock_set_after_a_reset_marks_the_card(studio_user, studio):
+    """The canvas reads the mark to keep a locked card from being dragged."""
+    opened, props = await _rebuilt(studio_user, studio)
 
-    node.props.locked = True
-    assert ui_node.container._props.get("data-node-props-locked") == "true"
-    node.props.locked = False
-    assert "data-node-props-locked" not in ui_node.container._props
+    props.locked = True
+    assert _card(studio_user, opened).props.get("data-node-props-locked") == "true"
+    props.locked = False
+    assert "data-node-props-locked" not in _card(studio_user, opened).props
 
 
-@pytest.mark.integration
-def test_detail_attr_follows_the_node_across_a_rebuild(card):
-    ui_node, wrapper, graph = card
-    node = _rebuild(graph, wrapper, "reset")
-    _refresh(ui_node)
-    seen: list[str] = []
-    orig = ui_node._apply_detail_attr
+async def test_a_detail_rank_set_after_a_reset_marks_the_card(studio_user, studio):
+    """The canvas hides a card's rows by the mark."""
+    opened, props = await _rebuilt(studio_user, studio)
+    rank = next(r for r in NodeDetail if r != props.detail)
 
-    def spy() -> None:
-        seen.append("x")
-        orig()
+    props.detail = rank
 
-    ui_node._apply_detail_attr = spy
-    node.props.detail = "minimal" if node.props.detail != "minimal" else "full"
-    assert seen
+    assert _card(studio_user, opened).props.get("data-node-props-detail") == rank.value
 
 
-@pytest.mark.integration
-def test_reset_reaches_the_card_through_a_redraw_reason(card):
-    _, wrapper, graph = card
-    graph.request_node_rebuild(wrapper.node_id)
-    result = graph._validation.force_immediate_validation()
-    assert result is not None
-    assert result.nodes[wrapper.node_id] is ChangeReason.NODE_RESET_REQUESTED
-    assert wrapper.node_id in result.get_nodes_requiring_redraw()
+async def test_a_reset_after_a_manual_resize_lets_the_card_size_itself_again(studio_user, studio):
+    opened, props = await _rebuilt(studio_user, studio)
+    props.width = 333
+    props.size_adapt = "manual"
+    assert _slot(studio_user, opened).style.get("min-width") == "333px"
 
+    await _reset(studio_user, opened)
 
-@pytest.mark.integration
-def test_reset_after_a_manual_resize_clears_the_slot_size(card):
-    ui_node, wrapper, graph = card
-    node = _rebuild(graph, wrapper, "reset")
-    _refresh(ui_node)
-    node.props.width = 333
-    node.props.size_adapt = "manual"
-    assert ui_node.container_slot is not None
-    assert ui_node.container_slot._style.get("min-width") == "333px"
-
-    _rebuild(graph, wrapper, "reset")
-    _refresh(ui_node)
-
-    assert "min-width" not in ui_node.container_slot._style
+    assert await eventually(
+        lambda: opened.entry.graph.force_validation() or "min-width" not in _slot(studio_user, opened).style
+    )

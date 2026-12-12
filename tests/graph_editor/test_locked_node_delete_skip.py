@@ -9,109 +9,101 @@ drag case needs no toast because the node visibly staying put is the feedback.
 Only the NODE is protected. Its edges are not: an edge belongs to two nodes, so
 letting one veto operations on its neighbour would surprise in the other
 direction.
+
+The delete comes from the browser (``UserRemoveEvent``) to a real editor
+(``tests/graph_editor/real_editor.py``) on a graph saved with nodes locked; the
+notification is read for its counts, never its wording.
 """
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+import re
+from typing import Any
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import (
-    VisualLayerHandlers,
-)
 from haywire.ui.components.graph.event_definitions import UserRemoveEvent
-from tests.conftest import edit_route
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _handlers(
-    locked_ids: set[str],
-    *,
-    missing: set[str] = frozenset(),  # type: ignore[assignment]
-) -> VisualLayerHandlers:
-    """A handler whose graph reports `locked_ids` as locked, others unlocked.
-
-    ``missing`` nodes answer None — a selection can name a node deleted under
-    a menu that was already open.
-    """
-
-    def get_node_wrapper(node_id: str):
-        if node_id in missing:
-            return None
-        wrapper = MagicMock()
-        wrapper.node.props.locked = node_id in locked_ids
-        return wrapper
-
-    graph = MagicMock()
-    graph.get_node_wrapper.side_effect = get_node_wrapper
-
-    handlers = VisualLayerHandlers.__new__(VisualLayerHandlers)
-    handlers.graph = graph
-    editor = MagicMock()
-    editor.remove_elements.return_value = True
-    handlers.route = edit_route(editor)
-    return handlers
+_ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _remove_mock(handlers) -> MagicMock:
-    """``editor.remove_elements`` as the mock it is.
-
-    Untyped parameter on purpose: read off the real ``Editor`` attribute,
-    mypy resolves the declared method signature and rejects the mock verbs.
-    """
-    return handlers.route.editor().remove_elements
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-def _removed(handlers) -> tuple[list[str], list[str]]:
-    """The (nodes, edges) actually passed to the editor."""
-    mock = _remove_mock(handlers)
-    mock.assert_called_once()
-    args = mock.call_args[0]
-    return list(args[0]), list(args[1])
+async def _opened(user: Any, studio: Any, *locked: int) -> OpenGraph:
+    """Three nodes in a chain, those at ``locked`` locked, as a graph saved that way."""
+
+    def prepare(entry: Any) -> None:
+        wrappers = list(entry.graph.node_wrappers.values())
+        a, b, c = (w.node_id for w in wrappers)
+        assert entry.editor.create_edge(a, "result", b, "value_a")
+        assert entry.editor.create_edge(b, "result", c, "value_a")
+        for i in locked:
+            wrappers[i].node.props.locked = True
+
+    opened = await open_graph_editor(user, studio, nodes=[_ADD] * 3, prepare=prepare)
+    opened.entry.editor.history_manager.clear()  # as opened from its file: nothing to undo
+    return opened
 
 
-class TestLockedNodesAreSkipped:
-    def test_an_unlocked_selection_is_deleted_whole(self):
-        handlers = _handlers(locked_ids=set())
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui"):
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b"], edges=[]))
-        assert _removed(handlers) == (["a", "b"], [])
+def _nodes(opened: OpenGraph) -> set[str]:
+    return set(opened.entry.graph.node_wrappers)
 
-    def test_the_unlocked_remainder_still_goes(self):
-        """The rule: partial success, not a veto."""
-        handlers = _handlers(locked_ids={"b"})
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui"):
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b", "c"], edges=[]))
-        assert _removed(handlers) == (["a", "c"], [])
 
-    def test_the_skip_is_reported(self):
-        handlers = _handlers(locked_ids={"b"})
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui") as mock_ui:
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b"], edges=[]))
-        message = mock_ui.notify.call_args[0][0]
-        assert message, "the skip must be reported"
+def _edges(opened: OpenGraph) -> set[str]:
+    return set(opened.entry.graph.edge_wrappers)
 
-    def test_an_all_locked_selection_deletes_nothing_and_says_so(self):
-        handlers = _handlers(locked_ids={"a", "b"})
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui") as mock_ui:
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a", "b"], edges=[]))
-        _remove_mock(handlers).assert_not_called()
-        assert mock_ui.notify.call_args[0][0]
 
-    def test_a_vanished_node_does_not_read_as_locked(self):
-        """A selection can name a node deleted under an already-open menu."""
-        handlers = _handlers(locked_ids=set(), missing={"gone"})
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui"):
-            handlers.process_element_removal(UserRemoveEvent(nodes=["gone", "a"], edges=[]))
-        assert _removed(handlers) == (["gone", "a"], [])
+def _counts(user: Any) -> list[str]:
+    """The numbers in the one notification the delete gave."""
+    (told,) = user.notify.messages
+    return re.findall(r"\d+", told)
 
-    def test_edges_are_never_protected_by_a_locked_node(self):
-        """A locked node's edges stay deletable — lock covers the node's own
-        geometry and existence, not its wiring.
-        """
-        handlers = _handlers(locked_ids={"a"})
-        with patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui"):
-            handlers.process_element_removal(UserRemoveEvent(nodes=["a"], edges=["e1", "e2"]))
-        assert _removed(handlers) == ([], ["e1", "e2"])
+
+async def test_an_unlocked_selection_is_deleted_whole(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    a, b, c = opened.nodes
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[a, b], edges=[]))
+
+    assert _nodes(opened) == {c}
+
+
+async def test_a_locked_node_stays_the_rest_goes_and_the_skip_is_reported(studio_user, studio):
+    """The rule: partial success, not a veto; and a skip the user is told of."""
+    opened = await _opened(studio_user, studio, 1)
+    a, b, c = opened.nodes
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[a, b, c], edges=[]))
+
+    assert _nodes(opened) == {b}
+    assert "1" in _counts(studio_user), "the one locked node skipped"
+
+
+async def test_an_all_locked_selection_deletes_nothing_and_says_so(studio_user, studio):
+    opened = await _opened(studio_user, studio, 0, 1)
+    a, b, _c = opened.nodes
+    edges = _edges(opened)
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[a, b], edges=[]))
+
+    assert _nodes(opened) == set(opened.nodes)
+    assert _edges(opened) == edges
+    assert _counts(studio_user) == ["2"], "the two locked nodes"
+    assert not opened.entry.editor.can_undo()
+
+
+async def test_a_locked_nodes_edges_are_still_deleted(studio_user, studio):
+    """Lock covers the node's own geometry and existence, not its wiring."""
+    opened = await _opened(studio_user, studio, 1)
+    _a, b, _c = opened.nodes
+
+    browser_sends(studio_user, UserRemoveEvent(nodes=[b], edges=sorted(_edges(opened))))
+
+    assert _nodes(opened) == set(opened.nodes)
+    assert _edges(opened) == set()

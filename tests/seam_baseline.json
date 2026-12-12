@@ -874,8 +874,7 @@
   "mocks": 1
  },
  "tests/graph_editor/test_appearance_dropdown.py": {
-  "mocks": 5,
-  "private": 6
+  "private": 1
  },
  "tests/graph_editor/test_center_on_node.py": {
   "call_asserts": 3,
@@ -888,27 +887,8 @@
   "new": 1,
   "private": 4
  },
- "tests/graph_editor/test_collapse_toolbar_button.py": {
-  "mocks": 2,
-  "private": 6
- },
- "tests/graph_editor/test_context_menu_setting_verbs.py": {
-  "new": 1,
-  "private": 19
- },
  "tests/graph_editor/test_fold_toggle_route.py": {
   "private": 10
- },
- "tests/graph_editor/test_gesture_requires_map.py": {
-  "mocks": 6,
-  "new": 1,
-  "private": 4
- },
- "tests/graph_editor/test_graph_editor_dirty_sync.py": {
-  "call_asserts": 2,
-  "mocks": 6,
-  "new": 2,
-  "private": 6
  },
  "tests/graph_editor/test_history_editor.py": {
   "mocks": 1,
@@ -923,15 +903,6 @@
  "tests/graph_editor/test_level_routes.py": {
   "call_asserts": 1,
   "private": 7
- },
- "tests/graph_editor/test_lock_toolbar_button.py": {
-  "mocks": 6,
-  "private": 9
- },
- "tests/graph_editor/test_locked_node_delete_skip.py": {
-  "call_asserts": 5,
-  "mocks": 3,
-  "new": 1
  },
  "tests/graph_editor/test_new_node_flow.py": {
   "mocks": 3,
@@ -965,18 +936,9 @@
  "tests/graph_editor/test_structure_edits.py": {
   "private": 2
  },
- "tests/graph_editor/test_subgraph_container.py": {
-  "mocks": 12
- },
  "tests/graph_editor/test_toolbar_wiring.py": {
   "mocks": 1,
   "private": 2
- },
- "tests/graph_editor/test_ui_node_resubscribe.py": {
-  "private": 12
- },
- "tests/graph_editor/test_ui_node_stacking.py": {
-  "private": 16
  },
  "tests/graph_editor/test_ui_node_stage_skin.py": {
   "private": 10
