@@ -908,11 +908,6 @@
   "call_asserts": 1,
   "private": 7
  },
- "tests/graph_editor/test_locked_node_delete_skip.py": {
-  "call_asserts": 5,
-  "mocks": 3,
-  "new": 1
- },
  "tests/graph_editor/test_new_node_flow.py": {
   "mocks": 3,
   "new": 1
