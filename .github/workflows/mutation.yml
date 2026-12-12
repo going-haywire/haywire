@@ -21,7 +21,9 @@ concurrency:
   group: mutation-${{ github.ref }}
   cancel-in-progress: false
 
-# Read-only, no secrets. actions: read lets the plan find the last successful nightly.
+# Read-only, no secrets. actions: read lets the plan find the last successful nightly. No
+# checkout keeps the token in .git/config, and only the step that asks GitHub has it: the tests
+# the run executes never see it.
 permissions:
   contents: read
   actions: read
@@ -42,6 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -49,13 +52,19 @@ jobs:
       - run: uv sync --all-extras --dev
       - name: Raise the file-watch limit
         run: sudo sysctl -w fs.inotify.max_user_instances=8192
+      # The token is in this step only: the next one runs the tests, which never see it.
+      - name: Last nightly
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "sha=$(uv run python scripts/mutation.py last-nightly)" >> "$GITHUB_OUTPUT"
       - name: Plan
         id: plan
         env:
-          GH_TOKEN: ${{ github.token }}
           SINCE: ${{ inputs.since }}
+          LAST_RUN: ${{ steps.last.outputs.sha }}
         run: >
-          uv run python scripts/mutation.py plan --since "$SINCE"
+          uv run python scripts/mutation.py plan --since "$SINCE" --last-run "$LAST_RUN"
           --out mutation/plan.json --github-output "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -76,6 +85,8 @@ jobs:
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -107,6 +118,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true

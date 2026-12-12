@@ -571,11 +571,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     what.add_argument("--since", default="", help="diff against this commit (default: the last nightly)")
     what.add_argument("--paths", nargs="+", help="mutate every line of these files instead")
     p.add_argument(
+        "--last-run",
+        help="the commit the last nightly mutated, found by `last-nightly` (default: ask GitHub here)",
+    )
+    p.add_argument(
         "--tests",
         help="pytest arguments of the instrumented run, one string (default: the non-browser tier, -n 4)",
     )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--github-output", type=Path, help="append mutants=<count> to this file")
+
+    # Its own subcommand, so the workflow's token reaches only this step and never the tests.
+    sub.add_parser("last-nightly", help="print the commit the last successful nightly on master mutated")
 
     r = sub.add_parser("run", help="run one shard of a plan's mutants")
     r.add_argument("plan", type=Path)
@@ -596,7 +603,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.paths:
             scope, base = dict.fromkeys(args.paths), None
         else:
-            base = pick_base(args.since, last_nightly())
+            last_run = last_nightly() if args.last_run is None else args.last_run
+            base = pick_base(args.since, last_run)
             scope = dict(changed_lines(base))
         data = plan(scope, shlex.split(args.tests) if args.tests else DEFAULT_TESTS, base=base)
         _write_json(args.out, data)
@@ -604,6 +612,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             with args.github_output.open("a", encoding="utf-8") as f:
                 f.write(f"mutants={len(data['mutants'])}\n")
         print(f"{len(data['mutants'])} mutants in {len(data['files'])} files -> {args.out}")
+    elif args.command == "last-nightly":
+        print(last_nightly() or "")
     elif args.command == "run":
         k, _, n = args.shard.partition("/")
         results = run(json.loads(args.plan.read_text()), int(k), int(n), args.budget_minutes * 60)
