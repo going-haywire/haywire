@@ -41,7 +41,7 @@
 - `haybale-graph-editor:panel:CollapseToGroupMenuPanel` — Collapse to Group — Collapse the selection into one Graph-node standing for a Subgraph.
 - `haybale-graph-editor:panel:CollapseToolbarPanel` — Fold — One button that folds or unfolds the selection.
 - `haybale-graph-editor:panel:CopySelectionMenuPanel` — Copy Selection — Copy the selected nodes and edges to the clipboard.
-- `haybale-graph-editor:panel:CreateNodeMenuPanel` — Create Node — The hierarchical node-creation menu, search and tree together.
+- `haybale-graph-editor:panel:CreateNodeMenuPanel` — Create Node — The node categories, each a row that opens its nodes.
 - `haybale-graph-editor:panel:DeleteEdgeMenuPanel` — Delete Connection — Delete the right-clicked connection.
 - `haybale-graph-editor:panel:DeleteSelectionMenuPanel` — Delete Selection — Delete every node and edge in the current selection in one undoable step.
 - `haybale-graph-editor:panel:DetachSettingMenuPanel` — Detach from setting — Removes a pin the user added, on the pin that carries it.
@@ -88,6 +88,7 @@
 - `haybale-graph-editor:panel:NodePortsPanel` — Ports — Displays the inlet, outlet, and config ports of the selected node.
 - `haybale-graph-editor:panel:NodePreviousSetupPanel` — Settings reset by a code change — Restore or discard the settings the active node had before a code change rebuilt it.
 - `haybale-graph-editor:panel:NodePropertiesPanel` — Node Properties — Displays per-instance node settings (collapsed, locked, skin, etc.).
+- `haybale-graph-editor:panel:NodeSearchPanel` — Search Nodes — A search field whose results create a node at the search's position.
 - `haybale-graph-editor:panel:NodeSettingsPanel` — Node Settings — Discovers and renders all user-defined settings on the selected node.
 - `haybale-graph-editor:panel:NodeSkinMenuPanel` — Skin — The skin that drew this node's card, as a row opening its source.
 - `haybale-graph-editor:panel:NodeSkinSettingsPanel` — Skin — Skin Configuration:Node dimensions, typography and label visibility.
@@ -112,6 +113,7 @@
 - `haybale-graph-editor:panel:RotateClockwiseMenuPanel` — Rotate Clockwise — Turn the layout of the selected nodes a quarter turn clockwise, in place.
 - `haybale-graph-editor:panel:RotateCounterClockwiseMenuPanel` — Rotate Counter-clockwise — Turn the layout of the selected nodes a quarter turn counter-clockwise, in place.
 - `haybale-graph-editor:panel:SaveNewMacroMenuPanel` — Save new Macro — Save a Group as a new macro. Only visible when the right-clicked node is a Graph-node.
+- `haybale-graph-editor:panel:SearchNodesToolbarPanel` — Search Nodes — Open the node search at the click position, as an icon shortcut.
 - `haybale-graph-editor:panel:SelectDownstreamMenuPanel` — Select Downstream — Select every node downstream of this node, instead of this node.
 - `haybale-graph-editor:panel:SelectFlowSelectionMenuPanel` — Select — The "Select" row: a submenu selecting the nodes downstream or upstream of this node.
 - `haybale-graph-editor:panel:SelectUpstreamMenuPanel` — Select Upstream — Select every node upstream of this node, instead of this node.

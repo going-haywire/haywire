@@ -1335,6 +1335,9 @@ export default {
                 case GraphEvents.SyncCommands.SYNC_REQUEST_CLIPBOARD_PASTE:
                     this._handleClipboardPasteRequest(data);
                     break;
+                case GraphEvents.SyncCommands.SYNC_REQUEST_NODE_SEARCH:
+                    this._handleNodeSearchRequest();
+                    break;
                 default:
                     console.warn(`Unknown sync event: ${event_type}`);
             }
@@ -1918,7 +1921,9 @@ export default {
         },
 
         handleKeyDown(e) {
-            if (e.key === 'Escape' && this.edgeDrag.mode !== 'idle') {
+            // A paused drag belongs to the menu or search open over it: Escape closes that,
+            // and its close resumes the drag. Only a drag following the pointer is cancelled.
+            if (e.key === 'Escape' && this.edgeDrag.mode === 'active') {
                 this._returnToIdleEdge();
             }
         },
@@ -2096,25 +2101,53 @@ export default {
                 }
             } else {
 
-                // Snapshot pending connection before pausing drag (used for canvas menu below).
-                let pendingPinId = '', pendingNodeId = '', pendingPinDir = '',
-                    pendingWire = '', pendingDataType = '';
-                if (this.edgeDrag.mode === 'active' && this.edgeDrag.anchorPin) {
-                    const sp = this.edgeDrag.anchorPin.dataset;
-                    pendingPinId   = sp.pinId       || '';
-                    pendingNodeId  = sp.nodeId      || '';
-                    // A reconnect's anchor role outranks its pin's dir: a swinglet's dir is 'swinglet'.
-                    pendingPinDir  = this.edgeDrag.anchorEnd || sp.pinDir || '';
-                    pendingWire = sp.pinWire || '';
-                    pendingDataType = sp.pinDataType || '';
-                    this._enterPausedEdge();
-                }
-
+                const p = this._pausePendingConnection();
                 this.emitCanvasEvent(EventCreators.createContextMenuCanvas(
                     clientX, clientY, canvasCoords.x, canvasCoords.y,
-                    pendingPinId, pendingNodeId, pendingPinDir, pendingWire, pendingDataType
+                    p.pinId, p.nodeId, p.pinDir, p.wire, p.dataType
                 ));
             }
+        },
+
+        /**
+         * The connection being dragged, if any, for a menu or search that may wire a new node to it.
+         * An active drag is paused here; the server resumes or cancels it when the menu closes.
+         * All fields are '' when no drag is active.
+         */
+        _pausePendingConnection() {
+            const p = { pinId: '', nodeId: '', pinDir: '', wire: '', dataType: '' };
+            if (this.edgeDrag.mode === 'active' && this.edgeDrag.anchorPin) {
+                const sp = this.edgeDrag.anchorPin.dataset;
+                p.pinId = sp.pinId || '';
+                p.nodeId = sp.nodeId || '';
+                // A reconnect's anchor role outranks its pin's dir: a swinglet's dir is 'swinglet'.
+                p.pinDir = this.edgeDrag.anchorEnd || sp.pinDir || '';
+                p.wire = sp.pinWire || '';
+                p.dataType = sp.pinDataType || '';
+                this._enterPausedEdge();
+            }
+            return p;
+        },
+
+        /**
+         * Answer the server's node-search request with where the search opens: the pointer
+         * when it is inside the viewport, else the viewport's centre (keyboard Paste's rule),
+         * plus the connection being dragged, if any.
+         */
+        _handleNodeSearchRequest() {
+            if (!this._allows(GraphEvents.UserInteractions.NODE_SEARCH_CANVAS)) return;
+            const viewport = this.$el.closest('.zoom-pan-container');
+            if (!viewport) return;
+            const r = viewport.getBoundingClientRect();
+            const ptr = this._lastPointerClient;
+            const inside = ptr && ptr.x >= r.left && ptr.x <= r.right && ptr.y >= r.top && ptr.y <= r.bottom;
+            const at = inside ? ptr : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            const canvasCoords = this._transformScreenToSVG(at.x, at.y);
+            const p = this._pausePendingConnection();
+            this.emitCanvasEvent(EventCreators.createNodeSearchCanvas(
+                at.x, at.y, canvasCoords.x, canvasCoords.y,
+                p.pinId, p.nodeId, p.pinDir, p.wire, p.dataType
+            ));
         },
 
         /**
@@ -2974,6 +3007,8 @@ export default {
             const startPos = this._pinEdgePoint(pin, [dirX, dirY]);
             const pinColor = pin.dataset.pinColor || 'currentColor';
 
+            // A resumed drag draws a fresh preview: drop the one drawn before the pause.
+            if (this.edgeDrag.previewPath) this.edgeDrag.previewPath.remove();
             this.edgeDrag.previewPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             this.edgeDrag.previewPath.classList.add('hw-edge-preview');
             const initialPath = this._createBezierPath(startPos, startPos, [dirX, dirY], [-dirX, -dirY]);

@@ -2833,6 +2833,36 @@ def register_routes(library_service) -> None:
         _stamp_synced()
 
     # -------------------------------------------------------------------------
+    # GET /graph-node-search
+    #
+    # The /graph-connect pair (Begin Play Probe, Print Probe) on the full editor
+    # stack, inside a graph editor binding whose keymap the KeymapListener holds;
+    # ``search_nodes`` (Shift+A) asks the canvas to open the node search, as
+    # GraphEditor does. Backs test_node_search.py.
+    # -------------------------------------------------------------------------
+
+    @ui.page("/graph-node-search")
+    async def graph_node_search_page():
+        from haybale_graph_editor.editors.graph_editor import GraphEditor
+        from haywire.ui.components.keymap import KeymapListener
+        from haywire.ui.keymap import build_keymap
+
+        graph, editor = _build_connect_graph(library_service.get_node_factory())
+        with (
+            ui.element("div").props('data-hw-slot="edit"'),
+            ui.element("div").props('data-hw-binding="graph::main" data-hw-editor="graph"'),
+        ):
+            manager = _mount_graph_canvas(library_service, graph, editor, testid="search")
+
+        def on_command(payload: dict) -> None:
+            if payload["command_id"] == "search_nodes":
+                manager.request_node_search()
+
+        listener = KeymapListener(on_command=on_command, on_target=lambda payload: None, platform="other")
+        listener.set_keymap(build_keymap({"graph": GraphEditor}, lambda tier: True).to_client())
+        _stamp_synced()
+
+    # -------------------------------------------------------------------------
     # GET /access-gate?mode=view|operate|edit
     #
     # The page's AccessGate in session mode ``mode``; a session scope column

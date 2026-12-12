@@ -41,6 +41,7 @@ window.GraphEvents = {
     USER_REMOVE: 'userRemove', // User wants to remove elements
     USER_COPY_SELECTED: 'userCopySelected', // Copy selected elements to clipboard
     CONTEXT_MENU_CANVAS: 'contextMenuCanvas', // Canvas context menu triggered
+    NODE_SEARCH_CANVAS: 'nodeSearchCanvas', // Node search requested on the canvas
     CONTEXT_MENU_EDGE: 'contextMenuEdge', // Connection context menu triggered
     CONTEXT_MENU_SELECTED: 'contextMenuSelected', // Context menu triggered on selected elements
     CONTEXT_MENU_SURFACE: 'contextMenuSurface', // Context menu on an element carrying data-hw-menu-surface-id
@@ -65,6 +66,7 @@ window.GraphEvents = {
     SYNC_EDGE_CONNECT_RESUME: 'syncEdgeConnectResume', // Resume a paused pending connection drag (context menu dismissed without action)
     SYNC_EDGE_CONNECT_CANCEL: 'syncEdgeConnectCancel', // Cancel an in-progress connection drag (e.g. after auto-wire committed the edge)
     SYNC_REQUEST_CLIPBOARD_PASTE: 'syncRequestClipboardPaste', // Ask Vue to read the OS clipboard and emit a paste
+    SYNC_REQUEST_NODE_SEARCH: 'syncRequestNodeSearch', // Ask Vue where the node search opens; it answers with nodeSearchCanvas
   }
 };
 
@@ -440,6 +442,16 @@ window.EventCreators = {
     };
   },
 
+  createNodeSearchCanvas(screenX, screenY, canvasX, canvasY, pendingPinId, pendingNodeId, pendingPinDir, pendingWire, pendingDataType, sessionId = 'default') {
+    return {
+      event_type: 'nodeSearchCanvas',
+      source_session_id: sessionId,
+      timestamp: Date.now(),
+      data: { screenX, screenY, canvasX, canvasY, pendingPinId, pendingNodeId, pendingPinDir, pendingWire, pendingDataType },
+      requires_broadcast: true
+    };
+  },
+
   createContextMenuEdge(screenX, screenY, canvasX, canvasY, edge_id, atSinkEnd, sessionId = 'default') {
     return {
       event_type: 'contextMenuEdge',
@@ -674,6 +686,11 @@ window.EventValidators = {
   },
 
   validateContextMenuCanvas(data) {
+    const requiredFields = ["screenX", "screenY", "canvasX", "canvasY", "pendingPinId", "pendingNodeId", "pendingPinDir", "pendingWire", "pendingDataType"];
+    return requiredFields.every(field => field in data);
+  },
+
+  validateNodeSearchCanvas(data) {
     const requiredFields = ["screenX", "screenY", "canvasX", "canvasY", "pendingPinId", "pendingNodeId", "pendingPinDir", "pendingWire", "pendingDataType"];
     return requiredFields.every(field => field in data);
   },

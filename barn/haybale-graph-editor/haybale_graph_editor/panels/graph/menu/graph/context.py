@@ -11,17 +11,20 @@ reaches the provider without either panel naming it.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from nicegui import ui
 
 from haybale_graph_editor.panels.node_menu_builder import NodeMenuBuilder
+from haybale_graph_editor.signals import SearchNodes
 from haybale_graph_editor.surfaces import (
     GraphActions,
     GraphContext,
     GraphContextBody,
     GraphMoreActions,
     GraphToolBar,
+    NodeSearch,
 )
 from haywire.api.workbench import AccessTier, BasePanel, PanelLayout, Paste, hui, panel
 from haywire.core.node.info import NodeInfo
@@ -46,6 +49,7 @@ class GraphContextPanel(BasePanel):
 
     def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
         with layout:
+            _close_on_escape()
             with ui.row().classes("items-center justify-end gap-1 w-full"):
                 self.render_surface(GraphToolBar, ctx)
             with ui.column().classes("w-full"):
@@ -135,6 +139,31 @@ class TrimCanvasPanel(BasePanel):
 
 @panel(
     surface=GraphToolBar,
+    label="Search Nodes",
+    description="Open the node search at the click position, as an icon shortcut.",
+    icon=hui.icon.node_search,
+    order=5,
+)
+class SearchNodesToolbarPanel(BasePanel):
+    """Open the node search at the click position, as an icon shortcut.
+
+    The menu gives way to the search, which takes over a connection being dragged.
+    """
+
+    actions: GraphActions
+
+    def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
+        with layout:
+            hui.icon_action(
+                hui.icon.node_search,
+                tooltip="Search Nodes",
+                on_click=self.actions.open_node_search,
+                command=SearchNodes,
+            )
+
+
+@panel(
+    surface=GraphToolBar,
     label="New Node",
     description="Open the New Node wizard, as an icon shortcut.",
     icon=hui.icon.node_new,
@@ -199,17 +228,15 @@ class GraphMorePanel(BasePanel):
 @panel(
     surface=GraphContextBody,
     label="Create Node",
-    description="The hierarchical node-creation menu, search and tree together.",
+    description="The node categories, each a row that opens its nodes.",
     icon=hui.icon.add,
     order=0,
 )
 class CreateNodeMenuPanel(BasePanel):
-    """The hierarchical node-creation menu, search and tree together.
+    """The node categories, each a row that opens its nodes.
 
-    Kept whole in the prime area: ``NodeMenuBuilder`` couples search and tree
-    through mutable element handles on one instance, so splitting them across
-    two panels needs its own design. Moving the tree into the "…" flyout is a
-    follow-up.
+    Picking a node creates it at the click. Searching is the ``NodeSearch`` popup's
+    (Shift+A, or the toolbar's search icon).
     """
 
     actions: GraphActions
@@ -225,25 +252,75 @@ class CreateNodeMenuPanel(BasePanel):
                 hui.error_label("No node factory available.")
             return
 
-        # The node list is not built from menu rows, so it closes the menu itself.
+        # The node rows are not menu rows, so they close the menu themselves.
         dismiss = hui.menu_dismiss()
 
-        def _on_node_selected(node_info: NodeInfo) -> None:
-            self.actions.create_node_at_click(node_info.identity.registry_key)
-            dismiss()
+        with layout:
+            _node_menu_builder(self.actions, ctx, dismiss).create_category_rows()
 
-        def _on_context_click(node_info: NodeInfo) -> None:
-            if node_info.library is not None:
-                # Assigning emits SessionContext.active_component synthetically.
-                ctx.active_component = node_info.identity.registry_key
+
+@panel(
+    surface=NodeSearch,
+    label="Search Nodes",
+    description="A search field whose results create a node at the search's position.",
+    icon=hui.icon.node_search,
+    order=0,
+)
+class NodeSearchPanel(BasePanel):
+    """A search field whose results create a node at the search's position.
+
+    The field has focus when the popup opens. Up and Down move through the results,
+    Enter creates the highlighted node, Escape closes the search.
+    """
+
+    actions: GraphActions
+
+    def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
+        node_factory = ctx.app.node_factory
+        if node_factory is None:
+            with layout:
+                hui.error_label("No node factory available.")
+            return
+
+        dismiss = hui.menu_dismiss()
 
         with layout:
-            builder = NodeMenuBuilder(
-                node_factory,
-                on_node_selected=_on_node_selected,
-                on_context_click=_on_context_click,
-            )
-            builder.create_node_menu(recent_nodes=[], show_search=True)
+            _close_on_escape()
+            _node_menu_builder(self.actions, ctx, dismiss).create_search(on_dismiss=dismiss)
+
+
+def _close_on_escape() -> None:
+    """Close the menu being drawn on Escape, wherever the focus is.
+
+    Closing resumes a connection drag the canvas paused for the menu, which the canvas
+    leaves to the menu (#488). A focused text field handles its own Escape.
+    """
+    dismiss = hui.menu_dismiss()
+    ui.keyboard(lambda e: dismiss() if e.key.name == "Escape" and e.action.keydown else None)
+
+
+def _node_menu_builder(
+    actions: GraphActions, ctx: SessionContext, dismiss: Callable[[], None]
+) -> NodeMenuBuilder:
+    """A builder whose pick creates the node at the click and closes the menu.
+
+    A right-click on a node from a library makes it the session's active component.
+    """
+
+    def _on_node_selected(node_info: NodeInfo) -> None:
+        actions.create_node_at_click(node_info.identity.registry_key)
+        dismiss()
+
+    def _on_context_click(node_info: NodeInfo) -> None:
+        if node_info.library is not None:
+            # Assigning emits SessionContext.active_component synthetically.
+            ctx.active_component = node_info.identity.registry_key
+
+    return NodeMenuBuilder(
+        ctx.app.node_factory,
+        on_node_selected=_on_node_selected,
+        on_context_click=_on_context_click,
+    )
 
 
 @panel(

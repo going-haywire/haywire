@@ -31,7 +31,7 @@ from haybale_graph_editor.access import level_mode
 from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
 from haybale_graph_editor.editors.graph_save_as import open_graph_save_as_dialog
 from haybale_graph_editor.protocols import GraphContainer, SubgraphContainer
-from haybale_graph_editor.signals import ActiveNodeRedrawn
+from haybale_graph_editor.signals import ActiveNodeRedrawn, SearchNodes
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
 from haywire.api import MacroRegistry
@@ -777,6 +777,15 @@ class GraphEditor(BaseEditor):
             self._canvas_manager.delete_selection()
 
     # --8<-- [end:editor_command_handlers]
+
+    @react_on(SearchNodes)
+    def _on_search_nodes(self, context: SessionContext, event: SearchNodes) -> None:
+        """Open the node search on the level on screen, which the session then edits."""
+        manager = self._canvas_manager
+        if manager is None:
+            return
+        self._claim_session_state(context)
+        manager.request_node_search()
 
     def accepts_command(self, context: SessionContext, command: EditorCommand) -> bool:
         """Accept a command only in level mode ``EDIT``; the two toggles, Select All and Save always pass.

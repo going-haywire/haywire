@@ -41,6 +41,7 @@ from haywire.ui.components.graph.event_definitions import (
     ContextMenuPortEvent,
     ContextMenuSelectedEvent,
     ContextMenuSurfaceEvent,
+    NodeSearchCanvasEvent,
     SyncEdgeConnectResumeEvent,
 )
 from haywire.ui.panel.context_menu_base import BaseContextMenuProvider
@@ -95,6 +96,15 @@ class IContextMenuProvider:
         pending_connection: dict | None = None,
     ) -> None:
         """User right-clicked on empty canvas space."""
+        ...
+
+    def on_node_search(
+        self,
+        pos: tuple[float, float],
+        canvas_pos: tuple[float, float],
+        pending_connection: dict | None = None,
+    ) -> None:
+        """User asked for the node search (``SearchNodes``) at a canvas point."""
         ...
 
     def on_edge_context(
@@ -253,6 +263,21 @@ class SessionContextMenuProvider(IContextMenuProvider, BaseContextMenuProvider):
         )
         self._open_menu(GraphContext, pos)
 
+    def on_node_search(self, pos, canvas_pos, pending_connection=None):
+        """Open the node search at ``pos``; a node picked there lands at ``canvas_pos``.
+
+        ``pending_connection`` is the dragged connection the canvas paused, if any: the
+        picked node is wired to it, and closing the search without a pick resumes the drag.
+        """
+        from haybale_graph_editor.surfaces import NodeSearch
+
+        self._open_ctx = _OpenMenuContext(
+            click_pos=pos,
+            canvas_pos=canvas_pos,
+            pending_connection=pending_connection,
+        )
+        self._open_menu(NodeSearch, pos)
+
     def on_edge_context(self, pos, edge_id, edge, state, at_sink_end=False, canvas_pos=None):
         from haybale_graph_editor.surfaces import EdgeMenu
 
@@ -406,6 +431,20 @@ class SessionContextMenuProvider(IContextMenuProvider, BaseContextMenuProvider):
             return
         x, y = self._open_ctx.canvas_pos
         self._emit(OpenNewNodeWizardEvent(position={"x": x, "y": y}))
+
+    def open_node_search(self) -> None:
+        """Swap the open canvas menu for the node search at the same click.
+
+        The dragged connection, if any, passes to the search, so closing the menu does
+        not resume the drag in between.
+        """
+        ctx = self._open_ctx
+        if ctx is None or ctx.canvas_pos is None:
+            return
+        pending = ctx.pending_connection
+        ctx.pending_connection = None
+        self.close_open_menu()
+        self.on_node_search(ctx.click_pos, ctx.canvas_pos, pending_connection=pending)
 
     def focus_on_graph(self) -> None:
         """Fit the viewport to show every node in the graph.
@@ -949,6 +988,7 @@ class ContextMenuHandlers:
         ContextMenuSelectedEvent,
         ContextMenuSurfaceEvent,
         ContextMenuPortEvent,
+        NodeSearchCanvasEvent,
     )
     def process_context_menu(self, event):
         """Route context-menu events to the provider as intent calls.
@@ -971,19 +1011,18 @@ class ContextMenuHandlers:
 
         if isinstance(event, ContextMenuCanvasEvent):
             logger.debug(f"Canvas context menu at ({event.screenX}, {event.screenY})")
-            pending = None
-            if event.pendingPinId:
-                pending = {
-                    "pin_id": event.pendingPinId,
-                    "node_id": event.pendingNodeId,
-                    "pin_dir": event.pendingPinDir,
-                    "wire": event.pendingWire,
-                    "data_type": event.pendingDataType,
-                }
             self.provider.on_canvas_context(
                 (event.screenX, event.screenY),
                 (event.canvasX, event.canvasY),
-                pending_connection=pending,
+                pending_connection=_pending_connection(event),
+            )
+
+        elif isinstance(event, NodeSearchCanvasEvent):
+            logger.debug(f"Node search at ({event.screenX}, {event.screenY})")
+            self.provider.on_node_search(
+                (event.screenX, event.screenY),
+                (event.canvasX, event.canvasY),
+                pending_connection=_pending_connection(event),
             )
 
         elif isinstance(event, ContextMenuEdgeEvent):
@@ -1031,3 +1070,16 @@ class ContextMenuHandlers:
                 event.nodeId,
                 event.portId,
             )
+
+
+def _pending_connection(event: ContextMenuCanvasEvent | NodeSearchCanvasEvent) -> dict | None:
+    """The dragged connection the canvas paused for ``event``, or ``None`` when none was dragged."""
+    if not event.pendingPinId:
+        return None
+    return {
+        "pin_id": event.pendingPinId,
+        "node_id": event.pendingNodeId,
+        "pin_dir": event.pendingPinDir,
+        "wire": event.pendingWire,
+        "data_type": event.pendingDataType,
+    }
