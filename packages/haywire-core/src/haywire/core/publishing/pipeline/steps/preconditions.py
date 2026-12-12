@@ -164,7 +164,7 @@ def _examples_failure(
     graphs, _files, problems = scan_examples(folder)
     allowed = allowed_libraries(name, lib_dir)
     for graph in graphs:
-        problems.extend(example_problems(graph, name, allowed))
+        problems.extend(example_problems(graph, name, allowed, folder))
     if not problems:
         return None
     return PreconditionFailure(

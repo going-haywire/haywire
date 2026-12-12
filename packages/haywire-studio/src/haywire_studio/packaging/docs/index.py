@@ -66,7 +66,7 @@ def read_library_examples(
     graphs, files, problems = scan_examples(folder)
     allowed = allowed_libraries(library_id, package_root)
     for graph in graphs:
-        problems.extend(example_problems(graph, name, allowed))
+        problems.extend(example_problems(graph, name, allowed, folder))
     return LibraryExamples(graphs, files, problems), f"{folder.relative_to(root).as_posix()}/"
 
 

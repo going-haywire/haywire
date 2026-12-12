@@ -39,6 +39,8 @@ from haywire.core.farmhand import (
 )
 from haywire.core.graph.base import BaseGraph
 from haywire.core.library.deprecated_names import DeprecatedName, serve_deprecated
+from haywire.core.library.example_download import ExampleDownload, ExamplesState, example_download
+from haywire.core.library.examples import ExampleTarget, example_targets
 from haywire.core.node.promotion import demote_setting, promote_setting
 from haywire.core.session import SessionContext, react_on, redraw_on
 from haywire.core.session.handlers import reveal_on
@@ -189,6 +191,12 @@ __all__ = [
     "set_hover_tip",
     # Ambient accessors
     "get_activity_tracker",
+    # Library examples: download into the Examples volume, save for a project library.
+    "ExampleDownload",
+    "ExamplesState",
+    "ExampleTarget",
+    "example_download",
+    "example_targets",
     "get_catalog_registry",
     "get_library_state_container",
 ]

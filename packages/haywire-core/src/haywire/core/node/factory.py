@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from haywire.core.errors.haywire_exception import HaywireException
 
-from ..library.index import IndexExample, IndexPort, LibraryIndex
+from ..di.context import get_workspace_root
+from ..library.example_download import newer_download
+from ..library.examples import ExampleShelf, LocalExample, examples_folder
+from ..library.index import IndexPort, LibraryIndex
 from ..library.utils import get_kind_from_key
 from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent, LifeCycleEventCallback
 from ..types.wire import port_fits
+from ..volumes import EXAMPLES_KEY, VolumeError, volume_location
 from . import BaseNode, NodeRegistry
 from .info import NodeInfo, NodeQuery, PortFilter, search_tier
 
 if TYPE_CHECKING:
     # Type-only: macro.registry imports haywire.core.node, so a runtime import here is a cycle.
+    from ..library.identity import LibraryIdentity
     from ..macro.registry import MacroRegistry
 
 logger = logging.getLogger(__name__)
@@ -46,6 +52,8 @@ class NodeFactory:
 
         # The libraries' indexes (``haywire docs``), read on first use; see ``index_ports``.
         self._index = LibraryIndex()
+        # The example graphs on disk, read again when a folder changes; see ``examples_using``.
+        self._examples = ExampleShelf()
 
         self.node_registry.add_batch_event_subscriber(self._listen_on_lifecycle_event)
         # Same relay: a placement subscribes per registry key, so a macro
@@ -250,22 +258,40 @@ class NodeFactory:
             return None
         return self._index.ports(registry_key, node_info.library.folder_path)
 
-    def examples_using(self, registry_key: str) -> list[IndexExample]:
-        """Return the examples of every loaded library that place *registry_key*, by library and path.
+    def examples_using(self, registry_key: str) -> list[LocalExample]:
+        """Return the example graphs on this machine that place *registry_key*, by library and path.
 
-        Only libraries with a registered node or macro are searched.
+        Each loaded library with a registered node or macro is looked up in one folder: a
+        library of the open project (below ``<project>/barn``) in its own ``examples_path``,
+        where its author keeps them; any other in its folder of the Examples volume, where a
+        download puts them. The graphs are read from the files, so a new example shows up
+        without ``haywire docs``.
         """
-        folders: set[str] = set()
+        libraries: dict[str, LibraryIdentity] = {}
         for key in [*self.node_registry.list_names(), *self.macro_registry.list_names()]:
             node_info = self._build_node_info(key)
-            if node_info is not None and node_info.library is not None and node_info.library.folder_path:
-                folders.add(node_info.library.folder_path)
-        found: list[IndexExample] = []
-        for folder in folders:
-            index = self._index.file(folder)
-            if index is not None:
-                found.extend(example for example in index.examples.values() if registry_key in example.uses)
-        return sorted(found, key=lambda example: (example.library, example.path))
+            library = node_info.library if node_info is not None else None
+            if library is not None and library.folder_path:
+                libraries.setdefault(library.name or library.folder_path, library)
+        try:
+            project_root: Path | None = get_workspace_root()
+        except RuntimeError:
+            project_root = None  # No project is open: only the project's libraries would need it.
+        try:
+            examples_root: Path | None = volume_location(EXAMPLES_KEY)
+        except VolumeError:
+            examples_root = None  # No project is open: there is no Examples volume.
+        found: list[LocalExample] = []
+        for identity in libraries.values():
+            folder, newer = _examples_of(identity, project_root, examples_root)
+            if folder is None:
+                continue
+            found.extend(
+                LocalExample(identity.name, folder / graph.path, graph, newer)
+                for graph in self._examples.graphs(folder)
+                if registry_key in graph.uses
+            )
+        return sorted(found, key=lambda example: (example.library, example.graph.path))
 
     def _visible_keys(self) -> list[str]:
         """Every key the create menu and search may offer, nodes then macros."""
@@ -414,3 +440,16 @@ class NodeFactory:
     def get_node_info(self, registry_key: str) -> NodeInfo | None:
         """The node's ``NodeInfo``, or ``None`` if the key is not registered."""
         return self._build_node_info(registry_key)
+
+
+def _examples_of(
+    identity: LibraryIdentity, project_root: Path | None, examples_root: Path | None
+) -> tuple[Path | None, str]:
+    """The folder that holds *identity*'s examples here, and the newer release it came from (or ``""``)."""
+    module_dir = Path(identity.folder_path)
+    if project_root is not None and module_dir.resolve().is_relative_to((project_root / "barn").resolve()):
+        return examples_folder(project_root, module_dir, identity.name), ""
+    if examples_root is None or not identity.name:
+        return None, ""
+    folder = examples_root / identity.name
+    return folder, newer_download(folder, identity.version)

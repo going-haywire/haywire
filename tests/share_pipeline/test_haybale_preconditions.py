@@ -184,8 +184,20 @@ def test_examples_of_the_library_and_its_dependencies_pass(project: Path) -> Non
     _example(
         project, "haybale-alpha:node:Blur", ("haywire-core:volume:examples", "haybale-alpha/assets/clip.mp4")
     )
+    (project / "examples" / "haybale-alpha" / "assets").mkdir(parents=True, exist_ok=True)
+    (project / "examples" / "haybale-alpha" / "assets" / "clip.mp4").write_bytes(b"clip")
 
     assert not [f for f in _failures(project) if "example" in f.message]
+
+
+def test_an_example_whose_asset_is_missing_blocks_the_publish(project: Path) -> None:
+    """A file left out of the example folder would be missing for everyone who downloads it (#505)."""
+    _declared_file(project).write_text(_DECLARED + 'examples_path = "examples/haybale-alpha/"\n')
+    _example(
+        project, "haybale-alpha:node:Blur", ("haywire-core:volume:examples", "haybale-alpha/assets/clip.mp4")
+    )
+
+    assert any("clip.mp4" in f.message for f in _failures(project))
 
 
 # ── pyproject agreement ──────────────────────────────────────────────────────
