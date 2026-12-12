@@ -1,186 +1,148 @@
-# Examples: download into the Examples volume, and Save as Example
+# Examples: download from the Library Overview, and Save as Example
 
 | | |
 |---|---|
-| Status | draft 2026-12-12, waiting on the owner (questions below) |
+| Status | draft 2026-12-12; decided D1–D5 below, waiting on Q1–Q7 and "go" |
 | Issue | [#505](https://github.com/going-haywire/haywire/issues/505), branch `feat/examples-download` |
-| Builds on | [#489](https://github.com/going-haywire/haywire/issues/489) / [#508](https://github.com/going-haywire/haywire/pull/508) ([plan](2026-12-12-library-index.md)): V3a, V4a, V5a, E6a decided there |
+| Builds on | [#489](https://github.com/going-haywire/haywire/issues/489) / [#508](https://github.com/going-haywire/haywire/pull/508) ([plan](2026-12-12-library-index.md)) |
+| Related | [#507](https://github.com/going-haywire/haywire/issues/507) gets the Examples volume's location (D1) |
 
 ## Today (what #508 left)
 
 - `IndexFile` ([index.py](../../packages/haywire-core/src/haywire/core/library/index.py)) has
   `version`, `source` (`origin`, `ref = v<version>`, `examples` = the folder in the repository,
-  e.g. `examples/haybale-example/`) and `files` (path below that folder + size). The index ships
-  in the wheel, so its `version` is the installed library's.
-- `IndexExample.local_file()` looks in `<Examples>/<folder name>/<path>`, then in the open
-  project; `url()` builds the blob URL through `resolve_host` (GitHub, GitLab).
-  `HostProvider.raw_url(owner, repo, ref, path)` exists on both providers
+  e.g. `examples/haybale-example/`) and `files` (path below that folder, size). It ships in the
+  wheel: its `version` is the installed library's.
+- `HostProvider.raw_url(owner, repo, ref, path)` exists for GitHub and GitLab
   ([base.py:55](../../packages/haywire-core/src/haywire/core/marketstall/host_providers/base.py)).
-  "Any host" therefore means any host a provider knows; an unknown host keeps today's state
-  (no link, no download).
-- Component Detail
-  ([component_docs_editor.py:239](../../barn/haybale-studio/haybale_studio/editors/component_docs_editor.py))
-  opens the file menu (*Load into Haystack*, …) for an example on disk, and a repository link for
-  one that is not. haybale-studio cannot reach the haystack directly (*As built* in #489's plan).
-- `NodeFactory.examples_using` returns `IndexExample`s but not their `IndexFile` (`files`,
-  `version`); the download needs both.
-- Save As for a graph is the haystack entry's ⋮ menu item *Save as…*
-  ([haystack_editor.py:392](../../barn/haybale-haystack/haybale_haystack/editors/haystack_editor.py)),
-  through `open_graph_save_as_dialog`. There is no command id for it.
-- `scan_examples` skips dotfiles, so a hidden marker never enters an index's `files`.
-  `example_problems` ([examples.py](../../packages/haywire-core/src/haywire/core/library/examples.py))
-  already tells what would not travel; `authoring_targets(..., workspace_root)` marks
-  `is_project_library`.
+  A host without a provider gets no download.
+- Component Detail lists examples from the wheel's index (`NodeFactory.examples_using`,
+  [factory.py:253](../../packages/haywire-core/src/haywire/core/node/factory.py)); one not on disk
+  shows "Not on this machine" and a repository link
+  ([component_docs_editor.py:239](../../barn/haybale-studio/haybale_studio/editors/component_docs_editor.py)).
+- The Library Overview
+  ([library_overview_editor.py](../../barn/haybale-marketplace/haybale_marketplace/editors/library_overview_editor.py))
+  shows `examples_path` as a metadata row (line 188).
+- `scan_examples` / `read_example`
+  ([examples.py](../../packages/haywire-core/src/haywire/core/library/examples.py)) read graphs
+  without loading them and skip dotfiles; `example_problems` tells what would not travel.
+- Save As for a graph is the haystack entry's ⋮ item *Save as…*
+  ([haystack_editor.py:392](../../barn/haybale-haystack/haybale_haystack/editors/haystack_editor.py)).
 - Migrated libraries may import no new internal name (ADR 0084, `tests/api/allowlist.py`).
+
+## Decided
+
+| # | Decision |
+|---|---|
+| D1 a | The Examples volume gets a per-project location: `<project>/examples` by default, or a folder the user picks, so one central folder can serve every project. Downloads go where the volume points. The location itself is #507's; this PR downloads to wherever the volume resolves. |
+| D2 a | Each downloaded library folder holds a hidden stamp with the version and the downloaded files. A download refuses when the stamp is newer, replaces an older one after a confirm, does nothing on the same version. A folder without a stamp is an author's own and is never written over. |
+| D3 a | An example whose stamp is newer than the installed library shows "made for 0.6.12, this project has 0.6.11" in Component Detail and still opens. |
+| D4 b | Component Detail lists the examples on disk, read from the files (`read_example`), not from the wheel's index: the installed libraries' folders of the Examples volume, plus the author's own `examples_path`. Kept per folder, read again when the folder changes. No row for an example not on disk, no repository link. |
+| D4.1 a | Only the folders of libraries installed in this project. |
+| D5 a | This PR: downloader + stamp, the Library Overview's *Examples* section, Component Detail from disk, Save as Example. The volume's location: #507. |
+| — | Save as Example writes into the library's own `examples_path` (`<project>/examples/<haybale-name>/`), not wherever the volume points (stated, no objection). |
 
 ## Slices
 
-### S1: the downloader (core, no UI)
+### S1: downloader (core, no UI)
 
 `haywire/core/library/example_download.py`:
 
-- `download_plan(index: IndexFile) -> DownloadPlan | None`: the raw URL of each file
-  (`raw_url(owner, repo, ref, source.examples + path)`), the total size, the target folder
-  `<Examples>/<folder name>/`. `None` when origin, ref, examples or the host is missing.
-- `download(plan, *, on_progress) -> DownloadResult`: fetches each URL through one patch point
-  (`_urlopen`, as `marketstall/cache.py` does), checks each body's size against the index,
-  writes into a staging folder, then swaps it in (Q4). Writes the marker and `.gitignore` (Q1, Q2).
-- `read_marker(folder) -> ExampleMarker | None`; `needs_update(marker, index) -> bool`
-  (marker version ≠ index version).
-- `NodeFactory.examples_using` stays; an accessor `NodeFactory.index_of(example)` (or a field on
-  `IndexExample`, Q7) hands the studio the `IndexFile`.
+- `download_plan(index) -> DownloadPlan | None`: each file's raw URL
+  (`raw_url(owner, repo, ref, source.examples + path)`), the total size, the target
+  `<Examples>/<haybale-name>/`. `None` without origin, ref, examples or a known host.
+- `read_stamp(folder)`; `stamp_state(folder, version)`: none / author's (no stamp, files present) /
+  older / same / newer.
+- `download(plan, on_progress)`: refuses per D2; fetches through one patch point (`_urlopen`,
+  as `marketstall/cache.py`), checks each size against the index, stages then swaps (Q3); writes
+  the stamp and `.gitignore` (Q1); removes files of the old stamp the new release dropped, keeps
+  files the user added.
 
-### S2: Component Detail
+### S2: Library Overview, *Examples* section (haybale-marketplace)
 
-An example row's click, by state:
+For an installed library whose index lists files: "14 files · 2.1 MB · into
+`<Examples>/haybale-image/`" and one action by stamp state: *Download* / *Update (0.6.10 →
+0.6.11)* (confirm, Q2) / "Up to date" / "Newer examples (0.6.12) already there" /
+"Your own examples" (author's folder, no action). Progress in one notification; runs off the
+event loop.
 
-| On disk | Marker | Click |
-|---|---|---|
-| author's project copy | — | file menu, as today |
-| downloaded | same version | file menu, as today |
-| downloaded | other version | the file menu plus *Update examples* (Q5) |
-| not here, plan exists | — | size confirm (Q3) → download → file menu at the click (Q6) |
-| not here, no plan | — | repository link, as today |
+### S3: Component Detail from disk (haybale-studio)
 
-The download runs off the event loop (`run.io_bound`); progress per file in one notification.
+`NodeFactory.examples_using` reads the folders of D4/D4.1 with `scan_examples` (cached per
+folder by its modification time) instead of the index's `examples`. The row opens the file
+menu as today (*Load into Haystack*); D3's caption when the stamp is newer. The
+"Not on this machine" row and `IndexExample.url()` go.
 
-### S3: Save as Example
+### S4: Save as Example (haybale-haystack)
 
-A menu item *Save as Example…* below *Save as…* in the haystack entry's ⋮ menu (haystack
-members only, like *Save as…*). It opens a dialog (Q8): the library (the project's own
-libraries from `authoring_targets(..., is_project_library)`, preselected when there is one) and
-the name, saving to `<Examples>/<haybale-name>/<name>.haywire` with the existing overwrite
-confirm. After the save, `read_example` + `example_problems` run on the file; any problem is
-shown (Q9). Nothing happens without a project library: the item is disabled with a tooltip.
+*Save as Example…* below *Save as…* in the haystack entry's ⋮ menu (haystack members only).
+Dialog (Q5): the project's own libraries (`authoring_targets(..., is_project_library)`),
+preselected when there is one, and a name; saves to `<examples_path>/<name>.haywire` with the
+existing overwrite confirm; then `read_example` + `example_problems` on the file (Q6).
+Disabled with a tooltip when the project has no library of its own.
 
-## Questions
+## Open questions
 
-**Q1. Marker file name and format** (reserved).
-- a: `.haywire-examples.json`, hidden so the index never lists it:
-  `{"schema": 1, "library", "version", "origin", "ref", "files": [paths]}`. The file list lets
-  an update remove files the new release dropped.
-- b: `.haywire-examples.toml` with the same fields.
-- c: `haywire-examples.json`, visible (the index would then need to skip it by name).
+**Q1. `.gitignore` in a downloaded folder.** a: `*` (the folder and the file itself stay out of
+the project's repository) · b: the downloaded files only. → **a**: the folder belongs to the
+library and an update rewrites it.
 
-Recommend **a**: JSON like the index; hidden matches `scan_examples`.
+**Q2. The confirms.** a: *Download* asks with the size ("Download the examples of
+haybale-image 0.6.11? 14 files, 2.1 MB, from github.com/going-haywire/haywire"); *Update* asks
+in red ("Replace the examples of haybale-image 0.6.10 with 0.6.11? Changes you made to them are
+lost.") · b: *Download* without asking (the size is already on the section), *Update* asks.
+→ **b**: the section already shows the size before the click; only the overwrite loses anything.
 
-**Q2. `.gitignore` content.**
-- a: `*`: the whole downloaded folder (and the `.gitignore` itself) stays out of the user's
-  project repository.
-- b: list the downloaded files only, so a graph the user adds there is tracked.
+**Q3. A raw URL fails** (HTTP error, timeout, size mismatch). a: all or nothing: stage into a
+hidden folder, swap in only when every file arrived, otherwise keep the old folder and name the
+failing file · b: keep what arrived, list what failed. → **a**: a half folder opens graphs with
+broken asset paths.
 
-Recommend **a**: the folder belongs to the library, and an update overwrites it.
+**Q4. How haybale-marketplace, -studio and -haystack reach the new core code** (ADR 0084).
+a: the names enter the Author API (`haywire.api`): `download_plan`, `read_stamp`/`stamp_state`,
+`download`, plus `read_example`, `example_problems` for Save as Example · b: add them to each
+library's allowlist. → **a**: the allowlists only shrink.
 
-**Q3. The size confirm.**
-- a: always `confirm_modal`: "Download the examples of haybale-image 0.6.11? 14 files, 2.1 MB,
-  from github.com/going-haywire/haywire." Confirm label *Download*.
-- b: download without asking below a size threshold (a new setting).
+**Q5. The Save as Example dialog.** a: one small dialog: library select (hidden with one
+library) and name, the target path shown live · b: pick the library, then the existing Save As
+dialog with an editable path. → **a**: one step; the path cannot leave the library's folder.
 
-Recommend **a**: the issue asks for the size to be shown; no new setting.
+**Q6. Paths that won't travel.** a: check after the save, list problems (and libraries the
+library does not depend on) in an info dialog; the file stays · b: check before writing,
+*Save anyway*. → **a**: the same check the share preflight runs, on the saved file.
 
-**Q4. A raw URL fails** (HTTP error, timeout, size mismatch).
-- a: all or nothing: download into `<Examples>/.<name>.part/`, swap it in only when every file
-  arrived; otherwise remove the staging folder, keep any old folder untouched, and notify with
-  the first failing file and the reason.
-- b: keep what arrived and list what failed.
+**Q7. Git LFS files** (a raw URL serves the pointer). a: the size check catches it; the failure
+names the file as stored in Git LFS; nothing is written (Q3 a) · b: skip LFS files, keep the
+rest, warn · c: fetch from the host's LFS media URL (a provider method per host). → **a**; c when
+a library needs it.
 
-Recommend **a**: a half folder opens graphs with broken asset paths and no way to tell.
-
-**Q5. "Update examples" for a version mismatch.**
-- a: the file menu opens as for any local example; Component Detail's row carries an
-  *Update examples* icon action (and the caption "examples of 0.6.10, library 0.6.11"); clicking
-  it confirms with `confirm_modal(danger=True)`: "Replace the examples of haybale-image 0.6.10
-  with 0.6.11? Changes you made to them are lost." Then as Q4 a (files of the old marker that
-  the new release dropped are removed; files the user added are kept).
-- b: the click itself confirms the update first, with *Update* / *Open as is*.
-
-Recommend **a**: opening the old example stays one click; the update is explicit.
-
-**Q6. Opening after the download.**
-- a: the file menu opens at the click once the download is done (*Load into Haystack*), the
-  route a local example already takes; no new name.
-- b: load straight into the haystack: needs a new signal or surface haybale-studio can raise
-  (reserved new name; overlaps #507).
-
-Recommend **a** now, **b** with #507. (The acceptance's "opens in the haystack" then means one
-more click; say if that is not acceptable.)
-
-**Q7. How haybale-studio and haybale-haystack reach the new core code** (ADR 0084, reserved).
-- a: through objects they already get: `IndexExample` gains `download_plan()`,
-  `marker()`, `needs_update()` methods; `download` is a method of the plan. Save as Example
-  needs `read_example` / `example_problems` / `EXAMPLES_KEY`: those enter the Author API
-  (`haywire.api`).
-- b: add the new names to both libraries' allowlists.
-
-Recommend **a**: the allowlist only shrinks.
-
-**Q8. The Save as Example dialog.**
-- a: a new small dialog: a library select (hidden when there is one) and a name field
-  (`<name>.haywire`, prefilled from the graph's name), the target path shown below, live.
-- b: `pick_modal` for the library, then the existing `save_as_modal` prefilled with
-  `examples/<haybale-name>/<name>.haywire` (path editable, so it can leave the folder).
-
-Recommend **a**: one step, and the path cannot leave the library's folder.
-
-**Q9. Paths that won't travel.**
-- a: check after the save; problems (and E4: libraries the library does not depend on) in an
-  `info_modal` with one line each; the file stays.
-- b: check before writing (serialize, check, confirm *Save anyway*).
-
-Recommend **a**: it reuses `read_example` on the file, the same check preflight runs.
-
-**Q10. The LFS-pointer gap.**
-- a: the size check (Q4) catches it; a body starting with `version https://git-lfs` is named
-  in the failure: "assets/clip.mp4 is stored in Git LFS, which a raw URL does not serve". The
-  download fails as a whole.
-- b: as a, but skip LFS files and keep the rest (with a warning).
-- c: fetch LFS files from the host's media URL (GitHub `media.githubusercontent.com`): a new
-  provider method per host.
-
-Recommend **a**: honest and simple; c later if a library needs LFS.
+Stamp name and fields (reserved): `.haywire-examples.json`,
+`{"schema": 1, "library": "haybale-image", "version": "0.6.11", "files": ["assets/clip.mp4", …]}`.
 
 ## Tests (coding standards §V)
 
-- Downloader (network faked at `_urlopen`): plan URLs and size, files land under
-  `<Examples>/<name>/` with marker and `.gitignore`; a failing URL or a size mismatch leaves the
-  old folder untouched and no staging folder; an LFS pointer is named; update replaces files and
-  drops the ones the release removed; `needs_update`; unknown host → no plan.
-- Component Detail (UI harness): a not-local example shows the size confirm; confirm downloads
-  and opens the file menu; a mismatched marker shows *Update examples*.
-- Save as Example: library preselected when there is one; saves to the right path; a
-  project-volume path is reported.
+- Downloader (network faked at `_urlopen`): URLs and size from an index; files, stamp and
+  `.gitignore` land; a newer stamp refuses, the same version does nothing, an older one is
+  replaced and dropped files removed, added files kept; a folder without a stamp is never
+  written; a failing URL or size mismatch leaves the old folder and no staging folder; an LFS
+  pointer is named; unknown host → no plan.
+- Component Detail: lists an example on disk, none for an index-only one; a newer stamp shows
+  the caption; a library not installed is skipped; a new file appears after the folder changes.
+- Library Overview: each stamp state shows its action; *Update* confirms.
+- Save as Example: one library preselected; saves into `examples_path`; a project-volume path
+  is reported.
 
 ## Docs (doc-authoring.md)
 
-- `docs/reference/files/library-index.md`: the download, the marker, the LFS gap.
+- `docs/reference/files/library-index.md`: `files` feeds the download; the stamp; the LFS gap.
 - `docs/architecture/volumes/volumes-arch.md`: what the Examples volume holds after a download.
 - `docs/haybale/haybale-canon.md` (*how a library ships examples*): Save as Example.
-- Glossary if a new term appears (none planned).
+- `docs/haybale/marketplace/marketplace-canon.md`: the *Examples* section.
+- Glossary *Example*: on disk, downloaded from the Library Overview.
 
 ## Live check
 
-In the worktree's studio: delete `<Examples>/haybale-example/` in a scratch project, click
-`path_demo.haywire` in Component Detail of a haybale-example node → size confirm → download →
-file menu → *Load into Haystack* → the swatch resolves. Edit the marker's version → *Update
-examples* → confirm → replaced. Save as Example from a project with one library → path and
-warning for a project-volume path. Table in the PR body.
+In the worktree's studio, a scratch project: Library Overview of haybale-example → *Download* →
+Component Detail of its node lists `path_demo.haywire` → *Load into Haystack* → the swatch
+resolves. Edit the stamp's version down → *Update* → confirm → replaced. Save as Example in a
+project with one library → path, and the warning for a project-volume path. Table in the PR body.
