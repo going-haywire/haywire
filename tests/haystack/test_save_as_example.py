@@ -128,7 +128,8 @@ async def test_with_several_libraries_nothing_is_saved_until_one_is_picked(user:
     user.find(marker="save-example-confirm").click()
     assert saved == []
 
-    user.find(marker="save-example-library").elements.pop().set_value("haybale-b")
+    (library,) = user.find(kind=ui.select, marker="save-example-library").elements
+    library.set_value("haybale-b")
     user.find(marker="save-example-confirm").click()
 
     assert saved == [targets[1].folder / "g.haywire"]
