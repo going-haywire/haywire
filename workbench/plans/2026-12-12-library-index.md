@@ -4,7 +4,7 @@
 |---|---|
 | Status | decided 2026-12-12 (go: 1 a · 2 b · 3 a); S1–S3 implemented on `feat/library-index`; live-checked ([round 1](https://github.com/going-haywire/haywire/pull/508#live-check)) |
 | Issue | [#489](https://github.com/going-haywire/haywire/issues/489), branch `feat/library-index` |
-| Follow-ups | [#505](https://github.com/going-haywire/haywire/issues/505) download + Save as Example (S4) · [#506](https://github.com/going-haywire/haywire/issues/506) marketplace: libraries not yet installed (S5) · [#507](https://github.com/going-haywire/haywire/issues/507) haystack and file pickers by volume |
+| Follow-ups | [#505](https://github.com/going-haywire/haywire/issues/505) download + Save as Example (S4) · [#506](https://github.com/going-haywire/haywire/issues/506) marketplace: libraries not yet installed (S5) · [#507](https://github.com/going-haywire/haywire/issues/507) haystack and file pickers by volume · [#509](https://github.com/going-haywire/haywire/issues/509) search through adapters · [#510](https://github.com/going-haywire/haywire/issues/510) Step Array as `ADD[ARRAY]` |
 | Builds on | [#490](https://github.com/going-haywire/haywire/pull/490) node search ([plan](2026-12-11-canvas-node-search.md)) |
 
 ## Today
@@ -184,6 +184,21 @@ body.
 1 a: the index fields as drafted. 2 b: `port_fits` skips hidden ports, for auto-wire and
 search alike. 3 a: the Examples volume is `haywire-core:volume:examples`, label "Examples".
 
+## Decided after live check round 1
+
+The round passed. The owner then asked for `in:POOLED`, `in:ARRAY[STRING]`, and a type to be
+found inside wrappers, from the inside out. Two things limited it: the index stored one key per
+port, the stored type, which drops the wrapper; and every `ARRAY[*]` shares the key `ARRAY`. The
+second also made auto-wire take `ARRAY[FILE_PATH]` for `ARRAY[TEST_STRING]` (the round's ledger
+entry 5).
+
+| # | Decision |
+|---|---|
+| D1 a | Each index port records `type`, its declared type as a list of registry keys, outermost first, and `data_type`, what travels on the edge, in the same form (a tail of `type`). Schema stays 1 (unreleased). |
+| D2 a | `port_fits` grades: **exact** when the drag's chain meets `data_type` link by link (a chain that stops early takes any further links); **loose** when it meets `type` from any link on. Search lists exact first, then loose; auto-wire takes exact only. Tokens take brackets (`in:ARRAY[STRING]`); the drag token writes the dragged pin's whole type. |
+| D3 a | Step Array's slot as `ADD[ARRAY]`: [#510](https://github.com/going-haywire/haywire/issues/510). |
+| D4 a | Adapters in search, a third grade between exact and loose: [#509](https://github.com/going-haywire/haywire/issues/509). |
+
 ## As built
 
 - `drag_token` lives in the graph editor's search panel, not in core: a library may import
@@ -195,3 +210,8 @@ search alike. 3 a: the Examples volume is `haywire-core:volume:examples`, label 
   left for #505 or #507.
 - Share preflight offers `use_library_examples_folder` (sets `examples_path` to the
   library's own folder); the wizard passes it the library.
+- The type chains are read through `NodeInstanceInspector` (`PortInfo.type_chain`,
+  `stored_chain`), which the graph editor already imports: auto-wire and the pending
+  connection read the live ports through it, so the editor imports no new internal name.
+- A typed token names no wire (`dragged_wire=None` takes any), so `in:ADD` finds a bare `ADD`
+  slot, whose wire key is `*`.
