@@ -1,6 +1,36 @@
 {
-  "examples": {},
-  "files": [],
+  "examples": {
+    "path_demo.haywire": {
+      "description": "Path Demo resolves a picture kept beside this example in the Examples volume, and Print shows where it lies on this machine when the graph starts.",
+      "label": "Resolve an example's file",
+      "libraries": [
+        "haybale-core",
+        "haybale-example"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:PrintNode": [
+          "exec",
+          "message"
+        ],
+        "haybale-example:node:PathDemoNode": [
+          "path_resolved"
+        ]
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "assets/swatch.png",
+      "size": 79
+    },
+    {
+      "path": "path_demo.haywire",
+      "size": 13444
+    }
+  ],
   "library": "haybale-example",
   "nodes": {
     "haybale-example:macro:NewMacroGroup": {
@@ -294,6 +324,9 @@
       ]
     },
     "haybale-example:node:PathDemoNode": {
+      "examples": [
+        "path_demo.haywire"
+      ],
       "ports": [
         {
           "data_type": "haywire-core:type:PATH",
@@ -437,7 +470,7 @@
   },
   "schema": 1,
   "source": {
-    "examples": "",
+    "examples": "examples/haybale-example/",
     "origin": "https://github.com/going-haywire/haywire",
     "path": "barn/haybale-example",
     "ref": "v0.6.11"

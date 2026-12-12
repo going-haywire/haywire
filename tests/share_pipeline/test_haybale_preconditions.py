@@ -7,6 +7,7 @@ asymmetry is why each is worth a check rather than a convention.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -126,6 +127,65 @@ def test_an_existing_declared_path_passes(project: Path) -> None:
     _declared_file(project).write_text(_DECLARED + 'examples_path = "examples/"\n')
 
     assert not [f for f in _failures(project) if "examples_path" in f.message]
+
+
+# ── examples (#489) ──────────────────────────────────────────────────────────
+
+
+def _example(repo: Path, registry_key: str, volume_path: tuple[str, str] | None = None) -> None:
+    """One saved example graph in the library's folder, placing *registry_key*."""
+    node_data = {}
+    if volume_path is not None:
+        node_data = {
+            "ports": {
+                "folder": {"field_data": {"value": {"volume": volume_path[0], "relative": volume_path[1]}}}
+            }
+        }
+    folder = repo / "examples" / "haybale-alpha"
+    folder.mkdir(parents=True, exist_ok=True)
+    nodes = {"n1": {"node_id": "n1", "registry_key": registry_key, "node_data": node_data}}
+    (folder / "demo.haywire").write_text(json.dumps({"nodes": nodes, "edges": {}}))
+
+
+def test_examples_the_library_does_not_name_block_the_publish_and_the_fix_names_them(project: Path) -> None:
+    _example(project, "haybale-alpha:node:Blur")
+
+    (failure,) = _failures(project)
+    assert failure.fix_id == "use_library_examples_folder"
+
+    SharePipeline(project).apply_precondition_fix(
+        "use_library_examples_folder", lib_dir="barn/haybale-alpha"
+    )
+    assert 'examples_path = "examples/haybale-alpha/"' in _declared_file(project).read_text()
+
+
+def test_an_example_that_places_a_node_of_an_undeclared_library_blocks_the_publish(project: Path) -> None:
+    _declared_file(project).write_text(_DECLARED + 'examples_path = "examples/haybale-alpha/"\n')
+    _example(project, "haybale-audio:node:AudioMixerNode")
+
+    failures = _failures(project)
+
+    assert failures
+    assert "haybale-audio" in failures[0].message
+
+
+def test_an_example_that_refers_to_the_project_volume_blocks_the_publish(project: Path) -> None:
+    _declared_file(project).write_text(_DECLARED + 'examples_path = "examples/haybale-alpha/"\n')
+    _example(project, "haybale-alpha:node:Blur", ("haywire-core:volume:project", "media/clip.mp4"))
+
+    failures = _failures(project)
+
+    assert failures
+    assert "media/clip.mp4" in failures[0].message
+
+
+def test_examples_of_the_library_and_its_dependencies_pass(project: Path) -> None:
+    _declared_file(project).write_text(_DECLARED + 'examples_path = "examples/haybale-alpha/"\n')
+    _example(
+        project, "haybale-alpha:node:Blur", ("haywire-core:volume:examples", "haybale-alpha/assets/clip.mp4")
+    )
+
+    assert not [f for f in _failures(project) if "example" in f.message]
 
 
 # ── pyproject agreement ──────────────────────────────────────────────────────
