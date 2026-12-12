@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-12 (go: Q1 a · Q2 b · Q3 a · Q4 a · Q5 a · Q6 b · Q7 a · stamp a · 9 a); implemented on `feat/examples-download` |
+| Status | decided 2026-12-12 (go: Q1 a · Q2 b · Q3 a · Q4 a · Q5 a · Q6 b · Q7 a · stamp a · 9 a); implemented on `feat/examples-download`; live-checked ([rounds 1–5](https://github.com/going-haywire/haywire/pull/511#live-check)), Download/Update owed after the next core release |
 | Issue | [#505](https://github.com/going-haywire/haywire/issues/505), branch `feat/examples-download` |
 | Builds on | [#489](https://github.com/going-haywire/haywire/issues/489) / [#508](https://github.com/going-haywire/haywire/pull/508) ([plan](2026-12-12-library-index.md)) |
 | Related | [#507](https://github.com/going-haywire/haywire/issues/507) gets the Examples volume's location (D1) |
@@ -171,3 +171,13 @@ project with one library → path, and the warning for a project-volume path. Ta
 - `example_download(folder)` resolves the Examples volume itself, so no library needs
   `EXAMPLES_KEY`.
 - Save as Example moves the haystack entry to the saved file, as *Save as…* does.
+
+## Decided at the live checks
+
+| # | Decision |
+|---|---|
+| 10 a | Merge after the rounds; Download and Update are live-checked after the next core release (no release has the example files yet). |
+| 11 b | An example row: label; library and author; file. Hover: description, version, wired ports. |
+| 12 a | With several project libraries, Save as Example preselects none; Save waits for a pick. |
+| 14 a | Every save of a graph in a project library's example folder runs the check (`HaystackState._save_entry`); the problems stay on the entry and in `save_graph`'s result. |
+| — | The haystack row shows them as a warning triangle in the warning colour, no tooltip; a click opens the Save as Example problems dialog. No save-time dialog. |
