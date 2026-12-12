@@ -10,8 +10,9 @@ from haywire.core.errors.haywire_exception import HaywireException
 from ..library.index import IndexExample, IndexPort, LibraryIndex
 from ..library.utils import get_kind_from_key
 from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent, LifeCycleEventCallback
+from ..types.wire import port_fits
 from . import BaseNode, NodeRegistry
-from .info import NodeInfo, search_tier
+from .info import NodeInfo, NodeQuery, PortFilter, search_tier
 
 if TYPE_CHECKING:
     # Type-only: macro.registry imports haywire.core.node, so a runtime import here is a cycle.
@@ -325,19 +326,54 @@ class NodeFactory:
     def search_nodes(self, query: str) -> list[NodeInfo]:
         """Return the visible nodes *query* finds, best first.
 
-        Ordered by ``search_tier`` (the label starting with the query first, a match only
-        in the description last), then by label. See ``search_tier`` for which nodes match.
+        The query's tokens filter (see ``NodeQuery``): ``in:T``, ``out:T`` and ``type:T``
+        keep the nodes with a port of type ``T`` that takes a wire of that type the way
+        auto-wiring would (``port_fits``), read from the library indexes; a node whose ports
+        are unknown is left out. ``lib:x`` keeps the nodes of the libraries ``x`` names.
+        The words rank by ``search_tier`` (the label starting with them first, a match only
+        in the description last), then by label. A query of tokens only lists every node
+        they keep.
         """
+        parsed = NodeQuery.parse(query)
         ranked: list[tuple[int, str, NodeInfo]] = []
         for key in self._visible_keys():
             node_info = self._build_node_info(key)
             if node_info is None:
                 continue
-            tier = search_tier(node_info, query)
+            if parsed.libraries and not parsed.library_named(node_info.library, key):
+                continue
+            if parsed.ports and not self._has_ports(key, parsed.ports):
+                continue
+            tier = search_tier(node_info, parsed.words)
             if tier is not None:
                 ranked.append((tier, node_info.identity.label.lower(), node_info))
         ranked.sort(key=lambda entry: entry[:2])
         return [node_info for _, _, node_info in ranked]
+
+    def _has_ports(self, registry_key: str, filters: tuple[PortFilter, ...]) -> bool:
+        """Whether the node has, for every filter, a port that takes a wire of its type."""
+        ports = self.index_ports(registry_key)
+        if ports is None:
+            return False
+        return all(
+            any(
+                wanted.names(port.data_type)
+                and any(
+                    port_fits(
+                        dragged,
+                        port.wire,
+                        port.data_type,
+                        port.direction,
+                        port.wire,
+                        port.data_type,
+                        hidden=port.hidden,
+                    )
+                    for dragged in wanted.dragged
+                )
+                for port in ports
+            )
+            for wanted in filters
+        )
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.

@@ -12,11 +12,13 @@ from tests.conftest import edit_route
 pytestmark = pytest.mark.unit
 
 
-def _port(wire_key: str):
+def _port(wire_key: str, *, hidden: bool = False):
     p = MagicMock()
+    p.is_swinglet.return_value = False
     p.is_inlet.return_value = True
     p.is_outlet.return_value = False
     p.wire_key = wire_key
+    p.hidden = hidden
     return p
 
 

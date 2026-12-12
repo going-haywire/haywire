@@ -164,6 +164,27 @@ def test_shift_a_during_a_wire_drag_wires_the_picked_node(page: Page, harness):
     assert wait_until(page, lambda: any(new_id in edge for edge in _edge_ids(page))), _edge_ids(page)
 
 
+def test_shift_a_during_a_wire_drag_types_the_token_of_the_dragged_type(page: Page, harness):
+    """Only the nodes the dragged wire fits are listed, and typing narrows them further (#489)."""
+    _open(page, harness)
+    outlet = _pin_center(page, "exec@BeginPlayProbe")
+    page.mouse.move(outlet["x"], outlet["y"])
+    page.mouse.click(outlet["x"], outlet["y"])
+    next_frames(page)
+    spot = _empty_spot(page)
+    page.mouse.move(spot["x"], spot["y"])
+    page.keyboard.press("Shift+A")
+    page.wait_for_selector(_POPUP)
+    assert wait_until(page, lambda: _search_focused(page))
+
+    field = page.locator(f"{_POPUP} input")
+    expect(field).to_have_value("in:EXEC ")
+    expect(page.locator(_HIGHLIGHTED)).to_have_count(1)
+    # The cursor is after the token: what the user types follows it.
+    page.keyboard.type("print")
+    expect(field).to_have_value("in:EXEC print")
+
+
 @pytest.mark.parametrize("focus_in_field", [True, False])
 def test_escape_during_a_wire_drag_resumes_the_drag(page: Page, harness, focus_in_field):
     """Closing the search without a pick hands the wire back to the pointer, as the canvas menu does.

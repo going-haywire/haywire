@@ -1,0 +1,1212 @@
+{
+  "examples": {},
+  "files": [],
+  "library": "haybale-testing",
+  "nodes": {
+    "haybale-testing:node:AddFloatProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "value_a",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "value_b",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "result",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:AddPortProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "add_in_0",
+          "wire": "*"
+        },
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "add_out_0",
+          "wire": "*"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "str_in_0",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:ArrayCallbackProbeNode": {
+      "ports": [
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "names_out",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "names_in",
+          "wire": "haywire-core:wire:CallbackWire"
+        }
+      ]
+    },
+    "haybale-testing:node:ArrayExecProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_list_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_list_out",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BeginPlayProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "timestamp",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchBareNode": {
+      "ports": []
+    },
+    "haybale-testing:node:BenchDataPassNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "y",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchDataRaiseNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "y",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchExecNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_out",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchFanInNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "a",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "b",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "y",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchLoopRaiseNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "y",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:BenchSinkNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "x",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:CallbackEmitProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "custom_name",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "custom_callback_name",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:BOOL",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "sequential_mode",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "payload",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "edge_callback",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:CallbackEventProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "custom_name",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "custom_callback_name",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "thread_mode",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "queue_mode",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "listen_callback",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "triggered",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "payload",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:CallbackRelayProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out",
+          "wire": "haywire-core:wire:CallbackWire"
+        }
+      ]
+    },
+    "haybale-testing:node:ChipFieldProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "chips",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "plain",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "passthrough",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:ControlPayloadProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_out",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:DisplayProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "a",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "b",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "operation",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "result",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:DrainConsumerProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "queue",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_out",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:DrainProducerProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec_in",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec_out",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:DynamicPortProbeNode": {
+      "ports": [
+        {
+          "data_type": "haybale-testing:type:TEST_BOOL",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "bool_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_BOOL",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "bool_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "port_count",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "dynamic_inlet_0",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "dynamic_outlet_0",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "dynamic_inlet_1",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "dynamic_outlet_1",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:EdgeLinkProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "callback_inlet",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute_inlet",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_BOOL",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "bool_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "int_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "float_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "string_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_TEMPERATURE",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "temperature_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_BOOL",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "pooled_bool_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "pooled_int_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "pooled_float_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_TEMPERATURE",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "pooled_temperature_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "pooled_string_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "pooled_array_string_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "callback_outlet",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "execute_out",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_BOOL",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "bool_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "int_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "float_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_TEMPERATURE",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "temperature_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "string_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "array_bool_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "array_int_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "array_float_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "array_temperature_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "array_string_outlet",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:EmptyFoldProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "nothing",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-testing:node:FoldProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "solver",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "config",
+          "hidden": false,
+          "id": "substeps",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "inputs",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "a",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "b",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "advanced",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "config",
+          "hidden": false,
+          "id": "epsilon",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-testing:node:LongLabelProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "status",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "passthrough",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:MixedFoldProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "mixed",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "an_inlet",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:NestedFoldProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLD",
+          "direction": "config",
+          "hidden": false,
+          "id": "outer",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "config",
+          "hidden": false,
+          "id": "substeps",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-testing:node:PerformanceProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "config",
+          "hidden": false,
+          "id": "port_count",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "trigger",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:PrintProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "done",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "prepend",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "message",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:RecordEmitProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_RECORD_CALLBACK",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "subscriptions",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:RecordEventProbeNode": {
+      "ports": [
+        {
+          "data_type": "haybale-testing:type:TEST_RECORD_CALLBACK",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "subscription",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "triggered",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:ReorderProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "a",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "b",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "c",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "dyn_a",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "dyn_b",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "dyn_c",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SettingsExampleNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "result",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SettingsProbeNode": {
+      "ports": [
+        {
+          "data_type": "haybale-testing:type:TEST_STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "settings",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SizeBoxAspectProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "preview",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "passthrough",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SizeBoxContentProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "preview",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "passthrough",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SizeBoxFixedProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "preview",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "passthrough",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SwingletControlProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "flow",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SwingletEchoProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "s",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SwingletPassProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "s",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SwingletStopProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "s",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:SwingletVisualProbeNode": {
+      "ports": [
+        {
+          "data_type": "haybale-testing:type:TEST_VISUAL",
+          "direction": "swinglet",
+          "hidden": false,
+          "id": "note",
+          "wire": "haybale-testing:wire:TestVisualWire"
+        }
+      ]
+    },
+    "haybale-testing:node:VisualProbeNode": {
+      "ports": [
+        {
+          "data_type": "haybale-testing:type:TEST_VISUAL",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "note_in",
+          "wire": "haybale-testing:wire:TestVisualWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_VISUAL_COUNT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "count_in",
+          "wire": "haybale-testing:wire:TestVisualWire"
+        },
+        {
+          "data_type": "haybale-testing:type:TEST_VISUAL",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "note_out",
+          "wire": "haybale-testing:wire:TestVisualWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-testing:node:WrappedLabelProbeNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "text",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "passthrough",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    }
+  },
+  "schema": 1,
+  "source": {
+    "examples": "",
+    "origin": "",
+    "path": "barn/haybale-testing",
+    "ref": "v0.6.11"
+  },
+  "version": "0.6.11"
+}

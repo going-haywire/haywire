@@ -29,7 +29,10 @@ _FOCUS_WHEN_SHOWN = """(() => {
         const input = getHtmlElement(%d);
         if (input && input.getClientRects().length) {
             input.focus();
-            if (document.activeElement === input) return;
+            const field = document.activeElement;
+            const end = field && field.value ? field.value.length : 0;
+            if (field && field.setSelectionRange) field.setSelectionRange(end, end);
+            if (field === input || input.contains(field)) return;
         }
         if (++frames < 90) requestAnimationFrame(tick);
     };
@@ -136,13 +139,14 @@ class NodeMenuBuilder:
         top_level: FlyoutSiblings = []
         self._build_hierarchical_menu(top_level)
 
-    def create_search(self, on_dismiss: Callable[[], None]) -> ui.input:
+    def create_search(self, on_dismiss: Callable[[], None], initial: str = "") -> ui.input:
         """Draw a search field and its results, driven from the keyboard.
 
-        The field takes focus as soon as it shows. Typing lists the nodes every word
-        finds, best first (see ``search_tier``), the first highlighted; Up and Down move the
-        highlight, Enter picks it and Escape calls ``on_dismiss``. A click picks a result
-        too. A pick calls ``on_node_selected``.
+        The field takes focus as soon as it shows, with the cursor at the end of *initial*,
+        the text it opens with (a ``NodeQuery`` token, say). Typing lists the nodes the query
+        finds, best first (see ``NodeFactory.search_nodes``), the first highlighted; Up and
+        Down move the highlight, Enter picks it and Escape calls ``on_dismiss``. A click picks
+        a result too. A pick calls ``on_node_selected``.
 
         Returns:
             The search field.
@@ -151,6 +155,7 @@ class NodeMenuBuilder:
         # grow while the user types; the results scroll inside it, below the field (#488).
         with ui.column().classes("w-96 gap-1"):
             field = hui.input_field(
+                value=initial,
                 placeholder="Search nodes...",
                 on_change=lambda e: self._show_results(e.value or ""),
             ).classes("w-full")
@@ -163,7 +168,7 @@ class NodeMenuBuilder:
             field.on("keydown.esc", lambda: on_dismiss())
             with ui.scroll_area().classes("w-full h-72 max-h-[60vh]").props(_SCROLLBAR_PROPS):
                 self._search_results = ui.column().classes("w-full gap-1")
-        self._show_results("")
+        self._show_results(initial)
         return field
 
     def _show_results(self, query: str) -> None:
