@@ -874,8 +874,7 @@
   "mocks": 1
  },
  "tests/graph_editor/test_appearance_dropdown.py": {
-  "mocks": 5,
-  "private": 6
+  "private": 1
  },
  "tests/graph_editor/test_center_on_node.py": {
   "call_asserts": 3,
@@ -894,11 +893,6 @@
  },
  "tests/graph_editor/test_fold_toggle_route.py": {
   "private": 10
- },
- "tests/graph_editor/test_gesture_requires_map.py": {
-  "mocks": 6,
-  "new": 1,
-  "private": 4
  },
  "tests/graph_editor/test_history_editor.py": {
   "mocks": 1,
@@ -950,9 +944,6 @@
  },
  "tests/graph_editor/test_structure_edits.py": {
   "private": 2
- },
- "tests/graph_editor/test_subgraph_container.py": {
-  "mocks": 12
  },
  "tests/graph_editor/test_toolbar_wiring.py": {
   "mocks": 1,
