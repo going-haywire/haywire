@@ -318,3 +318,19 @@ def test_coverage_exempt_is_empty_without_declaration(tmp_path):
 def test_repo_declares_test_fixtures_coverage_exempt():
     repo = Path(__file__).resolve().parents[3]
     assert {"haybale-testing", "haybale-TEST_A"} <= _coverage_exempt(repo)
+
+
+@pytest.mark.integration
+def test_generate_writes_an_index_the_studio_reads(clean_haybale_testing):
+    """A pooled inlet is indexed by the type it wires by, its element type (#489)."""
+    from haywire.core.library.index import LibraryIndex
+
+    repo = Path(__file__).resolve().parents[3]
+    lib_root = repo / "barn" / "haybale-testing"
+
+    generate_docs(str(lib_root))
+
+    ports = LibraryIndex().ports("haybale-testing:node:EdgeLinkProbeNode", lib_root / "haybale_testing")
+    assert ports is not None
+    pooled = next(p for p in ports if p.id == "pooled_int_inlet")
+    assert (pooled.direction, pooled.data_type) == ("inlet", "haybale-testing:type:TEST_INT")

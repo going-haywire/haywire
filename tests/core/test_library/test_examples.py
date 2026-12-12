@@ -1,0 +1,169 @@
+"""A library's example graphs, read from their saved files without loading them (#489)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from haywire.core.graph.base import BaseGraph
+from haywire.core.graph.editor import Editor
+from haywire.core.graph.scheduler import SyncScheduler
+from haywire.core.library.examples import (
+    ExampleGraph,
+    allowed_libraries,
+    example_problems,
+    examples_folder,
+    read_example,
+    scan_examples,
+)
+from haywire.core.volumes import EXAMPLES_KEY, PROJECT_KEY, VolumePath
+
+BEGIN = "haybale-core:node:BeginPlayEventNode"
+PRINT = "haybale-core:node:PrintNode"
+LIST_FILES = "haybale-core:node:ListFilesNode"
+
+
+def _saved_example(path: Path, library_system: Any, folder_value: VolumePath | None = None) -> Path:
+    """Save a real graph: Begin Play wired to Print, and List Files inside a group."""
+    graph = BaseGraph("Example", validation_scheduler=SyncScheduler())
+    begin: Any = graph.create_node_wrapper(BEGIN, position=(0.0, 0.0))
+    printer: Any = graph.create_node_wrapper(PRINT, position=(200.0, 0.0))
+    graph.create_edge_wrapper(begin.node_id, "exec", printer.node_id, "exec")
+    lister: Any = graph.create_node_wrapper(LIST_FILES, position=(400.0, 0.0))
+    if folder_value is not None:
+        lister.node.ports["folder"].set_value(folder_value)
+    from haywire.barn.builtin.nodes.graph_node import GraphNode
+    from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
+
+    host_id, reason = Editor(graph, library_system.get_node_factory()).collapse_to_group(
+        [lister.node_id],
+        GraphNode.class_identity.registry_key,
+        SubgraphInputNode.class_identity.registry_key,
+        SubgraphOutputNode.class_identity.registry_key,
+    )
+    assert host_id is not None, reason
+    path.parent.mkdir(parents=True, exist_ok=True)
+    assert graph.save_to_file(str(path))
+    return path
+
+
+@pytest.mark.integration
+def test_an_example_lists_the_nodes_it_places_and_the_ports_it_wires(tmp_path, library_system):
+    folder = tmp_path / "examples" / "haybale-x"
+    file = _saved_example(folder / "intro" / "blur.haywire", library_system)
+
+    example = read_example(file, folder)
+
+    assert example.path == "intro/blur.haywire"
+    assert example.uses[BEGIN] == ["exec"]
+    assert example.uses[PRINT] == ["exec"]
+    # List Files sits inside the group: subgraphs count.
+    assert LIST_FILES in example.uses
+    assert "haybale-core" in example.libraries
+
+
+@pytest.mark.integration
+def test_an_example_records_the_locations_its_nodes_store(tmp_path, library_system):
+    folder = tmp_path / "examples" / "haybale-x"
+    stored = VolumePath(EXAMPLES_KEY, "haybale-x/assets/clips")
+    file = _saved_example(folder / "blur.haywire", library_system, folder_value=stored)
+
+    example = read_example(file, folder)
+
+    assert example.volume_paths == [(EXAMPLES_KEY, "haybale-x/assets/clips")]
+
+
+def test_an_example_takes_its_label_and_description_from_the_graph_metadata(tmp_path):
+    folder = tmp_path / "ex"
+    folder.mkdir()
+    file = folder / "a.haywire"
+    file.write_text('{"meta": {"values": {"label": "Blur a clip", "description": "Blurs."}}, "nodes": {}}')
+
+    example = read_example(file, folder)
+
+    assert (example.label, example.description) == ("Blur a clip", "Blurs.")
+
+
+def test_scanning_lists_every_file_and_reports_a_graph_it_cannot_read(tmp_path):
+    folder = tmp_path / "ex"
+    (folder / "assets").mkdir(parents=True)
+    (folder / "good.haywire").write_text('{"nodes": {}}')
+    (folder / "broken.haywire").write_text("{not json")
+    (folder / "assets" / "clip.mp4").write_bytes(b"12345")
+    (folder / ".gitignore").write_text("*\n")
+
+    graphs, files, problems = scan_examples(folder)
+
+    assert [g.path for g in graphs] == ["good.haywire"]
+    assert {f.path: f.size for f in files}["assets/clip.mp4"] == 5
+    assert ".gitignore" not in {f.path for f in files}
+    assert len(problems) == 1
+    assert "broken.haywire" in problems[0]
+
+
+def _library(tmp_path: Path, dependencies: list[str], examples_path: str = "") -> tuple[Path, Path]:
+    package = tmp_path / "barn" / "haybale-x"
+    module = package / "haybale_x"
+    module.mkdir(parents=True)
+    deps = ", ".join(f'"{d}"' for d in dependencies)
+    (package / "pyproject.toml").write_text(f'[project]\nname = "haybale-x"\ndependencies = [{deps}]\n')
+    declared = f'examples_path = "{examples_path}"\n' if examples_path else ""
+    (module / "haybale.toml").write_text(f'name = "haybale-x"\n{declared}')
+    return package, module
+
+
+def test_an_example_may_use_its_library_its_dependencies_and_the_builtin_library(tmp_path):
+    package, _ = _library(tmp_path, ["haywire-core>=0.6", "haybale_core>=0.6"])
+    allowed = allowed_libraries("haybale-x", package)
+    example = ExampleGraph(
+        "a.haywire",
+        "",
+        "",
+        uses={
+            "haybale-x:node:Blur": [],
+            "haybale-core:node:PrintNode": [],
+            "haywire-core:node:RerouteNode": [],
+            "haybale-audio:node:AudioMixerNode": [],
+        },
+    )
+
+    problems = example_problems(example, "haybale-x", allowed)
+
+    assert len(problems) == 1
+    assert "haybale-audio" in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("volume", "relative", "travels"),
+    [
+        (EXAMPLES_KEY, "haybale-x/assets/clip.mp4", True),
+        (EXAMPLES_KEY, "haybale-y/assets/clip.mp4", False),
+        ("haybale-models:volume:models", "yolo.pt", True),
+        (PROJECT_KEY, "media/clip.mp4", False),
+        ("user:volume:scans", "a.png", False),
+    ],
+)
+def test_an_example_refers_only_to_locations_that_exist_where_the_library_is_installed(
+    volume, relative, travels
+):
+    example = ExampleGraph("a.haywire", "", "", volume_paths=[(volume, relative)])
+
+    problems = example_problems(example, "haybale-x", {"haybale_x"})
+
+    assert (problems == []) is travels
+
+
+def test_the_example_folder_is_the_declared_path_else_the_library_folder_of_examples(tmp_path):
+    _, module = _library(tmp_path, [])
+    assert examples_folder(tmp_path, module, "haybale-x") is None
+    (tmp_path / "examples" / "haybale-x").mkdir(parents=True)
+    assert examples_folder(tmp_path, module, "haybale-x") == tmp_path / "examples" / "haybale-x"
+
+    _, declared_module = _library(tmp_path / "other", [], examples_path="demos/x/")
+    (tmp_path / "other" / "demos" / "x").mkdir(parents=True)
+    assert (
+        examples_folder(tmp_path / "other", declared_module, "haybale-x")
+        == tmp_path / "other" / "demos" / "x"
+    )
