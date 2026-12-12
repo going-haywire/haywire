@@ -25,6 +25,7 @@ from haywire.api.workbench import (
     hui,
     redraw_on,
     reveal_on,
+    set_hover_tip,
 )
 from haywire.core.library.utils import split_reg_key
 
@@ -237,14 +238,15 @@ class ComponentDocsEditor(BaseEditor):
                             self._render_usage(comp_type, module_path, actual_name)
 
     def _render_example(self, context, registry_key, example):
-        """One example on this machine that places the component: its title, library and wired ports.
+        """One example on this machine that places the component.
 
-        A click opens the file menu (Load into Haystack, …). A downloaded example of a newer
-        release than the installed library says so: it may use what this version lacks.
+        The row shows the example's title, its library (and author) and its file; the tooltip
+        its description, its version and the component's ports it wires. A click opens the
+        file menu (Load into Haystack, …). A downloaded example of a newer release than the
+        installed library says so: it may use what this version lacks.
         """
         graph = example.graph
-        wired = graph.uses.get(registry_key, [])
-        sublabel = example.library + (f" · {', '.join(wired)}" if wired else "")
+        sublabel = example.library + (f" · by {graph.author}" if graph.author else "")
         caption = graph.path
         if example.newer_version:
             caption = f"{graph.path} · made for {example.newer_version}, this project has an older release"
@@ -253,6 +255,7 @@ class ComponentDocsEditor(BaseEditor):
         if example.newer_version:
             markers.append("example-newer")
         row.mark(*markers)
+        set_hover_tip(row, graph.label or graph.path, description=_example_tip(graph, registry_key))
         row.on(
             "click",
             lambda e, path=example.file: self._open_file_menu(context, e.args, path),
@@ -311,3 +314,14 @@ def _without_title(page: str, label: str, description: str) -> str:
     if description and lines and lines[0].strip() == description.strip():
         lines = lines[1:]
     return "\n".join(lines).lstrip("\n")
+
+
+def _example_tip(graph, registry_key: str) -> str:
+    """The example's description, its version and the ports of *registry_key* it wires, one per line."""
+    lines = [graph.description] if graph.description else []
+    if graph.version:
+        lines.append(f"Version {graph.version}")
+    wired = graph.uses.get(registry_key, [])
+    if wired:
+        lines.append(f"Wires {', '.join(wired)}")
+    return "\n".join(lines)

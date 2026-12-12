@@ -66,6 +66,9 @@ class ExampleGraph:
             connects, sorted. Subgraphs are included.
         volume_paths: Every ``(volume key, relative)`` location a node of the graph stores,
             leaving out empty paths.
+        author: Who wrote the graph, from its metadata; empty when not set.
+        version: The graph's own version, from its metadata (not the library's); empty when
+            not set.
     """
 
     path: str
@@ -73,6 +76,8 @@ class ExampleGraph:
     description: str
     uses: dict[str, list[str]] = field(default_factory=dict)
     volume_paths: list[tuple[str, str]] = field(default_factory=list)
+    author: str = ""
+    version: str = ""
 
     @property
     def libraries(self) -> list[str]:
@@ -134,10 +139,12 @@ def read_example(file: Path, folder: Path) -> ExampleGraph:
     values = data.get("meta", {}).get("values", {}) if isinstance(data.get("meta"), dict) else {}
     return ExampleGraph(
         path=file.relative_to(folder).as_posix(),
-        label=str(values.get("label", "") or "") if isinstance(values, dict) else "",
-        description=str(values.get("description", "") or "") if isinstance(values, dict) else "",
+        label=_meta(values, "label"),
+        description=_meta(values, "description"),
         uses={key: sorted(ports) for key, ports in sorted(uses.items())},
         volume_paths=sorted(volume_paths),
+        author=_meta(values, "author"),
+        version=_meta(values, "version"),
     )
 
 
@@ -297,6 +304,11 @@ def _travels(volume: str, relative: str, haybale_name: str) -> bool:
         return relative.startswith(f"{haybale_name}/")
     owner = volume_owner(volume)
     return owner not in ("user", _BUILTIN_LIBRARY)
+
+
+def _meta(values: Any, name: str) -> str:
+    """The metadata value *name* as text; empty when the graph has none."""
+    return str(values.get(name, "") or "") if isinstance(values, dict) else ""
 
 
 def _graphs(data: dict[str, Any]) -> Iterator[dict[str, Any]]:

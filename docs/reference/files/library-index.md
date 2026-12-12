@@ -111,8 +111,8 @@ from every download. `haywire docs` reports an example that breaks a rule as a c
 and share preflight refuses to publish it.
 
 **Save as Example**, in a haystack graph's ⋮ menu below *Save as…*, saves the graph into the
-example folder (`examples_path`) of one of the project's own libraries, picked in the dialog
-when the project has more than one, and then lists whatever in it would not travel. The file
+example folder (`examples_path`) of one of the project's own libraries (picked in the dialog,
+with nothing preselected, when the project has more than one), and then lists whatever in it would not travel. The file
 stays where it was saved.
 
 ## Getting a library's examples
@@ -146,8 +146,10 @@ The stamp's `version`, against the installed library's, sets what the row offers
 
 Component Detail lists the examples on this machine that place a node, read from the graph
 files themselves: a library of the project from its `examples_path`, any other installed
-library from its folder of the Examples volume. A download newer than the installed library
-says so: its examples may use what the installed version lacks.
+library from its folder of the Examples volume. Each row shows the graph's label, its library
+and author, and its file; hovering shows its description, its version and the node's ports it
+wires (from the graph's metadata). A download newer than the installed library says so: its
+examples may use what the installed version lacks.
 
 **Known gap:** a raw URL serves a file kept in Git LFS as its pointer file. The size check
 catches it, names the file, and the download fails as a whole.

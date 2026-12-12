@@ -1,6 +1,6 @@
 """Save as Example: save an open graph into the example folder of one of the project's libraries.
 
-The dialog asks for the library (preselected when the project has one) and a name, and saves
+The dialog asks for the library (preselected only when the project has one) and a name, and saves
 to ``<examples_path>/<name>.haywire``, the folder the library ships its examples from. After the
 save the graph is checked as ``haywire docs`` and the share preflight check it: what it places
 must come from the library and its dependencies, and every file it refers to must travel with
@@ -58,7 +58,9 @@ def open_save_as_example_dialog(
     by_label = {target.label: target for target in targets}
     popup = Popup(title="Save as Example", width="360px", closable=True, escape_close=True)
     with popup:
-        library = ui.select(list(by_label), value=targets[0].label, label="Library").classes("w-full")
+        # With several libraries nothing is preselected: a quick Save would put the example in the wrong one.
+        only = targets[0].label if len(targets) == 1 else None
+        library = ui.select(list(by_label), value=only, label="Library").classes("w-full")
         library.props("dense")
         library.mark("save-example-library")
         if len(targets) == 1:
@@ -75,13 +77,13 @@ def open_save_as_example_dialog(
 
         def _show_target() -> None:
             path = _target()
-            target_hint.set_text(
-                str(path) if path is not None else "Name: letters, digits, _ . - and spaces"
-            )
-
-        library.on_value_change(lambda _: _show_target())
-        name.on_value_change(lambda _: _show_target())
-        _show_target()
+            if path is not None:
+                target_hint.set_text(str(path))
+            elif library.value is None:
+                target_hint.set_text("Pick the library the example belongs to")
+            else:
+                target_hint.set_text("Name: letters, digits, _ . - and spaces")
+            save.set_enabled(path is not None)
 
         def _confirm() -> None:
             path = _target()
@@ -103,9 +105,12 @@ def open_save_as_example_dialog(
         name.on("keydown.enter", _confirm)
         with hui.action_row().classes("mt-2"):
             ui.button("Cancel", on_click=popup.close).props("flat dense")
-            ui.button("Save", on_click=_confirm).props("flat dense").style(
-                "color: var(--hw-positive);"
-            ).mark("save-example-confirm")
+            save = ui.button("Save", on_click=_confirm).props("flat dense")
+            save.style("color: var(--hw-positive);")
+            save.mark("save-example-confirm")
+        library.on_value_change(lambda _: _show_target())
+        name.on_value_change(lambda _: _show_target())
+        _show_target()
     popup.open()
     return popup
 

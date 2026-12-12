@@ -110,3 +110,25 @@ async def test_the_library_choice_shows_only_when_the_project_has_several(user: 
     await user.open("/")
 
     await user.should_not_see(marker="save-example-library")
+
+
+@pytest.mark.anyio
+async def test_with_several_libraries_nothing_is_saved_until_one_is_picked(user: User, tmp_path) -> None:
+    """A preselected first library took a quick Save into the wrong library (live check round 1)."""
+    targets = [_target(tmp_path, "haybale-a"), _target(tmp_path, "haybale-b")]
+    saved: list[Path] = []
+
+    @ui.page("/")
+    def page() -> None:
+        open_save_as_example_dialog(
+            targets=targets, graph_name="g", save_fn=_graph_writer(EXAMPLES_KEY, ""), on_success=saved.append
+        )
+
+    await user.open("/")
+    user.find(marker="save-example-confirm").click()
+    assert saved == []
+
+    user.find(marker="save-example-library").elements.pop().set_value("haybale-b")
+    user.find(marker="save-example-confirm").click()
+
+    assert saved == [targets[1].folder / "g.haywire"]

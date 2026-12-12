@@ -17,6 +17,7 @@ from haybale_studio.editors.component_docs_editor import ComponentDocsEditor
 from haywire.core.di import context as di_context
 from haywire.core.library.example_download import STAMP_FILE
 from haywire.core.volumes import VolumeStore, set_volume_store
+from haywire.ui.hover_tip import TIP_DESC_ATTR
 
 pytestmark = pytest.mark.integration
 
@@ -91,3 +92,19 @@ async def test_an_example_of_a_newer_release_says_so(
     await _open(user, library_system)
 
     await user.should_see(marker="example-newer")
+
+
+@pytest.mark.anyio
+async def test_the_hover_tip_carries_the_description_and_the_wired_ports(
+    user: User, library_system, elsewhere, project_root
+) -> None:
+    folder = elsewhere / "examples" / "haybale-example"
+    shutil.copytree(project_root / "examples" / "haybale-example", folder)
+    description = json.loads((folder / "path_demo.haywire").read_text())["meta"]["values"]["description"]
+
+    await _open(user, library_system)
+
+    (row,) = user.find(marker=EXAMPLE_MARKER).elements
+    tip = row.props[TIP_DESC_ATTR]
+    assert description in tip
+    assert "exec, message" in tip

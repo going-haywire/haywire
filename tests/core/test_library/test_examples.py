@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -210,3 +211,19 @@ def test_a_library_below_the_project_barn_is_a_target_for_saving_an_example(libr
 @pytest.mark.integration
 def test_a_project_without_a_barn_has_no_target_for_saving_an_example(library_system, tmp_path):
     assert example_targets(library_system.get_library_registry(), tmp_path) == []
+
+
+def test_an_example_carries_its_metadata(tmp_path):
+    folder = tmp_path / "examples" / "haybale-x"
+    folder.mkdir(parents=True)
+    meta = {"label": "Blur", "description": "Blurs a clip.", "author": "Ada", "version": "2.1"}
+    (folder / "blur.haywire").write_text(json.dumps({"meta": {"values": meta}, "nodes": {}}))
+
+    example = read_example(folder / "blur.haywire", folder)
+
+    assert (example.label, example.description, example.author, example.version) == (
+        "Blur",
+        "Blurs a clip.",
+        "Ada",
+        "2.1",
+    )
