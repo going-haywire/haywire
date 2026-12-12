@@ -22,8 +22,8 @@ _RESULT = f"{_POPUP} .q-btn"
 _HIGHLIGHTED = f"{_POPUP} .q-btn.hw-list-item-active"
 
 
-def _open(page: Page, harness) -> None:
-    goto_ready(page, f"{harness}{_PATH}")
+def _open(page: Page, harness, query: str = "") -> None:
+    goto_ready(page, f"{harness}{_PATH}{query}")
     page.wait_for_selector(".connection-pin")
     wait_for_canvas_settled(page)
 
@@ -67,6 +67,31 @@ def _pin_center(page: Page, id_fragment: str) -> dict:
         }""",
         id_fragment,
     )
+
+
+def _spot_below(page: Page, id_fragment: str) -> dict:
+    """A screen point on the canvas below the card of the pin *id_fragment*, clear of every card."""
+    return page.evaluate(
+        """(frag) => {
+            const pin = [...document.querySelectorAll('.connection-pin')].find(e => e.id.includes(frag));
+            const r = pin.closest('.node-card').getBoundingClientRect();
+            return { x: r.left + 20, y: r.bottom + 60 };
+        }""",
+        id_fragment,
+    )
+
+
+def _drag_to_search(page: Page, pin_fragment: str) -> None:
+    """Start a connection from the pin *pin_fragment* and open the search mid-drag."""
+    outlet = _pin_center(page, pin_fragment)
+    page.mouse.move(outlet["x"], outlet["y"])
+    page.mouse.click(outlet["x"], outlet["y"])
+    next_frames(page)
+    spot = _spot_below(page, "@BeginPlayProbe")
+    page.mouse.move(spot["x"], spot["y"])
+    page.keyboard.press("Shift+A")
+    page.wait_for_selector(_POPUP)
+    assert wait_until(page, lambda: _search_focused(page))
 
 
 def _search_focused(page: Page) -> bool:
@@ -183,6 +208,30 @@ def test_shift_a_during_a_wire_drag_types_the_token_of_the_dragged_type(page: Pa
     # The cursor is after the token: what the user types follows it.
     page.keyboard.type("print")
     expect(field).to_have_value("in:EXEC print")
+
+
+def test_a_drag_from_an_array_types_the_token_of_the_array_and_its_items(page: Page, harness):
+    """Every array has the same registry key; the token names the items too (#489)."""
+    _open(page, harness, "?arrays=1")
+    _drag_to_search(page, "array_string_outlet@EdgeLinkProbe")
+
+    expect(page.locator(f"{_POPUP} input")).to_have_value("in:ARRAY[TEST_STRING] ")
+
+
+def test_a_drag_from_an_array_does_not_wire_an_array_of_other_items(page: Page, harness):
+    """Edge Link Probe's only array inlet takes TEST_STRING items: a TEST_INT array goes to its ghost pin."""
+    _open(page, harness, "?arrays=1")
+    before = _node_ids(page)
+    _drag_to_search(page, "array_int_outlet@EdgeLinkProbe")
+
+    page.locator(f"{_POPUP} input").fill("edge link probe")
+    expect(page.locator(_HIGHLIGHTED)).to_have_count(1)
+    page.keyboard.press("Enter")
+
+    assert wait_until(page, lambda: len(_node_ids(page)) == len(before) + 1)
+    (new_id,) = _node_ids(page) - before
+    assert wait_until(page, lambda: any(new_id in edge for edge in _edge_ids(page))), _edge_ids(page)
+    assert not any(f"{new_id}[pooled_array_string_inlet]" in edge for edge in _edge_ids(page))
 
 
 @pytest.mark.parametrize("focus_in_field", [True, False])

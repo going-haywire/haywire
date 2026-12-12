@@ -46,7 +46,8 @@ which examples use a node, without building anything.
     "haybale-example:node:PathDemoNode": {
       "ports": [
         {"id": "image", "direction": "inlet", "wire": "haywire-core:wire:DataWire",
-         "data_type": "haywire-core:type:FILE_PATH", "hidden": false}
+         "type": ["haywire-core:type:FILE_PATH"],
+         "data_type": ["haywire-core:type:FILE_PATH"], "hidden": false}
       ],
       "examples": ["path_demo.haywire"]
     }
@@ -78,7 +79,8 @@ which examples use a node, without building anything.
 | `nodes.*.ports` | The ports the node has when built with its defaults, in declaration order. Missing when the node could not be built: its ports are unknown, not none. |
 | `ports[].direction` | `inlet`, `outlet`, `swinglet` (both) or `config`. |
 | `ports[].wire` | The wire key: the wire type's id, `*` for a bare `ADD` slot, `null` without a wire type. |
-| `ports[].data_type` | The type a value travels on an edge as, the one auto-wiring compares: `INT` for an `OPTIONAL[INT]` port, the element type for a pooled port. |
+| `ports[].type` | The port's type written out, outermost first, as registry keys: `[POOLED, ARRAY, STRING]` for a `POOLED[ARRAY[STRING]]` port. Every `ARRAY[…]` has the key `ARRAY`, so the list is what tells them apart. |
+| `ports[].data_type` | The type a value travels on an edge as, the one auto-wiring compares, written out the same way: `[ARRAY, STRING]` for that port, `[INT]` for an `OPTIONAL[INT]` one. |
 | `nodes.*.examples` | The library's examples that place the node. |
 | `examples` | The library's example graphs, by path below its example folder. |
 | `examples.*.uses` | Every registry key the graph places (any library, subgraphs included), with the ports an edge connects. |
@@ -116,6 +118,19 @@ preflight refuses to publish it.
 | `type:T` | a port of type `T`, either way |
 | `lib:x` | a library whose id, id after its first `-`, or label starts with `x` |
 
-`T` is a type's registry id (`IMAGE`) or key (`haybale-image:type:IMAGE`), in any case. A
-hidden port never counts. Tokens filter; the other words rank as before. A node of a library
-without an index drops out of a token search.
+`T` is a type's registry id (`IMAGE`) or key (`haybale-image:type:IMAGE`), in any case, with
+its items in brackets or without: `ARRAY[STRING]`, `POOLED[ARRAY]`, `ARRAY`. A type without
+its items takes any. During a drag the search opens with the dragged pin's type written out
+(`in:ARRAY[FILE_PATH] `).
+
+A port fits `T` in one of two ways:
+
+- **exactly**, when its `data_type` is `T`: a wire of type `T` fills it. `in:STRING` finds a
+  `STRING`, a `POOLED[STRING]` and an `ADD[STRING]` inlet this way. Auto-wiring takes only
+  these.
+- **loosely**, when `T` occurs anywhere in its `type`: `in:STRING` also finds an
+  `ARRAY[STRING]` inlet, and `in:POOLED` every pooled one. The rule reads the type from the
+  inside out and knows no wrapper by name, so it also holds for a wrapper added later.
+
+The nodes that fit exactly come first; the other words rank within each group. A hidden port
+never counts. A node of a library without an index drops out of a token search.

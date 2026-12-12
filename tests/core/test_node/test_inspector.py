@@ -47,6 +47,26 @@ def test_ports_report_config_direction_distinctly(graph_with_library_system):
 
 @pytest.mark.integration
 @pytest.mark.core
+def test_a_port_reports_its_type_and_the_type_its_values_travel_as(graph_with_library_system):
+    """``POOLED[ARRAY[TEST_STRING]]``: the pool holds arrays, so an edge carries ``ARRAY[TEST_STRING]``.
+
+    Every ``ARRAY[*]`` shares one registry key, so the items must be written out to tell them apart.
+    """
+    wrapper = graph_with_library_system.create_node_wrapper(
+        "haybale-testing:node:EdgeLinkProbeNode", position=(0, 0)
+    )
+
+    port = next(
+        p for p in NodeInstanceInspector(wrapper.node).ports() if p.id == "pooled_array_string_inlet"
+    )
+
+    array, test_string = "haybale-core:type:ARRAY", "haybale-testing:type:TEST_STRING"
+    assert port.type_chain == ("haybale-core:type:POOLED", array, test_string)
+    assert port.stored_chain == (array, test_string)
+
+
+@pytest.mark.integration
+@pytest.mark.core
 def test_settings_returns_settinginfo_with_resolved_defaults(graph_with_library_system):
     graph = graph_with_library_system
     wrapper = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0))

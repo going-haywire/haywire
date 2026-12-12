@@ -73,18 +73,20 @@ class PortFilter:
     Attributes:
         dragged: The directions of a dragged pin the port must take a wire from: ``("outlet",)``
             for an inlet (``in:``), ``("inlet",)`` for an outlet (``out:``), both for ``type:``.
-        type_name: The type as typed: a registry id (``IMAGE``) or key (``lib:type:IMAGE``).
+        type_name: The type as typed: a registry id (``IMAGE``) or key (``lib:type:IMAGE``),
+            with its elements in brackets (``ARRAY[STRING]``) or without.
     """
 
     dragged: tuple[str, ...]
     type_name: str
 
-    def names(self, data_type: str | None) -> bool:
-        """Return whether ``type_name`` names *data_type*, a registry key, ignoring case."""
-        if not data_type:
-            return False
-        wanted = self.type_name.lower()
-        return wanted in (data_type.lower(), data_type.rsplit(":", 1)[-1].lower())
+    @property
+    def chain(self) -> tuple[str, ...]:
+        """The type's names, outermost first.
+
+        ``POOLED[ARRAY[STRING]]`` gives ``("POOLED", "ARRAY", "STRING")``.
+        """
+        return tuple(name for name in re.split(r"[\[\]]", self.type_name) if name)
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,8 @@ class NodeQuery:
     """A node search query split into its words and its tokens.
 
     ``in:T``, ``out:T`` and ``type:T`` keep the nodes with a port of type ``T`` that is an
-    inlet, an outlet or either; ``lib:x`` keeps the nodes of the libraries ``x`` names
+    inlet, an outlet or either (``port_fits``, loosely: ``in:STRING`` keeps an
+    ``ARRAY[STRING]`` inlet too); ``lib:x`` keeps the nodes of the libraries ``x`` names
     (see ``library_named``). Tokens filter, words rank (``search_tier``). A token's prefix
     is case-insensitive; one with nothing after the colon is ignored.
 

@@ -327,53 +327,68 @@ class NodeFactory:
         """Return the visible nodes *query* finds, best first.
 
         The query's tokens filter (see ``NodeQuery``): ``in:T``, ``out:T`` and ``type:T``
-        keep the nodes with a port of type ``T`` that takes a wire of that type the way
-        auto-wiring would (``port_fits``), read from the library indexes; a node whose ports
-        are unknown is left out. ``lib:x`` keeps the nodes of the libraries ``x`` names.
-        The words rank by ``search_tier`` (the label starting with them first, a match only
-        in the description last), then by label. A query of tokens only lists every node
-        they keep.
+        keep the nodes with a port of type ``T`` that takes a wire of that type
+        (``port_fits``, loosely), read from the library indexes; a node whose ports are
+        unknown is left out. ``lib:x`` keeps the nodes of the libraries ``x`` names. The
+        nodes whose ports fit exactly, as auto-wiring would take them, come first. Then the
+        words rank by ``search_tier`` (the label starting with them first, a match only in
+        the description last), then the label. A query of tokens only lists every node they
+        keep.
         """
         parsed = NodeQuery.parse(query)
-        ranked: list[tuple[int, str, NodeInfo]] = []
+        ranked: list[tuple[int, int, str, NodeInfo]] = []
         for key in self._visible_keys():
             node_info = self._build_node_info(key)
             if node_info is None:
                 continue
             if parsed.libraries and not parsed.library_named(node_info.library, key):
                 continue
-            if parsed.ports and not self._has_ports(key, parsed.ports):
+            fit = self._port_fit(key, parsed.ports) if parsed.ports else 0
+            if fit is None:
                 continue
             tier = search_tier(node_info, parsed.words)
             if tier is not None:
-                ranked.append((tier, node_info.identity.label.lower(), node_info))
-        ranked.sort(key=lambda entry: entry[:2])
-        return [node_info for _, _, node_info in ranked]
+                ranked.append((fit, tier, node_info.identity.label.lower(), node_info))
+        ranked.sort(key=lambda entry: entry[:3])
+        return [node_info for *_, node_info in ranked]
 
-    def _has_ports(self, registry_key: str, filters: tuple[PortFilter, ...]) -> bool:
-        """Whether the node has, for every filter, a port that takes a wire of its type."""
+    def _port_fit(self, registry_key: str, filters: tuple[PortFilter, ...]) -> int | None:
+        """How the node's ports answer *filters*: ``0`` exactly, ``1`` loosely, ``None`` not at all.
+
+        Exactly when every filter has a port that fits it exactly; loosely when every filter
+        has one that fits it at least loosely.
+        """
         ports = self.index_ports(registry_key)
         if ports is None:
-            return False
-        return all(
-            any(
-                wanted.names(port.data_type)
-                and any(
-                    port_fits(
-                        dragged,
-                        port.wire,
-                        port.data_type,
-                        port.direction,
-                        port.wire,
-                        port.data_type,
-                        hidden=port.hidden,
+            return None
+        fit = 0
+        for wanted in filters:
+            best = next(
+                (
+                    int(loose)
+                    for loose in (False, True)
+                    if any(
+                        port_fits(
+                            dragged,
+                            None,
+                            wanted.chain,
+                            port.direction,
+                            port.wire,
+                            port.data_type,
+                            declared=port.type,
+                            loose=loose,
+                            hidden=port.hidden,
+                        )
+                        for port in ports
+                        for dragged in wanted.dragged
                     )
-                    for dragged in wanted.dragged
-                )
-                for port in ports
+                ),
+                None,
             )
-            for wanted in filters
-        )
+            if best is None:
+                return None
+            fit = max(fit, best)
+        return fit
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.

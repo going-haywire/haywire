@@ -285,7 +285,9 @@ class NodeSearchPanel(BasePanel):
         dismiss = hui.menu_dismiss()
         # During a drag the search opens with the token that keeps the nodes the drag wires to.
         pending = self.actions.pending_connection() or {}
-        token = _drag_token(pending.get("pin_dir", ""), pending.get("data_type"))
+        token = _drag_token(
+            pending.get("pin_dir", ""), pending.get("type") or [pending.get("data_type") or ""]
+        )
 
         with layout:
             _close_on_escape()
@@ -294,16 +296,18 @@ class NodeSearchPanel(BasePanel):
             )
 
 
-def _drag_token(dragged_direction: str, data_type: str | None) -> str:
+def _drag_token(dragged_direction: str, chain: list[str]) -> str:
     """The search token that keeps the nodes a dragged wire fits (see ``NodeQuery``), or ``""``.
 
-    ``in:T`` for a dragged outlet or swinglet, ``out:T`` for a dragged inlet, ``T`` the registry
-    id of the type the drag carries. Empty when the drag carries no type.
+    ``in:T`` for a dragged outlet or swinglet, ``out:T`` for a dragged inlet, ``T`` the type
+    the drag's values travel as, by registry id with its elements in brackets
+    (``ARRAY[FILE_PATH]``). Empty when the drag carries no type.
     """
-    if not data_type:
-        return ""
+    ids = [key.rsplit(":", 1)[-1] for key in chain if key]
     prefix = {"outlet": "in", "swinglet": "in", "inlet": "out"}.get(dragged_direction)
-    return f"{prefix}:{data_type.rsplit(':', 1)[-1]}" if prefix else ""
+    if not ids or prefix is None:
+        return ""
+    return f"{prefix}:{'['.join(ids)}{']' * (len(ids) - 1)}"
 
 
 def _close_on_escape() -> None:

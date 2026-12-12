@@ -6,31 +6,51 @@
     "haybale-models:node:ResolveModelNode": {
       "ports": [
         {
-          "data_type": "haybale-models:type:MODEL_REF",
+          "data_type": [
+            "haybale-models:type:MODEL_REF"
+          ],
           "direction": "inlet",
           "hidden": false,
           "id": "model",
+          "type": [
+            "haybale-models:type:MODEL_REF"
+          ],
           "wire": "haywire-core:wire:DataWire"
         },
         {
-          "data_type": "haywire-core:type:FILE_PATH",
+          "data_type": [
+            "haywire-core:type:FILE_PATH"
+          ],
           "direction": "outlet",
           "hidden": false,
           "id": "path",
+          "type": [
+            "haywire-core:type:FILE_PATH"
+          ],
           "wire": "haywire-core:wire:DataWire"
         },
         {
-          "data_type": "haywire-core:type:STRING",
+          "data_type": [
+            "haywire-core:type:STRING"
+          ],
           "direction": "outlet",
           "hidden": false,
           "id": "sha256",
+          "type": [
+            "haywire-core:type:STRING"
+          ],
           "wire": "haywire-core:wire:DataWire"
         },
         {
-          "data_type": "haywire-core:type:INT",
+          "data_type": [
+            "haywire-core:type:INT"
+          ],
           "direction": "outlet",
           "hidden": false,
           "id": "size",
+          "type": [
+            "haywire-core:type:INT"
+          ],
           "wire": "haywire-core:wire:DataWire"
         }
       ]

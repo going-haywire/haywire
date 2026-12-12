@@ -34,6 +34,7 @@ from haybale_graph_editor.editors.graph_canvas.handlers.selection import (
 from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
 from haybale_graph_editor.states.edit_state import EditState
 from haywire.api.workbench import LevelMode, PanelRegistry, SessionContext
+from haywire.core.node.inspector import NodeInstanceInspector
 from haywire.core.session.session import Session
 from haywire.ui.components.graph.event_definitions import (
     ContextMenuCanvasEvent,
@@ -1021,7 +1022,7 @@ class ContextMenuHandlers:
             self.provider.on_canvas_context(
                 (event.screenX, event.screenY),
                 (event.canvasX, event.canvasY),
-                pending_connection=_pending_connection(event),
+                pending_connection=_pending_connection(event, self.visual_layer.graph),
             )
 
         elif isinstance(event, NodeSearchCanvasEvent):
@@ -1029,7 +1030,7 @@ class ContextMenuHandlers:
             self.provider.on_node_search(
                 (event.screenX, event.screenY),
                 (event.canvasX, event.canvasY),
-                pending_connection=_pending_connection(event),
+                pending_connection=_pending_connection(event, self.visual_layer.graph),
             )
 
         elif isinstance(event, ContextMenuEdgeEvent):
@@ -1079,8 +1080,13 @@ class ContextMenuHandlers:
             )
 
 
-def _pending_connection(event: ContextMenuCanvasEvent | NodeSearchCanvasEvent) -> dict | None:
-    """The dragged connection the canvas paused for ``event``, or ``None`` when none was dragged."""
+def _pending_connection(event: ContextMenuCanvasEvent | NodeSearchCanvasEvent, graph: Any) -> dict | None:
+    """The dragged connection the canvas paused for ``event``, or ``None`` when none was dragged.
+
+    Beside what the pin advertises, ``type`` is the chain its values travel as, read from
+    the dragged port (``ARRAY[FILE_PATH]``, where the pin names only ``ARRAY``); empty when
+    the port is gone.
+    """
     if not event.pendingPinId:
         return None
     return {
@@ -1089,4 +1095,14 @@ def _pending_connection(event: ContextMenuCanvasEvent | NodeSearchCanvasEvent) -
         "pin_dir": event.pendingPinDir,
         "wire": event.pendingWire,
         "data_type": event.pendingDataType,
+        "type": _stored_chain(graph, event.pendingNodeId, event.pendingPinId),
     }
+
+
+def _stored_chain(graph: Any, node_id: str, pin_id: str) -> list[str]:
+    """The chain the port *pin_id* of node *node_id* passes values as, or ``[]`` without one."""
+    wrapper = graph.get_node_wrapper(node_id) if graph is not None else None
+    if wrapper is None:
+        return []
+    port = next((p for p in NodeInstanceInspector(wrapper.node).ports() if p.id == pin_id), None)
+    return list(port.stored_chain) if port is not None else []

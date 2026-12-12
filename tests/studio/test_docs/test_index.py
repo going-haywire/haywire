@@ -36,7 +36,8 @@ def _node(key: str, ports: list[PortInfo], build_error: str = "") -> ComponentRe
     )
 
 
-def _port(port_id: str, direction: str, data_type: str, stored_type: str | None = None) -> PortInfo:
+def _port(port_id: str, direction: str, *chain: str, stored_from: int = 0) -> PortInfo:
+    """A port of type *chain*, outermost first, whose values travel as ``chain[stored_from:]``."""
     return PortInfo(
         port_id,
         direction,
@@ -44,10 +45,11 @@ def _port(port_id: str, direction: str, data_type: str, stored_type: str | None 
         "",
         "haywire-core:wire:DataWire",
         "dependent",
-        data_type,
+        chain[0],
         False,
         "",
-        stored_type=stored_type or data_type,
+        type_chain=chain,
+        stored_chain=chain[stored_from:],
     )
 
 
@@ -59,15 +61,16 @@ def _write(tmp_path: Path, doc: LibraryDoc, examples: LibraryExamples = _NO_EXAM
     return module
 
 
-def test_the_index_records_the_type_a_port_wires_by(tmp_path):
-    """Auto-wiring compares the stored type: a pooled ``TEST_INT`` inlet wires to an ``INT`` outlet."""
-    pooled = _port("values", "inlet", "haybale-core:type:POOLED", stored_type="lib:type:TEST_INT")
+def test_the_index_records_a_port_type_and_the_type_its_values_travel_as(tmp_path):
+    """Auto-wiring compares the second: a pooled ``ARRAY[INT]`` inlet takes an ``ARRAY[INT]`` wire."""
+    pooled = _port("values", "inlet", "core:type:POOLED", "core:type:ARRAY", "core:type:INT", stored_from=1)
     doc = LibraryDoc("lib", "Lib", "1.0.0", "", [_node("lib:node:Sum", [pooled])])
     module = _write(tmp_path, doc)
 
     (port,) = LibraryIndex().ports("lib:node:Sum", module) or []
 
-    assert (port.id, port.direction, port.data_type) == ("values", "inlet", "lib:type:TEST_INT")
+    assert port.type == ("core:type:POOLED", "core:type:ARRAY", "core:type:INT")
+    assert port.data_type == ("core:type:ARRAY", "core:type:INT")
 
 
 def test_a_node_that_could_not_be_built_has_unknown_ports_not_none(tmp_path):

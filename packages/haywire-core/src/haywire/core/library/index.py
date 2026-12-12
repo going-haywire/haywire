@@ -48,14 +48,18 @@ class IndexPort:
         direction: ``"inlet"``, ``"outlet"``, ``"swinglet"`` (both) or ``"config"``.
         wire: The port's wire key: its wire type's id, ``"*"`` for a bare ``ADD`` slot,
             ``None`` for a port without a wire type.
-        data_type: The registry key of the type a value travels on an edge as (``INT`` for
-            an ``OPTIONAL[INT]`` port), or ``None``.
+        type: The port's type written out, outermost first, as registry keys:
+            ``(POOLED, ARRAY, STRING)`` for a ``POOLED[ARRAY[STRING]]`` port.
+        data_type: The type a value travels on an edge as, written out the same way:
+            ``(ARRAY, STRING)`` for that port, ``(INT,)`` for an ``OPTIONAL[INT]`` one.
+            Auto-wiring compares this one.
     """
 
     id: str
     direction: str
     wire: str | None
-    data_type: str | None
+    type: tuple[str, ...] = ()
+    data_type: tuple[str, ...] = ()
     hidden: bool = False
 
 
@@ -256,11 +260,15 @@ def _items(value: Any) -> list[tuple[str, Any]]:
 
 def _port(raw: dict[str, Any]) -> IndexPort:
     wire = raw.get("wire")
-    data_type = raw.get("data_type")
     return IndexPort(
         id=str(raw.get("id", "")),
         direction=str(raw.get("direction", "")),
         wire=wire if isinstance(wire, str) else None,
-        data_type=data_type if isinstance(data_type, str) else None,
+        type=_chain(raw.get("type")),
+        data_type=_chain(raw.get("data_type")),
         hidden=bool(raw.get("hidden", False)),
     )
+
+
+def _chain(value: Any) -> tuple[str, ...]:
+    return tuple(str(key) for key in value) if isinstance(value, list) else ()

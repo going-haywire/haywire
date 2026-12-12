@@ -40,6 +40,7 @@ from haywire.core.execution import gc_freeze
 from haywire.core.graph.stacking import Restack
 from haywire.core.graph.stage import stage_takes_edge
 from haywire.core.graph.types import ChangeReason, ValidationResult
+from haywire.core.node.inspector import NodeInstanceInspector
 from haywire.core.node.layout import PATCH, LayoutChannel
 from haywire.core.types.wire import port_fits
 from haywire.ui.components.graph.event_definitions import (
@@ -1476,11 +1477,13 @@ class VisualLayerHandlers:
     def _try_auto_wire(self, wrapper, pending: dict) -> None:
         """Auto-wire a node created from a mid-drag menu or search to its first port that fits.
 
-        A port fits by ``port_fits``, the rule node search filters by. Without one the
-        edge goes to the node's ghost pin.
+        A port fits by ``port_fits``, exactly: node search lists a loose fit too, but its
+        values would not travel as the drag's. Without one the edge goes to the node's
+        ghost pin.
 
-        ``pending`` carries the dragged-from pin's metadata (pin_id, node_id,
-        pin_dir, wire, data_type) — see NodeCreateRequestEvent.
+        ``pending`` carries the dragged-from pin's metadata (pin_id, node_id, pin_dir,
+        wire, data_type, and ``type``: the chain its values travel as) — see
+        NodeCreateRequestEvent.
         """
         editor = self.route.editor()
         if editor is None:
@@ -1490,7 +1493,8 @@ class VisualLayerHandlers:
 
         pending_pin_dir = pending.get("pin_dir", "")  # 'inlet', 'outlet' or 'swinglet'
         pending_wire = pending.get("wire", "")
-        pending_data = pending.get("data_type", "")
+        # The chain the dragged pin's values travel as; a drag without one names only its key.
+        pending_type = pending.get("type") or [pending.get("data_type") or ""]
         pending_node_id = pending.get("node_id", "")
         pending_pin_id = pending.get("pin_id", "")
 
@@ -1500,16 +1504,16 @@ class VisualLayerHandlers:
         target_dir = "inlet" if as_outlet else "outlet"
 
         compatible_ports = [
-            port_id
-            for port_id, port in wrapper.node.ports.items()
+            port.id
+            for port in NodeInstanceInspector(wrapper.node).ports()
             if port_fits(
                 pending_pin_dir,
-                pending_wire or None,
-                pending_data or None,
-                _direction(port),
-                port.wire_key,
-                port.stored_type.class_identity.registry_key,
-                hidden=bool(port.hidden),
+                pending_wire,
+                [name for name in pending_type if name],
+                port.direction,
+                port.wire_type,
+                port.stored_chain,
+                hidden=port.hidden,
             )
         ]
 
@@ -1628,12 +1632,3 @@ class VisualLayerHandlers:
             return
         self.edge_states.pop(event.edge_id, None)
         editor.remove_elements([], [event.edge_id], release_pins=False)
-
-
-def _direction(port) -> str:
-    """The port's direction as ``port_fits`` takes it."""
-    if port.is_swinglet():
-        return "swinglet"
-    if port.is_inlet():
-        return "inlet"
-    return "outlet" if port.is_outlet() else "config"

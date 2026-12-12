@@ -15,6 +15,9 @@ SAVE = "haybale-image:node:SaveImageNode"  # IMAGE inlet
 VIEW = "haybale-image:node:ViewImageNode"  # IMAGE inlet and outlet
 EVENT = "haybale-image:node:ImageEventNode"  # IMAGE outlet
 LOAD = "haybale-image:node:LoadImageNode"  # IMAGE outlet
+EDGE_LINK = "haybale-testing:node:EdgeLinkProbeNode"  # CALLBACK, POOLED[ARRAY[TEST_STRING]] inlets
+ARRAY_CALLBACK = "haybale-testing:node:ArrayCallbackProbeNode"  # ARRAY[CALLBACK] inlet, no CALLBACK one
+STEP_ARRAY = "haybale-core:node:StepArrayNode"  # bare ADD inlet
 
 
 def test_a_query_splits_into_words_and_tokens():
@@ -29,11 +32,15 @@ def test_a_query_splits_into_words_and_tokens():
 
 
 @pytest.mark.parametrize(
-    ("type_name", "names"),
-    [("IMAGE", True), ("image", True), ("haybale-image:type:IMAGE", True), ("IMAGE_CALLBACK", False)],
+    ("type_name", "chain"),
+    [
+        ("STRING", ("STRING",)),
+        ("POOLED[ARRAY[STRING]]", ("POOLED", "ARRAY", "STRING")),
+        ("ARRAY[haybale-testing:type:TEST_STRING]", ("ARRAY", "haybale-testing:type:TEST_STRING")),
+    ],
 )
-def test_a_type_is_named_by_its_registry_id_or_key_in_any_case(type_name, names):
-    assert PortFilter(("outlet",), type_name).names("haybale-image:type:IMAGE") is names
+def test_a_type_names_its_items_in_brackets(type_name, chain):
+    assert PortFilter(("outlet",), type_name).chain == chain
 
 
 @pytest.fixture(scope="module")
@@ -87,3 +94,29 @@ def test_lib_keeps_only_the_nodes_of_the_libraries_it_names(factory):
 @pytest.mark.integration
 def test_an_unknown_type_keeps_no_node(factory):
     assert _keys(factory, "in:NO_SUCH_TYPE") == []
+
+
+@pytest.mark.integration
+def test_the_items_of_an_array_tell_arrays_apart(factory):
+    assert EDGE_LINK in _keys(factory, "in:ARRAY[TEST_STRING]")
+    assert EDGE_LINK not in _keys(factory, "in:ARRAY[TEST_INT]")
+
+
+@pytest.mark.integration
+def test_a_wrapper_can_be_asked_for(factory):
+    """Edge Link Probe's pooled inlets travel as their items; ``in:POOLED`` finds them still."""
+    assert EDGE_LINK in _keys(factory, "in:POOLED")
+    assert EDGE_LINK in _keys(factory, "in:POOLED[ARRAY]")
+
+
+@pytest.mark.integration
+def test_a_bare_add_slot_is_found_by_its_name(factory):
+    assert STEP_ARRAY in _keys(factory, "in:ADD")
+
+
+@pytest.mark.integration
+def test_a_node_that_only_holds_the_type_inside_another_comes_after_those_that_take_it(factory):
+    """Array Callback Probe takes an ``ARRAY[CALLBACK]``, which a CALLBACK wire would not fill."""
+    keys = _keys(factory, "in:CALLBACK")
+
+    assert keys.index(ARRAY_CALLBACK) > keys.index(EDGE_LINK)

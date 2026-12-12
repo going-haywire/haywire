@@ -103,7 +103,8 @@ def build_index(doc: LibraryDoc, source: IndexSource, examples: LibraryExamples)
                     "id": port.id,
                     "direction": port.direction,
                     "wire": port.wire_type,
-                    "data_type": port.stored_type,
+                    "type": list(port.type_chain),
+                    "data_type": list(port.stored_chain),
                     "hidden": port.hidden,
                 }
                 for port in record.ports

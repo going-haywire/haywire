@@ -322,7 +322,7 @@ def test_repo_declares_test_fixtures_coverage_exempt():
 
 @pytest.mark.integration
 def test_generate_writes_an_index_the_studio_reads(clean_haybale_testing):
-    """A pooled inlet is indexed by the type it wires by, its element type (#489)."""
+    """A pooled inlet is indexed as declared and by the type it wires by, its element type (#489)."""
     from haywire.core.library.index import LibraryIndex
 
     repo = Path(__file__).resolve().parents[3]
@@ -333,4 +333,6 @@ def test_generate_writes_an_index_the_studio_reads(clean_haybale_testing):
     ports = LibraryIndex().ports("haybale-testing:node:EdgeLinkProbeNode", lib_root / "haybale_testing")
     assert ports is not None
     pooled = next(p for p in ports if p.id == "pooled_int_inlet")
-    assert (pooled.direction, pooled.data_type) == ("inlet", "haybale-testing:type:TEST_INT")
+    assert pooled.direction == "inlet"
+    assert pooled.type == ("haybale-core:type:POOLED", "haybale-testing:type:TEST_INT")
+    assert pooled.data_type == ("haybale-testing:type:TEST_INT",)
