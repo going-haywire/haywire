@@ -64,3 +64,7 @@ other package imports it or depends on it.
 - **Publishing is not here.** Making a feed is `haybale-share`'s Share editor and
   [`haywire share`](../../reference/cli/share.md) ([sharing libraries](../../guides/sharing-libraries.md)); the marketplace
   only reads feeds.
+- **Examples download from the Library Detail.** Its *Examples* row downloads an installed
+  library's examples into the project's Examples volume, or updates an older download, through
+  `example_download` in `haywire.api.workbench`; the rules (stamp, versions, all or nothing)
+  are core's: [getting a library's examples](../../reference/files/library-index.md#getting-a-librarys-examples).

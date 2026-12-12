@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft 2026-12-12; decided D1–D5 below, waiting on Q1–Q7 and "go" |
+| Status | decided 2026-12-12 (go: Q1 a · Q2 b · Q3 a · Q4 a · Q5 a · Q6 b · Q7 a · stamp a · 9 a); implemented on `feat/examples-download` |
 | Issue | [#505](https://github.com/going-haywire/haywire/issues/505), branch `feat/examples-download` |
 | Builds on | [#489](https://github.com/going-haywire/haywire/issues/489) / [#508](https://github.com/going-haywire/haywire/pull/508) ([plan](2026-12-12-library-index.md)) |
 | Related | [#507](https://github.com/going-haywire/haywire/issues/507) gets the Examples volume's location (D1) |
@@ -81,7 +81,7 @@ preselected when there is one, and a name; saves to `<examples_path>/<name>.hayw
 existing overwrite confirm; then `read_example` + `example_problems` on the file (Q6).
 Disabled with a tooltip when the project has no library of its own.
 
-## Open questions
+## Questions (decided: see the end)
 
 **Q1. `.gitignore` in a downloaded folder.** a: `*` (the folder and the file itself stay out of
 the project's repository) · b: the downloaded files only. → **a**: the folder belongs to the
@@ -146,3 +146,28 @@ In the worktree's studio, a scratch project: Library Overview of haybale-example
 Component Detail of its node lists `path_demo.haywire` → *Load into Haystack* → the swatch
 resolves. Edit the stamp's version down → *Update* → confirm → replaced. Save as Example in a
 project with one library → path, and the warning for a project-volume path. Table in the PR body.
+
+## Decided at the plan's review
+
+| # | Decision |
+|---|---|
+| Q1 a | `.gitignore` is `*`. |
+| Q2 b | *Download* starts on the click (the row shows the size); only *Update* asks. |
+| Q3 a | All or nothing, through a hidden staging folder. |
+| Q4 a | The new names enter `haywire.api.workbench`: `example_download`, `ExampleDownload`, `ExamplesState`, `example_targets`, `ExampleTarget`. |
+| Q5 a | One dialog: library (hidden with one) and name. |
+| Q6 b | The check also wants every path into the library's own folder to name a file that is there; `haywire docs` and share preflight run the same check. |
+| Q7 a | A Git LFS pointer is named and nothing is written. |
+| Stamp a | `.haywire-examples.json`: `schema`, `library`, `version`, `source`, `files`, the index's keys in the index's shape. |
+| 9 a | For #507: with the Examples volume moved, `<haybale-name>/…` of a project library resolves to its `examples_path`; Component Detail already lists a project library's examples from there ([comment](https://github.com/going-haywire/haywire/issues/507#issuecomment-7659825734)). |
+
+## As built
+
+- The row lives in the Library Detail's header (installed libraries only), not a tab:
+  `haybale_marketplace/editors/_overview_examples.py`.
+- `NodeFactory.examples_using` returns `LocalExample`s read through an `ExampleShelf` (per
+  folder, read again when a file's time or size changes); `IndexExample.local_file()` and
+  `url()` are gone with the repository link.
+- `example_download(folder)` resolves the Examples volume itself, so no library needs
+  `EXAMPLES_KEY`.
+- Save as Example moves the haystack entry to the saved file, as *Save as…* does.

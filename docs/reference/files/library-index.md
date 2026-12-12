@@ -105,9 +105,52 @@ An example may:
   builtin library;
 - refer to its own folder of the Examples volume, or to a library's volume.
 
-The project volume and a user's volumes do not exist where the library is installed.
-`haywire docs` reports an example that breaks either rule as a coverage gap, and share
-preflight refuses to publish it.
+The project volume and a user's volumes do not exist where the library is installed. A path
+into the library's own folder must also name a file that is there, or it would be missing
+from every download. `haywire docs` reports an example that breaks a rule as a coverage gap,
+and share preflight refuses to publish it.
+
+**Save as Example**, in a haystack graph's ⋮ menu below *Save as…*, saves the graph into the
+example folder (`examples_path`) of one of the project's own libraries, picked in the dialog
+when the project has more than one, and then lists whatever in it would not travel. The file
+stays where it was saved.
+
+## Getting a library's examples
+
+The *Examples* row of the Library Detail (the marketplace) shows how many files an installed
+library's examples have and their size, and downloads them into the library's folder of the
+Examples volume, `<Examples>/<haybale-name>/`. Each file comes from its raw URL in
+`source.origin` at `source.ref`, through the host's provider (GitHub, GitLab, or a self-hosted
+one configured as one of them), so no tree API is needed. A library whose index names no
+origin, or whose host has no provider, has no row. The examples' own volume paths then
+resolve unchanged.
+
+The download is all or nothing: the files go to a hidden staging folder, and the library's
+folder is replaced only once every file arrived with the size `files` gives. It writes two
+files into the folder:
+
+| File | Holds |
+|---|---|
+| `.haywire-examples.json` | The stamp: `schema` (1), `library`, `version`, `source` and `files`, the same keys in the same shape as the index. |
+| `.gitignore` | `*`: a download stays out of the project's repository. |
+
+The stamp's `version`, against the installed library's, sets what the row offers:
+
+| The folder holds | The row |
+|---|---|
+| nothing | *Download* |
+| an older release | *Update*, which asks first: it overwrites. Files the new release dropped go; files someone added stay. |
+| the installed release | nothing to do |
+| a newer release | nothing: an older release never replaces a newer one |
+| files but no stamp | nothing: an author's own examples are never written over |
+
+Component Detail lists the examples on this machine that place a node, read from the graph
+files themselves: a library of the project from its `examples_path`, any other installed
+library from its folder of the Examples volume. A download newer than the installed library
+says so: its examples may use what the installed version lacks.
+
+**Known gap:** a raw URL serves a file kept in Git LFS as its pointer file. The size check
+catches it, names the file, and the download fails as a whole.
 
 ## Node search tokens
 
