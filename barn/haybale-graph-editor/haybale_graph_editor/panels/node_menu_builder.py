@@ -36,6 +36,13 @@ _FOCUS_WHEN_SHOWN = """(() => {
     requestAnimationFrame(tick);
 })()"""
 
+#: The scroll bar of the search results (design guide §9.4), as objects: QScrollArea takes
+#: no style string, and one breaks the whole popup's rendering.
+_SCROLLBAR_PROPS = (
+    ":thumb-style=\"{background: 'var(--hw-border-strong)', borderRadius: '4px', width: '4px'}\""
+    " :bar-style=\"{background: 'transparent', width: '4px'}\""
+)
+
 #: The class of the search result Enter picks (design guide: active row).
 _HIGHLIGHT_CLASS = "hw-list-item-active"
 
@@ -140,11 +147,13 @@ class NodeMenuBuilder:
         Returns:
             The search field.
         """
-        with ui.column().classes("w-full gap-1"):
+        # A fixed size: the popup keeps itself on screen only when it opens, so it must not
+        # grow while the user types; the results scroll inside it, below the field (#488).
+        with ui.column().classes("w-96 gap-1"):
             field = hui.input_field(
                 placeholder="Search nodes...",
                 on_change=lambda e: self._show_results(e.value or ""),
-            ).classes("min-w-64")
+            ).classes("w-full")
             # Retried each frame until it holds: the popup shows the field a little after it
             # is drawn, and a single timed focus() lands too early in some browsers (Firefox).
             ui.run_javascript(_FOCUS_WHEN_SHOWN % field.id)
@@ -152,7 +161,8 @@ class NodeMenuBuilder:
             field.on("keydown.up.prevent", lambda: self._move_highlight(-1))
             field.on("keydown.enter.prevent", self._pick_highlighted)
             field.on("keydown.esc", lambda: on_dismiss())
-            self._search_results = ui.column().classes("w-full gap-1")
+            with ui.scroll_area().classes("w-full h-72 max-h-[60vh]").props(_SCROLLBAR_PROPS):
+                self._search_results = ui.column().classes("w-full gap-1")
         self._show_results("")
         return field
 

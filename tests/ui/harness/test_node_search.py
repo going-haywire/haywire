@@ -193,6 +193,37 @@ def test_escape_during_a_wire_drag_resumes_the_drag(page: Page, harness, focus_i
     expect(preview).to_have_count(1)
 
 
+def test_the_search_opened_near_the_bottom_stays_inside_the_window(page: Page, harness):
+    """Live check: opened low, the results grew past the window's bottom edge (#488)."""
+    page.set_viewport_size({"width": 1280, "height": 560})
+    _open(page, harness)
+    _press_shift_a_at(page, {"x": _empty_spot(page)["x"], "y": 540})  # the canvas is 600 px high
+    wait_until(page, lambda: _search_focused(page))
+
+    page.locator(f"{_POPUP} input").fill("e")
+    expect(page.locator(_RESULT).nth(9)).to_be_attached()  # more results than fit below the spot
+
+    card = page.locator(f"{_POPUP} .hw-popup-card").bounding_box()
+    assert card is not None
+    assert card["y"] >= 0 and card["y"] + card["height"] <= 560, card  # noqa: PT018
+    expect(page.locator(f"{_POPUP} input")).to_be_in_viewport()
+
+
+def test_the_results_scroll_and_the_highlighted_one_stays_in_view(page: Page, harness):
+    _open(page, harness)
+    _press_shift_a_at(page, _empty_spot(page))
+    wait_until(page, lambda: _search_focused(page))
+
+    page.locator(f"{_POPUP} input").fill("e")
+    results = page.locator(_RESULT)
+    expect(results.nth(9)).to_be_attached()
+    expect(results.last).not_to_be_in_viewport()  # below the list's fold
+    page.keyboard.press("ArrowUp")  # wraps round to the last result
+
+    expect(page.locator(_HIGHLIGHTED)).to_have_attribute("id", results.last.get_attribute("id") or "")
+    expect(page.locator(_HIGHLIGHTED)).to_be_in_viewport()
+
+
 def test_the_canvas_menu_has_no_search_field_and_its_icon_opens_the_search(page: Page, harness):
     _open(page, harness)
     spot = _empty_spot(page)
