@@ -8,8 +8,16 @@ from typing import Any
 import toml
 
 from haywire.core.di.config import create_library_system_service
+from haywire.core.library.index import INDEX_FILE
 from haywire.core.library.registry import LibraryRegistry
 from haywire_studio.packaging.docs.extract import extract_library
+from haywire_studio.packaging.docs.index import (
+    build_index,
+    index_source,
+    project_root,
+    read_library_examples,
+    render_index,
+)
 from haywire_studio.packaging.docs.render import (
     coverage_report,
     doc_filename,
@@ -157,8 +165,13 @@ def _generate_one(
     for rec in doc.components:
         (docs_dir / doc_filename(rec.registry_key)).write_text(render_component(rec), encoding="utf-8")
 
-    # README lives at the package root and is skipped for libraries without one.
     package_root = _package_root(module_dir)
+    root = project_root(module_dir)
+    examples, examples_path = read_library_examples(module_dir, package_root, library_id, root)
+    source = index_source(module_dir, package_root, doc.version, root, examples_path)
+    (module_dir / INDEX_FILE).write_text(render_index(build_index(doc, source, examples)), encoding="utf-8")
+
+    # README lives at the package root and is skipped for libraries without one.
     if package_root is not None:
         notes_path = module_dir / "NOTES.md"
         notes = notes_path.read_text(encoding="utf-8") if notes_path.exists() else ""
@@ -166,7 +179,7 @@ def _generate_one(
         existing = readme_path.read_text(encoding="utf-8") if readme_path.exists() else None
         readme_path.write_text(render_readme(doc, notes, existing), encoding="utf-8")
 
-    return coverage_report(doc), naming_report(doc)
+    return coverage_report(doc) + examples.problems, naming_report(doc)
 
 
 def generate_docs(library_path: str | None, version: str | None = None) -> list[str]:

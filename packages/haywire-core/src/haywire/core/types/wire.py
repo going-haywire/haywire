@@ -198,3 +198,45 @@ def wires_match(a: str | None, b: str | None) -> bool:
     if a == WILDCARD and b == WILDCARD:
         return False
     return a == b or a == WILDCARD or b == WILDCARD
+
+
+#: The directions a new node's port may have to take a wire dragged from a pin of each direction.
+_FITTING_DIRECTIONS = {
+    "outlet": ("inlet", "swinglet"),
+    "swinglet": ("inlet", "swinglet"),
+    "inlet": ("outlet", "swinglet"),
+}
+
+
+def port_fits(
+    dragged_direction: str,
+    dragged_wire: str | None,
+    dragged_data_type: str | None,
+    direction: str,
+    wire: str | None,
+    data_type: str | None,
+    *,
+    hidden: bool = False,
+) -> bool:
+    """Return whether a port of a new node takes a wire dragged from a pin, as auto-wiring decides.
+
+    The port must face the dragged pin (an inlet for a dragged outlet or swinglet, an outlet
+    for a dragged inlet; a swinglet is both), its wire key must match (``wires_match``), and
+    when the drag carries a data type the port's must be the same. A hidden port never fits.
+
+    Args:
+        dragged_direction: The dragged pin's direction: ``"inlet"``, ``"outlet"`` or
+            ``"swinglet"``.
+        dragged_wire: The dragged pin's wire key.
+        dragged_data_type: The registry key of the type the dragged pin's values travel
+            as, or ``None`` when the drag names none.
+        direction: The port's direction, one of the above or ``"config"``.
+        wire: The port's wire key.
+        data_type: The registry key of the type the port's values travel as (the stored
+            type: ``INT`` for ``OPTIONAL[INT]``).
+    """
+    if hidden or direction not in _FITTING_DIRECTIONS.get(dragged_direction, ()):
+        return False
+    if not wires_match(dragged_wire, wire):
+        return False
+    return not dragged_data_type or data_type == dragged_data_type

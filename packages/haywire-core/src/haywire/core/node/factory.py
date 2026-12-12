@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING
 
 from haywire.core.errors.haywire_exception import HaywireException
 
+from ..library.index import IndexExample, IndexPort, LibraryIndex
 from ..library.utils import get_kind_from_key
 from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent, LifeCycleEventCallback
+from ..types.wire import port_fits
 from . import BaseNode, NodeRegistry
-from .info import NodeInfo, search_tier
+from .info import NodeInfo, NodeQuery, PortFilter, search_tier
 
 if TYPE_CHECKING:
     # Type-only: macro.registry imports haywire.core.node, so a runtime import here is a cycle.
@@ -41,6 +43,9 @@ class NodeFactory:
         # individual event notification callbacks
         # registry_key -> list of callbacks
         self._lifecycle_event_subscribers: dict[str, list[LifeCycleEventCallback]] = {}
+
+        # The libraries' indexes (``haywire docs``), read on first use; see ``index_ports``.
+        self._index = LibraryIndex()
 
         self.node_registry.add_batch_event_subscriber(self._listen_on_lifecycle_event)
         # Same relay: a placement subscribes per registry key, so a macro
@@ -158,6 +163,11 @@ class NodeFactory:
         The batch goes to the batch listeners first, then each event to the subscribers
         of its registry key.
         """
+        for event in batch:
+            # A reloaded library may come with a regenerated index.
+            if event.library_identity is not None and event.library_identity.folder_path:
+                self._index.forget(event.library_identity.folder_path)
+
         for listener in self._lifecycle_batch_subscribers[:]:
             listener(batch)
 
@@ -228,6 +238,35 @@ class NodeFactory:
 
         return None
 
+    def index_ports(self, registry_key: str) -> list[IndexPort] | None:
+        """Return the ports the node or macro *registry_key* has when built with its defaults.
+
+        Read from its library's index (``haywire docs``), so the node is never built.
+        Returns ``None`` when the ports are unknown: the key is not registered, its library
+        has no index, or the index could not build the node.
+        """
+        node_info = self._build_node_info(registry_key)
+        if node_info is None or node_info.library is None or not node_info.library.folder_path:
+            return None
+        return self._index.ports(registry_key, node_info.library.folder_path)
+
+    def examples_using(self, registry_key: str) -> list[IndexExample]:
+        """Return the examples of every loaded library that place *registry_key*, by library and path.
+
+        Only libraries with a registered node or macro are searched.
+        """
+        folders: set[str] = set()
+        for key in [*self.node_registry.list_names(), *self.macro_registry.list_names()]:
+            node_info = self._build_node_info(key)
+            if node_info is not None and node_info.library is not None and node_info.library.folder_path:
+                folders.add(node_info.library.folder_path)
+        found: list[IndexExample] = []
+        for folder in folders:
+            index = self._index.file(folder)
+            if index is not None:
+                found.extend(example for example in index.examples.values() if registry_key in example.uses)
+        return sorted(found, key=lambda example: (example.library, example.path))
+
     def _visible_keys(self) -> list[str]:
         """Every key the create menu and search may offer, nodes then macros."""
         keys = list(self.node_registry.list_visible_names())
@@ -287,19 +326,54 @@ class NodeFactory:
     def search_nodes(self, query: str) -> list[NodeInfo]:
         """Return the visible nodes *query* finds, best first.
 
-        Ordered by ``search_tier`` (the label starting with the query first, a match only
-        in the description last), then by label. See ``search_tier`` for which nodes match.
+        The query's tokens filter (see ``NodeQuery``): ``in:T``, ``out:T`` and ``type:T``
+        keep the nodes with a port of type ``T`` that takes a wire of that type the way
+        auto-wiring would (``port_fits``), read from the library indexes; a node whose ports
+        are unknown is left out. ``lib:x`` keeps the nodes of the libraries ``x`` names.
+        The words rank by ``search_tier`` (the label starting with them first, a match only
+        in the description last), then by label. A query of tokens only lists every node
+        they keep.
         """
+        parsed = NodeQuery.parse(query)
         ranked: list[tuple[int, str, NodeInfo]] = []
         for key in self._visible_keys():
             node_info = self._build_node_info(key)
             if node_info is None:
                 continue
-            tier = search_tier(node_info, query)
+            if parsed.libraries and not parsed.library_named(node_info.library, key):
+                continue
+            if parsed.ports and not self._has_ports(key, parsed.ports):
+                continue
+            tier = search_tier(node_info, parsed.words)
             if tier is not None:
                 ranked.append((tier, node_info.identity.label.lower(), node_info))
         ranked.sort(key=lambda entry: entry[:2])
         return [node_info for _, _, node_info in ranked]
+
+    def _has_ports(self, registry_key: str, filters: tuple[PortFilter, ...]) -> bool:
+        """Whether the node has, for every filter, a port that takes a wire of its type."""
+        ports = self.index_ports(registry_key)
+        if ports is None:
+            return False
+        return all(
+            any(
+                wanted.names(port.data_type)
+                and any(
+                    port_fits(
+                        dragged,
+                        port.wire,
+                        port.data_type,
+                        port.direction,
+                        port.wire,
+                        port.data_type,
+                        hidden=port.hidden,
+                    )
+                    for dragged in wanted.dragged
+                )
+                for port in ports
+            )
+            for wanted in filters
+        )
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.

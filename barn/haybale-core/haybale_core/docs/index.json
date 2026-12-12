@@ -1,0 +1,1011 @@
+{
+  "examples": {},
+  "files": [],
+  "library": "haybale-core",
+  "nodes": {
+    "haybale-core:node:BeginPlayEventNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "timestamp",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:ControlSwitchNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "DataType",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "true",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "false",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "test",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "condition",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "compare",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "with",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:CreateFolderNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "next",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "folder",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:FloatNumberNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:FloatSliderNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:ForEachFileNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "break_loop",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "folder",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "loop_body",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FILE_PATH",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "subdir",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stem",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "extension",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "index",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "failed",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "completed",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stopped",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "listing.pattern",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:PROGRESS",
+          "direction": "config",
+          "hidden": false,
+          "id": "progress.main",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-core:node:ForLoopNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "start",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "end",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "step",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "break_loop",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "loop_body",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "index",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "completed",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stopped",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-core:node:IntNumberNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:IntSliderNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:ListFilesNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "folder",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "next",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haybale-core:type:ARRAY",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "files",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "listing.pattern",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-core:node:LoggerNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "done",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "config",
+          "hidden": false,
+          "id": "severity",
+          "wire": null
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "prepend",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "message",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:LoopArrayNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "execute",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "break_loop",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "array",
+          "wire": "*"
+        },
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "item",
+          "wire": "*"
+        },
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "failed",
+          "wire": "*"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "loop_body",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "index",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "total",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "completed",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stopped",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:PROGRESS",
+          "direction": "config",
+          "hidden": false,
+          "id": "progress.main",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-core:node:MenuNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:CHOICES",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:OutputPathNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "folder",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "subdir",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "stem",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "suffix",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "extension",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FILE_PATH",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "out_folder",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:PathExistsNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exists",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "missing",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-core:node:PrintNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "done",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "message",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:ResolvePathNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "resolved",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:RunButtonNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "start",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "stop",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "callbacks",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "started",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stopped",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:BOOL",
+          "direction": "config",
+          "hidden": false,
+          "id": "button.run",
+          "wire": null
+        }
+      ]
+    },
+    "haybale-core:node:ShutdownEventNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "timestamp",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:SplitPathNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:PATH",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "volume",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "base",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FOLDER_PATH",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "parent",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "base_folder",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "subfolder",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "folder",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stem",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "extension",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "name",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "base_on_disk",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "parent_on_disk",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": true,
+          "id": "path_on_disk",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:StepArrayNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "start",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "next",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "stop",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "array",
+          "wire": "*"
+        },
+        {
+          "data_type": "haywire-core:type:ADD",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "item",
+          "wire": "*"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "mode",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "step",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "index",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "total",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "completed",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-core:node:TextNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:TickEmitNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "start",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "stop",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "target_fps",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "callback_names",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "started",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "stopped",
+          "wire": "haywire-core:wire:ControlWire"
+        }
+      ]
+    },
+    "haybale-core:node:TickEventNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:CALLBACK",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "listen_callback",
+          "wire": "haywire-core:wire:CallbackWire"
+        },
+        {
+          "data_type": "haywire-core:type:EXEC",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "exec",
+          "wire": "haywire-core:wire:ControlWire"
+        },
+        {
+          "data_type": "haywire-core:type:FLOAT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "delta_time",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    },
+    "haybale-core:node:ToggleNode": {
+      "ports": [
+        {
+          "data_type": "haywire-core:type:BOOL",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "in",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:BOOL",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "value",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    }
+  },
+  "schema": 1,
+  "source": {
+    "examples": "",
+    "origin": "https://github.com/going-haywire/haywire",
+    "path": "barn/haybale-core",
+    "ref": "v0.6.11"
+  },
+  "version": "0.6.11"
+}

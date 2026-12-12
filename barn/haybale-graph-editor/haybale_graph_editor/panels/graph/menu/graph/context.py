@@ -283,10 +283,27 @@ class NodeSearchPanel(BasePanel):
             return
 
         dismiss = hui.menu_dismiss()
+        # During a drag the search opens with the token that keeps the nodes the drag wires to.
+        pending = self.actions.pending_connection() or {}
+        token = _drag_token(pending.get("pin_dir", ""), pending.get("data_type"))
 
         with layout:
             _close_on_escape()
-            _node_menu_builder(self.actions, ctx, dismiss).create_search(on_dismiss=dismiss)
+            _node_menu_builder(self.actions, ctx, dismiss).create_search(
+                on_dismiss=dismiss, initial=f"{token} " if token else ""
+            )
+
+
+def _drag_token(dragged_direction: str, data_type: str | None) -> str:
+    """The search token that keeps the nodes a dragged wire fits (see ``NodeQuery``), or ``""``.
+
+    ``in:T`` for a dragged outlet or swinglet, ``out:T`` for a dragged inlet, ``T`` the registry
+    id of the type the drag carries. Empty when the drag carries no type.
+    """
+    if not data_type:
+        return ""
+    prefix = {"outlet": "in", "swinglet": "in", "inlet": "out"}.get(dragged_direction)
+    return f"{prefix}:{data_type.rsplit(':', 1)[-1]}" if prefix else ""
 
 
 def _close_on_escape() -> None:

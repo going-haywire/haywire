@@ -4,6 +4,7 @@
 
 name = "haybale-studio"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Studio"
 description = "Library for haywire studio"
 tags = ["experimental", "project-local"]

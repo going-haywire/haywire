@@ -1,0 +1,14 @@
+{
+  "examples": {},
+  "files": [],
+  "library": "haybale-TEST_A",
+  "nodes": {},
+  "schema": 1,
+  "source": {
+    "examples": "",
+    "origin": "https://github.com/going-haywire/haywire",
+    "path": "barn/haybale-TEST_A",
+    "ref": "v0.6.11"
+  },
+  "version": "0.6.11"
+}

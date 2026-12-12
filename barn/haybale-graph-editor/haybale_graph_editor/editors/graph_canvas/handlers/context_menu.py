@@ -432,6 +432,13 @@ class SessionContextMenuProvider(IContextMenuProvider, BaseContextMenuProvider):
         x, y = self._open_ctx.canvas_pos
         self._emit(OpenNewNodeWizardEvent(position={"x": x, "y": y}))
 
+    def pending_connection(self) -> dict | None:
+        """Return the connection dragged when the open menu opened, or ``None``.
+
+        Its keys are those of ``NodeCreateRequestEvent.pending_connection``.
+        """
+        return self._open_ctx.pending_connection if self._open_ctx is not None else None
+
     def open_node_search(self) -> None:
         """Swap the open canvas menu for the node search at the same click.
 

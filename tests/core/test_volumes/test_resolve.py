@@ -8,6 +8,8 @@ import haywire.api as api
 from haywire.core import volumes
 from haywire.core.di import context
 from haywire.core.volumes import (
+    BUILT_IN_KEYS,
+    EXAMPLES_KEY,
     PROJECT_KEY,
     VolumeError,
     VolumeEscapeError,
@@ -194,18 +196,26 @@ def test_list_volumes_reports_facts(tmp_path, volume_store, workspace_root_resto
     volume_store.add("user:volume:b", label="beta", description="d", location=tmp_path / "here")
     volume_store.add("user:volume:a", label="Alpha", description="", location=tmp_path / "gone")
     statuses = list_volumes()
-    assert [s.key for s in statuses] == [PROJECT_KEY, "user:volume:a", "user:volume:b"]
+    assert [s.key for s in statuses] == [*BUILT_IN_KEYS, "user:volume:a", "user:volume:b"]
     by = {s.key: s for s in statuses}
     assert (by[PROJECT_KEY].editable, by[PROJECT_KEY].exists) == (False, True)
+    assert by[EXAMPLES_KEY].editable is False
     assert (by["user:volume:a"].editable, by["user:volume:a"].exists) == (True, False)
     assert (by["user:volume:b"].label, by["user:volume:b"].description) == ("beta", "d")
     assert not hasattr(by["user:volume:b"], "source")
 
 
-def test_project_without_root_lists_without_location(workspace_root_restore):
+def test_built_in_volumes_without_a_root_list_without_location(workspace_root_restore):
     context._workspace_root = None
-    (project,) = list_volumes()
+    project, examples = list_volumes()
     assert (project.location, project.exists) == (None, False)
+    assert (examples.location, examples.exists) == (None, False)
+
+
+def test_the_examples_volume_resolves_inside_the_project(tmp_path, volume_store, workspace_root_restore):
+    context.set_workspace_root(tmp_path)
+    path = resolve_volume_path(VolumePath(EXAMPLES_KEY, "haybale-x/assets/clip.mp4"))
+    assert path == tmp_path / "examples" / "haybale-x" / "assets" / "clip.mp4"
 
 
 def test_list_volumes_names_each_owner(tmp_path, volume_store, workspace_root_restore):
@@ -215,6 +225,7 @@ def test_list_volumes_names_each_owner(tmp_path, volume_store, workspace_root_re
     owners = {s.key: s.owner for s in list_volumes()}
     assert owners == {
         PROJECT_KEY: "haywire-core",
+        EXAMPLES_KEY: "haywire-core",
         "user:volume:scans": "user",
         "haybale-models:volume:models": "haybale-models",
     }

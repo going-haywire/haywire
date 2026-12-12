@@ -1,0 +1,47 @@
+{
+  "examples": {},
+  "files": [],
+  "library": "haybale-models",
+  "nodes": {
+    "haybale-models:node:ResolveModelNode": {
+      "ports": [
+        {
+          "data_type": "haybale-models:type:MODEL_REF",
+          "direction": "inlet",
+          "hidden": false,
+          "id": "model",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:FILE_PATH",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "path",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:STRING",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "sha256",
+          "wire": "haywire-core:wire:DataWire"
+        },
+        {
+          "data_type": "haywire-core:type:INT",
+          "direction": "outlet",
+          "hidden": false,
+          "id": "size",
+          "wire": "haywire-core:wire:DataWire"
+        }
+      ]
+    }
+  },
+  "schema": 1,
+  "source": {
+    "examples": "",
+    "origin": "https://github.com/going-haywire/haywire",
+    "path": "barn/haybale-models",
+    "ref": "v0.6.11"
+  },
+  "version": "0.6.11"
+}

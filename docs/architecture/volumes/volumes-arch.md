@@ -23,8 +23,9 @@ the project itself ([ADR 0065](../../adr/0065-named-volumes-instead-of-absolute-
 |---|---|
 | Volumes file | `~/.haywire/volumes.toml`: one entry per volume on this machine, with its label, description, location and, for a library's volume, the location its library suggests. Per machine, never in a project. |
 | Volume store | Reads and writes the file, safely from several threads, and tells listeners after each write; the studio turns that into [`VolumesChanged`](../../reference/api/VolumesChanged.md) in every session. |
-| Volume key | `<owner>:volume:<name>`. The owner is the library that added the volume, `user` for one a person added, or `haywire-core` for the project volume. |
+| Volume key | `<owner>:volume:<name>`. The owner is the library that added the volume, `user` for one a person added, or `haywire-core` for the project and Examples volumes. |
 | Project volume | Built in: the open project's folder, never stored, never changed. |
+| Examples volume | Built in: the open project's `examples` folder, one folder per library (`<haybale-name>/`), never stored, never changed. A library's examples refer to their files through it ([the library index](../../reference/files/library-index.md#how-a-library-ships-examples)). |
 | [`VolumePath`](../../reference/api/VolumePath.md) | The value a graph stores, carried by the [`PATH`](../../reference/api/types.md#path), [`FILE_PATH`](../../reference/api/types.md#file_path) and [`FOLDER_PATH`](../../reference/api/types.md#folder_path) types. |
 | Resolution | [`volume_location`](../../reference/api/volume_location.md) and [`resolve_volume_path`](../../reference/api/resolve_volume_path.md): where a volume or a path is on this machine; [`list_volumes`](../../reference/api/list_volumes.md) lists them with their [`VolumeStatus`](../../reference/api/VolumeStatus.md). |
 | [`PathWidget`](../../reference/api/PathWidget.md) | Picks a volume and a path inside it, and says where the path points here, or what is wrong. |

@@ -60,3 +60,86 @@ def _starts_a_word(word: str, texts: list[str]) -> bool:
     """Whether *word* occurs in one of *texts* where no letter or digit precedes it."""
     pattern = re.compile(r"(?<![^\W_])" + re.escape(word))
     return any(pattern.search(text) for text in texts)
+
+
+#: A query token's prefix → the direction of the dragged pin a matching port would take.
+_PORT_TOKENS = {"in": ("outlet",), "out": ("inlet",), "type": ("outlet", "inlet")}
+
+
+@dataclass(frozen=True)
+class PortFilter:
+    """A ``in:T``, ``out:T`` or ``type:T`` token: the node needs a port of type ``T`` facing that way.
+
+    Attributes:
+        dragged: The directions of a dragged pin the port must take a wire from: ``("outlet",)``
+            for an inlet (``in:``), ``("inlet",)`` for an outlet (``out:``), both for ``type:``.
+        type_name: The type as typed: a registry id (``IMAGE``) or key (``lib:type:IMAGE``).
+    """
+
+    dragged: tuple[str, ...]
+    type_name: str
+
+    def names(self, data_type: str | None) -> bool:
+        """Return whether ``type_name`` names *data_type*, a registry key, ignoring case."""
+        if not data_type:
+            return False
+        wanted = self.type_name.lower()
+        return wanted in (data_type.lower(), data_type.rsplit(":", 1)[-1].lower())
+
+
+@dataclass(frozen=True)
+class NodeQuery:
+    """A node search query split into its words and its tokens.
+
+    ``in:T``, ``out:T`` and ``type:T`` keep the nodes with a port of type ``T`` that is an
+    inlet, an outlet or either; ``lib:x`` keeps the nodes of the libraries ``x`` names
+    (see ``library_named``). Tokens filter, words rank (``search_tier``). A token's prefix
+    is case-insensitive; one with nothing after the colon is ignored.
+
+    Example::
+
+        query = NodeQuery.parse("in:IMAGE blur lib:image")
+        query.words  # "blur"
+        query.ports  # [PortFilter(("outlet",), "IMAGE")]
+        query.libraries  # ["image"]
+    """
+
+    words: str
+    ports: tuple[PortFilter, ...] = ()
+    libraries: tuple[str, ...] = ()
+
+    @property
+    def has_tokens(self) -> bool:
+        """Whether the query filters by port or library."""
+        return bool(self.ports or self.libraries)
+
+    @classmethod
+    def parse(cls, query: str) -> NodeQuery:
+        """Split *query* into its words and its tokens."""
+        words: list[str] = []
+        ports: list[PortFilter] = []
+        libraries: list[str] = []
+        for part in query.split():
+            prefix, colon, value = part.partition(":")
+            prefix = prefix.lower()
+            if colon and prefix in _PORT_TOKENS:
+                if value:
+                    ports.append(PortFilter(_PORT_TOKENS[prefix], value))
+            elif colon and prefix == "lib":
+                if value:
+                    libraries.append(value.lower())
+            else:
+                words.append(part)
+        return cls(" ".join(words), tuple(ports), tuple(libraries))
+
+    def library_named(self, library: LibraryIdentity | None, registry_key: str) -> bool:
+        """Return whether every ``lib:`` token names the node's library.
+
+        ``x`` names a library whose id, id after its first ``-`` (``audio`` for
+        ``haybale-audio``) or label starts with it, ignoring case.
+        """
+        library_id = registry_key.split(":", 1)[0].lower()
+        names = [library_id, library_id.partition("-")[2]]
+        if library is not None and library.label:
+            names.append(library.label.lower())
+        return all(any(name.startswith(wanted) for name in names if name) for wanted in self.libraries)

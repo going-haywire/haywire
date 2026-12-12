@@ -4,6 +4,7 @@
 
 name = "haybale-example"
 version = "0.6.11"
+origin = "https://github.com/going-haywire/haywire"
 label = "Example"
 description = "Example library for demonstrating multi-library support"
 tags = ["example", "demo", "tutorial"]
@@ -12,6 +13,7 @@ tags = ["example", "demo", "tutorial"]
 # Required for hot-reload scope tracking.
 linked_libraries = ["haybale_core", "haybale_models"]
 
+examples_path = "examples/haybale-example/"
 homepage_url = "https://github.com/going-haywire/haywire"
 on_reload = "none"
 

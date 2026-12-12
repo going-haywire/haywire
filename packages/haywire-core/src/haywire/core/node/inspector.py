@@ -27,6 +27,9 @@ class PortInfo:
     data_type: str | None
     hidden: bool
     deprecation: str
+    stored_type: str | None = None
+    """The registry key of the type a value travels on an edge as: ``INT`` for an
+    ``OPTIONAL[INT]`` port, else ``data_type``. Auto-wiring compares this key."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,16 @@ def _port_type_key(port: Any) -> str | None:
     return getattr(identity, "registry_key", None)
 
 
+def _stored_type_key(port: Any) -> str | None:
+    """The registry key of the type the port's values travel as, or ``None`` for a port without a field."""
+    try:
+        stored = port.stored_type
+    except AttributeError:
+        return None
+    identity = getattr(stored, "class_identity", None)
+    return getattr(identity, "registry_key", None)
+
+
 def _validator_fields(descriptor: Any) -> tuple[str | None, str | None]:
     validator = getattr(descriptor, "_validator", None)
     if validator is None:
@@ -93,6 +106,7 @@ class NodeInstanceInspector:
                     data_type=_port_type_key(port),
                     hidden=bool(port.hidden),
                     deprecation=port.deprecation_warning or "",
+                    stored_type=_stored_type_key(port),
                 )
             )
         return rows

@@ -7,6 +7,8 @@ import pytest
 
 from haywire.core.di import context
 from haywire.core.volumes import (
+    BUILT_IN_KEYS,
+    EXAMPLES_KEY,
     PROJECT_KEY,
     VolumeEntry,
     VolumeStore,
@@ -23,8 +25,8 @@ def _keys(store):
     return [e.key for e in store.entries()]
 
 
-def test_missing_file_lists_only_project(volume_store):
-    assert _keys(volume_store) == [PROJECT_KEY]
+def test_missing_file_lists_only_the_built_in_volumes(volume_store):
+    assert _keys(volume_store) == [PROJECT_KEY, EXAMPLES_KEY]
 
 
 def test_add_is_seen_by_a_fresh_store(tmp_path, volume_store):
@@ -36,7 +38,7 @@ def test_add_is_seen_by_a_fresh_store(tmp_path, volume_store):
 def test_entries_sorted_by_label_after_project(tmp_path, volume_store):
     volume_store.add("user:volume:b", label="beta", description="", location=tmp_path)
     volume_store.add("user:volume:a", label="Alpha", description="", location=tmp_path)
-    assert _keys(volume_store) == [PROJECT_KEY, "user:volume:a", "user:volume:b"]
+    assert _keys(volume_store) == [*BUILT_IN_KEYS, "user:volume:a", "user:volume:b"]
 
 
 def test_update_changes_only_the_given_fields(tmp_path, volume_store):
@@ -47,16 +49,17 @@ def test_update_changes_only_the_given_fields(tmp_path, volume_store):
     assert volume_store.entry(MODELS) == VolumeEntry(MODELS, "My models", "", tmp_path / "n")
 
 
+@pytest.mark.parametrize("key", BUILT_IN_KEYS)
 @pytest.mark.parametrize("op", ["add", "update", "remove", "ensure"])
-def test_project_cannot_be_written(tmp_path, volume_store, op):
+def test_a_built_in_volume_cannot_be_written(tmp_path, volume_store, op, key):
     kwargs = {"label": "P", "description": "", "location": tmp_path}
     calls = {
-        "add": lambda: volume_store.add(PROJECT_KEY, **kwargs),
-        "update": lambda: volume_store.update(PROJECT_KEY, label="P"),
-        "remove": lambda: volume_store.remove(PROJECT_KEY),
-        "ensure": lambda: volume_store.ensure(PROJECT_KEY, **kwargs),
+        "add": lambda: volume_store.add(key, **kwargs),
+        "update": lambda: volume_store.update(key, label="P"),
+        "remove": lambda: volume_store.remove(key),
+        "ensure": lambda: volume_store.ensure(key, **kwargs),
     }
-    with pytest.raises(ValueError, match="project"):
+    with pytest.raises(ValueError, match=key):
         calls[op]()
 
 
@@ -181,13 +184,13 @@ def test_bad_entries_are_skipped_with_a_warning(volume_store, caplog):
         '[volumes."lib:volume:noloc"]\nlabel = "n"\n'
         '[volumes."not-a-key"]\nlocation = "/z"\n'
     )
-    assert _keys(volume_store) == [PROJECT_KEY, user_volume_key("ok")]
+    assert _keys(volume_store) == [*BUILT_IN_KEYS, user_volume_key("ok")]
     assert len(caplog.records) == 4
 
 
-def test_unreadable_file_lists_only_project_and_refuses_writes(tmp_path, volume_store, caplog):
+def test_unreadable_file_lists_only_the_built_in_volumes_and_refuses_writes(tmp_path, volume_store, caplog):
     volume_store.path.write_text("this is [not toml")
-    assert _keys(volume_store) == [PROJECT_KEY]
+    assert _keys(volume_store) == [*BUILT_IN_KEYS]
     assert "unreadable" in caplog.text
     with pytest.raises(ValueError, match="unreadable"):
         volume_store.add(MODELS, label="M", description="", location=tmp_path)
@@ -269,7 +272,7 @@ def test_concurrent_ensure_loses_nothing(tmp_path, volume_store):
     for t in threads:
         t.join()
     fresh = VolumeStore(volume_store.path)
-    assert sorted(_keys(fresh)[1:]) == sorted(keys)
+    assert sorted(_keys(fresh)[len(BUILT_IN_KEYS) :]) == sorted(keys)
 
 
 def test_write_leaves_no_temp_file(tmp_path, volume_store):
