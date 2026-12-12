@@ -1338,7 +1338,7 @@ class GraphEditor(BaseEditor):
                     manager._toolbar_provider.hide()
 
     # ------------------------------------------------------------------
-    # descend / ascend
+    # descend
     # ------------------------------------------------------------------
 
     def descend_into(self, context: SessionContext, card_node_id: str) -> bool:
@@ -1372,17 +1372,6 @@ class GraphEditor(BaseEditor):
 
         self._open_level(context, SubgraphContainer(entry, definition, app.node_factory))
         logger.info(f"GraphEditor: opened subgraph '{definition.key}'")
-        return True
-
-    def ascend(self, context: SessionContext) -> bool:
-        """Go back to the level holding the Group on screen.
-
-        Returns:
-            ``False`` when the document itself is on screen.
-        """
-        if self._active_level == DOCUMENT_LEVEL:
-            return False
-        self._switch_level(context, self._parent_key(self._active_level))
         return True
 
     def _descent_stack(self) -> list[_Level]:
