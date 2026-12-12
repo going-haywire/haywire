@@ -1,106 +1,38 @@
-"""HistoryEditor: the active file's undo history, newest first, with origin, interior path and marker."""
+"""The History editor: the active file's undo history, newest first, with who, where and the marker.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) and the session's real History editor in
+the context slot beside it. Steps are recorded as the user and an agent record them: an edit from the
+browser in a session signed in as ``alice``, a Farmhand call made as ``bot``. A test reads the rows the
+History editor draws: each step's description and the line under it, which name facts the history
+holds (who, the interior's name), never their wording.
+"""
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from nicegui import ui
-from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.editors.history_editor import HistoryEditor, graph_path
-from haybale_graph_editor.states.edit_state import EditState
-from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haywire.core.access import AccessTier
-from haywire.core.graph.editor import Editor
-from haywire.core.session.handlers import _REDRAW_ON_ATTR
-from haywire.core.signals import ActiveGraphMoved, GraphHistoryChanged
-from haywire.core.undo.base_action import ActionBase
-from haywire.core.undo.config import UndoConfig
-from haywire.core.undo.origin import StepOrigin
+from haybale_graph_editor.editors.history_editor import HistoryEditor
+from haybale_graph_editor.farmhands.editor_tools import GraphEditorAddNodeTool, GraphEditorUndoTool
+from haywire.api.workbench import hui
+from haywire.core.access import AccessTier, access_provider, set_access_provider
+from haywire.core.farmhand.context import FarmhandContext
+from haywire.ui.app.tab_slot import TabSlot
+from haywire.ui.components.graph.event_definitions import UserRemoveEvent
 from haywire.ui.editor.identity import SlotName
+from haywire.ui.editor.registry import EditorRegistry
+from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import Inspector, OpenGraph, Studio, browser_sends, open_with_inspector
+from tests.graph_editor.test_graph_editor_levels import _collapse, _enter
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-ALICE = StepOrigin("alice", "a1", "canvas")
-AGENT = StepOrigin("bot", None, "farmhand")
-
-
-def _graph(label: str = "", **subgraphs: Any) -> Any:
-    graph = SimpleNamespace(label=label, subgraphs=subgraphs, graph_id=label or "root")
-    for definition in subgraphs.values():
-        definition.root_graph = graph
-    graph.root_graph = graph
-    return graph
-
-
-class _Step(ActionBase):
-    def __init__(self, name: str, graph: Any):
-        super().__init__(name)
-        self.graph = graph
-
-    def _execute_impl(self) -> None:
-        pass
-
-    def _undo_impl(self) -> None:
-        pass
-
-
-class _Harness:
-    """Draws a HistoryEditor over one open file and redraws it the way its wrapper does."""
-
-    def __init__(self, active: Any, root: Any, *, grouping: bool = False) -> None:
-        config = UndoConfig(
-            enable_auto_grouping=grouping, enable_action_merging=False, grouping_time_window_ms=60_000
-        )
-        self.document = SimpleNamespace(
-            binding_id="doc", display_name="Rig", editor=Editor(root, cast(Any, None), config)
-        )
-        state = GraphAppState()
-        self.published: list[object] = []
-        dispatcher = SimpleNamespace(broadcast=self.published.append)
-        state._dispatcher = lambda: dispatcher  # type: ignore[assignment]
-        state.register(cast(Any, self.document))
-        self.ctx = SimpleNamespace(
-            data={EditState: SimpleNamespace(active_graph=active)}, app_data={GraphAppState: state}
-        )
-        self.wrapper = MagicMock()
-        self.wrapper.redraw.side_effect = self.redraw
-        self.editor = HistoryEditor(self.wrapper)
-        self.container: ui.element | None = None
-
-    @property
-    def history(self) -> Any:
-        return self.document.editor.history_manager
-
-    def mount(self) -> None:
-        self.container = ui.column()
-        self.redraw()
-
-    def redraw(self) -> None:
-        assert self.container is not None
-        self.container.clear()
-        self.editor.draw(self.ctx, self.container)  # type: ignore[arg-type]
-
-    def labels(self) -> list[str]:
-        assert self.container is not None
-        return [el.text for el in self.container.descendants() if isinstance(el, ui.label)]
-
-    def row(self, description: str) -> ui.element:
-        """Return the clickable row whose first label reads ``description``."""
-        assert self.container is not None
-        for el in self.container.descendants():
-            if isinstance(el, ui.label) and el.text == description:
-                row: ui.element = el
-                while "cursor-pointer" not in row._classes:
-                    assert row.parent_slot is not None
-                    row = row.parent_slot.parent
-                return row
-        raise AssertionError(f"no row {description!r}")
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
 @pytest.fixture
@@ -109,115 +41,164 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
 
 
-async def _open(user: User, harness: _Harness) -> None:
-    @ui.page("/")
-    def page() -> None:
-        harness.mount()
-
-    await user.open("/")
-
-
-def test_editor_identity_is_an_edit_tier_context_slot_editor() -> None:
-    identity = HistoryEditor.class_identity
-    assert identity.default_slot is SlotName.CONTEXT
-    assert identity.requires is AccessTier.EDIT
-    assert getattr(HistoryEditor._on_history, _REDRAW_ON_ATTR, ()) == (ActiveGraphMoved, GraphHistoryChanged)
+async def _opened(user: Any, studio: Studio, count: int = 3) -> tuple[OpenGraph, Inspector]:
+    """``count`` nodes in a graph with nothing to undo, open in a session signed in as ``alice``."""
+    studio.session.context.principal = "alice"
+    opened, history = await open_with_inspector(user, studio, nodes=[_PRINT] * count, beside=HistoryEditor)
+    return opened, history
 
 
-def test_graph_path_walks_down_from_the_file() -> None:
-    inner = _graph("Inner")
-    group = _graph("Mixer", inner=inner)
-    root = _graph(group=group)
-
-    assert graph_path(root, root) == []
-    assert graph_path(root, group) == ["Mixer"]
-    assert graph_path(root, inner) == ["Mixer", "Inner"]
-    assert graph_path(root, _graph("Gone")) is None
+def _remove(user: Any, opened: OpenGraph, node: str) -> None:
+    """Remove ``node`` from the canvas on screen, as the browser asks: one step of ``alice``'s."""
+    browser_sends(user, UserRemoveEvent(nodes=[node], edges=[]))
+    opened.entry.editor.add_fence()  # the next step comes after the history's grouping window
 
 
-@pytest.mark.anyio
-async def test_steps_list_newest_first_with_who_and_where(user: User) -> None:
-    group = _graph("Mixer")
-    root = _graph(group=group)
-    harness = _Harness(root, root)
-    harness.history.add_action(_Step("Add node", root), origin=ALICE)
-    harness.history.add_action(_Step("Connect", group), origin=AGENT)
-    await _open(user, harness)
-
-    labels = harness.labels()
-
-    assert labels[0] == "History · Rig"
-    assert labels.index("Connect") < labels.index("Add node")
-    assert any(text.startswith("Farmhand · bot · Mixer · ") for text in labels)
-    assert any(text.startswith("alice · a1 · ") for text in labels)
+async def _agent(tool: Any, opened: OpenGraph, *args: Any) -> None:
+    """Call ``tool`` as the agent ``bot``, on ``opened``'s document."""
+    await tool.run(FarmhandContext(principal="bot"), opened.entry.binding_id, *args)
 
 
-@pytest.mark.anyio
-async def test_an_interiors_history_is_its_files(user: User) -> None:
-    group = _graph("Mixer")
-    root = _graph(group=group)
-    harness = _Harness(group, root)
-    harness.history.add_action(_Step("Add node", group), origin=ALICE)
-    await _open(user, harness)
-
-    assert any("Rig" in text for text in harness.labels())
-    assert "Add node" in harness.labels()
+def _rows(history: Inspector) -> list[Any]:
+    """The step rows the History editor draws, top to bottom."""
+    return [el for el in history.panel.descendants() if "cursor-pointer" in el.classes]
 
 
-@pytest.mark.anyio
-async def test_the_marker_sits_below_the_redo_branch_and_names_the_last_move(user: User) -> None:
-    root = _graph()
-    harness = _Harness(root, root)
-    harness.history.add_action(_Step("one", root), origin=ALICE)
-    harness.history.add_action(_Step("two", root), origin=ALICE)
-    harness.history.undo(origin=AGENT)
-    await _open(user, harness)
-
-    labels = harness.labels()
-    (marker,) = [text for text in labels if text.startswith("Now")]
-    assert marker.startswith("Now · last undo by Farmhand · bot at ")
-    assert labels.index("two") < labels.index(marker) < labels.index("one")
-    assert "opacity-50" in harness.row("two")._classes
-    assert "opacity-50" not in harness.row("one")._classes
+def _texts(row: Any) -> list[str]:
+    """The texts of ``row``: its step's description, then the line under it."""
+    return [el.text for el in row.descendants() if isinstance(el, ui.label)]
 
 
-@pytest.mark.anyio
-async def test_a_click_opens_a_steps_details(user: User) -> None:
-    root = _graph()
-    harness = _Harness(root, root)
-    harness.history.add_action(_Step("one", root), origin=ALICE)
-    await _open(user, harness)
-    assert "_Step" not in harness.labels()
-
-    harness.editor._toggle("0")  # what a click on the row calls
-
-    assert "_Step" in harness.labels()
-    assert "canvas" in harness.labels()
+def _descriptions(history: Inspector) -> list[str]:
+    return [_texts(row)[0] for row in _rows(history)]
 
 
-@pytest.mark.anyio
-async def test_pending_steps_are_tagged_and_a_group_opens_to_its_steps(user: User) -> None:
-    root = _graph()
-    harness = _Harness(root, root, grouping=True)
-    harness.history.add_fence()
-    harness.history.add_action(_Step("one", root), origin=ALICE)
-    await _open(user, harness)
-    assert any(isinstance(el, ui.badge) and el.text == "pending" for el in harness.container.descendants())  # type: ignore[union-attr]
+def _marker(history: Inspector) -> Any:
+    """The row of the undo marker, the one row the undo icon heads; ``None`` before it is drawn."""
+    icons = [el for el in history.panel.descendants() if isinstance(el, ui.icon)]
+    marks = [el for el in icons if el.props.get("name") == hui.icon.undo]
+    slot = marks[0].parent_slot if len(marks) == 1 else None
+    return slot.parent if slot is not None else None
 
-    harness.history.add_action(_Step("two", root), origin=AGENT)
-    harness.history.add_fence()
-    harness.redraw()
-    assert "Group of 2 actions" in harness.labels()
-    assert "fence" in harness.labels()
-    assert "one" not in harness.labels()
 
-    group_key = str(len(harness.history.snapshot()) - 2)
-    harness.editor._toggle(group_key)
+def _marked_by(history: Inspector, who: str) -> bool:
+    marker = _marker(history)
+    return marker is not None and who in _texts(marker)[0]
 
-    assert "one" in harness.labels()
-    assert "two" in harness.labels()
+
+def _order(history: Inspector) -> list[Any]:
+    """The step rows and the marker's row, top to bottom."""
+    marker = _marker(history)
+    return [el for el in history.panel.descendants() if el is marker or "cursor-pointer" in el.classes]
+
+
+def _recorded(opened: OpenGraph) -> list[str]:
+    """The descriptions of the steps the document's history holds, oldest first."""
+    return [
+        entry.description
+        for entry in opened.entry.editor.history_manager.snapshot()
+        if entry.kind != "fence"
+    ]
+
+
+def test_a_viewer_is_offered_no_history(studio, tier):
+    """The history names who did what to a file: it is an editor's view, not a viewer's."""
+    registry = studio.library_service.injector.get(EditorRegistry)
+    key = HistoryEditor.class_identity.registry_key
+    tier(AccessTier.VIEW)
+
+    assert TabSlot(studio.session, SlotName.CONTEXT, registry).add_binding(key, HistoryEditor) is None
+    tier(AccessTier.EDIT)
+    assert TabSlot(studio.session, SlotName.CONTEXT, registry).add_binding(key, HistoryEditor) is not None
+
+
+async def test_steps_list_newest_first_naming_who_recorded_each(studio_user, studio):
+    opened, history = await _opened(studio_user, studio)
+    _remove(studio_user, opened, opened.nodes[0])
+    await _agent(GraphEditorAddNodeTool(), opened, _PRINT)
+
+    assert await eventually(lambda: len(_rows(history)) == 2), "the History editor follows each step"
+    assert _descriptions(history) == list(reversed(_recorded(opened)))
+    agents, alices = (_texts(row)[1] for row in _rows(history))
+    assert "bot" in agents
+    assert "alice" not in agents
+    assert "alice" in alices
+
+
+async def test_a_step_in_a_group_names_the_group_and_belongs_to_the_document(studio_user, studio):
+    """The interior on screen shows its file's history, the Group's name under its own steps."""
+    opened, history = await _opened(studio_user, studio)
+    _remove(studio_user, opened, opened.nodes[0])
+    card = _collapse(studio_user, opened, opened.nodes[1], label="Mixer")
+    _enter(studio_user, card)
+    inside = opened.nodes[1]  # a collapse keeps the node's id inside the Group
+    assert card.node.resolve_definition().get_node_wrapper(inside) is not None
+
+    _remove(studio_user, opened, inside)
+
+    assert await eventually(lambda: _descriptions(history) == list(reversed(_recorded(opened))))
+    newest, *older = _rows(history)
+    assert "Mixer" in _texts(newest)[1]
+    assert not any("Mixer" in _texts(row)[1] for row in older[-1:]), "the document's own step names no Group"
+    headers = [el.text for el in history.panel.descendants() if isinstance(el, ui.label)]
+    assert any(opened.entry.display_name in text for text in headers), "the header names the document"
+
+
+async def test_the_marker_sits_below_the_redo_branch_and_names_who_last_moved_it(studio_user, studio):
+    opened, history = await _opened(studio_user, studio)
+    _remove(studio_user, opened, opened.nodes[0])
+    _remove(studio_user, opened, opened.nodes[1])
+
+    await _agent(GraphEditorUndoTool(), opened)
+
+    assert await eventually(lambda: _marked_by(history, "bot"))
+    undone, done = _rows(history)
+    assert _order(history) == [undone, _marker(history), done]
+    assert "opacity-50" in undone.classes, "a step Redo would apply again is dimmed"
+    assert "opacity-50" not in done.classes
+
+
+async def test_a_click_on_a_row_shows_the_steps_details(studio_user, studio):
+    opened, history = await _opened(studio_user, studio)
+    await _agent(GraphEditorAddNodeTool(), opened, _PRINT)
+    assert await eventually(lambda: len(_rows(history)) == 1)
+    (step,) = [e for e in opened.entry.editor.history_manager.snapshot() if e.kind != "fence"]
+    assert step.origin is not None
+    shown = [el.text for el in history.panel.descendants() if isinstance(el, ui.label)]
+    assert step.action_type not in shown
+
+    UserInteraction(studio_user, {_rows(history)[0]}, None).click()
+
+    shown = [el.text for el in history.panel.descendants() if isinstance(el, ui.label)]
+    assert step.action_type in shown
+    assert step.origin.via in shown
+
+
+def _tagged(row: Any) -> bool:
+    """Whether ``row`` carries a tag: a step still waiting in the grouping window."""
+    return any(isinstance(el, ui.badge) for el in row.descendants())
+
+
+async def test_grouping_window_steps_are_tagged_and_close_into_a_group_that_opens(studio_user, studio):
+    opened, history = await _opened(studio_user, studio)
+    browser_sends(studio_user, UserRemoveEvent(nodes=[opened.nodes[0]], edges=[]))
+    browser_sends(studio_user, UserRemoveEvent(nodes=[opened.nodes[1]], edges=[]))
+    first, second = _recorded(opened)
+    assert await eventually(lambda: len(_rows(history)) == 2)
+    assert all(_tagged(row) for row in _rows(history))
+
+    opened.entry.editor.add_fence()  # the window closes: the two steps are one
+
+    assert await eventually(lambda: len(_rows(history)) == 1)
+    (group,) = _rows(history)
+    assert not _tagged(group)
+    assert [el for el in history.panel.descendants() if isinstance(el, ui.separator)], "the fence is drawn"
+    UserInteraction(studio_user, {group}, None).click()
+    assert _descriptions(history)[1:] == [first, second], "the group opens to its steps, in order"

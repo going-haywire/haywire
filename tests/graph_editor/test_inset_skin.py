@@ -1,224 +1,229 @@
-"""The Inset skin: a Graph-node card whose body shows its interior's stage."""
+"""The Inset skin: a Graph-node card whose body shows its interior's stage.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens a graph as if from its file: three
+adders in a row, the middle one collapsed into a Group with a fourth, unlinked adder, so the Group's
+card has an inlet and an outlet. Inside, the middle adder is on the stage and the fourth is not. The
+card draws with the Inset skin in both views, and a test reads it on the page: its title, its pins
+and its body (``data-hw-inset``). The interior's own cards are ``test_inset_view.py``'s.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
+from nicegui import ui
 
-from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
-from haywire.core.graph.subgraph import SubgraphDefinition
-from haywire.core.graph.types import ChangeReason
-from haywire.core.node.layout import PATCH, STAGE, LayoutChannel
-from haywire.ui.skin.factory import SkinFactory
-from tests.conftest import edit_route, make_node
+from haybale_graph_editor.skins.inset_skin import FAILED_TO_BUILD, NO_INTERIOR, InsetSkin
+from haywire.api.workbench import hui
+from tests.graph_editor.real_editor import OpenGraph, canvas_of, open_graph_editor
+from tests.graph_editor.test_graph_editor_views import _show, _view_on_screen
+from tests.graph_editor.test_selection_toolbar_provider import _icon_of, _toolbar
+from tests.ui.user_wait import eventually
 
-if TYPE_CHECKING:
-    from haywire.barn.builtin.nodes.graph_node import GraphNode
-
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _ADD = "haybale-testing:node:AddFloatProbeNode"
 _CARD = "haywire-core:node:GraphNode"
-
-
-def _noop_page() -> None:
-    pass
-
-
-def _inset_key() -> str:
-    from haybale_graph_editor.skins.inset_skin import InsetSkin
-
-    return InsetSkin.class_identity.registry_key
+_INPUT = "haywire-core:node:SubgraphInputNode"
+_OUTPUT = "haywire-core:node:SubgraphOutputNode"
+_INSET = InsetSkin.class_identity.registry_key
 
 
 @pytest.fixture
-def group(library_system) -> Iterator[tuple[BaseGraph, Any, SubgraphDefinition, Any]]:
-    """A Group card with a one-inlet, one-outlet interface and one staged interior adder."""
-    from haybale_testing.types.test_types import TEST_FLOAT
-    from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY
-    from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
+def anyio_backend() -> str:
+    return "asyncio"
 
-    graph = BaseGraph(
-        filestem="host", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
+
+def _inset(wrapper: Any) -> None:
+    wrapper.node.props.skin = _INSET
+    wrapper.node.props.stage_skin = _INSET
+    wrapper.node.props.on_stage = True
+
+
+def grouped(entry: Any, *, staged: bool = True) -> tuple[Any, Any, Any]:
+    """Collapse the middle of three linked adders, with a fourth, into a Group drawn by the Inset skin.
+
+    The middle adder is on the Group's stage when ``staged``; the fourth never is. Returns the
+    Group's card and the two interior adders.
+    """
+    first, middle, last, loose = entry.graph.node_wrappers
+    assert entry.editor.create_edge(first, "result", middle, "value_a")
+    assert entry.editor.create_edge(middle, "result", last, "value_a")
+    entry.graph.get_node_wrapper(middle).node.props.on_stage = staged
+    card_id, reason = entry.editor.collapse_to_group(
+        node_ids=[middle, loose],
+        card_registry_key=_CARD,
+        input_registry_key=_INPUT,
+        output_registry_key=_OUTPUT,
     )
-    definition = graph.add_subgraph(SubgraphDefinition(key="sg", label="Group"))
-    inlet = make_node(definition, SubgraphInputNode.class_identity.registry_key)
-    outlet = make_node(definition, SubgraphOutputNode.class_identity.registry_key)
-    with inlet.node.rejig():
-        inlet.node.add(TEST_FLOAT.as_outlet("value", label="Value"))
-    with outlet.node.rejig():
-        outlet.node.add(TEST_FLOAT.as_inlet("result", label="Result"))
-    staged = make_node(definition, _ADD)
-    staged.node.props.on_stage = True
-    card = make_node(graph, _CARD, node_data={"store": {SUBGRAPH_KEY: "sg"}})
-    cast("GraphNode", card.node).reconcile_interface()
-    card.node.props.skin = _inset_key()
-    card.node.props.stage_skin = _inset_key()
-    yield graph, card, definition, staged
-    graph._validation.clear()
-    graph.cleanup()
+    assert reason is None, reason
+    card = entry.graph.get_node_wrapper(card_id)
+    _inset(card)
+    interior = card.node.resolve_definition()
+    return card, interior.get_node_wrapper(middle), interior.get_node_wrapper(loose)
 
 
-def _draw(library_system, graph: BaseGraph, wrapper, channel: LayoutChannel) -> UINode:
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        ui_node = UINode(
-            ui.element("div"),
-            wrapper,
-            library_system.injector.get(SkinFactory),
-            edit_route(Editor(graph, library_system.get_node_factory())),
-            channel=channel,
-        )
-        ui_node.refresh(ChangeReason.NODE_ADDED)
-    return ui_node
+async def open_grouped(user: Any, studio: Any, view: str = "patch", **kwargs: Any) -> tuple[OpenGraph, Any]:
+    """An editor on the grouped graph showing ``view``; the Group's card is on its canvas."""
+    made: list[Any] = []
+    opened = await open_graph_editor(
+        user, studio, nodes=[_ADD] * 4, prepare=lambda entry: made.extend(grouped(entry, **kwargs))
+    )
+    card = made[0]
+    await _shown_on(user, opened, view, card)
+    return opened, card
 
 
-def _bodies(ui_node: UINode) -> list[ui.element]:
-    return [e for e in ui_node.container.descendants() if "data-hw-inset" in e._props]
+async def _shown_on(user: Any, opened: OpenGraph, view: str, wrapper: Any) -> None:
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    if view == "stage":
+        _show(user, "stage")
+        assert await eventually(lambda: _view_on_screen(user) == "stage")
+    assert await eventually(lambda: card_of(user, wrapper) is not None), "the canvas has drawn the card"
 
 
-def _outside_body(ui_node: UINode) -> list[ui.element]:
-    inside = {id(d) for body in _bodies(ui_node) for d in body.descendants()}
-    return [e for e in ui_node.container.descendants() if id(e) not in inside]
-
-
-def _labels(elements: list[ui.element]) -> list[str]:
-    """The text labels among *elements*; the title's docs icon is a glyph, not a label."""
-    return [e.text for e in elements if isinstance(e, ui.label) and "data-hw-node-docs" not in e._props]
-
-
-def test_the_inset_is_offered_for_graph_nodes_only(library_system) -> None:
-    from haywire.core.skin.settings import (
-        _graph_node_patch_skin_choices,
-        _graph_node_stage_skin_choices,
-        _patch_skin_choices,
-        _stage_skin_choices,
+def card_of(user: Any, wrapper: Any) -> Any:
+    """The element holding ``wrapper``'s card on the canvas on screen, if drawn."""
+    return next(
+        (el for el in canvas_of(user).descendants() if el.props.get("data-node-id") == wrapper.node_id), None
     )
 
-    key = _inset_key()
-    assert key in _graph_node_patch_skin_choices()
-    assert key in _graph_node_stage_skin_choices()
-    assert key not in _patch_skin_choices()
-    assert key not in _stage_skin_choices()
+
+def bodies(card: Any) -> list[Any]:
+    return [el for el in card.descendants() if "data-hw-inset" in el.props]
 
 
-def test_the_patch_face_is_title_pins_and_body(library_system, group) -> None:
-    graph, card, _definition, _staged = group
-    ui_node = _draw(library_system, graph, card, PATCH)
-    outside = _outside_body(ui_node)
+def _outside_body(card: Any) -> list[Any]:
+    inside = {id(d) for body in bodies(card) for d in body.descendants()}
+    return [el for el in card.descendants() if id(el) not in inside]
 
-    assert len(_bodies(ui_node)) == 1
-    assert _labels(outside) == [card.node.props.label or card.node.identity.label]
-    pins = {
-        e._props["data-pin-id"]
-        for e in outside
-        if "data-pin-id" in e._props and "data-pin-ghost" not in e._props
+
+def _labels(elements: list[Any]) -> list[str]:
+    """The text labels among ``elements``; the title's docs icon is a glyph, not a label."""
+    return [el.text for el in elements if isinstance(el, ui.label) and "data-hw-node-docs" not in el.props]
+
+
+def _pins(elements: list[Any]) -> set[str]:
+    return {
+        el.props["data-pin-id"]
+        for el in elements
+        if "data-pin-id" in el.props and "data-pin-ghost" not in el.props
     }
-    assert pins == {p.id for p in card.node.get_all_ports() if p.has_pin() and not p.is_fold}
-    assert pins
-    ui_node.teardown_subscriptions()
 
 
-def test_the_stage_face_is_the_body_only(library_system, group) -> None:
-    graph, card, _definition, _staged = group
-    ui_node = _draw(library_system, graph, card, STAGE)
-    outside = _outside_body(ui_node)
+async def _skins_offered(user: Any, wrapper: Any) -> dict[str, list[Any]]:
+    """The skins the toolbar's appearance dropdown offers for ``wrapper``, per field name."""
+    toolbar = await _toolbar(user, wrapper.node_id)
+    (anchor,) = [
+        el for el in toolbar.descendants() if isinstance(el, ui.button) and _icon_of(el) == hui.icon.theme
+    ]
+    offered = {}
+    for field in anchor.descendants():
+        name = field.props.get("data-field")
+        if name in ("skin", "stage_skin"):
+            (select,) = [el for el in field.descendants() if isinstance(el, ui.select)]
+            offered[name] = list(select.options)
+    return offered
 
-    assert len(_bodies(ui_node)) == 1
+
+async def test_the_inset_is_offered_for_a_group_and_not_for_a_plain_node(studio_user, studio):
+    opened, card = await open_grouped(studio_user, studio)
+    plain = opened.entry.graph.get_node_wrapper(opened.nodes[0])
+
+    for_group = await _skins_offered(studio_user, card)
+    for_plain = await _skins_offered(studio_user, plain)
+
+    assert set(for_group) == set(for_plain) == {"skin", "stage_skin"}
+    assert all(_INSET in offered for offered in for_group.values())
+    assert not any(_INSET in offered for offered in for_plain.values())
+
+
+async def test_the_patch_face_is_title_pins_and_body(studio_user, studio):
+    _opened, card = await open_grouped(studio_user, studio)
+    drawn = card_of(studio_user, card)
+    outside = _outside_body(drawn)
+
+    assert len(bodies(drawn)) == 1
+    assert _labels(outside) == [card.node.props.label or card.node.identity.label]
+    pins = {p.id for p in card.node.get_all_ports() if p.has_pin() and not p.is_fold}
+    assert pins, "the Group has an interface"
+    assert _pins(outside) == pins
+
+
+async def test_the_stage_face_is_the_body_only(studio_user, studio):
+    _opened, card = await open_grouped(studio_user, studio, view="stage")
+    outside = _outside_body(card_of(studio_user, card))
+
+    assert len(bodies(card_of(studio_user, card))) == 1
     assert _labels(outside) == []
-    assert not [e for e in outside if "data-pin-id" in e._props]
-    ui_node.teardown_subscriptions()
+    assert not [el for el in outside if "data-pin-id" in el.props]
 
 
-def test_the_body_draws_the_staged_interior(library_system, group) -> None:
-    graph, card, _definition, staged = group
-    ui_node = _draw(library_system, graph, card, PATCH)
-    (body,) = _bodies(ui_node)
+async def test_the_body_draws_the_staged_interior(studio_user, studio):
+    _opened, card = await open_grouped(studio_user, studio)
+    (body,) = bodies(card_of(studio_user, card))
 
-    assert [e for e in body.descendants() if e._props.get("data-hw-inset-node") == staged.node_id]
-    ui_node.teardown_subscriptions()
-
-
-def test_an_empty_stage_shows_the_placeholder(library_system, group) -> None:
-    graph, card, _definition, staged = group
-    staged.node.props.on_stage = False
-    ui_node = _draw(library_system, graph, card, PATCH)
-    (body,) = _bodies(ui_node)
-
-    labels = _labels(list(body.descendants()))
-    assert len(labels) == 1
-    assert (staged.node.props.label or staged.node.identity.label) not in labels
-    ui_node.teardown_subscriptions()
+    staged = card.node.resolve_definition().node_wrappers
+    shown = {el.props.get("data-hw-inset-node") for el in body.descendants()} - {None}
+    assert shown == {w.node_id for w in staged.values() if w.node.props.on_stage}
+    assert shown
 
 
-def _inset_on(graph: BaseGraph, wrapper) -> Any:
-    wrapper.node.props.skin = _inset_key()
-    wrapper.node.props.stage_skin = _inset_key()
-    return wrapper
+async def test_an_empty_stage_shows_the_placeholder(studio_user, studio):
+    _opened, card = await open_grouped(studio_user, studio, staged=False)
+    (body,) = bodies(card_of(studio_user, card))
+
+    assert not [el for el in body.descendants() if "data-hw-inset-node" in el.props]
+    assert len(_labels(list(body.descendants()))) == 1, "one line says the stage is empty"
 
 
-def test_a_node_without_an_interior_says_so(library_system, group) -> None:
-    from haybale_graph_editor.skins.inset_skin import NO_INTERIOR
+async def _drawn_alone(user: Any, studio: Any, make: Any) -> list[str]:
+    """Open a graph holding the node ``make(entry)`` returns, drawn by the Inset skin; its body's labels."""
+    made: list[Any] = []
 
-    graph, _card, _definition, _staged = group
-    plain = _inset_on(graph, make_node(graph, _ADD))
-    ui_node = _draw(library_system, graph, plain, PATCH)
-    (body,) = _bodies(ui_node)
+    def prepare(entry: Any) -> None:
+        wrapper = make(entry)
+        assert wrapper is not None
+        _inset(wrapper)
+        made.append(wrapper)
 
-    assert _labels(list(body.descendants())) == [NO_INTERIOR]
-    ui_node.teardown_subscriptions()
+    opened = await open_graph_editor(user, studio, prepare=prepare)
+    await _shown_on(user, opened, "stage", made[0])
+    (body,) = bodies(card_of(user, made[0]))
+    return _labels(list(body.descendants()))
 
 
-def test_a_graph_node_whose_interior_is_missing_says_so(library_system, group) -> None:
-    from haybale_graph_editor.skins.inset_skin import NO_INTERIOR
+async def test_a_node_without_an_interior_says_so(studio_user, studio):
+    labels = await _drawn_alone(studio_user, studio, lambda entry: entry.graph.create_node_wrapper(_ADD))
+
+    assert labels == [NO_INTERIOR]
+
+
+async def test_a_group_whose_interior_is_missing_says_so(studio_user, studio):
     from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY
 
-    graph, _card, _definition, _staged = group
-    unbound = _inset_on(graph, make_node(graph, _CARD, node_data={"store": {SUBGRAPH_KEY: "gone"}}))
-    ui_node = _draw(library_system, graph, unbound, PATCH)
-    (body,) = _bodies(ui_node)
+    def unbound(entry: Any) -> Any:
+        return entry.graph.create_node_wrapper(_CARD, node_data={"store": {SUBGRAPH_KEY: "gone"}})
 
-    assert _labels(list(body.descendants())) == [NO_INTERIOR]
-    ui_node.teardown_subscriptions()
+    assert await _drawn_alone(studio_user, studio, unbound) == [NO_INTERIOR]
 
 
-def test_a_stand_in_says_its_node_failed_to_build(library_system, group) -> None:
-    from haybale_graph_editor.skins.inset_skin import FAILED_TO_BUILD
+async def test_a_stand_in_says_its_node_failed_to_build(studio_user, studio):
+    def stand_in(entry: Any) -> Any:
+        wrapper = entry.graph.create_node_wrapper("haybale-testing:node:NoSuchGroup", position=(0.0, 0.0))
+        assert wrapper.is_stand_in
+        return wrapper
 
-    graph, _card, _definition, _staged = group
-    wrapper = graph.create_node_wrapper("haybale-testing:node:NoSuchGroup", position=(0.0, 0.0))
-    assert wrapper is not None
-    assert wrapper.is_stand_in
-    _inset_on(graph, wrapper)
-    ui_node = _draw(library_system, graph, wrapper, STAGE)
-    (body,) = _bodies(ui_node)
-
-    assert _labels(list(body.descendants())) == [FAILED_TO_BUILD]
-    ui_node.teardown_subscriptions()
+    assert await _drawn_alone(studio_user, studio, stand_in) == [FAILED_TO_BUILD]
 
 
-def test_a_collapsed_inset_has_no_body(library_system, group) -> None:
-    graph, card, _definition, _staged = group
+async def test_a_folded_inset_has_no_body(studio_user, studio):
+    opened, card = await open_grouped(studio_user, studio)
+
     card.node.props.collapsed = True
-    ui_node = _draw(library_system, graph, card, PATCH)
+    opened.entry.graph.force_validation()
 
-    assert _bodies(ui_node) == []
-    ui_node.teardown_subscriptions()
-
-
-def test_redrawing_the_card_releases_the_old_interior_cards(library_system, group) -> None:
-    graph, card, _definition, staged = group
-    factory = library_system.injector.get(SkinFactory)
-    ui_node = _draw(library_system, graph, card, PATCH)
-
-    ui_node.refresh(ChangeReason.NODE_REDRAW_REQUESTED)
-
-    assert len(factory._nodeid_to_factory_subscriber[staged.node_id]) == 1
-    ui_node.teardown_subscriptions()
-    assert staged.node_id not in factory._nodeid_to_factory_subscriber
+    assert await eventually(
+        lambda: card_of(studio_user, card) is not None and not bodies(card_of(studio_user, card))
+    )
