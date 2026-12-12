@@ -1,12 +1,14 @@
 """ComponentDocsEditor — shows detail info for the selected component.
 
 Renders in the right area and follows ``SessionContext.active_component``. Below the
-header come two foldable panels: *Documentation* (the generated page, open) and
-*Identifiers* (key, class, module, menu and usage snippets, folded).
+header come foldable panels: *Documentation* (the generated page, open), for a node or
+macro *Examples* (the example graphs that place it, open), and *Identifiers* (key, class,
+module, menu and usage snippets, folded).
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from nicegui import ui
@@ -50,6 +52,7 @@ class ComponentDocsEditor(BaseEditor):
         self._container = None
         # Which panels are open, kept across components so a fold sticks while clicking through nodes.
         self._expansion: dict[str, bool] = {}
+        self._menu_provider = None
 
     @redraw_on(
         SessionContext.active_component,
@@ -193,6 +196,25 @@ class ComponentDocsEditor(BaseEditor):
                                     "hw-text-muted text-sm italic"
                                 )
 
+                    # ── Examples ──────────────────────────────────────────────
+                    node_factory = getattr(app, "node_factory", None)
+                    examples = (
+                        node_factory.examples_using(registry_key)
+                        if node_factory is not None and comp_type in ("nodes", "macros")
+                        else []
+                    )
+                    if examples:
+                        with hui.expansion_section(
+                            "Examples",
+                            icon=hui.icon.graph,
+                            default_open=True,
+                            state=self._expansion,
+                            panel_key="examples",
+                        ):
+                            with ui.column().classes("w-full gap-0 py-2"):
+                                for example in examples:
+                                    self._render_example(context, registry_key, example)
+
                     # ── Identifiers ───────────────────────────────────────────
                     with hui.expansion_section(
                         "Identifiers",
@@ -213,6 +235,46 @@ class ComponentDocsEditor(BaseEditor):
                             if comp_type in ("nodes", "macros") and menu:
                                 hui.info_row("Menu", menu)
                             self._render_usage(comp_type, module_path, actual_name)
+
+    def _render_example(self, context, registry_key, example):
+        """One example that places the component: its title, its library and the ports it wires.
+
+        An example on this machine opens the file menu (Load into Haystack, …) on a click; one
+        that is not here links to its page in the library's repository.
+        """
+        wired = example.uses.get(registry_key, [])
+        sublabel = example.library + (f" · {', '.join(wired)}" if wired else "")
+        local = example.local_file()
+        if local is not None:
+            row = hui.list_item(example.label or example.path, sublabel=sublabel, caption=example.path)
+            row.mark(f"example-{example.library}-{example.path}")
+            row.on(
+                "click",
+                lambda e, path=local: self._open_file_menu(context, e.args, path),
+                ["clientX", "clientY"],
+            )
+            return
+        with ui.row().classes("w-full items-center no-wrap gap-1"):
+            hui.list_item(
+                example.label or example.path, sublabel=sublabel, caption="Not on this machine"
+            ).mark(f"example-{example.library}-{example.path}")
+            url = example.url()
+            if url:
+                hui.icon_action(
+                    hui.icon.open_external,
+                    tooltip="Open in the library's repository",
+                    on_click=lambda u=url: ui.navigate.to(u, new_tab=True),
+                ).mark(f"example-{example.library}-{example.path}-repository")
+
+    def _open_file_menu(self, context: SessionContext, args: dict, path: Path) -> None:
+        """Open the file menu for *path* at the click in *args* (``clientX``, ``clientY``)."""
+        if self._menu_provider is None:
+            from haybale_studio.editors.file_browser_menu.provider import SessionFileMenuProvider
+
+            self._menu_provider = SessionFileMenuProvider(
+                context=context, session=context.session, panel_registry=context.app.panel_registry
+            )
+        self._menu_provider.on_file_context(pos=(args.get("clientX", 0), args.get("clientY", 0)), path=path)
 
     @staticmethod
     def _render_usage(comp_type: str, module_path: str | None, actual_name: str) -> None:

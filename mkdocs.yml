@@ -234,5 +234,6 @@ nav:
           - pyproject.toml: reference/files/pyproject-toml.md
           - marketstall.toml: reference/files/marketstall-toml.md
           - marketplace.toml: reference/files/marketplace-toml.md
+          - docs/index.json: reference/files/library-index.md
       - Archive:
           - Whitepaper: archive/whitepaper/Haywire_design.md

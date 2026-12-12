@@ -12,10 +12,14 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import urlparse
 
+from haywire.core.di.context import get_workspace_root
 from haywire.core.library.examples import ExampleFile
+from haywire.core.marketstall.host_providers import resolve_host
+from haywire.core.volumes import EXAMPLES_KEY, VolumeError, volume_location
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +95,41 @@ class IndexExample:
     description: str
     uses: dict[str, list[str]] = field(default_factory=dict)
     source: IndexSource = field(default_factory=IndexSource)
+
+    def local_file(self) -> Path | None:
+        """Return the example's file on this machine, or ``None`` when it is not here.
+
+        It is looked for in the library's folder of the Examples volume
+        (``<examples>/<haybale-name>/``), where a download puts it, then at its project path
+        in the open project, where the library's author keeps it.
+        """
+        folder = PurePosixPath(self.source.examples).name or self.library
+        candidates: list[Path] = []
+        try:
+            candidates.append(volume_location(EXAMPLES_KEY) / folder / self.path)
+        except VolumeError:
+            pass  # No project is open: there is no Examples volume to look in.
+        try:
+            if self.source.examples:
+                candidates.append(get_workspace_root() / self.source.examples / self.path)
+        except RuntimeError:
+            pass  # No project is open.
+        return next((file for file in candidates if file.is_file()), None)
+
+    def url(self) -> str | None:
+        """Return the example's page in the library's repository at its release, or ``None``.
+
+        ``None`` when the index names no origin, tag or example folder, or the host is unknown.
+        """
+        source = self.source
+        if not (source.origin and source.ref and source.examples):
+            return None
+        provider = resolve_host(urlparse(source.origin).hostname or "")
+        parsed = provider.parse_origin(source.origin) if provider is not None else None
+        if provider is None or parsed is None:
+            return None
+        owner, repo = parsed
+        return provider.blob_url(owner, repo, source.ref, f"{source.examples.rstrip('/')}/{self.path}")
 
 
 @dataclass(frozen=True)
