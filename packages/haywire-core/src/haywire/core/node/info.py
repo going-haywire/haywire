@@ -143,4 +143,3 @@ class NodeQuery:
         if library is not None and library.label:
             names.append(library.label.lower())
         return all(any(name.startswith(wanted) for name in names if name) for wanted in self.libraries)
-
