@@ -1,154 +1,156 @@
-"""A click on a fold's header writes through the card's edit route: undo, unsaved and level mode apply."""
+"""A click on a fold's header writes through the card's edit route: undo, unsaved and level mode apply.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) draws a Fold Probe's card, its ``solver``
+fold open and its ``advanced`` fold closed. A test clicks a fold's header on the card
+(``data-hw-fold-id``) and reads the node's fold value, the undo history, whether the document has
+something to save, and the card on the page. The level's mode comes from the principal's tier.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import Any, cast
+from pathlib import Path
+from typing import Any
 
 import pytest
-from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haywire.core.access import LevelMode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.edit_route import EditRoute
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
-from haywire.core.graph.types import ChangeReason
-from haywire.core.undo.config import UndoConfig
-from haywire.ui.skin.factory import SkinFactory
+from haybale_graph_editor.skins.split_skin import SplitNodeSkin
+from haywire.core.access import AccessTier, access_provider, set_access_provider
+from haywire.ui.components.number.drag import NumberDrag
+from tests.access_stubs import TierStub
+from tests.graph_editor.real_editor import OpenGraph, canvas_of, open_graph_editor
+from tests.ui.user_wait import eventually
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-_CLIENT: list[Any] = []
-
-
-def _noop_page() -> None:
-    pass
+_FOLDS = "haybale-testing:node:FoldProbeNode"
 
 
 @pytest.fixture
-def nicegui_slot_context():
-    from nicegui import Client
-
-    if not _CLIENT:
-        _CLIENT.append(Client(cast(Any, _noop_page), request=None))
-    with _CLIENT[0]:
-        yield
-
-
-class _Mode:
-    def __init__(self) -> None:
-        self.value = LevelMode.EDIT
-
-    def __call__(self) -> LevelMode:
-        return self.value
+def anyio_backend() -> str:
+    return "asyncio"
 
 
 @pytest.fixture
-def setup(library_system, nicegui_slot_context) -> Iterator[tuple]:
-    from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.VIEW)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
 
-    graph = BaseGraph(
-        filestem="fold route", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
+
+async def _opened(user: Any, studio: Any, tmp_path: Path, prepare: Any = None) -> OpenGraph:
+    """A Fold Probe's card on the canvas; the document saved, so nothing to save and nothing to undo."""
+    opened = await open_graph_editor(user, studio, nodes=[_FOLDS], prepare=prepare)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    opened.entry.save(save_as=tmp_path / "a.haywire")
+    assert not opened.entry.unsaved
+    assert await eventually(lambda: _header(user, opened, "solver") is not None), (
+        "the canvas has drawn the card"
     )
-    wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-    graph._validation.force_immediate_validation()
-    config = UndoConfig(enable_auto_grouping=False, enable_action_merging=False)
-    editor = Editor(graph, library_system.get_node_factory(), undo_config=config)
-    mode = _Mode()
-    route = EditRoute(lambda: editor, mode)
-    yield graph, wrapper, editor, mode, route, library_system.injector.get(SkinFactory)
-    graph._validation.clear()
-    graph.cleanup()
+    return opened
 
 
-def _render(factory: SkinFactory, wrapper, route: EditRoute, skin_key: str | None = None) -> ui.element:
-    key = skin_key or factory._skin_registry.get_default_skin_registry_key()
-    assert key
-    with ui.element("div") as container:
-        factory.render(key, wrapper, route=route)
-    return container
+def _card(user: Any, opened: OpenGraph) -> Any:
+    node = opened.nodes[0]
+    return next((el for el in canvas_of(user).descendants() if el.props.get("data-node-id") == node), None)
 
 
-def _header(container: ui.element, fold_id: str) -> ui.element:
-    return next(e for e in container.descendants() if e._props.get("data-hw-fold-id") == fold_id)
+def _header(user: Any, opened: OpenGraph, fold: str) -> Any:
+    card = _card(user, opened)
+    if card is None:
+        return None
+    return next((el for el in card.descendants() if el.props.get("data-hw-fold-id") == fold), None)
 
 
-def _click(header: ui.element) -> None:
-    listener = next(lis for lis in header._event_listeners.values() if lis.type == "click")
-    assert listener.handler is not None
-    listener.handler()
+def _click(user: Any, opened: OpenGraph, fold: str) -> None:
+    UserInteraction(user, {_header(user, opened, fold)}, None).click()
 
 
-def _labels(container: ui.element) -> list[str]:
-    return [e.text for e in container.descendants() if isinstance(e, ui.label)]
+def _open(opened: OpenGraph, fold: str) -> bool:
+    return opened.entry.graph.get_node_wrapper(opened.nodes[0]).node.value(fold)
 
 
-def test_an_edit_fold_toggle_is_one_undo_step(setup) -> None:
-    graph, wrapper, editor, _mode, route, factory = setup
-    assert wrapper.node.value("solver") is True
+async def test_a_fold_toggle_in_edit_is_one_undo_step(studio_user, studio, tmp_path):
+    opened = await _opened(studio_user, studio, tmp_path)
+    assert _open(opened, "solver") is True
 
-    _click(_header(_render(factory, wrapper, route), "solver"))
+    _click(studio_user, opened, "solver")
 
-    assert wrapper.node.value("solver") is False
-    assert editor.can_undo() is True
-    editor.undo()
-    assert wrapper.node.value("solver") is True
-
-
-def test_an_operate_fold_toggle_marks_unsaved_and_records_nothing(setup) -> None:
-    graph, wrapper, editor, mode, route, factory = setup
-    mode.value = LevelMode.OPERATE
-
-    _click(_header(_render(factory, wrapper, route), "solver"))
-
-    assert wrapper.node.value("solver") is False
-    assert editor.can_undo() is False
-    result = graph._validation.force_immediate_validation()
-    assert result is not None
-    assert result.graph is ChangeReason.GRAPH_CONTENT_CHANGED
+    assert _open(opened, "solver") is False
+    assert opened.entry.editor.undo()
+    assert _open(opened, "solver") is True
+    assert not opened.entry.editor.can_undo()
 
 
-def test_a_view_fold_toggle_is_refused(setup) -> None:
-    graph, wrapper, editor, mode, route, factory = setup
-    mode.value = LevelMode.VIEW
-    header = _header(_render(factory, wrapper, route), "solver")
+async def test_a_fold_toggle_in_operate_marks_unsaved_and_records_nothing(
+    studio_user, studio, tier, tmp_path
+):
+    tier(AccessTier.OPERATE)
+    opened = await _opened(studio_user, studio, tmp_path)
 
-    _click(header)
+    _click(studio_user, opened, "solver")
 
-    assert wrapper.node.value("solver") is True
-    assert header._props["data-hw-fold-open"] == "true"
-    assert editor.can_undo() is False
-
-
-def test_undoing_a_fold_toggle_redraws_the_card(setup) -> None:
-    graph, wrapper, editor, _mode, route, factory = setup
-    _click(_header(_render(factory, wrapper, route), "solver"))
-    graph._validation.force_immediate_validation()
-
-    editor.undo()
-
-    result = graph._validation.force_immediate_validation()
-    assert result is not None
-    assert result.nodes.get(wrapper.node_id) is ChangeReason.NODE_REDRAW_REQUESTED
+    assert _open(opened, "solver") is False
+    assert not opened.entry.editor.can_undo()
+    assert await eventually(lambda: opened.entry.unsaved)
 
 
-def test_the_split_skin_draws_a_fold_as_one_toggle_row(setup) -> None:
-    from haybale_graph_editor.skins.split_skin import SplitNodeSkin
+async def test_a_fold_toggle_in_view_is_refused_and_the_header_stays_open(
+    studio_user, studio, tier, tmp_path
+):
+    tier(AccessTier.VIEW)
+    opened = await _opened(studio_user, studio, tmp_path)
 
-    graph, wrapper, _editor, _mode, route, factory = setup
-    split_key = SplitNodeSkin.class_identity.registry_key
-    card = _render(factory, wrapper, route, skin_key=split_key)
-    assert wrapper.node.value("advanced") is False
-    assert _labels(card).count("Advanced") == 1
-    # epsilon, the closed fold's one child, has no label of its own: it shows as "Float".
-    closed_floats = _labels(card).count("Float")
+    _click(studio_user, opened, "solver")
 
-    _click(_header(card, "advanced"))
+    assert _open(opened, "solver") is True
+    assert _header(studio_user, opened, "solver").props["data-hw-fold-open"] == "true"
+    assert not opened.entry.editor.can_undo()
 
-    assert wrapper.node.value("advanced") is True
-    reopened = _render(factory, wrapper, route, skin_key=split_key)
-    assert _labels(reopened).count("Advanced") == 1
-    assert _labels(reopened).count("Float") == closed_floats + 1
-    assert len([e for e in reopened.descendants() if e._props.get("data-hw-fold-id") == "advanced"]) == 1
+
+async def test_undoing_a_fold_toggle_redraws_the_card(studio_user, studio, tmp_path):
+    """The fold's children come back: the card is drawn anew, not restyled."""
+    opened = await _opened(studio_user, studio, tmp_path)
+    _click(studio_user, opened, "solver")
+    opened.entry.graph.force_validation()
+    drawn = {el.id for el in _card(studio_user, opened).descendants()}
+
+    assert opened.entry.editor.undo()
+    opened.entry.graph.force_validation()
+
+    redrawn = {el.id for el in _card(studio_user, opened).descendants()}
+    assert drawn - redrawn, "the old face is gone"
+    assert redrawn - drawn, "a new face is drawn in its place"
+    assert _header(studio_user, opened, "solver").props["data-hw-fold-open"] == "true"
+
+
+def _split(entry: Any) -> None:
+    (wrapper,) = entry.graph.node_wrappers.values()
+    wrapper.node.props.skin = SplitNodeSkin.class_identity.registry_key
+
+
+async def test_the_split_skin_draws_a_fold_as_one_toggle_row(studio_user, studio, tmp_path):
+    opened = await _opened(studio_user, studio, tmp_path, prepare=_split)
+    assert _open(opened, "advanced") is False
+
+    def headers() -> list[Any]:
+        return [
+            el
+            for el in _card(studio_user, opened).descendants()
+            if el.props.get("data-hw-fold-id") == "advanced"
+        ]
+
+    def fields() -> int:
+        return len([el for el in _card(studio_user, opened).descendants() if isinstance(el, NumberDrag)])
+
+    assert len(headers()) == 1
+    closed = fields()
+
+    _click(studio_user, opened, "advanced")
+    opened.entry.graph.force_validation()
+
+    assert _open(opened, "advanced") is True
+    assert len(headers()) == 1
+    assert await eventually(lambda: fields() == closed + 1), "the fold's one field shows"

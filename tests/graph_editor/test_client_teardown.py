@@ -1,126 +1,109 @@
 """A canvas tears its cards down when the page is discarded, not on every websocket drop.
 
-NiceGUI runs a client's disconnect handlers on every drop, also one the browser
-reconnects from (the page and its DOM stay). A card or widget that tore itself
-down there would stay on screen deaf to every later change.
+NiceGUI runs a client's disconnect handlers on every drop, also one the browser reconnects from (the
+page and its DOM stay). A card or widget that tore itself down there would stay on screen deaf to
+every later change. A real graph editor (``tests/graph_editor/real_editor.py``) draws the cards on a
+NiceGUI page; a drop runs the page client's disconnect handlers, as ``Client.handle_disconnect``
+does, and a discard deletes the client.
+
+A card listens for reloads of its node's skin through the skin factory, which keeps no public count
+of its listeners: two tests read its index.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
 
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
-from haywire.core.graph.types import ChangeReason
-from haywire.core.node.layout import PATCH
+from haywire.ui.components.number.drag import NumberDrag
 from haywire.ui.skin.factory import SkinFactory
-from haywire.ui.widget.base import BaseWidget
-from haywire.ui.widget.factory import WidgetFactory
-from tests.conftest import edit_route, make_node
+from tests.graph_editor.real_editor import OpenGraph, canvas_of, open_graph_editor
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _noop_page() -> None:
-    pass
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-def _client() -> Client:
-    return Client(cast(Any, _noop_page), request=None)
+async def _opened(user: Any, studio: Any) -> OpenGraph:
+    """One adder, its card on the canvas."""
+    opened = await open_graph_editor(user, studio, nodes=[_ADD])
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    assert await eventually(lambda: _card(user, opened.nodes[0]) is not None), (
+        "the canvas has drawn the card"
+    )
+    return opened
 
 
-def _handler_count(client: Client) -> int:
+def _card(user: Any, node: str) -> Any:
+    return next((el for el in canvas_of(user).descendants() if el.props.get("data-node-id") == node), None)
+
+
+def _handlers(user: Any) -> int:
+    client = user.client
     return len(client.disconnect_handlers) + len(client.delete_handlers)
 
 
-def _drop(client: Client) -> None:
-    """Run the disconnect handlers, as ``Client.handle_disconnect`` does on a websocket drop."""
+def _drop(user: Any) -> None:
+    """Run the client's disconnect handlers, as ``Client.handle_disconnect`` does on a websocket drop."""
+    client = user.client
     for handler in list(client.disconnect_handlers):
         client.safe_invoke(handler)
 
 
-@pytest.fixture
-def held_graph(library_system) -> Iterator[BaseGraph]:
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
+def _listening(library_system: Any, node: str) -> int:
+    """How many cards listen for reloads of ``node``'s skin."""
+    return len(library_system.injector.get(SkinFactory)._nodeid_to_factory_subscriber.get(node, ()))
+
+
+async def test_a_card_registers_no_client_handler(studio_user, studio):
+    """Neither the card nor its widgets: a widget anchors its cleanup to its own element."""
+    opened = await _opened(studio_user, studio)
+    before = _handlers(studio_user)
+
+    added = opened.entry.editor.create_wrapper(_ADD, position=(300.0, 10.0))
+    opened.entry.graph.force_validation()
+
+    assert await eventually(lambda: _card(studio_user, added.node_id) is not None)
+    assert [el for el in _card(studio_user, added.node_id).descendants() if isinstance(el, NumberDrag)], (
+        "the card has widgets to check"
     )
-    yield graph
-    graph._validation.clear()
-    graph.cleanup()
+    assert _handlers(studio_user) == before
 
 
-def _card(library_system, graph: BaseGraph, client: Client) -> UINode:
-    wrapper = make_node(graph, _ADD)
-    with client:
-        ui_node = UINode(
-            ui.element("div"),
-            wrapper,
-            library_system.injector.get(SkinFactory),
-            edit_route(Editor(graph, library_system.get_node_factory())),
-            channel=PATCH,
-        )
-        ui_node.refresh(ChangeReason.NODE_ADDED)
-    return ui_node
+async def test_a_card_field_follows_its_port_after_a_drop(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    port = opened.entry.graph.get_node_wrapper(opened.nodes[0]).node.ports["value_a"]
+
+    _drop(studio_user)
+    port.set_value(7.0)
+
+    fields = [el for el in _card(studio_user, opened.nodes[0]).descendants() if isinstance(el, NumberDrag)]
+    assert await eventually(lambda: any(field.value == 7.0 for field in fields))
 
 
-def test_a_card_registers_no_client_handler(library_system, held_graph: BaseGraph) -> None:
-    client = _client()
-    before = _handler_count(client)
+async def test_a_card_keeps_listening_for_its_skin_after_a_drop(studio_user, studio, library_system):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    listening = _listening(library_system, node)
+    assert listening
 
-    ui_node = _card(library_system, held_graph, client)
+    _drop(studio_user)
 
-    # Neither the card nor its widgets: a widget anchors its cleanup to its own element.
-    assert ui_node.current_ui_card is not None
-    assert ui_node.current_ui_card.widget_instances, "the card has widgets to check"
-    assert _handler_count(client) == before
-    ui_node.teardown_subscriptions()
+    assert _listening(library_system, node) == listening
 
 
-def test_a_disconnect_leaves_the_cards_subscribed(library_system, held_graph: BaseGraph) -> None:
-    client = _client()
-    ui_node = _card(library_system, held_graph, client)
-    factory = library_system.injector.get(SkinFactory)
+async def test_discarding_the_page_tears_the_cards_down(studio_user, studio, library_system):
+    opened = await _opened(studio_user, studio)
+    node = opened.nodes[0]
+    assert _listening(library_system, node)
 
-    _drop(client)
+    studio_user.client.delete()
 
-    assert ui_node.wrapper.node_id in factory._nodeid_to_factory_subscriber
-    ui_node.teardown_subscriptions()
-
-
-def test_deleting_the_client_tears_the_canvas_cards_down() -> None:
-    layer = VisualLayerHandlers.__new__(VisualLayerHandlers)
-    card = MagicMock()
-    layer.node_panels = {"n1": card}
-    layer.edge_states = {}
-    client = _client()
-
-    layer._release_on_client_delete(client)
-    client.delete()
-
-    card.teardown_subscriptions.assert_called_once()
-
-
-def test_a_widget_survives_a_disconnect(library_system, held_graph: BaseGraph) -> None:
-    wrapper = make_node(held_graph, _ADD)
-    port = wrapper.node.ports["value_a"]
-    client = _client()
-    with client:
-        widget, _element = library_system.injector.get(WidgetFactory).render_widget(
-            "haywire-core:widget:NumberWidget", port, wrapper.node_id
-        )
-    assert isinstance(widget, BaseWidget)
-
-    _drop(client)
-
-    assert widget._model_dispatch_cb is not None
-    widget.cleanup()
+    assert _listening(library_system, node) == 0

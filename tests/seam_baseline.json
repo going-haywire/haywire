@@ -877,23 +877,10 @@
   "private": 1
  },
  "tests/graph_editor/test_client_teardown.py": {
-  "call_asserts": 1,
-  "mocks": 1,
-  "new": 1,
-  "private": 4
- },
- "tests/graph_editor/test_fold_toggle_route.py": {
-  "private": 10
- },
- "tests/graph_editor/test_history_editor.py": {
-  "mocks": 1,
-  "private": 7
- },
- "tests/graph_editor/test_inset_skin.py": {
-  "private": 10
+  "private": 1
  },
  "tests/graph_editor/test_inset_view.py": {
-  "private": 7
+  "private": 1
  },
  "tests/graph_editor/test_new_node_flow.py": {
   "mocks": 3,
@@ -908,22 +895,12 @@
   "new": 1,
   "private": 4
  },
- "tests/graph_editor/test_stage_folds.py": {
-  "private": 4
- },
- "tests/graph_editor/test_stand_in_canvas.py": {
-  "call_asserts": 1,
-  "mocks": 5
- },
  "tests/graph_editor/test_structure_edits.py": {
   "private": 2
  },
  "tests/graph_editor/test_toolbar_wiring.py": {
   "mocks": 1,
   "private": 2
- },
- "tests/graph_editor/test_ui_node_stage_skin.py": {
-  "private": 10
  },
  "tests/haystack/test_autorestart.py": {
   "mocks": 19,
