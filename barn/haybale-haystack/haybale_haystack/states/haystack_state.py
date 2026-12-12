@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from haybale_graph_editor.notices import GraphNotice
 from haybale_graph_editor.states.graph_app_state import GraphAppState
 from haybale_haystack.graph_entry import EntryKind, GraphEntry
 from haybale_haystack.settings.haystack_settings import HaystackSettings
@@ -25,9 +24,6 @@ from haywire.core.node.factory import NodeFactory
 from haywire.core.state import LibraryStateContainer
 
 logger = logging.getLogger(__name__)
-
-EXAMPLE_NOTICE_KEY = "haybale-haystack:example-travel"
-"""The notice on a graph saved as an example that would not work where its library is installed."""
 
 
 @state(label="Haystack State", description="In-memory registry of open graphs, one entry per file path.")
@@ -451,7 +447,7 @@ class HaystackState(AppState):
             - marks haystack dirty, for a haystack member whose path changed
             - for a file in a project library's example folder, checks it as
               ``haywire docs`` does and keeps the problems on the entry
-              (``example_problems``) and as a graph notice
+              (``example_problems``), which the haystack row shows as a warning
 
         Refuses a save-as on a macro entry: a macro's filestem *is* its registry
         key, so writing it elsewhere would either orphan the key or mint a
@@ -493,21 +489,8 @@ class HaystackState(AppState):
         return renamed_to  # None when no rename; str on rename
 
     def _check_example(self, entry: GraphEntry) -> None:
-        """Check a graph just saved into a project library's example folder; note what would not travel."""
+        """Check a graph just saved into a project library's example folder; keep what would not travel."""
         entry.example_problems = self._example_problems(entry.path)
-        if self._graph_app_state is None:
-            return
-        if not entry.example_problems:
-            self._graph_app_state.retract_notice(entry.binding_id, EXAMPLE_NOTICE_KEY)
-            return
-        lines = "\n".join(f"• {problem}" for problem in entry.example_problems)
-        self._graph_app_state.post_notice(
-            entry.binding_id,
-            GraphNotice(
-                EXAMPLE_NOTICE_KEY,
-                f"This example would not work where its library is installed:\n{lines}",
-            ),
-        )
 
     def _example_problems(self, path: Path | None) -> list[str]:
         if path is None or self._workspace_root is None or path.suffix != ".haywire":

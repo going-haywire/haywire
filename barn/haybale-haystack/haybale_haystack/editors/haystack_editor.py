@@ -11,7 +11,7 @@ from haybale_graph_editor.editors.graph_save_as import open_graph_save_as_dialog
 from haybale_graph_editor.notices import GraphNotice, GraphNoticesChanged
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haybale_haystack.editors.save_as_example import open_save_as_example_dialog
+from haybale_haystack.editors.save_as_example import open_save_as_example_dialog, show_travel_problems
 from haybale_haystack.flow_meter import FlowMeterView
 from haybale_haystack.graph_entry import EntryKind, GraphEntry
 from haybale_haystack.signals import HaystackReloaded, HaystackTeardown
@@ -340,6 +340,7 @@ class HaystackEditor(BaseEditor):
                 )
 
             self._render_notices(eid, context)
+            self._render_example_warning(entry)
 
             # Dirty dot — amber when unsaved, hidden when clean
             if is_unsaved:
@@ -479,6 +480,22 @@ class HaystackEditor(BaseEditor):
             ui.icon(shared or hui.icon.notice).classes("hw-use-props-color hw-text-warning")
         btn.tooltip("\n".join(n.text for n in notices))
         btn.on("click.stop", popup.open)
+
+    @staticmethod
+    def _render_example_warning(entry: GraphEntry) -> None:
+        """Draw a warning triangle when the last save found the example would not travel.
+
+        No tooltip: the problems are lines of text, read in the dialog a click opens.
+        """
+        problems = list(entry.example_problems)
+        if not problems or entry.path is None:
+            return
+        path = entry.path
+        btn = ui.button().props("flat round dense size=xs data-hw-mark=example-travel-warning")
+        with btn:
+            # The icon carries the opt-out: the .hw-panel dim rule beats an inline colour.
+            ui.icon(hui.icon.warning).classes("hw-use-props-color hw-text-warning")
+        btn.on("click.stop", lambda: show_travel_problems(path, problems))
 
     def _render_notice_line(
         self, binding_id: str, notice: GraphNotice, popup: Popup, context: SessionContext

@@ -5,7 +5,8 @@ to ``<examples_path>/<name>.haywire``, the folder the library ships its examples
 save the graph is checked as ``haywire docs`` and the share preflight check it: what it places
 must come from the library and its dependencies, and every file it refers to must travel with
 the library (its own folder of the Examples volume, a library's volume). The problems are
-listed; the file stays.
+listed; the file stays. The same dialog opens from the warning a later save leaves on the
+graph's haystack row (:func:`show_travel_problems`).
 """
 
 from __future__ import annotations
@@ -134,15 +135,22 @@ def _save(
         logger.warning("Could not check the example %s: %s", path, exc)
         return
     if problems:
-        _show_problems(target, path, problems)
+        show_travel_problems(path, problems, target.label)
 
 
-def _show_problems(target: ExampleTarget, path: Path, problems: list[str]) -> None:
+def show_travel_problems(path: Path, problems: list[str], library: str = "") -> Popup:
+    """Open the dialog listing why the example at *path* would not work where its library is installed.
+
+    Args:
+        path: The saved example.
+        problems: One line per problem, from the example check.
+        library: The library's display name; "its library" when empty.
+    """
     popup = Popup(title="This example would not travel", width="480px", closable=True, escape_close=True)
     with popup:
         hui.hint(
-            f"Saved to {path}. Someone who installs {target.label} would miss what these lines name; "
-            "haywire docs reports them and sharing the library refuses them."
+            f"Saved to {path}. Someone who installs {library or 'its library'} would miss what these "
+            "lines name; haywire docs reports them and sharing the library refuses them."
         )
         with ui.column().classes("w-full gap-1 mt-2").mark("save-example-problems"):
             for problem in problems:
@@ -150,3 +158,4 @@ def _show_problems(target: ExampleTarget, path: Path, problems: list[str]) -> No
         with hui.action_row().classes("mt-2"):
             ui.button("OK", on_click=popup.close).props("flat dense")
     popup.open()
+    return popup

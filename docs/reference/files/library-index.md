@@ -115,7 +115,7 @@ example folder (`examples_path`) of one of the project's own libraries (picked i
 with nothing preselected, when the project has more than one), and then lists whatever in it would not travel. The file
 stays where it was saved. Every later save of a graph in such a folder, from the haystack, the
 graph editor or an agent's `save_graph`, runs the same check: the graph's row in the haystack
-carries a notice listing the problems until a save comes back clean, and `save_graph` returns
+carries a warning triangle until a save comes back clean, and a click on it opens the same list, and `save_graph` returns
 them as `example_problems`.
 
 ## Getting a library's examples

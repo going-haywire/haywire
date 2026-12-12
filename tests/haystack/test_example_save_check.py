@@ -10,7 +10,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_haystack.states.haystack_state import EXAMPLE_NOTICE_KEY
 from haywire.core.graph.base import BaseGraph
 from haywire.core.volumes import EXAMPLES_KEY, PROJECT_KEY, VolumePath
 
@@ -59,11 +58,9 @@ def test_saving_an_example_that_would_not_travel_notes_its_problems(haystack, ex
     assert haystack.save_graph(entry)
 
     assert any("media" in problem for problem in entry.example_problems)
-    keys = [notice.key for notice in haystack._graph_app_state.notices(entry.binding_id)]
-    assert EXAMPLE_NOTICE_KEY in keys
 
 
-def test_a_clean_save_clears_the_notice(haystack, example_file):
+def test_a_clean_save_clears_the_problems(haystack, example_file):
     entry = haystack.open_graph(example_file)
     lister = _store(entry, VolumePath(PROJECT_KEY, "media"))
     haystack.save_graph(entry)
@@ -72,7 +69,6 @@ def test_a_clean_save_clears_the_notice(haystack, example_file):
     assert haystack.save_graph(entry)
 
     assert entry.example_problems == []
-    assert haystack._graph_app_state.notices(entry.binding_id) == []
 
 
 def test_a_graph_outside_the_example_folders_is_not_checked(haystack, tmp_path):

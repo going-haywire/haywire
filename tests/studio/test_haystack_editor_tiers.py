@@ -133,6 +133,7 @@ def _entry(*, executing: bool = False) -> SimpleNamespace:
         is_executing=executing,
         kind=EntryKind.GRAPH,
         display_name="a",
+        example_problems=[],
     )
 
 
