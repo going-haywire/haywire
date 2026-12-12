@@ -493,8 +493,10 @@ class HaystackEditor(BaseEditor):
         path = entry.path
         btn = ui.button().props("flat round dense size=xs data-hw-mark=example-travel-warning")
         with btn:
-            # The icon carries the opt-out: the .hw-panel dim rule beats an inline colour.
-            ui.icon(hui.icon.warning).classes("hw-use-props-color hw-text-warning")
+            # The class opts out of the .hw-panel dim rule; the inline !important colour wins over
+            # any other rule: the class alone rendered white in the studio (live check round 3).
+            icon = ui.icon(hui.icon.warning).classes("hw-use-props-color hw-text-warning")
+            icon.style("color: var(--hw-warning) !important;")
         btn.on("click.stop", lambda: show_travel_problems(path, problems))
 
     def _render_notice_line(
