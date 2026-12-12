@@ -113,7 +113,10 @@ and share preflight refuses to publish it.
 **Save as Example**, in a haystack graph's ⋮ menu below *Save as…*, saves the graph into the
 example folder (`examples_path`) of one of the project's own libraries (picked in the dialog,
 with nothing preselected, when the project has more than one), and then lists whatever in it would not travel. The file
-stays where it was saved.
+stays where it was saved. Every later save of a graph in such a folder, from the haystack, the
+graph editor or an agent's `save_graph`, runs the same check: the graph's row in the haystack
+carries a notice listing the problems until a save comes back clean, and `save_graph` returns
+them as `example_problems`.
 
 ## Getting a library's examples
 
