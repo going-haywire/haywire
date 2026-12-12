@@ -559,6 +559,9 @@ STATIC_CSS = (
     " .hw-list-item-active { background-color: var(--hw-bg-active) !important; }"
     " .hw-text-danger  { color: var(--hw-danger) !important; }"
     " .hw-text-warning { color: var(--hw-warning) !important; }"
+    # An icon's glyph may sit in an inner <span>, which the blanket `.hw-panel *` colour rule
+    # matches directly: without this the glyph is body-white whatever colour the icon has.
+    " .q-icon > span { color: inherit !important; }"
     " .hw-text-warning-dim { color: var(--hw-warning-dim) !important; }"
     " .hw-text-success { color: var(--hw-success) !important; }"
     " .hw-text-info    { color: var(--hw-info) !important; }"
