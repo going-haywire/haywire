@@ -121,7 +121,7 @@ async def test_a_tab_never_shown_hears_an_edit_and_stays_as_it_was(studio_user, 
 
 @pytest.mark.xfail(
     strict=True,
-    reason="pass 3b finding: a tab never shown keeps the old key, and closes when it is first clicked",
+    reason="#496: a tab never shown keeps the old key, and closes when it is first clicked",
 )
 async def test_a_tab_never_shown_follows_a_save_as_of_its_document(studio_user, studio, tmp_path):
     """A tab not shown yet has drawn nothing, so it has no document of its own to match the new key by.
