@@ -456,18 +456,13 @@ class LibraryStateContainer:
         new_cls = event.affected_class
         if new_cls is None:
             return
+        # The library is already fully enabled: on_enable runs now, and the
+        # key goes back into _enabled_registry_keys (the remove above dropped
+        # it), so a later on_library_enabled does not call on_enable again.
         if issubclass(new_cls, SessionState):
-            self._add_session_class(new_cls, event.registry_key)
-            # on_enable immediately — library is already fully enabled.
-            bag = self._sessions.get(event.registry_key, {})
-            for instance in bag.values():
-                self._call_on_enable(instance)
+            self._add_session_class(new_cls, event.registry_key, call_on_enable=True)
         elif issubclass(new_cls, AppState):
-            self._add_app_class(new_cls, event.registry_key)
-            # on_enable immediately — library is already fully enabled.
-            reloaded_app_instance: AppState | None = self._app.get(event.registry_key)
-            if reloaded_app_instance is not None:
-                self._call_on_enable(reloaded_app_instance)
+            self._add_app_class(new_cls, event.registry_key, call_on_enable=True)
         else:
             logger.warning(
                 "LibraryStateContainer ignored class %s for %s: not a subclass of "
@@ -486,7 +481,8 @@ class LibraryStateContainer:
 
         call_on_enable=False (default) — deferred to on_library_enabled.
         call_on_enable=True  — library already enabled; call on_enable now
-                               (hot-install / re-scan of running library).
+                               (hot-install, re-scan or hot reload of a
+                               running library).
         """
         if registry_key in self._app:
             return  # idempotent
