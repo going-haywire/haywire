@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | design agreed 2026-12-12; plan awaits the owner's word |
+| Status | decided 2026-12-12 (go: 1 a · 2 b · 3 a); S1–S3 implemented on `feat/library-index` |
 | Issue | [#489](https://github.com/going-haywire/haywire/issues/489), branch `feat/library-index` |
 | Follow-ups | [#505](https://github.com/going-haywire/haywire/issues/505) download + Save as Example (S4) · [#506](https://github.com/going-haywire/haywire/issues/506) marketplace: libraries not yet installed (S5) · [#507](https://github.com/going-haywire/haywire/issues/507) haystack and file pickers by volume |
 | Builds on | [#490](https://github.com/going-haywire/haywire/pull/490) node search ([plan](2026-12-11-canvas-node-search.md)) |
@@ -179,13 +179,19 @@ control drag (`in:EXEC`); `type:` and `lib:` without a drag; Component Detail of
 haybale-example node lists its example, which opens with its asset resolving. Table in the PR
 body.
 
-## For the owner's word
+## Decided at the plan's review
 
-1. **Index fields** as drafted above. a) yes · b) changes named in reply.
-2. **Hidden ports.** `_try_auto_wire` can wire a hidden port today. a) `port_fits` keeps that ·
-   b) `port_fits` skips hidden ports, for auto-wire and search alike (a node never wires to a
-   pin the user cannot see).
-3. **Examples volume** key `haywire-core:volume:examples`, label "Examples". a) yes · b) other
-   name.
+1 a: the index fields as drafted. 2 b: `port_fits` skips hidden ports, for auto-wire and
+search alike. 3 a: the Examples volume is `haywire-core:volume:examples`, label "Examples".
 
-Recommended: 1 a · 2 b · 3 a
+## As built
+
+- `drag_token` lives in the graph editor's search panel, not in core: a library may import
+  no new internal name (ADR 0084, `tests/api/allowlist.py`). The graph editor's allowlist
+  swaps `wires_match` for `port_fits`.
+- An example on this machine opens the file menu (*Load into Haystack*, …) from Component
+  Detail: haybale-studio cannot reach the haystack, and the file menu is its existing way
+  there. Opening it straight into a graph tab needs a new name (a signal or a surface):
+  left for #505 or #507.
+- Share preflight offers `use_library_examples_folder` (sets `examples_path` to the
+  library's own folder); the wizard passes it the library.
