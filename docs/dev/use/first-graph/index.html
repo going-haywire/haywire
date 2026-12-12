@@ -5758,19 +5758,22 @@ node gives Print its message. Then run it.</p>
    its row in the Haystack says <em>not saved</em>.</li>
 </ol>
 <h2 id="2-three-nodes">2. Three nodes<a class="headerlink" href="#2-three-nodes" title="Permanent link">&para;</a></h2>
-<p>A node appears with its top left corner where you right-clicked, so leave room around each.</p>
+<p>A node appears with its top left corner where the pointer was, so leave room around each.</p>
 <ol>
-<li>Right-click an empty spot of the graph, near its top left. A menu opens with a
-   <strong>Search nodes...</strong> field. Type <code>begin</code> and click <strong>Begin Play Event</strong>. This node starts
-   the graph's work once, each time the graph starts.</li>
-<li>Right-click a free spot to the right of it, search <code>print</code> and click <strong>Print</strong>. Print
-   writes its message to the studio's log. Its <strong>String</strong> field holds the message,
-   <em>Hello, World!</em> for now.</li>
-<li>Right-click a free spot below Begin Play Event, search <code>text</code> and click <strong>Text</strong>. A Text
-   node holds a line you type.</li>
+<li>Click an empty spot of the graph, near its top left, and press <strong>Shift+A</strong>. The node
+   search opens there, ready to type. Type <code>begin</code> and click <strong>Begin Play Event</strong> (Enter
+   takes the highlighted result). This node starts the graph's work once, each time the
+   graph starts.</li>
+<li>Point at a free spot to the right of it, press <strong>Shift+A</strong>, type <code>print</code> and pick
+   <strong>Print</strong>. Print writes its message to the studio's log. Its <strong>String</strong> field holds the
+   message, <em>Hello, World!</em> for now.</li>
+<li>Point at a free spot below Begin Play Event, press <strong>Shift+A</strong>, type <code>text</code> and pick
+   <strong>Text</strong>. A Text node holds a line you type.</li>
 </ol>
-<p>The <strong>+</strong> beside the search field lists every node by category instead. To move a node, drag
-it by its title; Cmd+Z (Ctrl+Z) undoes a step.</p>
+<p>The words you type can come in any order. ↑ and ↓ move through the results, Esc closes the
+search. Right-clicking an empty spot opens a menu that lists every node by category instead;
+its magnifier icon opens the same search. To move a node, drag it by its title; Cmd+Z
+(Ctrl+Z) undoes a step.</p>
 <h2 id="3-two-wires">3. Two wires<a class="headerlink" href="#3-two-wires" title="Permanent link">&para;</a></h2>
 <p>The round dots on a node's edges are its <strong>pins</strong>: inlets on the left, outlets on the right.
 A wire runs from an outlet to an inlet. Click the first pin, then click the second; Esc

@@ -9999,10 +9999,12 @@ to set their own base text colour.</p>
 </span></code></pre></div>
 <h3 id="94-scrollbar-style">9.4 Scrollbar Style<a class="headerlink" href="#94-scrollbar-style" title="Permanent link">&para;</a></h3>
 <p>Quasar's <code>QScrollArea</code> renders a custom scrollbar. Style it via the
-<code>thumb-style</code> and <code>bar-style</code> props — do not use <code>::-webkit-scrollbar</code> CSS.</p>
+<code>thumb-style</code> and <code>bar-style</code> props — do not use <code>::-webkit-scrollbar</code> CSS.
+Both take an object, bound with <code>:</code>: a style string breaks the rendering of
+the element and everything around it (a popup then never shows).</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-44-1"><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a><span class="n">ui</span><span class="o">.</span><span class="n">scroll_area</span><span class="p">()</span><span class="o">.</span><span class="n">props</span><span class="p">(</span>
-</span><span id="__span-44-2"><a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a>    <span class="s1">&#39;thumb-style=&quot;background: var(--hw-border-strong); border-radius: 4px; width: 4px;&quot;&#39;</span>
-</span><span id="__span-44-3"><a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a>    <span class="s1">&#39; bar-style=&quot;background: transparent; width: 4px;&quot;&#39;</span>
+</span><span id="__span-44-2"><a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a>    <span class="s2">&quot;:thumb-style=</span><span class="se">\&quot;</span><span class="s2">{background: &#39;var(--hw-border-strong)&#39;, borderRadius: &#39;4px&#39;, width: &#39;4px&#39;}</span><span class="se">\&quot;</span><span class="s2">&quot;</span>
+</span><span id="__span-44-3"><a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a>    <span class="s2">&quot; :bar-style=</span><span class="se">\&quot;</span><span class="s2">{background: &#39;transparent&#39;, width: &#39;4px&#39;}</span><span class="se">\&quot;</span><span class="s2">&quot;</span>
 </span><span id="__span-44-4"><a id="__codelineno-44-4" name="__codelineno-44-4" href="#__codelineno-44-4"></a><span class="p">)</span>
 </span></code></pre></div>
 <p><strong>Rule:</strong> Scrollbars are 4px wide, use <code>--hw-border-strong</code> for the thumb, and
