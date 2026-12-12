@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-12 (go: 1 a · 2 b · 3 a); S1–S3 implemented on `feat/library-index` |
+| Status | decided 2026-12-12 (go: 1 a · 2 b · 3 a); S1–S3 implemented on `feat/library-index`; live-checked ([round 1](https://github.com/going-haywire/haywire/pull/508#live-check)) |
 | Issue | [#489](https://github.com/going-haywire/haywire/issues/489), branch `feat/library-index` |
 | Follow-ups | [#505](https://github.com/going-haywire/haywire/issues/505) download + Save as Example (S4) · [#506](https://github.com/going-haywire/haywire/issues/506) marketplace: libraries not yet installed (S5) · [#507](https://github.com/going-haywire/haywire/issues/507) haystack and file pickers by volume |
 | Builds on | [#490](https://github.com/going-haywire/haywire/pull/490) node search ([plan](2026-12-11-canvas-node-search.md)) |
