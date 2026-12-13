@@ -7,7 +7,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from haywire.core.volumes.keys import BUILT_IN_KEYS, volume_owner
+from haywire.core.volumes.keys import BUILT_IN_KEYS, EXAMPLES_KEY, volume_owner
 from haywire.core.volumes.store import VolumeStore, get_volume_store
 from haywire.core.volumes.value import VolumePath
 
@@ -63,6 +63,10 @@ def volume_location(key: str, store: VolumeStore | None = None) -> Path:
 def resolve_volume_path(path: VolumePath, store: VolumeStore | None = None) -> Path:
     """Return where *path* is on this machine: its volume's location joined with ``relative``.
 
+    In the Examples volume, ``<haybale-name>/…`` for a library of the open project resolves
+    into that library's ``examples_path`` (see ``project_examples_folder``), where its
+    examples are kept; every other path into the volume's location.
+
     The location is used as configured, even when it is a symlink. A symlink inside
     the volume is followed only to check that it stays inside; the returned path
     keeps it. Never creates anything; the path need not exist.
@@ -84,6 +88,10 @@ def resolve_volume_path(path: VolumePath, store: VolumeStore | None = None) -> P
     parts = PurePosixPath(relative).parts
     if ".." in parts:
         raise VolumeEscapeError(path, "'..' is not allowed in a volume path")
+    if path.volume == EXAMPLES_KEY and parts:
+        folder = _project_examples_folder(parts[0])
+        if folder is not None:
+            root, parts = folder, parts[1:]
     target = root.joinpath(*parts)
     if not _has_symlink(root, parts):
         return target
@@ -103,7 +111,9 @@ def volume_path_of(path: Path, store: VolumeStore | None = None) -> VolumePath |
 
     *path* is an absolute path on this machine. When several volumes hold it (the Examples
     volume inside the project folder), the one whose location is deepest wins; between two
-    at the same location, the first in :func:`list_volumes` order. Symlinks in *path* and
+    at the same location, the first in :func:`list_volumes` order. A project library's
+    example folder counts as ``<haybale-name>/`` of the Examples volume, as
+    :func:`resolve_volume_path` resolves it. Symlinks in *path* and
     in the locations are resolved for the comparison. A volume with no location is skipped.
 
     Example::
@@ -116,21 +126,56 @@ def volume_path_of(path: Path, store: VolumeStore | None = None) -> VolumePath |
         target = path.resolve()
     except (OSError, RuntimeError):
         return None
+    roots: list[tuple[Path, str, str]] = [
+        (entry.location, entry.key, "")
+        for entry in (store if store is not None else get_volume_store()).entries()
+        if entry.location is not None
+    ]
+    roots.extend((folder, EXAMPLES_KEY, name) for name, folder in _project_example_folders())
     best: tuple[int, VolumePath] | None = None
-    for entry in (store if store is not None else get_volume_store()).entries():
-        if entry.location is None:
-            continue
+    for location, key, prefix in roots:
         try:
-            root = entry.location.resolve()
+            root = location.resolve()
         except (OSError, RuntimeError):
             continue
         if not target.is_relative_to(root):
             continue
         depth = len(root.parts)
         if best is None or depth > best[0]:
-            relative = target.relative_to(root).as_posix()
-            best = (depth, VolumePath(entry.key, "" if relative == "." else relative))
+            inside = target.relative_to(root).as_posix()
+            relative = "/".join(part for part in (prefix, inside) if part and part != ".")
+            best = (depth, VolumePath(key, relative))
     return best[1] if best is not None else None
+
+
+def _project_examples_folder(haybale_name: str) -> Path | None:
+    """Where the open project's library *haybale_name* keeps its examples; ``None`` without one."""
+    # cycle: the library system imports the types, which import this package
+    from haywire.core.di.config import get_library_system
+    from haywire.core.di.context import get_workspace_root
+    from haywire.core.library.examples import project_examples_folder
+
+    try:
+        registry = get_library_system().get_library_registry()
+        project_root = get_workspace_root()
+    except RuntimeError:
+        return None  # No project or no library system: no project library to look for.
+    return project_examples_folder(registry, project_root, haybale_name)
+
+
+def _project_example_folders() -> list[tuple[str, Path]]:
+    """Each library of the open project with the folder it keeps its examples in."""
+    # cycle: the library system imports the types, which import this package
+    from haywire.core.di.config import get_library_system
+    from haywire.core.di.context import get_workspace_root
+    from haywire.core.library.examples import example_targets
+
+    try:
+        registry = get_library_system().get_library_registry()
+        project_root = get_workspace_root()
+    except RuntimeError:
+        return []  # No project or no library system: no project library to look for.
+    return [(target.haybale_name, target.folder) for target in example_targets(registry, project_root)]
 
 
 def _has_symlink(root: Path, parts: tuple[str, ...]) -> bool:

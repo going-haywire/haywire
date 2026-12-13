@@ -194,6 +194,7 @@ COMPONENT = [
     "type",
     "volume_location",
     "volume_name",
+    "volume_path_of",
     "watch",
     "widget",
     "widget_node_stage_skin_choices",
