@@ -17,7 +17,6 @@ ContextBar).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import ClassVar, Literal
 
 from nicegui import ui
@@ -45,20 +44,6 @@ class IconSlot(Slot):
     _expands_on_reveal: ClassVar[bool] = True
 
     _ORIENTATION: ClassVar[Literal["horizontal", "vertical"]] = "horizontal"
-
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self._footer_renderer: Callable[[], None] | None = None
-
-    def set_footer(self, renderer: Callable[[], None] | None) -> None:
-        """Install a renderer for the bar's footer region.
-
-        Framework chrome that is not an editor tab, shaped as a region rather
-        than a single hook so a second icon (settings, in the VS Code idiom)
-        does not need a new seam. No slot sets one today: the account icon it
-        was made for sits in the TopBar.
-        """
-        self._footer_renderer = renderer
 
     # ------------------------------------------------------------------
     # Rendering
@@ -162,7 +147,3 @@ class IconSlot(Slot):
                         active_tab = tab
             if active_tab is not None:
                 tabs.value = active_tab
-
-        if self._footer_renderer is not None:
-            ui.space()
-            self._footer_renderer()

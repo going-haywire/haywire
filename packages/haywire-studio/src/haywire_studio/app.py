@@ -331,15 +331,12 @@ class HaywireApp:
                 "Farmhand: failed to write studio identity sidecar", exc_info=True
             )
 
-    def save_workspace(self, shell=None, active_graph_path=None) -> None:
+    def save_workspace(self, shell=None) -> None:
         """Save workspace snapshot atomically.
 
         Args:
             shell: The active AppShell. When provided, collects the current slot
                 snapshot from it. When None, re-saves the existing snapshot.
-            active_graph_path: Path of the currently active graph (unused here;
-                retained for call-site compatibility — callers that need to persist
-                haystack state call persistence.dump_haystack before this).
         """
         snapshot = self.workspace_manager.snapshot.copy()
         if shell is not None:
@@ -350,10 +347,6 @@ class HaywireApp:
     # ------------------------------------------------------------------
     # UI creation
     # ------------------------------------------------------------------
-
-    def setup_services(self):
-        """Stub kept for compatibility."""
-        pass
 
     def create_ui(self):
         """Register NiceGUI page routes."""

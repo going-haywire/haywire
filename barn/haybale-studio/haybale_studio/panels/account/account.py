@@ -1,4 +1,4 @@
-"""Account-menu panels — behind the account_circle icon in the ACTION bar footer.
+"""Account-menu panels — behind the account_circle icon at the right end of the TopBar.
 
 These are ordinary panels on ``AccountMenuSurface``, so the shared panel gate filters
 them by ``requires=`` with no special case, and the menu does not open at all

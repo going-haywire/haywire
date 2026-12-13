@@ -72,7 +72,7 @@ class AccountActions(Protocol):
 
 
 class AccountMenuSurface(Surface):
-    """The menu behind the ``account_circle`` icon in the ACTION bar footer.
+    """The menu behind the ``account_circle`` icon at the right end of the TopBar.
 
     Always applies — its entries are access-filtered by the shared panel
     gate, and a menu whose tree draws nothing does not open at all. So a

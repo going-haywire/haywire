@@ -1684,10 +1684,6 @@
   "mocks": 8,
   "private": 2
  },
- "tests/ui/test_shell_account_chrome.py": {
-  "mocks": 2,
-  "private": 2
- },
  "tests/ui/test_shell_keymap.py": {
   "call_asserts": 6,
   "mocks": 1,

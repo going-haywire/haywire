@@ -10,8 +10,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from haywire.core.di.config import LibrarySystemService
     from haywire.core.node.factory import NodeFactory
     from haywire.core.node.registry import NodeRegistry
@@ -40,11 +38,7 @@ class IAppState(Protocol):
     library_state_container: LibraryStateContainer
     """Pool of live LibraryState instances."""
 
-    def save_workspace(
-        self,
-        shell: AppShell | None = None,
-        active_graph_path: Path | None = None,
-    ) -> None:
+    def save_workspace(self, shell: AppShell | None = None) -> None:
         """Persist the workspace layout snapshot.
 
         Declared here because the framework calls it: the topbar's save button
