@@ -45,6 +45,8 @@ class GraphAppState(AppState):
     def __init__(self) -> None:
         super().__init__()
         self._graphs: dict[str, GraphContainer] = {}
+        # Each rekey's old binding_id → the one it moved to, for a holder that knows only the old key.
+        self._moved: dict[str, str] = {}
         self._graphs_listeners: list[Callable[[], None]] = []
         self._notices: dict[str, dict[str, GraphNotice]] = {}
         self._notices_lock = threading.Lock()
@@ -120,6 +122,7 @@ class GraphAppState(AppState):
         if replaced is not None and replaced is not container:
             replaced.editor.history_manager.remove_listener(self._on_history_changed)
         self._graphs[container.binding_id] = container
+        self._moved.pop(container.binding_id, None)  # the key names this container now
         container.editor.history_manager.add_listener(self._on_history_changed)
         findings = getattr(container.editor.graph, "library_compatibility_findings", None) or []
         for i, finding in enumerate(findings):
@@ -167,6 +170,23 @@ class GraphAppState(AppState):
                 return container
         return None
 
+    def follow(self, binding_id: str) -> GraphContainer | None:
+        """Find the container a rekey moved away from ``binding_id``, or None.
+
+        For a holder that knows only the key it was bound to, not the graph:
+        a tab never shown has no document of its own to pass to
+        :meth:`get_by_graph`. Follows successive rekeys to the container that
+        holds the last of them.
+        """
+        seen: set[str] = set()
+        while binding_id in self._moved and binding_id not in seen:
+            seen.add(binding_id)
+            binding_id = self._moved[binding_id]
+            container = self._graphs.get(binding_id)
+            if container is not None:
+                return container
+        return None
+
     def rekey(self, old_id: str, new_id: str) -> None:
         """Move a container from ``old_id`` to ``new_id``.
 
@@ -175,7 +195,8 @@ class GraphAppState(AppState):
         libraries call this after a save-as that changes the container's
         identity. No-op when ``old_id`` is unknown or identical to ``new_id``.
         When ``new_id`` is already occupied, the destination is overwritten —
-        see test_rekey_overwrites_existing_destination.
+        see test_rekey_overwrites_existing_destination. ``old_id`` keeps
+        leading to the container through :meth:`follow`.
         """
         if old_id == new_id:
             return
@@ -183,6 +204,8 @@ class GraphAppState(AppState):
         if container is None:
             return
         self._graphs[new_id] = container
+        self._moved[old_id] = new_id
+        self._moved.pop(new_id, None)  # new_id resolves itself again
         with self._notices_lock:
             moved = self._notices.pop(old_id, None)
             if moved is not None:
