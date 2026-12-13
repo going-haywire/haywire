@@ -25,20 +25,28 @@ class SessionFileMenuProvider(BaseContextMenuProvider):
     # Intent
     # ------------------------------------------------------------------
 
-    def on_file_context(self, pos: tuple[float, float], path: Path) -> None:
-        """User right-clicked a file at screen position ``pos``."""
+    def on_file_context(self, pos: tuple[float, float], path: Path, *, example: bool = False) -> None:
+        """User right-clicked a file at screen position ``pos``.
+
+        ``example`` opens the menu for an example graph, without the entries that open the
+        file in an editor (see ``FileBrowserState.right_clicked_example``).
+        """
         from haybale_studio.states.file_browser_state import FileBrowserState
         from haybale_studio.surfaces import FileMenu
 
         # Set transient menu state
-        self._context.data[FileBrowserState].right_clicked_file = path
+        state = self._context.data[FileBrowserState]
+        state.right_clicked_example = example
+        state.right_clicked_file = path
 
         def _on_close() -> None:
             # Q8A: clear right_clicked_file on dismissal
             try:
-                self._context.data[FileBrowserState].right_clicked_file = None
+                state = self._context.data[FileBrowserState]
             except KeyError:
-                pass
+                return  # The session is gone: there is no menu state left to clear.
+            state.right_clicked_file = None
+            state.right_clicked_example = False
 
         self._open_menu(FileMenu, pos, on_close=_on_close)
 

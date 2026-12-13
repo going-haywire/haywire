@@ -114,43 +114,84 @@ async def test_a_library_without_example_files_has_no_row(user: User, project, t
     await user.should_not_see(marker="library-examples")
 
 
-async def _open_remote(user: User) -> None:
-    from haybale_marketplace.editors._overview_examples import render_remote_examples
-    from tests.marketstall.fake_remote import ROW
+# ── The Examples tab (#506) ──────────────────────────────────────────────────
+
+
+def _graph(path: str, label: str, description: str = ""):
+    from haywire.core.library.examples import ExampleGraph
+
+    return ExampleGraph(path=path, label=label, description=description)
+
+
+def _shipped():
+    from haywire.core.library.index import IndexFile
+    from tests.marketstall.fake_remote import index
+
+    return IndexFile.from_json(index())  # faces.haywire, "Mask the faces"
+
+
+@pytest.mark.unit
+def test_an_installed_library_lists_what_its_release_ships_and_what_is_here(tmp_path) -> None:
+    """A graph only in the index has no file (an inert row); one here has its file. By label."""
+    from haybale_marketplace.editors._overview_examples import installed_examples
+    from haywire.core.library.examples import LocalExample
+
+    own = LocalExample("haybale-remote", tmp_path / "own.haywire", _graph("own.haywire", "My own"))
+
+    entries = installed_examples(_shipped(), [own])
+
+    assert [(entry.label, entry.file) for entry in entries] == [
+        ("Mask the faces", None),
+        ("My own", tmp_path / "own.haywire"),
+    ]
+
+
+@pytest.mark.unit
+def test_a_downloaded_example_is_listed_from_its_file(tmp_path) -> None:
+    """What is here is what loads: its title, as edited, wins over the index's."""
+    from haybale_marketplace.editors._overview_examples import installed_examples
+    from haywire.core.library.examples import LocalExample
+
+    edited = LocalExample(
+        "haybale-remote", tmp_path / "faces.haywire", _graph("faces.haywire", "Faces, edited")
+    )
+
+    (entry,) = installed_examples(_shipped(), [edited])
+
+    assert (entry.label, entry.file) == ("Faces, edited", tmp_path / "faces.haywire")
+
+
+@pytest.mark.unit
+def test_a_library_not_installed_lists_its_index_examples_without_files() -> None:
+    from haybale_marketplace.editors._overview_examples import remote_examples
+
+    (entry,) = remote_examples(_shipped())
+
+    assert (entry.path, entry.label, entry.file) == ("faces.haywire", "Mask the faces", None)
+    assert remote_examples(None) == []
+
+
+async def _open_rows(user: User, entries, opened: list) -> None:
+    from haybale_marketplace.editors._overview_examples import render_example_rows
 
     @ui.page("/")
     def page() -> None:
-        render_remote_examples(ROW)
+        render_example_rows(entries, lambda file, args: opened.append(file))
 
     await user.open("/")
 
 
 @pytest.mark.anyio
-async def test_a_library_not_installed_lists_the_examples_of_its_release(
-    user: User, monkeypatch, tmp_path
-) -> None:
-    """The examples are the signal for deciding to install it (#506)."""
-    from tests.marketstall import fake_remote
+async def test_an_example_here_opens_its_file_menu_and_one_elsewhere_is_inert(user: User, tmp_path) -> None:
+    """Until the examples are downloaded there is nothing to load: the row does nothing (#506)."""
+    from haybale_marketplace.editors._overview_examples import ExampleEntry
 
-    fake_remote.serve_index(monkeypatch, tmp_path)
+    opened: list[Path] = []
+    here = ExampleEntry("own.haywire", "My own", "", tmp_path / "own.haywire")
+    elsewhere = ExampleEntry("faces.haywire", "Mask the faces", "Finds faces.")
+    await _open_rows(user, [here, elsewhere], opened)
 
-    await _open_remote(user)
-
-    await user.should_see(marker="library-remote-example-faces.haywire")
-    hrefs = {link.props["href"] for link in user.find(ui.link).elements}
-    assert hrefs == {"https://github.com/acme/repo/blob/v1.0.0/examples/haybale-remote/faces.haywire"}
-
-
-@pytest.mark.anyio
-async def test_a_library_whose_index_cannot_be_read_links_its_example_folder(
-    user: User, monkeypatch, tmp_path
-) -> None:
-    from tests.marketstall import fake_remote
-
-    fake_remote.serve(monkeypatch, tmp_path, {})
-
-    await _open_remote(user)
-
-    await user.should_see(ui.link)
-    hrefs = {link.props["href"] for link in user.find(ui.link).elements}
-    assert hrefs == {"https://github.com/acme/repo/tree/v1.0.0/examples/haybale-remote/"}
+    user.find(marker="library-example-faces.haywire").click()
+    assert opened == []
+    user.find(marker="library-example-own.haywire").click()
+    assert opened == [tmp_path / "own.haywire"]

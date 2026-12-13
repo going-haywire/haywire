@@ -94,3 +94,25 @@ def test_the_folder_of_a_library_that_is_not_installed_is_not_read(library_syste
 
 def test_a_node_no_example_places_lists_none(library_system, here):
     assert library_system.get_node_factory().examples_using("haybale-example:node:FillDemoNode") == []
+
+
+def _identity(library_system, library_id: str):
+    return library_system.get_library_registry().get_library_identity(library_id)
+
+
+def test_a_library_lists_every_graph_of_its_download(library_system, elsewhere, project_root):
+    """The Library Detail's Examples tab: what this library has here, whatever node it places (#506)."""
+    folder = _download(elsewhere, project_root)
+
+    examples = library_system.get_node_factory().library_examples(
+        _identity(library_system, "haybale-example")
+    )
+
+    assert [example.file for example in examples] == sorted(folder.glob("*.haywire"))
+
+
+def test_a_library_without_a_download_has_no_examples_here(library_system, elsewhere):
+    assert (
+        library_system.get_node_factory().library_examples(_identity(library_system, "haybale-example"))
+        == []
+    )

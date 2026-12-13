@@ -273,25 +273,35 @@ class NodeFactory:
             library = node_info.library if node_info is not None else None
             if library is not None and library.folder_path:
                 libraries.setdefault(library.name or library.folder_path, library)
-        try:
-            project_root: Path | None = get_workspace_root()
-        except RuntimeError:
-            project_root = None  # No project is open: only the project's libraries would need it.
-        try:
-            examples_root: Path | None = volume_location(EXAMPLES_KEY)
-        except VolumeError:
-            examples_root = None  # No project is open: there is no Examples volume.
+        project_root, examples_root = _example_roots()
         found: list[LocalExample] = []
         for identity in libraries.values():
-            folder, newer = _examples_of(identity, project_root, examples_root)
-            if folder is None:
-                continue
             found.extend(
-                LocalExample(identity.name, folder / graph.path, graph, newer)
-                for graph in self._examples.graphs(folder)
-                if registry_key in graph.uses
+                example
+                for example in self._local_examples(identity, project_root, examples_root)
+                if registry_key in example.graph.uses
             )
         return sorted(found, key=lambda example: (example.library, example.graph.path))
+
+    def library_examples(self, identity: LibraryIdentity) -> list[LocalExample]:
+        """Return the example graphs of the library *identity* on this machine, by path.
+
+        Looked up in the one folder ``examples_using`` reads for it: a library of the open
+        project in its own ``examples_path``, any other in its folder of the Examples volume.
+        Empty when that folder does not exist, or holds no graph.
+        """
+        return self._local_examples(identity, *_example_roots())
+
+    def _local_examples(
+        self, identity: LibraryIdentity, project_root: Path | None, examples_root: Path | None
+    ) -> list[LocalExample]:
+        folder, newer = _examples_of(identity, project_root, examples_root)
+        if folder is None:
+            return []
+        return [
+            LocalExample(identity.name, folder / graph.path, graph, newer)
+            for graph in self._examples.graphs(folder)
+        ]
 
     def _visible_keys(self) -> list[str]:
         """Every key the create menu and search may offer, nodes then macros."""
@@ -407,6 +417,19 @@ class NodeFactory:
     def get_node_info(self, registry_key: str) -> NodeInfo | None:
         """The node's ``NodeInfo``, or ``None`` if the key is not registered."""
         return self._build_node_info(registry_key)
+
+
+def _example_roots() -> tuple[Path | None, Path | None]:
+    """The open project's folder and its Examples volume, each ``None`` without an open project."""
+    try:
+        project_root: Path | None = get_workspace_root()
+    except RuntimeError:
+        project_root = None  # No project is open: only the project's libraries would need it.
+    try:
+        examples_root: Path | None = volume_location(EXAMPLES_KEY)
+    except VolumeError:
+        examples_root = None  # No project is open: there is no Examples volume.
+    return project_root, examples_root
 
 
 def _examples_of(

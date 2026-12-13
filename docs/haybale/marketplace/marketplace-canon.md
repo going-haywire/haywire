@@ -64,15 +64,21 @@ other package imports it or depends on it.
 - **Publishing is not here.** Making a feed is `haybale-share`'s Share editor and
   [`haywire share`](../../reference/cli/share.md) ([sharing libraries](../../guides/sharing-libraries.md)); the marketplace
   only reads feeds.
-- **Examples download from the Library Detail.** Its *Examples* row downloads an installed
-  library's examples into the project's Examples volume, or updates an older download, through
-  `example_download` in `haywire.api.workbench`; the rules (stamp, versions, all or nothing)
-  are core's: [getting a library's examples](../../reference/files/library-index.md#getting-a-librarys-examples).
-- **A library not installed shows its examples from its index.** The Library Detail of a
-  library only in the catalog lists the examples of the row's release, read from the library's
-  [library index](../../reference/files/library-index.md) in its repository at the row's ref
-  (`fetch_row_index` in `haywire.core.marketstall.row_index`, through the `fetch_doc` cache).
-  Each links to its graph there. Without a readable index it links the example folder.
+- **Examples download from the Library Detail.** Its *Examples* row, in the header of an
+  installed library, downloads the library's examples into the project's Examples volume, or
+  updates an older download, through `example_download` in `haywire.api.workbench`; the rules
+  (stamp, versions, all or nothing) are core's:
+  [getting a library's examples](../../reference/files/library-index.md#getting-a-librarys-examples).
+  A library not installed has no such row: its examples would place nodes nobody can run.
+- **The *Examples* tab lists a library's examples**, by label and description, second after
+  *Overview*, when there are any. For an installed library they are what its release ships (its
+  library index) and what is on this machine (`NodeFactory.library_examples`); a click on one on
+  this machine opens the file menu for an example (Load into Haystack, …, never an editor: the raw
+  graph means nothing to a user), and the others are inert until downloaded. A library not
+  installed shows two tabs, *Overview* and *Examples*: its examples come from its
+  [library index](../../reference/files/library-index.md) in its repository at the catalog row's
+  ref (`fetch_row_index` in `haywire.core.marketstall.row_index`, through the `fetch_doc` cache)
+  and are inert. Without a tab the header links the example folder instead.
 - **Agents find nodes before installing.** `haybale-marketplace_find_nodes` takes node search's
   query (`in:IMAGE out:MASK face`, `lib:audio`;
   [node search tokens](../../reference/files/library-index.md#node-search-tokens)) over the

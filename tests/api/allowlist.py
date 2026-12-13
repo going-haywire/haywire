@@ -236,6 +236,7 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.core.di.context:get_workspace_root",
         "haywire.core.library.dep_detect:HaywireLibrarySource",
         "haywire.core.library.dep_detect:find_module_dir",
+        "haywire.core.library.examples:LocalExample",
         "haywire.core.library.haybale:Haybale",
         "haywire.core.library.haybale_toml:HAYBALE_TOML",
         "haywire.core.library.haybale_toml:HaybaleTomlError",

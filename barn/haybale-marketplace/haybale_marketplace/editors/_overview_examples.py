@@ -1,29 +1,32 @@
-"""The *Examples* row of the Library Detail.
+"""The examples of the Library Detail: the *Examples* row in its header, and its *Examples* tab.
 
-For an installed library the row downloads or updates its examples. For a library not installed
-yet it lists the examples of the catalog row's release, read from the library index in the
-library's repository (:func:`render_remote_examples`): the signal for deciding to install it.
+The header row downloads or updates an installed library's examples. It shows how many files
+the library's examples have, their size and where they go (the library's folder of the
+project's Examples volume), and one action by what the folder holds: *Download*, *Update*
+(after a confirm, since it overwrites), or a note when the folder is up to date, holds a newer
+release or holds the author's own examples. A library not installed has no such row: its
+examples would place nodes nobody can run.
 
-For an installed library the row shows how many files the library's examples have, their size
-and where they go (the library's folder of the project's Examples volume), and one action by
-what the folder holds: *Download*, *Update* (after a confirm, since it overwrites), or a note
-when the folder is up to date, holds a newer release or holds the author's own examples.
-Component Detail then lists the examples on disk.
+The *Examples* tab lists a library's example graphs, by label and description
+(:func:`render_example_rows`). For a library not installed they come from its library index at
+the catalog row's release (:func:`remote_examples`), and the rows are inert. For an installed
+one they are what its release ships and what is on this machine (:func:`installed_examples`);
+a click on one on this machine opens the file menu (Load into Haystack, …).
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 from nicegui import background_tasks, run, ui
 
 from haywire.api import Refusal
 from haywire.api.workbench import ExampleDownload, ExamplesState, confirm_modal, example_download, hui
-from haywire.core.library.haybale import Haybale
-from haywire.core.marketstall.locate import link_form, resolve_row_path
-from haywire.core.marketstall.row_index import example_url, fetch_row_index
+from haywire.core.library.examples import LocalExample
+from haywire.core.library.index import IndexFile
 
 logger = logging.getLogger(__name__)
 
@@ -46,66 +49,76 @@ def render_examples_row(library_folder: str, on_done: Callable[[], None]) -> Non
         _render_action(download, on_done)
 
 
-def render_remote_examples(row: Haybale) -> None:
-    """Draw the *Examples* row for *row*, a library not installed: the examples of its release.
+@dataclass(frozen=True)
+class ExampleEntry:
+    """One example graph of a library, as the *Examples* tab lists it.
 
-    The library index is fetched in the background (cached; see
-    :func:`haywire.core.marketstall.row_index.fetch_row_index`); each example links to its
-    graph in the repository at the row's release. When the index cannot be read the row links
-    the library's example folder (``examples_path``) instead, and draws nothing without one.
+    Attributes:
+        path: The graph's path below the library's example folder, POSIX.
+        file: The graph on this machine, or ``None``: its row is then inert.
     """
-    container = ui.column().classes("gap-0 mt-1").mark("library-remote-examples")
-    with container, ui.row().classes("items-center gap-2"):
-        hui.hint("Examples")
-        ui.spinner(size="xs")
-    # A draw cannot await; the fetch runs as its own task.
-    background_tasks.create(_fill_remote(row, container), name=f"remote-examples-{row.name}")
+
+    path: str
+    label: str
+    description: str
+    file: Path | None = None
 
 
-async def _fill_remote(row: Haybale, container: ui.column) -> None:
-    index = await run.io_bound(fetch_row_index, row)
-    try:
-        container.clear()
-        with container:
-            if index is None:
-                _render_folder_link(row)
-                return
-            examples = sorted(index.examples.values(), key=lambda example: example.path)
-            if not examples:
-                return
-            with ui.row().classes("items-center gap-2"):
-                hui.hint("Examples")
-                hui.hint(f"{len(examples)} in v{index.version}")
-            for example in examples:
-                label = example.label or example.path
-                url = example_url(index, example.path)
-                with (
-                    ui.row()
-                    .classes("items-center gap-1 pl-2")
-                    .mark(f"library-remote-example-{example.path}")
-                ):
-                    item = (
-                        ui.link(label, url, new_tab=True).classes("text-xs hw-text-accent")
-                        if url
-                        else hui.hint(label)
-                    )
-                    if example.description:
-                        item.tooltip(example.description)
-    except RuntimeError:
-        # The editor redrew or closed while the index was fetched; its container is gone.
-        logger.debug("showing the examples of %s failed", row.name, exc_info=True)
+def remote_examples(index: IndexFile | None) -> list[ExampleEntry]:
+    """The examples of a library not installed, from its library index; none without one. By label."""
+    if index is None:
+        return []
+    return _by_label(
+        ExampleEntry(example.path, example.label or example.path, example.description)
+        for example in index.examples.values()
+    )
 
 
-def _render_folder_link(row: Haybale) -> None:
-    """The bare link to the library's example folder, when its index cannot be read."""
-    path = row.examples_path
-    href = resolve_row_path(row, path, form=link_form(path)) if path else None
-    if not href:
-        return
-    with ui.row().classes("items-center gap-1"):
-        hui.hint("Examples")
-        with ui.link(target=href, new_tab=True):
-            ui.icon(hui.icon.open_external, size="14px").classes("hw-text-accent").tooltip(href)
+def installed_examples(index: IndexFile | None, local: list[LocalExample]) -> list[ExampleEntry]:
+    """The examples of an installed library: those its release ships and those on this machine. By label.
+
+    *index* is the library's own index (what its release ships), *local* the graphs in its
+    example folder here (see ``NodeFactory.library_examples``). A graph on this machine is
+    listed from its file, with the file; one only in the index has none.
+    """
+    entries = {
+        example.graph.path: ExampleEntry(
+            example.graph.path,
+            example.graph.label or example.graph.path,
+            example.graph.description,
+            example.file,
+        )
+        for example in local
+    }
+    for example in index.examples.values() if index is not None else ():
+        entries.setdefault(
+            example.path, ExampleEntry(example.path, example.label or example.path, example.description)
+        )
+    return _by_label(entries.values())
+
+
+def _by_label(entries: Iterable[ExampleEntry]) -> list[ExampleEntry]:
+    return sorted(entries, key=lambda entry: (entry.label.lower(), entry.path))
+
+
+def render_example_rows(entries: list[ExampleEntry], on_open: Callable[[Path, dict], None]) -> None:
+    """Draw one row per example, like a component row: its label over its description.
+
+    A row whose example is on this machine calls *on_open* with the file and the click's
+    ``clientX`` / ``clientY`` on a click; any other row is inert.
+    """
+    for entry in entries:
+        row = ui.row().classes("w-full px-3 py-2 rounded items-center")
+        markers = [f"library-example-{entry.path}"]
+        if entry.file is not None:
+            row.classes("hw-list-item-hover cursor-pointer")
+            row.on("click", lambda e, file=entry.file: on_open(file, e.args), ["clientX", "clientY"])
+            markers.append("library-example-here")
+        row.mark(*markers)
+        with row, ui.column().classes("gap-0 min-w-0 flex-1"):
+            ui.label(entry.label).classes("text-sm font-medium")
+            if entry.description:
+                hui.hint(entry.description).classes("truncate")
 
 
 def _render_action(download: ExampleDownload, on_done: Callable[[], None]) -> None:

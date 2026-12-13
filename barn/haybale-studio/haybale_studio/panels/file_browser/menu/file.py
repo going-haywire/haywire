@@ -6,11 +6,11 @@ FileBrowser's right-click menu for editor types haybale-studio owns:
   - OpenInCodeEditorMenuPanel   — text-editable extensions; reveals CodeEditor.
   - OpenInFileViewerMenuPanel   — any other file (catch-all); reveals FileViewerEditor.
 
-Each panel polls on the right-clicked file's extension, sets
-``active_file`` on click (which synthetically emits
-``SessionContext.active_file`` on the bus so editors that follow
-active_file keep working), then calls
-``actions.reveal(editor_cls, binding_id, label)``.
+Each panel polls on the right-clicked file's extension, and leaves itself out for an
+example graph (``FileBrowserState.right_clicked_example``), whose raw file means nothing
+to a user. On click it sets ``active_file`` (which synthetically emits
+``SessionContext.active_file`` on the bus so editors that follow active_file keep
+working), then calls ``actions.reveal(editor_cls, binding_id, label)``.
 
 The third file-context-menu panel (OpenInHaystackMenuPanel for .haywire)
 lives in ``haybale-haystack`` (``haybale_haystack/panels/file_browser/menu/file.py``)
@@ -46,8 +46,9 @@ class OpenInCodeEditorMenuPanel(BasePanel):
     def poll(cls, ctx: SessionContext) -> bool:
         from haybale_studio.editors.code_editor import EDITABLE_EXTS
 
-        f = ctx.data[FileBrowserState].right_clicked_file
-        return f is not None and f.suffix.lower() in EDITABLE_EXTS
+        state = ctx.data[FileBrowserState]
+        f = state.right_clicked_file
+        return f is not None and not state.right_clicked_example and f.suffix.lower() in EDITABLE_EXTS
 
     def draw(
         self,
@@ -91,8 +92,9 @@ class OpenInFileViewerMenuPanel(BasePanel):
 
     @classmethod
     def poll(cls, ctx: SessionContext) -> bool:
-        f = ctx.data[FileBrowserState].right_clicked_file
-        return isinstance(f, Path) and f.is_file()
+        state = ctx.data[FileBrowserState]
+        f = state.right_clicked_file
+        return isinstance(f, Path) and not state.right_clicked_example and f.is_file()
 
     def draw(
         self,
