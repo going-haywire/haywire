@@ -4,7 +4,19 @@ Issue: https://github.com/going-haywire/haywire/issues/507 · Branch: `feat/volu
 Context: #505 / PR #511 (Examples volume, Save as Example), the decisions D1 a and 9 a in the
 issue's comment.
 
-Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a · 4 a · 5 a.** Implementing.
+Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a · 4 a · 5 a.** Steps 1–9
+implemented and committed locally; the non-browser tier (11,096) and the browser tier (470) pass,
+mypy is clean. Owed: the live check (step 10), push and draft PR (not yet approved).
+
+Left out of the steps, for the owner to judge:
+
+- Save As into an installed library's folder of the Examples volume does not warn that an update
+  of its examples replaces the file (step 7).
+- Browsing a moved Examples volume shows its own folder; a project library's examples (9 a) are
+  reached through the Project volume there, not as `<haybale-name>/` in the Examples listing.
+- *Move the Examples volume* picks a folder inside a volume; resetting to the project's own folder
+  is done in the Settings editor (`volumes.examples_location`), or by picking that folder.
+- Load Graph is glue over the tested browser; the live check covers it.
 
 Save as Example keeps its own dialog (the library decides where an example goes) and shows its
 target as a volume path (`Examples:haybale-image/blur.haywire`). Saving into
