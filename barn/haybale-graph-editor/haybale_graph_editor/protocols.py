@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from haywire.core.graph.subgraph import SubgraphDefinition
     from haywire.core.node.factory import NodeFactory
 
+
 class GraphContainer(ABC):
     """One open graph, ready to be edited by GraphEditor.
 

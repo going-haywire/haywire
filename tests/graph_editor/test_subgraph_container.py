@@ -46,4 +46,3 @@ async def test_inside_a_group_the_session_names_the_documents_file(studio_user, 
     assert level_bar(studio_user).shown == f"Level {depth - 1}"
     assert edit.active_graph is _interior(card)
     assert edit.active_graph_path == path
-
