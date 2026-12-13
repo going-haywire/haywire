@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from haywire.core.di import context
+from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.volumes import EXAMPLES_KEY, VolumePath, resolve_volume_path, volume_path_of
 from haywire.core.volumes.settings import EXAMPLES_LOCATION_KEY
 
@@ -18,7 +19,7 @@ PROJECT_LIBRARY = "haybale-example"
 def moved(library_system, project_root, tmp_path, workspace_root_restore):
     """The test project open, its Examples volume moved to ``tmp_path / "shared"``."""
     context.set_workspace_root(project_root)
-    registry = context.get_settings_registry()
+    registry = SettingsRegistry()  # claims VolumeSettings, which reads its own registry
     registry.set_global(EXAMPLES_LOCATION_KEY, str(tmp_path / "shared"))
     yield tmp_path / "shared"
     registry.reset_global(EXAMPLES_LOCATION_KEY)

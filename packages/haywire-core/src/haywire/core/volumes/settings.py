@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from haywire.barn.builtin.types import STRING
-from haywire.core.di.context import get_settings_registry
 from haywire.core.settings import setting
 from haywire.core.settings.persistence import SettingsFileStore
 from haywire.core.settings.settings_framework import FrameworkSettings
@@ -46,6 +45,7 @@ def examples_location(project_root: Path) -> Path:
     ``<project_root>/examples``, a relative path starts at *project_root*, and ``~`` is
     expanded. With no settings registry in the process (a command-line tool), the value
     is read from the project's ``.haywire/settings.json``, then ``~/.haywire/settings.json``.
+    Read and written the same way as any other setting, through ``VolumeSettings()``.
     """
     raw = _setting_value(project_root).strip()
     if not raw:
@@ -55,13 +55,10 @@ def examples_location(project_root: Path) -> Path:
 
 
 def _setting_value(project_root: Path) -> str:
-    try:
-        registry = get_settings_registry()
-    except RuntimeError:
-        registry = None  # A command-line tool: no studio, no registry; the files say it.
-    if registry is not None and registry.has_definition(EXAMPLES_LOCATION_KEY):
-        value, _source = registry.resolve(EXAMPLES_LOCATION_KEY)
+    if VolumeSettings._registry is not None:
+        value = VolumeSettings().examples_location
         return value if isinstance(value, str) else ""
+    # A command-line tool has no settings registry: the settings files say it.
     store = SettingsFileStore()
     for path in (project_root / ".haywire" / "settings.json", Path.home() / ".haywire" / "settings.json"):
         if not path.is_file():

@@ -14,6 +14,7 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_marketplace.editors._overview_examples import render_examples_row
 from haywire.core.di import context as di_context
 from haywire.core.library.example_download import STAMP_FILE
+from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.volumes import (
     EXAMPLES_KEY,
     VolumeStore,
@@ -124,13 +125,13 @@ async def test_a_library_without_example_files_has_no_row(user: User, project, t
 
 @pytest.mark.anyio
 async def test_a_folder_picked_for_the_examples_volume_moves_it_for_the_project(
-    user: User, project, tmp_path
+    user: User, project, tmp_path, test_injector
 ) -> None:
     store = get_volume_store()
     shared = tmp_path / "shared"
     (shared / "examples").mkdir(parents=True)
     store.add("user:volume:shared", label="Shared", description="", location=shared)
-    registry = di_context.get_settings_registry()
+    registry = test_injector.get(SettingsRegistry)  # the registry VolumeSettings writes to
     await _open(user, _library(tmp_path))
 
     try:

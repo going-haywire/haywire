@@ -7,6 +7,7 @@ import json
 import pytest
 
 from haywire.core.di import context
+from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.volumes import (
     EXAMPLES_KEY,
     VolumePath,
@@ -14,7 +15,7 @@ from haywire.core.volumes import (
     volume_location,
     volume_path_of,
 )
-from haywire.core.volumes.settings import EXAMPLES_LOCATION_KEY
+from haywire.core.volumes.settings import EXAMPLES_LOCATION_KEY, VolumeSettings
 
 pytestmark = pytest.mark.unit
 
@@ -28,9 +29,9 @@ def project(tmp_path, workspace_root_restore):
 
 
 @pytest.fixture
-def setting():
-    """Set the Examples location in a tier of the ambient settings registry."""
-    registry = context.get_settings_registry()
+def setting(test_injector):
+    """Set the Examples location in a tier of a fresh settings registry, the one ``VolumeSettings`` reads."""
+    registry = test_injector.get(SettingsRegistry)
     touched: list[str] = []
 
     def _set(value: str, tier: str = "workspace") -> None:
@@ -77,7 +78,7 @@ def _write_setting(path, value: str) -> None:
 @pytest.mark.parametrize("in_project", [True, False])
 def test_without_a_registry_the_settings_files_are_read(project, tmp_path, monkeypatch, in_project):
     """``haywire volumes list`` runs with no settings registry and must show the same folder."""
-    monkeypatch.setattr(context, "_settings_registry", None)
+    monkeypatch.setattr(VolumeSettings, "_registry", None)
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
     _write_setting(home / ".haywire" / "settings.json", str(tmp_path / "everyone"))
