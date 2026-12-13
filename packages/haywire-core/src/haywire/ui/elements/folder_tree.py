@@ -34,7 +34,8 @@ class FolderTreeModel:
     ``label`` the entry name). Folders past the batch depth carry a single
     sentinel child until ``expand_sentinel`` loads them. ``extensions``
     (``".png"``-style, matched ignoring case) limits the files shown; empty
-    shows every file.
+    shows every file. A file in ``disabled`` (absolute paths, compared with
+    symlinks resolved) is shown greyed and cannot be selected.
 
     Example::
 
@@ -51,8 +52,10 @@ class FolderTreeModel:
         exclude_dirs: frozenset[str] = frozenset(),
         extensions: frozenset[str] = frozenset(),
         batch_depth: int = 3,
+        disabled: frozenset[Path] = frozenset(),
     ) -> None:
         self.root = root
+        self.disabled = frozenset(path.resolve() for path in disabled)
         self.show_files = show_files
         self.exclude_dirs = exclude_dirs
         self.extensions = frozenset(ext.lower() for ext in extensions)
@@ -120,6 +123,8 @@ class FolderTreeModel:
             if self._skipped(entry):
                 continue
             node: dict = {"id": str(entry), "label": entry.name}
+            if self.disabled and entry.resolve() in self.disabled:
+                node["disabled"] = True
             if entry.is_dir() and not entry.is_symlink():
                 if depth + 1 < self.batch_depth:
                     node["children"] = self._build_subtree(entry, depth + 1)

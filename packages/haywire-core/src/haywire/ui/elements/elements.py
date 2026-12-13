@@ -241,6 +241,7 @@ def list_item(
     caption: str | None = None,
     dot_color: str | None = None,
     on_click: Callable | None = None,
+    active: bool = False,
 ) -> ui.row:
     """An interactive row for browsers and selection lists.
 
@@ -255,15 +256,18 @@ def list_item(
     - Sublabel: ``text-xs hw-text-dim``
     - Caption (optional third line, such as where a listed thing is): ``text-xs hw-text-muted``
     - Parent text column: ``flex-1 gap-0 min-w-0``
+    - Active (the selected row): ``var(--hw-bg-active)`` background and no hover background
 
     Usage::
 
         hui.list_item("Visiongraph", sublabel="v0.0.1", dot_color="green",
                        on_click=lambda: select(lib))
+        hui.list_item("Project", active=True)   # the row the list has selected
     """
-    row = ui.row().classes(
-        f"w-full px-2 py-1.5 cursor-pointer {_LIST_HOVER_CLASS} items-center gap-2 rounded"
-    )
+    hover = "" if active else _LIST_HOVER_CLASS
+    row = ui.row().classes(f"w-full px-2 py-1.5 cursor-pointer {hover} items-center gap-2 rounded")
+    if active:
+        row.style("background: var(--hw-bg-active)")
     if on_click:
         row.on("click", lambda _e=None, fn=on_click: fn())
     with row:
