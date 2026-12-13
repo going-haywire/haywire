@@ -4,9 +4,9 @@ Issue: https://github.com/going-haywire/haywire/issues/507 · Branch: `feat/volu
 Context: #505 / PR #511 (Examples volume, Save as Example), the decisions D1 a and 9 a in the
 issue's comment.
 
-Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a, then 5 a, 4 c, 6 a · 4 a · 5 a.**
-Implemented, pushed to the draft PR #514; both test tiers green. Live check rounds 1 and 2
-passed.
+Status: **done 2026-12-13, PR #514; decided 1 a (Save as Example: a) · 2 a · 3 a, then 5 a, 4 c,
+6 a · 4 a · 5 a.** Both test tiers green; live check rounds 1 to 5 passed (each round's failures
+fixed and checked again in the next). Follow-up: file info and previews in the browser, #515.
 
 The browser after round 2, decided with the owner (1a 2a 3a 4a): the selected volume and the
 selected tree node are marked in accent; a chosen folder stays selected; the dialog is dragged
@@ -21,7 +21,9 @@ volume, and patterns as in a `.gitignore` (`*.png`, `*/results/*.png`, `/top/*`)
 list starts level with the filter. Decided after round 3 (a): the browser is a `Popup` in
 `haywire.ui.modals`, dragged by its title bar like the other modals, exported through
 `haywire.api.workbench`; `hui.volume_browser` is gone. The API reference now lists `volume_browser` and
-`folder_tree` (the generator skipped a function named like its module). Owed: live check round 3.
+`folder_tree` (the generator skipped a function named like its module). Round 4 found two Popup bugs that
+every modal had: Escape was lost when a menu opened the popup, and a drag made the backdrop
+click-through at the next redraw; both fixed in core's `Popup`.
 
 Changed after the first build (2026-12-13, with the owner): the Examples volume's location is
 no setting. It is a `[volumes."haywire-core:volume:examples"]` entry holding only `location`, in
