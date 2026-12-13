@@ -5873,9 +5873,11 @@ which examples use a node, without building anything.</p>
 <code>examples/&lt;haybale-name&gt;/</code>: <code>.haywire</code> graphs anywhere below it, and the files they use under
 <code>assets/</code>. <code>examples_path</code> in <a href="../haybale-toml/"><code>haybale.toml</code></a> names the folder; share
 preflight offers to set it when it does not.</p>
-<p>The project's built-in <strong>Examples</strong> volume is <code>&lt;project&gt;/examples</code>, so an example refers to
-its files as Examples volume paths (<code>haybale-example/assets/swatch.png</code>), and they resolve
-wherever the folder is copied to.</p>
+<p>The project's built-in <strong>Examples</strong> volume is <code>&lt;project&gt;/examples</code> unless the Volumes editor
+points it elsewhere for the project, so an example refers to its files as Examples volume
+paths (<code>haybale-example/assets/swatch.png</code>), and they resolve wherever the folder is copied to.
+For a library of the open project, <code>&lt;haybale-name&gt;/</code> resolves into its <code>examples_path</code>,
+wherever the volume is.</p>
 <p>An example may:</p>
 <ul>
 <li>place nodes of its library, of the libraries its <code>pyproject.toml</code> depends on, and of the
@@ -5896,7 +5898,9 @@ them as <code>example_problems</code>.</p>
 <h2 id="getting-a-librarys-examples">Getting a library's examples<a class="headerlink" href="#getting-a-librarys-examples" title="Permanent link">&para;</a></h2>
 <p>The <em>Examples</em> row of the Library Detail (the marketplace) shows how many files an installed
 library's examples have and their size, and downloads them into the library's folder of the
-Examples volume, <code>&lt;Examples&gt;/&lt;haybale-name&gt;/</code>. Each file comes from its raw URL in
+Examples volume, <code>&lt;Examples&gt;/&lt;haybale-name&gt;/</code>, wherever the Volumes editor points that volume.
+After it is pointed elsewhere, a library whose folder is not there shows the download again.
+Each file comes from its raw URL in
 <code>source.origin</code> at <code>source.ref</code>, through the host's provider (GitHub, GitLab, or a self-hosted
 one configured as one of them), so no tree API is needed. A library whose index names no
 origin, or whose host has no provider, has no row. The examples' own volume paths then

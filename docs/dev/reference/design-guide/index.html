@@ -5675,10 +5675,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone" class="md-nav__link">
+  <a href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone-activefalse" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8.4 hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)
+        8.4 hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None, active=False)
       
     </span>
   </a>
@@ -7413,10 +7413,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone" class="md-nav__link">
+  <a href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone-activefalse" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8.4 hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)
+        8.4 hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None, active=False)
       
     </span>
   </a>
@@ -8516,6 +8516,11 @@ hardcoded white-alpha value.</p>
 <td><code>--hw-bg-active</code></td>
 <td>Clearly distinguishable from hover. Applied to active row.</td>
 </tr>
+<tr>
+<td>Selected in a list that picks one</td>
+<td>accent</td>
+<td><code>hui.list_item(active=True)</code> and a selected <code>.hw-tree</code> node: an accent tint (<code>--hw-accent</code> at 18%) and accent text; the list item also an accent bar on its left edge. <code>--hw-bg-active</code> alone is near <code>--hw-bg-elevated</code>, so it does not show in a dialog.</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Rule:</strong> Never use <code>hover:bg-white/10</code>, <code>hover:bg-black/10</code>, or any
@@ -9366,7 +9371,7 @@ not a path, and need none of this.</p>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="n">icon</span><span class="o">=</span><span class="s2">&quot;folder_open&quot;</span><span class="p">,</span>
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="p">)</span>
 </span></code></pre></div>
-<h3 id="84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone">8.4 <code>hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)</code><a class="headerlink" href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone" title="Permanent link">&para;</a></h3>
+<h3 id="84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone-activefalse">8.4 <code>hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None, active=False)</code><a class="headerlink" href="#84-huilist_itemlabel-sublabelnone-captionnone-dot_colornone-on_clicknone-activefalse" title="Permanent link">&para;</a></h3>
 <p>An interactive row for browsers and selection lists.</p>
 <p><strong>Visual rules:</strong></p>
 <ul>
@@ -9380,10 +9385,12 @@ not a path, and need none of this.</p>
 <li>Sublabel: <code>text-xs hw-text-dim</code></li>
 <li>Caption (optional third line): <code>text-xs hw-text-muted</code></li>
 <li>Parent text column: <code>flex-1 gap-0 min-w-0</code></li>
+<li>Active (<code>active=True</code>, the row a list has selected): <code>.hw-list-item--active</code>, an
+  accent bar on the left edge, an accent tint behind the row and the label in
+  <code>--hw-accent</code>; no hover background</li>
 </ul>
-<p>The helper has no active (selected) state yet. <strong>Rule:</strong> never mark an active row
-with <code>bg-blue-900/40</code> or another hardcoded colour; when a list needs one, add it
-to the helper with <code>var(--hw-bg-active)</code>.</p>
+<p><strong>Rule:</strong> never mark an active row with <code>bg-blue-900/40</code> or another hardcoded
+colour; pass <code>active=True</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">hui</span><span class="o">.</span><span class="n">list_item</span><span class="p">(</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="s2">&quot;Visiongraph&quot;</span><span class="p">,</span>
 </span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">sublabel</span><span class="o">=</span><span class="s2">&quot;v0.0.1&quot;</span><span class="p">,</span>
@@ -9878,6 +9885,12 @@ triggers an async action. Do not disable the button manually; <code>:loading</co
 handles both the spinner overlay and implicit <code>pointer-events: none</code>.</p>
 <p><strong>Rule:</strong> Never leave a panel blank while loading. Always show either the
 spinner or <code>hui.empty_state()</code> with a loading hint as a fallback.</p>
+<p><strong>Folder trees:</strong> <code>hui.draw_folder_tree(box, read, reading="Reading …")</code> shows
+this spinner in <code>box</code>, reads the folder in a worker thread and then draws its
+<code>hui.folder_tree</code>, which reads deeper folders in a worker thread too. Never walk
+a folder on the event loop: a home folder stalls the page for seconds. A tree's
+<code>empty_label</code> says what it would list (<em>No .haywire files in Examples.</em>), never
+Quasar's <em>No nodes available</em>.</p>
 <h3 id="823-popup-dialog-chrome">8.23 Popup / Dialog Chrome<a class="headerlink" href="#823-popup-dialog-chrome" title="Permanent link">&para;</a></h3>
 <p>Floating popups (context menus, connection info, node add menus) follow these
 rules. There is no single <code>hui</code> wrapper for full popups — they vary too much
@@ -10378,7 +10391,7 @@ not a CodeMirror host.</p>
 <tr>
 <td><code>bg-blue-900/40</code> for active rows</td>
 <td>Hardcoded, dark-only</td>
-<td><code>var(--hw-bg-active)</code> (<code>hui.list_item</code> has no active state yet)</td>
+<td><code>hui.list_item(active=True)</code></td>
 </tr>
 <tr>
 <td><code>bg-green-500</code>, <code>bg-purple-500</code> as dots</td>

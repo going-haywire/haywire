@@ -5704,7 +5704,7 @@ the project itself (<a href="../../../adr/0065-named-volumes-instead-of-absolute
 <tbody>
 <tr>
 <td>Volumes file</td>
-<td><code>~/.haywire/volumes.toml</code>: one entry per volume on this machine, with its label, description, location and, for a library's volume, the location its library suggests. Per machine, never in a project.</td>
+<td><code>~/.haywire/volumes.toml</code>: one entry per volume on this machine, with its label, description, location and, for a library's volume, the location its library suggests. Per machine, never in a project. A project's own <code>.haywire/volumes.toml</code> (local, never committed) holds only its Examples volume's location.</td>
 </tr>
 <tr>
 <td>Volume store</td>
@@ -5720,7 +5720,7 @@ the project itself (<a href="../../../adr/0065-named-volumes-instead-of-absolute
 </tr>
 <tr>
 <td>Examples volume</td>
-<td>Built in: the open project's <code>examples</code> folder, one folder per library (<code>&lt;haybale-name&gt;/</code>), never stored, never changed. A library's examples refer to their files through it (<a href="../../../reference/files/library-index/#how-a-library-ships-examples">the library index</a>); the Library Detail downloads an installed library's examples into it (<a href="../../../reference/files/library-index/#getting-a-librarys-examples">getting a library's examples</a>). Moving it per project: <a href="https://github.com/going-haywire/haywire/issues/507">#507</a>.</td>
+<td>Built in, one folder per library (<code>&lt;haybale-name&gt;/</code>): the open project's <code>examples</code> folder, unless a <code>[volumes."haywire-core:volume:examples"]</code> table with only a <code>location</code> says otherwise. The project's own volumes file, written by the Volumes editor's Edit and dropped by its Reset, wins over the machine's, written by hand for every project. Its label and description never change. <code>&lt;haybale-name&gt;/</code> of a library of the open project resolves into that library's <code>examples_path</code>, wherever the volume is. A library's examples refer to their files through it (<a href="../../../reference/files/library-index/#how-a-library-ships-examples">the library index</a>); the Library Detail downloads an installed library's examples into it (<a href="../../../reference/files/library-index/#getting-a-librarys-examples">getting a library's examples</a>).</td>
 </tr>
 <tr>
 <td><a href="../../../reference/api/VolumePath/"><code>VolumePath</code></a></td>
@@ -5728,15 +5728,23 @@ the project itself (<a href="../../../adr/0065-named-volumes-instead-of-absolute
 </tr>
 <tr>
 <td>Resolution</td>
-<td><a href="../../../reference/api/volume_location/"><code>volume_location</code></a> and <a href="../../../reference/api/resolve_volume_path/"><code>resolve_volume_path</code></a>: where a volume or a path is on this machine; <a href="../../../reference/api/list_volumes/"><code>list_volumes</code></a> lists them with their <a href="../../../reference/api/VolumeStatus/"><code>VolumeStatus</code></a>.</td>
+<td><a href="../../../reference/api/volume_location/"><code>volume_location</code></a> and <a href="../../../reference/api/resolve_volume_path/"><code>resolve_volume_path</code></a>: where a volume or a path is on this machine; <a href="../../../reference/api/volume_path_of/"><code>volume_path_of</code></a> the other way, the deepest volume that holds an absolute path; <a href="../../../reference/api/list_volumes/"><code>list_volumes</code></a> lists them with their <a href="../../../reference/api/VolumeStatus/"><code>VolumeStatus</code></a>.</td>
+</tr>
+<tr>
+<td>Volume browser</td>
+<td><code>volume_browser</code> (<code>haywire.ui.modals</code>, in the Author API through <code>haywire.api.workbench</code>): the one modal that picks a file, a folder or a place to save inside any volume, the volumes beside the folder tree of the chosen one, with a filter: text a path inside the volume contains, or a pattern as in a <code>.gitignore</code> (<code>*.png</code>, <code>*/results/*.png</code>; a leading <code>/</code> holds it to the top of the volume). A line under its title says what it picks (<em>A .haywire file</em>, <em>A folder</em>). A click selects; below, the selection's folder (as a volume path, then on this machine) and its name, large; <em>Open</em>, <em>Select</em> or <em>Save</em> picks it. The filter's text stays when another volume is chosen, which is then searched. Folders are read in a worker thread, two levels at a time, with a spinner meanwhile; the filter searches a bounded number of folders and says when it stopped early. An empty list says what was looked for, where (<code>empty_text</code> lets the caller say it). A volume whose folder is missing is listed greyed. A <code>Popup</code> like the other modals, dragged by its title bar.</td>
 </tr>
 <tr>
 <td><a href="../../../reference/api/PathWidget/"><code>PathWidget</code></a></td>
-<td>Picks a volume and a path inside it, and says where the path points here, or what is wrong.</td>
+<td>Picks a volume and a path inside it, typed or with the volume browser, and says where the path points here, or what is wrong.</td>
+</tr>
+<tr>
+<td>Haystacks</td>
+<td>A haystack stores each graph as a volume key beside its path (<a href="../../../adr/0111-graphs-are-picked-and-stored-by-volume/">ADR 0111</a>); Load Graph and Save As pick with the volume browser. A graph outside every volume keeps an absolute path and opens only on this machine.</td>
 </tr>
 <tr>
 <td>Volumes editor</td>
-<td>In <code>haybale-studio</code>, for <code>admin</code> sessions: lists the volumes, adds, changes, deletes and resets them, and answers <a href="../../../reference/api/RevealAddVolume/"><code>RevealAddVolume</code></a>.</td>
+<td>In <code>haybale-studio</code>, for <code>admin</code> sessions: lists the volumes, adds, changes, deletes and resets them, and answers <a href="../../../reference/api/RevealAddVolume/"><code>RevealAddVolume</code></a>. The Examples volume's Edit changes only its location, for the open project.</td>
 </tr>
 <tr>
 <td><a href="../../../reference/cli/volumes/"><code>haywire volumes</code></a></td>
@@ -5746,7 +5754,9 @@ the project itself (<a href="../../../adr/0065-named-volumes-instead-of-absolute
 </table>
 <h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A volume's key never changes; renaming a volume means adding a new one. Its label,
+<li>A volume's key never changes; renaming a volume means adding a new one. Pointing the
+  Examples volume elsewhere changes where its key resolves, never the key a graph stores,
+  and moves no file: a library whose folder is not there offers its download again. Its label,
   description and location can change.</li>
 <li>A library adds its own volume with <a href="../../../reference/api/ensure_volume/"><code>ensure_volume</code></a>
   from its AppState's <a href="../../../reference/api/LibraryState/#on_enable"><code>on_enable</code></a>. It adds the entry only when the key is absent, records the
@@ -5769,13 +5779,15 @@ the project itself (<a href="../../../adr/0065-named-volumes-instead-of-absolute
 <h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
 <p>Decisions: <a href="../../../adr/0065-named-volumes-instead-of-absolute-paths/">0065</a>,
 <a href="../../../adr/0068-the-hugging-face-cache-is-a-volume/">0068</a>,
-<a href="../../../adr/0073-framework-caches-are-removable-for-fetched-files/">0073</a>.
+<a href="../../../adr/0073-framework-caches-are-removable-for-fetched-files/">0073</a>,
+<a href="../../../adr/0111-graphs-are-picked-and-stored-by-volume/">0111</a>.
 API: <a href="../../../reference/api/VolumePath/"><code>VolumePath</code></a>,
 <a href="../../../reference/api/VolumeStatus/"><code>VolumeStatus</code></a>,
 <a href="../../../reference/api/ensure_volume/"><code>ensure_volume</code></a>,
 <a href="../../../reference/api/list_volumes/"><code>list_volumes</code></a>,
 <a href="../../../reference/api/volume_location/"><code>volume_location</code></a>,
 <a href="../../../reference/api/resolve_volume_path/"><code>resolve_volume_path</code></a>,
+<a href="../../../reference/api/volume_path_of/"><code>volume_path_of</code></a>,
 <a href="../../../reference/api/volume_name/"><code>volume_name</code></a>,
 <a href="../../../reference/api/VolumeError/"><code>VolumeError</code></a>,
 <a href="../../../reference/api/VolumesChanged/"><code>VolumesChanged</code></a>,

@@ -405,6 +405,10 @@
          <lastmod>2026-12-13</lastmod>
     </url>
     <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/adr/0111-graphs-are-picked-and-stored-by-volume/</loc>
+         <lastmod>2026-12-13</lastmod>
+    </url>
+    <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/agents/start/</loc>
          <lastmod>2026-12-13</lastmod>
     </url>
@@ -1613,11 +1617,19 @@
          <lastmod>2026-12-13</lastmod>
     </url>
     <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/volume_browser/</loc>
+         <lastmod>2026-12-13</lastmod>
+    </url>
+    <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/volume_location/</loc>
          <lastmod>2026-12-13</lastmod>
     </url>
     <url>
          <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/volume_name/</loc>
+         <lastmod>2026-12-13</lastmod>
+    </url>
+    <url>
+         <loc>https://going-haywire.github.io/haywire/docs/dev/reference/api/volume_path_of/</loc>
          <lastmod>2026-12-13</lastmod>
     </url>
     <url>

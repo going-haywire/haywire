@@ -8023,13 +8023,18 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Examples volume</strong></td>
-<td>The built-in volume <code>haywire-core:volume:examples</code> at the open project's <code>examples</code> folder, one folder per library (<code>&lt;haybale-name&gt;/</code>). A library's <strong>Example</strong>s refer to their files through it, so the folder works wherever it is copied to. Never stored, never changed. See <a href="../files/library-index/#how-a-library-ships-examples">the library index</a></td>
+<td>The built-in volume <code>haywire-core:volume:examples</code>, one folder per library (<code>&lt;haybale-name&gt;/</code>): the open project's <code>examples</code> folder, unless the project's own <code>.haywire/volumes.toml</code> (or, for every project, the <strong>Volumes file</strong>) gives it another location, which the Volumes editor changes for the project. <code>&lt;haybale-name&gt;/</code> of a library of the open project resolves into that library's <code>examples_path</code>, wherever the volume is. A library's <strong>Example</strong>s refer to their files through it, so the folder works wherever it is copied to. Its label and description never change. See <a href="../files/library-index/#how-a-library-ships-examples">the library index</a></td>
 <td>examples folder (the folder; the volume is its name in a graph)</td>
 </tr>
 <tr>
 <td><strong>Volume path</strong></td>
-<td>The value a graph stores for a location: <code>VolumePath(volume, relative)</code>, with <code>volume</code> a <strong>Volume key</strong> and <code>relative</code> a POSIX-style string kept verbatim. A path from List Files or For Each File also carries a <strong>base</strong>, the listed folder (a leading part of <code>relative</code>); the part below it is its subpath. The base takes no part in equality. Carried by the <code>PATH</code>, <code>FILE_PATH</code> and <code>FOLDER_PATH</code> types and edited with <code>PathWidget</code>. Resolved on demand by <code>resolve_volume_path()</code>, which refuses a result outside its volume</td>
+<td>The value a graph stores for a location: <code>VolumePath(volume, relative)</code>, with <code>volume</code> a <strong>Volume key</strong> and <code>relative</code> a POSIX-style string kept verbatim. A path from List Files or For Each File also carries a <strong>base</strong>, the listed folder (a leading part of <code>relative</code>); the part below it is its subpath. The base takes no part in equality. Carried by the <code>PATH</code>, <code>FILE_PATH</code> and <code>FOLDER_PATH</code> types and edited with <code>PathWidget</code>; a haystack stores each graph as one. Picked with the <strong>Volume browser</strong>, resolved on demand by <code>resolve_volume_path()</code>, which refuses a result outside its volume; <code>volume_path_of()</code> names the volume that holds an absolute path</td>
 <td>Absolute path, file path string</td>
+</tr>
+<tr>
+<td><strong>Volume browser</strong></td>
+<td>The one dialog that picks a file, a folder or a place to save inside any volume (<code>volume_browser</code> in <code>haywire.ui.modals</code>, in the Author API through <code>haywire.api.workbench</code>): the volumes beside the folder tree of the chosen one, and a filter by name, path or pattern (<code>*.png</code>). Opened by <code>PathWidget</code>'s Browse, Load Graph and Save As</td>
+<td>file picker, file dialog</td>
 </tr>
 <tr>
 <td><strong>Volumes file</strong></td>
@@ -9184,11 +9189,6 @@ Macro is registered and placed.</p>
 <td>—</td>
 </tr>
 <tr>
-<td><strong>save_as_modal</strong></td>
-<td>The path-prompt variant of rename_modal: directory + filename input with extension control.</td>
-<td>—</td>
-</tr>
-<tr>
 <td><strong>diff_modal</strong></td>
 <td>Title + sectioned diff body (DiffSection blocks) + up to two action buttons + Cancel. Reusable for any "preview changes, pick how to apply" surface; no current caller.</td>
 <td>—</td>
@@ -9562,7 +9562,7 @@ Macro is registered and placed.</p>
 <li><strong>"BLOCK" does not mean lossless / "process every frame"</strong>: the <code>QueueMode.BLOCK</code> scheduler mode is <em>best-effort backpressure</em> — <code>put(block=True, timeout=5.0)</code>, then the Trigger is <strong>dropped</strong> (with a warning) if the queue stays full past 5 s. It is NOT a guarantee that every frame is processed, and a deep queue (<code>max_queue_size=100</code>) does not make it one. True "process every frame" (offline/lossless) is met by a separate <strong>demand-driven</strong> pattern — the Flow's completion signal (<code>trigger.payload["_on_complete"]</code>) triggers the EMIT node to produce the next frame, one in flight, no queue — which is a <em>node behavior</em>, not a queue mode. Never describe BLOCK as lossless or "every-frame." (ADR 0010.)</li>
 <li><strong>"backpressure" vs "drop" vs "queue mode"</strong>: <strong>Queue mode</strong> is the umbrella (<code>QueueMode</code>: <code>BLOCK</code> or <code>DROP</code>). <strong>Backpressure</strong> is the BLOCK-specific mechanism (the producer waits when the queue is full); <strong>DROP</strong> is the <em>absence</em> of backpressure (the producer is never slowed — stale Triggers are discarded). Use <strong>Queue mode</strong> for the selectable knob, <strong>backpressure</strong> only when you specifically mean BLOCK's wait behavior, never "backpressure" to mean DROP.</li>
 <li><strong>"event node" vs "emit node"</strong>: an <strong>EVENT node</strong> (<code>NodeType.EVENT</code>, e.g. <code>Frame Event</code>, <code>Tick</code>) is the <em>subscriber</em> — it owns an <code>EventSource</code>, becomes a Flow + FlowQueue at Assembly, and therefore owns the <strong>Queue mode</strong>. An <strong>EMIT node</strong> (<code>NodeType.CONTROL</code>, e.g. <code>Tick Emit</code>, a camera emit) is the <em>producer</em> — it calls <code>emit_callback</code> to enqueue Triggers and can fan out to many EVENT nodes. Queue mode lives on the EVENT node (its Flow owns the queue), NOT the EMIT node (ADR 0010). Do not say "the emit node drops frames."</li>
-<li><strong>"dialog" vs "modal" vs "popup"</strong>: in the haywire codebase, <strong>Popup</strong> is the Vue component all canonical modals are built on. The helpers in <code>haywire.ui.modals</code> (info_modal, confirm_modal, pick_modal, rename_modal, save_as_modal, diff_modal) wrap Popup with task-specific bodies. "Dialog" is the legacy NiceGUI/Quasar surface (<code>ui.dialog()</code>) — being migrated to Popup; legacy dialogs sit at Quasar's default z-index 6000, Popup at 7000/7001 so haywire modals always stack on top.</li>
+<li><strong>"dialog" vs "modal" vs "popup"</strong>: in the haywire codebase, <strong>Popup</strong> is the Vue component all canonical modals are built on. The helpers in <code>haywire.ui.modals</code> (info_modal, confirm_modal, pick_modal, rename_modal, diff_modal) wrap Popup with task-specific bodies. "Dialog" is the legacy NiceGUI/Quasar surface (<code>ui.dialog()</code>) — being migrated to Popup; legacy dialogs sit at Quasar's default z-index 6000, Popup at 7000/7001 so haywire modals always stack on top.</li>
 <li><strong>"floor" — two meanings</strong>: the <strong>Floor</strong> of a saved port (its always-saved fields, see <em>Undo</em>) versus a <strong>Dependency floor</strong> (the <code>&gt;=</code> bound of a requirement). Say <em>dependency floor</em> for the version bound.</li>
 <li><strong>"stream"</strong>: already an alias to avoid for <strong>Pipe</strong>, and part of the name <code>haybale-stream</code>. The unit of parallel work is a <strong>Task</strong>, never a "stream".</li>
 <li><strong>"release" vs "share"</strong>: a <strong>Release</strong> is the result, a published version with its tag. <strong>Share</strong> is the library tool's act (<code>haywire share</code>, the Share wizard) that produces one. A <strong>Release PR</strong> is the PR that carries a release's bump; its branch is the "release branch".</li>

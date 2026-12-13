@@ -5825,6 +5825,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#browsemode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BrowseMode
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5982,6 +5993,11 @@
 <div class="language-python highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="n">TEXT_V_ALIGNS</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;top&#39;</span><span class="p">,</span> <span class="s1">&#39;middle&#39;</span><span class="p">,</span> <span class="s1">&#39;bottom&#39;</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Choices of the vertical alignment setting.</p>
+<h2 id="browsemode">BrowseMode<a class="headerlink" href="#browsemode" title="Permanent link">&para;</a></h2>
+<p><code>from haywire.api.workbench import BrowseMode</code> · constant · <a href="../../../adr/0085-a-name-leaves-the-author-api-through-a-deprecation-window/">provisional</a> · <a href="https://github.com/going-haywire/haywire/blob/v0.6.11/packages/haywire-core/src/haywire/ui/modals/volume_browser.py#L27">source</a></p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="n">BrowseMode</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">&#39;file&#39;</span><span class="p">,</span> <span class="s1">&#39;folder&#39;</span><span class="p">,</span> <span class="s1">&#39;save&#39;</span><span class="p">]</span>
+</span></code></pre></div>
+<p><code>file</code> picks an existing file, <code>folder</code> a folder, <code>save</code> a folder and a typed file name.</p>
 <p>Back to the <a href="../">API reference</a>.</p>
 
 
