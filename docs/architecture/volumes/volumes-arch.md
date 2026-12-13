@@ -22,23 +22,24 @@ the project itself ([ADR 0065](../../adr/0065-named-volumes-instead-of-absolute-
 
 | Part | Responsibility |
 |---|---|
-| Volumes file | `~/.haywire/volumes.toml`: one entry per volume on this machine, with its label, description, location and, for a library's volume, the location its library suggests. Per machine, never in a project. |
+| Volumes file | `~/.haywire/volumes.toml`: one entry per volume on this machine, with its label, description, location and, for a library's volume, the location its library suggests. Per machine, never in a project. A project's own `.haywire/volumes.toml` (local, never committed) holds only its Examples volume's location. |
 | Volume store | Reads and writes the file, safely from several threads, and tells listeners after each write; the studio turns that into [`VolumesChanged`](../../reference/api/VolumesChanged.md) in every session. |
 | Volume key | `<owner>:volume:<name>`. The owner is the library that added the volume, `user` for one a person added, or `haywire-core` for the project and Examples volumes. |
 | Project volume | Built in: the open project's folder, never stored, never changed. |
-| Examples volume | Built in, one folder per library (`<haybale-name>/`), never in the volumes file: the open project's `examples` folder, or the folder the setting `volumes.examples_location` (`VolumeSettings`) names, in the project's settings for one project or in `~/.haywire/settings.json` for every project; a relative value starts at the project. The Library Detail's Examples row moves it for the project. `<haybale-name>/` of a library of the open project resolves into that library's `examples_path`, wherever the volume is. A library's examples refer to their files through it ([the library index](../../reference/files/library-index.md#how-a-library-ships-examples)); the Library Detail downloads an installed library's examples into it ([getting a library's examples](../../reference/files/library-index.md#getting-a-librarys-examples)). |
+| Examples volume | Built in, one folder per library (`<haybale-name>/`): the open project's `examples` folder, unless a `[volumes."haywire-core:volume:examples"]` table with only a `location` says otherwise. The project's own volumes file, written by the Volumes editor's Edit and dropped by its Reset, wins over the machine's, written by hand for every project. Its label and description never change. `<haybale-name>/` of a library of the open project resolves into that library's `examples_path`, wherever the volume is. A library's examples refer to their files through it ([the library index](../../reference/files/library-index.md#how-a-library-ships-examples)); the Library Detail downloads an installed library's examples into it ([getting a library's examples](../../reference/files/library-index.md#getting-a-librarys-examples)). |
 | [`VolumePath`](../../reference/api/VolumePath.md) | The value a graph stores, carried by the [`PATH`](../../reference/api/types.md#path), [`FILE_PATH`](../../reference/api/types.md#file_path) and [`FOLDER_PATH`](../../reference/api/types.md#folder_path) types. |
 | Resolution | [`volume_location`](../../reference/api/volume_location.md) and [`resolve_volume_path`](../../reference/api/resolve_volume_path.md): where a volume or a path is on this machine; [`volume_path_of`](../../reference/api/volume_path_of.md) the other way, the deepest volume that holds an absolute path; [`list_volumes`](../../reference/api/list_volumes.md) lists them with their [`VolumeStatus`](../../reference/api/VolumeStatus.md). |
 | Volume browser | `hui.volume_browser`: the one dialog that picks a file, a folder or a place to save inside any volume, the volumes beside the folder tree of the chosen one, with a filter by name. A volume whose folder is missing is listed greyed. |
 | [`PathWidget`](../../reference/api/PathWidget.md) | Picks a volume and a path inside it, typed or with the volume browser, and says where the path points here, or what is wrong. |
 | Haystacks | A haystack stores each graph as a volume key beside its path ([ADR 0111](../../adr/0111-graphs-are-picked-and-stored-by-volume.md)); Load Graph and Save As pick with the volume browser. A graph outside every volume keeps an absolute path and opens only on this machine. |
-| Volumes editor | In `haybale-studio`, for `admin` sessions: lists the volumes, adds, changes, deletes and resets them, and answers [`RevealAddVolume`](../../reference/api/RevealAddVolume.md). |
+| Volumes editor | In `haybale-studio`, for `admin` sessions: lists the volumes, adds, changes, deletes and resets them, and answers [`RevealAddVolume`](../../reference/api/RevealAddVolume.md). The Examples volume's Edit changes only its location, for the open project. |
 | [`haywire volumes`](../../reference/cli/volumes.md) | The same edits from the command line, on the server. |
 
 ## Invariants
 
-- A volume's key never changes; renaming a volume means adding a new one. Moving the
-  Examples volume changes where its key resolves, never the key a graph stores. Its label,
+- A volume's key never changes; renaming a volume means adding a new one. Pointing the
+  Examples volume elsewhere changes where its key resolves, never the key a graph stores,
+  and moves no file: a library whose folder is not there offers its download again. Its label,
   description and location can change.
 - A library adds its own volume with [`ensure_volume`](../../reference/api/ensure_volume.md)
   from its AppState's [`on_enable`](../../reference/api/LibraryState.md#on_enable). It adds the entry only when the key is absent, records the

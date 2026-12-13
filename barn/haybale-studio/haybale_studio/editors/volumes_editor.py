@@ -60,7 +60,9 @@ class VolumesEditor(BaseEditor):
     and location when this session may, to read them otherwise. A volume a user
     added can be deleted; a volume a library added cannot, and is reset to the
     location its library suggests instead. The project volume is always the open
-    project's folder and cannot be changed. The header's add button adds a volume.
+    project's folder and cannot be changed. The Examples volume's location can: it is
+    saved for the open project, and its reset goes back to the project's `examples`
+    folder (or to the folder set for every project). The header's add button adds a volume.
     A location that does not exist on this machine (unplugged drive, folder not
     created yet) is marked *missing*; it is still a valid location.
 
@@ -220,17 +222,27 @@ class VolumesEditor(BaseEditor):
                 dialog.open()
                 return
             hui.info_row("Key", key, label_width="w-20").mark("volume-dialog-key")
-            label = hui.input_field(label="Label", value=status.label).mark("volume-dialog-label")
-            description = hui.input_field(label="Description", value=status.description).mark(
-                "volume-dialog-description"
-            )
+            # A built-in volume keeps its label and description; only its location changes.
+            built_in = status.owner == "haywire-core"
+            label = description = None
+            if built_in:
+                ui.label(status.description).classes("text-sm")
+            else:
+                label = hui.input_field(label="Label", value=status.label).mark("volume-dialog-label")
+                description = hui.input_field(label="Description", value=status.description).mark(
+                    "volume-dialog-description"
+                )
             field = (
                 hui.input_field(label="Location (absolute folder)", value=location_text)
                 .props('autocomplete="off"')
                 .mark("volume-dialog-location")
             )
             user_volume = is_user_volume_key(key)
-            if not user_volume:
+            if built_in:
+                hui.hint(f"For this project. Reset goes back to {status.suggested}.").mark(
+                    "volume-dialog-suggested"
+                )
+            elif not user_volume:
                 hui.hint(
                     f"Suggested location: {status.suggested}"
                     if status.suggested is not None
@@ -245,7 +257,7 @@ class VolumesEditor(BaseEditor):
                     ).props("flat dense").classes("hw-text-danger mr-auto").mark("volume-dialog-delete")
                 elif status.suggested is not None:
                     ui.button(
-                        "Reset to suggested location",
+                        "Reset" if built_in else "Reset to suggested location",
                         on_click=lambda: self._write(dialog, error, lambda store: store.reset(key)),
                     ).props("flat dense").classes("mr-auto").mark("volume-dialog-reset")
                 ui.button("Cancel", on_click=dialog.close).props("flat dense")
@@ -256,8 +268,8 @@ class VolumesEditor(BaseEditor):
                         error,
                         lambda store: store.update(
                             key,
-                            label=(label.value or "").strip(),
-                            description=(description.value or "").strip(),
+                            label=_text(label),
+                            description=_text(description),
                             location=Path((field.value or "").strip()),
                         ),
                     ),
@@ -323,6 +335,11 @@ class VolumesEditor(BaseEditor):
             return
         dialog.close()
         self._draw_rows()
+
+
+def _text(field: ui.input | None) -> str | None:
+    """The trimmed text of *field*, or ``None`` when the dialog has no such field."""
+    return (field.value or "").strip() if field is not None else None
 
 
 def _dialog_error() -> ui.label:

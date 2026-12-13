@@ -48,7 +48,7 @@ __all__ = [
 ]
 
 EXAMPLES_FOLDER = "examples"
-"""The project folder the Examples volume stands for by default (``VolumeSettings.examples_location``)."""
+"""The project folder the Examples volume stands for unless a volumes file moves it."""
 
 EXAMPLE_SUFFIX = ".haywire"
 

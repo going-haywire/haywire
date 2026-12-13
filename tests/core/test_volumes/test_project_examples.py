@@ -5,9 +5,7 @@ from __future__ import annotations
 import pytest
 
 from haywire.core.di import context
-from haywire.core.settings.registry import SettingsRegistry
 from haywire.core.volumes import EXAMPLES_KEY, VolumePath, resolve_volume_path, volume_path_of
-from haywire.core.volumes.settings import EXAMPLES_LOCATION_KEY
 
 pytestmark = pytest.mark.integration
 
@@ -16,13 +14,15 @@ PROJECT_LIBRARY = "haybale-example"
 
 
 @pytest.fixture
-def moved(library_system, project_root, tmp_path, workspace_root_restore):
-    """The test project open, its Examples volume moved to ``tmp_path / "shared"``."""
+def moved(library_system, project_root, tmp_path, workspace_root_restore, volume_store):
+    """The test project open, its Examples volume at ``tmp_path / "shared"`` for every project.
+
+    The machine's volumes file is the test's own (``volume_store``); the project's is never written.
+    """
     context.set_workspace_root(project_root)
-    registry = SettingsRegistry()  # claims VolumeSettings, which reads its own registry
-    registry.set_global(EXAMPLES_LOCATION_KEY, str(tmp_path / "shared"))
-    yield tmp_path / "shared"
-    registry.reset_global(EXAMPLES_LOCATION_KEY)
+    shared = tmp_path / "shared"
+    volume_store.path.write_text(f'[volumes."{EXAMPLES_KEY}"]\nlocation = "{shared}"\n')
+    return shared
 
 
 def test_a_project_library_folder_resolves_to_its_examples_path(moved, project_root):

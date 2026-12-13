@@ -263,7 +263,6 @@ WORKBENCH = [
     "Surface",
     "ToolAnnotations",
     "Undo",
-    "VolumeSettings",
     "VolumesChanged",
     "agent_principals",
     "confirm_modal",

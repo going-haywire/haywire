@@ -7,7 +7,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-from haywire.core.volumes.keys import BUILT_IN_KEYS, EXAMPLES_KEY, volume_owner
+from haywire.core.volumes.keys import EXAMPLES_KEY, PROJECT_KEY, volume_owner
 from haywire.core.volumes.store import VolumeStore, get_volume_store
 from haywire.core.volumes.value import VolumePath
 
@@ -251,7 +251,7 @@ def list_volumes(store: VolumeStore | None = None) -> list[VolumeStatus]:
                 description=entry.description,
                 location=entry.location,
                 exists=exists,
-                editable=entry.key not in BUILT_IN_KEYS,
+                editable=entry.key != PROJECT_KEY,
                 suggested=entry.suggested,
                 owner=volume_owner(entry.key),
             )

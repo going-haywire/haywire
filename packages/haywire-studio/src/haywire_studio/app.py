@@ -12,14 +12,12 @@ from nicegui import app, ui
 
 # Core imports
 from haywire.core.di.config import create_library_system_service
-from haywire.core.di.context import get_settings_registry, set_workspace_root
+from haywire.core.di.context import set_workspace_root
 from haywire.core.errors.ledger import get_error_ledger
 from haywire.core.farmhand.activity import get_activity_tracker
 from haywire.core.host import HostStore
-from haywire.core.settings.value import SettingValue
 from haywire.core.signals import ErrorLogged, FarmhandActivity, PresenceChanged, VolumesChanged
 from haywire.core.volumes import VolumeStore, get_volume_store
-from haywire.core.volumes.settings import EXAMPLES_LOCATION_KEY
 
 # UI imports
 from haywire.ui.console_bridge import get_stdout_tee
@@ -75,8 +73,6 @@ class HaywireApp:
         # The store the volumes listener was added to: set_volume_store() may swap the ambient one.
         self._volume_store: VolumeStore | None = None
         self._volume_store_listener: Callable[[], None] | None = None
-        # The registry subscription holds a weak reference: this field keeps the callback alive.
-        self._examples_location_listener: Callable[[str, SettingValue], None] | None = None
 
         # Installed in on_startup (needs the running loop), uninstalled on shutdown.
         self._error_hooks = ErrorHooks(self._session_of_client)
@@ -144,13 +140,6 @@ class HaywireApp:
         self._volume_store_listener = _on_volumes_changed
         self._volume_store.add_listener(_on_volumes_changed)
 
-        # The Examples volume moves with its setting, which the volume store does not hold.
-        def _on_examples_location(_key: str, _value: SettingValue) -> None:
-            _on_volumes_changed()
-
-        self._examples_location_listener = _on_examples_location
-        get_settings_registry().subscribe(EXAMPLES_LOCATION_KEY, _on_examples_location)
-
     def on_app_shutdown(self):
         """Clean up all resources on application shutdown."""
         if self._is_shutting_down:
@@ -188,10 +177,6 @@ class HaywireApp:
         if self._volume_store is not None and self._volume_store_listener is not None:
             self._volume_store.remove_listener(self._volume_store_listener)
             self._volume_store = self._volume_store_listener = None
-
-        if self._examples_location_listener is not None:
-            get_settings_registry().unsubscribe(EXAMPLES_LOCATION_KEY, self._examples_location_listener)
-            self._examples_location_listener = None
 
         logger.info("Application shutdown complete")
 

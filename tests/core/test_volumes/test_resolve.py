@@ -200,7 +200,7 @@ def test_list_volumes_reports_facts(tmp_path, volume_store, workspace_root_resto
     assert [s.key for s in statuses] == [*BUILT_IN_KEYS, "user:volume:a", "user:volume:b"]
     by = {s.key: s for s in statuses}
     assert (by[PROJECT_KEY].editable, by[PROJECT_KEY].exists) == (False, True)
-    assert by[EXAMPLES_KEY].editable is False
+    assert by[EXAMPLES_KEY].editable is True
     assert (by["user:volume:a"].editable, by["user:volume:a"].exists) == (True, False)
     assert (by["user:volume:b"].label, by["user:volume:b"].description) == ("beta", "d")
     assert not hasattr(by["user:volume:b"], "source")

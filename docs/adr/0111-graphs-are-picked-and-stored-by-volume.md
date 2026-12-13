@@ -1,6 +1,6 @@
 ---
 name: graphs-are-picked-and-stored-by-volume
-description: a haystack stores each graph as a volume path (a volume key beside the path, old files read unchanged); Load Graph, Save As and PathWidget share one volume browser; the Examples volume moves by the setting volumes.examples_location, and a project library's folder of it resolves to the library's examples_path
+description: a haystack stores each graph as a volume path (a volume key beside the path, old files read unchanged); Load Graph, Save As and PathWidget share one volume browser; the Examples volume's location is a volumes-file entry, the project's own .haywire/volumes.toml over the machine's, changed in the Volumes editor; a project library's folder of it resolves to the library's examples_path
 status: accepted
 see-also: ADR-0065, ADR-0096
 ---
@@ -35,12 +35,15 @@ see-also: ADR-0065, ADR-0096
   `PathWidget`'s Browse, Load Graph and Save As open it; `save_as_modal` is gone. Save as
   Example keeps its own dialog, since the library decides where an example goes, and shows
   its target as the Examples volume names it.
-- **The Examples volume moves by a setting**, `volumes.examples_location`
-  (`VolumeSettings`): empty is `<project>/examples`, a relative path starts at the project.
-  The project's settings move it for one project, `~/.haywire/settings.json` for every
-  project. The Library Detail's Examples row moves it for the project. A change reaches every
-  session as `VolumesChanged`. With no settings registry (`haywire volumes`), the two
-  settings files are read directly.
+- **The Examples volume's location is a volumes-file entry.** A
+  `[volumes."haywire-core:volume:examples"]` table holds only its `location`. The project's own
+  `<project>/.haywire/volumes.toml` (local, never committed: ADR 0096) moves it for that project;
+  the same table in `~/.haywire/volumes.toml`, written by hand, gives every project one folder;
+  the project's wins. Without either it is `<project>/examples`. It is changed in the Volumes
+  editor's Edit, which writes the project's file; its Reset drops the project's entry. Label and
+  description stay built in. A change reaches every session as `VolumesChanged`, like any write
+  to the volumes store. Nothing moves with it: a library whose folder is not in the new place
+  offers its download again.
 - **`Examples:<haybale-name>/…` of a library of the open project resolves into that library's
   `examples_path`**, wherever the volume is; every other path resolves into the volume's
   folder. The lookup goes through the DI context, as the project folder's does, and reads
@@ -52,9 +55,15 @@ see-also: ADR-0065, ADR-0096
   as a path port, but a second shape the reader would carry for good.
 - *A format version 2 with a migration that rewrites old haystacks*: a rewrite of committed
   files for nothing the extra key does not already give.
-- *The Examples location in `volumes.toml`, keyed by project folder*: breaks when the
-  project moves, and "every project" needs a second key. *In `pyproject.toml`*: committed,
-  but a folder is a fact of one machine.
+- *A framework setting* (`volumes.examples_location`, per project or global): built first. A
+  location then lived outside the volumes files, needed its own bridge to `VolumesChanged` and
+  its own reading for the command line, and was changed from a button on a library's Examples
+  row, which exists only when an installed library ships examples.
+- *The Examples location in the machine's `volumes.toml`, keyed by project folder*: breaks when
+  the project moves. *In `pyproject.toml`*: committed, but a folder is a fact of one machine.
+- *Any volume per project* (the project's file adding or overriding any volume): more power,
+  but every row of the Volumes editor would need a scope and its own rules for delete and
+  reset. The file's format leaves room for it.
 - *The volume as a select in the browser's header*: smaller, but hides where a graph can
   live, which is what the pickers are for.
 - *The library system pushing the example folders into the volume store*: a second

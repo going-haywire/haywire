@@ -20,14 +20,17 @@ from nicegui.testing.user_simulation import user_simulation
 from haybale_studio.editors.volumes_editor import VolumesEditor
 from haybale_studio.states.volumes_state import VolumesState
 from haywire.core.access import AccessTier
+from haywire.core.di import context as di_context
 from haywire.core.signals import RevealAddVolume, SignalDispatcher, SignalPeer, VolumesChanged
 from haywire.core.volumes import (
     BUILT_IN_KEYS,
+    EXAMPLES_KEY,
     PROJECT_KEY,
     VolumeEntry,
     VolumeStore,
     set_volume_store,
     user_volume_key,
+    volume_location,
 )
 from haywire.ui import elements as hui
 from haywire.ui.app.icon_slot import IconSlot
@@ -262,6 +265,43 @@ async def test_a_library_volume_resets_instead_of_deleting(
     assert _fresh(store) == {MODELS: VolumeEntry(MODELS, "Mine", "", tmp_path / "m", tmp_path / "m")}
     assert not _dialog_open(user)
     assert _one(user, "volume-location-models").props["title"] == str(tmp_path / "m")
+
+
+@pytest.fixture
+def project(tmp_path: Path, test_injector) -> Path:
+    """An open project; ``test_injector`` puts the previous one back after the test."""
+    root = tmp_path / "project"
+    root.mkdir()
+    di_context.set_workspace_root(root)
+    return root
+
+
+@pytest.mark.anyio
+async def test_the_examples_volume_changes_only_its_location_for_this_project(
+    user: User, store: VolumeStore, project: Path, tmp_path: Path
+) -> None:
+    await _open(user)
+    user.find(marker="volume-open-examples").click()
+    await user.should_not_see(marker="volume-dialog-label")
+    await user.should_not_see(marker="volume-dialog-delete")
+    await _type(user, "volume-dialog-location", str(tmp_path / "shared"))
+    user.find(marker="volume-dialog-save").click()
+
+    assert volume_location(EXAMPLES_KEY) == tmp_path / "shared"
+    assert (project / ".haywire" / "volumes.toml").is_file()
+    assert not _dialog_open(user)
+
+
+@pytest.mark.anyio
+async def test_the_examples_reset_goes_back_to_the_projects_folder(
+    user: User, store: VolumeStore, project: Path, tmp_path: Path
+) -> None:
+    store.update(EXAMPLES_KEY, location=tmp_path / "shared")
+    await _open(user)
+    user.find(marker="volume-open-examples").click()
+    user.find(marker="volume-dialog-reset").click()
+
+    assert volume_location(EXAMPLES_KEY) == project / "examples"
 
 
 @pytest.mark.anyio

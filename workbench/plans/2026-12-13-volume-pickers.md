@@ -4,19 +4,19 @@ Issue: https://github.com/going-haywire/haywire/issues/507 · Branch: `feat/volu
 Context: #505 / PR #511 (Examples volume, Save as Example), the decisions D1 a and 9 a in the
 issue's comment.
 
-Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a · 4 a · 5 a.** Steps 1–9
-implemented and committed locally; the non-browser tier (11,096) and the browser tier (470) pass,
-mypy is clean. Owed: the live check (step 10), push and draft PR (not yet approved).
+Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a, then 5 a, 4 c, 6 a · 4 a · 5 a.**
+Implemented, pushed to the draft PR #514; both test tiers green. Owed: the live check.
 
-Left out of the steps, for the owner to judge:
+Changed after the first build (2026-12-13, with the owner): the Examples volume's location is
+no setting. It is a `[volumes."haywire-core:volume:examples"]` entry holding only `location`, in
+the project's own `.haywire/volumes.toml` (over the same entry in `~/.haywire/volumes.toml`, by
+hand, for every project), changed only in the Volumes editor's Edit and Reset. Nothing moves with
+it: a library whose folder is not there offers its download again. The button on the Library
+Detail's Examples row and `VolumeSettings` are gone.
 
-- Save As into an installed library's folder of the Examples volume does not warn that an update
-  of its examples replaces the file (step 7).
-- Browsing a moved Examples volume shows its own folder; a project library's examples (9 a) are
-  reached through the Project volume there, not as `<haybale-name>/` in the Examples listing.
-- *Move the Examples volume* picks a folder inside a volume; resetting to the project's own folder
-  is done in the Settings editor (`volumes.examples_location`), or by picking that folder.
-- Load Graph is glue over the tested browser; the live check covers it.
+Left out, judged with the owner: a warning for Save As into an installed library's folder of the
+Examples volume (the Update already warns); listing project libraries inside a pointed-elsewhere
+Examples volume (they live in the Project volume).
 
 Save as Example keeps its own dialog (the library decides where an example goes) and shows its
 target as a volume path (`Examples:haybale-image/blur.haywire`). Saving into

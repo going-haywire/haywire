@@ -9,12 +9,10 @@ from typing import Any, cast
 
 import pytest
 
-from haywire.core.di.context import get_settings_registry
 from haywire.core.errors.ledger import get_error_ledger
 from haywire.core.farmhand.activity import get_activity_tracker
 from haywire.core.signals import SignalDispatcher, SignalPeer, VolumesChanged
 from haywire.core.volumes import VolumeStore, ensure_volume, set_volume_store
-from haywire.core.volumes.settings import EXAMPLES_LOCATION_KEY
 from haywire_studio.app import HaywireApp
 
 pytestmark = pytest.mark.unit
@@ -64,16 +62,3 @@ async def test_ensure_volume_from_another_thread_reaches_every_session(bridged, 
     await asyncio.sleep(0)
     assert len(bridged["a"]) == 1
     assert len(bridged["b"]) == 1
-
-
-@pytest.mark.anyio
-async def test_moving_the_examples_volume_reaches_every_session(bridged, tmp_path: Path) -> None:
-    """The Examples volume's location is a setting, not a volume store entry: its change is bridged too."""
-    registry = get_settings_registry()
-    registry.set_global(EXAMPLES_LOCATION_KEY, str(tmp_path / "shared"))
-    try:
-        await asyncio.sleep(0)
-        assert len(bridged["a"]) == 1
-        assert len(bridged["b"]) == 1
-    finally:
-        registry.reset_global(EXAMPLES_LOCATION_KEY)

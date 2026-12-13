@@ -1,9 +1,7 @@
 """The *Examples* row of the Library Detail: download or update an installed library's examples.
 
 The row shows how many files the library's examples have, their size and where they go (the
-library's folder of the project's Examples volume), a button that moves the Examples volume to
-another folder for this project (``VolumeSettings.examples_location``), and one action by what
-the folder holds:
+library's folder of the project's Examples volume), and one action by what the folder holds:
 *Download*, *Update* (after a confirm, since it overwrites), or a note when the folder is up to
 date, holds a newer release or holds the author's own examples. Component Detail then lists the
 examples on disk.
@@ -17,15 +15,8 @@ from pathlib import Path
 
 from nicegui import background_tasks, run, ui
 
-from haywire.api import Refusal, VolumeError, VolumePath, resolve_volume_path, volume_path_of
-from haywire.api.workbench import (
-    ExampleDownload,
-    ExamplesState,
-    VolumeSettings,
-    confirm_modal,
-    example_download,
-    hui,
-)
+from haywire.api import Refusal
+from haywire.api.workbench import ExampleDownload, ExamplesState, confirm_modal, example_download, hui
 
 logger = logging.getLogger(__name__)
 
@@ -45,36 +36,7 @@ def render_examples_row(library_folder: str, on_done: Callable[[], None]) -> Non
     with ui.row().classes("items-center gap-2 mt-1 flex-wrap").mark("library-examples"):
         hui.hint("Examples")
         hui.hint(summary).tooltip(str(download.folder))
-        hui.icon_action(
-            hui.icon.folder_open,
-            tooltip=f"The Examples volume is {download.folder.parent}. Move it…",
-            on_click=lambda: _choose_location(download, on_done),
-        ).mark("library-examples-location")
         _render_action(download, on_done)
-
-
-def _choose_location(download: ExampleDownload, on_done: Callable[[], None]) -> None:
-    """Let the user pick the folder the project's Examples volume moves to."""
-
-    def picked(path: VolumePath) -> None:
-        try:
-            folder = resolve_volume_path(path)
-        except VolumeError as exc:
-            ui.notify(str(exc), type="negative")
-            return
-        VolumeSettings().examples_location = str(folder)
-        ui.notify(f"The Examples volume is now {folder}", type="positive")
-        on_done()
-
-    # The page layout: the row whose button this is is drawn again after the move.
-    with ui.context.client.layout:
-        hui.volume_browser(
-            title="Move the Examples volume",
-            on_pick=picked,
-            mode="folder",
-            start=volume_path_of(download.folder.parent),
-            confirm_label="Use this folder",
-        )
 
 
 def _render_action(download: ExampleDownload, on_done: Callable[[], None]) -> None:
