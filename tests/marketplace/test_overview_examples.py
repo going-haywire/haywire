@@ -190,6 +190,7 @@ async def test_an_example_here_opens_its_file_menu_and_one_elsewhere_is_inert(us
     here = ExampleEntry("own.haywire", "My own", "", tmp_path / "own.haywire")
     elsewhere = ExampleEntry("faces.haywire", "Mask the faces", "Finds faces.")
     await _open_rows(user, [here, elsewhere], opened)
+    await user.should_see("faces.haywire")  # a row names its file
 
     user.find(marker="library-example-faces.haywire").click()
     assert opened == []

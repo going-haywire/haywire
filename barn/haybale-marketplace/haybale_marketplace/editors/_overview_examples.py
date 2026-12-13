@@ -102,7 +102,7 @@ def _by_label(entries: Iterable[ExampleEntry]) -> list[ExampleEntry]:
 
 
 def render_example_rows(entries: list[ExampleEntry], on_open: Callable[[Path, dict], None]) -> None:
-    """Draw one row per example, like a component row: its label over its description.
+    """Draw one row per example, like a component row: its label, its file, its description (wrapped).
 
     A row whose example is on this machine calls *on_open* with the file and the click's
     ``clientX`` / ``clientY`` on a click; any other row is inert.
@@ -117,8 +117,10 @@ def render_example_rows(entries: list[ExampleEntry], on_open: Callable[[Path, di
         row.mark(*markers)
         with row, ui.column().classes("gap-0 min-w-0 flex-1"):
             ui.label(entry.label).classes("text-sm font-medium")
+            hui.hint(entry.path).classes("font-mono")
             if entry.description:
-                hui.hint(entry.description).classes("truncate")
+                # Wrapped: an example's description is its explanation, often longer than a line.
+                hui.hint(entry.description).classes("break-words")
 
 
 def _render_action(download: ExampleDownload, on_done: Callable[[], None]) -> None:
