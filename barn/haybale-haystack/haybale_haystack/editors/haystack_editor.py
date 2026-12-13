@@ -16,7 +16,14 @@ from haybale_haystack.flow_meter import FlowMeterView
 from haybale_haystack.graph_entry import EntryKind, GraphEntry
 from haybale_haystack.signals import HaystackReloaded, HaystackTeardown
 from haybale_haystack.states.haystack_state import HaystackState
-from haywire.api import MacroRegistry
+from haywire.api import (
+    MacroRegistry,
+    VolumeError,
+    VolumePath,
+    list_volumes,
+    resolve_volume_path,
+    volume_path_of,
+)
 from haywire.api.workbench import (
     AccessTier,
     ActiveGraphMoved,
@@ -41,10 +48,21 @@ from haywire.api.workbench import (
 from haywire.core.di.config import get_library_system
 from haywire.core.execution.flow_metrics import FlowMeterSampler
 from haywire.core.session import IAppState
+from haywire.core.workspace import default_save_dir
 from haywire.ui.components.popup import Popup
 from haywire.ui.modals import pick_modal, rename_modal
 
 logger = logging.getLogger(__name__)
+
+
+def _in_a_volume(path: Path) -> bool:
+    """Whether a volume's folder holds *path*, so a haystack stores it as a volume path."""
+    target = path.resolve()
+    return any(
+        status.location is not None and target.is_relative_to(status.location.resolve())
+        for status in list_volumes()
+    )
+
 
 #: Seconds between samples of the running graphs for the flow meters.
 METER_INTERVAL_S = 0.5
@@ -356,6 +374,10 @@ class HaystackEditor(BaseEditor):
                 ui.label(entry.display_name).classes(name_classes)
                 if entry.path is None:
                     ui.label("not saved").classes("text-xs hw-text-warning-dim")
+                elif not _in_a_volume(entry.path):
+                    ui.label("outside every volume: this machine only").classes(
+                        "text-xs hw-text-warning-dim truncate"
+                    ).mark("haystack-outside-volumes")
 
             # Save icon — paired with the dirty dot; only when unsaved.
             if is_unsaved and can_edit:
@@ -1021,36 +1043,24 @@ class HaystackEditor(BaseEditor):
         hs = context.app_data[HaystackState]
         workspace_root = Path(getattr(app, "workspace_root", str(Path.home())))
 
-        # Scan for all .haywire files, excluding those already open
-        all_files = hs.list_graph_files()
-        open_paths = {entry.path for entry in hs.all_entries() if entry.path is not None}
-        available = [f for f in all_files if f not in open_paths]
-
-        if not available:
-            ui.notify("All graph files are already open", type="info")
-            return
-
-        # Build options: {relative_path_str: absolute_Path}
-        options: dict[str, Path] = {}
-        for f in available:
+        def _do_load(picked: VolumePath) -> None:
             try:
-                rel = str(f.relative_to(workspace_root))
-            except ValueError:
-                rel = str(f)
-            options[rel] = f
-
-        def _do_load(selected: str) -> None:
-            path = options[selected]
+                path = resolve_volume_path(picked)
+            except VolumeError as exc:
+                ui.notify(str(exc), type="negative")
+                return
             hs.open_graph(path)
             ui.notify(f"Loaded: {path.name}", type="positive", position="top-right")
 
-        pick_modal(
-            title="Load Graph",
-            options=list(options.keys()),
-            confirm_label="Load",
-            searchable=True,
-            on_confirm=_do_load,
-        )
+        # The page layout: the menu row whose handler this is closes with its menu.
+        with ui.context.client.layout:
+            hui.volume_browser(
+                title="Load Graph",
+                on_pick=_do_load,
+                extensions=(".haywire",),
+                start=volume_path_of(default_save_dir(workspace_root)),
+                disabled=[entry.path for entry in hs.all_entries() if entry.path is not None],
+            )
 
     # ------------------------------------------------------------------
     # rename haystack dialog

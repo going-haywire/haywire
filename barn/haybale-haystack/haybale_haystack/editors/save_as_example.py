@@ -1,8 +1,9 @@
 """Save as Example: save an open graph into the example folder of one of the project's libraries.
 
 The dialog asks for the library (preselected only when the project has one) and a name, and saves
-to ``<examples_path>/<name>.haywire``, the folder the library ships its examples from. After the
-save the graph is checked as ``haywire docs`` and the share preflight check it: what it places
+to ``<examples_path>/<name>.haywire``, the folder the library ships its examples from; it shows the
+target as the Examples volume names it (``Examples:<haybale-name>/<name>.haywire``) and where that
+is. After the save the graph is checked as ``haywire docs`` and the share preflight check it: what it places
 must come from the library and its dependencies, and every file it refers to must travel with
 the library (its own folder of the Examples volume, a library's volume). The problems are
 listed; the file stays. The same dialog opens from the warning a later save leaves on the
@@ -69,7 +70,8 @@ def open_save_as_example_dialog(
         name = ui.input("Name", value=(graph_name or "example").strip()).classes("w-full")
         name.props("dense autofocus")
         name.mark("save-example-name")
-        target_hint = hui.hint("").classes("font-mono break-all")
+        target_hint = hui.hint("").classes("font-mono break-all").mark("save-example-target")
+        where_hint = hui.hint("").classes("font-mono break-all")
 
         def _target() -> Path | None:
             file_name = example_file_name(name.value or "")
@@ -78,8 +80,11 @@ def open_save_as_example_dialog(
 
         def _show_target() -> None:
             path = _target()
-            if path is not None:
-                target_hint.set_text(str(path))
+            chosen = by_label.get(library.value)
+            where_hint.set_text(str(path) if path is not None else "")
+            if path is not None and chosen is not None:
+                # The address the example's own files use: its library's folder of the Examples volume.
+                target_hint.set_text(f"Examples:{chosen.haybale_name}/{path.name}")
             elif library.value is None:
                 target_hint.set_text("Pick the library the example belongs to")
             else:

@@ -180,7 +180,6 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.ui.elements.flyout:flyout_category",
         "haywire.ui.elements:clipboard_script",
         "haywire.ui.errors.error_info:error_render_detail",
-        "haywire.ui.modals:save_as_modal",
         "haywire.ui.panel.context_menu_base:BaseContextMenuProvider",
         "haywire.ui.panel.host_rendering:counting_leaves",
         "haywire.ui.panel.host_rendering:partition_panels",

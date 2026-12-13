@@ -991,7 +991,7 @@
  "tests/haystack/test_haystack_state.py": {
   "call_asserts": 19,
   "mocks": 33,
-  "private": 98
+  "private": 96
  },
  "tests/haystack/test_macro_entries.py": {
   "call_asserts": 1,

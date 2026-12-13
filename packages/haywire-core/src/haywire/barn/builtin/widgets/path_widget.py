@@ -57,7 +57,6 @@ class PathWidget(BaseWidget):
         mode = props.get("mode", "file")
         self._mode: BrowseMode = mode if mode in _MODES else "file"
         self._extensions = frozenset(props.get("extensions", []) or [])
-        self._dialog: ui.dialog | None = None
 
     def build(self) -> Any:
         with ui.column().classes("w-full gap-0") as root:
@@ -162,11 +161,9 @@ class PathWidget(BaseWidget):
         current = self._current(self.get_value())
         if self._location(current.volume) is None:
             return
-        if self._dialog is not None:
-            self._dialog.delete()
         # Parented to the widget root so the dialog goes away with the widget.
         with self._root:
-            self._dialog = hui.volume_browser(
+            hui.volume_browser(
                 title="Browse",
                 on_pick=self._write,
                 mode=self._mode,

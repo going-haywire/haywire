@@ -675,15 +675,6 @@ class HaystackState(AppState):
             return []
         return _list(self._workspace_root)
 
-    def list_graph_files(self) -> list[Path]:
-        """Scan ``<workspace>/graphs/`` recursively for .haywire files."""
-        if self._workspace_root is None:
-            return []
-        from haywire.core.workspace import default_save_dir
-
-        graphs_dir = default_save_dir(self._workspace_root)
-        return sorted(p for p in graphs_dir.rglob("*.haywire") if p.is_file())
-
     def rename_haystack(self, old_name: str, new_name: str) -> bool:
         from haybale_haystack.persistence import rename_haystack as _rename
 

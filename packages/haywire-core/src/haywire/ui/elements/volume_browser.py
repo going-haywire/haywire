@@ -36,6 +36,9 @@ def volume_browser(
 ) -> ui.dialog:
     """Open a dialog that picks a location inside a volume, and return it.
 
+    The dialog is made in the current NiceGUI context (wrap the call in ``with`` to give it
+    a parent) and deletes itself once it has closed.
+
     The volumes are listed beside the folder tree of the chosen one; a volume whose folder
     is missing is listed greyed. The filter field lists the files (folders in ``folder``
     mode) whose name contains its text, anywhere in the volume. Below, the picked path
@@ -70,6 +73,7 @@ def volume_browser(
         suffix=suffix,
         confirm_label=confirm_label,
     )
+    browser.dialog.on("hide", browser.dialog.delete)
     browser.dialog.open()
     return browser.dialog
 
