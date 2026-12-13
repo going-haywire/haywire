@@ -46,7 +46,6 @@ async def bridged(store: VolumeStore):
     get_error_ledger().remove_listener(app._error_ledger_listener)
     get_activity_tracker().remove_listener(app._activity_tracker_listener)
     store.remove_listener(app._volume_store_listener)
-    get_settings_registry().unsubscribe(EXAMPLES_LOCATION_KEY, app._examples_location_listener)
 
 
 @pytest.mark.anyio

@@ -253,7 +253,7 @@ def test_the_deepest_volume_wins(tmp_path, workspace_root_restore):
 
 
 def test_a_volume_root_is_the_empty_relative(tmp_path, at, workspace_root_restore):
-    context._workspace_root = None
+    context.set_workspace_root(tmp_path / "project")
     at(tmp_path / "root")
     assert volume_path_of(tmp_path / "root") == VolumePath(V, "")
 
@@ -266,7 +266,7 @@ def test_a_path_outside_every_volume_is_none(tmp_path, at, workspace_root_restor
 
 @pytest.mark.parametrize(("location", "path"), [("link", "real"), ("real", "link")])
 def test_a_symlink_on_either_side_still_matches(tmp_path, at, workspace_root_restore, location, path):
-    context._workspace_root = None
+    context.set_workspace_root(tmp_path / "project")
     (tmp_path / "real").mkdir()
     (tmp_path / "link").symlink_to(tmp_path / "real")
     at(tmp_path / location)
