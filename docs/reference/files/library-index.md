@@ -27,6 +27,8 @@ which examples use a node, without building anything.
 |---|---|
 | Node search (Shift+A) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
 | Component Detail | the *Examples* panel: every example of every loaded library that places the component |
+| Library Detail (marketplace) | for a library not installed, the examples of the catalog row's release, fetched from the library's repository ([not installed yet](#a-library-not-installed-yet)) |
+| `haybale-marketplace_find_nodes` | node search's query over installed and available libraries, for an agent: each node with its library, whether it is installed, its ports and its examples |
 | Share preflight | none: it reads the example graphs itself, with the same checks |
 
 ## The fields
@@ -160,6 +162,21 @@ examples may use what the installed version lacks.
 
 **Known gap:** a raw URL serves a file kept in Git LFS as its pointer file. The size check
 catches it, names the file, and the download fails as a whole.
+
+## A library not installed yet
+
+A library only in the catalog has no index on disk, but its repository has one: the file is
+committed with the library. `fetch_row_index` (`haywire.core.marketstall.row_index`) fetches
+it from the catalog row's `origin` at the row's ref, the release the row would install: the
+tag `install_spec` names, or, for a PyPI row, its `ref`, with the module folder below its
+`path` ([marketstall.toml](marketstall-toml.md)). It goes through the documentation cache, so
+a library fetched once is read again offline. An index whose `version` is not the row's is
+not read, so what is shown is always what would be installed.
+
+The Library Detail of such a library lists its examples from it, each linked to its graph in
+the repository at that release; without a readable index it links the example folder instead.
+`haybale-marketplace_find_nodes` searches its nodes; their labels are not in the index, so
+words match the name in the registry key (`FaceMask` reads as "Face Mask").
 
 ## Node search tokens
 

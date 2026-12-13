@@ -32,7 +32,7 @@ from haybale_marketplace.editors._overview_actions import (
     reload_installed,
 )
 from haybale_marketplace.editors._overview_edit_dialog import build_edit_dialog
-from haybale_marketplace.editors._overview_examples import render_examples_row
+from haybale_marketplace.editors._overview_examples import render_examples_row, render_remote_examples
 from haybale_marketplace.editors._overview_install_flow import (
     install_with_safety_check,
     open_version_picker,
@@ -646,7 +646,12 @@ class LibraryOverviewEditor(BaseEditor):
                                 hui.hint(_name)
 
                 # Collect relevant links. Notes gets special handling
-                _links = [(_lbl, _href) for _lbl, _href in collect_overview_links(row) if _lbl != "Notes"]
+                # A library not installed lists its examples below instead of linking the folder.
+                _links = [
+                    (_lbl, _href)
+                    for _lbl, _href in collect_overview_links(row)
+                    if _lbl != "Notes" and (installed_lib or _lbl != "Examples")
+                ]
                 _notes_click = self._notes_click_target(installed_lib, row, context)
                 if _links or _notes_click:
                     with ui.row().classes("items-center gap-3 mt-1 flex-wrap"):
@@ -672,6 +677,8 @@ class LibraryOverviewEditor(BaseEditor):
 
                 if installed_lib:
                     render_examples_row(installed_lib.identity.folder_path, self.wrapper.redraw)
+                else:
+                    render_remote_examples(row)
 
                 # ── Tabs bar (only when library is installed) ──────────────────
                 if installed_lib:

@@ -68,3 +68,15 @@ other package imports it or depends on it.
   library's examples into the project's Examples volume, or updates an older download, through
   `example_download` in `haywire.api.workbench`; the rules (stamp, versions, all or nothing)
   are core's: [getting a library's examples](../../reference/files/library-index.md#getting-a-librarys-examples).
+- **A library not installed shows its examples from its index.** The Library Detail of a
+  library only in the catalog lists the examples of the row's release, read from the library's
+  [library index](../../reference/files/library-index.md) in its repository at the row's ref
+  (`fetch_row_index` in `haywire.core.marketstall.row_index`, through the `fetch_doc` cache).
+  Each links to its graph there. Without a readable index it links the example folder.
+- **Agents find nodes before installing.** `haybale-marketplace_find_nodes` takes node search's
+  query (`in:IMAGE out:MASK face`, `lib:audio`;
+  [node search tokens](../../reference/files/library-index.md#node-search-tokens)) over the
+  installed libraries and the available ones, whose indexes it fetches the same way. Each node
+  comes with its library, whether that library is installed, its ports and the examples of its
+  library that place it. A node of an available library is known by its registry key only, so
+  words match the key's name.

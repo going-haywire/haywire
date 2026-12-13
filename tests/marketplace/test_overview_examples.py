@@ -112,3 +112,45 @@ async def test_a_library_without_example_files_has_no_row(user: User, project, t
     await _open(user, _library(tmp_path, files=[]))
 
     await user.should_not_see(marker="library-examples")
+
+
+async def _open_remote(user: User) -> None:
+    from haybale_marketplace.editors._overview_examples import render_remote_examples
+    from tests.marketstall.fake_remote import ROW
+
+    @ui.page("/")
+    def page() -> None:
+        render_remote_examples(ROW)
+
+    await user.open("/")
+
+
+@pytest.mark.anyio
+async def test_a_library_not_installed_lists_the_examples_of_its_release(
+    user: User, monkeypatch, tmp_path
+) -> None:
+    """The examples are the signal for deciding to install it (#506)."""
+    from tests.marketstall import fake_remote
+
+    fake_remote.serve_index(monkeypatch, tmp_path)
+
+    await _open_remote(user)
+
+    await user.should_see(marker="library-remote-example-faces.haywire")
+    hrefs = {link.props["href"] for link in user.find(ui.link).elements}
+    assert hrefs == {"https://github.com/acme/repo/blob/v1.0.0/examples/haybale-remote/faces.haywire"}
+
+
+@pytest.mark.anyio
+async def test_a_library_whose_index_cannot_be_read_links_its_example_folder(
+    user: User, monkeypatch, tmp_path
+) -> None:
+    from tests.marketstall import fake_remote
+
+    fake_remote.serve(monkeypatch, tmp_path, {})
+
+    await _open_remote(user)
+
+    await user.should_see(ui.link)
+    hrefs = {link.props["href"] for link in user.find(ui.link).elements}
+    assert hrefs == {"https://github.com/acme/repo/tree/v1.0.0/examples/haybale-remote/"}

@@ -379,42 +379,9 @@ class NodeFactory:
         return [node_info for *_, node_info in ranked]
 
     def _port_fit(self, registry_key: str, filters: tuple[PortFilter, ...]) -> int | None:
-        """How the node's ports answer *filters*: ``0`` exactly, ``1`` loosely, ``None`` not at all.
-
-        Exactly when every filter has a port that fits it exactly; loosely when every filter
-        has one that fits it at least loosely.
-        """
+        """How the node's ports answer *filters* (see :func:`ports_fit`); ``None`` when unknown."""
         ports = self.index_ports(registry_key)
-        if ports is None:
-            return None
-        fit = 0
-        for wanted in filters:
-            best = next(
-                (
-                    int(loose)
-                    for loose in (False, True)
-                    if any(
-                        port_fits(
-                            dragged,
-                            None,
-                            wanted.chain,
-                            port.direction,
-                            port.wire,
-                            port.data_type,
-                            declared=port.type,
-                            loose=loose,
-                            hidden=port.hidden,
-                        )
-                        for port in ports
-                        for dragged in wanted.dragged
-                    )
-                ),
-                None,
-            )
-            if best is None:
-                return None
-            fit = max(fit, best)
-        return fit
+        return None if ports is None else ports_fit(ports, filters)
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.
@@ -453,3 +420,40 @@ def _examples_of(
         return None, ""
     folder = examples_root / identity.name
     return folder, newer_download(folder, identity.version)
+
+
+def ports_fit(ports: list[IndexPort], filters: tuple[PortFilter, ...]) -> int | None:
+    """How *ports* answer *filters*: ``0`` exactly, ``1`` loosely, ``None`` not at all.
+
+    Exactly when every filter has a port that fits it exactly; loosely when every filter
+    has one that fits it at least loosely (``port_fits``). Node search applies it to the
+    ports of a node's library index, installed or not.
+    """
+    fit = 0
+    for wanted in filters:
+        best = next(
+            (
+                int(loose)
+                for loose in (False, True)
+                if any(
+                    port_fits(
+                        dragged,
+                        None,
+                        wanted.chain,
+                        port.direction,
+                        port.wire,
+                        port.data_type,
+                        declared=port.type,
+                        loose=loose,
+                        hidden=port.hidden,
+                    )
+                    for port in ports
+                    for dragged in wanted.dragged
+                )
+            ),
+            None,
+        )
+        if best is None:
+            return None
+        fit = max(fit, best)
+    return fit
