@@ -2,7 +2,7 @@
 
 Both GraphEditor and HaystackEditor open the same save-as flow; they
 differ only in the save callback. This module owns the common logic:
-default-path computation, save_as_modal invocation, and the stacked
+the starting place, the volume browser in save mode, and the stacked
 overwrite-confirm flow.
 """
 
@@ -14,32 +14,27 @@ from typing import TYPE_CHECKING
 
 from nicegui import ui
 
-from haywire.api.workbench import confirm_modal
+from haywire.api import VolumeError, VolumePath, resolve_volume_path, volume_path_of
+from haywire.api.workbench import confirm_modal, volume_browser
 from haywire.core.workspace import default_save_dir
-from haywire.ui.modals import save_as_modal
 
 if TYPE_CHECKING:
     from haybale_graph_editor.protocols import GraphContainer
 
+_SUFFIX = ".haywire"
 
-def _compute_initial_path(
-    entry: GraphContainer,
-    workspace_root: Path,
-) -> str:
-    """Return a relative-to-workspace initial path string for the save-as modal."""
+
+def _start(entry: GraphContainer, workspace_root: Path) -> VolumePath:
+    """Where Save As opens: the graph's own file, or a file named after the graph in the graphs folder."""
     if entry.path is not None:
-        try:
-            return str(entry.path.relative_to(workspace_root))
-        except ValueError:
-            return entry.path.name
-    save_dir = default_save_dir(workspace_root)
+        found = volume_path_of(entry.path)
+        if found is not None:
+            return found
     graph_name = getattr(entry.editor.graph, "name", None) or "untitled"
-    safe_name = graph_name.lower().replace(" ", "_")
-    try:
-        rel_dir = save_dir.relative_to(workspace_root)
-        return str(rel_dir / f"{safe_name}.haywire")
-    except ValueError:
-        return f"{safe_name}.haywire"
+    file_name = graph_name.lower().replace(" ", "_") + _SUFFIX
+    target = default_save_dir(workspace_root) / file_name
+    # The graphs folder is inside the project, so only a closed project finds no volume.
+    return volume_path_of(target) or VolumePath.from_dict({"relative": file_name})
 
 
 def open_graph_save_as_dialog(
@@ -48,9 +43,9 @@ def open_graph_save_as_dialog(
     entry: GraphContainer,
     save_fn: Callable[[Path], bool],
     on_success: Callable[[Path], None] | None = None,
-    initial_path: str | None = None,
+    start: VolumePath | None = None,
 ) -> None:
-    """Open the Save-As modal for a graph entry.
+    """Open the Save-As browser for a graph entry.
 
     Args:
         app: The project app state (provides workspace_root).
@@ -60,13 +55,12 @@ def open_graph_save_as_dialog(
             handles the dialog flow and the overwrite-confirm stacking.
         on_success: Optional callback fired with the resolved path after a
             successful save. Use this to update session state, emit signals, etc.
-        initial_path: Pre-fill override (relative to workspace_root). When None
-            the value is derived from entry.path or a sensible default for
-            unnamed entries.
+        start: Where the browser opens. When None, the graph's own file, or a file
+            named after the graph in the project's graphs folder.
     """
     workspace_root = Path(getattr(app, "workspace_root", str(Path.home())))
-    if initial_path is None:
-        initial_path = _compute_initial_path(entry, workspace_root)
+    if start is None:
+        start = _start(entry, workspace_root)
 
     def _do_save(save_path: Path) -> None:
         success = save_fn(save_path)
@@ -77,32 +71,32 @@ def open_graph_save_as_dialog(
         if on_success is not None:
             on_success(save_path)
 
-    def _on_confirm(save_path: Path, raw_input: str) -> None:
-        if save_path == entry.path:
+    def _on_pick(picked: VolumePath) -> None:
+        try:
+            save_path = resolve_volume_path(picked)
+        except VolumeError as exc:
+            ui.notify(str(exc), type="negative")
+            return
+        if save_path == entry.path or not save_path.exists():
             _do_save(save_path)
             return
-        if save_path.exists():
-            confirm_modal(
-                title="Overwrite file?",
-                message=f'"{save_path.name}" already exists. Overwrite it?',
-                confirm_label="Overwrite",
-                danger=True,
-                on_confirm=lambda: _do_save(save_path),
-                on_cancel=lambda: open_graph_save_as_dialog(
-                    app=app,
-                    entry=entry,
-                    save_fn=save_fn,
-                    on_success=on_success,
-                    initial_path=raw_input,
-                ),
-            )
-            return
-        _do_save(save_path)
+        confirm_modal(
+            title="Overwrite file?",
+            message=f'"{save_path.name}" already exists. Overwrite it?',
+            confirm_label="Overwrite",
+            danger=True,
+            on_confirm=lambda: _do_save(save_path),
+            on_cancel=lambda: open_graph_save_as_dialog(
+                app=app, entry=entry, save_fn=save_fn, on_success=on_success, start=picked
+            ),
+        )
 
-    save_as_modal(
+    volume_browser(
         title="Save Graph As",
-        workspace_root=workspace_root,
-        initial_path=initial_path,
-        suffixes=(".haywire",),
-        on_confirm=_on_confirm,
+        on_pick=_on_pick,
+        mode="save",
+        extensions=(_SUFFIX,),
+        start=start,
+        suffix=_SUFFIX,
+        confirm_label="Save",
     )

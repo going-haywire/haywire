@@ -312,29 +312,6 @@ def test_remove_entry_unregisters_from_graph_app_state(state_with_mocked_deps):
     assert gas.get(bid) is None
 
 
-def test_list_graph_files_empty_when_no_graphs_dir(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    state._workspace_root = Path("/tmp/does_not_exist_xyz")
-    assert state.list_graph_files() == []
-
-
-def test_list_graph_files_finds_haywire_files(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    graphs_dir = tmp_path / "graphs"
-    graphs_dir.mkdir()
-    f1 = graphs_dir / "a.haywire"
-    f1.write_text("{}")
-    sub = graphs_dir / "sub"
-    sub.mkdir()
-    f2 = sub / "b.haywire"
-    f2.write_text("{}")
-
-    found = state.list_graph_files()
-    assert f1 in found
-    assert f2 in found
-
-
 def test_validation_callback_marks_entry_unsaved_and_broadcasts(state_with_mocked_deps):
     """Validation handler stamps entry.unsaved=True and broadcasts via SessionManager."""
     state = state_with_mocked_deps

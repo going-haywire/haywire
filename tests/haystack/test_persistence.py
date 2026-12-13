@@ -2,17 +2,32 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
+import toml
+
+from haybale_haystack.graph_entry import GraphEntry
+from haybale_haystack.persistence import dump_haystack, load_haystack
+from haywire.core.di import context
+from haywire.core.volumes import EXAMPLES_KEY, PROJECT_KEY, get_volume_store
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def tmp_workspace(tmp_path):
-    """Create a temporary workspace with haystacks/ and graphs/ subdirectories."""
+    """Open a temporary project with haystacks/ and graphs/ subdirectories (the project volume).
+
+    ``own_ambient_di`` (conftest) puts the previous project back after the test.
+    """
     (tmp_path / "haystacks").mkdir()
     (tmp_path / "graphs").mkdir()
+    context.set_workspace_root(tmp_path)
     return tmp_path
 
 
@@ -490,3 +505,103 @@ def test_load_skips_graph_whose_autostart_fails(tmp_workspace, caplog):
     # both graphs were opened; the bad one's failed autostart did not raise
     assert state.open_graph.call_count == 2
     assert any("bad.haywire" in r.message for r in caplog.records)
+
+
+# ---------------------------------------------------------------------------
+# volume paths
+# ---------------------------------------------------------------------------
+
+
+class _Opened:
+    """Records the graphs ``load_haystack`` opens, as ``HaystackState.open_graph`` would."""
+
+    def __init__(self) -> None:
+        self.paths: list[Path] = []
+
+    def open_graph(self, path: Path) -> Any:
+        self.paths.append(path)
+        return GraphEntry(graph=cast(Any, None), editor=cast(Any, None), path=path)
+
+
+def _entries(*paths: Path) -> Any:
+    entries = [GraphEntry(graph=cast(Any, None), editor=cast(Any, None), path=p) for p in paths]
+    return SimpleNamespace(all_entries=lambda: entries)
+
+
+def _graph(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}")
+    return path
+
+
+def test_a_haystack_written_before_volumes_opens_its_graphs_and_active_graph(tmp_workspace):
+    """Old haystacks hold project-relative paths with no volume (#507): they load unchanged."""
+    shutil.copy(FIXTURES / "before_volumes.toml", tmp_workspace / "haystacks" / "before_volumes.toml")
+    webcam = _graph(tmp_workspace / "graphs" / "webcam.haywire")
+    loop = _graph(tmp_workspace / "graphs" / "sub" / "loop.haywire")
+    opened = _Opened()
+
+    active = load_haystack(opened, workspace_root=tmp_workspace, name="before_volumes")
+
+    assert opened.paths == [webcam, loop]
+    assert active == loop
+
+
+def test_a_graph_is_written_with_the_volume_that_holds_it(tmp_workspace):
+    in_project = _graph(tmp_workspace / "graphs" / "a.haywire")
+    example = _graph(tmp_workspace / "examples" / "haybale-x" / "b.haywire")
+
+    dump_haystack(_entries(in_project, example), tmp_workspace, "two", active_path=example)
+
+    data = toml.loads((tmp_workspace / "haystacks" / "two.toml").read_text())
+    assert [(g["volume"], g["path"]) for g in data["graphs"]] == [
+        (PROJECT_KEY, "graphs/a.haywire"),
+        (EXAMPLES_KEY, "haybale-x/b.haywire"),
+    ]
+    assert (data["haystack"]["active_volume"], data["haystack"]["active_graph"]) == (
+        EXAMPLES_KEY,
+        "haybale-x/b.haywire",
+    )
+
+
+def test_a_graph_in_a_user_volume_opens_again_after_a_save(tmp_workspace, tmp_path_factory):
+    shared = tmp_path_factory.mktemp("shared")
+    get_volume_store().add("user:volume:shared", label="Shared", description="", location=shared)
+    graph = _graph(shared / "set" / "c.haywire")
+    dump_haystack(_entries(graph), tmp_workspace, "shared", active_path=graph)
+    opened = _Opened()
+
+    active = load_haystack(opened, workspace_root=tmp_workspace, name="shared")
+
+    assert opened.paths == [graph]
+    assert active == graph
+
+
+def test_a_graph_outside_every_volume_keeps_its_absolute_path(tmp_workspace, tmp_path_factory):
+    outside = _graph(tmp_path_factory.mktemp("loose") / "d.haywire")
+    dump_haystack(_entries(outside), tmp_workspace, "loose")
+
+    data = toml.loads((tmp_workspace / "haystacks" / "loose.toml").read_text())
+    assert data["graphs"][0]["path"] == str(outside)
+    assert "volume" not in data["graphs"][0]
+    opened = _Opened()
+    load_haystack(opened, workspace_root=tmp_workspace, name="loose")
+    assert opened.paths == [outside]
+
+
+def test_a_graph_whose_volume_is_not_here_is_skipped(tmp_workspace):
+    present = _graph(tmp_workspace / "graphs" / "e.haywire")
+    data = {
+        "haystack": {"name": "gone", "active_volume": "user:volume:gone", "active_graph": "f.haywire"},
+        "graphs": [
+            {"volume": "user:volume:gone", "path": "f.haywire", "execute": False},
+            {"volume": PROJECT_KEY, "path": "graphs/e.haywire", "execute": False},
+        ],
+    }
+    (tmp_workspace / "haystacks" / "gone.toml").write_text(toml.dumps(data))
+    opened = _Opened()
+
+    active = load_haystack(opened, workspace_root=tmp_workspace, name="gone")
+
+    assert opened.paths == [present]
+    assert active is None

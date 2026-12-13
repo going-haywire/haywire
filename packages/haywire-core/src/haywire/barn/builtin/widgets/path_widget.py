@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from nicegui import ui
 
@@ -18,8 +18,7 @@ from haywire.core.volumes import (
     volume_name,
 )
 from haywire.ui import elements as hui
-from haywire.ui.elements import FolderTreeModel, folder_tree
-from haywire.ui.elements.folder_tree import DEFAULT_EXCLUDE_DIRS
+from haywire.ui.modals import BrowseMode, volume_browser
 from haywire.ui.widget.base import BaseWidget
 from haywire.ui.widget.decorator import widget
 
@@ -31,7 +30,8 @@ _MODES = ("file", "folder", "save")
 class PathWidget(BaseWidget):
     """Pick a file or folder inside a volume such as the project folder or `models`.
 
-    Choose the volume, then type the path inside it or browse to it. The line
+    Choose the volume, then type the path inside it, or browse: the browser lists every
+    volume beside the folders of the chosen one, and finds a file by name. The line
     below shows where the path points on this machine, cropped in the middle to
     fit (hover for the full path), or what is wrong: a volume that is not
     defined here, a volume whose folder is missing (an unplugged drive, say), or
@@ -55,9 +55,8 @@ class PathWidget(BaseWidget):
         super().__init__(port)
         props = self._config.get("properties", {})
         mode = props.get("mode", "file")
-        self._mode: str = mode if mode in _MODES else "file"
+        self._mode: BrowseMode = mode if mode in _MODES else "file"
         self._extensions = frozenset(props.get("extensions", []) or [])
-        self._dialog: ui.dialog | None = None
 
     def build(self) -> Any:
         with ui.column().classes("w-full gap-0") as root:
@@ -159,62 +158,13 @@ class PathWidget(BaseWidget):
     # ---- browser --------------------------------------------------------
 
     def _open_browser(self) -> None:
-        volume = self._current(self.get_value()).volume
-        shown = cast(dict, self._select.options).get(volume, volume_name(volume))
-        root = self._location(volume)
-        if root is None:
+        current = self._current(self.get_value())
+        if self._location(current.volume) is None:
             return
-        if self._dialog is not None:
-            self._dialog.delete()
-        model = FolderTreeModel(
-            root,
-            show_files=self._mode != "folder",
+        volume_browser(
+            title="Browse",
+            on_pick=self._write,
+            mode=self._mode,
             extensions=self._extensions,
-            exclude_dirs=DEFAULT_EXCLUDE_DIRS,
+            start=current,
         )
-        picked = {"folder": ""}
-
-        def relative(path: Path) -> str:
-            rel = path.relative_to(root).as_posix()
-            return "" if rel == "." else rel
-
-        def on_pick(path: Path) -> None:
-            if self._mode == "file":
-                if path.is_file():
-                    self._write(VolumePath(volume, relative(path)))
-                    dialog.close()
-                return
-            if path.is_file():
-                name.value = path.name
-                path = path.parent
-            picked["folder"] = relative(path)
-            picked_label.text = f"{shown}:{picked['folder'] or '/'}"
-
-        def confirm() -> None:
-            target = picked["folder"]
-            if self._mode == "save":
-                file_name = (name.value or "").strip()
-                if not file_name:
-                    return
-                target = f"{target}/{file_name}" if target else file_name
-            self._write(VolumePath(volume, target))
-            dialog.close()
-
-        # Parented to the widget root so the dialog goes away with the widget.
-        with self._root, ui.dialog() as dialog, hui.dialog_card("w-[480px]"):
-            hui.heading(f"Browse {shown}")
-            with ui.scroll_area().classes("w-full h-72"):
-                folder_tree(model, on_select=on_pick)
-            with ui.row().classes("w-full flex-nowrap items-center gap-1") as picked_row:
-                hui.hint("Selected:")
-                picked_label = hui.hint(f"{shown}:/").classes("font-mono truncate").mark("path-picked")
-            name = hui.input_field(label="File name").mark("path-save-name")
-            picked_row.set_visibility(self._mode != "file")
-            name.set_visibility(self._mode == "save")
-            if self._mode == "file":
-                with hui.action_row():
-                    ui.button("Cancel", on_click=dialog.close).props("flat dense")
-            else:
-                hui.dialog_actions(on_confirm=confirm, on_cancel=dialog.close, confirm_label="Select")
-        self._dialog = dialog
-        dialog.open()

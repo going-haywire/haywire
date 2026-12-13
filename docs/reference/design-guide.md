@@ -312,6 +312,7 @@ hardcoded white-alpha value.
 | ----------------- | ---------------- | ---------------------------------------------------------- |
 | Hover             | `--hw-bg-hover`  | Equals `--hw-bg-surface` on the default dark theme.        |
 | Active / selected | `--hw-bg-active` | Clearly distinguishable from hover. Applied to active row. |
+| Selected in a list that picks one | accent | `hui.list_item(active=True)` and a selected `.hw-tree` node: an accent tint (`--hw-accent` at 18%) and accent text; the list item also an accent bar on its left edge. `--hw-bg-active` alone is near `--hw-bg-elevated`, so it does not show in a dialog. |
 
 **Rule:** Never use `hover:bg-white/10`, `hover:bg-black/10`, or any
 opacity-alpha class for hover states. These only work on one background tone
@@ -844,7 +845,7 @@ hui.empty_state(
 )
 ```
 
-### 8.4 `hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None)`
+### 8.4 `hui.list_item(label, sublabel=None, caption=None, dot_color=None, on_click=None, active=False)`
 
 An interactive row for browsers and selection lists.
 
@@ -860,10 +861,12 @@ An interactive row for browsers and selection lists.
 - Sublabel: `text-xs hw-text-dim`
 - Caption (optional third line): `text-xs hw-text-muted`
 - Parent text column: `flex-1 gap-0 min-w-0`
+- Active (`active=True`, the row a list has selected): `.hw-list-item--active`, an
+  accent bar on the left edge, an accent tint behind the row and the label in
+  `--hw-accent`; no hover background
 
-The helper has no active (selected) state yet. **Rule:** never mark an active row
-with `bg-blue-900/40` or another hardcoded colour; when a list needs one, add it
-to the helper with `var(--hw-bg-active)`.
+**Rule:** never mark an active row with `bg-blue-900/40` or another hardcoded
+colour; pass `active=True`.
 
 ```python
 hui.list_item(
@@ -1415,6 +1418,13 @@ handles both the spinner overlay and implicit `pointer-events: none`.
 **Rule:** Never leave a panel blank while loading. Always show either the
 spinner or `hui.empty_state()` with a loading hint as a fallback.
 
+**Folder trees:** `hui.draw_folder_tree(box, read, reading="Reading …")` shows
+this spinner in `box`, reads the folder in a worker thread and then draws its
+`hui.folder_tree`, which reads deeper folders in a worker thread too. Never walk
+a folder on the event loop: a home folder stalls the page for seconds. A tree's
+`empty_label` says what it would list (*No .haywire files in Examples.*), never
+Quasar's *No nodes available*.
+
 ### 8.23 Popup / Dialog Chrome
 
 Floating popups (context menus, connection info, node add menus) follow these
@@ -1807,7 +1817,7 @@ not a CodeMirror host.
 | `text-purple-500` on icons                                        | Not theme-aware                                             | Quasar `color=` prop with `.hw-use-props-color`                   |
 | `text-amber-400` for unsaved/warning state                        | Not theme-aware                                             | `color: var(--hw-warning)`                                        |
 | `hover:bg-white/10`                                               | Breaks on light themes                                      | `hui.list_item()` or class `hw-list-item-hover`                   |
-| `bg-blue-900/40` for active rows                                  | Hardcoded, dark-only                                        | `var(--hw-bg-active)` (`hui.list_item` has no active state yet)   |
+| `bg-blue-900/40` for active rows                                  | Hardcoded, dark-only                                        | `hui.list_item(active=True)`                                      |
 | `bg-green-500`, `bg-purple-500` as dots                           | Acceptable only via Quasar `bg-{color}-500` for status dots | Use Quasar named colours; document in `hui.list_item(dot_color=)` |
 | Hardcoded `#hex` in `.style()`                                    | Not theme-aware                                             | Use `var(--hw-*)` token                                           |
 | `rgba(0,0,0,0.5)` as modal backdrop                               | Dark-only                                                   | `var(--hw-bg-overlay)`                                            |

@@ -152,14 +152,31 @@ FILES = {
             "UNDOCUMENTED",
         ]
         ''',
+    "fixpkg/ui/kit/__init__.py": '''
+        """Widgets."""
+
+        from __future__ import annotations
+
+        from fixpkg.ui.kit.picker import picker
+        ''',
+    "fixpkg/ui/kit/picker.py": '''
+        """The picker, in a module named like its function."""
+
+        from __future__ import annotations
+
+
+        def picker() -> None:
+            """Pick one thing."""
+        ''',
     "fixpkg/api/workbench.py": '''
         """The provisional API."""
 
         from __future__ import annotations
 
+        from fixpkg.ui import kit
         from fixpkg.ui.panel import Panel
 
-        __all__ = ["Panel"]
+        __all__ = ["Panel", "kit"]
         ''',
 }
 
@@ -244,6 +261,13 @@ def test_workbench_page_is_provisional(ref: gen.Reference) -> None:
 
     assert "`from fixpkg.api.workbench import Panel` · class · [provisional]" in page
     assert "fixpkg/ui/panel.py#L" in page
+
+
+def test_a_module_page_lists_a_function_named_like_its_module(ref: gen.Reference) -> None:
+    """`from .picker import picker` binds the name to the function, not to the module."""
+    page = gen.render(ref)["kit.md"]
+
+    assert "| `picker` | function | Pick one thing. |" in page
 
 
 def test_type_page_takes_the_inherited_docstring(ref: gen.Reference) -> None:

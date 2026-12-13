@@ -7,6 +7,7 @@ Routes:
   GET  /copy-button          — a bare hui.code_snippet() with its copy button
   GET  /flow-meter           — a haystack row's flow meter with a fixed reading
   GET  /volumes-editor?width= — the Volumes editor in a host of the given width
+  GET  /volume-browser?via=  — the volume browser, open on one volume (via=menu: opened from a menu)
   GET  /graph-path-demo      — a Path Demo node holding a very long resolved path
   GET  /code-editor-header?width= — the code editor's header in a host of the given width
   POST /api/set?key=&value=  — write a value to the SettingsRegistry workspace tier
@@ -3239,6 +3240,42 @@ def register_routes(library_service) -> None:
         with ui.element("div").style(f"width: {width}px; height: 400px").props('data-testid="volumes-host"'):
             container = ui.column().classes("w-full h-full")
             VolumesEditor(MagicMock()).draw(context, container)
+        _stamp_synced()
+
+    # -------------------------------------------------------------------------
+    # GET /volume-browser
+    #
+    # The volume browser opened on a temporary volume. Backs
+    # test_volume_browser_browser.py (dragged by its title bar; the columns line up).
+    # -------------------------------------------------------------------------
+
+    @ui.page("/volume-browser")
+    async def volume_browser_page(via: str = ""):
+        import tempfile
+        from pathlib import Path
+
+        from haywire.core.volumes import VolumePath, VolumeStore, set_volume_store
+        from haywire.ui.modals import volume_browser
+
+        if theme_css:
+            ui.add_css(theme_css)
+        folder = Path(tempfile.mkdtemp(prefix="haywire-harness-browser-"))
+        (folder / "scans").mkdir()
+        store = VolumeStore(folder / "volumes.toml")
+        store.add("user:volume:scans", label="Scans", description="", location=folder / "scans")
+        set_volume_store(store)
+
+        def open_browser() -> None:
+            volume_browser(
+                title="Drag me", on_pick=lambda _path: None, start=VolumePath("user:volume:scans", "")
+            )
+
+        if via == "menu":
+            # As Load Graph opens it: from a menu row, which goes away with its menu.
+            with ui.button("Graphs"), ui.menu():
+                ui.menu_item("Load Graph", on_click=open_browser)
+        else:
+            open_browser()
         _stamp_synced()
 
     # -------------------------------------------------------------------------

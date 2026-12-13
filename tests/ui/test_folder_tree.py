@@ -1,15 +1,33 @@
-"""Tests for the eager-then-lazy FolderTreeModel."""
+"""Tests for the eager-then-lazy FolderTreeModel and its tree."""
 
 from __future__ import annotations
 
 import sys
+import threading
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
+from nicegui import ui
+from nicegui.testing import User
+from nicegui.testing.user_simulation import user_simulation
 
+from haywire.ui import elements as hui
 from haywire.ui.elements.folder_tree import FolderTreeModel
+from tests.ui.user_wait import eventually
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+async def user() -> AsyncGenerator[User, None]:
+    async with user_simulation() as u:
+        yield u
 
 
 def _deep(root: Path) -> Path:
@@ -121,3 +139,33 @@ def test_extensions_limit_files_ignoring_case(tmp_path: Path) -> None:
     model = FolderTreeModel(tmp_path, extensions=frozenset({".png"}))
     assert [n["label"] for n in model.nodes] == ["dir", "a.PNG"]
     assert [n["label"] for n in model.nodes[0]["children"]] == ["inner.png"]
+
+
+@pytest.mark.anyio
+async def test_a_deeper_folder_is_read_while_the_page_goes_on(
+    user: User, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next levels are read in a worker thread: the expand returns before the read ends."""
+    _deep(tmp_path)
+    model = FolderTreeModel(tmp_path)
+    gate = threading.Event()
+    read = model.read_children
+
+    def held(node_id: str) -> list[dict] | None:
+        gate.wait(timeout=10)
+        return read(node_id)
+
+    monkeypatch.setattr(model, "read_children", held)
+
+    @ui.page("/")
+    def page() -> None:
+        hui.folder_tree(model, on_select=lambda _path: None)
+
+    await user.open("/")
+    c_id = str(tmp_path / "a" / "b" / "c")
+
+    user.find(kind=ui.tree).trigger("update:expanded", [c_id])
+    assert model.has_sentinel_child(c_id)
+    gate.set()
+
+    assert await eventually(lambda: not model.has_sentinel_child(c_id))

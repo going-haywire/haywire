@@ -9,20 +9,24 @@ TOML schema
 
     [haystack]
     name = "default"
-    active_graph = "graphs/foo.haywire"   # optional; relative to workspace_root
+    active_volume = "haywire-core:volume:examples"   # optional, with active_graph
+    active_graph  = "haybale-image/blur.haywire"     # optional
 
     [[graphs]]
-    path    = "graphs/foo.haywire"        # relative to workspace_root
+    volume  = "haywire-core:volume:project"          # the volume key
+    path    = "graphs/foo.haywire"                   # the path inside the volume
     execute = false
 
-    [graphs.run]                          # optional; omitted when all values are defaults
+    [graphs.run]                                     # optional; omitted when all values are defaults
     autorestart = true
 
 Notes:
-    - Paths are stored as *relative* strings so haystacks stay portable when the
-      workspace moves; a path outside workspace_root falls back to its absolute form.
-    - The project uses the ``toml`` package (both reads and writes) — do NOT
-      switch to ``tomli`` / ``tomli_w`` without updating all callers.
+    - A graph is stored as a volume path, so a haystack opens wherever its volumes are.
+      Without ``volume`` (a haystack written before volumes), ``path`` is relative to the
+      project folder, or absolute. A graph outside every volume is written with its
+      absolute ``path`` and no ``volume``: it opens only on this machine.
+    - The project uses the ``toml`` package (both reads and writes); ``tomli`` /
+      ``tomli_w`` would need every caller changed.
 """
 
 from __future__ import annotations
@@ -31,6 +35,8 @@ import logging
 from pathlib import Path
 
 import toml
+
+from haywire.api import VolumeError, VolumePath, resolve_volume_path, volume_path_of
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +59,31 @@ def haystack_path(workspace_root: Path, name: str) -> Path:
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+
+
+def stored_path(path: Path) -> dict[str, str]:
+    """Return how the haystack file stores the graph at the absolute *path*.
+
+    ``{"volume": <key>, "path": <relative>}`` inside a volume (see ``volume_path_of``);
+    ``{"path": <absolute>}`` outside every volume.
+    """
+    found = volume_path_of(path)
+    if found is None:
+        return {"path": str(path)}
+    return {"volume": found.volume, "path": found.relative}
+
+
+def stored_location(volume: str | None, path: str, workspace_root: Path) -> Path:
+    """Return where the graph a haystack file stores as *volume* and *path* is on this machine.
+
+    Without *volume*, *path* is absolute or relative to *workspace_root*.
+
+    Raises:
+        VolumeError: If the volume is not on this machine, or *path* leaves it.
+    """
+    if volume:
+        return resolve_volume_path(VolumePath(volume, path))
+    return workspace_root / path
 
 
 def list_haystacks(workspace_root: Path) -> list[str]:
@@ -82,31 +113,23 @@ def dump_haystack(
     Only file-backed entries (``entry.path is not None``) are written.
     Entries without a path (untitled / never-saved) are silently skipped.
 
-    The written format is a top-level ``[haystack]`` section with an optional
-    ``active_graph`` key, and a ``[[graphs]]`` array of tables.
+    The written format is a top-level ``[haystack]`` section with optional
+    ``active_volume`` and ``active_graph`` keys, and a ``[[graphs]]`` array of
+    tables; each graph is stored as :func:`stored_path` gives it.
 
     Args:
         state:          Object with an ``all_entries()`` method returning an
                         iterable of ``GraphEntry`` instances.
-        workspace_root: Root directory used to compute relative paths.
+        workspace_root: The project folder, which holds ``haystacks/``.
         name:           Haystack name (also used as the TOML filename stem).
-        active_path:    Absolute path of the currently active graph, or None.
-                        Stored as a relative path inside the TOML so it can
-                        be restored by ``load_haystack``.
+        active_path:    Absolute path of the currently active graph, or None;
+                        ``load_haystack`` returns it again.
 
     Returns:
         The ``Path`` to the written haystack file.
     """
     target = haystack_path(workspace_root, name)
     target.parent.mkdir(parents=True, exist_ok=True)
-
-    # Build the active_graph value as a relative (or absolute fallback) string
-    active_rel: str | None = None
-    if active_path is not None:
-        try:
-            active_rel = str(active_path.relative_to(workspace_root))
-        except ValueError:
-            active_rel = str(active_path)
 
     # Build graph entries — only saved (file-backed) graphs that are members of
     # the haystack. A macro document is open beside the set, not in it.
@@ -116,15 +139,8 @@ def dump_haystack(
             continue
         if not entry.kind.is_haystack_member():
             continue
-        try:
-            rel = str(entry.path.relative_to(workspace_root))
-        except ValueError:
-            rel = str(entry.path)
         run_dict = entry.run_settings._to_dict()
-        entry_dict: dict = {
-            "path": rel,
-            "execute": entry.is_executing,
-        }
+        entry_dict: dict = {**stored_path(entry.path), "execute": entry.is_executing}
         # run_dict is always the {"values", "promoted"} shape (never falsy on its
         # own) — only write the "run" table when there's actually a non-default
         # value or an active promotion to persist.
@@ -133,8 +149,11 @@ def dump_haystack(
         graphs_list.append(entry_dict)
 
     haystack_meta: dict = {"name": name}
-    if active_rel is not None:
-        haystack_meta["active_graph"] = active_rel
+    if active_path is not None:
+        active = stored_path(active_path)
+        if "volume" in active:
+            haystack_meta["active_volume"] = active["volume"]
+        haystack_meta["active_graph"] = active["path"]
 
     data: dict = {
         "haystack": haystack_meta,
@@ -153,9 +172,10 @@ def load_haystack(
 ) -> Path | None:
     """Load a named haystack TOML file and open each listed graph.
 
-    Graphs listed in the TOML that no longer exist on disk are skipped with a
-    warning. Graphs marked ``execute = true`` have ``start_execution()`` called
-    on their entry after opening.
+    Graphs listed in the TOML that no longer exist on disk, or whose volume is not
+    on this machine, are skipped with a warning (see :func:`stored_location`).
+    Graphs marked ``execute = true`` have ``start_execution()`` called on their
+    entry after opening.
 
     This function does **not** clear existing entries — that side effect belongs
     to the caller (``HaystackState``), keeping persistence.py a pure I/O helper.
@@ -163,12 +183,12 @@ def load_haystack(
     Args:
         state:          Object with an ``open_graph(path: Path) -> GraphEntry``
                         method.
-        workspace_root: Root directory used to resolve relative paths.
+        workspace_root: The project folder, which holds ``haystacks/``.
         name:           Haystack name (filename stem in ``haystacks/``).
 
     Returns:
-        The absolute ``Path`` of the active graph if one was stored, otherwise
-        ``None``.  Returns ``None`` (rather than raising) if the file is
+        The absolute ``Path`` of the active graph if one was stored and its volume
+        is here, otherwise ``None``.  Returns ``None`` (rather than raising) if the file is
         missing — the caller decides whether that is an error.
     """
     source = haystack_path(workspace_root, name)
@@ -185,7 +205,11 @@ def load_haystack(
         rel_path = gd.get("path")
         if not rel_path:
             continue
-        abs_path = workspace_root / rel_path
+        try:
+            abs_path = stored_location(gd.get("volume"), rel_path, workspace_root)
+        except VolumeError as exc:
+            logger.warning(f"Haystack '{name}': skipping graph {rel_path!r}: {exc}")
+            continue
         if not abs_path.exists():
             logger.warning(f"Haystack '{name}': skipping missing graph: {abs_path}")
             continue
@@ -205,7 +229,10 @@ def load_haystack(
 
     if active_graph_rel is None:
         return None
-    return workspace_root / active_graph_rel
+    try:
+        return stored_location(haystack_meta.get("active_volume"), active_graph_rel, workspace_root)
+    except VolumeError:
+        return None  # The active graph's volume is not here; no graph is made active.
 
 
 def delete_haystack(workspace_root: Path, name: str) -> bool:

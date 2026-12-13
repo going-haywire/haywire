@@ -1,0 +1,15 @@
+[[graphs]]
+path = "graphs/webcam.haywire"
+execute = false
+
+[[graphs]]
+path = "graphs/sub/loop.haywire"
+execute = false
+
+[graphs.run]
+values = { autorestart = true }
+promoted = {}
+
+[haystack]
+name = "before_volumes"
+active_graph = "graphs/sub/loop.haywire"

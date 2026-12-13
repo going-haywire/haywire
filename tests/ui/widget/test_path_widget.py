@@ -17,6 +17,7 @@ from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.core.volumes import PROJECT_KEY, VolumePath, VolumeStore, set_volume_store
 from tests.ui.dialog_buttons import confirm
+from tests.ui.user_wait import eventually
 
 SCANS = "user:volume:scans"
 
@@ -86,8 +87,10 @@ def _status(user: User) -> str:
     return cast(Any, user.find(marker="path-status").elements.pop()).props["data-hw-text"]
 
 
-def _tree(user: User) -> ui.tree:
-    return cast(ui.tree, user.find(kind=ui.tree).elements.pop())
+async def _tree(user: User) -> ui.tree:
+    """The browser's tree once read: a worker thread reads the folders, then the tree is drawn."""
+    await user.should_see(marker="volume-tree", retries=100)
+    return cast(ui.tree, user.find(marker="volume-tree").elements.pop())
 
 
 def _labels(nodes: list[dict]) -> list[str]:
@@ -222,7 +225,7 @@ async def test_folder_mode_browses_folders_only(user: User, tmp_path: Path, volu
 
     user.find(marker="path-browse").click()
 
-    assert _labels(_tree(user).props["nodes"]) == ["day1"]
+    assert _labels((await _tree(user)).props["nodes"]) == ["day1"]
 
 
 @pytest.mark.unit
@@ -233,8 +236,9 @@ async def test_folder_pick_sets_relative_on_confirm(user: User, tmp_path: Path, 
     await _open(user, port)
 
     user.find(marker="path-browse").click()
+    await _tree(user)
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
-    await user.should_see(marker="path-picked", content="Scans:day1")
+    await user.should_see(marker="path-picked-name", content="day1")
     await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1")
@@ -249,7 +253,7 @@ async def test_file_mode_hides_other_extensions(user: User, tmp_path: Path, volu
 
     user.find(marker="path-browse").click()
 
-    assert _labels(_tree(user).props["nodes"]) == ["day1", "a.png", "top.PNG"]
+    assert _labels((await _tree(user)).props["nodes"]) == ["day1", "a.png", "top.PNG"]
 
 
 @pytest.mark.unit
@@ -260,7 +264,9 @@ async def test_file_pick_sets_the_posix_relative(user: User, tmp_path: Path, vol
     await _open(user, port)
 
     user.find(marker="path-browse").click()
+    await _tree(user)
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1" / "a.png"))
+    await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1/a.png")
 
@@ -273,6 +279,7 @@ async def test_save_mode_joins_folder_and_name(user: User, tmp_path: Path, volum
     await _open(user, port)
 
     user.find(marker="path-browse").click()
+    await _tree(user)
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
     cast(Any, user.find(marker="path-save-name").elements.pop()).value = "out.png"
     await confirm(user)
@@ -303,9 +310,10 @@ def test_an_explicit_port_mode_wins(library_system) -> None:
 
 @pytest.mark.unit
 @pytest.mark.anyio
-async def test_browse_loads_three_levels_and_skips_excluded(
+async def test_browse_loads_two_levels_at_a_time_and_skips_excluded(
     user: User, tmp_path: Path, volume_store
 ) -> None:
+    """A large volume (a home folder) opens fast: two levels are read, deeper ones on expand."""
     root = tmp_path / "big"
     (root / "a" / "b" / "c" / "d").mkdir(parents=True)
     (root / "a" / "b" / "c" / "d" / "deep.txt").write_text("x")
@@ -316,14 +324,16 @@ async def test_browse_loads_three_levels_and_skips_excluded(
 
     user.find(marker="path-browse").click()
 
-    nodes = _tree(user).props["nodes"]
+    nodes = (await _tree(user)).props["nodes"]
     assert [n["label"] for n in nodes] == ["a"]
-    # Three eager levels (a, b, c); the branch end "c" carries the load-more sentinel.
-    c = nodes[0]["children"][0]["children"][0]
-    assert c["label"] == "c"
-    assert len(c["children"]) == 1
+    # Two eager levels (a, b); the branch end "b" carries the load-more sentinel.
+    b = nodes[0]["children"][0]
+    assert b["label"] == "b"
+    assert len(b["children"]) == 1
 
-    user.find(kind=ui.tree).trigger("update:expanded", [str(root / "a" / "b" / "c")])
+    user.find(kind=ui.tree).trigger("update:expanded", [str(root / "a" / "b")])
 
-    c = _tree(user).props["nodes"][0]["children"][0]["children"][0]
-    assert [n["label"] for n in c["children"]] == ["d"]
+    tree = await _tree(user)
+    # The next levels are read in a worker thread.
+    await eventually(lambda: tree.props["nodes"][0]["children"][0]["children"][0]["label"] == "c")
+    assert [n["label"] for n in tree.props["nodes"][0]["children"][0]["children"]] == ["c"]

@@ -899,6 +899,15 @@ def module_page(entry: Entry, ref: Reference) -> str:
             target = member.final_target if isinstance(member, griffe.Alias) else member
         except (griffe.AliasResolutionError, griffe.CyclicAliasError):
             continue
+        if (
+            target.is_module
+            and module.imports.get(name) == f"{target.path}.{name}"
+            and name in target.members
+        ):
+            # `from .x import x` binds the name to x's function, as Python runs it; griffe
+            # keeps the submodule x as the member instead.
+            inner = target.members[name]
+            target = inner.final_target if isinstance(inner, griffe.Alias) else inner
         if target.is_module or not target.path.startswith(f"{ref.source.package}."):
             continue
         target = cast(griffe.Object, target)

@@ -194,6 +194,7 @@ COMPONENT = [
     "type",
     "volume_location",
     "volume_name",
+    "volume_path_of",
     "watch",
     "widget",
     "widget_node_stage_skin_choices",
@@ -213,6 +214,7 @@ WORKBENCH = [
     "BaseGraph",
     "BasePanel",
     "BroadcastClose",
+    "BrowseMode",
     "CanvasSettingsSurface",
     "Close",
     "CommandSignal",
@@ -287,6 +289,7 @@ WORKBENCH = [
     "stamp_requires",
     "state",
     "truncation_note",
+    "volume_browser",
 ]
 
 #: Deprecated names each module still serves (``_DEPRECATED``), sorted. A name

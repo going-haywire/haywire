@@ -37,7 +37,7 @@ from haywire.ui.elements.flyout import (  # noqa: F401
     open_flyout_group,
     open_on_hover,
 )
-from haywire.ui.elements.folder_tree import FolderTreeModel, folder_tree  # noqa: F401
+from haywire.ui.elements.folder_tree import FolderTreeModel, draw_folder_tree, folder_tree  # noqa: F401
 from haywire.ui.elements.icons import AppIcon
 from haywire.ui.elements.path_fit import FittedPath, fitted_path  # noqa: F401
 

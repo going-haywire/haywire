@@ -82,14 +82,15 @@ its text on Enter.
 
 ## 6. Save it
 
-1. Click the save icon on the graph's row. *Save Graph As* opens.
-2. Change **Path within workspace** from `graphs/untitled.haywire` to `graphs/hello.haywire`
-   and click **Save**. The tab and the row now say *hello*.
+1. Click the save icon on the graph's row. *Save Graph As* opens on the project's `graphs`
+   folder, with the volumes listed on the left.
+2. Change **File name** from `untitled.haywire` to `hello` and click **Save**. The tab and the
+   row now say *hello*.
 
 ![The graph editor showing the saved graph "hello": Begin Play Event's Execute pin wired to Print's Execution Signal by a blue control wire, and the Text node, holding "Hello from my first graph", wired to Print's String pin by a yellow data wire](../images/scenes/first-graph.png)
 
-To open it again another day: **+** in the Haystack, **Load Graph…**, pick
-`graphs/hello.haywire`, **Load**, then click its row.
+To open it again another day: **+** in the Haystack, **Load Graph…**, click `hello.haywire`
+in the `graphs` folder, **Open**, then click its row.
 
 ## What you learned
 

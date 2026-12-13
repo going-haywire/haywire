@@ -42,12 +42,13 @@ __all__ = [
     "example_targets",
     "examples_folder",
     "library_examples_folder",
+    "project_examples_folder",
     "read_example",
     "scan_examples",
 ]
 
 EXAMPLES_FOLDER = "examples"
-"""The project folder the Examples volume stands for."""
+"""The project folder the Examples volume stands for unless a volumes file moves it."""
 
 EXAMPLE_SUFFIX = ".haywire"
 
@@ -413,15 +414,10 @@ def example_targets(library_registry: LibraryRegistry, project_root: Path) -> li
     barn = (project_root / "barn").resolve()
     targets: list[ExampleTarget] = []
     for library_id in library_registry.list_names():
-        install_type = library_registry.get_library_install_type(library_id)
-        if install_type is None or not install_type.is_editable():
+        module_dir = _project_module_dir(library_registry, library_id, barn)
+        if module_dir is None:
             continue
         identity = library_registry.get_library_identity(library_id)
-        if not identity.folder_path:
-            continue
-        module_dir = Path(identity.folder_path)
-        if not module_dir.resolve().is_relative_to(barn):
-            continue
         name = str(read_raw(module_dir).get("name") or identity.name or library_id)
         targets.append(
             ExampleTarget(
@@ -433,3 +429,34 @@ def example_targets(library_registry: LibraryRegistry, project_root: Path) -> li
             )
         )
     return sorted(targets, key=lambda target: target.label.lower())
+
+
+def project_examples_folder(
+    library_registry: LibraryRegistry, project_root: Path, haybale_name: str
+) -> Path | None:
+    """Return where the project library *haybale_name* keeps its examples, or ``None`` if there is none.
+
+    The library's ``examples_path`` (see :func:`library_examples_folder`), whether or not the
+    folder exists; a library counts as in :func:`example_targets`. The Examples volume
+    resolves ``<haybale_name>/…`` there.
+    """
+    barn = (project_root / "barn").resolve()
+    for library_id in library_registry.list_names():
+        if library_registry.get_library_identity(library_id).name != haybale_name:
+            continue
+        module_dir = _project_module_dir(library_registry, library_id, barn)
+        if module_dir is not None:
+            return library_examples_folder(project_root, module_dir, haybale_name)
+    return None
+
+
+def _project_module_dir(library_registry: LibraryRegistry, library_id: str, barn: Path) -> Path | None:
+    """The module folder of *library_id* when it is an editable library below *barn*, else ``None``."""
+    install_type = library_registry.get_library_install_type(library_id)
+    if install_type is None or not install_type.is_editable():
+        return None
+    identity = library_registry.get_library_identity(library_id)
+    if not identity.folder_path:
+        return None
+    module_dir = Path(identity.folder_path)
+    return module_dir if module_dir.resolve().is_relative_to(barn) else None

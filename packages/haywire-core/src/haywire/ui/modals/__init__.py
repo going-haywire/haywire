@@ -14,13 +14,15 @@ from .install_safety_modal import install_safety_modal
 from .pick_modal import pick_modal
 from .rename_modal import rename_modal
 from .restart_affordance import RESTART_COMMAND, restart_affordance
-from .save_as_modal import save_as_modal
 from .text_modal import text_modal
 from .upgrade_impact_modal import upgrade_impact_modal
+from .volume_browser import BrowseMode, EmptyText, volume_browser
 
 __all__ = [
     "RESTART_COMMAND",
+    "BrowseMode",
     "DiffSection",
+    "EmptyText",
     "LibraryOperationProgressModal",
     "PostInstallHints",
     "confirm_modal",
@@ -31,7 +33,7 @@ __all__ = [
     "pick_modal",
     "rename_modal",
     "restart_affordance",
-    "save_as_modal",
     "text_modal",
     "upgrade_impact_modal",
+    "volume_browser",
 ]

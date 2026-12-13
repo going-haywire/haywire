@@ -133,3 +133,18 @@ async def test_with_several_libraries_nothing_is_saved_until_one_is_picked(user:
     user.find(marker="save-example-confirm").click()
 
     assert saved == [targets[1].folder / "g.haywire"]
+
+
+@pytest.mark.anyio
+async def test_the_target_is_named_as_the_examples_volume_names_it(user: User, tmp_path) -> None:
+    """The example's own files refer to it through the Examples volume; the dialog shows that address."""
+
+    @ui.page("/")
+    def page() -> None:
+        open_save_as_example_dialog(
+            targets=[_target(tmp_path)], graph_name="Blur Demo", save_fn=lambda _p: True
+        )
+
+    await user.open("/")
+
+    await user.should_see(marker="save-example-target", content="Examples:haybale-x/Blur Demo.haywire")

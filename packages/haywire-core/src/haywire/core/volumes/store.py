@@ -12,6 +12,8 @@ from typing import Any
 
 import tomlkit
 
+from haywire.core.di.context import get_workspace_root
+from haywire.core.storage import ensure_haywire_dir
 from haywire.core.tomlio import read_toml, to_builtin
 from haywire.core.volumes.keys import (
     BUILT_IN_KEYS,
@@ -68,9 +70,12 @@ class VolumeStore:
     absolute ``location`` and, for a library's volume, the absolute ``suggested``
     location its library gave. Only a user volume (``user:volume:<name>``) can be
     deleted; a library's volume is reset to its suggested location. The project
-    volume (``PROJECT_KEY``) and the Examples volume (``EXAMPLES_KEY``) are built
-    in: the open project's folder and its ``examples`` folder, never stored, and
-    they cannot be changed. An entry in the
+    volume (``PROJECT_KEY``) is built in: the open project's folder, never stored,
+    never changed. The Examples volume (``EXAMPLES_KEY``) is built in too, at the
+    project's ``examples`` folder unless a ``[volumes."haywire-core:volume:examples"]``
+    table with only a ``location`` says otherwise: the project's own volumes file
+    (``<project>/.haywire/volumes.toml``, written by :meth:`update` and :meth:`reset`)
+    wins over this file's (written by hand, for every project). An entry in the
     older ``[volumes] name = "/abs"`` form reads as the user volume ``name`` and is
     rewritten in the table form on the next write. Bad entries are logged and
     skipped; an unreadable file lists only the project volume and refuses writes.
@@ -92,6 +97,10 @@ class VolumeStore:
         store.ensure("haybale-models:volume:models", label="Models", description="", location=Path("/m"))
         store.update("haybale-models:volume:models", location=Path("/Volumes/Big/models"))
         store.reset("haybale-models:volume:models")  # Path("/m")
+
+        # The Examples volume, for the open project: its own volumes file.
+        store.update(EXAMPLES_KEY, location=Path("/Users/me/haywire-examples"))
+        store.reset(EXAMPLES_KEY)                    # <project>/examples
     """
 
     def __init__(self, path: Path | None = None) -> None:
@@ -99,6 +108,8 @@ class VolumeStore:
         self._stamp: tuple[int, int] | None = None
         self._cache: dict[str, VolumeEntry] = {}
         self._listeners: list[Callable[[], None]] = []
+        # The volumes file of each project opened so far, which holds its Examples location.
+        self._projects: dict[Path, VolumeStore] = {}
 
     # -------------------------------------------------------------- listeners
 
@@ -129,15 +140,44 @@ class VolumeStore:
 
     def entries(self) -> list[VolumeEntry]:
         """Return the project volume, the Examples volume, then every stored volume sorted by label."""
-        stored = sorted(self._stored().values(), key=lambda e: (e.label.casefold(), e.key))
-        return [*_built_in_entries(), *stored]
+        stored = [entry for entry in self._stored().values() if entry.key not in BUILT_IN_KEYS]
+        stored.sort(key=lambda e: (e.label.casefold(), e.key))
+        return [*self._built_ins(), *stored]
 
     def entry(self, key: str) -> VolumeEntry | None:
         """Return the volume with *key*, or ``None`` if there is none."""
-        for built_in in _built_in_entries():
+        for built_in in self._built_ins():
             if built_in.key == key:
                 return built_in
         return self._stored().get(key)
+
+    def _built_ins(self) -> tuple[VolumeEntry, VolumeEntry]:
+        """The project volume at the open project's folder, and the Examples volume where it is set."""
+        root = _workspace_root()
+        if root is None:
+            return (
+                VolumeEntry(PROJECT_KEY, "Project", _PROJECT_DESCRIPTION, None),
+                VolumeEntry(EXAMPLES_KEY, "Examples", _EXAMPLES_DESCRIPTION, None),
+            )
+        default = root / "examples"
+        chosen = self._project(root)._stored().get(EXAMPLES_KEY) or self._stored().get(EXAMPLES_KEY)
+        return (
+            VolumeEntry(PROJECT_KEY, "Project", _PROJECT_DESCRIPTION, root),
+            VolumeEntry(
+                EXAMPLES_KEY,
+                "Examples",
+                _EXAMPLES_DESCRIPTION,
+                chosen.location if chosen is not None else default,
+                suggested=default,
+            ),
+        )
+
+    def _project(self, root: Path) -> VolumeStore:
+        """The volumes file of the project at *root*, which holds only its Examples location."""
+        store = self._projects.get(root)
+        if store is None:
+            store = self._projects[root] = VolumeStore(root / ".haywire" / "volumes.toml")
+        return store
 
     def _stored(self) -> dict[str, VolumeEntry]:
         with _lock_for(self.path):
@@ -202,7 +242,7 @@ class VolumeStore:
         else:
             logger.warning("Ignoring volume %r in %s: not a table", raw_key, self.path)
             return None
-        if key in BUILT_IN_KEYS:
+        if key == PROJECT_KEY:
             logger.warning("Ignoring volume %r in %s: it is built in", key, self.path)
             return None
         if not isinstance(location, str) or not Path(location).is_absolute():
@@ -250,10 +290,21 @@ class VolumeStore:
     ) -> None:
         """Change the given fields of volume *key*; the key itself never changes.
 
+        For the Examples volume only *location* can change; it is written to the open
+        project's volumes file, so it moves the volume for that project.
+
         Raises:
             ValueError: If *key* is the project volume or there is no volume *key*,
-                if *location* is not absolute, or if the file is unreadable.
+                if *location* is not absolute, or if the file is unreadable; for the
+                Examples volume, if a label or description is given or no project is open.
         """
+        if key == EXAMPLES_KEY:
+            if label is not None or description is not None:
+                raise ValueError(f"The volume {key} is built in: only its location can change")
+            if location is not None:
+                _check_location(location)
+                self._write_project_examples(location)
+            return
         _check_writable(key)
         if location is not None:
             _check_location(location)
@@ -297,12 +348,20 @@ class VolumeStore:
     def reset(self, key: str) -> Path:
         """Set the location of library volume *key* back to its suggested location; return it.
 
-        Label and description stay as they are. The folder is not created.
+        Label and description stay as they are. The folder is not created. For the
+        Examples volume, the open project's own location is dropped: the volume goes
+        back to the location this file gives every project, or to ``<project>/examples``.
 
         Raises:
             ValueError: If *key* is the project volume or a user volume, there is no
-                volume *key*, it has no suggested location, or the file is unreadable.
+                volume *key*, it has no suggested location, or the file is unreadable;
+                for the Examples volume, if no project is open.
         """
+        if key == EXAMPLES_KEY:
+            self._write_project_examples(None)
+            location = self._built_ins()[1].location
+            assert location is not None  # a project is open, or the write above refused
+            return location
         _check_writable(key)
         if is_user_volume_key(key):
             raise ValueError(f"{key!r} is a user volume: it has no suggested location")
@@ -358,6 +417,34 @@ class VolumeStore:
             logger.error("Volume %r not added: %s", key, exc)
             return False
         return added
+
+    def _write_project_examples(self, location: Path | None) -> None:
+        """Set the open project's Examples location to *location*, or drop it with ``None``.
+
+        Dropping it deletes the project's volumes file when nothing else is left in it.
+        """
+        root = _workspace_root()
+        if root is None:
+            raise ValueError("No project is open: the Examples volume is set per project")
+        project = self._project(root)
+
+        def apply(entries: dict[str, VolumeEntry]) -> bool:
+            current = entries.get(EXAMPLES_KEY)
+            if location is None:
+                return entries.pop(EXAMPLES_KEY, None) is not None
+            if current is not None and current.location == location:
+                return False
+            entries[EXAMPLES_KEY] = VolumeEntry(EXAMPLES_KEY, "Examples", _EXAMPLES_DESCRIPTION, location)
+            return True
+
+        if location is None and not project.path.exists():
+            return
+        ensure_haywire_dir(project.path.parent)
+        if not project._write_locked(apply):
+            return
+        if location is None and not project.path.read_text(encoding="utf-8").strip():
+            project.path.unlink()  # a reset leaves no empty file behind
+        self._notify()
 
     def _mutate(self, apply: Callable[[dict[str, VolumeEntry]], bool]) -> None:
         """Re-read the file, let *apply* change the entries, and write back what changed.
@@ -418,6 +505,11 @@ def _sync(
             del table[written_as[key]]
         assert entry.location is not None
         item = table[key] if key in table else tomlkit.table()
+        if key == EXAMPLES_KEY:
+            item["location"] = str(entry.location)  # label and description are built in
+            if key not in table:
+                table[key] = item
+            continue
         item["label"] = entry.label
         item["description"] = entry.description
         item["location"] = str(entry.location)
@@ -429,23 +521,16 @@ def _sync(
             table[key] = item
 
 
-def _built_in_entries() -> tuple[VolumeEntry, VolumeEntry]:
-    """The project volume and the Examples volume, at the open project's folder and its ``examples``."""
-    from haywire.core.di.context import get_workspace_root
+_PROJECT_DESCRIPTION = "The open project's folder"
+_EXAMPLES_DESCRIPTION = "The open project's examples, one folder per library"
 
+
+def _workspace_root() -> Path | None:
+    """The open project's folder, or ``None`` when no project is open."""
     try:
-        root: Path | None = get_workspace_root()
+        return get_workspace_root()
     except RuntimeError:
-        root = None
-    return (
-        VolumeEntry(PROJECT_KEY, "Project", "The open project's folder", root),
-        VolumeEntry(
-            EXAMPLES_KEY,
-            "Examples",
-            "The open project's examples, one folder per library",
-            root / "examples" if root is not None else None,
-        ),
-    )
+        return None
 
 
 def _check_key(key: str) -> None:

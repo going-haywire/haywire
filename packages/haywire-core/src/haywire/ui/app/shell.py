@@ -556,6 +556,13 @@ STATIC_CSS = (
     # ── hui list-item hover + semantic text utilities ──
     " .hw-list-item-hover { transition: background-color 0.15s ease; }"
     " .hw-list-item-hover:hover { background-color: var(--hw-bg-surface) !important; }"
+    # hui.list_item(active=True): the selected row of a list that picks one. --hw-bg-active
+    # alone is near the dialog card's --hw-bg-elevated in the dark theme, so accent marks it.
+    " .hw-list-item--active {"
+    "   background: color-mix(in srgb, var(--hw-accent) 18%, transparent);"
+    "   box-shadow: inset 3px 0 0 var(--hw-accent);"
+    " }"
+    " .hw-list-item--active .hw-list-item-label { color: var(--hw-accent) !important; }"
     " .hw-list-item-active { background-color: var(--hw-bg-active) !important; }"
     " .hw-text-danger  { color: var(--hw-danger) !important; }"
     " .hw-text-warning { color: var(--hw-warning) !important; }"
@@ -617,6 +624,30 @@ STATIC_CSS = (
     " .hw-tree .q-tree__node--parent"
     "   > .q-tree__node-collapsible > .q-tree__node-body:after {"
     "   border-color: var(--hw-border);"
+    " }"
+    # On a popup or dialog card (--hw-bg-elevated) the quiet --hw-border lines all but vanish.
+    " .hw-popup-card .hw-tree .q-tree__node-collapsible,"
+    " .hw-popup-card .hw-tree .q-tree__node-header,"
+    " .hw-popup-card .hw-tree .q-tree__node:after,"
+    " .hw-popup-card .hw-tree .q-tree__node-header:before,"
+    " .hw-popup-card .hw-tree .q-tree__node--parent"
+    "   > .q-tree__node-collapsible > .q-tree__node-body:after,"
+    " .q-dialog .hw-tree .q-tree__node-collapsible,"
+    " .q-dialog .hw-tree .q-tree__node-header,"
+    " .q-dialog .hw-tree .q-tree__node:after,"
+    " .q-dialog .hw-tree .q-tree__node-header:before,"
+    " .q-dialog .hw-tree .q-tree__node--parent"
+    "   > .q-tree__node-collapsible > .q-tree__node-body:after {"
+    "   border-color: var(--hw-border-strong);"
+    " }"
+    # The selected node, as hui.list_item marks its active row: accent tint and text.
+    " .hw-tree .q-tree__node-header.q-tree__node--selected {"
+    "   background: color-mix(in srgb, var(--hw-accent) 18%, transparent);"
+    " }"
+    # The .hw-panel cascade colours every descendant, so the label's own elements too.
+    " .hw-tree .q-tree__node--selected .q-tree__node-header-content,"
+    " .hw-tree .q-tree__node--selected .q-tree__node-header-content * {"
+    "   color: var(--hw-accent) !important;"
     " }"
     # CodeMirror completion/hover doc panel — portals to body, so target
     # globally (like .q-menu above). Content is markdown2-rendered HTML.
