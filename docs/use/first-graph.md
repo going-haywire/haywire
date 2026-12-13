@@ -90,7 +90,7 @@ its text on Enter.
 ![The graph editor showing the saved graph "hello": Begin Play Event's Execute pin wired to Print's Execution Signal by a blue control wire, and the Text node, holding "Hello from my first graph", wired to Print's String pin by a yellow data wire](../images/scenes/first-graph.png)
 
 To open it again another day: **+** in the Haystack, **Load Graph…**, click `hello.haywire`
-in the `graphs` folder, then click its row.
+in the `graphs` folder, **Open**, then click its row.
 
 ## What you learned
 

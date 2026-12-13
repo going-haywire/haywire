@@ -419,7 +419,10 @@ class VolumeStore:
         return added
 
     def _write_project_examples(self, location: Path | None) -> None:
-        """Set the open project's Examples location to *location*, or drop it with ``None``."""
+        """Set the open project's Examples location to *location*, or drop it with ``None``.
+
+        Dropping it deletes the project's volumes file when nothing else is left in it.
+        """
         root = _workspace_root()
         if root is None:
             raise ValueError("No project is open: the Examples volume is set per project")
@@ -434,10 +437,14 @@ class VolumeStore:
             entries[EXAMPLES_KEY] = VolumeEntry(EXAMPLES_KEY, "Examples", _EXAMPLES_DESCRIPTION, location)
             return True
 
-        if location is not None or project.path.exists():
-            ensure_haywire_dir(project.path.parent)
-            if project._write_locked(apply):
-                self._notify()
+        if location is None and not project.path.exists():
+            return
+        ensure_haywire_dir(project.path.parent)
+        if not project._write_locked(apply):
+            return
+        if location is None and not project.path.read_text(encoding="utf-8").strip():
+            project.path.unlink()  # a reset leaves no empty file behind
+        self._notify()
 
     def _mutate(self, apply: Callable[[dict[str, VolumeEntry]], bool]) -> None:
         """Re-read the file, let *apply* change the entries, and write back what changed.

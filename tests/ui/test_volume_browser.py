@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any, cast
@@ -65,8 +66,10 @@ async def _open(user: User, **kwargs: Any) -> list[VolumePath]:
     return picked
 
 
-def _tree(user: User) -> ui.tree:
-    return cast(ui.tree, user.find(kind=ui.tree).elements.pop())
+async def _tree(user: User) -> ui.tree:
+    """The tree once the volume has been read: it is drawn after a worker thread reads the folders."""
+    await user.should_see(marker="volume-tree", retries=100)
+    return cast(ui.tree, user.find(marker="volume-tree").elements.pop())
 
 
 def _labels(nodes: list[dict]) -> list[str]:
@@ -77,46 +80,95 @@ def _labels(nodes: list[dict]) -> list[str]:
     return out
 
 
-def _select(user: User, path: Path) -> None:
-    user.find(kind=ui.tree).trigger("update:selected", str(path))
+async def _select(user: User, path: Path) -> None:
+    (await _tree(user)).props["selected"] = str(path)
+    user.find(marker="volume-tree").trigger("update:selected", str(path))
+
+
+async def test_a_file_is_selected_first_and_picked_with_open(user: User, volumes) -> None:
+    picked = await _open(user, start=VolumePath(SCANS, ""))
+
+    await _select(user, volumes["scans"] / "day1" / "a.haywire")
+    await user.should_see(marker="path-picked", content="Scans:day1/a.haywire")
+    assert picked == []
+    await confirm(user)
+
+    assert picked == [VolumePath(SCANS, "day1/a.haywire")]
+
+
+async def test_open_picks_nothing_before_a_file_is_selected(user: User, volumes) -> None:
+    picked = await _open(user, start=VolumePath(SCANS, ""))
+    await _tree(user)
+
+    await confirm(user)
+
+    assert picked == []
+
+
+async def test_a_start_file_is_already_selected(user: User, volumes) -> None:
+    picked = await _open(user, start=VolumePath(SCANS, "day1/a.haywire"))
+    await _tree(user)
+
+    await confirm(user)
+
+    assert picked == [VolumePath(SCANS, "day1/a.haywire")]
 
 
 async def test_a_pick_in_another_volume_names_that_volume(user: User, volumes) -> None:
     picked = await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
+    await _tree(user)
 
     user.find(marker=f"volume-{OTHER}").click()
-    assert _labels(_tree(user).props["nodes"]) == ["b.haywire"]
-    _select(user, volumes["other"] / "b.haywire")
+    assert _labels((await _tree(user)).props["nodes"]) == ["b.haywire"]
+    await _select(user, volumes["other"] / "b.haywire")
+    await confirm(user)
 
     assert picked == [VolumePath(OTHER, "b.haywire")]
 
 
 async def test_a_volume_whose_folder_is_missing_cannot_be_chosen(user: User, volumes) -> None:
     await _open(user, start=VolumePath(SCANS, ""))
+    await _tree(user)
 
     user.find(marker=f"volume-{GONE}").click()
 
-    assert "day1" in _labels(_tree(user).props["nodes"])
+    assert "day1" in _labels((await _tree(user)).props["nodes"])
 
 
 async def test_the_filter_lists_matches_anywhere_in_the_volume(user: User, volumes) -> None:
     picked = await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
+    await _tree(user)
 
     user.find(marker="volume-filter").type("blur")
-    await user.should_see(kind=ui.tree)
-    assert _labels(_tree(user).props["nodes"]) == ["day2/deep/blur.haywire"]
-    _select(user, volumes["scans"] / "day2" / "deep" / "blur.haywire")
+    assert _labels((await _tree(user)).props["nodes"]) == ["day2/deep/blur.haywire"]
+    await _select(user, volumes["scans"] / "day2" / "deep" / "blur.haywire")
+    await confirm(user)
 
     assert picked == [VolumePath(SCANS, "day2/deep/blur.haywire")]
+
+
+async def test_a_search_that_stops_early_says_so(user: User, volumes, monkeypatch) -> None:
+    """A large volume (a home folder) is searched only so far, and the dialog says the list may be short."""
+    # The package exports the function under the module's name: fetch the module itself.
+    monkeypatch.setattr(importlib.import_module("haywire.ui.elements.volume_browser"), "_MAX_FOLDERS", 1)
+    await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
+    await _tree(user)
+
+    user.find(marker="volume-filter").type("blur")
+    assert _labels((await _tree(user)).props["nodes"]) == []
+
+    note = cast(Any, user.find(marker="volume-note").elements.pop())
+    assert note.text
 
 
 async def test_a_disabled_file_is_greyed_and_cannot_be_picked(user: User, volumes) -> None:
     graph = volumes["scans"] / "day1" / "a.haywire"
     picked = await _open(user, start=VolumePath(SCANS, ""), disabled=[graph])
 
-    node = _tree(user).props["nodes"][0]["children"][0]
+    node = (await _tree(user)).props["nodes"][0]["children"][0]
     assert (node["label"], node.get("disabled")) == ("a.haywire", True)
-    _select(user, graph)
+    await _select(user, graph)
+    await confirm(user)
 
     assert picked == []
 
@@ -134,11 +186,11 @@ async def test_save_opens_at_the_start_and_adds_the_suffix(user: User, volumes) 
 
 async def test_folder_mode_lists_matching_folders(user: User, volumes) -> None:
     picked = await _open(user, mode="folder", start=VolumePath(SCANS, ""))
+    await _tree(user)
 
     user.find(marker="volume-filter").type("deep")
-    await user.should_see(kind=ui.tree)
-    assert _labels(_tree(user).props["nodes"]) == ["day2/deep"]
-    _select(user, volumes["scans"] / "day2" / "deep")
+    assert _labels((await _tree(user)).props["nodes"]) == ["day2/deep"]
+    await _select(user, volumes["scans"] / "day2" / "deep")
     await confirm(user)
 
     assert picked == [VolumePath(SCANS, "day2/deep")]

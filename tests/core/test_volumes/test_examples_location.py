@@ -82,6 +82,7 @@ def test_a_reset_falls_back_to_the_machines_entry_or_the_project(
     expected = tmp_path / "everyone" if machine_wide else project / "examples"
     assert volume_store.reset(EXAMPLES_KEY) == expected
     assert volume_location(EXAMPLES_KEY) == expected
+    assert not (project / ".haywire" / "volumes.toml").exists()
 
 
 def test_a_move_calls_the_listeners_once(project, tmp_path, volume_store):
