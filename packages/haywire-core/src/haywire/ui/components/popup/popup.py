@@ -42,6 +42,7 @@ class Popup(ui.element, component="popup.vue"):
 
         self._on_close_callback: Callable | None = None
         self._escape_close = escape_close
+        self._escape_listening = False
         self._is_open = False
 
         # Push all config as Vue props
@@ -78,8 +79,12 @@ class Popup(ui.element, component="popup.vue"):
     # Canonical context-manager signature; NiceGUI's Element.__exit__ uses *_.
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:  # ty: ignore[invalid-method-override]
         self._content.__exit__(exc_type, exc_val, exc_tb)
-        if self._escape_close:
-            ui.keyboard(self._handle_escape_key)
+        if self._escape_close and not self._escape_listening:
+            self._escape_listening = True
+            # Inside the popup, so it lasts as long as the popup does. Made in the opener's
+            # element, it went away with a menu row that opened the popup and closed its menu.
+            with self.default_slot:
+                ui.keyboard(self._handle_escape_key)
         return None
 
     # ------------------------------------------------------------------
@@ -130,8 +135,13 @@ class Popup(ui.element, component="popup.vue"):
             self._on_close_callback()
 
     def _handle_position_update(self, e):
-        """Vue emitted final drag position."""
-        if e.args:
+        """Vue emitted final drag position; a popup placed at a position keeps it.
+
+        A centred popup keeps its drag in the component instead. As ``initial-x`` and
+        ``initial-y`` the drag would make it a placed popup at its next update, whose
+        overlay neither dims the page nor closes on a click beside it.
+        """
+        if e.args and self._props.get("initial-x") is not None:
             self._props["initial-x"] = e.args.get("x", self._props.get("initial-x"))
             self._props["initial-y"] = e.args.get("y", self._props.get("initial-y"))
 

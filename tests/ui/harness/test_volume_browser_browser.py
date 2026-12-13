@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from tests.ui.harness.nav import goto_ready
 
@@ -47,3 +47,36 @@ def test_the_volume_list_starts_level_with_the_filter(page: Page, harness) -> No
     assert volume_box is not None
     assert field_box is not None
     assert abs(volume_box["y"] - field_box["y"]) < 1
+
+
+@pytest.mark.parametrize(
+    "way", ["a click beside it", "a click beside it after a drag and a redraw", "Escape"]
+)
+@pytest.mark.parametrize("via", ["page", "menu"])
+def test_the_browser_closes(page: Page, harness, way: str, via: str) -> None:
+    """Opened from a menu row as Load Graph is, which goes away with its menu, too."""
+    goto_ready(page, f"{harness}/volume-browser?via={via}")
+    if via == "menu":
+        page.get_by_role("button", name="Graphs").click()
+        page.get_by_text("Load Graph", exact=True).click()
+    card = page.locator(".hw-popup-card")
+    card.hover()
+
+    if way.endswith("after a drag and a redraw"):
+        bar = page.locator(".hw-popup-title-bar").bounding_box()
+        assert bar is not None
+        x, y = bar["x"] + bar["width"] * 0.6, bar["y"] + bar["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 40, y + 20, steps=4)
+        page.mouse.up()
+        # A search redraws the popup from the server, which once made the dragged popup
+        # a placed one: a clear backdrop that a click went through.
+        page.locator(".hw-popup-card input").first.fill("zzz")
+        expect(page.get_by_text("zzz", exact=False).last).to_be_visible()
+    if way == "Escape":
+        page.keyboard.press("Escape")
+    else:
+        page.mouse.click(5, 5)
+
+    expect(card).to_have_count(0)
