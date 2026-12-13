@@ -162,7 +162,7 @@ def test_a_placement_is_descendable(macro_file, graph_with_library_system):
     assert editor.descend_into(context, card.node_id) is True  # type: ignore[arg-type]
 
     level = editor._levels[editor._active_level]
-    assert level.container.definition is definition  # type: ignore[attr-defined]
+    assert level.container.definition is definition  # type: ignore[union-attr]  # the level opened is a Subgraph level
     assert level.locked is True
 
 

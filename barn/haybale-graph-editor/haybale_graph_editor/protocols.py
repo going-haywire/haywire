@@ -1,8 +1,9 @@
 """Protocols for the graph editor library.
 
 GraphContainer is the base class a source library must subclass to host a
-graph in GraphEditor. SubgraphContainer is the one the editor supplies itself,
-so stepping inside a Group needs no source library at all.
+document in GraphEditor. SubgraphContainer is the editor's own container for a
+Group or macro placement open as a level, so stepping inside one needs no
+source library at all.
 """
 
 from __future__ import annotations
@@ -15,10 +16,6 @@ if TYPE_CHECKING:
     from haywire.core.graph.editor import Editor
     from haywire.core.graph.subgraph import SubgraphDefinition
     from haywire.core.node.factory import NodeFactory
-
-#: Separator between a host's ``binding_id`` and a Subgraph key.
-SUBGRAPH_BINDING_SEPARATOR = "#"
-
 
 class GraphContainer(ABC):
     """One open graph, ready to be edited by GraphEditor.
@@ -75,19 +72,15 @@ class GraphContainer(ABC):
         ...
 
 
-class SubgraphContainer(GraphContainer):
-    """One Subgraph, open in the editor as if it were a document.
+class SubgraphContainer:
+    """One Subgraph, open in the editor as a level of the document holding it.
 
     The editor builds these itself when the user enters a Group or a macro
-    placement — no source library is involved, because a Graph-node's Subgraph
-    belongs to the host file rather than to one of its own. Everything that belongs to the file therefore
-    delegates to the host container: ``path``, ``unsaved`` and ``save()`` are
-    the host's answers, and the graph editor records on the host's undo history,
-    so Save, the dirty dot and Ctrl+Z all reach the whole file at any depth.
-
-    ``binding_id`` is synthetic — ``<host binding_id>#<subgraph key>`` — which
-    :class:`GraphContainer` already allows ("for an unsaved graph a synthetic
-    token assigned by the source").
+    placement; no source library is involved, and none is registered in
+    :class:`GraphAppState`. A Subgraph belongs to its host's file: ``path`` is
+    the host's, and the editor records on the host's undo history, so Ctrl+Z
+    reaches the whole file at any depth. Saving and the unsaved state are the
+    document's (see :class:`GraphContainer`).
 
     Example::
 
@@ -97,17 +90,19 @@ class SubgraphContainer(GraphContainer):
             self._levels[key] = self._new_level(context, key, container)
     """
 
+    editor: Editor
+
     def __init__(
         self,
-        host: GraphContainer,
+        host: GraphContainer | SubgraphContainer,
         definition: SubgraphDefinition,
         node_factory: NodeFactory,
     ):
-        """Open ``definition`` for editing, saving through ``host``.
+        """Open ``definition`` for editing, recording on ``host``'s undo history.
 
         Args:
-            host: The container whose file holds this Subgraph. May itself be a
-                ``SubgraphContainer``, which is what makes nesting work.
+            host: The container whose graph holds this Subgraph: the document, or
+                another ``SubgraphContainer`` for a nested one.
             definition: The Subgraph to edit.
             node_factory: Factory for this Subgraph's editor.
         """
@@ -115,42 +110,16 @@ class SubgraphContainer(GraphContainer):
 
         self.host = host
         self.definition = definition
-        # The host's history, not one of its own: an edit inside a Group is an
-        # edit to the file holding it, and undoes in order with the rest.
+        # The host's history: an edit inside a Group is an edit to the file
+        # holding it, and undoes in order with the rest.
         self.editor = Editor(definition, node_factory, history_manager=host.editor.history_manager)
-
-    @staticmethod
-    def binding_id_for(host: GraphContainer, definition: SubgraphDefinition) -> str:
-        """Return the ``binding_id`` a container over ``definition`` inside ``host`` has.
-
-        Computed from ``host.binding_id`` and ``definition.key`` alone, so it is
-        known without building a container, and it changes whenever the host's
-        ``binding_id`` does, as on a save-as.
-        """
-        return f"{host.binding_id}{SUBGRAPH_BINDING_SEPARATOR}{definition.key}"
-
-    @property
-    def binding_id(self) -> str:
-        return self.binding_id_for(self.host, self.definition)
 
     @property
     def display_name(self) -> str:
+        """The Subgraph's label, shown on its level's tab."""
         return self.definition.label
 
     @property
-    def path(self) -> Path | None:  # type: ignore[override]
-        """The host's path — a Subgraph has no file of its own."""
+    def path(self) -> Path | None:
+        """The host's path: a Subgraph has no file of its own."""
         return self.host.path
-
-    @property
-    def unsaved(self) -> bool:  # type: ignore[override]
-        """The host's dirty state: editing a Subgraph dirties the file holding it."""
-        return self.host.unsaved
-
-    def save(self, save_as: Path | None = None) -> str | None:
-        """Save the host file; a Subgraph is serialized as part of it.
-
-        Returns the host's new ``binding_id`` when the save rekeyed it, so the
-        caller can re-derive this container's own id from it.
-        """
-        return self.host.save(save_as)
