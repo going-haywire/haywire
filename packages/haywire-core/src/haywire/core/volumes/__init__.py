@@ -20,6 +20,7 @@ from haywire.core.volumes.resolve import (
     list_volumes,
     volume_location,
     resolve_volume_path,
+    volume_path_of,
 )
 from haywire.core.volumes.store import (
     VolumeEntry,
@@ -52,4 +53,5 @@ __all__ = [
     "user_volume_key",
     "volume_name",
     "volume_owner",
+    "volume_path_of",
 ]

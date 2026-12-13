@@ -19,6 +19,7 @@ from haywire.core.volumes import (
     list_volumes,
     resolve_volume_path,
     volume_location,
+    volume_path_of,
 )
 
 pytestmark = pytest.mark.unit
@@ -234,3 +235,45 @@ def test_list_volumes_names_each_owner(tmp_path, volume_store, workspace_root_re
 def test_list_volumes_is_in_the_author_api():
     assert api.list_volumes is volumes.list_volumes
     assert api.VolumeStatus is volumes.VolumeStatus
+
+
+# ---- volume_path_of ---------------------------------------------------------
+
+
+def test_a_path_in_the_project_is_a_project_volume_path(tmp_path, workspace_root_restore):
+    context.set_workspace_root(tmp_path)
+    assert volume_path_of(tmp_path / "graphs" / "a.haywire") == VolumePath(PROJECT_KEY, "graphs/a.haywire")
+
+
+def test_the_deepest_volume_wins(tmp_path, workspace_root_restore):
+    """The Examples volume lies inside the project folder: a path there names the Examples volume."""
+    context.set_workspace_root(tmp_path)
+    found = volume_path_of(tmp_path / "examples" / "haybale-x" / "blur.haywire")
+    assert found == VolumePath(EXAMPLES_KEY, "haybale-x/blur.haywire")
+
+
+def test_a_volume_root_is_the_empty_relative(tmp_path, at, workspace_root_restore):
+    context._workspace_root = None
+    at(tmp_path / "root")
+    assert volume_path_of(tmp_path / "root") == VolumePath(V, "")
+
+
+def test_a_path_outside_every_volume_is_none(tmp_path, at, workspace_root_restore):
+    context.set_workspace_root(tmp_path / "project")
+    at(tmp_path / "root")
+    assert volume_path_of(tmp_path / "rootless" / "a.haywire") is None
+
+
+@pytest.mark.parametrize(("location", "path"), [("link", "real"), ("real", "link")])
+def test_a_symlink_on_either_side_still_matches(tmp_path, at, workspace_root_restore, location, path):
+    context._workspace_root = None
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    at(tmp_path / location)
+    assert volume_path_of(tmp_path / path / "a.haywire") == VolumePath(V, "a.haywire")
+
+
+def test_at_one_location_the_first_listed_volume_wins(tmp_path, volume_store, workspace_root_restore):
+    context.set_workspace_root(tmp_path)
+    volume_store.add("user:volume:same", label="Same", description="", location=tmp_path)
+    assert volume_path_of(tmp_path / "a.haywire") == VolumePath(PROJECT_KEY, "a.haywire")

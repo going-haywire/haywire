@@ -180,6 +180,7 @@ from haywire.core.volumes import (
     volume_location,
     resolve_volume_path,
     volume_name,
+    volume_path_of,
 )
 from haywire.ui.skin.base import BaseSkin
 from haywire.ui.skin.decorator import skin
@@ -418,4 +419,5 @@ __all__ = [
     "resolve_volume_path",
     "volume_location",
     "volume_name",
+    "volume_path_of",
 ]

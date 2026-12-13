@@ -19,6 +19,7 @@ __all__ = [
     "list_volumes",
     "volume_location",
     "resolve_volume_path",
+    "volume_path_of",
 ]
 
 
@@ -95,6 +96,41 @@ def resolve_volume_path(path: VolumePath, store: VolumeStore | None = None) -> P
         # Symlink loop: RuntimeError on Python 3.12, OSError from 3.13 on.
         raise VolumeError(f"{path} cannot be resolved: {exc}") from exc
     raise VolumeEscapeError(path, reason)
+
+
+def volume_path_of(path: Path, store: VolumeStore | None = None) -> VolumePath | None:
+    """Return *path* as a path inside the volume that holds it, or ``None`` when no volume does.
+
+    *path* is an absolute path on this machine. When several volumes hold it (the Examples
+    volume inside the project folder), the one whose location is deepest wins; between two
+    at the same location, the first in :func:`list_volumes` order. Symlinks in *path* and
+    in the locations are resolved for the comparison. A volume with no location is skipped.
+
+    Example::
+
+        volume_path_of(project / "graphs" / "a.haywire")      # VolumePath(PROJECT_KEY, "graphs/a.haywire")
+        volume_path_of(project / "examples" / "x.haywire")    # VolumePath(EXAMPLES_KEY, "x.haywire")
+        volume_path_of(Path("/elsewhere/a.haywire"))          # None
+    """
+    try:
+        target = path.resolve()
+    except (OSError, RuntimeError):
+        return None
+    best: tuple[int, VolumePath] | None = None
+    for entry in (store if store is not None else get_volume_store()).entries():
+        if entry.location is None:
+            continue
+        try:
+            root = entry.location.resolve()
+        except (OSError, RuntimeError):
+            continue
+        if not target.is_relative_to(root):
+            continue
+        depth = len(root.parts)
+        if best is None or depth > best[0]:
+            relative = target.relative_to(root).as_posix()
+            best = (depth, VolumePath(entry.key, "" if relative == "." else relative))
+    return best[1] if best is not None else None
 
 
 def _has_symlink(root: Path, parts: tuple[str, ...]) -> bool:

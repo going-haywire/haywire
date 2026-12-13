@@ -4,7 +4,12 @@ Issue: https://github.com/going-haywire/haywire/issues/507 · Branch: `feat/volu
 Context: #505 / PR #511 (Examples volume, Save as Example), the decisions D1 a and 9 a in the
 issue's comment.
 
-Status: **design, waiting for the owner's decisions 1–5.** No code before they are made.
+Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a · 4 a · 5 a.** Implementing.
+
+Save as Example keeps its own dialog (the library decides where an example goes) and shows its
+target as a volume path (`Examples:haybale-image/blur.haywire`). Saving into
+`Examples:<haybale-name>/` through Save As lands in the same folder by 9 a, and the save already
+runs the example check there.
 
 ## What is there today
 
@@ -160,7 +165,7 @@ Each step: a test first or with it, run, then the next (CS-V; `tests/README.md`)
    green; `haybale-audio` and `haybale-example` callers unchanged.
 7. **Load Graph** and **Save As** open `volume_browser`; `HaystackState.list_graph_files`
    goes (the browser lists); `save_as_modal` is removed with its tests; overwrite confirm
-   kept. Haystack rows show `Label:path`. Save As into an installed library's folder of the
+   kept. Haystack rows show `Label:path`; Save as Example shows its target the same way. Save As into an installed library's folder of the
    Examples volume warns that an update of the examples replaces it.
 8. **Library Overview, Examples section**: *Change…* writes the workspace tier, *Reset*
    drops it; shows where the volume points.
