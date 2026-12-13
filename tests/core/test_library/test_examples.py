@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +13,10 @@ from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.library.examples import (
     ExampleGraph,
+    ExampleShelf,
     allowed_libraries,
     example_problems,
+    example_targets,
     examples_folder,
     read_example,
     scan_examples,
@@ -166,4 +169,61 @@ def test_the_example_folder_is_the_declared_path_else_the_library_folder_of_exam
     assert (
         examples_folder(tmp_path / "other", declared_module, "haybale-x")
         == tmp_path / "other" / "demos" / "x"
+    )
+
+
+@pytest.mark.parametrize(("present", "travels"), [(True, True), (False, False)])
+def test_a_path_into_the_library_folder_must_name_a_file_that_is_there(tmp_path, present, travels):
+    """A file left out of assets/ would be missing for everyone who downloads the examples (#505)."""
+    folder = tmp_path / "examples" / "haybale-x"
+    (folder / "assets").mkdir(parents=True)
+    if present:
+        (folder / "assets" / "clip.mp4").write_bytes(b"x")
+    example = ExampleGraph("a.haywire", "", "", volume_paths=[(EXAMPLES_KEY, "haybale-x/assets/clip.mp4")])
+
+    problems = example_problems(example, "haybale-x", {"haybale_x"}, folder)
+
+    assert (problems == []) is travels
+
+
+@pytest.mark.integration
+def test_the_shelf_reads_a_folder_again_once_a_file_in_it_changed(tmp_path, library_system):
+    """Component Detail lists a new example without haywire docs (#505)."""
+    folder = tmp_path / "examples" / "haybale-x"
+    _saved_example(folder / "a.haywire", library_system)
+    shelf = ExampleShelf()
+    assert [graph.path for graph in shelf.graphs(folder)] == ["a.haywire"]
+
+    _saved_example(folder / "deep" / "b.haywire", library_system)
+
+    assert [graph.path for graph in shelf.graphs(folder)] == ["a.haywire", "deep/b.haywire"]
+
+
+@pytest.mark.integration
+def test_a_library_below_the_project_barn_is_a_target_for_saving_an_example(library_system, project_root):
+    targets = example_targets(library_system.get_library_registry(), project_root)
+
+    example = next(target for target in targets if target.library == "haybale-example")
+    assert example.folder == project_root / "examples" / "haybale-example"
+    assert example.haybale_name == "haybale-example"
+
+
+@pytest.mark.integration
+def test_a_project_without_a_barn_has_no_target_for_saving_an_example(library_system, tmp_path):
+    assert example_targets(library_system.get_library_registry(), tmp_path) == []
+
+
+def test_an_example_carries_its_metadata(tmp_path):
+    folder = tmp_path / "examples" / "haybale-x"
+    folder.mkdir(parents=True)
+    meta = {"label": "Blur", "description": "Blurs a clip.", "author": "Ada", "version": "2.1"}
+    (folder / "blur.haywire").write_text(json.dumps({"meta": {"values": meta}, "nodes": {}}))
+
+    example = read_example(folder / "blur.haywire", folder)
+
+    assert (example.label, example.description, example.author, example.version) == (
+        "Blur",
+        "Blurs a clip.",
+        "Ada",
+        "2.1",
     )

@@ -12,6 +12,7 @@ page instead of a file.
 
 ### Framework gotchas (NiceGUI / Quasar / Vue 3)
 
+- [project_icon_glyph_inner_span_colour.md](project_icon_glyph_inner_span_colour.md) — a coloured icon renders white in one browser: its glyph sits in an inner `<span>` that the blanket `.hw-panel *` colour rule matches; `.q-icon > span { color: inherit !important }` guards it.
 - [feedback_nicegui_async.md](feedback_nicegui_async.md) — slot stack is per-asyncio-task; `asyncio.ensure_future()` makes `ui.notify()` crash (return the coroutine instead). Also: a handler that redraws its own container deletes its slot mid-flight — capture `ui.context.client` first, `ui.notify()` under `with client:`; and a `ui.timer` created during a draw can outlive a redrawn slot — re-parent it to a stable element. And page/session/card teardown belongs on `on_delete`: `on_disconnect` fires on every websocket drop, also one the page reconnects from.
 - [feedback_nicegui_dialog_theming.md](feedback_nicegui_dialog_theming.md) — `.style()` color doesn't reach Quasar pseudo-elements; use `hui.dialog_card()` (carries `hw-panel`).
 - [feedback_nicegui_compact_panels.md](feedback_nicegui_compact_panels.md) — `compact-fields` utility class for dense field layouts.

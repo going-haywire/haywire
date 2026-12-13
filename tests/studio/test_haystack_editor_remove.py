@@ -96,6 +96,7 @@ def _make_entry(
         is_executing=is_executing,
         binding_id=binding_id,
         display_name="a.haywire",
+        example_problems=[],
         stop_execution=MagicMock(),
     )
 

@@ -68,6 +68,9 @@ class GraphEntry(GraphContainer):
                       persisted in the haystack TOML under ``[graphs.run]``.
         kind:         Which category this entry belongs to. See
                       :class:`EntryKind`.
+        example_problems: Why the graph, saved as an example of one of the project's
+                      libraries, would not work where that library is installed, one
+                      line each, as of its last save; empty otherwise.
         last_undo_availability: ``(can_undo, can_redo, undo_redo_count)`` as
                       of the last validation result that changed saved state;
                       ``None`` before the first. Lets the validation handler
@@ -84,6 +87,7 @@ class GraphEntry(GraphContainer):
     run_settings: GraphRunSettings = field(default_factory=GraphRunSettings)
     kind: EntryKind = EntryKind.GRAPH
     last_undo_availability: tuple[bool, bool, int] | None = field(default=None, repr=False)
+    example_problems: list[str] = field(default_factory=list, repr=False)
     _abandoned: list[Interpreter] = field(default_factory=list, init=False, repr=False)
     """Stopped Interpreters whose runner threads are still stuck in a node."""
 

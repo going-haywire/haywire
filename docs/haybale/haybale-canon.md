@@ -146,7 +146,9 @@ which concerns installed libraries, not saved graphs.
 - **Examples** live in the project at `examples/<haybale-name>/`, with the files they use
   under `assets/`, referred to through the Examples volume. `haywire docs` lists them in
   the library's index, Component Detail shows them under each node they place, and
-  preflight refuses one that places nodes of a library you do not depend on: [the library
+  preflight refuses one that places nodes of a library you do not depend on or refers to a
+  file that would not travel with it. *Save as Example* in a haystack graph's menu saves a
+  graph into the folder; users download the folder from the Library Detail: [the library
   index](../reference/files/library-index.md#how-a-library-ships-examples).
 - **A private repository needs its subscribers' own git credentials;** say which in
   `NOTES.md`.

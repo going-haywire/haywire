@@ -11,9 +11,11 @@ from haywire.api.workbench import (
     BaseGraph,
     GraphDataMutated,
     GraphUnsavedChanged,
+    example_targets,
     get_library_state_container,
     state,
 )
+from haywire.core.di.config import get_library_system
 from haywire.core.execution.compile_result import CompileResult
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.types import ChangeReason
@@ -443,6 +445,9 @@ class HaystackState(AppState):
               ``self._graph_app_state``
             - broadcasts ``GraphDataMutated`` AND ``GraphSaved``
             - marks haystack dirty, for a haystack member whose path changed
+            - for a file in a project library's example folder, checks it as
+              ``haywire docs`` does and keeps the problems on the entry
+              (``example_problems``), which the haystack row shows as a warning
 
         Refuses a save-as on a macro entry: a macro's filestem *is* its registry
         key, so writing it elsewhere would either orphan the key or mint a
@@ -475,12 +480,31 @@ class HaystackState(AppState):
                 self._graph_app_state.rekey(old_binding_id, entry.binding_id)
             renamed_to = entry.binding_id
 
+        self._check_example(entry)
         self._broadcast_data_mutated()
         self._broadcast_graph_saved()
         # The haystack TOML stores member paths, not contents: only a new path dirties it.
         if entry.kind.is_haystack_member() and entry.path != old_path:
             self._mark_haystack_dirty()
         return renamed_to  # None when no rename; str on rename
+
+    def _check_example(self, entry: GraphEntry) -> None:
+        """Check a graph just saved into a project library's example folder; keep what would not travel."""
+        entry.example_problems = self._example_problems(entry.path)
+
+    def _example_problems(self, path: Path | None) -> list[str]:
+        if path is None or self._workspace_root is None or path.suffix != ".haywire":
+            return []
+        folder_of = path.resolve().parent
+        for target in example_targets(get_library_system().get_library_registry(), self._workspace_root):
+            if not folder_of.is_relative_to(target.folder.resolve()):
+                continue
+            try:
+                return target.check(path)
+            except (OSError, ValueError) as exc:
+                logger.warning("Could not check the example %s: %s", path, exc)
+                return []
+        return []
 
     def rename_graph(self, entry: GraphEntry, new_name: str) -> bool:
         """Rename the underlying file (same directory, new stem)."""

@@ -11,25 +11,37 @@ share preflight refuses an example that would not work for someone who installs 
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from haywire.core.library.dep_edit import norm_dep, read_dependencies
 from haywire.core.library.haybale_toml import read_raw
 from haywire.core.marketstall.requirement import dependency_name
 from haywire.core.volumes.keys import EXAMPLES_KEY, volume_owner
 
+if TYPE_CHECKING:
+    from haywire.core.library.registry import LibraryRegistry
+
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "EXAMPLES_FOLDER",
     "EXAMPLE_SUFFIX",
     "ExampleFile",
     "ExampleGraph",
+    "ExampleShelf",
+    "ExampleTarget",
+    "LocalExample",
     "allowed_libraries",
+    "check_example",
     "default_examples_path",
     "example_problems",
+    "example_targets",
     "examples_folder",
+    "library_examples_folder",
     "read_example",
     "scan_examples",
 ]
@@ -54,6 +66,9 @@ class ExampleGraph:
             connects, sorted. Subgraphs are included.
         volume_paths: Every ``(volume key, relative)`` location a node of the graph stores,
             leaving out empty paths.
+        author: Who wrote the graph, from its metadata; empty when not set.
+        version: The graph's own version, from its metadata (not the library's); empty when
+            not set.
     """
 
     path: str
@@ -61,6 +76,8 @@ class ExampleGraph:
     description: str
     uses: dict[str, list[str]] = field(default_factory=dict)
     volume_paths: list[tuple[str, str]] = field(default_factory=list)
+    author: str = ""
+    version: str = ""
 
     @property
     def libraries(self) -> list[str]:
@@ -81,15 +98,23 @@ def default_examples_path(haybale_name: str) -> str:
     return f"{EXAMPLES_FOLDER}/{haybale_name}/"
 
 
-def examples_folder(project_root: Path, module_dir: Path, haybale_name: str) -> Path | None:
-    """Return the library's example folder on disk, or ``None`` when it has none.
+def library_examples_folder(project_root: Path, module_dir: Path, haybale_name: str) -> Path:
+    """Return where the library keeps its examples in its project, whether or not the folder exists.
 
     The folder is the ``examples_path`` the library's ``haybale.toml`` declares, relative to
-    *project_root*; without one, ``examples/<haybale_name>/`` when it exists.
+    *project_root*; without one, ``examples/<haybale_name>/``.
     """
     declared = read_raw(module_dir).get("examples_path")
     relative = declared if isinstance(declared, str) and declared else default_examples_path(haybale_name)
-    folder = project_root / relative.strip("/")
+    return project_root / relative.strip("/")
+
+
+def examples_folder(project_root: Path, module_dir: Path, haybale_name: str) -> Path | None:
+    """Return the library's example folder on disk, or ``None`` when it has none.
+
+    See :func:`library_examples_folder`.
+    """
+    folder = library_examples_folder(project_root, module_dir, haybale_name)
     return folder if folder.is_dir() else None
 
 
@@ -114,10 +139,12 @@ def read_example(file: Path, folder: Path) -> ExampleGraph:
     values = data.get("meta", {}).get("values", {}) if isinstance(data.get("meta"), dict) else {}
     return ExampleGraph(
         path=file.relative_to(folder).as_posix(),
-        label=str(values.get("label", "") or "") if isinstance(values, dict) else "",
-        description=str(values.get("description", "") or "") if isinstance(values, dict) else "",
+        label=_meta(values, "label"),
+        description=_meta(values, "description"),
         uses={key: sorted(ports) for key, ports in sorted(uses.items())},
         volume_paths=sorted(volume_paths),
+        author=_meta(values, "author"),
+        version=_meta(values, "version"),
     )
 
 
@@ -164,13 +191,17 @@ def allowed_libraries(library_id: str, package_root: Path | None) -> set[str]:
     return allowed | {norm_dep(dependency_name(entry)) for entry in declared}
 
 
-def example_problems(example: ExampleGraph, haybale_name: str, allowed: set[str]) -> list[str]:
+def example_problems(
+    example: ExampleGraph, haybale_name: str, allowed: set[str], folder: Path | None = None
+) -> list[str]:
     """Return why *example* would not work for someone who installs the library, one line each.
 
     An example may place only nodes of the libraries in *allowed* (see
     :func:`allowed_libraries`), and may refer only to its library's own folder of the Examples
     volume (``<haybale_name>/…``) or to a library's volume. The project volume and a user's
-    volumes do not exist on another machine.
+    volumes do not exist on another machine. With *folder*, the library's example folder, a
+    path into that folder must also name a file or folder that is there, or it would not
+    travel with the download.
     """
     problems = [
         f"example {example.path} uses {library}, which the library does not depend on"
@@ -178,13 +209,94 @@ def example_problems(example: ExampleGraph, haybale_name: str, allowed: set[str]
         if norm_dep(library) not in allowed
     ]
     for volume, relative in example.volume_paths:
-        if _travels(volume, relative, haybale_name):
-            continue
-        problems.append(
-            f"example {example.path} refers to {volume} {relative!r},"
-            " which does not exist where the library is installed"
-        )
+        if not _travels(volume, relative, haybale_name):
+            problems.append(
+                f"example {example.path} refers to {volume} {relative!r},"
+                " which does not exist where the library is installed"
+            )
+        elif volume == EXAMPLES_KEY and folder is not None:
+            inside = relative.removeprefix(f"{haybale_name}/")
+            if not (folder / inside).exists():
+                problems.append(f"example {example.path} refers to {relative!r}, which is not in {folder}")
     return problems
+
+
+def check_example(
+    file: Path, folder: Path, library_id: str, haybale_name: str, package_root: Path | None
+) -> list[str]:
+    """Return why the example *file* would not work for someone who installs the library, one line each.
+
+    The check ``haywire docs`` and the share preflight run (:func:`example_problems`), for one
+    file in the library's example *folder*.
+
+    Raises:
+        OSError: If the file cannot be read.
+        ValueError: If it is not a graph file.
+    """
+    example = read_example(file, folder)
+    return example_problems(example, haybale_name, allowed_libraries(library_id, package_root), folder)
+
+
+@dataclass(frozen=True)
+class LocalExample:
+    """An example graph on this machine.
+
+    Attributes:
+        library: The id of the library whose example folder holds it.
+        file: The graph file.
+        graph: What the graph places and wires, read from the file.
+        newer_version: The release a downloaded folder came from when it is newer than the
+            installed library (its examples may use what this version lacks); empty otherwise.
+    """
+
+    library: str
+    file: Path
+    graph: ExampleGraph
+    newer_version: str = ""
+
+
+class ExampleShelf:
+    """The example graphs of folders on disk, each folder read again only when a file in it changed.
+
+    Example::
+
+        shelf = ExampleShelf()
+        graphs = shelf.graphs(project_root / "examples" / "haybale-image")
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing read."""
+        self._read: dict[Path, tuple[tuple[tuple[str, int, int], ...], list[ExampleGraph]]] = {}
+
+    def graphs(self, folder: Path) -> list[ExampleGraph]:
+        """Return the example graphs below *folder* (none when it does not exist), sorted by path.
+
+        A graph that cannot be read is left out (logged).
+        """
+        if not folder.is_dir():
+            self._read.pop(folder, None)
+            return []
+        signature = _signature(folder)
+        cached = self._read.get(folder)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+        graphs, _files, problems = scan_examples(folder)
+        for problem in problems:
+            logger.warning("%s", problem)
+        self._read[folder] = (signature, graphs)
+        return graphs
+
+
+def _signature(folder: Path) -> tuple[tuple[str, int, int], ...]:
+    """Every visible file below *folder* with its modification time and size."""
+    entries: list[tuple[str, int, int]] = []
+    for path in folder.rglob("*"):
+        relative = path.relative_to(folder)
+        if any(part.startswith(".") for part in relative.parts) or not path.is_file():
+            continue
+        stat = path.stat()
+        entries.append((relative.as_posix(), stat.st_mtime_ns, stat.st_size))
+    return tuple(sorted(entries))
 
 
 def _travels(volume: str, relative: str, haybale_name: str) -> bool:
@@ -192,6 +304,11 @@ def _travels(volume: str, relative: str, haybale_name: str) -> bool:
         return relative.startswith(f"{haybale_name}/")
     owner = volume_owner(volume)
     return owner not in ("user", _BUILTIN_LIBRARY)
+
+
+def _meta(values: Any, name: str) -> str:
+    """The metadata value *name* as text; empty when the graph has none."""
+    return str(values.get(name, "") or "") if isinstance(values, dict) else ""
 
 
 def _graphs(data: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -250,3 +367,69 @@ def _volume_paths(value: Any) -> Iterator[tuple[str, str]]:
     elif isinstance(value, list):
         for child in value:
             yield from _volume_paths(child)
+
+
+@dataclass(frozen=True)
+class ExampleTarget:
+    """A library of the open project that an example can be saved for.
+
+    Attributes:
+        library: The library's id.
+        label: Its display name.
+        haybale_name: Its name in ``haybale.toml``, which names its folder of the Examples volume.
+        folder: Where it keeps its examples in the project (its ``examples_path``), which
+            need not exist yet.
+        package_root: The library's package folder, whose ``pyproject.toml`` names its
+            dependencies.
+
+    Example::
+
+        target = example_targets(library_registry, project_root)[0]
+        path = target.folder / "blur.haywire"
+        problems = target.check(path)
+    """
+
+    library: str
+    label: str
+    haybale_name: str
+    folder: Path
+    package_root: Path
+
+    def check(self, file: Path) -> list[str]:
+        """Return why the example *file* in :attr:`folder` would not work where the library is installed.
+
+        Raises:
+            OSError: If the file cannot be read.
+            ValueError: If it is not a graph file.
+        """
+        return check_example(file, self.folder, self.library, self.haybale_name, self.package_root)
+
+
+def example_targets(library_registry: LibraryRegistry, project_root: Path) -> list[ExampleTarget]:
+    """Return the libraries of the project at *project_root* (below its ``barn/``), by label.
+
+    Only an editable library counts: its files on disk are the ones loaded.
+    """
+    barn = (project_root / "barn").resolve()
+    targets: list[ExampleTarget] = []
+    for library_id in library_registry.list_names():
+        install_type = library_registry.get_library_install_type(library_id)
+        if install_type is None or not install_type.is_editable():
+            continue
+        identity = library_registry.get_library_identity(library_id)
+        if not identity.folder_path:
+            continue
+        module_dir = Path(identity.folder_path)
+        if not module_dir.resolve().is_relative_to(barn):
+            continue
+        name = str(read_raw(module_dir).get("name") or identity.name or library_id)
+        targets.append(
+            ExampleTarget(
+                library=library_id,
+                label=identity.label or library_id,
+                haybale_name=name,
+                folder=library_examples_folder(project_root, module_dir, name),
+                package_root=module_dir.parent,
+            )
+        )
+    return sorted(targets, key=lambda target: target.label.lower())

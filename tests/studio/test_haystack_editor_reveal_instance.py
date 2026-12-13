@@ -43,6 +43,7 @@ def test_matching_container_publishes_reveal():
         editor=SimpleNamespace(graph=SimpleNamespace(graph_id="webcam", subgraphs={})),
         binding_id="/tmp/webcam.haywire",
         display_name="webcam",
+        example_problems=[],
     )
     app_data.__getitem__.return_value.all_containers.return_value = [container]
 
@@ -62,6 +63,7 @@ def test_non_matching_container_is_noop():
         editor=SimpleNamespace(graph=SimpleNamespace(graph_id="other_graph", subgraphs={})),
         binding_id="/tmp/other.haywire",
         display_name="other",
+        example_problems=[],
     )
     app_data.__getitem__.return_value.all_containers.return_value = [container]
 
@@ -78,6 +80,7 @@ def _document_with_interior():
         editor=SimpleNamespace(graph=SimpleNamespace(graph_id="webcam", subgraphs={"sg_group": group})),
         binding_id="/tmp/webcam.haywire",
         display_name="webcam",
+        example_problems=[],
     )
 
 

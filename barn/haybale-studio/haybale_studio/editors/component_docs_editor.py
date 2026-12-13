@@ -2,7 +2,7 @@
 
 Renders in the right area and follows ``SessionContext.active_component``. Below the
 header come foldable panels: *Documentation* (the generated page, open), for a node or
-macro *Examples* (the example graphs that place it, open), and *Identifiers* (key, class,
+macro *Examples* (the example graphs on this machine that place it, open), and *Identifiers* (key, class,
 module, menu and usage snippets, folded).
 """
 
@@ -25,6 +25,7 @@ from haywire.api.workbench import (
     hui,
     redraw_on,
     reveal_on,
+    set_hover_tip,
 )
 from haywire.core.library.utils import split_reg_key
 
@@ -237,34 +238,29 @@ class ComponentDocsEditor(BaseEditor):
                             self._render_usage(comp_type, module_path, actual_name)
 
     def _render_example(self, context, registry_key, example):
-        """One example that places the component: its title, its library and the ports it wires.
+        """One example on this machine that places the component.
 
-        An example on this machine opens the file menu (Load into Haystack, …) on a click; one
-        that is not here links to its page in the library's repository.
+        The row shows the example's title, its library (and author) and its file; the tooltip
+        its description, its version and the component's ports it wires. A click opens the
+        file menu (Load into Haystack, …). A downloaded example of a newer release than the
+        installed library says so: it may use what this version lacks.
         """
-        wired = example.uses.get(registry_key, [])
-        sublabel = example.library + (f" · {', '.join(wired)}" if wired else "")
-        local = example.local_file()
-        if local is not None:
-            row = hui.list_item(example.label or example.path, sublabel=sublabel, caption=example.path)
-            row.mark(f"example-{example.library}-{example.path}")
-            row.on(
-                "click",
-                lambda e, path=local: self._open_file_menu(context, e.args, path),
-                ["clientX", "clientY"],
-            )
-            return
-        with ui.row().classes("w-full items-center no-wrap gap-1"):
-            hui.list_item(
-                example.label or example.path, sublabel=sublabel, caption="Not on this machine"
-            ).mark(f"example-{example.library}-{example.path}")
-            url = example.url()
-            if url:
-                hui.icon_action(
-                    hui.icon.open_external,
-                    tooltip="Open in the library's repository",
-                    on_click=lambda u=url: ui.navigate.to(u, new_tab=True),
-                ).mark(f"example-{example.library}-{example.path}-repository")
+        graph = example.graph
+        sublabel = example.library + (f" · by {graph.author}" if graph.author else "")
+        caption = graph.path
+        if example.newer_version:
+            caption = f"{graph.path} · made for {example.newer_version}, this project has an older release"
+        row = hui.list_item(graph.label or graph.path, sublabel=sublabel, caption=caption)
+        markers = [f"example-{example.library}-{graph.path}"]
+        if example.newer_version:
+            markers.append("example-newer")
+        row.mark(*markers)
+        set_hover_tip(row, graph.label or graph.path, description=_example_tip(graph, registry_key))
+        row.on(
+            "click",
+            lambda e, path=example.file: self._open_file_menu(context, e.args, path),
+            ["clientX", "clientY"],
+        )
 
     def _open_file_menu(self, context: SessionContext, args: dict, path: Path) -> None:
         """Open the file menu for *path* at the click in *args* (``clientX``, ``clientY``)."""
@@ -318,3 +314,14 @@ def _without_title(page: str, label: str, description: str) -> str:
     if description and lines and lines[0].strip() == description.strip():
         lines = lines[1:]
     return "\n".join(lines).lstrip("\n")
+
+
+def _example_tip(graph, registry_key: str) -> str:
+    """The example's description, its version and the ports of *registry_key* it wires, one per line."""
+    lines = [graph.description] if graph.description else []
+    if graph.version:
+        lines.append(f"Version {graph.version}")
+    wired = graph.uses.get(registry_key, [])
+    if wired:
+        lines.append(f"Wires {', '.join(wired)}")
+    return "\n".join(lines)

@@ -66,6 +66,7 @@ def setup(monkeypatch):
         is_executing=False,
         kind=EntryKind.GRAPH,
         display_name="a",
+        example_problems=[],
     )
     hs = MagicMock()
     hs.entries_of_kind = MagicMock(side_effect=lambda kind: [entry] if kind.is_executable() else [])
@@ -217,3 +218,27 @@ def test_popup_line_carries_icon_in_warning_colour(setup):
     assert [el.props["name"] for el in lines] == ["model_training", "error_outline"]
     assert all("hw-text-warning" in el.classes for el in lines)
     assert all("hw-use-props-color" in el.classes for el in lines)
+
+
+def test_an_example_that_would_not_travel_shows_a_warning_triangle_without_a_tooltip(setup) -> None:
+    """The problems are lines of text, read in the dialog a click opens, not in a tooltip (#505)."""
+    editor, context, _gas = setup
+    entry = context.app_data[HaystackState].entries_of_kind(EntryKind.GRAPH)[0]
+    entry.example_problems = ["example a.haywire refers to haywire-core:volume:project 'media'"]
+
+    elements = _render(editor, context)
+
+    (button,) = _marked(elements, "example-travel-warning")
+    icon = _notice_icon(button)
+    assert icon.props["name"] == "warning"
+    assert "hw-text-warning" in icon.classes
+    tips = [el for el in elements if isinstance(el, ui.tooltip)]
+    assert tips, "the row's other buttons have tooltips: the check below can see one"
+    assert not [tip for tip in tips if tip.props.get("target") == f"#{button.html_id}"]
+    assert not [el for el in button.descendants() if isinstance(el, ui.tooltip)]
+
+
+def test_a_clean_example_shows_no_warning(setup) -> None:
+    editor, context, _gas = setup
+
+    assert _marked(_render(editor, context), "example-travel-warning") == []

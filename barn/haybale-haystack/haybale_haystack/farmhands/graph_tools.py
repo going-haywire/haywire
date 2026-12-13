@@ -153,7 +153,9 @@ class HaystackOpenGraphTool(Farmhand):
     "(relative to the workspace root) to write to a new path instead — e.g. to save an untitled "
     "graph from haybale-haystack_create_graph for the first time. Raises graph_not_found for an unknown "
     "binding_id, access_denied when the write is a macro document (.hwm) and the token is below "
-    "admin, save_failed if the write itself fails.",
+    "admin, save_failed if the write itself fails. A graph saved into one of the project's "
+    "libraries' example folders is checked like haywire docs does; what would not work where the "
+    "library is installed comes back as example_problems.",
     registry_id="save_graph",
     annotations=_MUTATING,
 )
@@ -178,7 +180,13 @@ class HaystackSaveGraphTool(Farmhand):
             raise FarmhandError(
                 "save_failed", f"Saving '{binding_id}' failed.", ids={"binding_id": binding_id}
             )
-        return {"summary": f"Saved {entry.binding_id}.", **_entry_row(entry)}
+        result = {"summary": f"Saved {entry.binding_id}.", **_entry_row(entry)}
+        if entry.example_problems:
+            # Saved into a project library's example folder, but it would not travel with the library.
+            result["example_problems"] = list(entry.example_problems)
+            count = len(entry.example_problems)
+            result["summary"] += f" As an example it would not travel: {count} problem(s)."
+        return result
 
 
 @farmhand(

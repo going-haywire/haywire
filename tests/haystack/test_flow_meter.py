@@ -225,6 +225,7 @@ def _row_editor(monkeypatch, *, executing: bool, enabled: bool = True):
         interpreter=interpreter if executing else None,
         kind=EntryKind.GRAPH,
         display_name="a",
+        example_problems=[],
     )
     hs = MagicMock()
     hs.entries_of_kind = MagicMock(side_effect=lambda kind: [entry] if kind.is_executable() else [])

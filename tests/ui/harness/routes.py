@@ -869,6 +869,23 @@ def register_routes(library_service) -> None:
         _stamp_synced()
 
     # -------------------------------------------------------------------------
+    # GET /icon-colour
+    #
+    # A warning icon in a `.hw-panel`, with the studio's stylesheet: what colour
+    # its glyph takes. Backs test_icon_colour.py.
+    # -------------------------------------------------------------------------
+
+    @ui.page("/icon-colour")
+    async def icon_colour_page():
+        if theme_css:
+            ui.add_css(theme_css)
+        with ui.column().classes("hw-panel p-4"):
+            ui.icon("warning").classes("hw-use-props-color hw-text-warning").props(
+                'data-testid="warning-icon"'
+            )
+        _stamp_synced()
+
+    # -------------------------------------------------------------------------
     # GET /fill-widget
     #
     # The example library's FILL type and its editor, on a node port. FILL is no
