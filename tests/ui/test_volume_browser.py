@@ -89,7 +89,8 @@ async def test_a_file_is_selected_first_and_picked_with_open(user: User, volumes
     picked = await _open(user, start=VolumePath(SCANS, ""))
 
     await _select(user, volumes["scans"] / "day1" / "a.haywire")
-    await user.should_see(marker="path-picked", content="Scans:day1/a.haywire")
+    await user.should_see(marker="path-picked-name", content="a.haywire")
+    await user.should_see(marker="path-picked", content="Scans:day1")
     assert picked == []
     await confirm(user)
 
@@ -145,6 +146,72 @@ async def test_the_filter_lists_matches_anywhere_in_the_volume(user: User, volum
     await confirm(user)
 
     assert picked == [VolumePath(SCANS, "day2/deep/blur.haywire")]
+
+
+async def test_the_filter_stays_and_searches_the_next_volume(user: User, volumes) -> None:
+    """A name is looked for in one volume after another without typing it again."""
+    (volumes["other"] / "c.haywire").write_text("{}")
+    await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
+    await _tree(user)
+    user.find(marker="volume-filter").type("b")
+    assert _labels((await _tree(user)).props["nodes"]) == ["day2/deep/blur.haywire"]
+
+    user.find(marker=f"volume-{OTHER}").click()
+
+    assert _labels((await _tree(user)).props["nodes"]) == ["b.haywire"]
+
+
+async def test_the_empty_text_names_the_search_and_the_volume(user: User, volumes) -> None:
+    await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
+    await _tree(user)
+
+    user.find(marker="volume-filter").type("zzz")
+    tree = await _tree(user)
+
+    assert tree.props["nodes"] == []
+    assert "zzz" in tree.props["no-nodes-label"]
+    assert "Scans" in tree.props["no-nodes-label"]
+
+
+@pytest.mark.parametrize("text", ["", "zzz"])
+async def test_a_caller_sets_the_empty_text(user: User, volumes, text: str) -> None:
+    await _open(user, start=VolumePath(SCANS, ""), empty_text=lambda volume, typed: f"{volume}|{typed}")
+    await _tree(user)
+
+    if text:
+        user.find(marker="volume-filter").type(text)
+
+    assert (await _tree(user)).props["no-nodes-label"] == f"Scans|{text}"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "named"),
+    [
+        ({"extensions": [".jpg", ".png"]}, ".jpg .png"),
+        ({"mode": "save", "suffix": ".haywire"}, ".haywire"),
+        ({"mode": "folder"}, "folder"),
+    ],
+)
+async def test_the_dialog_says_what_it_looks_for(user: User, volumes, kwargs: dict, named: str) -> None:
+    await _open(user, start=VolumePath(SCANS, ""), **kwargs)
+
+    await user.should_see(marker="volume-wanted", content=named)
+
+
+async def test_a_chosen_folder_stays_selected(user: User, volumes) -> None:
+    """A folder click also opens it; the folder stays marked as the one picked, a second click too."""
+    folder = volumes["scans"] / "day2"
+    await _open(user, mode="folder", start=VolumePath(SCANS, ""))
+    tree = await _tree(user)
+
+    tree.props["selected"] = str(folder)
+    user.find(marker="volume-tree").trigger("update:selected", str(folder))
+    assert tree.props["selected"] == str(folder)
+    # Quasar deselects a selected node that is clicked again.
+    user.find(marker="volume-tree").trigger("update:selected", None)
+
+    assert tree.props["selected"] == str(folder)
+    await user.should_see(marker="path-picked-name", content="day2")
 
 
 async def test_a_search_that_stops_early_says_so(user: User, volumes, monkeypatch) -> None:

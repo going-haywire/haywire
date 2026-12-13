@@ -400,8 +400,6 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.ui.components.zoom.settings:EditorPanZoomSettings",
         "haywire.ui.console_bridge:get_stdout_tee",
         "haywire.ui.elements.folder_tree:DEFAULT_EXCLUDE_DIRS",
-        "haywire.ui.elements.folder_tree:FolderTreeModel",
-        "haywire.ui.elements.folder_tree:folder_tree",
         "haywire.ui.errors.haywire_exception:render_error_details",
         "haywire.ui.extends.codemirror:attach_code_intelligence",
         "haywire.ui.keymap:Keymap",

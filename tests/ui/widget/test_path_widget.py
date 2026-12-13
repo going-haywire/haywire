@@ -17,6 +17,7 @@ from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.core.volumes import PROJECT_KEY, VolumePath, VolumeStore, set_volume_store
 from tests.ui.dialog_buttons import confirm
+from tests.ui.user_wait import eventually
 
 SCANS = "user:volume:scans"
 
@@ -237,7 +238,7 @@ async def test_folder_pick_sets_relative_on_confirm(user: User, tmp_path: Path, 
     user.find(marker="path-browse").click()
     await _tree(user)
     user.find(kind=ui.tree).trigger("update:selected", str(root / "day1"))
-    await user.should_see(marker="path-picked", content="Scans:day1")
+    await user.should_see(marker="path-picked-name", content="day1")
     await confirm(user)
 
     assert port.get_value() == VolumePath(SCANS, "day1")
@@ -332,5 +333,7 @@ async def test_browse_loads_two_levels_at_a_time_and_skips_excluded(
 
     user.find(kind=ui.tree).trigger("update:expanded", [str(root / "a" / "b")])
 
-    b = (await _tree(user)).props["nodes"][0]["children"][0]
-    assert [n["label"] for n in b["children"]] == ["c"]
+    tree = await _tree(user)
+    # The next levels are read in a worker thread.
+    await eventually(lambda: tree.props["nodes"][0]["children"][0]["children"][0]["label"] == "c")
+    assert [n["label"] for n in tree.props["nodes"][0]["children"][0]["children"]] == ["c"]

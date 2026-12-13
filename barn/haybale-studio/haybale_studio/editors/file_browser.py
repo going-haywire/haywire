@@ -3,7 +3,9 @@
 Hybrid strategy: walk three levels eagerly (so most navigation is instant),
 then plant a "Click to load children" sentinel under any folder that still
 has unloaded contents. Clicking the sentinel walks another three levels
-from that folder and splices the result back into the tree.
+from that folder and splices the result back into the tree. Every walk runs
+in a worker thread (``draw_folder_tree``), with a spinner while the first
+one does, so a large project never stalls the page.
 
 This avoids two pain points:
 - The eager browser's hard depth limit (folders past depth 8 are invisible).
@@ -24,10 +26,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nicegui import ui
+from nicegui import background_tasks, ui
 
 from haywire.api.workbench import AccessTier, BaseEditor, SlotName, editor, hui
-from haywire.ui.elements.folder_tree import DEFAULT_EXCLUDE_DIRS, FolderTreeModel, folder_tree
+from haywire.ui.elements.folder_tree import DEFAULT_EXCLUDE_DIRS
 
 if TYPE_CHECKING:
     from nicegui.element import Element
@@ -57,9 +59,11 @@ class LazyFileBrowserEditor(BaseEditor):
         self._root_path: Path | None = None
         self._tree_container = None
         self._tree: ui.tree | None = None
-        self._model: FolderTreeModel | None = None
+        self._model: hui.FolderTreeModel | None = None
         # Lazily-constructed per-session file context-menu provider.
         self._menu_provider = None
+        # Each read of the project gets the next number; an overtaken read draws nothing.
+        self._generation = 0
 
     # ------------------------------------------------------------------
     # render
@@ -101,23 +105,33 @@ class LazyFileBrowserEditor(BaseEditor):
             return
         self._tree_container.clear()
         self._model = None
+        self._tree = None
+        self._generation += 1
 
         if self._root_path is None or not self._root_path.exists():
             with self._tree_container:
                 hui.hint("No project loaded").classes("p-2")
             return
+        background_tasks.create(
+            self._draw_tree(context, self._root_path, self._generation), name="files-read"
+        )
 
-        self._model = FolderTreeModel(self._root_path, exclude_dirs=self._EXCLUDE_DIRS)
-        if not self._model.nodes:
-            with self._tree_container:
-                hui.hint("Project folder is empty").classes("p-2")
+    async def _draw_tree(self, context: SessionContext, root: Path, generation: int) -> None:
+        """Read the project in a worker thread, with a spinner meanwhile, then draw its tree."""
+        if self._tree_container is None:
             return
-
+        drawn = await hui.draw_folder_tree(
+            self._tree_container,
+            lambda: hui.FolderTreeModel(root, exclude_dirs=self._EXCLUDE_DIRS),
+            reading=f"Reading {root.name}…",
+            on_select=lambda path: self._on_select(path, context),
+            empty_label="Project folder is empty",
+            current=lambda: generation == self._generation,
+        )
+        if drawn is None:
+            return
+        self._model, self._tree = drawn
         with self._tree_container:
-            self._tree = folder_tree(
-                self._model,
-                on_select=lambda path: self._on_select(path, context),
-            )
             # Wire right-click on individual tree nodes.  Quasar's q-tree
             # doesn't expose a per-node contextmenu signal, and emitting from
             # inside a scoped slot with `$emit('node-context', …)` doesn't

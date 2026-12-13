@@ -5,7 +5,19 @@ Context: #505 / PR #511 (Examples volume, Save as Example), the decisions D1 a a
 issue's comment.
 
 Status: **decided 2026-12-13: 1 a (Save as Example: a) · 2 a · 3 a, then 5 a, 4 c, 6 a · 4 a · 5 a.**
-Implemented, pushed to the draft PR #514; both test tiers green. Owed: the live check.
+Implemented, pushed to the draft PR #514; both test tiers green. Live check rounds 1 and 2
+passed.
+
+The browser after round 2, decided with the owner (1a 2a 3a 4a): the selected volume and the
+selected tree node are marked in accent; a chosen folder stays selected; the dialog is dragged
+by its title; a line under the title says what it picks, and the filter's placeholder too; the
+tree's empty text names what was looked for, the search and the volume, and a caller can set it
+(`empty_text`); the filter text stays across volumes; the selection shows its folder small and
+its name large; the volume list and the tree share one height; tree lines in a dialog use
+`--hw-border-strong`. The worker-thread read and its spinner moved into the shared folder tree
+(`hui.draw_folder_tree`), so the Files editor reads the project off the event loop too, and both
+load deeper folders in a worker thread. The API reference now lists `volume_browser` and
+`folder_tree` (the generator skipped a function named like its module). Owed: live check round 3.
 
 Changed after the first build (2026-12-13, with the owner): the Examples volume's location is
 no setting. It is a `[volumes."haywire-core:volume:examples"]` entry holding only `location`, in

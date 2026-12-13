@@ -12,7 +12,12 @@ from nicegui import background_tasks, run, ui
 
 from haywire.core.volumes import VolumeError, VolumePath, VolumeStatus, list_volumes, volume_location
 from haywire.ui.elements import elements as hui
-from haywire.ui.elements.folder_tree import DEFAULT_EXCLUDE_DIRS, FolderTreeModel, folder_tree
+from haywire.ui.elements.folder_tree import (
+    DEFAULT_EXCLUDE_DIRS,
+    FolderTreeModel,
+    draw_folder_tree,
+    reading_spinner,
+)
 from haywire.ui.elements.path_fit import fitted_path
 
 __all__ = ["BrowseMode", "volume_browser"]
@@ -34,6 +39,33 @@ _FILTER_PAUSE_S = 0.25
 
 _DEFAULT_CONFIRM = {"file": "Open", "folder": "Select", "save": "Save"}
 
+# Drags the dialog card by its title: the pointer, kept inside the window, moves the card
+# by a translate. The card is made anew each time the dialog opens, so it opens centred.
+_DRAG_BY_TITLE = """(e) => {
+  if (e.button !== 0) return;
+  const card = e.target.closest('.q-card');
+  if (!card) return;
+  e.preventDefault();
+  const dx0 = Number(card.dataset.hwDx) || 0, dy0 = Number(card.dataset.hwDy) || 0;
+  const x0 = e.clientX, y0 = e.clientY;
+  const move = (m) => {
+    const x = Math.min(Math.max(m.clientX, 0), window.innerWidth);
+    const y = Math.min(Math.max(m.clientY, 0), window.innerHeight);
+    card.dataset.hwDx = dx0 + x - x0;
+    card.dataset.hwDy = dy0 + y - y0;
+    card.style.transform = `translate(${card.dataset.hwDx}px, ${card.dataset.hwDy}px)`;
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}"""
+
+EmptyText = Callable[[str, str], str]
+"""What the tree says when it lists nothing: called with the volume's label and the filter text."""
+
 
 def volume_browser(
     *,
@@ -45,18 +77,21 @@ def volume_browser(
     disabled: Collection[Path] = (),
     suffix: str = "",
     confirm_label: str | None = None,
+    empty_text: EmptyText | None = None,
 ) -> ui.dialog:
     """Open a dialog that picks a location inside a volume, and return it.
 
     The dialog is made in the current NiceGUI context (wrap the call in ``with`` to give it
-    a parent) and deletes itself once it has closed.
+    a parent) and deletes itself once it has closed. It is dragged by its title.
 
-    The volumes are listed beside the folder tree of the chosen one; a volume whose folder
-    is missing is listed greyed. The filter field lists the files (folders in ``folder``
-    mode) whose name contains its text, anywhere in the volume, up to a number of folders
-    read. A click selects; below, the selected path (``Examples:haybale-x/blur.haywire``)
-    and where it is on this machine; the confirm button picks it. Folders are read in a
-    worker thread, with a spinner while they are.
+    Under the title, a line says what is picked (*A .haywire file*, *A folder*). The volumes
+    are listed beside the folder tree of the chosen one; a volume whose folder is missing is
+    listed greyed. The filter field lists the files (folders in ``folder`` mode) whose name
+    contains its text, anywhere in the volume, up to a number of folders read; its text stays
+    when another volume is chosen, which is then searched. A click selects; below, the folder
+    of the selection (``Examples:haybale-x``) and where it is on this machine, then its name,
+    larger; the confirm button picks it. Folders are read in a worker thread, with a spinner
+    while they are.
 
     Args:
         title: The dialog's heading.
@@ -71,6 +106,9 @@ def volume_browser(
         suffix: In ``save`` mode, added to a typed name that does not end with it.
         confirm_label: The confirm button's label; by default *Open*, *Select* or *Save*
             by mode.
+        empty_text: What the tree says when it lists nothing, given the volume's label and
+            the filter text (empty when there is none). By default it names what is looked
+            for, the filter text and the volume.
 
     Example::
 
@@ -78,16 +116,19 @@ def volume_browser(
                        start=VolumePath(PROJECT_KEY, "graphs"), disabled=open_paths)
         volume_browser(title="Save Graph As", mode="save", suffix=".haywire",
                        start=VolumePath(PROJECT_KEY, "graphs/untitled.haywire"), on_pick=save)
+        volume_browser(title="Scan", on_pick=load, extensions=[".tif"],
+                       empty_text=lambda volume, text: f"No scan in {volume} yet.")
     """
     browser = _VolumeBrowser(
         title=title,
         on_pick=on_pick,
         mode=mode,
-        extensions=frozenset(extensions),
+        extensions=tuple(extensions),
         start=start,
         disabled=frozenset(disabled),
         suffix=suffix,
         confirm_label=confirm_label or _DEFAULT_CONFIRM[mode],
+        empty_text=empty_text,
     )
     browser.dialog.on("hide", browser.dialog.delete)
     browser.dialog.open()
@@ -103,17 +144,21 @@ class _VolumeBrowser:
         title: str,
         on_pick: Callable[[VolumePath], None],
         mode: BrowseMode,
-        extensions: frozenset[str],
+        extensions: tuple[str, ...],
         start: VolumePath | None,
         disabled: frozenset[Path],
         suffix: str,
         confirm_label: str,
+        empty_text: EmptyText | None,
     ) -> None:
         self._on_pick = on_pick
         self._mode = mode
-        self._extensions = extensions
+        self._extensions = frozenset(extensions)
+        # The endings in the caller's order, as the dialog names them (".jpg .png").
+        self._endings = " ".join(dict.fromkeys(extensions))
         self._disabled = disabled
         self._suffix = suffix
+        self._empty_text = empty_text or self._default_empty_text
         self._volumes = list_volumes()
         usable = [status for status in self._volumes if _root(status) is not None]
         start_volume = start.volume if start is not None else None
@@ -133,23 +178,32 @@ class _VolumeBrowser:
         # current was overtaken (another volume chosen, more typed) and draws nothing.
         self._generation = 0
 
-        with ui.dialog() as self.dialog, hui.dialog_card("w-[680px] max-w-full"):
-            hui.heading(title)
-            with ui.row().classes("w-full flex-nowrap gap-2 items-stretch"):
-                self._volume_list = ui.column().classes("w-44 flex-shrink-0 gap-0").mark("volume-list")
-                with ui.column().classes("flex-1 min-w-0 gap-1"):
+        with ui.dialog() as self.dialog, hui.dialog_card("w-[720px] max-w-full"):
+            title_label = hui.heading(title).classes("cursor-move select-none").mark("volume-title")
+            title_label.on("pointerdown", js_handler=_DRAG_BY_TITLE)
+            hui.hint(self._wanted()).classes("-mt-2").mark("volume-wanted")
+            # One height for both columns, so the tree reaches as far down as the volumes.
+            with (
+                ui.row().classes("w-full flex-nowrap gap-2 items-stretch").style("height: min(60vh, 26rem)")
+            ):
+                with ui.scroll_area().classes("w-48 flex-shrink-0 h-full"):
+                    self._volume_list = ui.column().classes("w-full gap-0").mark("volume-list")
+                with ui.column().classes("flex-1 min-w-0 h-full gap-1 flex-nowrap"):
                     self._filter = (
-                        hui.input_field(placeholder="Filter by name", clearable=True)
+                        hui.input_field(placeholder=self._filter_placeholder(), clearable=True)
                         .classes("w-full")
                         .mark("volume-filter")
                     )
                     self._filter.on_value_change(self._on_filter)
-                    self._tree_box = ui.scroll_area().classes("w-full h-72")
+                    self._tree_box = ui.scroll_area().classes("w-full flex-1 min-h-0")
                     self._note = hui.hint("").mark("volume-note")
             with ui.row().classes("w-full flex-nowrap items-center gap-1"):
                 hui.hint("Selected:")
                 self._picked = hui.hint("").classes("font-mono truncate").mark("path-picked")
             self._where = fitted_path(text="").classes("text-xs w-full hw-text-muted").mark("volume-where")
+            # The name as large as the save mode's name field, under the two small paths.
+            self._chosen = hui.label("").classes("w-full").mark("path-picked-name")
+            self._chosen.set_visibility(mode != "save")
             self._name = hui.input_field(label="File name", value=start_name).mark("path-save-name")
             self._name.set_visibility(mode == "save")
             self._confirm_button = hui.dialog_actions(
@@ -158,6 +212,33 @@ class _VolumeBrowser:
         self._draw_volumes()
         self._show_picked()
         self._read(expand_to=self._folder)
+
+    # ---- what is looked for ----------------------------------------------
+
+    def _wanted(self) -> str:
+        """The line under the title: what the dialog picks."""
+        if self._mode == "folder":
+            return "A folder"
+        if self._mode == "save":
+            endings = self._suffix or self._endings
+            return f"A folder and a file name ({endings})" if endings else "A folder and a file name"
+        if len(self._extensions) == 1:
+            return f"A {self._endings} file"
+        return f"A file: {self._endings}" if self._endings else "Any file"
+
+    def _listed(self) -> str:
+        """What the tree and the filter list: ``folders``, ``.haywire files`` or ``files``."""
+        if self._mode == "folder":
+            return "folders"
+        return f"{self._endings} files" if self._endings else "files"
+
+    def _filter_placeholder(self) -> str:
+        return f"Filter {self._listed()} by name"
+
+    def _default_empty_text(self, volume: str, text: str) -> str:
+        if text:
+            return f"No {self._listed()} whose name contains “{text}” in {volume}."
+        return f"No {self._listed()} in {volume}."
 
     # ---- volumes ---------------------------------------------------------
 
@@ -176,13 +257,13 @@ class _VolumeBrowser:
                     row.style("opacity: 0.4; pointer-events: none")
 
     def _choose_volume(self, key: str) -> None:
+        """Show another volume; the filter text stays, so the same name is searched there."""
         if key == self._volume:
             return
         self._volume = key
         self._folder = ""
         self._file = ""
         self._model = None
-        self._filter.set_value("")
         self._draw_volumes()
         self._show_picked()
         self._read()
@@ -202,6 +283,9 @@ class _VolumeBrowser:
     def _on_filter(self, _event: object) -> None:
         self._read(pause=_FILTER_PAUSE_S)
 
+    def _text(self) -> str:
+        return (self._filter.value or "").strip()
+
     def _read(self, *, pause: float = 0.0, expand_to: str = "") -> None:
         """Show a spinner, then the volume's tree or the filter's matches once read in a worker thread."""
         self._generation += 1
@@ -212,10 +296,8 @@ class _VolumeBrowser:
         root = self._root()
         if root is None:
             return
-        label = self._label()
-        with self._tree_box, ui.row().classes("items-center gap-2 p-2").mark("volume-reading"):
-            ui.spinner(size="sm")
-            hui.hint(f"Reading {label}…")
+        with self._tree_box:
+            reading_spinner(f"Reading {self._label()}…").mark("volume-reading")
         background_tasks.create(
             self._read_then_draw(generation, root, pause, expand_to), name="volume-browser-read"
         )
@@ -223,43 +305,53 @@ class _VolumeBrowser:
     async def _read_then_draw(self, generation: int, root: Path, pause: float, expand_to: str) -> None:
         if pause:
             await asyncio.sleep(pause)
-        text = (self._filter.value or "").strip().lower()
         if generation != self._generation:
             return
+        text = self._text()
         if text:
             await self._draw_matches(generation, root, text)
             return
-        if self._model is None or self._model.root != root:
-            # io_bound gives None only while the app shuts down.
-            self._model = await run.io_bound(self._new_model, root)
-        model = self._model
-        if model is None or generation != self._generation or self._tree_box.is_deleted:
+        model = self._model if self._model is not None and self._model.root == root else None
+        drawn = await draw_folder_tree(
+            self._tree_box,
+            (lambda: model) if model is not None else (lambda: self._new_model(root)),
+            reading=f"Reading {self._label()}…",
+            on_select=self._on_select,
+            keep_selection=True,
+            selected=self._selected_path(),
+            empty_label=self._empty_text(self._label(), ""),
+            current=lambda: generation == self._generation,
+        )
+        if drawn is None:
             return
-        self._tree_box.clear()
-        with self._tree_box:
-            # A new tree for each drawing: folder_tree keeps its model to load deeper folders.
-            self._tree = folder_tree(model, on_select=self._on_select).mark("volume-tree")
+        self._model, tree = drawn
+        self._tree = tree.mark("volume-tree")
         self._expand_to(expand_to)
 
     async def _draw_matches(self, generation: int, root: Path, text: str) -> None:
         """Draw the filter's matches as a flat list, with a note when the search stopped early."""
-        found = await run.io_bound(self._matches, root, text, lambda: generation == self._generation)
+        found = await run.io_bound(self._matches, root, text.lower(), lambda: generation == self._generation)
         if found is None or generation != self._generation or self._tree_box.is_deleted:
             return  # io_bound gives None only while the app shuts down
         matches, complete = found
+        selected = self._selected_path()
         self._tree_box.clear()
         with self._tree_box:
-            self._tree = (
+            tree = (
                 ui.tree(
                     [self._match_node(root, path) for path in matches],
                     label_key="label",
                     node_key="id",
-                    on_select=lambda e: self._on_select(Path(e.value)) if e.value else None,
+                    on_select=lambda e: self._on_match_select(e.value),
                 )
                 .props("dense no-transition")
                 .classes("w-full text-sm hw-tree")
                 .mark("volume-tree")
             )
+            tree.props["no-nodes-label"] = self._empty_text(self._label(), text)
+            if selected is not None and selected in matches:
+                tree.props["selected"] = str(selected)
+            self._tree = tree
         if not complete:
             limit = (
                 f"the first {_MAX_MATCHES} matches"
@@ -267,6 +359,16 @@ class _VolumeBrowser:
                 else f"what the first {_MAX_FOLDERS} folders hold"
             )
             self._note.set_text(f"Showing {limit}; type more of the name to narrow it.")
+
+    def _on_match_select(self, value: str | None) -> None:
+        """Select a match; a second click on the selected one keeps it selected."""
+        if value:
+            self._on_select(Path(value))
+            return
+        selected = self._selected_path()
+        if self._tree is not None and selected is not None:
+            self._tree.props["selected"] = str(selected)
+            self._tree.update()
 
     def _match_node(self, root: Path, path: Path) -> dict:
         node: dict = {"id": str(path), "label": path.relative_to(root).as_posix()}
@@ -348,20 +450,37 @@ class _VolumeBrowser:
         self.dialog.close()
         self._on_pick(VolumePath(self._volume, relative))
 
-    def _show_picked(self) -> None:
-        """Show the selection: the file in ``file`` mode (none until one is clicked), else the folder."""
-        selected = self._file if self._mode == "file" else self._folder
+    def _selected_path(self) -> Path | None:
+        """The selected file (``file`` mode) or folder, on this machine; ``None`` before one is."""
         root = self._root()
-        if self._mode == "file" and not selected:
-            self._picked.text = "no file selected"
+        selected = self._file if self._mode == "file" else self._folder
+        return root / selected if root is not None and selected else None
+
+    def _show_picked(self) -> None:
+        """Show the selection: its folder (volume path, then on this machine), then its name, larger.
+
+        In ``file`` mode nothing is selected until a file is clicked; in ``save`` mode the
+        name is the field. The volume itself, chosen in ``folder`` mode, is named by its label.
+        """
+        if self._mode == "file":
+            folder, _sep, name = self._file.rpartition("/")
+            if not self._file:
+                folder = self._folder
+        elif self._mode == "folder":
+            folder, _sep, name = self._folder.rpartition("/")
+            name = name or self._label()
+        else:
+            folder, name = self._folder, ""
+        root = self._root()
+        self._picked.text = f"{self._label()}:{folder or '/'}"
+        if root is None:
             self._where.set_text("")
         else:
-            self._picked.text = f"{self._label()}:{selected or '/'}"
-            if root is None:
-                self._where.set_text("")
-            else:
-                self._where.set_path(root / selected if selected else root)
-        self._confirm_button.set_enabled(self._mode != "file" or bool(selected))
+            self._where.set_path(root / folder if folder else root)
+        self._chosen.set_text(name or "No file selected")
+        tone = "hw-text-body" if name else "hw-text-muted"
+        self._chosen.classes(replace=f"text-sm truncate w-full {tone}")
+        self._confirm_button.set_enabled(self._mode != "file" or bool(self._file))
 
     def _label(self) -> str:
         return next((status.label for status in self._volumes if status.key == self._volume), "")
