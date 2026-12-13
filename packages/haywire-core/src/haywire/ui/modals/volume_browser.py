@@ -1,4 +1,4 @@
-"""The volume browser: one dialog that picks a file or folder inside any volume, or a place to save."""
+"""The volume browser: one modal that picks a file or folder inside any volume, or a place to save."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from typing import Literal
 from nicegui import background_tasks, run, ui
 
 from haywire.core.volumes import VolumeError, VolumePath, VolumeStatus, list_volumes, volume_location
-from haywire.ui.elements import elements as hui
+from haywire.ui import elements as hui
+from haywire.ui.components.popup import Popup
 from haywire.ui.elements.folder_tree import (
     DEFAULT_EXCLUDE_DIRS,
     FolderTreeModel,
@@ -45,30 +46,6 @@ _FLUSH = 'content-style="padding: 0; width: 100%" content-active-style="padding:
 
 _WILDCARDS = frozenset("*?[")
 
-# Drags the dialog card by its title: the pointer, kept inside the window, moves the card
-# by a translate. The card is made anew each time the dialog opens, so it opens centred.
-_DRAG_BY_TITLE = """(e) => {
-  if (e.button !== 0) return;
-  const card = e.target.closest('.q-card');
-  if (!card) return;
-  e.preventDefault();
-  const dx0 = Number(card.dataset.hwDx) || 0, dy0 = Number(card.dataset.hwDy) || 0;
-  const x0 = e.clientX, y0 = e.clientY;
-  const move = (m) => {
-    const x = Math.min(Math.max(m.clientX, 0), window.innerWidth);
-    const y = Math.min(Math.max(m.clientY, 0), window.innerHeight);
-    card.dataset.hwDx = dx0 + x - x0;
-    card.dataset.hwDy = dy0 + y - y0;
-    card.style.transform = `translate(${card.dataset.hwDx}px, ${card.dataset.hwDy}px)`;
-  };
-  const up = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-}"""
-
 EmptyText = Callable[[str, str], str]
 """What the tree says when it lists nothing: called with the volume's label and the filter text."""
 
@@ -84,11 +61,13 @@ def volume_browser(
     suffix: str = "",
     confirm_label: str | None = None,
     empty_text: EmptyText | None = None,
-) -> ui.dialog:
-    """Open a dialog that picks a location inside a volume, and return it.
+) -> Popup:
+    """Open a modal that picks a location inside a volume, and return it.
 
-    The dialog is made in the current NiceGUI context (wrap the call in ``with`` to give it
-    a parent) and deletes itself once it has closed. It is dragged by its title.
+    A :class:`Popup` like the other modals: it is dragged by its title bar, closes with
+    its ×, Escape or a click beside it, and deletes itself once it has closed. Like every
+    Popup it shows above the page and other Popups, but behind an open NiceGUI
+    ``ui.dialog``: close such a dialog before opening the browser from it.
 
     Under the title, a line says what is picked (*A .haywire file*, *A folder*). The volumes
     are listed beside the folder tree of the chosen one; a volume whose folder is missing is
@@ -101,12 +80,12 @@ def volume_browser(
     while they are.
 
     Args:
-        title: The dialog's heading.
-        on_pick: Called with the picked path; the dialog then closes.
+        title: The title bar's text.
+        on_pick: Called with the picked path; the browser then closes.
         mode: ``file`` picks a file, ``folder`` a folder, ``save`` a folder and the typed
             file name.
         extensions: File endings such as ``".png"`` the tree shows; empty shows every file.
-        start: Where the dialog opens: the volume, and the folder or file to show (a file is
+        start: Where the browser opens: the volume, and the folder or file to show (a file is
             selected; in ``save`` mode its name fills the name field). ``None`` opens the
             first volume.
         disabled: Absolute paths of files shown greyed, which cannot be picked.
@@ -137,13 +116,12 @@ def volume_browser(
         confirm_label=confirm_label or _DEFAULT_CONFIRM[mode],
         empty_text=empty_text,
     )
-    browser.dialog.on("hide", browser.dialog.delete)
-    browser.dialog.open()
-    return browser.dialog
+    browser.popup.open()
+    return browser.popup
 
 
 class _VolumeBrowser:
-    """The state and the elements of one open :func:`volume_browser` dialog."""
+    """The state and the elements of one open :func:`volume_browser`."""
 
     def __init__(
         self,
@@ -185,10 +163,18 @@ class _VolumeBrowser:
         # current was overtaken (another volume chosen, more typed) and draws nothing.
         self._generation = 0
 
-        with ui.dialog() as self.dialog, hui.dialog_card("w-[720px] max-w-full"):
-            title_label = hui.heading(title).classes("cursor-move select-none").mark("volume-title")
-            title_label.on("pointerdown", js_handler=_DRAG_BY_TITLE)
-            hui.hint(self._wanted()).classes("-mt-2").mark("volume-wanted")
+        self.popup = Popup(
+            title=title,
+            width="min(720px, 95vw)",
+            closable=True,
+            backdrop_click_close=True,
+            escape_close=True,
+            draggable=True,
+            clamp_to_viewport=True,
+        )
+        self.popup.on_close(self.popup.delete)
+        with self.popup:
+            hui.hint(self._wanted()).mark("volume-wanted")
             # One height for both columns, so the tree reaches as far down as the volumes.
             with (
                 ui.row().classes("w-full flex-nowrap gap-2 items-stretch").style("height: min(60vh, 26rem)")
@@ -214,7 +200,7 @@ class _VolumeBrowser:
             self._name = hui.input_field(label="File name", value=start_name).mark("path-save-name")
             self._name.set_visibility(mode == "save")
             self._confirm_button = hui.dialog_actions(
-                on_confirm=self._confirm, on_cancel=self.dialog.close, confirm_label=confirm_label
+                on_confirm=self._confirm, on_cancel=self.popup.close, confirm_label=confirm_label
             ).mark("volume-confirm")
         self._draw_volumes()
         self._show_picked()
@@ -461,8 +447,12 @@ class _VolumeBrowser:
     def _pick(self, relative: str) -> None:
         if self._volume is None:
             return
-        self.dialog.close()
-        self._on_pick(VolumePath(self._volume, relative))
+        picked = VolumePath(self._volume, relative)
+        # Closing deletes the browser, and with it the slot of the button whose handler this
+        # is; on_pick may open a modal of its own (Save As: overwrite?), so it runs in the page.
+        with self.popup.client.layout:
+            self.popup.close()
+            self._on_pick(picked)
 
     def _selected_path(self) -> Path | None:
         """The selected file (``file`` mode) or folder, on this machine; ``None`` before one is."""

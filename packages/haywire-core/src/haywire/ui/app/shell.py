@@ -625,7 +625,13 @@ STATIC_CSS = (
     "   > .q-tree__node-collapsible > .q-tree__node-body:after {"
     "   border-color: var(--hw-border);"
     " }"
-    # In a dialog card (--hw-bg-elevated) the quiet --hw-border lines all but vanish.
+    # On a popup or dialog card (--hw-bg-elevated) the quiet --hw-border lines all but vanish.
+    " .hw-popup-card .hw-tree .q-tree__node-collapsible,"
+    " .hw-popup-card .hw-tree .q-tree__node-header,"
+    " .hw-popup-card .hw-tree .q-tree__node:after,"
+    " .hw-popup-card .hw-tree .q-tree__node-header:before,"
+    " .hw-popup-card .hw-tree .q-tree__node--parent"
+    "   > .q-tree__node-collapsible > .q-tree__node-body:after,"
     " .q-dialog .hw-tree .q-tree__node-collapsible,"
     " .q-dialog .hw-tree .q-tree__node-header,"
     " .q-dialog .hw-tree .q-tree__node:after,"

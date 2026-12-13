@@ -214,6 +214,7 @@ WORKBENCH = [
     "BaseGraph",
     "BasePanel",
     "BroadcastClose",
+    "BrowseMode",
     "CanvasSettingsSurface",
     "Close",
     "CommandSignal",
@@ -288,6 +289,7 @@ WORKBENCH = [
     "stamp_requires",
     "state",
     "truncation_note",
+    "volume_browser",
 ]
 
 #: Deprecated names each module still serves (``_DEPRECATED``), sorted. A name

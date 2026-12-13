@@ -18,7 +18,9 @@ its name large; the volume list and the tree share one height; tree lines in a d
 (`hui.draw_folder_tree`), so the Files editor reads the project off the event loop too, and both
 load deeper folders in a worker thread. After round 3: the filter matches the path inside the
 volume, and patterns as in a `.gitignore` (`*.png`, `*/results/*.png`, `/top/*`); the volume
-list starts level with the filter. The API reference now lists `volume_browser` and
+list starts level with the filter. Decided after round 3 (a): the browser is a `Popup` in
+`haywire.ui.modals`, dragged by its title bar like the other modals, exported through
+`haywire.api.workbench`; `hui.volume_browser` is gone. The API reference now lists `volume_browser` and
 `folder_tree` (the generator skipped a function named like its module). Owed: live check round 3.
 
 Changed after the first build (2026-12-13, with the owner): the Examples volume's location is

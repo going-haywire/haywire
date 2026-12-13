@@ -18,7 +18,7 @@ from haywire.core.volumes import (
     volume_name,
 )
 from haywire.ui import elements as hui
-from haywire.ui.elements import BrowseMode
+from haywire.ui.modals import BrowseMode, volume_browser
 from haywire.ui.widget.base import BaseWidget
 from haywire.ui.widget.decorator import widget
 
@@ -161,12 +161,10 @@ class PathWidget(BaseWidget):
         current = self._current(self.get_value())
         if self._location(current.volume) is None:
             return
-        # Parented to the widget root so the dialog goes away with the widget.
-        with self._root:
-            hui.volume_browser(
-                title="Browse",
-                on_pick=self._write,
-                mode=self._mode,
-                extensions=self._extensions,
-                start=current,
-            )
+        volume_browser(
+            title="Browse",
+            on_pick=self._write,
+            mode=self._mode,
+            extensions=self._extensions,
+            start=current,
+        )

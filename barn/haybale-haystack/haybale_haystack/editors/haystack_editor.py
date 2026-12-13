@@ -44,6 +44,7 @@ from haywire.api.workbench import (
     hui,
     react_on,
     redraw_on,
+    volume_browser,
 )
 from haywire.core.di.config import get_library_system
 from haywire.core.execution.flow_metrics import FlowMeterSampler
@@ -1052,15 +1053,13 @@ class HaystackEditor(BaseEditor):
             hs.open_graph(path)
             ui.notify(f"Loaded: {path.name}", type="positive", position="top-right")
 
-        # The page layout: the menu row whose handler this is closes with its menu.
-        with ui.context.client.layout:
-            hui.volume_browser(
-                title="Load Graph",
-                on_pick=_do_load,
-                extensions=(".haywire",),
-                start=volume_path_of(default_save_dir(workspace_root)),
-                disabled=[entry.path for entry in hs.all_entries() if entry.path is not None],
-            )
+        volume_browser(
+            title="Load Graph",
+            on_pick=_do_load,
+            extensions=(".haywire",),
+            start=volume_path_of(default_save_dir(workspace_root)),
+            disabled=[entry.path for entry in hs.all_entries() if entry.path is not None],
+        )
 
     # ------------------------------------------------------------------
     # rename haystack dialog

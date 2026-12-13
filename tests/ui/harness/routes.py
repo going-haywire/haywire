@@ -3245,8 +3245,8 @@ def register_routes(library_service) -> None:
     # -------------------------------------------------------------------------
     # GET /volume-browser
     #
-    # hui.volume_browser opened on a temporary volume. Backs
-    # test_volume_browser_browser.py (the dialog is dragged by its title).
+    # The volume browser opened on a temporary volume. Backs
+    # test_volume_browser_browser.py (dragged by its title bar; the columns line up).
     # -------------------------------------------------------------------------
 
     @ui.page("/volume-browser")
@@ -3255,6 +3255,7 @@ def register_routes(library_service) -> None:
         from pathlib import Path
 
         from haywire.core.volumes import VolumePath, VolumeStore, set_volume_store
+        from haywire.ui.modals import volume_browser
 
         if theme_css:
             ui.add_css(theme_css)
@@ -3263,7 +3264,7 @@ def register_routes(library_service) -> None:
         store = VolumeStore(folder / "volumes.toml")
         store.add("user:volume:scans", label="Scans", description="", location=folder / "scans")
         set_volume_store(store)
-        hui.volume_browser(
+        volume_browser(
             title="Drag me", on_pick=lambda _path: None, start=VolumePath("user:volume:scans", "")
         )
         _stamp_synced()

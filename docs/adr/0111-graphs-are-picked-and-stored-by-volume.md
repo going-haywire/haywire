@@ -30,8 +30,10 @@ see-also: ADR-0065, ADR-0096
   this machine.
 - **An open graph keeps its absolute path.** The volume path is what is stored and what is
   picked; the editor, rename and macros keep working on the file on this machine.
-- **One volume browser** (`hui.volume_browser`) picks a file, a folder or a place to save in
-  any volume: the volumes beside the folder tree of the chosen one, and a filter by name.
+- **One volume browser** (`volume_browser` in `haywire.ui.modals`, in the Author API through
+  `haywire.api.workbench`) picks a file, a folder or a place to save in any volume: the volumes
+  beside the folder tree of the chosen one, and a filter by path or pattern. It is a `Popup`
+  like the other modals, dragged by its title bar.
   `PathWidget`'s Browse, Load Graph and Save As open it; `save_as_modal` is gone. Save as
   Example keeps its own dialog, since the library decides where an example goes, and shows
   its target as the Examples volume names it.
@@ -66,5 +68,8 @@ see-also: ADR-0065, ADR-0096
   reset. The file's format leaves room for it.
 - *The volume as a select in the browser's header*: smaller, but hides where a graph can
   live, which is what the pickers are for.
+- *The browser as a NiceGUI `ui.dialog` in `hui`*: built first, from `PathWidget`'s dialog. It
+  needed a drag of its own beside the `Popup`'s, outside the package every other modal is in.
+  A `Popup` shows behind an open `ui.dialog`, which none of its callers opens it from.
 - *The library system pushing the example folders into the volume store*: a second
   registration path for one map.

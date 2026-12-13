@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from nicegui import ui
 
 from haywire.api import VolumeError, VolumePath, resolve_volume_path, volume_path_of
-from haywire.api.workbench import confirm_modal, hui
+from haywire.api.workbench import confirm_modal, volume_browser
 from haywire.core.workspace import default_save_dir
 
 if TYPE_CHECKING:
@@ -91,14 +91,12 @@ def open_graph_save_as_dialog(
             ),
         )
 
-    # The page layout: the element whose handler opens the browser may be a closing popup.
-    with ui.context.client.layout:
-        hui.volume_browser(
-            title="Save Graph As",
-            on_pick=_on_pick,
-            mode="save",
-            extensions=(_SUFFIX,),
-            start=start,
-            suffix=_SUFFIX,
-            confirm_label="Save",
-        )
+    volume_browser(
+        title="Save Graph As",
+        on_pick=_on_pick,
+        mode="save",
+        extensions=(_SUFFIX,),
+        start=start,
+        suffix=_SUFFIX,
+        confirm_label="Save",
+    )

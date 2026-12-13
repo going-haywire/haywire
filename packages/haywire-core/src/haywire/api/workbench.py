@@ -82,7 +82,7 @@ from haywire.ui.access_stamp import stamp_requires
 from haywire.ui.editor import BaseEditor, EditorRegistry, OpenBehavior, SlotName, editor
 from haywire.ui.editor.wrapper import EditorWrapper
 from haywire.ui.hover_tip import set_hover_tip
-from haywire.ui.modals import confirm_modal
+from haywire.ui.modals import BrowseMode, confirm_modal, volume_browser
 from haywire.ui.panel import BasePanel, PanelLayout, PanelRegistry, panel
 from haywire.ui.panel.render_utils import render_schema, render_settings
 from haywire.ui.surface import Surface
@@ -186,9 +186,11 @@ __all__ = [
     "farmhand",
     "truncation_note",
     # Design system and modals
+    "BrowseMode",
     "confirm_modal",
     "hui",
     "set_hover_tip",
+    "volume_browser",
     # Ambient accessors
     "get_activity_tracker",
     # Library examples: download into the Examples volume, save for a project library.

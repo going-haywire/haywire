@@ -13,7 +13,7 @@ from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
 from haywire.core.volumes import VolumePath, VolumeStore, set_volume_store
-from haywire.ui import elements as hui
+from haywire.ui.modals import volume_browser
 from tests.ui.dialog_buttons import confirm
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
@@ -60,7 +60,7 @@ async def _open(user: User, **kwargs: Any) -> list[VolumePath]:
 
     @ui.page("/")
     def page() -> None:
-        hui.volume_browser(title="Browse", on_pick=picked.append, **kwargs)
+        volume_browser(title="Browse", on_pick=picked.append, **kwargs)
 
     await user.open("/")
     return picked
@@ -239,7 +239,7 @@ async def test_a_chosen_folder_stays_selected(user: User, volumes) -> None:
 async def test_a_search_that_stops_early_says_so(user: User, volumes, monkeypatch) -> None:
     """A large volume (a home folder) is searched only so far, and the dialog says the list may be short."""
     # The package exports the function under the module's name: fetch the module itself.
-    monkeypatch.setattr(importlib.import_module("haywire.ui.elements.volume_browser"), "_MAX_FOLDERS", 1)
+    monkeypatch.setattr(importlib.import_module("haywire.ui.modals.volume_browser"), "_MAX_FOLDERS", 1)
     await _open(user, start=VolumePath(SCANS, ""), extensions=[".haywire"])
     await _tree(user)
 
