@@ -560,3 +560,59 @@ def test_pypi_install_spec_pins_the_advertised_version(tmp_path: Path) -> None:
     assert entry["source"] == "pypi"
     assert entry["version"] == "1.4.0"
     assert entry["install_spec"] == "haybale-pinned==1.4.0"
+
+
+def _package_in_repo(tmp_path: Path) -> Path:
+    """A package at ``barn/haybale-pinned`` of a git repository whose origin is on GitHub."""
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "remote", "add", "origin", "https://github.com/acme/repo.git"],
+        check=True,
+        capture_output=True,
+    )
+    pkg_dir = repo / "barn" / "haybale-pinned"
+    _write_package(pkg_dir, name="haybale-pinned", version="1.4.0")
+    return pkg_dir
+
+
+@pytest.mark.unit
+def test_a_pypi_row_names_its_release_tag_and_folder(tmp_path: Path) -> None:
+    """`name==version` names no commit or folder, so the row carries them as `ref` and `path` (#506)."""
+    entry = generate_marketstall.build_entry(_package_in_repo(tmp_path))
+
+    assert entry["install_spec"] == "haybale-pinned==1.4.0"
+    assert entry["ref"] == "v1.4.0"
+    assert entry["path"] == "barn/haybale-pinned"
+
+
+@pytest.mark.unit
+def test_a_git_row_carries_no_ref_or_path(tmp_path: Path) -> None:
+    """Its install_spec names the folder (and the tag, when there is one): no second field may disagree."""
+    entry = generate_marketstall.build_entry(_package_in_repo(tmp_path), source="git")
+
+    assert "#subdirectory=barn/haybale-pinned" in cast(str, entry["install_spec"])
+    assert "ref" not in entry
+    assert "path" not in entry
+
+
+@pytest.mark.unit
+def test_a_generated_pypi_row_locates_its_module_folder_at_its_release() -> None:
+    """The official feed's rows are PyPI rows; a consumer finds their files at the release (#506)."""
+    import tomllib
+
+    from haywire.core.marketstall.locate import module_dir_path, resolve_row_path
+    from haywire.core.marketstall.parsing import _parse_haybale_entry
+
+    repo_root = Path(__file__).resolve().parents[2]
+    result = generate_marketstall.generate(repo_root / "pyproject.toml")
+    stall = dict(result.stalls)["haybale-image"]
+    row = _parse_haybale_entry(tomllib.loads(stall)["haybales"][0])
+
+    assert module_dir_path(row) == "barn/haybale-image/haybale_image/"
+    assert f"/v{row.version}/barn/haybale-image/" in (
+        resolve_row_path(row, module_dir_path(row), form="raw") or ""
+    )
