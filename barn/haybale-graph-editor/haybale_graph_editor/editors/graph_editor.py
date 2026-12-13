@@ -92,7 +92,7 @@ DOCUMENT_LEVEL = "__document__"
 _LEVEL_SEPARATOR = "#"
 
 
-def level_key_for(container: GraphContainer) -> str:
+def level_key_for(container: GraphContainer | SubgraphContainer) -> str:
     """Return the level key ``container`` is shown under.
 
     The chain of Subgraph keys from the document down, so a Group nested in a
@@ -101,7 +101,7 @@ def level_key_for(container: GraphContainer) -> str:
     of ``binding_id``, so a save-as does not re-key the open levels.
     """
     keys: list[str] = []
-    cursor: GraphContainer = container
+    cursor: GraphContainer | SubgraphContainer = container
     while isinstance(cursor, SubgraphContainer):
         keys.append(cursor.definition.key)
         cursor = cursor.host
@@ -123,13 +123,13 @@ _PLACEMENT_TOOLTIP = "Locked: inside a macro placement"
 _EDIT_INSTANCE_TOOLTIP = "Unlock to edit this instance"
 
 
-def inside_placement(container: GraphContainer) -> bool:
+def inside_placement(container: GraphContainer | SubgraphContainer) -> bool:
     """Return whether ``container`` is a macro placement's interior, or nested in one.
 
     True for a :class:`SubgraphContainer` whose definition has a ``template_key``,
     or whose host chain contains one. ``False`` for a document and for a plain Group.
     """
-    cursor: GraphContainer = container
+    cursor: GraphContainer | SubgraphContainer = container
     while isinstance(cursor, SubgraphContainer):
         if cursor.definition.template_key is not None:
             return True
@@ -137,7 +137,7 @@ def inside_placement(container: GraphContainer) -> bool:
     return False
 
 
-def placement_root(container: GraphContainer) -> bool:
+def placement_root(container: GraphContainer | SubgraphContainer) -> bool:
     """Return whether ``container`` is a macro placement's own interior.
 
     True for a :class:`SubgraphContainer` whose definition has a ``template_key``
@@ -156,7 +156,7 @@ class _Level:
     """One graph open in this editor: the document, or a Group inside it."""
 
     key: str
-    container: GraphContainer
+    container: GraphContainer | SubgraphContainer
     view: str = "patch"
     """The view on screen: a key of ``VIEWS``."""
     canvases: dict[str, GraphCanvasManager] = field(default_factory=dict)
@@ -261,9 +261,10 @@ class GraphEditor(BaseEditor):
     def _document(self) -> GraphContainer | None:
         """This editor's document container, or ``None`` before the first draw."""
         level = self._levels.get(DOCUMENT_LEVEL)
-        return level.container if level is not None else None
+        # The document level holds the document; only the levels below it hold Subgraphs.
+        return cast(GraphContainer, level.container) if level is not None else None
 
-    def _get_entry(self, context: SessionContext) -> GraphContainer | None:
+    def _get_entry(self, context: SessionContext) -> GraphContainer | SubgraphContainer | None:
         """The container for the level on screen, or ``None`` before the first draw."""
         level = self._levels.get(self._active_level)
         return level.container if level is not None else None
@@ -309,7 +310,7 @@ class GraphEditor(BaseEditor):
                 return level
         return None
 
-    def _open_level(self, context: SessionContext, container: GraphContainer) -> str:
+    def _open_level(self, context: SessionContext, container: GraphContainer | SubgraphContainer) -> str:
         """Open ``container`` as a level and switch to it; returns its level key.
 
         A level already open keeps the container it is open through — and with
@@ -325,7 +326,9 @@ class GraphEditor(BaseEditor):
         self._switch_level(context, key)
         return key
 
-    def _new_level(self, context: SessionContext, key: str, container: GraphContainer) -> _Level:
+    def _new_level(
+        self, context: SessionContext, key: str, container: GraphContainer | SubgraphContainer
+    ) -> _Level:
         """Return a level for ``container``, with ``context``'s edit route at it.
 
         Locked when the graph's ``open_locked`` is set, or always when the level is
@@ -576,7 +579,7 @@ class GraphEditor(BaseEditor):
         else:
             self._render_level_bar(context)
 
-    def _moved_to_another_key(self, host: GraphContainer, level: _Level) -> bool:
+    def _moved_to_another_key(self, host: GraphContainer | SubgraphContainer, level: _Level) -> bool:
         """Return whether ``level``'s definition is in ``host``'s Subgraphs under another key."""
         definition = cast(SubgraphContainer, level.container).definition
         own = level.key.rpartition(_LEVEL_SEPARATOR)[2]
@@ -924,7 +927,7 @@ class GraphEditor(BaseEditor):
         if path is None:
             return None
 
-        container: GraphContainer = document
+        container: GraphContainer | SubgraphContainer = document
         for definition in path:
             key = level_key_for(SubgraphContainer(container, definition, app.node_factory))
             open_already = self._levels.get(key)
