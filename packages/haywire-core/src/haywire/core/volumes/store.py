@@ -69,8 +69,9 @@ class VolumeStore:
     location its library gave. Only a user volume (``user:volume:<name>``) can be
     deleted; a library's volume is reset to its suggested location. The project
     volume (``PROJECT_KEY``) and the Examples volume (``EXAMPLES_KEY``) are built
-    in: the open project's folder and its ``examples`` folder, never stored, and
-    they cannot be changed. An entry in the
+    in, never stored, and cannot be changed here: the open project's folder, and the
+    folder ``VolumeSettings.examples_location`` names (``examples`` in the project by
+    default). An entry in the
     older ``[volumes] name = "/abs"`` form reads as the user volume ``name`` and is
     rewritten in the table form on the next write. Bad entries are logged and
     skipped; an unreadable file lists only the project volume and refuses writes.
@@ -430,8 +431,11 @@ def _sync(
 
 
 def _built_in_entries() -> tuple[VolumeEntry, VolumeEntry]:
-    """The project volume and the Examples volume, at the open project's folder and its ``examples``."""
+    """The project volume at the open project's folder, and the Examples volume where its setting puts it."""
     from haywire.core.di.context import get_workspace_root
+
+    # cycle: the settings module imports the types, and the PATH types import this package
+    from haywire.core.volumes.settings import examples_location
 
     try:
         root: Path | None = get_workspace_root()
@@ -443,7 +447,7 @@ def _built_in_entries() -> tuple[VolumeEntry, VolumeEntry]:
             EXAMPLES_KEY,
             "Examples",
             "The open project's examples, one folder per library",
-            root / "examples" if root is not None else None,
+            examples_location(root) if root is not None else None,
         ),
     )
 

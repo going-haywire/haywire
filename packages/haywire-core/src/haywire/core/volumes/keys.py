@@ -22,11 +22,11 @@ PROJECT_KEY = "haywire-core:volume:project"
 """The built-in volume at the open project's folder."""
 
 EXAMPLES_KEY = "haywire-core:volume:examples"
-"""The built-in volume at the open project's ``examples`` folder, which holds one folder of
-examples per library (``<haybale-name>/``)."""
+"""The built-in volume that holds one folder of examples per library (``<haybale-name>/``): the
+open project's ``examples`` folder, or the folder ``VolumeSettings.examples_location`` names."""
 
 BUILT_IN_KEYS = (PROJECT_KEY, EXAMPLES_KEY)
-"""The volumes every project has, never stored in the volumes file and never changed."""
+"""The volumes every project has: never stored in the volumes file, never changed in the Volumes editor."""
 
 
 def user_volume_key(name: str) -> str:
