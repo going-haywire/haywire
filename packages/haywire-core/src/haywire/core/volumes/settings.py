@@ -19,13 +19,13 @@ EXAMPLES_LOCATION_KEY = "volumes.examples_location"
 class VolumeSettings(FrameworkSettings, namespace="volumes"):
     """Where the built-in volumes are on this machine.
 
-    Set in the project's settings, the Examples location moves that project's Examples
-    volume; set in ``~/.haywire/settings.json``, it gives every project one examples
-    folder. See :func:`examples_location`.
+    Set the Examples location in the project's settings to move that project's Examples
+    volume, or in `~/.haywire/settings.json` to give every project one examples folder.
+    Empty means the project's `examples` folder; a relative path starts at the project folder.
 
-    Example::
-
-        VolumeSettings().examples_location = "/Users/me/haywire-examples"
+    ```python
+    VolumeSettings().examples_location = "/Users/me/haywire-examples"
+    ```
     """
 
     examples_location = setting[STRING](

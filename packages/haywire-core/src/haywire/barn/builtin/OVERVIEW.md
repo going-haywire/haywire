@@ -83,4 +83,5 @@ Framework-owned primitive types and adapters
 - **ui.edge.default** — 
 - **ui.minimap** — 
 - **ui.node.default.skin** — 
-- **undo** —
+- **undo** — 
+- **volumes** —

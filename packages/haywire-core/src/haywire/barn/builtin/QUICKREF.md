@@ -78,4 +78,5 @@
 - `haywire-core:setting:ui.edge.default` — ui.edge.default — 
 - `haywire-core:setting:ui.minimap` — ui.minimap — 
 - `haywire-core:setting:ui.node.default.skin` — ui.node.default.skin — 
-- `haywire-core:setting:undo` — undo —
+- `haywire-core:setting:undo` — undo — 
+- `haywire-core:setting:volumes` — volumes —

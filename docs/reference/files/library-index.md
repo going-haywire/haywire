@@ -95,9 +95,11 @@ A library keeps its examples in its project, outside the package, at
 `assets/`. `examples_path` in [`haybale.toml`](haybale-toml.md) names the folder; share
 preflight offers to set it when it does not.
 
-The project's built-in **Examples** volume is `<project>/examples`, so an example refers to
-its files as Examples volume paths (`haybale-example/assets/swatch.png`), and they resolve
-wherever the folder is copied to.
+The project's built-in **Examples** volume is `<project>/examples` unless the setting
+`volumes.examples_location` moves it, so an example refers to its files as Examples volume
+paths (`haybale-example/assets/swatch.png`), and they resolve wherever the folder is copied to.
+For a library of the open project, `<haybale-name>/` resolves into its `examples_path`,
+wherever the volume is.
 
 An example may:
 
@@ -122,7 +124,9 @@ them as `example_problems`.
 
 The *Examples* row of the Library Detail (the marketplace) shows how many files an installed
 library's examples have and their size, and downloads them into the library's folder of the
-Examples volume, `<Examples>/<haybale-name>/`. Each file comes from its raw URL in
+Examples volume, `<Examples>/<haybale-name>/`. Its folder button moves the Examples volume to
+another folder for the project, such as one folder shared by every project; it sets
+`volumes.examples_location` in the project's settings. Each file comes from its raw URL in
 `source.origin` at `source.ref`, through the host's provider (GitHub, GitLab, or a self-hosted
 one configured as one of them), so no tree API is needed. A library whose index names no
 origin, or whose host has no provider, has no row. The examples' own volume paths then
