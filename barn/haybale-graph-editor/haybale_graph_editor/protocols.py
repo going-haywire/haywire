@@ -147,14 +147,6 @@ class SubgraphContainer(GraphContainer):
         """The host's dirty state: editing a Subgraph dirties the file holding it."""
         return self.host.unsaved
 
-    @property
-    def root_host(self) -> GraphContainer:
-        """The document container at the top of this Subgraph's descent stack."""
-        container: GraphContainer = self
-        while isinstance(container, SubgraphContainer):
-            container = container.host
-        return container
-
     def save(self, save_as: Path | None = None) -> str | None:
         """Save the host file; a Subgraph is serialized as part of it.
 

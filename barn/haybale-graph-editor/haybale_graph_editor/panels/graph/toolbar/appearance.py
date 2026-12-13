@@ -12,10 +12,10 @@ not a list of commands. ``hui.dropdown`` opens on click and never
 ``haywire.ui.elements.flyout.DropdownIcon``.
 
 For one node, the fields are the *live* ``appearance`` category of its own props bag
-(``skin``, ``layout_direction``, ``body_color``, ``border_color``,
-``border_thickness``, ``border_roundness``) — the same rows, the same
-reset chrome and the same subscriptions the properties editor renders, sliced
-by ``render_settings(categories=...)`` rather than copied. Editing one here
+(``skin``, ``stage_skin``, ``layout_direction``, ``detail``, ``node_theme``,
+``color_override``): the same rows, the same reset chrome and the same
+subscriptions the properties editor renders, sliced by
+``render_settings(categories=...)``. Editing one here
 and in the Node Properties panel is the same write. For several nodes they are a
 neutral form whose changes go to every selected node (see ``_selection_forms``).
 """

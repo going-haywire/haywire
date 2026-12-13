@@ -188,13 +188,8 @@ class BaseGraph:
     def subscribe_to_validation(self, callback: ValidationCallback) -> None:
         """Register ``callback`` to run after each validation batch that found changes.
 
-        Registering the same callback twice still calls it once per batch::
-
-            def on_validated(result: ValidationResult) -> None:
-                print(result.get_nodes_requiring_redraw())
-                print(result.get_removed_edges())
-
-            graph.subscribe_to_validation(on_validated)
+        The callback receives the batch's ``ValidationResult``. Registering the same
+        callback twice still calls it once per batch.
         """
         self._validation.subscribe(callback)
 

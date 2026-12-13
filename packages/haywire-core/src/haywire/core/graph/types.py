@@ -268,10 +268,6 @@ class ValidationResult:
         """Get all edge UUIDs that changed for a specific reason"""
         return [edge_id for edge_id, r in self.edges.items() if r == reason]
 
-    def get_nodes_requiring_redraw(self) -> list[str]:
-        """Get all node IDs that need UI redraw"""
-        return [node_id for node_id, reason in self.nodes.items() if reason.requires_redraw()]
-
     def get_edges_requiring_redraw(self) -> list[str]:
         """Get all edge UUIDs that need UI redraw"""
         return [edge_id for edge_id, reason in self.edges.items() if reason.requires_redraw()]

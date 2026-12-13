@@ -136,4 +136,3 @@ def test_saving_a_group_saves_its_document_under_the_name_given(studio, tmp_path
     assert path.is_file()
     assert entry.path == path
     assert renamed == entry.binding_id, "the document's new key, to re-derive the Group's from"
-    assert inner.root_host is entry
