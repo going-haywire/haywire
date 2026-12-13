@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Literal
@@ -38,6 +39,11 @@ _BATCH_DEPTH = 2
 _FILTER_PAUSE_S = 0.25
 
 _DEFAULT_CONFIRM = {"file": "Open", "folder": "Select", "save": "Save"}
+
+# NiceGUI pads a scroll area's content; flush, the volume list starts level with the filter.
+_FLUSH = 'content-style="padding: 0; width: 100%" content-active-style="padding: 0; width: 100%"'
+
+_WILDCARDS = frozenset("*?[")
 
 # Drags the dialog card by its title: the pointer, kept inside the window, moves the card
 # by a translate. The card is made anew each time the dialog opens, so it opens centred.
@@ -86,9 +92,10 @@ def volume_browser(
 
     Under the title, a line says what is picked (*A .haywire file*, *A folder*). The volumes
     are listed beside the folder tree of the chosen one; a volume whose folder is missing is
-    listed greyed. The filter field lists the files (folders in ``folder`` mode) whose name
-    contains its text, anywhere in the volume, up to a number of folders read; its text stays
-    when another volume is chosen, which is then searched. A click selects; below, the folder
+    listed greyed. The filter field lists the files (folders in ``folder`` mode) whose path
+    inside the volume contains its text, or matches it as a pattern (``*.png``,
+    ``*/results/*.png``, ``/top/*``, as in a ``.gitignore``), up to a number of folders read;
+    its text stays when another volume is chosen, which is then searched. A click selects; below, the folder
     of the selection (``Examples:haybale-x``) and where it is on this machine, then its name,
     larger; the confirm button picks it. Folders are read in a worker thread, with a spinner
     while they are.
@@ -186,7 +193,7 @@ class _VolumeBrowser:
             with (
                 ui.row().classes("w-full flex-nowrap gap-2 items-stretch").style("height: min(60vh, 26rem)")
             ):
-                with ui.scroll_area().classes("w-48 flex-shrink-0 h-full"):
+                with ui.scroll_area().classes("w-48 flex-shrink-0 h-full").props(_FLUSH):
                     self._volume_list = ui.column().classes("w-full gap-0").mark("volume-list")
                 with ui.column().classes("flex-1 min-w-0 h-full gap-1 flex-nowrap"):
                     self._filter = (
@@ -195,7 +202,7 @@ class _VolumeBrowser:
                         .mark("volume-filter")
                     )
                     self._filter.on_value_change(self._on_filter)
-                    self._tree_box = ui.scroll_area().classes("w-full flex-1 min-h-0")
+                    self._tree_box = ui.scroll_area().classes("w-full flex-1 min-h-0").props(_FLUSH)
                     self._note = hui.hint("").mark("volume-note")
             with ui.row().classes("w-full flex-nowrap items-center gap-1"):
                 hui.hint("Selected:")
@@ -233,11 +240,15 @@ class _VolumeBrowser:
         return f"{self._endings} files" if self._endings else "files"
 
     def _filter_placeholder(self) -> str:
-        return f"Filter {self._listed()} by name"
+        if self._mode == "folder":
+            example = "*/results"
+        else:
+            example = f"*{next(iter(self._endings.split()), '.png')}"
+        return f"Filter {self._listed()} by name, path or pattern ({example})"
 
     def _default_empty_text(self, volume: str, text: str) -> str:
         if text:
-            return f"No {self._listed()} whose name contains “{text}” in {volume}."
+            return f"No {self._listed()} match “{text}” in {volume}."
         return f"No {self._listed()} in {volume}."
 
     # ---- volumes ---------------------------------------------------------
@@ -377,21 +388,24 @@ class _VolumeBrowser:
         return node
 
     def _matches(self, root: Path, text: str, current: Callable[[], bool]) -> tuple[list[Path], bool]:
-        """The files (folders in ``folder`` mode) below *root* whose name contains *text*, by path.
+        """The files (folders in ``folder`` mode) below *root* that *text* matches (:func:`_matcher`).
 
         Runs in a worker thread. Returns the matches and whether every folder was read: the
         search stops at ``_MAX_MATCHES`` matches, after ``_MAX_FOLDERS`` folders, or once
         *current* says a newer read overtook it.
         """
         extensions = {ext.lower() for ext in self._extensions}
+        matches = _matcher(text)
         found: list[Path] = []
         for count, (folder, dirs, files) in enumerate(os.walk(root)):
             if count >= _MAX_FOLDERS or not current():
                 return found, False
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in DEFAULT_EXCLUDE_DIRS)
+            inside = Path(folder).relative_to(root).as_posix()
+            prefix = "" if inside == "." else f"{inside.lower()}/"
             names = dirs if self._mode == "folder" else sorted(files)
             for name in names:
-                if text not in name.lower() or name.startswith("."):
+                if name.startswith(".") or not matches(prefix + name.lower()):
                     continue
                 if self._mode != "folder" and extensions and Path(name).suffix.lower() not in extensions:
                     continue
@@ -501,6 +515,62 @@ class _VolumeBrowser:
         if self._mode == "file" and not (root / relative).is_file():
             return parent, ""
         return parent, name
+
+
+def _matcher(text: str) -> Callable[[str], bool]:
+    """Whether a path inside the volume (POSIX, lower case) matches the filter *text*.
+
+    Text without a wildcard matches a path that contains it. Text with one is a pattern
+    for the whole path, as in a ``.gitignore``: ``*`` and ``?`` stay inside one name,
+    ``**`` spans folders, ``[ab]`` is one of the characters. It may begin in any folder,
+    or only at the top of the volume when it starts with ``/``.
+
+    Example::
+
+        _matcher("audio")("barn/haybale_audio/a.md")          # True: contained
+        _matcher("*.png")("scans/day1/a.png")                 # True: a name at any depth
+        _matcher("*/results/*.png")("x/results/a.png")        # True
+        _matcher("/*.png")("scans/a.png")                     # False: only at the top
+    """
+    text = text.lower()
+    if not _WILDCARDS & set(text):
+        return lambda path: text in path
+    anchored = text.startswith("/")
+    pattern = _glob_regex(text.strip("/"))
+    compiled = re.compile(pattern if anchored else f"(?:.*/)?{pattern}")
+    return lambda path: compiled.fullmatch(path) is not None
+
+
+def _glob_regex(pattern: str) -> str:
+    """The regular expression of a glob *pattern*, with ``*`` and ``?`` inside one name."""
+    out: list[str] = []
+    i = 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+            continue
+        if pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+            continue
+        char = pattern[i]
+        end = pattern.find("]", i + 2) if char == "[" else -1
+        if char == "*":
+            out.append("[^/]*")
+        elif char == "?":
+            out.append("[^/]")
+        elif end != -1:
+            body = pattern[i + 1 : end]
+            negate = body.startswith("!")
+            body = re.escape(body[1:] if negate else body).replace("\\-", "-")
+            out.append(f"[{'^' if negate else ''}{body}]")
+            i = end + 1
+            continue
+        else:
+            out.append(re.escape(char))
+        i += 1
+    return "".join(out)
 
 
 def _root(status: VolumeStatus) -> Path | None:

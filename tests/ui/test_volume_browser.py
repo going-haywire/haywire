@@ -148,6 +148,28 @@ async def test_the_filter_lists_matches_anywhere_in_the_volume(user: User, volum
     assert picked == [VolumePath(SCANS, "day2/deep/blur.haywire")]
 
 
+@pytest.mark.parametrize(
+    ("text", "listed"),
+    [
+        ("day2", ["day2/notes.txt", "day2/deep/blur.haywire"]),  # a folder's name in the path
+        ("*.txt", ["top.txt", "day2/notes.txt"]),  # a name at any depth
+        ("/*.txt", ["top.txt"]),  # only at the top of the volume
+        ("*/deep/*.haywire", ["day2/deep/blur.haywire"]),
+        ("DAY1/A.*", ["day1/a.haywire"]),  # any case
+    ],
+)
+async def test_the_filter_matches_the_path_or_a_pattern(
+    user: User, volumes, text: str, listed: list[str]
+) -> None:
+    (volumes["scans"] / "top.txt").write_text("x")
+    await _open(user, start=VolumePath(SCANS, ""))
+    await _tree(user)
+
+    user.find(marker="volume-filter").type(text)
+
+    assert _labels((await _tree(user)).props["nodes"]) == listed
+
+
 async def test_the_filter_stays_and_searches_the_next_volume(user: User, volumes) -> None:
     """A name is looked for in one volume after another without typing it again."""
     (volumes["other"] / "c.haywire").write_text("{}")
