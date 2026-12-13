@@ -77,6 +77,7 @@ from haywire.core.signals import (
     signal_field,
 )
 from haywire.core.state import AppState, LibraryState, SessionState, StateRegistry, state
+from haywire.core.volumes.settings import VolumeSettings
 from haywire.ui import elements as hui
 from haywire.ui.access_stamp import stamp_requires
 from haywire.ui.editor import BaseEditor, EditorRegistry, OpenBehavior, SlotName, editor
@@ -151,6 +152,7 @@ __all__ = [
     "RevealSource",
     "SelectionMoved",
     "Signal",
+    "VolumeSettings",
     "VolumesChanged",
     "react_on",
     "redraw_on",
