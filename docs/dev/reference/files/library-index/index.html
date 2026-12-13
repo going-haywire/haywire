@@ -5484,6 +5484,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#getting-a-librarys-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting a library's examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#node-search-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5668,6 +5679,17 @@
     <span class="md-ellipsis">
       
         How a library ships examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#getting-a-librarys-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting a library's examples
       
     </span>
   </a>
@@ -5860,9 +5882,85 @@ wherever the folder is copied to.</p>
   builtin library;</li>
 <li>refer to its own folder of the Examples volume, or to a library's volume.</li>
 </ul>
-<p>The project volume and a user's volumes do not exist where the library is installed.
-<code>haywire docs</code> reports an example that breaks either rule as a coverage gap, and share
-preflight refuses to publish it.</p>
+<p>The project volume and a user's volumes do not exist where the library is installed. A path
+into the library's own folder must also name a file that is there, or it would be missing
+from every download. <code>haywire docs</code> reports an example that breaks a rule as a coverage gap,
+and share preflight refuses to publish it.</p>
+<p><strong>Save as Example</strong>, in a haystack graph's ⋮ menu below <em>Save as…</em>, saves the graph into the
+example folder (<code>examples_path</code>) of one of the project's own libraries (picked in the dialog,
+with nothing preselected, when the project has more than one), and then lists whatever in it would not travel. The file
+stays where it was saved. Every later save of a graph in such a folder, from the haystack, the
+graph editor or an agent's <code>save_graph</code>, runs the same check: the graph's row in the haystack
+carries a warning triangle until a save comes back clean, and a click on it opens the same list, and <code>save_graph</code> returns
+them as <code>example_problems</code>.</p>
+<h2 id="getting-a-librarys-examples">Getting a library's examples<a class="headerlink" href="#getting-a-librarys-examples" title="Permanent link">&para;</a></h2>
+<p>The <em>Examples</em> row of the Library Detail (the marketplace) shows how many files an installed
+library's examples have and their size, and downloads them into the library's folder of the
+Examples volume, <code>&lt;Examples&gt;/&lt;haybale-name&gt;/</code>. Each file comes from its raw URL in
+<code>source.origin</code> at <code>source.ref</code>, through the host's provider (GitHub, GitLab, or a self-hosted
+one configured as one of them), so no tree API is needed. A library whose index names no
+origin, or whose host has no provider, has no row. The examples' own volume paths then
+resolve unchanged.</p>
+<p>The download is all or nothing: the files go to a hidden staging folder, and the library's
+folder is replaced only once every file arrived with the size <code>files</code> gives. It writes two
+files into the folder:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.haywire-examples.json</code></td>
+<td>The stamp: <code>schema</code> (1), <code>library</code>, <code>version</code>, <code>source</code> and <code>files</code>, the same keys in the same shape as the index.</td>
+</tr>
+<tr>
+<td><code>.gitignore</code></td>
+<td><code>*</code>: a download stays out of the project's repository.</td>
+</tr>
+</tbody>
+</table>
+<p>The stamp's <code>version</code>, against the installed library's, sets what the row offers:</p>
+<table>
+<thead>
+<tr>
+<th>The folder holds</th>
+<th>The row</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>nothing</td>
+<td><em>Download</em></td>
+</tr>
+<tr>
+<td>an older release</td>
+<td><em>Update</em>, which asks first: it overwrites. Files the new release dropped go; files someone added stay.</td>
+</tr>
+<tr>
+<td>the installed release</td>
+<td>nothing to do</td>
+</tr>
+<tr>
+<td>a newer release</td>
+<td>nothing: an older release never replaces a newer one</td>
+</tr>
+<tr>
+<td>files but no stamp</td>
+<td>nothing: an author's own examples are never written over</td>
+</tr>
+</tbody>
+</table>
+<p>Component Detail lists the examples on this machine that place a node, read from the graph
+files themselves: a library of the project from its <code>examples_path</code>, any other installed
+library from its folder of the Examples volume. Each row shows the graph's label, its library
+and author, and its file; hovering shows its description, its version and the node's ports it
+wires (from the graph's metadata). A download newer than the installed library says so: its
+examples may use what the installed version lacks.</p>
+<p><strong>Known gap:</strong> a raw URL serves a file kept in Git LFS as its pointer file. The size check
+catches it, names the file, and the download fails as a whole.</p>
 <h2 id="node-search-tokens">Node search tokens<a class="headerlink" href="#node-search-tokens" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
