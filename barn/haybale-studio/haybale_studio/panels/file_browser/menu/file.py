@@ -1,20 +1,23 @@
 """Context menu panels for file actions in haybale-studio.
 
-Two panels register against ``surface=FileMenu`` and appear in the
-FileBrowser's right-click menu for editor types haybale-studio owns:
+Three panels register against ``surface=FileMenu`` and appear in the
+FileBrowser's right-click menu:
 
+  - GraphFileSectionPanel       — for a graph file, the graph-file menu's entries
+                                  (``GraphFileMenu``) on top.
   - OpenInCodeEditorMenuPanel   — text-editable extensions; reveals CodeEditor.
   - OpenInFileViewerMenuPanel   — any other file (catch-all); reveals FileViewerEditor.
 
-Each panel polls on the right-clicked file's extension, and leaves itself out for an
-example graph (``FileBrowserState.right_clicked_example``), whose raw file means nothing
-to a user. On click it sets ``active_file`` (which synthetically emits
-``SessionContext.active_file`` on the bus so editors that follow active_file keep
-working), then calls ``actions.reveal(editor_cls, binding_id, label)``.
+The two editor panels poll on the right-clicked file's extension, set
+``active_file`` on click (which synthetically emits
+``SessionContext.active_file`` on the bus so editors that follow
+active_file keep working), then call
+``actions.reveal(editor_cls, binding_id, label)``.
 
-The third file-context-menu panel (OpenInHaystackMenuPanel for .haywire)
-lives in ``haybale-haystack`` (``haybale_haystack/panels/file_browser/menu/file.py``)
-because it depends on HaystackState, which is owned by that library.
+What can be done with a graph lives on ``GraphFileMenu``, not here: other lists of
+graphs (Component Detail's examples) open that menu on its own, without the file's
+editors. haybale-haystack's OpenInHaystackMenuPanel is one of its panels, kept in
+that library because it depends on HaystackState.
 """
 
 from __future__ import annotations
@@ -23,11 +26,35 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from haybale_studio.states.file_browser_state import FileBrowserState
-from haybale_studio.surfaces import FileActions, FileMenu
+from haybale_studio.surfaces import FileActions, FileMenu, GraphFileMenu
 from haywire.api.workbench import AccessTier, BasePanel, PanelLayout, hui, panel
 
 if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
+
+
+@panel(
+    surface=FileMenu,
+    hosts=(GraphFileMenu,),
+    label="Graph",
+    description="For a graph file, what can be done with the graph (Load into Haystack, …), on top.",
+    icon=hui.icon.graph,
+    order=10,
+    requires=AccessTier.VIEW,
+)
+class GraphFileSectionPanel(BasePanel):
+    """For a graph file, what can be done with the graph (Load into Haystack, …), on top.
+
+    A hosting panel: it draws ``GraphFileMenu``'s panels in place and nothing of its own,
+    and that surface decides whether the file is a graph. Open to every tier: each of
+    its panels names its own.
+    """
+
+    actions: FileActions
+
+    def draw(self, ctx: SessionContext, layout: PanelLayout) -> None:
+        with layout:
+            self.render_surface(GraphFileMenu, ctx)
 
 
 @panel(
@@ -46,9 +73,8 @@ class OpenInCodeEditorMenuPanel(BasePanel):
     def poll(cls, ctx: SessionContext) -> bool:
         from haybale_studio.editors.code_editor import EDITABLE_EXTS
 
-        state = ctx.data[FileBrowserState]
-        f = state.right_clicked_file
-        return f is not None and not state.right_clicked_example and f.suffix.lower() in EDITABLE_EXTS
+        f = ctx.data[FileBrowserState].right_clicked_file
+        return f is not None and f.suffix.lower() in EDITABLE_EXTS
 
     def draw(
         self,
@@ -92,9 +118,8 @@ class OpenInFileViewerMenuPanel(BasePanel):
 
     @classmethod
     def poll(cls, ctx: SessionContext) -> bool:
-        state = ctx.data[FileBrowserState]
-        f = state.right_clicked_file
-        return isinstance(f, Path) and not state.right_clicked_example and f.is_file()
+        f = ctx.data[FileBrowserState].right_clicked_file
+        return isinstance(f, Path) and f.is_file()
 
     def draw(
         self,

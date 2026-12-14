@@ -7,11 +7,11 @@ project's Examples volume), and one action by what the folder holds: *Download*,
 release or holds the author's own examples. A library not installed has no such row: its
 examples would place nodes nobody can run.
 
-The *Examples* tab lists a library's example graphs, by label and description
+The *Examples* tab lists a library's example graphs, by label, file and description
 (:func:`render_example_rows`). For a library not installed they come from its library index at
 the catalog row's release (:func:`remote_examples`), and the rows are inert. For an installed
 one they are what its release ships and what is on this machine (:func:`installed_examples`);
-a click on one on this machine opens the file menu (Load into Haystack, …).
+a click on one on this machine opens the graph-file menu (Load into Haystack, …).
 """
 
 from __future__ import annotations

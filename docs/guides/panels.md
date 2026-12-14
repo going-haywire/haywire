@@ -234,12 +234,16 @@ The attribute: [skin canon, *Rules*](../components/skins/skin-canon.md#rules).
 
 ## File browser menu panel
 
-File browser menu panels register against haybale-studio's file menu Surface and show in
-the file browser's right-click menu.
+File browser menu panels register against haybale-studio's file menu Surface (`FileMenu`)
+and show in the file browser's right-click menu. What can be done with a graph goes on its
+graph-file menu (`GraphFileMenu`) instead: the file menu shows it on top for a `.haywire`
+file, and the example rows of Component Detail and the Library Detail open it on its own,
+without the file's editors. A graph action registers there once and shows in both.
 
 Source: `barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py`
 
-A row that loads a `.haywire` graph file into the Haystack, without opening an editor tab:
+A row on the graph-file menu that loads the graph into the Haystack, without opening an
+editor tab:
 
 ```python
 --8<-- "barn/haybale-haystack/haybale_haystack/panels/file_browser/menu/file.py:open_in_haystack_menu_panel"
@@ -247,6 +251,6 @@ A row that loads a `.haywire` graph file into the Haystack, without opening an e
 
 from: `OpenInHaystackMenuPanel` — registry_key: `haybale-haystack:panel:OpenInHaystackMenuPanel`
 
-**Type-specific:** [`poll()`](../reference/api/BasePanel.md#poll) checks the right-clicked file's extension, and the row loads
-it through the Haystack's app-wide state. The panel lives in haybale-haystack, not
-haybale-studio, because that state is haybale-haystack's.
+**Type-specific:** the surface's `poll()` checks that the file is a graph, so the panel
+declares none, and the row loads it through the Haystack's app-wide state. The panel lives
+in haybale-haystack, not haybale-studio, because that state is haybale-haystack's.

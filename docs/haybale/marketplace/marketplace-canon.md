@@ -73,8 +73,8 @@ other package imports it or depends on it.
 - **The *Examples* tab lists a library's examples**, by label and description, second after
   *Overview*, when there are any. For an installed library they are what its release ships (its
   library index) and what is on this machine (`NodeFactory.library_examples`); a click on one on
-  this machine opens the file menu for an example (Load into Haystack, …, never an editor: the raw
-  graph means nothing to a user), and the others are inert until downloaded. A library not
+  this machine opens haybale-studio's graph-file menu (Load into Haystack, …, never an editor:
+  the raw graph means nothing to a user), and the others are inert until downloaded. A library not
   installed shows two tabs, *Overview* and *Examples*: its examples come from its
   [library index](../../reference/files/library-index.md) in its repository at the catalog row's
   ref (`fetch_row_index` in `haywire.core.marketstall.row_index`, through the `fetch_doc` cache)

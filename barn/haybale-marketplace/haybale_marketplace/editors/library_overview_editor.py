@@ -247,7 +247,7 @@ class LibraryOverviewEditor(BaseEditor):
         self._scroll: ui.column | None = None
         # A library not installed: what was fetched (or is being fetched, None) per row.
         self._remote: dict[tuple[str, ...], _Remote | None] = {}
-        # The file menu an example on this machine opens; built on first use.
+        # The graph-file menu an example on this machine opens; built on first use.
         self._menu_provider = None
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -1016,7 +1016,7 @@ class LibraryOverviewEditor(BaseEditor):
             )
 
     def _open_example_menu(self, context: SessionContext, args: dict, file: Path) -> None:
-        """Open the file menu of the example *file* at the click in *args* (``clientX``, ``clientY``)."""
+        """Open the graph-file menu of the example *file* at the click in *args* (clientX, clientY)."""
         if self._menu_provider is None:
             # Lazy, matching _component_row: editor modules are imported during registration scans.
             from haybale_studio.editors.file_browser_menu.provider import SessionFileMenuProvider
@@ -1024,9 +1024,7 @@ class LibraryOverviewEditor(BaseEditor):
             self._menu_provider = SessionFileMenuProvider(
                 context=context, session=context.session, panel_registry=context.app.panel_registry
             )
-        self._menu_provider.on_file_context(
-            pos=(args.get("clientX", 0), args.get("clientY", 0)), path=file, example=True
-        )
+        self._menu_provider.on_graph_context(pos=(args.get("clientX", 0), args.get("clientY", 0)), path=file)
 
 
 async def _nothing() -> None:

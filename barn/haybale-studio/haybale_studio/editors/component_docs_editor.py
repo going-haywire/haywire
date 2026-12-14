@@ -242,8 +242,8 @@ class ComponentDocsEditor(BaseEditor):
 
         The row shows the example's title, its library (and author) and its file; the tooltip
         its description, its version and the component's ports it wires. A click opens the
-        file menu for an example (Load into Haystack, …; no editor: the raw file means
-        nothing to a user). A downloaded example of a newer release than the
+        graph-file menu (Load into Haystack, …): what can be done with the graph, not the
+        file browser's entries for the file. A downloaded example of a newer release than the
         installed library says so: it may use what this version lacks.
         """
         graph = example.graph
@@ -259,21 +259,19 @@ class ComponentDocsEditor(BaseEditor):
         set_hover_tip(row, graph.label or graph.path, description=_example_tip(graph, registry_key))
         row.on(
             "click",
-            lambda e, path=example.file: self._open_file_menu(context, e.args, path),
+            lambda e, path=example.file: self._open_graph_menu(context, e.args, path),
             ["clientX", "clientY"],
         )
 
-    def _open_file_menu(self, context: SessionContext, args: dict, path: Path) -> None:
-        """Open the file menu for *path* at the click in *args* (``clientX``, ``clientY``)."""
+    def _open_graph_menu(self, context: SessionContext, args: dict, path: Path) -> None:
+        """Open the graph-file menu for *path* at the click in *args* (``clientX``, ``clientY``)."""
         if self._menu_provider is None:
             from haybale_studio.editors.file_browser_menu.provider import SessionFileMenuProvider
 
             self._menu_provider = SessionFileMenuProvider(
                 context=context, session=context.session, panel_registry=context.app.panel_registry
             )
-        self._menu_provider.on_file_context(
-            pos=(args.get("clientX", 0), args.get("clientY", 0)), path=path, example=True
-        )
+        self._menu_provider.on_graph_context(pos=(args.get("clientX", 0), args.get("clientY", 0)), path=path)
 
     @staticmethod
     def _render_usage(comp_type: str, module_path: str | None, actual_name: str) -> None:

@@ -157,8 +157,9 @@ Component Detail lists the examples on this machine that place a node, read from
 files themselves: a library of the project from its `examples_path`, any other installed
 library from its folder of the Examples volume. Each row shows the graph's label, its library
 and author, and its file; hovering shows its description, its version and the node's ports it
-wires (from the graph's metadata). A click opens the file menu for an example: Load into
-Haystack, and no editor, since the raw graph means nothing to a user. The Library Detail's
+wires (from the graph's metadata). A click opens the graph-file menu, what can be done with
+a graph (Load into Haystack, …), without the file browser's entries for the file: the raw
+graph means nothing to a user. The Library Detail's
 *Examples* tab lists the same graphs of one library, beside those of its release not downloaded
 yet, which stay inert. A download newer than the installed library says so: its
 examples may use what the installed version lacks.
