@@ -218,13 +218,24 @@ class Conversions:
         self, pairs: Iterable[tuple[str, str]], parents: Mapping[str, Sequence[str]] | None = None
     ) -> None:
         """Hold the adapter *pairs* (source key, target key) and each type's *parents* (keys)."""
+        self._pairs = tuple(dict.fromkeys(pairs))
         self._targets: dict[str, set[str]] = {}
-        for source, target in pairs:
+        for source, target in self._pairs:
             self._targets.setdefault(source, set()).add(target)
         self._parents = {key: tuple(keys) for key, keys in (parents or {}).items()}
         self._keys = set(self._targets) | set(self._parents)
         self._reached: dict[str, frozenset[str]] = {}
         self._answers: dict[tuple[tuple[str, ...], tuple[str, ...]], bool] = {}
+
+    @property
+    def pairs(self) -> tuple[tuple[str, str], ...]:
+        """The adapter pairs (source key, target key) these conversions follow."""
+        return self._pairs
+
+    @property
+    def parents(self) -> dict[str, tuple[str, ...]]:
+        """Each type's registered parents (keys), nearest first."""
+        return dict(self._parents)
 
     def converts(self, source: Sequence[str], target: Sequence[str]) -> bool:
         """Whether an edge converts a value of type *source* into type *target*, each a chain."""

@@ -283,25 +283,35 @@ class NodeFactory:
         without ``haywire docs``.
         """
         libraries = self._libraries()
-        try:
-            project_root: Path | None = get_workspace_root()
-        except RuntimeError:
-            project_root = None  # No project is open: only the project's libraries would need it.
-        try:
-            examples_root: Path | None = volume_location(EXAMPLES_KEY)
-        except VolumeError:
-            examples_root = None  # No project is open: there is no Examples volume.
+        project_root, examples_root = _example_roots()
         found: list[LocalExample] = []
         for identity in libraries.values():
-            folder, newer = _examples_of(identity, project_root, examples_root)
-            if folder is None:
-                continue
             found.extend(
-                LocalExample(identity.name, folder / graph.path, graph, newer)
-                for graph in self._examples.graphs(folder)
-                if registry_key in graph.uses
+                example
+                for example in self._local_examples(identity, project_root, examples_root)
+                if registry_key in example.graph.uses
             )
         return sorted(found, key=lambda example: (example.library, example.graph.path))
+
+    def library_examples(self, identity: LibraryIdentity) -> list[LocalExample]:
+        """Return the example graphs of the library *identity* on this machine, by path.
+
+        Looked up in the one folder ``examples_using`` reads for it: a library of the open
+        project in its own ``examples_path``, any other in its folder of the Examples volume.
+        Empty when that folder does not exist, or holds no graph.
+        """
+        return self._local_examples(identity, *_example_roots())
+
+    def _local_examples(
+        self, identity: LibraryIdentity, project_root: Path | None, examples_root: Path | None
+    ) -> list[LocalExample]:
+        folder, newer = _examples_of(identity, project_root, examples_root)
+        if folder is None:
+            return []
+        return [
+            LocalExample(identity.name, folder / graph.path, graph, newer)
+            for graph in self._examples.graphs(folder)
+        ]
 
     def _libraries(self) -> dict[str, LibraryIdentity]:
         """The loaded libraries with a registered node or macro and a folder, by name."""
@@ -404,48 +414,11 @@ class NodeFactory:
         self,
         registry_key: str,
         filters: tuple[PortFilter, ...],
-        adapts: Callable[[Sequence[str], Sequence[str]], bool] | None,
+        adapts: Callable[[Sequence[str], Sequence[str]], bool] | None = None,
     ) -> int | None:
-        """How the node's ports answer *filters*: ``0`` exactly, ``1`` adapted, ``2`` loosely, or ``None``.
-
-        Each filter takes the best grade one of the ports gives it (``port_fits``; *adapts* for
-        the adapted one); the node takes the worst of its filters'.
-        """
+        """How the node's ports answer *filters* (see :func:`ports_fit`); ``None`` when unknown."""
         ports = self.index_ports(registry_key)
-        if ports is None:
-            return None
-        # (grade, adapts, loose): exact, adapted when there are adapters to follow, loose.
-        grades = [(0, None, False), *([(1, adapts, False)] if adapts is not None else []), (2, None, True)]
-        fit = 0
-        for wanted in filters:
-            chain = wanted.chain
-            best = next(
-                (
-                    grade
-                    for grade, adapted, loose in grades
-                    if any(
-                        port_fits(
-                            dragged,
-                            None,
-                            chain,
-                            port.direction,
-                            port.wire,
-                            port.data_type,
-                            declared=port.type,
-                            adapts=adapted,
-                            loose=loose,
-                            hidden=port.hidden,
-                        )
-                        for port in ports
-                        for dragged in wanted.dragged
-                    )
-                ),
-                None,
-            )
-            if best is None:
-                return None
-            fit = max(fit, best)
-        return fit
+        return None if ports is None else ports_fit(ports, filters, adapts)
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.
@@ -473,6 +446,19 @@ class NodeFactory:
         return self._build_node_info(registry_key)
 
 
+def _example_roots() -> tuple[Path | None, Path | None]:
+    """The open project's folder and its Examples volume, each ``None`` without an open project."""
+    try:
+        project_root: Path | None = get_workspace_root()
+    except RuntimeError:
+        project_root = None  # No project is open: only the project's libraries would need it.
+    try:
+        examples_root: Path | None = volume_location(EXAMPLES_KEY)
+    except VolumeError:
+        examples_root = None  # No project is open: there is no Examples volume.
+    return project_root, examples_root
+
+
 def _examples_of(
     identity: LibraryIdentity, project_root: Path | None, examples_root: Path | None
 ) -> tuple[Path | None, str]:
@@ -484,3 +470,49 @@ def _examples_of(
         return None, ""
     folder = examples_root / identity.name
     return folder, newer_download(folder, identity.version)
+
+
+def ports_fit(
+    ports: list[IndexPort],
+    filters: tuple[PortFilter, ...],
+    adapts: Callable[[Sequence[str], Sequence[str]], bool] | None = None,
+) -> int | None:
+    """How *ports* answer *filters*: ``0`` exactly, ``1`` adapted, ``2`` loosely, ``None`` not at all.
+
+    Each filter takes the best grade one of the ports gives it (``port_fits``; *adapts*, such
+    as ``NodeFactory.conversions().converts``, for the adapted one); the ports take the worst
+    of their filters'. Node search applies it to the ports of a node's library index,
+    installed or not.
+    """
+    # (grade, adapts, loose): exact, adapted when there are conversions to follow, loose.
+    grades = [(0, None, False), *([(1, adapts, False)] if adapts is not None else []), (2, None, True)]
+    fit = 0
+    for wanted in filters:
+        chain = wanted.chain
+        best = next(
+            (
+                grade
+                for grade, adapted, loose in grades
+                if any(
+                    port_fits(
+                        dragged,
+                        None,
+                        chain,
+                        port.direction,
+                        port.wire,
+                        port.data_type,
+                        declared=port.type,
+                        adapts=adapted,
+                        loose=loose,
+                        hidden=port.hidden,
+                    )
+                    for port in ports
+                    for dragged in wanted.dragged
+                )
+            ),
+            None,
+        )
+        if best is None:
+            return None
+        fit = max(fit, best)
+    return fit

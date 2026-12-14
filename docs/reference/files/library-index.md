@@ -28,6 +28,8 @@ which examples use a node, without building anything.
 | Node search (Shift+A) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would, directly or through the adapters of the loaded libraries; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
 | Auto-wiring | the adapters, to wire a port the dragged type reaches through them when none fits exactly |
 | Component Detail | the *Examples* panel: every example of every loaded library that places the component |
+| Library Detail (marketplace) | the *Examples* tab: what an installed library ships beside what is on this machine; for a library not installed, the examples of the catalog row's release, fetched from the library's repository ([not installed yet](#a-library-not-installed-yet)) |
+| `haybale-marketplace_find_nodes` | node search's query over installed and available libraries, for an agent: each node with its library, whether it is installed, its ports and its examples |
 | Share preflight | none: it reads the example graphs itself, with the same checks |
 
 ## The fields
@@ -164,11 +166,34 @@ Component Detail lists the examples on this machine that place a node, read from
 files themselves: a library of the project from its `examples_path`, any other installed
 library from its folder of the Examples volume. Each row shows the graph's label, its library
 and author, and its file; hovering shows its description, its version and the node's ports it
-wires (from the graph's metadata). A download newer than the installed library says so: its
+wires (from the graph's metadata). A click opens the graph-file menu, what can be done with
+a graph (Load into Haystack, …), without the file browser's entries for the file: the raw
+graph means nothing to a user. The Library Detail's
+*Examples* tab lists the same graphs of one library, beside those of its release not downloaded
+yet, which stay inert. A download newer than the installed library says so: its
 examples may use what the installed version lacks.
 
 **Known gap:** a raw URL serves a file kept in Git LFS as its pointer file. The size check
 catches it, names the file, and the download fails as a whole.
+
+## A library not installed yet
+
+A library only in the catalog has no index on disk, but its repository has one: the file is
+committed with the library. `fetch_row_index` (`haywire.core.marketstall.row_index`) fetches
+it from the catalog row's `origin` at the row's ref, the release the row would install: the
+tag `install_spec` names, or, for a PyPI row, its `ref`, with the module folder below its
+`path` ([marketstall.toml](marketstall-toml.md)). It goes through the documentation cache, so
+a library fetched once is read again offline. An index whose `version` is not the row's is
+not read, so what is shown is always what would be installed.
+
+The Library Detail of such a library shows an *Examples* tab beside its *Overview* that lists
+its examples from it, by label and description; the rows are inert, since the examples place
+nodes nobody can run before the library is installed. Without a readable index, or without
+examples, there is no tab and the header links the example folder instead.
+`haybale-marketplace_find_nodes` searches its nodes; their labels are not in the index, so
+words match the name in the registry key (`FaceMask` reads as "Face Mask"). A port fits
+through the conversions of the loaded libraries and of the library's own index, as it would
+once the library is installed.
 
 ## Node search tokens
 

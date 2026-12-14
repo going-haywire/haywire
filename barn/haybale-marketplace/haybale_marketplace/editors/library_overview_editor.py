@@ -22,7 +22,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nicegui import background_tasks, ui
+from nicegui import background_tasks, run, ui
 
 from haybale_marketplace.editors._overview_actions import (
     confirm_uninstall,
@@ -32,7 +32,13 @@ from haybale_marketplace.editors._overview_actions import (
     reload_installed,
 )
 from haybale_marketplace.editors._overview_edit_dialog import build_edit_dialog
-from haybale_marketplace.editors._overview_examples import render_examples_row
+from haybale_marketplace.editors._overview_examples import (
+    ExampleEntry,
+    installed_examples,
+    remote_examples,
+    render_example_rows,
+    render_examples_row,
+)
 from haybale_marketplace.editors._overview_install_flow import (
     install_with_safety_check,
     open_version_picker,
@@ -74,6 +80,7 @@ from haywire.api.workbench import (
     redraw_on,
 )
 from haywire.core.library.haybale import Haybale
+from haywire.core.library.index import IndexFile, read_index
 from haywire.core.library.info import LibraryInfo
 from haywire.core.library.utils import (
     ADAPTER,
@@ -91,6 +98,7 @@ from haywire.core.library.utils import (
     WIDGET,
 )
 from haywire.core.marketstall.locate import link_form, module_dir_path, resolve_row_path
+from haywire.core.marketstall.row_index import fetch_row_index
 from haywire.ui.modals import info_modal
 
 if TYPE_CHECKING:
@@ -124,6 +132,22 @@ _CFG_THEMES = TabConfig("themes", THEME)
 _CFG_PANELS = TabConfig("panels", PANEL)
 _CFG_EDITORS = TabConfig("editors", EDITOR)
 _CFG_FARMHANDS = TabConfig("farmhands", FARMHAND)
+
+
+@dataclasses.dataclass(frozen=True)
+class _Remote:
+    """What the Library Detail fetched for a library not installed: its library index and its overview.
+
+    Fetched once per row (see ``_remote_key``) and kept, so a redraw fetches nothing again.
+    """
+
+    index: IndexFile | None
+    overview: str | None
+
+
+def _remote_key(row: Haybale) -> tuple[str, ...]:
+    """The fields a catalog row's remote files depend on: another release is fetched anew."""
+    return (row.name, row.version, row.install_spec, row.ref, row.path, row.origin, row.notes)
 
 
 def deprecation_message(row: Haybale, *, installed: bool) -> str | None:
@@ -221,6 +245,10 @@ class LibraryOverviewEditor(BaseEditor):
         self._fixed: ui.column | None = None
         # Scrollable sub-container — tab panels / placeholder
         self._scroll: ui.column | None = None
+        # A library not installed: what was fetched (or is being fetched, None) per row.
+        self._remote: dict[tuple[str, ...], _Remote | None] = {}
+        # The graph-file menu an example on this machine opens; built on first use.
+        self._menu_provider = None
 
     # ─────────────────────────────────────────────────────────────────────────
     # Public editor interface
@@ -228,8 +256,10 @@ class LibraryOverviewEditor(BaseEditor):
 
     @redraw_on(SessionContext.active_library, LibraryCatalogChanged)
     def _refresh_on_library_change(self, context: SessionContext, event) -> None:
-        # Empty body — the decorator triggers wrapper.redraw() after return.
-        pass
+        # The decorator triggers wrapper.redraw() after return. A refreshed catalog may
+        # reach what an earlier fetch could not (offline then): fetch again.
+        if isinstance(event, LibraryCatalogChanged):
+            self._remote.clear()
 
     def draw(self, context: SessionContext, container: Element) -> None:
         self._container = container
@@ -572,7 +602,7 @@ class LibraryOverviewEditor(BaseEditor):
         )
 
         # Tab references — created in fixed section, used in scroll section
-        tabs = t_overview = t_nodes = t_macros = t_catalog = t_widgets = None
+        tabs = t_overview = t_examples = t_nodes = t_macros = t_catalog = t_widgets = None
         t_types = t_adapters = t_skins = None
         t_settings = t_states = t_themes = t_panels = t_editors = t_farmhands = None
 
@@ -583,6 +613,24 @@ class LibraryOverviewEditor(BaseEditor):
             return sum(1 for k in registry.list_names() if k.startswith(prefix))
 
         lib_id = installed_lib.identity.name if installed_lib else None
+
+        # The Examples tab: what an installed library ships and has here, or, for one not
+        # installed, what its library index lists at the catalog row's release (fetched once).
+        remote: _Remote | None = None
+        examples: list[ExampleEntry]
+        if installed_lib:
+            node_factory = getattr(app, "node_factory", None)
+            folder = installed_lib.identity.folder_path
+            examples = installed_examples(
+                read_index(folder) if folder else None,
+                node_factory.library_examples(installed_lib.identity) if node_factory is not None else [],
+            )
+        else:
+            remote = self._remote_of(row, context)
+            examples = remote_examples(remote.index) if remote is not None else []
+        # The example folder's link only stands in for a missing tab, and only once it is known
+        # to be missing: a library not installed waits for its index.
+        folder_link = not examples and (installed_lib is not None or remote is not None)
 
         # ── header + metadata + tabs bar ───────────────────────
         self._fixed.clear()
@@ -646,7 +694,12 @@ class LibraryOverviewEditor(BaseEditor):
                                 hui.hint(_name)
 
                 # Collect relevant links. Notes gets special handling
-                _links = [(_lbl, _href) for _lbl, _href in collect_overview_links(row) if _lbl != "Notes"]
+                # The Examples tab, when there is one, replaces the link to the example folder.
+                _links = [
+                    (_lbl, _href)
+                    for _lbl, _href in collect_overview_links(row)
+                    if _lbl != "Notes" and (folder_link or _lbl != "Examples")
+                ]
                 _notes_click = self._notes_click_target(installed_lib, row, context)
                 if _links or _notes_click:
                     with ui.row().classes("items-center gap-3 mt-1 flex-wrap"):
@@ -673,8 +726,13 @@ class LibraryOverviewEditor(BaseEditor):
                 if installed_lib:
                     render_examples_row(installed_lib.identity.folder_path, self.wrapper.redraw)
 
-                # ── Tabs bar (only when library is installed) ──────────────────
-                if installed_lib:
+                # ── Tabs bar ───────────────────────────────────────────────────
+                if not installed_lib:
+                    ui.separator().classes("mt-4")
+                    with ui.tabs().classes("w-full hw-tabs").props("dense no-caps") as tabs:
+                        t_overview = ui.tab("Overview", icon=hui.icon.library_component)
+                        t_examples = ui.tab("Examples", icon=hui.icon.graph) if examples else None
+                else:
                     n_nodes = _count(node_registry, f"{lib_id}:{NODE}:")
                     n_macros = _count(macro_registry, f"{lib_id}:{MACRO}:")
                     n_catalog = _count(catalog_registry, f"{lib_id}:{CATALOG}:")
@@ -692,6 +750,7 @@ class LibraryOverviewEditor(BaseEditor):
                     ui.separator().classes("mt-4")
                     with ui.tabs().classes("w-full hw-tabs").props("dense no-caps") as tabs:
                         t_overview = ui.tab("Overview", icon=hui.icon.library_component)
+                        t_examples = ui.tab("Examples", icon=hui.icon.graph) if examples else None
                         t_nodes = ui.tab("Nodes", icon=hui.icon.node) if n_nodes else None
                         t_macros = ui.tab("Macros", icon=hui.icon.macro) if n_macros else None
                         t_catalog = ui.tab("Catalog", icon=hui.icon.catalog) if n_catalog else None
@@ -712,6 +771,13 @@ class LibraryOverviewEditor(BaseEditor):
             if installed_lib and tabs is not None:
                 with ui.tab_panels(tabs, value=t_overview).classes("w-full").style("height: 100%;"):
                     self._make_tab_panel(t_overview, self._render_overview, installed_lib)
+                    if t_examples:
+                        self._make_tab_panel(
+                            t_examples,
+                            render_example_rows,
+                            examples,
+                            lambda file, args: self._open_example_menu(context, args, file),
+                        )
                     _tab_configs = [
                         (t_nodes, node_registry, _CFG_NODES),
                         (t_macros, macro_registry, _CFG_MACROS),
@@ -733,19 +799,15 @@ class LibraryOverviewEditor(BaseEditor):
                                 tab, self._render_component_tab, installed_lib, registry, cfg, context
                             )
 
-            elif not installed_lib:
-                # Marketplace-only: async-load OVERVIEW.md from source repo
-                with ui.scroll_area().classes("w-full").style("height: 100%;"):
-                    with ui.column().classes("w-full p-6 gap-2"):
-                        loading_row = ui.row().classes("items-center gap-2")
-                        with loading_row:
-                            ui.spinner(size="sm")
-                            ui.label("Loading overview…").classes("text-sm hw-text-muted")
-                        content_area = ui.column().classes("w-full")
-                background_tasks.create(
-                    self._load_marketplace_overview(row, loading_row, content_area, context),
-                    name=f"marketplace-overview-{row.name}",
-                )
+            elif tabs is not None:
+                # Not installed: the overview and the examples come from the library's repository.
+                with ui.tab_panels(tabs, value=t_overview).classes("w-full").style("height: 100%;"):
+                    self._make_tab_panel(t_overview, self._render_remote_overview, row, remote)
+                    if t_examples:
+                        # Inert: an example of a library not installed places nodes nobody can run.
+                        self._make_tab_panel(
+                            t_examples, render_example_rows, examples, lambda file, args: None
+                        )
 
     # ─────────────────────────────────────────────────────────────────────────
     # Tab content renderers
@@ -912,33 +974,59 @@ class LibraryOverviewEditor(BaseEditor):
     # Marketplace overview fetch (async)
     # ─────────────────────────────────────────────────────────────────────────
 
-    async def _load_marketplace_overview(
-        self,
-        pkg: Haybale,
-        loading_row,
-        content_area,
-        context: SessionContext,
-    ):
-        """Fetch overview content async and populate the content_area."""
+    def _remote_of(self, row: Haybale, context: SessionContext) -> _Remote | None:
+        """What was fetched for *row*, a library not installed; ``None`` while it is fetched.
+
+        The first call starts the fetch; when it ends the editor redraws.
+        """
+        key = _remote_key(row)
+        if key not in self._remote:
+            self._remote[key] = None
+            background_tasks.create(
+                self._fetch_remote(row, key, context), name=f"marketplace-remote-{row.name}"
+            )
+        return self._remote[key]
+
+    async def _fetch_remote(self, row: Haybale, key: tuple[str, ...], context: SessionContext) -> None:
+        """Fetch *row*'s library index and overview (both cached by ``fetch_doc``), then redraw."""
         from haybale_marketplace.states.marketplace_state import MarketplaceState
 
         marketplace_state = context.app_data.get(MarketplaceState) if context.app_data else None
-        content = await marketplace_state.fetch_overview(pkg) if marketplace_state else None
-        try:
-            loading_row.set_visibility(False)
-            with content_area:
-                if content:
-                    ui.markdown(content).classes("w-full")
-                else:
-                    ui.label("No overview available for this package.").classes(
-                        "hw-text-muted text-sm italic"
-                    )
-                    if pkg.origin:
-                        ui.link(
-                            "View source repository →",
-                            pkg.origin,
-                            new_tab=True,
-                        ).classes("text-xs hw-text-accent mt-1")
-        except Exception:
-            # The editor was closed before the fetch completed; nothing to fill.
-            logger.debug("showing the fetched overview failed", exc_info=True)
+        index, overview = await asyncio.gather(
+            run.io_bound(fetch_row_index, row),
+            marketplace_state.fetch_overview(row) if marketplace_state is not None else _nothing(),
+        )
+        self._remote[key] = _Remote(index=index, overview=overview)
+        self.wrapper.redraw()
+
+    def _render_remote_overview(self, pkg: Haybale, remote: _Remote | None) -> None:
+        """The overview of a library not installed, or a spinner while it is fetched."""
+        if remote is None:
+            with ui.row().classes("items-center gap-2"):
+                ui.spinner(size="sm")
+                ui.label("Loading overview…").classes("text-sm hw-text-muted")
+            return
+        if remote.overview:
+            ui.markdown(remote.overview).classes("w-full")
+            return
+        ui.label("No overview available for this package.").classes("hw-text-muted text-sm italic")
+        if pkg.origin:
+            ui.link("View source repository →", pkg.origin, new_tab=True).classes(
+                "text-xs hw-text-accent mt-1"
+            )
+
+    def _open_example_menu(self, context: SessionContext, args: dict, file: Path) -> None:
+        """Open the graph-file menu of the example *file* at the click in *args* (clientX, clientY)."""
+        if self._menu_provider is None:
+            # Lazy, matching _component_row: editor modules are imported during registration scans.
+            from haybale_studio.editors.file_browser_menu.provider import SessionFileMenuProvider
+
+            self._menu_provider = SessionFileMenuProvider(
+                context=context, session=context.session, panel_registry=context.app.panel_registry
+            )
+        self._menu_provider.on_graph_context(pos=(args.get("clientX", 0), args.get("clientY", 0)), path=file)
+
+
+async def _nothing() -> None:
+    """An awaitable of ``None``, for a fetch there is no state to make."""
+    return None

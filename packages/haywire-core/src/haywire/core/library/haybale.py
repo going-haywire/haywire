@@ -59,6 +59,14 @@ class Haybale:
     description: str = ""
     source: str = "pypi"
     install_spec: str = ""
+    ref: str = ""
+    """The release tag the row's paths resolve at, for a row whose ``install_spec`` names
+    none (a PyPI row, ``name==version``). Empty when ``install_spec`` names one, so the two
+    can never disagree — see :func:`haywire.core.marketstall.locate.resolve_row_path`."""
+    path: str = ""
+    """The package's folder in the repository at ``ref`` (``barn/haybale-image``), POSIX,
+    for a row whose ``install_spec`` names no ``#subdirectory=``. Empty when it names one.
+    The module folder is below it — see :func:`haywire.core.marketstall.locate.module_dir_path`."""
     tags: list[str] = field(default_factory=list)
     os: list[str] = field(default_factory=list)
     on_reload: str = "none"
@@ -133,6 +141,8 @@ class Haybale:
         "description",
         "source",
         "install_spec",
+        "ref",
+        "path",
         "tags",
         "os",
         "on_reload",

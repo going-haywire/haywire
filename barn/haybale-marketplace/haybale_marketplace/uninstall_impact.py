@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 _SKIP_DIRS = frozenset({".venv", ".git", "__pycache__", ".mypy_cache", ".pytest_cache", "node_modules"})
 
 #: Graph documents. `.haywire` is the only graph extension (see
-#: haybale_haystack.panels.file_browser.menu.file._GRAPH_EXTS).
+#: haybale_studio.surfaces.graph_file, the menu of what can be done with a graph).
 _GRAPH_GLOB = "*.haywire"
 
 
