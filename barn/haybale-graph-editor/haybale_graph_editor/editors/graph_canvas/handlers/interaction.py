@@ -8,7 +8,7 @@ the fence pair on drag start/end.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from haybale_graph_editor.editors.graph_canvas.event_handlers import handles_event
 from haywire.api.workbench import GraphDataMutated, LevelMode
@@ -23,6 +23,7 @@ from haywire.ui.components.graph.event_definitions import (
 
 if TYPE_CHECKING:
     from haywire.core.graph.edit_route import EditRoute
+    from haywire.core.graph.editor import Editor
     from haywire.core.session.session import Session
 
 logger = logging.getLogger(__name__)
@@ -80,9 +81,7 @@ class InteractionHandlers:
         The browser sends this once, at drag end, with the final snapped
         positions; no frame waits on it.
         """
-        editor = self.route.editor()
-        if editor is None:
-            return
+        editor = cast("Editor", self.route.editor())  # the canvas runs this handler only at level mode edit
         logger.debug(f"Dragging {len(event.positions)} nodes to absolute positions")
         editor.move_nodes_to(self._to_channel(event.positions), self.channel)
 

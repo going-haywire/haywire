@@ -188,6 +188,6 @@ class HistoryEditor(BaseEditor):
         if row.graph is None:
             return ""
         path = graph_path(root, row.graph)
-        if path is None:
+        if path is None:  # Expand Group drops the interior an earlier step was made in
             return "(removed interior)"
         return " › ".join(path)

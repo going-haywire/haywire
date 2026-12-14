@@ -39,13 +39,6 @@ class RebuildSelectionMenuPanel(BasePanel):
             with hui.submenu_row("Rebuild", icon=hui.icon.refresh):
                 self.render_surface(SelectionRebuildMenu, ctx)
 
-    def draw_disabled(self, ctx: SessionContext, layout: PanelLayout) -> None:
-        """The static form, greyed — a row that does not expand."""
-        if is_reroute_node(ctx) is False:
-            with layout:
-                with layout:
-                    hui.submenu_row("Rebuild", icon=hui.icon.refresh, enabled=False)
-
 
 @panel(
     surface=SelectionRebuildMenu,
