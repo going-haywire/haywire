@@ -11,7 +11,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from haywire.core.di.config import LibrarySystemService, create_haywire_injector
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.lifecycle_event import (
     LifeCycleEvent,
@@ -29,11 +28,9 @@ from haywire.core.state.data_namespace import SessionDataNamespace
 
 @pytest.mark.integration
 class TestSessionStateIntegration:
-    def test_register_then_attach_then_access_then_detach(self):
+    def test_register_then_attach_then_access_then_detach(self, loaded_injector):
         """Full lifecycle: register class, attach session, on_enable, access, detach, on_disable."""
-        injector = create_haywire_injector()
-        service = LibrarySystemService(injector)
-        service.initialize()
+        injector = loaded_injector
 
         registry = injector.get(StateRegistry)
         container = injector.get(LibraryStateContainer)

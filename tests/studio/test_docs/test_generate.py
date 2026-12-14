@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-import fcntl
+import json
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, cast
 
@@ -16,72 +18,57 @@ from haywire_studio.packaging.docs.generate import (
     _package_root,
     _pyproject_version,
     generate_all_docs,
-    generate_docs,
 )
+
+_REPO = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture
-def clean_haybale_testing(tmp_path_factory):
-    """generate_docs() writes OVERVIEW.md/QUICKREF.md/docs/*.md/README.md
-    in place against the real barn/haybale-testing library — library
-    discovery is entry-point/import based, so folder_path is baked to the
-    real repo location and can't be redirected to a scratch copy. Restore
-    tracked files and remove any newly-created untracked ones on teardown,
-    so this always runs even if the test's assertions fail partway.
+def haybale_testing_copy(tmp_path: Path) -> Path:
+    """A copy of ``barn/haybale-testing`` for the generator to write into, without its generated files.
 
-    Because the directory is shared, the tests using this fixture are
-    serialized across xdist workers with a lock held from setup through
-    cleanup: otherwise one worker's regeneration (or teardown checkout)
-    lands between another's write and its read-back.
+    Never generate into the real tree: haybale-testing asks for file watching, so every
+    library system in the run watches it, and the catalog registry reads a rewritten
+    ``docs/index.json`` as a broken catalog entry and logs the failure into whatever
+    error ledger is current in that worker (#530).
     """
-    # Parent of the per-worker basetemp is shared by every worker of one run.
-    lock_path = tmp_path_factory.getbasetemp().parent / "haybale-testing.lock"
-    with open(lock_path, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            yield
-            _restore_haybale_testing()
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    copy = tmp_path / "haybale-testing"
+    shutil.copytree(_REPO / "barn" / "haybale-testing", copy, ignore=shutil.ignore_patterns("__pycache__"))
+    module_dir = copy / "haybale_testing"
+    for generated in (copy / "README.md", module_dir / "OVERVIEW.md", module_dir / "QUICKREF.md"):
+        generated.unlink()
+    shutil.rmtree(module_dir / "docs")
+    return copy
 
 
-def _restore_haybale_testing() -> None:
-    repo = Path(__file__).resolve().parents[3]
-    lib_dir = repo / "barn" / "haybale-testing"
-    subprocess.run(["git", "checkout", "--", str(lib_dir)], cwd=repo, check=False)
+def _haywire_docs(library_copy: Path, *args: str) -> None:
+    """Run ``haywire docs`` with ``library_copy`` importable ahead of the editable install.
 
-    # `git clean -fd` is blocked by a repo hook here, so remove any
-    # newly-created untracked paths directly instead of shelling out to it.
-    untracked = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=all", str(lib_dir)],
-        cwd=repo,
-        check=False,
+    The generator writes where the loaded library's module lives, and the library is
+    found by import, so only a process that imports the copy writes into it.
+    """
+    path = os.pathsep.join(filter(None, [str(library_copy), os.environ.get("PYTHONPATH")]))
+    env = {**os.environ, "PYTHONPATH": path}
+    result = subprocess.run(
+        [sys.executable, "-m", "haywire_studio", "docs", *args],
+        cwd=library_copy.parent,
+        env=env,
         capture_output=True,
         text=True,
-    ).stdout
-    for line in untracked.splitlines():
-        status, _, rel_path = line.partition(" ")
-        if status.strip() != "??":
-            continue
-        target = repo / rel_path.strip()
-        if target.is_dir():
-            shutil.rmtree(target, ignore_errors=True)
-        elif target.exists():
-            target.unlink()
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
 
 
 @pytest.mark.integration
-def test_generate_writes_expected_files(clean_haybale_testing):
-    repo = Path(__file__).resolve().parents[3]
-    lib_root = repo / "barn" / "haybale-testing"
+def test_generate_writes_expected_files(haybale_testing_copy):
+    _haywire_docs(haybale_testing_copy, str(haybale_testing_copy))
 
-    coverage = generate_docs(str(lib_root))
-    module_dir = lib_root / "haybale_testing"
+    module_dir = haybale_testing_copy / "haybale_testing"
     assert (module_dir / "OVERVIEW.md").exists()
     assert (module_dir / "QUICKREF.md").exists()
-    assert (module_dir / "docs").is_dir()
-    assert (lib_root / "README.md").exists()
-    assert isinstance(coverage, list)
+    assert any((module_dir / "docs").glob("*.md"))
+    assert (haybale_testing_copy / "README.md").exists()
 
 
 def test_package_root_package_layout(tmp_path):
@@ -154,50 +141,44 @@ def test_pyproject_version_ignores_dependency_version_pins(tmp_path):
 
 
 @pytest.mark.integration
-def test_generate_renders_explicit_version_over_declared(clean_haybale_testing):
+def test_generate_renders_explicit_version_over_declared(haybale_testing_copy):
     """An explicit version wins over the library's declared one.
 
     This is the share pipeline's path: it passes the version it just bumped
     to, so QUICKREF cannot contradict the tag and install_spec published
     alongside it.
     """
-    repo = Path(__file__).resolve().parents[3]
-    lib_root = repo / "barn" / "haybale-testing"
+    _haywire_docs(haybale_testing_copy, "--version", "9.8.7", str(haybale_testing_copy))
 
-    generate_docs(str(lib_root), "9.8.7")
-
-    quickref = (lib_root / "haybale_testing" / "QUICKREF.md").read_text()
+    quickref = (haybale_testing_copy / "haybale_testing" / "QUICKREF.md").read_text()
     assert "(v9.8.7)" in quickref
 
 
 @pytest.mark.integration
-def test_generate_prunes_orphan_component_docs(clean_haybale_testing):
+def test_generate_prunes_orphan_component_docs(haybale_testing_copy):
     """A stale docs/<key>.md for a component that no longer exists is removed
     on regeneration (renamed/deleted components must not leave orphans).
     """
-    repo = Path(__file__).resolve().parents[3]
-    lib_root = repo / "barn" / "haybale-testing"
-    docs_dir = lib_root / "haybale_testing" / "docs"
-    docs_dir.mkdir(parents=True, exist_ok=True)
+    docs_dir = haybale_testing_copy / "haybale_testing" / "docs"
+    docs_dir.mkdir()
     orphan = docs_dir / "testing.node.GhostRenamedNode.md"
     orphan.write_text("stale doc for a component that no longer exists")
 
-    generate_docs(str(lib_root))
+    _haywire_docs(haybale_testing_copy, str(haybale_testing_copy))
 
     assert not orphan.exists()  # pruned
     assert any(docs_dir.glob("*.md"))  # real component docs still written
 
 
 @pytest.mark.integration
-def test_generate_all_docs_scoped_to_one_library(clean_haybale_testing):
+def test_generate_all_docs_scoped_to_one_library(haybale_testing_copy, tmp_path):
     """Pointing --all at a single library dir generates only that library."""
-    repo = Path(__file__).resolve().parents[3]
-    lib_root = repo / "barn" / "haybale-testing"
+    report = tmp_path / "coverage.json"
 
-    results = generate_all_docs(str(lib_root))
-    assert "haybale-testing" in results
-    assert isinstance(results["haybale-testing"], list)  # coverage lines
-    assert (lib_root / "haybale_testing" / "QUICKREF.md").exists()
+    _haywire_docs(haybale_testing_copy, "--all", "--json", str(report), str(haybale_testing_copy))
+
+    assert set(json.loads(report.read_text())) == {"haybale-testing"}
+    assert (haybale_testing_copy / "haybale_testing" / "QUICKREF.md").exists()
 
 
 class _FakeLibrary:
@@ -316,21 +297,18 @@ def test_coverage_exempt_is_empty_without_declaration(tmp_path):
 
 
 def test_repo_declares_test_fixtures_coverage_exempt():
-    repo = Path(__file__).resolve().parents[3]
-    assert {"haybale-testing", "haybale-TEST_A"} <= _coverage_exempt(repo)
+    assert {"haybale-testing", "haybale-TEST_A"} <= _coverage_exempt(_REPO)
 
 
 @pytest.mark.integration
-def test_generate_writes_an_index_the_studio_reads(clean_haybale_testing):
+def test_generate_writes_an_index_the_studio_reads(haybale_testing_copy):
     """A pooled inlet is indexed as declared and by the type it wires by, its element type (#489)."""
     from haywire.core.library.index import LibraryIndex
 
-    repo = Path(__file__).resolve().parents[3]
-    lib_root = repo / "barn" / "haybale-testing"
+    _haywire_docs(haybale_testing_copy, str(haybale_testing_copy))
 
-    generate_docs(str(lib_root))
-
-    ports = LibraryIndex().ports("haybale-testing:node:EdgeLinkProbeNode", lib_root / "haybale_testing")
+    module_dir = haybale_testing_copy / "haybale_testing"
+    ports = LibraryIndex().ports("haybale-testing:node:EdgeLinkProbeNode", module_dir)
     assert ports is not None
     pooled = next(p for p in ports if p.id == "pooled_int_inlet")
     assert pooled.direction == "inlet"
