@@ -6,6 +6,7 @@ import copy
 import json
 
 import pytest
+from watchdog.events import FileModifiedEvent
 
 HASH_A = "a" * 64
 HASH_B = "b" * 64
@@ -386,3 +387,46 @@ def test_flags_join_the_fields_a_port_filter_reads(tmp_path):
     fields = _flagged(tmp_path, recommended=True, commercial=True).fields()
     assert fields["recommended"] is True
     assert fields["commercial"] is True
+
+
+@pytest.mark.unit
+def test_the_watcher_reloads_catalog_files_and_leaves_the_library_index_alone(tmp_path, identity):
+    """#519: ``haywire docs`` rewrites ``docs/index.json`` while a studio runs.
+
+    The watcher offers it to the catalog through the library's root fallback;
+    only ``catalog/`` files may load, or each rewrite lands a refusal in the
+    error ledger.
+    """
+    from haywire.core.catalog import CatalogRegistry
+    from haywire.core.library.file_watcher import LibraryFileHandler
+    from haywire.core.registry.lifecycle_event import LifeCycleEventType
+    from tests.wait import wait_until
+
+    catalog_dir = tmp_path / "catalog"
+    catalog_dir.mkdir()
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    entry_file = write(catalog_dir / "4x-Demo.json", OMDB_DEMO)
+    registry = CatalogRegistry()
+    registry.add_folder(str(catalog_dir), identity)
+    events = []
+    registry.add_batch_event_subscriber(lambda batch: events.extend(batch))
+    handler = LibraryFileHandler()
+    handler.add_folder_mapping(str(catalog_dir), identity, registry, debounce_delay=0.05)
+    handler.add_root_fallback(str(tmp_path), identity, [registry], debounce_delay=0.05)
+    try:
+        index = write(docs_dir / "index.json", {"library": "haybale-x", "pages": []})
+        write(entry_file, {**OMDB_DEMO, "scale": 2})
+        handler.on_modified(FileModifiedEvent(str(index)))
+        handler.on_modified(FileModifiedEvent(str(entry_file)))
+
+        assert wait_until(lambda: events), "the catalog edit reaches the registry"
+    finally:
+        handler.cleanup()
+
+    assert [(e.registry_key, e.event_type) for e in events] == [
+        ("haybale-x:catalog:4x-Demo", LifeCycleEventType.CLASS_RELOADED)
+    ]
+    reloaded = registry.entry("haybale-x:catalog:4x-Demo")
+    assert reloaded is not None and reloaded.scale == 2
+    assert registry.entry("haybale-x:catalog:index") is None

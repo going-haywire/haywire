@@ -26,7 +26,7 @@ own kind. Which libraries are watched is in
 |---|---|
 | File watcher | One per library. Routes every saved, created, moved or deleted file to the registries whose folder holds it, and to the library's root for anything outside them. Debounced: files saved within one window go out as one batch, and batches never overlap. |
 | Class registry | Takes `.py` files. Reloads the changed module after the helper modules it imports, then every module that imports it, and registers the new classes under their keys. |
-| Document registry | Takes files of its own suffix (a [`MacroRegistry`](../../reference/api/MacroRegistry.md) `.hwm`) and parses them again; a save that changes no byte notifies nobody. |
+| Document registry | Takes files of its own suffix directly inside a folder it registered (a [`MacroRegistry`](../../reference/api/MacroRegistry.md) `.hwm` in `macros/`, a catalog `.json` in `catalog/`), the files its startup load reads, and parses them again; any other file, such as `docs/index.json`, it ignores. A save that changes no byte notifies nobody. |
 | Lifecycle events | What a registry reports per registry key: added, reloaded, removed, or reload failed, delivered as one batch to its subscribers. |
 | Registry cascade | A reload in one registry is passed on to the registries that depend on it: types to adapters, widgets and nodes; settings to states, nodes, skins, panels and editors; states to nodes, panels and editors. |
 | `haybale.toml` watcher | Refreshes the library's label, `linked_libraries` and `on_reload` in place when its `haybale.toml` is saved, with no module reload. |

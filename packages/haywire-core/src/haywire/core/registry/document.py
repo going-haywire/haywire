@@ -74,11 +74,16 @@ class DocumentRegistry[T: RegisteredClass](ComponentRegistry[T]):
     def _claims(self, file_path: str) -> bool:
         """Whether this registry handles ``file_path``.
 
-        The watcher routes every file under a claimed folder, so deciding
-        which suffix matters is the registry's own business — the same split
-        ``BaseRegistry`` makes for ``.py``.
+        The watcher routes every file of the library here, the library root's
+        included, so the registry decides: a ``SUFFIX`` file directly inside a
+        folder registered with :meth:`add_folder`, the files its startup load
+        reads. A ``.json`` elsewhere in a library (``docs/index.json``) is not a
+        catalog entry.
         """
-        return bool(self.SUFFIX) and file_path.endswith(self.SUFFIX)
+        if not self.SUFFIX or not file_path.endswith(self.SUFFIX):
+            return False
+        parent = Path(file_path).parent
+        return any(parent == Path(folder) for folder in self._folder_to_library)
 
     # ============================================================================
     # Folder registration
