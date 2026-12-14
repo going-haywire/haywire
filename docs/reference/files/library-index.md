@@ -56,6 +56,9 @@ which examples use a node, without building anything.
   "adapters": [
     ["haybale-example:type:TEMPERATURE", "haywire-core:type:FLOAT"]
   ],
+  "parents": {
+    "haybale-example:type:TEMPERATURE": ["haywire-core:type:FLOAT"]
+  },
   "examples": {
     "path_demo.haywire": {
       "label": "Resolve an example's file",
@@ -82,11 +85,12 @@ which examples use a node, without building anything.
 | `nodes` | Every node and macro, by registry key. |
 | `nodes.*.ports` | The ports the node has when built with its defaults, in declaration order. Missing when the node could not be built: its ports are unknown, not none. |
 | `ports[].direction` | `inlet`, `outlet`, `swinglet` (both) or `config`. |
-| `ports[].wire` | The wire key: the wire type's id, `*` for a bare `ADD` slot, `null` without a wire type. |
+| `ports[].wire` | The wire key: the wire type's id, `*` for a slot whose wire is not known yet (a bare `ADD`, or an open type such as `ADD[ARRAY]`, [ADR 0112](../../adr/0112-an-open-type-takes-any-wire-and-search-follows-conversions.md)), `null` without a wire type. |
 | `ports[].type` | The port's type written out, outermost first, as registry keys: `[POOLED, ARRAY, STRING]` for a `POOLED[ARRAY[STRING]]` port. Every `ARRAY[…]` has the key `ARRAY`, so the list is what tells them apart. |
 | `ports[].data_type` | The type a value travels on an edge as, the one auto-wiring compares, written out the same way: `[ARRAY, STRING]` for that port, `[INT]` for an `OPTIONAL[INT]` one. |
 | `nodes.*.examples` | The library's examples that place the node. |
 | `adapters` | Every adapter of the library as `[from, to]`, the registry keys of the types it converts, sorted. Read from the adapter records `haywire docs` extracts, so nothing is built. An index without the field has none. |
+| `parents` | Each type of the library that derives from registered types, with their registry keys, nearest first. An edge passes a value into a port of a type it derives from, and converts it through that type's adapters. |
 | `examples` | The library's example graphs, by path below its example folder. |
 | `examples.*.uses` | Every registry key the graph places (any library, subgraphs included), with the ports an edge connects. |
 | `files` | Every file of the example folder, with its size in bytes, for a download. |
@@ -177,7 +181,8 @@ catches it, names the file, and the download fails as a whole.
 
 `T` is a type's registry id (`IMAGE`) or key (`haybale-image:type:IMAGE`), in any case, with
 its items in brackets or without: `ARRAY[STRING]`, `POOLED[ARRAY]`, `ARRAY`. A type without
-its items takes any. During a drag the search opens with the dragged pin's type written out
+its items takes any, on either side: `in:ARRAY[FILE_PATH]` finds Step Array's `ADD[ARRAY]`
+slot exactly. During a drag the search opens with the dragged pin's type written out
 (`in:ARRAY[FILE_PATH] `).
 
 A port fits `T` in one of three ways:
@@ -185,12 +190,17 @@ A port fits `T` in one of three ways:
 - **exactly**, when its `data_type` is `T`: a wire of type `T` fills it. `in:STRING` finds a
   `STRING`, a `POOLED[STRING]` and an `ADD[STRING]` inlet this way. Auto-wiring takes these
   first.
-- **adapted**, when `T` and its `data_type` are each a single type and the adapters of the
-  loaded libraries' indexes (`adapters`) convert the one the value leaves into the one it
-  arrives at, through at most three of them, as an edge builds its chain: `in:INT` finds a
-  `FLOAT` inlet, and `out:FLOAT` an `INT` outlet. Auto-wiring takes the first such port when
-  none fits exactly, and the edge builds the conversion. An adapter converts one way only:
-  `INT → FLOAT` lets an `INT` drag fill a `FLOAT` inlet, not the other way round.
+- **adapted**, when an edge converts the type the value leaves into the type it arrives at,
+  as the loaded libraries' indexes (`adapters`, `parents`) tell it:
+  - into a type it derives from, with no adapter: `in:TEMPERATURE` finds a `FLOAT` inlet;
+  - through at most three adapters, from the type or one it derives from: `in:INT` finds a
+    `FLOAT` inlet, and `out:FLOAT` an `INT` outlet;
+  - a container's items, one level deep, when the container is the same at both ends and an
+    adapter converts it into itself: `in:ARRAY[INT]` finds an `ARRAY[FLOAT]` inlet.
+
+  Auto-wiring takes the first such port when none fits exactly, and the edge builds the
+  conversion. An adapter converts one way only: `INT → FLOAT` lets an `INT` drag fill a
+  `FLOAT` inlet, not the other way round.
 - **loosely**, when `T` occurs anywhere in its `type`: `in:STRING` also finds an
   `ARRAY[STRING]` inlet, and `in:POOLED` every pooled one. The rule reads the type from the
   inside out and knows no wrapper by name, so it also holds for a wrapper added later.

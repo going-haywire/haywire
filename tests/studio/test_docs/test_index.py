@@ -119,9 +119,24 @@ def test_the_index_lists_each_adapter_as_the_types_it_converts_from_and_to(tmp_p
     )
     module = _write(tmp_path, LibraryDoc("lib", "Lib", "1.0.0", "", [adapter]))
 
-    index = LibraryIndex()
+    assert LibraryIndex().conversions([module]).converts(("INT",), ("FLOAT",)) is True
 
-    assert index.adapter_pairs([module]).converts("INT", "FLOAT") is True
+
+def test_the_index_lists_the_types_each_type_derives_from(tmp_path):
+    """An edge passes a value into a port of a type it derives from, so search follows these too (#509)."""
+    temperature = ComponentRecord(
+        registry_key="lib:type:TEMPERATURE",
+        kind="type",
+        library_id="lib",
+        label="Temperature",
+        description="",
+        deprecation="",
+        hidden=False,
+        extra={"parents": ["core:type:FLOAT"]},
+    )
+    module = _write(tmp_path, LibraryDoc("lib", "Lib", "1.0.0", "", [temperature]))
+
+    assert LibraryIndex().conversions([module]).converts(("TEMPERATURE",), ("FLOAT",)) is True
 
 
 def test_the_same_library_always_writes_the_same_text():

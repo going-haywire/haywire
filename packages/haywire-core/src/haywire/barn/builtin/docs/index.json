@@ -298,6 +298,29 @@
       ]
     }
   },
+  "parents": {
+    "haywire-core:type:ANNOTATION": [
+      "haywire-core:type:STRING"
+    ],
+    "haywire-core:type:BUNDLE": [
+      "haywire-core:type:CARRIER"
+    ],
+    "haywire-core:type:CALLBACK": [
+      "haywire-core:type:STRING"
+    ],
+    "haywire-core:type:CHOICES": [
+      "haywire-core:type:STRING"
+    ],
+    "haywire-core:type:FILE_PATH": [
+      "haywire-core:type:PATH"
+    ],
+    "haywire-core:type:FOLD": [
+      "haywire-core:type:BOOL"
+    ],
+    "haywire-core:type:FOLDER_PATH": [
+      "haywire-core:type:PATH"
+    ]
+  },
   "schema": 1,
   "source": {
     "examples": "",

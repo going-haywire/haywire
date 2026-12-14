@@ -109,15 +109,15 @@ def test_auto_wiring_takes_a_port_the_dragged_type_reaches_through_an_adapter(
     graph_with_library_system, library_system
 ):
     """An INT drag finds no INT inlet, so it wires the first FLOAT one, through INT → FLOAT (#509)."""
-    adapts = library_system.get_node_factory().adapter_pairs().converts
+    adapts = library_system.get_node_factory().conversions().converts
 
     assert _display_probe(graph_with_library_system).port_taking("outlet", _DATA, (_INT,), adapts) == "a"
 
 
 @pytest.mark.integration
 def test_auto_wiring_takes_an_exact_port_over_an_earlier_adapted_one(graph_with_library_system):
-    def string_to_float(source: str, target: str) -> bool:
-        return (source, target) == (_STRING, "haywire-core:type:FLOAT")
+    def string_to_float(source, target) -> bool:
+        return (tuple(source), tuple(target)) == ((_STRING,), ("haywire-core:type:FLOAT",))
 
     taken = _display_probe(graph_with_library_system).port_taking(
         "outlet", _DATA, (_STRING,), string_to_float
@@ -129,3 +129,14 @@ def test_auto_wiring_takes_an_exact_port_over_an_earlier_adapted_one(graph_with_
 @pytest.mark.integration
 def test_auto_wiring_without_adapters_takes_only_an_exact_port(graph_with_library_system):
     assert _display_probe(graph_with_library_system).port_taking("outlet", _DATA, (_INT,)) is None
+
+
+@pytest.mark.integration
+def test_auto_wiring_takes_a_slot_that_takes_any_array_for_an_array_of_any_items(graph_with_library_system):
+    """A drag from a List Files outlet, Shift+A, Enter wires Step Array's Array slot exactly (#510)."""
+    steps = NodeInstanceInspector(
+        make_node(graph_with_library_system, "haybale-core:node:StepArrayNode", position=(0, 0)).node
+    )
+    files = ("haybale-core:type:ARRAY", "haywire-core:type:FILE_PATH")
+
+    assert steps.port_taking("outlet", _DATA, files) == "array"

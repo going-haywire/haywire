@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from haybale_core.array_ports import array_element_type, array_of
+from haybale_core.array_ports import array_element_type, array_of, array_slot
 from haywire.api import ADD, EXEC, INT, STRING, BaseNode, ExecutionContext, MenuWidget, NodeType, node
 
 MODES = ("once", "loop", "palindrome")
@@ -112,7 +112,7 @@ class StepArrayNode(BaseNode):
         self._element = element
         if element is None:
             self.add(
-                ADD.as_inlet(
+                array_slot().as_inlet(
                     "array",
                     label="Array",
                     on_connect="hb_adopt_array",

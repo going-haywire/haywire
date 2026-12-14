@@ -745,13 +745,14 @@
         },
         {
           "data_type": [
-            "haywire-core:type:ADD"
+            "haybale-core:type:ARRAY"
           ],
           "direction": "inlet",
           "hidden": false,
           "id": "array",
           "type": [
-            "haywire-core:type:ADD"
+            "haywire-core:type:ADD",
+            "haybale-core:type:ARRAY"
           ],
           "wire": "*"
         },
@@ -1394,13 +1395,14 @@
         },
         {
           "data_type": [
-            "haywire-core:type:ADD"
+            "haybale-core:type:ARRAY"
           ],
           "direction": "inlet",
           "hidden": false,
           "id": "array",
           "type": [
-            "haywire-core:type:ADD"
+            "haywire-core:type:ADD",
+            "haybale-core:type:ARRAY"
           ],
           "wire": "*"
         },
@@ -1652,6 +1654,7 @@
       ]
     }
   },
+  "parents": {},
   "schema": 1,
   "source": {
     "examples": "",

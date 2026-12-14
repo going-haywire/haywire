@@ -760,6 +760,14 @@
       ]
     }
   },
+  "parents": {
+    "haybale-example:type:MATH_OPERATION": [
+      "haywire-core:type:STRING"
+    ],
+    "haybale-example:type:TEMPERATURE": [
+      "haywire-core:type:FLOAT"
+    ]
+  },
   "schema": 1,
   "source": {
     "examples": "examples/haybale-example/",

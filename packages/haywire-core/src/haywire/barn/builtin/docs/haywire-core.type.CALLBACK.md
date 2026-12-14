@@ -11,3 +11,4 @@ node set it. An absent value means no subscription: an emitter's pool drops it.
 
 - wire_type: `haywire-core:wire:CallbackWire`
 - color: `#ff3c00`
+- parents: `['haywire-core:type:STRING']`

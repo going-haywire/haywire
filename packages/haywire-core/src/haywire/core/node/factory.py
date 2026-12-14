@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -12,7 +12,7 @@ from haywire.core.errors.haywire_exception import HaywireException
 from ..di.context import get_workspace_root
 from ..library.example_download import newer_download
 from ..library.examples import ExampleShelf, LocalExample, examples_folder
-from ..library.index import AdapterPairs, IndexPort, LibraryIndex
+from ..library.index import Conversions, IndexPort, LibraryIndex
 from ..library.utils import get_kind_from_key
 from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent, LifeCycleEventCallback
 from ..types.wire import port_fits
@@ -53,7 +53,7 @@ class NodeFactory:
 
         # The libraries' indexes (``haywire docs``), read on first use; see ``index_ports``.
         self._index = LibraryIndex()
-        # The folders of the libraries with a node or macro, for ``adapter_pairs``; None until asked
+        # The folders of the libraries with a node or macro, for ``conversions``; None until asked
         # for and after a lifecycle event.
         self._library_folders: list[str] | None = None
         # The example graphs on disk, read again when a folder changes; see ``examples_using``.
@@ -263,15 +263,15 @@ class NodeFactory:
             return None
         return self._index.ports(registry_key, node_info.library.folder_path)
 
-    def adapter_pairs(self) -> AdapterPairs:
-        """Return which types convert into which through the adapters of the loaded libraries.
+    def conversions(self) -> Conversions:
+        """Return which types an edge converts into which, through the loaded libraries' adapters and types.
 
         Read from the indexes of the libraries with a registered node or macro (``haywire docs``),
         so nothing is built. Node search follows them for an adapted fit (``port_fits``).
         """
         if self._library_folders is None:
             self._library_folders = [library.folder_path for library in self._libraries().values()]
-        return self._index.adapter_pairs(self._library_folders)
+        return self._index.conversions(self._library_folders)
 
     def examples_using(self, registry_key: str) -> list[LocalExample]:
         """Return the example graphs on this machine that place *registry_key*, by library and path.
@@ -377,13 +377,13 @@ class NodeFactory:
         (``port_fits``, loosely), read from the library indexes; a node whose ports are
         unknown is left out. ``lib:x`` keeps the nodes of the libraries ``x`` names. The
         nodes whose ports fit exactly, as auto-wiring would take them, come first, then those
-        whose ports take the type through adapters (``adapter_pairs``), then the loose ones. Then the
+        whose ports take the type through a conversion (``conversions``), then the loose ones. Then the
         words rank by ``search_tier`` (the label starting with them first, a match only in
         the description last), then the label. A query of tokens only lists every node they
         keep.
         """
         parsed = NodeQuery.parse(query)
-        adapts = self.adapter_pairs().converts if parsed.ports else None
+        adapts = self.conversions().converts if parsed.ports else None
         ranked: list[tuple[int, int, str, NodeInfo]] = []
         for key in self._visible_keys():
             node_info = self._build_node_info(key)
@@ -401,7 +401,10 @@ class NodeFactory:
         return [node_info for *_, node_info in ranked]
 
     def _port_fit(
-        self, registry_key: str, filters: tuple[PortFilter, ...], adapts: Callable[[str, str], bool] | None
+        self,
+        registry_key: str,
+        filters: tuple[PortFilter, ...],
+        adapts: Callable[[Sequence[str], Sequence[str]], bool] | None,
     ) -> int | None:
         """How the node's ports answer *filters*: ``0`` exactly, ``1`` adapted, ``2`` loosely, or ``None``.
 

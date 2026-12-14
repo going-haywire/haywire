@@ -144,7 +144,7 @@ class NodeInstanceInspector:
         dragged_direction: str,
         dragged_wire: str | None,
         dragged_type: Sequence[str],
-        adapts: Callable[[str, str], bool] | None = None,
+        adapts: Callable[[Sequence[str], Sequence[str]], bool] | None = None,
     ) -> str | None:
         """Return the id of the first port that takes a wire dragged from a pin, or ``None``.
 

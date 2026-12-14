@@ -43,6 +43,11 @@ The edge survives the swap and rebuilds against the new type on the next
 validation pass. A handler that declines to retype leaves the pin as it is
 and the edge passing values through untouched.
 
+`ADD[T]` over a type that leaves its items unset, such as `ADD[ARRAY]`, is
+decided in shape and open in its items: it takes any array, on whatever wire
+the array's items travel, and a single value fails to build. Its wire key is
+the wildcard, like bare `ADD`'s (see `is_open`).
+
 Two bare `ADD` pins do not connect: neither end has a wire type for the edge to take.
 
 A bare `ADD` accepts an edge of any wire type (data, control or callback), and

@@ -157,6 +157,7 @@ def serialize_element_type(type_cls: type[IType]) -> ElementTypeSpec:
     """
     from haywire.barn.builtin.types.add import ADD
     from haywire.core.types.base import CompoundType, WrapperType
+    from haywire.core.types.wire import is_unbound
 
     if not hasattr(type_cls, "class_identity"):
         raise ValueError(f"Type {type_cls.__name__} has no class_identity. Was it decorated with @type?")
@@ -170,9 +171,15 @@ def serialize_element_type(type_cls: type[IType]) -> ElementTypeSpec:
     # Recurse for nested parameterized types. Each family carries an element:
     # a CompoundType holds N of it, a WrapperType zero or one, an ADD the type
     # the port it grows will carry. A BaseType's element is the class itself,
-    # which would recurse forever.
+    # which would recurse forever. An item type left unset (a bare ``ARRAY``) is left out,
+    # and reads back as the bare type.
     element = getattr(type_cls, "element_type_cls", None)
-    if issubclass(type_cls, (CompoundType, WrapperType, ADD)) and element and element is not type_cls:
+    if (
+        issubclass(type_cls, (CompoundType, WrapperType, ADD))
+        and element
+        and element is not type_cls
+        and not is_unbound(element)
+    ):
         result["element_type"] = serialize_element_type(element)
 
     return result

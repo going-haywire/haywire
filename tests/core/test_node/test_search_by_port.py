@@ -17,7 +17,7 @@ EVENT = "haybale-image:node:ImageEventNode"  # IMAGE outlet
 LOAD = "haybale-image:node:LoadImageNode"  # IMAGE outlet
 EDGE_LINK = "haybale-testing:node:EdgeLinkProbeNode"  # CALLBACK, POOLED[ARRAY[TEST_STRING]] inlets
 ARRAY_CALLBACK = "haybale-testing:node:ArrayCallbackProbeNode"  # ARRAY[CALLBACK] inlet, no CALLBACK one
-STEP_ARRAY = "haybale-core:node:StepArrayNode"  # bare ADD inlet
+STEP_ARRAY = "haybale-core:node:StepArrayNode"  # ADD[ARRAY] inlet: any array
 FOR_LOOP = "haybale-core:node:ForLoopNode"  # INT inlets
 ADD_FLOAT = "haybale-testing:node:AddFloatProbeNode"  # FLOAT inlets, which an INT reaches by an adapter
 
@@ -100,8 +100,15 @@ def test_an_unknown_type_keeps_no_node(factory):
 
 @pytest.mark.integration
 def test_the_items_of_an_array_tell_arrays_apart(factory):
+    """No adapter leads from IMAGE to TEST_STRING, so no edge converts the one array into the other."""
     assert EDGE_LINK in _keys(factory, "in:ARRAY[TEST_STRING]")
-    assert EDGE_LINK not in _keys(factory, "in:ARRAY[TEST_INT]")
+    assert EDGE_LINK not in _keys(factory, "in:ARRAY[IMAGE]")
+
+
+@pytest.mark.integration
+def test_an_array_finds_an_array_inlet_whose_items_its_items_convert_into(factory):
+    """TEST_INT reaches TEST_STRING in two adapters, which the edge puts into ARRAY → ARRAY (#509)."""
+    assert EDGE_LINK in _keys(factory, "in:ARRAY[TEST_INT]")
 
 
 @pytest.mark.integration
@@ -112,8 +119,14 @@ def test_a_wrapper_can_be_asked_for(factory):
 
 
 @pytest.mark.integration
-def test_a_bare_add_slot_is_found_by_its_name(factory):
+def test_a_slot_is_found_by_its_name(factory):
     assert STEP_ARRAY in _keys(factory, "in:ADD")
+
+
+@pytest.mark.integration
+def test_a_slot_that_takes_any_array_is_found_by_an_array_of_any_items(factory):
+    """Shift+A during a drag from an array outlet types ``in:ARRAY[FILE_PATH]`` (#510)."""
+    assert STEP_ARRAY in _keys(factory, "in:ARRAY[FILE_PATH]")
 
 
 @pytest.mark.integration
@@ -141,3 +154,9 @@ def test_the_nodes_that_take_the_type_exactly_come_before_those_that_adapt_it(fa
     keys = _keys(factory, "in:INT")
 
     assert keys.index(FOR_LOOP) < keys.index(ADD_FLOAT)
+
+
+@pytest.mark.integration
+def test_a_type_finds_the_inlets_of_a_type_it_derives_from(factory):
+    """``TEMPERATURE`` derives from ``FLOAT``: an edge passes it into a FLOAT inlet as it is (#509)."""
+    assert ADD_FLOAT in _keys(factory, "in:TEMPERATURE")

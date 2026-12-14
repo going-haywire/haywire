@@ -1513,7 +1513,7 @@ class VisualLayerHandlers:
             pending_pin_dir,
             pending_wire,
             [name for name in pending_type if name],
-            adapts=editor._node_factory.adapter_pairs().converts,
+            adapts=editor._node_factory.conversions().converts,
         )
         if fitting is None:
             logger.debug(f"Auto-wire: no port of {wrapper.node_id} fits, connecting to the ghost pin")

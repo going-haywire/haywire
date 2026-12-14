@@ -17,6 +17,7 @@ from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent
 from ..types.base import CompoundType
 from ..types.identity import DataTypeIdentity
 from ..types.interface import IType
+from ..types.wire import is_unbound
 from .base import BaseAdapter, IAdapter, ReturnAdapter
 from .registry import AdapterRegistry
 
@@ -196,11 +197,14 @@ class AdapterFactory:
         # 1. __bases__ with single parent
         # 2. Parent is a CompoundType
         # 3. Has element_type_cls attribute
+        # A container named without its items (ARRAY) is a base itself: its only base
+        # is the generic CompoundType[T], whose element is the unset parameter.
         if (
             hasattr(type_cls, "__bases__")
             and len(type_cls.__bases__) == 1
             and issubclass(type_cls.__bases__[0], CompoundType)
             and hasattr(type_cls, "element_type_cls")
+            and not is_unbound(type_cls.element_type_cls)
         ):
             # This is ARRAY[X], return ARRAY (the base)
             return type_cls.__bases__[0]
@@ -330,8 +334,9 @@ class AdapterFactory:
                 (f"Container transformation must be direct: found {len(container_classes)} adapters"),
             )
 
-        # Same element type - no transformation needed
-        if source_element == sink_element:
+        # Same element type, or one end leaves its items unset (an open type, such as a
+        # slot taking any array): no transformation needed
+        if source_element == sink_element or is_unbound(source_element) or is_unbound(sink_element):
             try:
                 # Instantiate PassThrough adapter - no transformation needed
                 return (ReturnAdapter(), None)

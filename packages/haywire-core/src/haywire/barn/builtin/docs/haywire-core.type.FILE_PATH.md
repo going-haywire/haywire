@@ -10,3 +10,4 @@ A file inside a named volume. Browsing offers files only.
 - default: `{'value': {'volume': 'haywire-core:volume:project', 'relative': ''}}`
 - widget_key: `haywire-core:widget:PathWidget`
 - color: `#c9a66b`
+- parents: `['haywire-core:type:PATH']`

@@ -12,3 +12,4 @@ Its colour, dash, width and arrow heads are set per link.
 - wire_type: `haywire-core:wire:AnnotationWire`
 - default: `{'value': ''}`
 - color: `#8e8e8e`
+- parents: `['haywire-core:type:STRING']`
