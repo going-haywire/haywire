@@ -879,13 +879,6 @@
  "tests/graph_editor/test_inset_view.py": {
   "private": 1
  },
- "tests/graph_editor/test_new_node_flow.py": {
-  "mocks": 3,
-  "new": 1
- },
- "tests/graph_editor/test_new_node_flow_render.py": {
-  "private": 1
- },
  "tests/graph_editor/test_stage_creation.py": {
   "call_asserts": 1,
   "mocks": 4,
