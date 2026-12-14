@@ -428,5 +428,6 @@ def test_the_watcher_reloads_catalog_files_and_leaves_the_library_index_alone(tm
         ("haybale-x:catalog:4x-Demo", LifeCycleEventType.CLASS_RELOADED)
     ]
     reloaded = registry.entry("haybale-x:catalog:4x-Demo")
-    assert reloaded is not None and reloaded.scale == 2
+    assert reloaded is not None
+    assert reloaded.scale == 2
     assert registry.entry("haybale-x:catalog:index") is None
