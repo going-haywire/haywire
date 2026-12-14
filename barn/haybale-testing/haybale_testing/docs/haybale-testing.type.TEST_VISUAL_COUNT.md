@@ -10,3 +10,4 @@ Test-only type on `TestVisualWire` whose payload differs from `TEST_VISUAL`'s.
 - default: `{'value': 0}`
 - widget_key: `haywire-core:widget:NumberWidget`
 - color: `#8e8e8e`
+- parents: `['haywire-core:type:INT']`

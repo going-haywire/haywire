@@ -7,14 +7,15 @@ a class that is never instantiated. Its metadata is class attributes, and
 code branches on a wire type's ``role``, never on which wire type it is.
 
 Two pins connect when their wire keys match (``wires_match``): equal wire type
-ids, or a bare ``ADD`` slot, whose key is ``WILDCARD``.
+ids, or a slot whose wire is not known yet, whose key is ``WILDCARD``: a bare ``ADD``,
+or a port of an open type (``is_open``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from enum import Enum
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from haywire.core.library.utils import WIRE, derive_library_identity, reg_key
 from haywire.core.types.enums import Propagation
@@ -22,7 +23,8 @@ from haywire.core.types.enums import Propagation
 if TYPE_CHECKING:
     from haywire.core.settings.settings_edge import EdgeSettings
 
-#: The wire key of a bare ``ADD`` slot, which any wire type connects to.
+#: The wire key of a slot whose wire is not known yet (a bare ``ADD``, a port of an open
+#: type), which any wire type connects to.
 WILDCARD = "*"
 
 # id -> WireType subclass, filled by WireType.__init_subclass__.
@@ -175,6 +177,34 @@ def declaring_type_of(type_cls: Any) -> tuple[Any, type[WireType]] | None:
     return None
 
 
+def is_unbound(element: Any) -> bool:
+    """Whether *element*, a type's ``element_type_cls``, is an item type left unset.
+
+    A container named without its items (``ARRAY``) keeps its type parameter there.
+    """
+    return isinstance(element, TypeVar)
+
+
+def is_open(type_cls: Any) -> bool:
+    """Whether *type_cls* leaves an item type unset, at any depth: ``ARRAY``, ``ADD[ARRAY]``.
+
+    An open type declares no wire type of its own: a container travels on its items'
+    wire, and its items are known only once something connects. So a port of an open type
+    takes any wire (``WILDCARD``), and an edge into it passes any items through; the edge
+    still needs the same shape (a container into a container). ``ARRAY[STRING]``, a scalar
+    and a bare ``ADD`` are not open.
+    """
+    current = type_cls
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        element = getattr(current, "element_type_cls", None)
+        if is_unbound(element):
+            return True
+        current = element if getattr(element, "class_identity", None) is not None else None
+    return False
+
+
 def wire_type_of(type_cls: Any) -> type[WireType] | None:
     """Return the wire type values of *type_cls* travel on, or ``None``.
 
@@ -191,8 +221,8 @@ def wires_match(a: str | None, b: str | None) -> bool:
     """Return whether two pins with wire keys *a* and *b* may be linked.
 
     True for equal wire type ids, and when exactly one key is ``WILDCARD`` (a bare
-    ``ADD`` slot). Two wildcards do not match: the edge would have no wire type
-    to take. A key of ``None`` (a port without a wire type) matches nothing.
+    ``ADD`` slot, or a port of an open type). Two wildcards do not match: the edge
+    would have no wire type to take. A key of ``None`` (a port without a wire type) matches nothing.
     """
     if a is None or b is None:
         return False
@@ -218,6 +248,7 @@ def port_fits(
     stored: Sequence[str],
     *,
     declared: Sequence[str] = (),
+    adapts: Callable[[Sequence[str], Sequence[str]], bool] | None = None,
     loose: bool = False,
     hidden: bool = False,
 ) -> bool:
@@ -231,6 +262,10 @@ def port_fits(
       is the drag's, link by link from the outside. Where one of the two stops early (a
       bare ``ARRAY``) the other's further links are taken, so ``ARRAY`` fits
       ``ARRAY[STRING]``;
+    - with *adapts*, also when the value converts on the edge: *adapts* says the type the
+      value leaves converts into the type it arrives at (an ``INT`` drag into a ``FLOAT``
+      inlet; see ``Conversions``). Node search lists adapted fits between exact and loose
+      ones; auto-wiring takes one when no port fits exactly;
     - with *loose*, also when the drag's type occurs anywhere in the port's type as
       declared (*declared*): ``STRING`` fits a ``POOLED[STRING]`` port exactly and an
       ``ARRAY[STRING]`` one loosely. Node search lists loose fits after exact ones;
@@ -251,6 +286,8 @@ def port_fits(
         stored: The chain of the type the port's values travel as: ``(INT,)`` for an
             ``OPTIONAL[INT]`` port, ``(ARRAY, STRING)`` for ``POOLED[ARRAY[STRING]]``.
         declared: The chain of the port's type as declared, for *loose*.
+        adapts: Whether an edge converts a value of the first type into the second, each a
+            chain as above, for an adapted fit; ``None`` counts none.
         loose: Whether a loose fit counts.
     """
     if hidden or direction not in _FITTING_DIRECTIONS.get(dragged_direction, ()):
@@ -259,15 +296,20 @@ def port_fits(
         return False
     if not dragged_type or _chains_meet(dragged_type, stored):
         return True
+    if adapts is not None and stored:
+        # The value leaves the outlet end: the dragged pin unless it is an inlet.
+        ends = (stored, dragged_type) if dragged_direction == "inlet" else (dragged_type, stored)
+        if adapts(*ends):
+            return True
     return loose and any(_chains_meet(dragged_type, declared[start:]) for start in range(len(declared)))
 
 
 def _chains_meet(names: Sequence[str], keys: Sequence[str]) -> bool:
     """Whether every name of *names* names its key of *keys*, until the shorter chain stops."""
-    return bool(keys) and all(_names(name, key) for name, key in zip(names, keys, strict=False))
+    return bool(keys) and all(type_named(name, key) for name, key in zip(names, keys, strict=False))
 
 
-def _names(name: str, key: str) -> bool:
-    """Whether *name* is the registry key *key* or its id, ignoring case."""
+def type_named(name: str, key: str) -> bool:
+    """Whether *name* is the registry key *key* or its id (``STRING``), ignoring case."""
     wanted = name.lower()
     return wanted in (key.lower(), key.rsplit(":", 1)[-1].lower())

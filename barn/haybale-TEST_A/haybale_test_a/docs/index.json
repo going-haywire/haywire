@@ -1,8 +1,10 @@
 {
+  "adapters": [],
   "examples": {},
   "files": [],
   "library": "haybale-TEST_A",
   "nodes": {},
+  "parents": {},
   "schema": 1,
   "source": {
     "examples": "",

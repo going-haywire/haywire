@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -11,7 +12,7 @@ from haywire.core.errors.haywire_exception import HaywireException
 from ..di.context import get_workspace_root
 from ..library.example_download import newer_download
 from ..library.examples import ExampleShelf, LocalExample, examples_folder
-from ..library.index import IndexPort, LibraryIndex
+from ..library.index import Conversions, IndexPort, LibraryIndex
 from ..library.utils import get_kind_from_key
 from ..registry.lifecycle_event import LifeCycleBatchCallback, LifeCycleEvent, LifeCycleEventCallback
 from ..types.wire import port_fits
@@ -52,6 +53,9 @@ class NodeFactory:
 
         # The libraries' indexes (``haywire docs``), read on first use; see ``index_ports``.
         self._index = LibraryIndex()
+        # The folders of the libraries with a node or macro, for ``conversions``; None until asked
+        # for and after a lifecycle event.
+        self._library_folders: list[str] | None = None
         # The example graphs on disk, read again when a folder changes; see ``examples_using``.
         self._examples = ExampleShelf()
 
@@ -171,6 +175,7 @@ class NodeFactory:
         The batch goes to the batch listeners first, then each event to the subscribers
         of its registry key.
         """
+        self._library_folders = None
         for event in batch:
             # A reloaded library may come with a regenerated index.
             if event.library_identity is not None and event.library_identity.folder_path:
@@ -258,6 +263,16 @@ class NodeFactory:
             return None
         return self._index.ports(registry_key, node_info.library.folder_path)
 
+    def conversions(self) -> Conversions:
+        """Return which types an edge converts into which, through the loaded libraries' adapters and types.
+
+        Read from the indexes of the libraries with a registered node or macro (``haywire docs``),
+        so nothing is built. Node search follows them for an adapted fit (``port_fits``).
+        """
+        if self._library_folders is None:
+            self._library_folders = [library.folder_path for library in self._libraries().values()]
+        return self._index.conversions(self._library_folders)
+
     def examples_using(self, registry_key: str) -> list[LocalExample]:
         """Return the example graphs on this machine that place *registry_key*, by library and path.
 
@@ -267,12 +282,7 @@ class NodeFactory:
         download puts them. The graphs are read from the files, so a new example shows up
         without ``haywire docs``.
         """
-        libraries: dict[str, LibraryIdentity] = {}
-        for key in [*self.node_registry.list_names(), *self.macro_registry.list_names()]:
-            node_info = self._build_node_info(key)
-            library = node_info.library if node_info is not None else None
-            if library is not None and library.folder_path:
-                libraries.setdefault(library.name or library.folder_path, library)
+        libraries = self._libraries()
         project_root, examples_root = _example_roots()
         found: list[LocalExample] = []
         for identity in libraries.values():
@@ -302,6 +312,16 @@ class NodeFactory:
             LocalExample(identity.name, folder / graph.path, graph, newer)
             for graph in self._examples.graphs(folder)
         ]
+
+    def _libraries(self) -> dict[str, LibraryIdentity]:
+        """The loaded libraries with a registered node or macro and a folder, by name."""
+        libraries: dict[str, LibraryIdentity] = {}
+        for key in [*self.node_registry.list_names(), *self.macro_registry.list_names()]:
+            node_info = self._build_node_info(key)
+            library = node_info.library if node_info is not None else None
+            if library is not None and library.folder_path:
+                libraries.setdefault(library.name or library.folder_path, library)
+        return libraries
 
     def _visible_keys(self) -> list[str]:
         """Every key the create menu and search may offer, nodes then macros."""
@@ -366,12 +386,14 @@ class NodeFactory:
         keep the nodes with a port of type ``T`` that takes a wire of that type
         (``port_fits``, loosely), read from the library indexes; a node whose ports are
         unknown is left out. ``lib:x`` keeps the nodes of the libraries ``x`` names. The
-        nodes whose ports fit exactly, as auto-wiring would take them, come first. Then the
+        nodes whose ports fit exactly, as auto-wiring would take them, come first, then those
+        whose ports take the type through a conversion (``conversions``), then the loose ones. Then the
         words rank by ``search_tier`` (the label starting with them first, a match only in
         the description last), then the label. A query of tokens only lists every node they
         keep.
         """
         parsed = NodeQuery.parse(query)
+        adapts = self.conversions().converts if parsed.ports else None
         ranked: list[tuple[int, int, str, NodeInfo]] = []
         for key in self._visible_keys():
             node_info = self._build_node_info(key)
@@ -379,7 +401,7 @@ class NodeFactory:
                 continue
             if parsed.libraries and not parsed.library_named(node_info.library, key):
                 continue
-            fit = self._port_fit(key, parsed.ports) if parsed.ports else 0
+            fit = self._port_fit(key, parsed.ports, adapts) if parsed.ports else 0
             if fit is None:
                 continue
             tier = search_tier(node_info, parsed.words)
@@ -388,10 +410,15 @@ class NodeFactory:
         ranked.sort(key=lambda entry: entry[:3])
         return [node_info for *_, node_info in ranked]
 
-    def _port_fit(self, registry_key: str, filters: tuple[PortFilter, ...]) -> int | None:
+    def _port_fit(
+        self,
+        registry_key: str,
+        filters: tuple[PortFilter, ...],
+        adapts: Callable[[Sequence[str], Sequence[str]], bool] | None = None,
+    ) -> int | None:
         """How the node's ports answer *filters* (see :func:`ports_fit`); ``None`` when unknown."""
         ports = self.index_ports(registry_key)
-        return None if ports is None else ports_fit(ports, filters)
+        return None if ports is None else ports_fit(ports, filters, adapts)
 
     def list_templates(self) -> dict[str, list[NodeInfo]]:
         """Return every Node template's ``NodeInfo``, grouped by its library's label.
@@ -445,28 +472,37 @@ def _examples_of(
     return folder, newer_download(folder, identity.version)
 
 
-def ports_fit(ports: list[IndexPort], filters: tuple[PortFilter, ...]) -> int | None:
-    """How *ports* answer *filters*: ``0`` exactly, ``1`` loosely, ``None`` not at all.
+def ports_fit(
+    ports: list[IndexPort],
+    filters: tuple[PortFilter, ...],
+    adapts: Callable[[Sequence[str], Sequence[str]], bool] | None = None,
+) -> int | None:
+    """How *ports* answer *filters*: ``0`` exactly, ``1`` adapted, ``2`` loosely, ``None`` not at all.
 
-    Exactly when every filter has a port that fits it exactly; loosely when every filter
-    has one that fits it at least loosely (``port_fits``). Node search applies it to the
-    ports of a node's library index, installed or not.
+    Each filter takes the best grade one of the ports gives it (``port_fits``; *adapts*, such
+    as ``NodeFactory.conversions().converts``, for the adapted one); the ports take the worst
+    of their filters'. Node search applies it to the ports of a node's library index,
+    installed or not.
     """
+    # (grade, adapts, loose): exact, adapted when there are conversions to follow, loose.
+    grades = [(0, None, False), *([(1, adapts, False)] if adapts is not None else []), (2, None, True)]
     fit = 0
     for wanted in filters:
+        chain = wanted.chain
         best = next(
             (
-                int(loose)
-                for loose in (False, True)
+                grade
+                for grade, adapted, loose in grades
                 if any(
                     port_fits(
                         dragged,
                         None,
-                        wanted.chain,
+                        chain,
                         port.direction,
                         port.wire,
                         port.data_type,
                         declared=port.type,
+                        adapts=adapted,
                         loose=loose,
                         hidden=port.hidden,
                     )

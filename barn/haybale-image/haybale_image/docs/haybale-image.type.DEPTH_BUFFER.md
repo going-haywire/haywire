@@ -12,3 +12,4 @@ into something viewable. The value is never saved with the graph.
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - color: `#00838f`
+- parents: `['haywire-core:type:CARRIER']`

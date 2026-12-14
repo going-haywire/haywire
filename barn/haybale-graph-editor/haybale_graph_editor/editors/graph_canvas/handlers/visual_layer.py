@@ -42,7 +42,6 @@ from haywire.core.graph.stage import stage_takes_edge
 from haywire.core.graph.types import ChangeReason, ValidationResult
 from haywire.core.node.inspector import NodeInstanceInspector
 from haywire.core.node.layout import PATCH, LayoutChannel
-from haywire.core.types.wire import port_fits
 from haywire.ui.components.graph.event_definitions import (
     AddToStageEvent,
     CanvasMountedEvent,
@@ -1483,9 +1482,10 @@ class VisualLayerHandlers:
     def _try_auto_wire(self, wrapper, pending: dict) -> None:
         """Auto-wire a node created from a mid-drag menu or search to its first port that fits.
 
-        A port fits by ``port_fits``, exactly: node search lists a loose fit too, but its
-        values would not travel as the drag's. Without one the edge goes to the node's
-        ghost pin.
+        A port fits by ``port_fits``: exactly, or else through adapters (the edge then builds
+        the conversion, as for a drop). Node search lists a loose fit too, but its values
+        would not travel as the drag's. Without a port that fits, the edge goes to the
+        node's ghost pin.
 
         ``pending`` carries the dragged-from pin's metadata (pin_id, node_id, pin_dir,
         wire, data_type, and ``type``: the chain its values travel as) — see
@@ -1509,30 +1509,19 @@ class VisualLayerHandlers:
         # The new node's compatible direction is the opposite of the dragged pin.
         target_dir = "inlet" if as_outlet else "outlet"
 
-        compatible_ports = [
-            port.id
-            for port in NodeInstanceInspector(wrapper.node).ports()
-            if port_fits(
-                pending_pin_dir,
-                pending_wire,
-                [name for name in pending_type if name],
-                port.direction,
-                port.wire_type,
-                port.stored_chain,
-                hidden=port.hidden,
-            )
-        ]
-
-        if not compatible_ports:
-            logger.debug(
-                f"Auto-wire: {len(compatible_ports)} compatible typed ports on {wrapper.node_id}, "
-                f"connecting to ghost pin (edge will be unlinked)"
-            )
-            # No exact match — connect to the ghost pin. The graph will create an
+        fitting = NodeInstanceInspector(wrapper.node).port_taking(
+            pending_pin_dir,
+            pending_wire,
+            [name for name in pending_type if name],
+            adapts=editor._node_factory.conversions().converts,
+        )
+        if fitting is None:
+            logger.debug(f"Auto-wire: no port of {wrapper.node_id} fits, connecting to the ghost pin")
+            # No port fits — connect to the ghost pin. The graph will create an
             # unlinked/invalid edge that draws to the ghost pin via the fallback mechanism.
             target_port_id = "root_in" if target_dir == "inlet" else "root_out"
         else:
-            target_port_id = compatible_ports[0]
+            target_port_id = fitting
         new_node_id = wrapper.node_id
 
         if as_outlet:

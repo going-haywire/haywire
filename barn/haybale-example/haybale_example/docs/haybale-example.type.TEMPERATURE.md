@@ -26,3 +26,4 @@ No need to redefine it - the decorator auto-extracts cls=float from FLOAT.
 - default: `{'value': 0.0}`
 - widget_key: `haybale-example:widget:TemperatureWidget`
 - color: `#50b0ff`
+- parents: `['haywire-core:type:FLOAT']`

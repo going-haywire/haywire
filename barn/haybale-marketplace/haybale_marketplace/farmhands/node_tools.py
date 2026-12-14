@@ -17,7 +17,7 @@ from haywire.api.workbench import (
     farmhand,
     truncation_note,
 )
-from haywire.core.library.index import IndexFile, IndexPort, read_index
+from haywire.core.library.index import Conversions, IndexFile, IndexPort, read_index
 from haywire.core.library.registry import LibraryRegistry
 from haywire.core.marketstall.row_index import example_url, fetch_row_index
 from haywire.core.node.factory import NodeFactory, ports_fit
@@ -113,7 +113,8 @@ class MarketplaceFindNodesTool(Farmhand):
         registry = ctx.registry(LibraryRegistry)
         installed_ids = set(registry.list_names())
 
-        found = _installed_nodes(ctx.registry(NodeFactory), query, parsed)
+        factory = ctx.registry(NodeFactory)
+        found = _installed_nodes(factory, query, parsed)
 
         rows = [
             row
@@ -124,7 +125,7 @@ class MarketplaceFindNodesTool(Farmhand):
         unreachable = sorted(row.name for row, index in zip(rows, indexes, strict=True) if index is None)
         for row, index in zip(rows, indexes, strict=True):
             if index is not None:
-                found.extend(_available_nodes(index, row.name, parsed))
+                found.extend(_available_nodes(index, row.name, parsed, factory.conversions()))
 
         found.sort(key=lambda entry: entry.rank)
         total = len(found)
@@ -165,7 +166,8 @@ def _installed_nodes(factory: NodeFactory, query: str, parsed: NodeQuery) -> lis
         key = identity.registry_key
         ports = factory.index_ports(key)
         # search_nodes kept only nodes whose ports answer the port tokens.
-        fit = (ports_fit(ports, parsed.ports) if ports is not None else None) if parsed.ports else 0
+        adapts = factory.conversions().converts
+        fit = (ports_fit(ports, parsed.ports, adapts) if ports is not None else None) if parsed.ports else 0
         folder = node_info.library.folder_path if node_info.library is not None else ""
         if folder and folder not in indexes:
             indexes[folder] = read_index(Path(folder))
@@ -185,13 +187,22 @@ def _installed_nodes(factory: NodeFactory, query: str, parsed: NodeQuery) -> lis
     return found
 
 
-def _available_nodes(index: IndexFile, library: str, parsed: NodeQuery) -> list[_Found]:
-    """The nodes of an available library's index the query finds; words match the key's name."""
+def _available_nodes(
+    index: IndexFile, library: str, parsed: NodeQuery, conversions: Conversions
+) -> list[_Found]:
+    """The nodes of an available library's index the query finds; words match the key's name.
+
+    A port fits through the loaded libraries' *conversions* and the library's own adapters and
+    types, as it would once the library is installed.
+    """
+    adapts = Conversions(
+        [*conversions.pairs, *index.adapters], {**conversions.parents, **index.parents}
+    ).converts
     found: list[_Found] = []
     for key, ports in index.nodes.items():
         fit = 0
         if parsed.ports:
-            fit_or_none = None if ports is None else ports_fit(ports, parsed.ports)
+            fit_or_none = None if ports is None else ports_fit(ports, parsed.ports, adapts)
             if fit_or_none is None:
                 continue
             fit = fit_or_none

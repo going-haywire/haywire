@@ -60,7 +60,9 @@ class IType(ABC):
     ``AdapterFactory.create_chain`` returns a pass-through for any pair with one
     end flagged, so an edge involving a bare ``ADD`` is always valid and no
     adapter is ever looked up. An ``ADD[T]`` clears the flag: it presents as
-    ``T`` and resolves a real chain like any other pin. See
+    ``T`` and resolves a real chain like any other pin. A type that only leaves
+    its items unset (``ARRAY``, ``ADD[ARRAY]``) is not undecided but open: see
+    ``haywire.core.types.wire.is_open``. See
     :class:`~haywire.barn.builtin.types.add.ADD`.
     """
 

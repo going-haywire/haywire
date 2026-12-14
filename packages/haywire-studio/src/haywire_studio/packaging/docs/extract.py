@@ -24,6 +24,7 @@ def _extra_for_kind(kind: str, cls: Any, identity: Any) -> dict[str, Any]:
             "default": getattr(identity, "default", None),
             "widget_key": getattr(identity, "widget_key", None),
             "color": getattr(identity, "color", None),
+            "parents": _type_parents(cls, identity),
         }
     if kind == "adapter":
         cf = getattr(identity, "converts_from", None)
@@ -65,6 +66,21 @@ def _extra_for_kind(kind: str, cls: Any, identity: Any) -> dict[str, Any]:
     if kind == "theme":
         return {"theme_type": getattr(identity, "theme_type", "")}
     return {}
+
+
+def _type_parents(cls: Any, identity: Any) -> list[str]:
+    """The registry keys of the registered types *cls* derives from, nearest first.
+
+    A registered type carries its own identity; an edge passes a value of a type into a
+    port of any of these, and converts it through their adapters.
+    """
+    own = getattr(identity, "registry_key", None)
+    parents: list[str] = []
+    for base in getattr(cls, "__mro__", ())[1:]:
+        key = getattr(base.__dict__.get("class_identity"), "registry_key", None)
+        if isinstance(key, str) and key != own and key not in parents:
+            parents.append(key)
+    return parents
 
 
 def _node_bases(cls: Any, library_folder: Path) -> list[str]:

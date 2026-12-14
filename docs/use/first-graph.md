@@ -46,17 +46,20 @@ A node appears with its top left corner where the pointer was, so leave room aro
    **Text**. A Text node holds a line you type.
 
 The words you type can come in any order. ↑ and ↓ move through the results, Esc closes the
-search. Press Shift+A while you drag a wire from a pin, and the search opens with `in:EXEC`
-or `in:IMAGE` already typed: it lists only the nodes the wire fits, and the one you pick is
-wired to it ([the search tokens](../reference/files/library-index.md#node-search-tokens)). Right-clicking an empty spot opens a menu that lists every node by category instead;
+search. Click an empty spot (or press Shift+A) while you drag a wire from a pin, and the
+search opens there with `in:EXEC` or `in:IMAGE` already typed: it lists only the nodes the wire fits, those that take its type
+through a conversion after the others (an `INT` wire into a `FLOAT` inlet), and the one you
+pick is wired to it ([the search tokens](../reference/files/library-index.md#node-search-tokens)). Right-clicking an empty spot opens a menu that lists every node by category instead;
 its magnifier icon opens the same search. To move a node, drag it by its title; Cmd+Z
 (Ctrl+Z) undoes a step.
 
 ## 3. Two wires
 
 The round dots on a node's edges are its **pins**: inlets on the left, outlets on the right.
-A wire runs from an outlet to an inlet. Click the first pin, then click the second; Esc
-cancels a wire you started.
+A wire runs from an outlet to an inlet. Click the first pin, then click the second. A click
+near a pin the wire fits connects to it; a click on an empty spot away from every such pin
+opens the node search instead. Esc cancels a wire you started; with the search open, the first
+Esc closes the search and hands the wire back.
 
 1. Click **Execute** on Begin Play Event, then **Execution Signal** on the left of Print. A
    blue **control** wire joins them: Print runs after Begin Play Event.

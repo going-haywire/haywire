@@ -24,7 +24,7 @@ from haywire.core.types.interface import IType
 from haywire.core.types.link_set import LinkSet
 from haywire.core.types.pipe import Pipe, Pipes
 from haywire.core.types.utils import is_type_owned, serialize_element_type, type_owned_kwargs
-from haywire.core.types.wire import WILDCARD, WireRole, WireType, wire_type_of
+from haywire.core.types.wire import WILDCARD, WireRole, WireType, is_open, wire_type_of
 
 if TYPE_CHECKING:
     from haywire.core.node import NodeData
@@ -853,12 +853,14 @@ class DataPort(DataTypeIdentity):
     def wire_key(self) -> str | None:
         """The key this pin matches other pins by.
 
-        Its wire type's id, ``WILDCARD`` for a bare ``ADD`` slot, or ``None`` for a port without
+        Its wire type's id; ``WILDCARD`` for a pin whose wire is not known yet, a bare ``ADD``
+        slot or a port of an open type (``is_open``: ``ADD[ARRAY]``); ``None`` for a port without
         a wire type. See ``wires_match``.
         """
         if self.wire_type is not None:
             return self.wire_type.id
-        if self.has_pin() and self.type_cls is not None and self.type_cls._is_any:
+        undecided = self.type_cls is not None and (self.type_cls._is_any or is_open(self.type_cls))
+        if self.has_pin() and undecided:
             return WILDCARD
         return None
 

@@ -104,3 +104,31 @@ def test_a_type_is_named_by_its_registry_key_or_id_in_any_case(name):
 
 def test_a_type_is_not_named_by_a_longer_id():
     assert port_fits("outlet", DATA, ("IMAGE_CALLBACK",), "inlet", DATA, IMAGE) is False
+
+
+def _int_to_float(source, target) -> bool:
+    """One adapter, ``INT`` into ``FLOAT``."""
+    return (tuple(source), tuple(target)) == (("lib:type:INT",), ("lib:type:FLOAT",))
+
+
+@pytest.mark.parametrize(
+    ("dragged", "dragged_type", "direction", "port_type", "fits"),
+    [
+        # From an outlet the value leaves the dragged pin: an INT drag fills a FLOAT inlet.
+        ("outlet", "lib:type:INT", "inlet", "lib:type:FLOAT", True),
+        ("outlet", "lib:type:FLOAT", "inlet", "lib:type:INT", False),
+        # From an inlet it arrives there: a FLOAT inlet takes an INT outlet.
+        ("inlet", "lib:type:FLOAT", "outlet", "lib:type:INT", True),
+        ("inlet", "lib:type:INT", "outlet", "lib:type:FLOAT", False),
+    ],
+)
+def test_an_adapter_fits_a_port_the_way_the_value_flows(dragged, dragged_type, direction, port_type, fits):
+    assert (
+        port_fits(dragged, DATA, (dragged_type,), direction, DATA, (port_type,), adapts=_int_to_float)
+        is fits
+    )
+
+
+def test_an_adapted_fit_counts_only_when_asked_for():
+    """Auto-wiring asks for an exact port first; only without one does it take an adapted one."""
+    assert port_fits("outlet", DATA, ("lib:type:INT",), "inlet", DATA, ("lib:type:FLOAT",)) is False

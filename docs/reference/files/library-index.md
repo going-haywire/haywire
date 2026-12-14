@@ -1,7 +1,7 @@
 ---
 status: current
 doc_template: reference
-scope: Read when a tool needs a library's nodes, their ports or its examples without loading the library — docs/index.json, what writes it, its fields, and how a library ships examples
+scope: Read when a tool needs a library's nodes, their ports, its adapters or its examples without loading the library — docs/index.json, what writes it, its fields, and how a library ships examples
 see-also:
   - haybale-toml.md
   - ../docs-pipeline.md
@@ -25,7 +25,8 @@ which examples use a node, without building anything.
 
 | Reader | What for |
 |---|---|
-| Node search (Shift+A) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
+| Node search (Shift+A, or a click on empty canvas during a drag) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would, directly or through the adapters of the loaded libraries; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
+| Auto-wiring | the adapters, to wire a port the dragged type reaches through them when none fits exactly |
 | Component Detail | the *Examples* panel: every example of every loaded library that places the component |
 | Library Detail (marketplace) | the *Examples* tab: what an installed library ships beside what is on this machine; for a library not installed, the examples of the catalog row's release, fetched from the library's repository ([not installed yet](#a-library-not-installed-yet)) |
 | `haybale-marketplace_find_nodes` | node search's query over installed and available libraries, for an agent: each node with its library, whether it is installed, its ports and its examples |
@@ -54,6 +55,12 @@ which examples use a node, without building anything.
       "examples": ["path_demo.haywire"]
     }
   },
+  "adapters": [
+    ["haybale-example:type:TEMPERATURE", "haywire-core:type:FLOAT"]
+  ],
+  "parents": {
+    "haybale-example:type:TEMPERATURE": ["haywire-core:type:FLOAT"]
+  },
   "examples": {
     "path_demo.haywire": {
       "label": "Resolve an example's file",
@@ -80,10 +87,12 @@ which examples use a node, without building anything.
 | `nodes` | Every node and macro, by registry key. |
 | `nodes.*.ports` | The ports the node has when built with its defaults, in declaration order. Missing when the node could not be built: its ports are unknown, not none. |
 | `ports[].direction` | `inlet`, `outlet`, `swinglet` (both) or `config`. |
-| `ports[].wire` | The wire key: the wire type's id, `*` for a bare `ADD` slot, `null` without a wire type. |
+| `ports[].wire` | The wire key: the wire type's id, `*` for a slot whose wire is not known yet (a bare `ADD`, or an open type such as `ADD[ARRAY]`, [ADR 0112](../../adr/0112-an-open-type-takes-any-wire-and-search-follows-conversions.md)), `null` without a wire type. |
 | `ports[].type` | The port's type written out, outermost first, as registry keys: `[POOLED, ARRAY, STRING]` for a `POOLED[ARRAY[STRING]]` port. Every `ARRAY[…]` has the key `ARRAY`, so the list is what tells them apart. |
 | `ports[].data_type` | The type a value travels on an edge as, the one auto-wiring compares, written out the same way: `[ARRAY, STRING]` for that port, `[INT]` for an `OPTIONAL[INT]` one. |
 | `nodes.*.examples` | The library's examples that place the node. |
+| `adapters` | Every adapter of the library as `[from, to]`, the registry keys of the types it converts, sorted. Read from the adapter records `haywire docs` extracts, so nothing is built. An index without the field has none. |
+| `parents` | Each type of the library that derives from registered types, with their registry keys, nearest first. An edge passes a value into a port of a type it derives from, and converts it through that type's adapters. |
 | `examples` | The library's example graphs, by path below its example folder. |
 | `examples.*.uses` | Every registry key the graph places (any library, subgraphs included), with the ports an edge connects. |
 | `files` | Every file of the example folder, with its size in bytes, for a download. |
@@ -182,7 +191,9 @@ its examples from it, by label and description; the rows are inert, since the ex
 nodes nobody can run before the library is installed. Without a readable index, or without
 examples, there is no tab and the header links the example folder instead.
 `haybale-marketplace_find_nodes` searches its nodes; their labels are not in the index, so
-words match the name in the registry key (`FaceMask` reads as "Face Mask").
+words match the name in the registry key (`FaceMask` reads as "Face Mask"). A port fits
+through the conversions of the loaded libraries and of the library's own index, as it would
+once the library is installed.
 
 ## Node search tokens
 
@@ -195,17 +206,31 @@ words match the name in the registry key (`FaceMask` reads as "Face Mask").
 
 `T` is a type's registry id (`IMAGE`) or key (`haybale-image:type:IMAGE`), in any case, with
 its items in brackets or without: `ARRAY[STRING]`, `POOLED[ARRAY]`, `ARRAY`. A type without
-its items takes any. During a drag the search opens with the dragged pin's type written out
-(`in:ARRAY[FILE_PATH] `).
+its items takes any, on either side: `in:ARRAY[FILE_PATH]` finds Step Array's `ADD[ARRAY]`
+slot exactly. During a drag, Shift+A or a click on empty canvas away from every pin the wire
+fits opens the search there, with the dragged pin's type written out (`in:ARRAY[FILE_PATH] `).
 
-A port fits `T` in one of two ways:
+A port fits `T` in one of three ways:
 
 - **exactly**, when its `data_type` is `T`: a wire of type `T` fills it. `in:STRING` finds a
-  `STRING`, a `POOLED[STRING]` and an `ADD[STRING]` inlet this way. Auto-wiring takes only
-  these.
+  `STRING`, a `POOLED[STRING]` and an `ADD[STRING]` inlet this way. Auto-wiring takes these
+  first.
+- **adapted**, when an edge converts the type the value leaves into the type it arrives at,
+  as the loaded libraries' indexes (`adapters`, `parents`) tell it:
+  - into a type it derives from, with no adapter: `in:TEMPERATURE` finds a `FLOAT` inlet;
+  - through at most three adapters, from the type or one it derives from: `in:INT` finds a
+    `FLOAT` inlet, and `out:FLOAT` an `INT` outlet;
+  - a container's items, one level deep, when the container is the same at both ends and an
+    adapter converts it into itself: `in:ARRAY[INT]` finds an `ARRAY[FLOAT]` inlet.
+
+  Auto-wiring takes the first such port when none fits exactly, and the edge builds the
+  conversion. An adapter converts one way only: `INT → FLOAT` lets an `INT` drag fill a
+  `FLOAT` inlet, not the other way round.
 - **loosely**, when `T` occurs anywhere in its `type`: `in:STRING` also finds an
   `ARRAY[STRING]` inlet, and `in:POOLED` every pooled one. The rule reads the type from the
   inside out and knows no wrapper by name, so it also holds for a wrapper added later.
 
-The nodes that fit exactly come first; the other words rank within each group. A hidden port
-never counts. A node of a library without an index drops out of a token search.
+The nodes that fit exactly come first, then the adapted ones, then the loose ones; the other
+words rank within each group. A hidden port
+never counts. A node of a library without an index drops out of a token search, and the adapters of a
+library without an index or without a node or macro are not followed.

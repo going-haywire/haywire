@@ -38,7 +38,8 @@ see-also: ADR-0014, ADR-0033, ADR-0041, ADR-0043, ADR-0045, ADR-0047, ADR-0070
 *Connecting.*
 
 - Two pins connect when their **wire keys** match: equal ids, or exactly one bare `ADD`
-  slot's wildcard `*` ([ADR 0043](0043-refuse-only-what-breaks.md)). One function,
+  slot's wildcard `*` ([ADR 0043](0043-refuse-only-what-breaks.md)). A port of an open type
+  (`ADD[ARRAY]`) takes the wildcard too ([ADR 0112](0112-an-open-type-takes-any-wire-and-search-follows-conversions.md)). One function,
   `wires_match`, decides it, and the canvas mirrors it.
 - The formal check is positive: an edge's outlet end must be able to be an outlet and its
   inlet end an inlet. There is no table of allowed pairings.

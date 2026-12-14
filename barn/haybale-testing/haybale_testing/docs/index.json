@@ -1,4 +1,18 @@
 {
+  "adapters": [
+    [
+      "haybale-testing:type:TEST_BOOL",
+      "haybale-testing:type:TEST_INT"
+    ],
+    [
+      "haybale-testing:type:TEST_FLOAT",
+      "haybale-testing:type:TEST_STRING"
+    ],
+    [
+      "haybale-testing:type:TEST_INT",
+      "haybale-testing:type:TEST_FLOAT"
+    ]
+  ],
   "examples": {},
   "files": [],
   "library": "haybale-testing",
@@ -1960,6 +1974,17 @@
         }
       ]
     }
+  },
+  "parents": {
+    "haybale-testing:type:TEST_TEMPERATURE": [
+      "haybale-testing:type:TEST_FLOAT"
+    ],
+    "haybale-testing:type:TEST_VISUAL": [
+      "haywire-core:type:STRING"
+    ],
+    "haybale-testing:type:TEST_VISUAL_COUNT": [
+      "haywire-core:type:INT"
+    ]
   },
   "schema": 1,
   "source": {

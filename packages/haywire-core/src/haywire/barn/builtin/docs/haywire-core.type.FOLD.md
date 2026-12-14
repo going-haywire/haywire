@@ -18,3 +18,4 @@ header's hover tooltip.
 - default: `{'value': True}`
 - widget_key: `haywire-core:widget:FoldWidget`
 - color: `#90a4ae`
+- parents: `['haywire-core:type:BOOL']`

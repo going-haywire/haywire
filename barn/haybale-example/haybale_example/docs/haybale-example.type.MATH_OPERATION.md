@@ -10,3 +10,4 @@ A custom type representing simple mathematical operations.
 - default: `{'value': 'add'}`
 - widget_key: `haywire-core:widget:MenuWidget`
 - color: `#ffc107`
+- parents: `['haywire-core:type:STRING']`

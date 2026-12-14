@@ -319,6 +319,20 @@ def test_step_array_takes_its_types_from_the_wired_array(graph_with_library_syst
     assert steps.ports["item"].type_cls is FILE_PATH
 
 
+def test_a_value_that_is_not_an_array_leaves_step_arrays_slot_open(graph_with_library_system):
+    """The slot takes any array (#510), but a single value has no items to step through.
+
+    The edge fails to build, so the slot never grows.
+    """
+    graph = graph_with_library_system
+    number = make_node(graph, "haybale-core:node:IntNumberNode", position=(0, 0)).node
+    steps = _add(graph, "haybale_core.nodes.step_array", "StepArrayNode")
+    _edge(graph, number, "value", steps, "array")
+    graph.force_validation()
+
+    assert steps.ports["item"].wire_key == "*"
+
+
 def test_step_array_once(graph_with_library_system, scans):
     s = _Steps(graph_with_library_system, "once")
     run = _Runner(graph_with_library_system)

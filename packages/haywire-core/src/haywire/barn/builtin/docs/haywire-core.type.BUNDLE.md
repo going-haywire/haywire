@@ -12,3 +12,4 @@ with **Metadata** stamp fields, and take them out with its read fields.
 - wire_type: `haywire-core:wire:DataWire`
 - default: `{'value': {}}`
 - color: `#546e7a`
+- parents: `['haywire-core:type:CARRIER']`
