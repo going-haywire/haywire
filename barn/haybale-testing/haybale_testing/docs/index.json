@@ -1,4 +1,18 @@
 {
+  "adapters": [
+    [
+      "haybale-testing:type:TEST_BOOL",
+      "haybale-testing:type:TEST_INT"
+    ],
+    [
+      "haybale-testing:type:TEST_FLOAT",
+      "haybale-testing:type:TEST_STRING"
+    ],
+    [
+      "haybale-testing:type:TEST_INT",
+      "haybale-testing:type:TEST_FLOAT"
+    ]
+  ],
   "examples": {},
   "files": [],
   "library": "haybale-testing",
