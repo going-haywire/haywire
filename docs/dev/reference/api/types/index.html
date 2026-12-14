@@ -5848,7 +5848,7 @@
 
 <h1 id="builtin-datatypes">Builtin datatypes<a class="headerlink" href="#builtin-datatypes" title="Permanent link">&para;</a></h1>
 <h2 id="add">ADD<a class="headerlink" href="#add" title="Permanent link">&para;</a></h2>
-<p><code>from haywire.api import ADD</code> · type · <a href="../../../adr/0085-a-name-leaves-the-author-api-through-a-deprecation-window/">stable</a> · <a href="https://github.com/going-haywire/haywire/blob/v0.6.11/packages/haywire-core/src/haywire/barn/builtin/types/add.py#L57-L210">source</a></p>
+<p><code>from haywire.api import ADD</code> · type · <a href="../../../adr/0085-a-name-leaves-the-author-api-through-a-deprecation-window/">stable</a> · <a href="https://github.com/going-haywire/haywire/blob/v0.6.11/packages/haywire-core/src/haywire/barn/builtin/types/add.py#L57-L215">source</a></p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ADD</span><span class="p">(</span><span class="n">BaseType</span><span class="p">)</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ADD</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">AnyValue</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">AnyValue</span><span class="p">)</span>
 </span></code></pre></div>
@@ -5880,6 +5880,10 @@ shows what it accepts before the user drags.</p>
 <p>The edge survives the swap and rebuilds against the new type on the next
 validation pass. A handler that declines to retype leaves the pin as it is
 and the edge passing values through untouched.</p>
+<p><code>ADD[T]</code> over a type that leaves its items unset, such as <code>ADD[ARRAY]</code>, is
+decided in shape and open in its items: it takes any array, on whatever wire
+the array's items travel, and a single value fails to build. Its wire key is
+the wildcard, like bare <a href="./#add"><code>ADD</code></a>'s (see <code>is_open</code>).</p>
 <p>Two bare <a href="./#add"><code>ADD</code></a> pins do not connect: neither end has a wire type for the edge to take.</p>
 <p>A bare <a href="./#add"><code>ADD</code></a> accepts an edge of any wire type (data, control or callback), and
 the edge carries the other end's, so a pin grown from it can be any of them.

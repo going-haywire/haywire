@@ -5570,7 +5570,8 @@
 <p><em>Connecting.</em></p>
 <ul>
 <li>Two pins connect when their <strong>wire keys</strong> match: equal ids, or exactly one bare <code>ADD</code>
-  slot's wildcard <code>*</code> (<a href="../0043-refuse-only-what-breaks/">ADR 0043</a>). One function,
+  slot's wildcard <code>*</code> (<a href="../0043-refuse-only-what-breaks/">ADR 0043</a>). A port of an open type
+  (<code>ADD[ARRAY]</code>) takes the wildcard too (<a href="../0112-an-open-type-takes-any-wire-and-search-follows-conversions/">ADR 0112</a>). One function,
   <code>wires_match</code>, decides it, and the canvas mirrors it.</li>
 <li>The formal check is positive: an edge's outlet end must be able to be an outlet and its
   inlet end an inlet. There is no table of allowed pairings.</li>

@@ -5767,8 +5767,12 @@ which examples use a node, without building anything.</p>
 </thead>
 <tbody>
 <tr>
-<td>Node search (Shift+A)</td>
-<td><code>in:T</code>, <code>out:T</code> and <code>type:T</code> keep the nodes with a port of type <code>T</code> that takes the wire the way auto-wiring would; during a drag the search opens with the token for the dragged type (<a href="#node-search-tokens">node search</a>)</td>
+<td>Node search (Shift+A, or a click on empty canvas during a drag)</td>
+<td><code>in:T</code>, <code>out:T</code> and <code>type:T</code> keep the nodes with a port of type <code>T</code> that takes the wire the way auto-wiring would, directly or through the adapters of the loaded libraries; during a drag the search opens with the token for the dragged type (<a href="#node-search-tokens">node search</a>)</td>
+</tr>
+<tr>
+<td>Auto-wiring</td>
+<td>the adapters, to wire a port the dragged type reaches through them when none fits exactly</td>
 </tr>
 <tr>
 <td>Component Detail</td>
@@ -5809,19 +5813,25 @@ which examples use a node, without building anything.</p>
 </span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">      </span><span class="nt">&quot;examples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;path_demo.haywire&quot;</span><span class="p">]</span>
 </span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">  </span><span class="p">},</span>
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">  </span><span class="nt">&quot;examples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="nt">&quot;path_demo.haywire&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">      </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Resolve an example&#39;s file&quot;</span><span class="p">,</span>
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">      </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;…&quot;</span><span class="p">,</span>
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">      </span><span class="nt">&quot;uses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;haybale-example:node:PathDemoNode&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;path_resolved&quot;</span><span class="p">]},</span>
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">      </span><span class="nt">&quot;libraries&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;haybale-core&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;haybale-example&quot;</span><span class="p">]</span>
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">  </span><span class="p">},</span>
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">  </span><span class="nt">&quot;files&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">    </span><span class="p">{</span><span class="nt">&quot;path&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assets/swatch.png&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">79</span><span class="p">},</span>
-</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">    </span><span class="p">{</span><span class="nt">&quot;path&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;path_demo.haywire&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">13444</span><span class="p">}</span>
-</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="w">  </span><span class="p">]</span>
-</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="p">}</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">  </span><span class="nt">&quot;adapters&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="p">[</span><span class="s2">&quot;haybale-example:type:TEMPERATURE&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;haywire-core:type:FLOAT&quot;</span><span class="p">]</span>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">  </span><span class="p">],</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">  </span><span class="nt">&quot;parents&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">    </span><span class="nt">&quot;haybale-example:type:TEMPERATURE&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;haywire-core:type:FLOAT&quot;</span><span class="p">]</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">  </span><span class="p">},</span>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">  </span><span class="nt">&quot;examples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">    </span><span class="nt">&quot;path_demo.haywire&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">      </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Resolve an example&#39;s file&quot;</span><span class="p">,</span>
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">      </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;…&quot;</span><span class="p">,</span>
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">      </span><span class="nt">&quot;uses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;haybale-example:node:PathDemoNode&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;path_resolved&quot;</span><span class="p">]},</span>
+</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="w">      </span><span class="nt">&quot;libraries&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;haybale-core&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;haybale-example&quot;</span><span class="p">]</span>
+</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="w">  </span><span class="p">},</span>
+</span><span id="__span-0-35"><a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="w">  </span><span class="nt">&quot;files&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-0-36"><a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="w">    </span><span class="p">{</span><span class="nt">&quot;path&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assets/swatch.png&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">79</span><span class="p">},</span>
+</span><span id="__span-0-37"><a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a><span class="w">    </span><span class="p">{</span><span class="nt">&quot;path&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;path_demo.haywire&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">13444</span><span class="p">}</span>
+</span><span id="__span-0-38"><a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="w">  </span><span class="p">]</span>
+</span><span id="__span-0-39"><a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="p">}</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -5869,7 +5879,7 @@ which examples use a node, without building anything.</p>
 </tr>
 <tr>
 <td><code>ports[].wire</code></td>
-<td>The wire key: the wire type's id, <code>*</code> for a bare <code>ADD</code> slot, <code>null</code> without a wire type.</td>
+<td>The wire key: the wire type's id, <code>*</code> for a slot whose wire is not known yet (a bare <code>ADD</code>, or an open type such as <code>ADD[ARRAY]</code>, <a href="../../../adr/0112-an-open-type-takes-any-wire-and-search-follows-conversions/">ADR 0112</a>), <code>null</code> without a wire type.</td>
 </tr>
 <tr>
 <td><code>ports[].type</code></td>
@@ -5882,6 +5892,14 @@ which examples use a node, without building anything.</p>
 <tr>
 <td><code>nodes.*.examples</code></td>
 <td>The library's examples that place the node.</td>
+</tr>
+<tr>
+<td><code>adapters</code></td>
+<td>Every adapter of the library as <code>[from, to]</code>, the registry keys of the types it converts, sorted. Read from the adapter records <code>haywire docs</code> extracts, so nothing is built. An index without the field has none.</td>
+</tr>
+<tr>
+<td><code>parents</code></td>
+<td>Each type of the library that derives from registered types, with their registry keys, nearest first. An edge passes a value into a port of a type it derives from, and converts it through that type's adapters.</td>
 </tr>
 <tr>
 <td><code>examples</code></td>
@@ -6012,7 +6030,9 @@ its examples from it, by label and description; the rows are inert, since the ex
 nodes nobody can run before the library is installed. Without a readable index, or without
 examples, there is no tab and the header links the example folder instead.
 <code>haybale-marketplace_find_nodes</code> searches its nodes; their labels are not in the index, so
-words match the name in the registry key (<code>FaceMask</code> reads as "Face Mask").</p>
+words match the name in the registry key (<code>FaceMask</code> reads as "Face Mask"). A port fits
+through the conversions of the loaded libraries and of the library's own index, as it would
+once the library is installed.</p>
 <h2 id="node-search-tokens">Node search tokens<a class="headerlink" href="#node-search-tokens" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -6042,19 +6062,32 @@ words match the name in the registry key (<code>FaceMask</code> reads as "Face M
 </table>
 <p><code>T</code> is a type's registry id (<code>IMAGE</code>) or key (<code>haybale-image:type:IMAGE</code>), in any case, with
 its items in brackets or without: <code>ARRAY[STRING]</code>, <code>POOLED[ARRAY]</code>, <code>ARRAY</code>. A type without
-its items takes any. During a drag the search opens with the dragged pin's type written out
-(<code>in:ARRAY[FILE_PATH]</code>).</p>
-<p>A port fits <code>T</code> in one of two ways:</p>
+its items takes any, on either side: <code>in:ARRAY[FILE_PATH]</code> finds Step Array's <code>ADD[ARRAY]</code>
+slot exactly. During a drag, Shift+A or a click on empty canvas away from every pin the wire
+fits opens the search there, with the dragged pin's type written out (<code>in:ARRAY[FILE_PATH]</code>).</p>
+<p>A port fits <code>T</code> in one of three ways:</p>
 <ul>
 <li><strong>exactly</strong>, when its <code>data_type</code> is <code>T</code>: a wire of type <code>T</code> fills it. <code>in:STRING</code> finds a
-  <code>STRING</code>, a <code>POOLED[STRING]</code> and an <code>ADD[STRING]</code> inlet this way. Auto-wiring takes only
-  these.</li>
-<li><strong>loosely</strong>, when <code>T</code> occurs anywhere in its <code>type</code>: <code>in:STRING</code> also finds an
-  <code>ARRAY[STRING]</code> inlet, and <code>in:POOLED</code> every pooled one. The rule reads the type from the
-  inside out and knows no wrapper by name, so it also holds for a wrapper added later.</li>
+  <code>STRING</code>, a <code>POOLED[STRING]</code> and an <code>ADD[STRING]</code> inlet this way. Auto-wiring takes these
+  first.</li>
+<li><strong>adapted</strong>, when an edge converts the type the value leaves into the type it arrives at,
+  as the loaded libraries' indexes (<code>adapters</code>, <code>parents</code>) tell it:</li>
+<li>into a type it derives from, with no adapter: <code>in:TEMPERATURE</code> finds a <code>FLOAT</code> inlet;</li>
+<li>through at most three adapters, from the type or one it derives from: <code>in:INT</code> finds a
+    <code>FLOAT</code> inlet, and <code>out:FLOAT</code> an <code>INT</code> outlet;</li>
+<li>a container's items, one level deep, when the container is the same at both ends and an
+    adapter converts it into itself: <code>in:ARRAY[INT]</code> finds an <code>ARRAY[FLOAT]</code> inlet.</li>
 </ul>
-<p>The nodes that fit exactly come first; the other words rank within each group. A hidden port
-never counts. A node of a library without an index drops out of a token search.</p>
+<p>Auto-wiring takes the first such port when none fits exactly, and the edge builds the
+  conversion. An adapter converts one way only: <code>INT → FLOAT</code> lets an <code>INT</code> drag fill a
+  <code>FLOAT</code> inlet, not the other way round.
+- <strong>loosely</strong>, when <code>T</code> occurs anywhere in its <code>type</code>: <code>in:STRING</code> also finds an
+  <code>ARRAY[STRING]</code> inlet, and <code>in:POOLED</code> every pooled one. The rule reads the type from the
+  inside out and knows no wrapper by name, so it also holds for a wrapper added later.</p>
+<p>The nodes that fit exactly come first, then the adapted ones, then the loose ones; the other
+words rank within each group. A hidden port
+never counts. A node of a library without an index drops out of a token search, and the adapters of a
+library without an index or without a node or macro are not followed.</p>
 
 
 

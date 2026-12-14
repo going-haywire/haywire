@@ -6830,8 +6830,13 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Wire key</strong></td>
-<td>What a pin is matched by: its wire type's id, or <code>*</code> for a bare <code>ADD</code> slot, which matches any wire key except another <code>*</code>. Two pins may link when their keys match (<code>wires_match</code>)</td>
+<td>What a pin is matched by: its wire type's id, or <code>*</code> for a bare <code>ADD</code> slot or a port of an <strong>Open type</strong>, which matches any wire key except another <code>*</code>. Two pins may link when their keys match (<code>wires_match</code>)</td>
 <td>—</td>
+</tr>
+<tr>
+<td><strong>Open type</strong></td>
+<td>A type that leaves an item type unset, at any depth: <code>ARRAY</code>, <code>ADD[ARRAY]</code> (<code>is_open</code>). It has no wire type yet, since a container travels on its items' wire, so its port takes any wire key (<code>*</code>), and an edge into it passes any items while still needing the same shape. See <a href="../../adr/0112-an-open-type-takes-any-wire-and-search-follows-conversions/">ADR 0112</a></td>
+<td>undecided type (that is a bare <code>ADD</code>, which takes any shape)</td>
 </tr>
 <tr>
 <td><strong>Pin kind</strong></td>
@@ -7362,7 +7367,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Library index</strong></td>
-<td><code>&lt;module&gt;/docs/index.json</code>, written by <strong>haywire docs</strong>: every node and macro of a library with the ports it has when built with its defaults (direction, wire key, the port's type written out and the type a value travels as), the library's <strong>Example</strong>s with what each places and wires, and where the library was published from. Lets node search filter by port, and Component Detail list examples, without building a node. See <a href="../files/library-index/">the library index</a></td>
+<td><code>&lt;module&gt;/docs/index.json</code>, written by <strong>haywire docs</strong>: every node and macro of a library with the ports it has when built with its defaults (direction, wire key, the port's type written out and the type a value travels as), each adapter as the pair of types it converts, each type's registered parents, the library's <strong>Example</strong>s with what each places and wires, and where the library was published from. Lets node search filter by port (exactly, adapted or loosely), auto-wiring take a port through adapters, and Component Detail list examples, without building a node. See <a href="../files/library-index/">the library index</a></td>
 <td>port index, node index</td>
 </tr>
 <tr>

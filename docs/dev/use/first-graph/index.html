@@ -5808,15 +5808,18 @@ node gives Print its message. Then run it.</p>
    <strong>Text</strong>. A Text node holds a line you type.</li>
 </ol>
 <p>The words you type can come in any order. ↑ and ↓ move through the results, Esc closes the
-search. Press Shift+A while you drag a wire from a pin, and the search opens with <code>in:EXEC</code>
-or <code>in:IMAGE</code> already typed: it lists only the nodes the wire fits, and the one you pick is
-wired to it (<a href="../../reference/files/library-index/#node-search-tokens">the search tokens</a>). Right-clicking an empty spot opens a menu that lists every node by category instead;
+search. Click an empty spot (or press Shift+A) while you drag a wire from a pin, and the
+search opens there with <code>in:EXEC</code> or <code>in:IMAGE</code> already typed: it lists only the nodes the wire fits, those that take its type
+through a conversion after the others (an <code>INT</code> wire into a <code>FLOAT</code> inlet), and the one you
+pick is wired to it (<a href="../../reference/files/library-index/#node-search-tokens">the search tokens</a>). Right-clicking an empty spot opens a menu that lists every node by category instead;
 its magnifier icon opens the same search. To move a node, drag it by its title; Cmd+Z
 (Ctrl+Z) undoes a step.</p>
 <h2 id="3-two-wires">3. Two wires<a class="headerlink" href="#3-two-wires" title="Permanent link">&para;</a></h2>
 <p>The round dots on a node's edges are its <strong>pins</strong>: inlets on the left, outlets on the right.
-A wire runs from an outlet to an inlet. Click the first pin, then click the second; Esc
-cancels a wire you started.</p>
+A wire runs from an outlet to an inlet. Click the first pin, then click the second. A click
+near a pin the wire fits connects to it; a click on an empty spot away from every such pin
+opens the node search instead. Esc cancels a wire you started; with the search open, the first
+Esc closes the search and hands the wire back.</p>
 <ol>
 <li>Click <strong>Execute</strong> on Begin Play Event, then <strong>Execution Signal</strong> on the left of Print. A
    blue <strong>control</strong> wire joins them: Print runs after Begin Play Event.</li>
