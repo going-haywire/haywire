@@ -51,7 +51,7 @@ version = "0.0.40"
 
 # ── authored here ───────────────────────────────────────────────────────────
 requires-python = ">=3.12"
-readme = "README.md"
+readme = "README.md"            # the PyPI project page; the marketplace reads OVERVIEW.md
 license = { text = "MIT" }
 
 # CANON. The only descriptive-adjacent field this file owns outright.
