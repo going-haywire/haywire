@@ -463,11 +463,9 @@ async def test_a_node_dropped_from_a_dragged_link_on_the_stage_lands_on_stage_li
     """
     opened = await _editor(studio_user, studio, ((0.0, 0.0), (0.0, 0.0)), key=_ANNOTATION)
     (source,) = opened.nodes
-    (pin,) = [
-        p
-        for p in NodeInstanceInspector(_graph(opened).get_node_wrapper(source).node).ports()
-        if p.id == "right_0"
-    ]
+    wrapper = _graph(opened).get_node_wrapper(source)
+    assert wrapper is not None
+    (pin,) = [p for p in NodeInstanceInspector(wrapper.node).ports() if p.id == "right_0"]
     pending = {
         "pin_id": pin.id,
         "node_id": source,
