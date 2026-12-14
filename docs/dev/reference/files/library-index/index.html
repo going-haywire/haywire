@@ -5495,6 +5495,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-library-not-installed-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A library not installed yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#node-search-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5697,6 +5708,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-library-not-installed-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A library not installed yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#node-search-tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5751,6 +5773,14 @@ which examples use a node, without building anything.</p>
 <tr>
 <td>Component Detail</td>
 <td>the <em>Examples</em> panel: every example of every loaded library that places the component</td>
+</tr>
+<tr>
+<td>Library Detail (marketplace)</td>
+<td>the <em>Examples</em> tab: what an installed library ships beside what is on this machine; for a library not installed, the examples of the catalog row's release, fetched from the library's repository (<a href="#a-library-not-installed-yet">not installed yet</a>)</td>
+</tr>
+<tr>
+<td><code>haybale-marketplace_find_nodes</code></td>
+<td>node search's query over installed and available libraries, for an agent: each node with its library, whether it is installed, its ports and its examples</td>
 </tr>
 <tr>
 <td>Share preflight</td>
@@ -5961,10 +5991,28 @@ files into the folder:</p>
 files themselves: a library of the project from its <code>examples_path</code>, any other installed
 library from its folder of the Examples volume. Each row shows the graph's label, its library
 and author, and its file; hovering shows its description, its version and the node's ports it
-wires (from the graph's metadata). A download newer than the installed library says so: its
+wires (from the graph's metadata). A click opens the graph-file menu, what can be done with
+a graph (Load into Haystack, …), without the file browser's entries for the file: the raw
+graph means nothing to a user. The Library Detail's
+<em>Examples</em> tab lists the same graphs of one library, beside those of its release not downloaded
+yet, which stay inert. A download newer than the installed library says so: its
 examples may use what the installed version lacks.</p>
 <p><strong>Known gap:</strong> a raw URL serves a file kept in Git LFS as its pointer file. The size check
 catches it, names the file, and the download fails as a whole.</p>
+<h2 id="a-library-not-installed-yet">A library not installed yet<a class="headerlink" href="#a-library-not-installed-yet" title="Permanent link">&para;</a></h2>
+<p>A library only in the catalog has no index on disk, but its repository has one: the file is
+committed with the library. <code>fetch_row_index</code> (<code>haywire.core.marketstall.row_index</code>) fetches
+it from the catalog row's <code>origin</code> at the row's ref, the release the row would install: the
+tag <code>install_spec</code> names, or, for a PyPI row, its <code>ref</code>, with the module folder below its
+<code>path</code> (<a href="../marketstall-toml/">marketstall.toml</a>). It goes through the documentation cache, so
+a library fetched once is read again offline. An index whose <code>version</code> is not the row's is
+not read, so what is shown is always what would be installed.</p>
+<p>The Library Detail of such a library shows an <em>Examples</em> tab beside its <em>Overview</em> that lists
+its examples from it, by label and description; the rows are inert, since the examples place
+nodes nobody can run before the library is installed. Without a readable index, or without
+examples, there is no tab and the header links the example folder instead.
+<code>haybale-marketplace_find_nodes</code> searches its nodes; their labels are not in the index, so
+words match the name in the registry key (<code>FaceMask</code> reads as "Face Mask").</p>
 <h2 id="node-search-tokens">Node search tokens<a class="headerlink" href="#node-search-tokens" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

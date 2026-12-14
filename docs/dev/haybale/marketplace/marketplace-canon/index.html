@@ -5793,10 +5793,28 @@ other package imports it or depends on it.</p>
 <li><strong>Publishing is not here.</strong> Making a feed is <code>haybale-share</code>'s Share editor and
   <a href="../../../reference/cli/share/"><code>haywire share</code></a> (<a href="../../../guides/sharing-libraries/">sharing libraries</a>); the marketplace
   only reads feeds.</li>
-<li><strong>Examples download from the Library Detail.</strong> Its <em>Examples</em> row downloads an installed
-  library's examples into the project's Examples volume, or updates an older download, through
-  <code>example_download</code> in <code>haywire.api.workbench</code>; the rules (stamp, versions, all or nothing)
-  are core's: <a href="../../../reference/files/library-index/#getting-a-librarys-examples">getting a library's examples</a>.</li>
+<li><strong>Examples download from the Library Detail.</strong> Its <em>Examples</em> row, in the header of an
+  installed library, downloads the library's examples into the project's Examples volume, or
+  updates an older download, through <code>example_download</code> in <code>haywire.api.workbench</code>; the rules
+  (stamp, versions, all or nothing) are core's:
+  <a href="../../../reference/files/library-index/#getting-a-librarys-examples">getting a library's examples</a>.
+  A library not installed has no such row: its examples would place nodes nobody can run.</li>
+<li><strong>The <em>Examples</em> tab lists a library's examples</strong>, by label and description, second after
+  <em>Overview</em>, when there are any. For an installed library they are what its release ships (its
+  library index) and what is on this machine (<code>NodeFactory.library_examples</code>); a click on one on
+  this machine opens haybale-studio's graph-file menu (Load into Haystack, …, never an editor:
+  the raw graph means nothing to a user), and the others are inert until downloaded. A library not
+  installed shows two tabs, <em>Overview</em> and <em>Examples</em>: its examples come from its
+  <a href="../../../reference/files/library-index/">library index</a> in its repository at the catalog row's
+  ref (<code>fetch_row_index</code> in <code>haywire.core.marketstall.row_index</code>, through the <code>fetch_doc</code> cache)
+  and are inert. Without a tab the header links the example folder instead.</li>
+<li><strong>Agents find nodes before installing.</strong> <code>haybale-marketplace_find_nodes</code> takes node search's
+  query (<code>in:IMAGE out:MASK face</code>, <code>lib:audio</code>;
+  <a href="../../../reference/files/library-index/#node-search-tokens">node search tokens</a>) over the
+  installed libraries and the available ones, whose indexes it fetches the same way. Each node
+  comes with its library, whether that library is installed, its ports and the examples of its
+  library that place it. A node of an available library is known by its registry key only, so
+  words match the key's name.</li>
 </ul>
 
 

@@ -5911,8 +5911,11 @@ marketplace's inline section, and in the project cache — see
 </span><span id="__span-0-68"><a id="__codelineno-0-68" name="__codelineno-0-68" href="#__codelineno-0-68"></a><span class="n">install_spec</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;haybale-studio @ git+https://github.com/going-haywire/haywire.git@v0.0.40#subdirectory=barn/haybale-studio&quot;</span>
 </span><span id="__span-0-69"><a id="__codelineno-0-69" name="__codelineno-0-69" href="#__codelineno-0-69"></a><span class="n">source</span><span class="w">            </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;git&quot;</span>
 </span></code></pre></div>
-<p>A PyPI-published row is shorter — the install spec is a plain requirement and
-there is no repository to resolve paths against:</p>
+<p>A PyPI-published row installs by a plain requirement, which names no commit and no
+folder. So that its paths still resolve, the row carries both itself, as <code>ref</code> (the
+release tag) and <code>path</code> (the package's folder in the repository), and only then: a
+row whose <code>install_spec</code> names them never carries these two, so no two fields can
+disagree.</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">[[haybales]]</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">name</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;haybale-image&quot;</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">version</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;1.0.0&quot;</span>
@@ -5920,7 +5923,14 @@ there is no repository to resolve paths against:</p>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">description</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Image processing nodes for haywire&quot;</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">source</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;pypi&quot;</span>
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">install_spec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;haybale-image==1.0.0&quot;</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">ref</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;v1.0.0&quot;</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">path</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;barn/haybale-image&quot;</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">origin</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/going-haywire/haywire&quot;</span>
 </span></code></pre></div>
+<p>A consumer reads a PyPI row's files (its notes, its <a href="../library-index/">library index</a>,
+its examples) at <code>ref</code>, the release the row installs. A PyPI row built without a tag
+(<code>haywire share</code> on a checkout that has none yet) has neither field, and its paths do
+not resolve.</p>
 <p>A PyPI row is written when the project declares
 <code>[tool.haywire.marketstall].distribute = "pypi"</code> — see
 <a href="#distribute"><code>distribute</code></a> below.</p>
@@ -6070,6 +6080,18 @@ they appear. The runtime dataclass is <code>Haybale</code>
 <td><code>"haybale-core @ git+https://…@v0.0.40#subdirectory=barn/haybale-core"</code></td>
 </tr>
 <tr>
+<td><code>ref</code></td>
+<td>—</td>
+<td>generated — the release tag, on a <code>pypi</code> row only</td>
+<td><code>"v0.0.40"</code></td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>—</td>
+<td>generated — the package's folder in the repository, on a <code>pypi</code> row only</td>
+<td><code>"barn/haybale-image"</code></td>
+</tr>
+<tr>
 <td><code>source</code></td>
 <td>—</td>
 <td>generated — <code>"git"</code> (wizard) / <code>"pypi"</code> (CI script) / <code>"local"</code> (a row read from a haybale.toml on disk, never published)</td>
@@ -6117,9 +6139,10 @@ they appear. The runtime dataclass is <code>Haybale</code>
 <ul>
 <li><strong>copy</strong> — 18 fields pass through untouched. A marketstall row is mostly a
   verbatim <code>haybale.toml</code>.</li>
-<li><strong>generated</strong> — 3 fields the library cannot state itself: <code>install_spec</code>
-  (name + origin + tag + subdirectory), <code>source</code>, and <code>require</code> (the framework
-  floor projected out of <code>[project] dependencies</code>).</li>
+<li><strong>generated</strong> — 5 fields the library cannot state itself: <code>install_spec</code>
+  (name + origin + tag + subdirectory), <code>source</code>, <code>require</code> (the framework
+  floor projected out of <code>[project] dependencies</code>), and, on a <code>pypi</code> row whose
+  <code>install_spec</code> names neither, <code>ref</code> and <code>path</code> (the tag and the subdirectory).</li>
 <li><strong>not persisted / refresh-owned</strong> — 6 fields belonging to the consumer's
   cache, never written by a publisher.</li>
 </ul>
