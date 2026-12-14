@@ -1,7 +1,7 @@
 """Components backed by files rather than Python modules.
 
-``DocumentRegistry`` registers every file of one suffix under a claimed
-folder, parsing each into an element that satisfies ``RegisteredClass``. File
+``DocumentRegistry`` registers every file of one suffix directly inside a
+claimed folder, parsing each into an element that satisfies ``RegisteredClass``. File
 events map onto the same lifecycle a class registry emits, so a consumer
 subscribed to component changes cannot tell the two apart.
 """
@@ -72,13 +72,10 @@ class DocumentRegistry[T: RegisteredClass](ComponentRegistry[T]):
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def _claims(self, file_path: str) -> bool:
-        """Whether this registry handles ``file_path``.
+        """Return whether ``file_path`` is a ``SUFFIX`` file directly inside a registered folder.
 
-        The watcher routes every file of the library here, the library root's
-        included, so the registry decides: a ``SUFFIX`` file directly inside a
-        folder registered with :meth:`add_folder`, the files its startup load
-        reads. A ``.json`` elsewhere in a library (``docs/index.json``) is not a
-        catalog entry.
+        A registered folder is one passed to :meth:`add_folder`; a file in its
+        subfolders, or anywhere else, is not claimed.
         """
         if not self.SUFFIX or not file_path.endswith(self.SUFFIX):
             return False

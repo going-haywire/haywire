@@ -417,6 +417,8 @@ def test_the_watcher_reloads_catalog_files_and_leaves_the_library_index_alone(tm
     try:
         index = write(docs_dir / "index.json", {"library": "haybale-x", "pages": []})
         write(entry_file, {**OMDB_DEMO, "scale": 2})
+        # The catalog save is what the test waits for. The index is queued before
+        # it, so an index the catalog wrongly claimed would show up in ``events`` first.
         handler.on_modified(FileModifiedEvent(str(index)))
         handler.on_modified(FileModifiedEvent(str(entry_file)))
 

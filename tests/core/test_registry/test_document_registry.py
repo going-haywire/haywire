@@ -105,7 +105,6 @@ def test_unchanged_content_on_modify_emits_nothing(tmp_path):
     doc.write_text("hello")
     identity = _identity(str(tmp_path))
     reg = _registry(tmp_path)
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
 
     batches = []
     reg.add_batch_event_subscriber(lambda b: batches.append(list(b)))
@@ -122,7 +121,6 @@ def test_changed_content_on_modify_emits_reloaded(tmp_path):
     doc.write_text("hello")
     identity = _identity(str(tmp_path))
     reg = _registry(tmp_path)
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
 
     doc.write_text("goodbye")
     batches = []
@@ -140,7 +138,6 @@ def test_a_deleted_file_unregisters_and_emits_removed(tmp_path):
     doc.write_text("hello")
     identity = _identity(str(tmp_path))
     reg = _registry(tmp_path)
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
 
     doc.unlink()
     batches = []
@@ -160,7 +157,6 @@ def test_a_parse_failure_keeps_the_key_and_emits_reload_failed(tmp_path):
     doc.write_text("good")
     identity = _identity(str(tmp_path))
     reg = _registry(tmp_path, fail_on="BROKEN")
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
 
     doc.write_text("BROKEN")
     batches = []
@@ -194,9 +190,9 @@ def test_remove_folder_unregisters_them_again(tmp_path):
     assert reg.list_names() == []
 
 
-@pytest.mark.parametrize("where", ["subfolder", "sibling"])
-def test_a_file_outside_the_registered_folder_is_not_claimed(tmp_path, where):
-    """The watcher offers every file of a library; only the registered folder's own count.
+@pytest.mark.parametrize("other_folder", ["claimed/nested", "docs"], ids=["subfolder", "sibling"])
+def test_a_file_outside_the_registered_folder_is_not_claimed(tmp_path, other_folder):
+    """#519: the watcher offers every file of a library; only the registered folder's own count.
 
     A subfolder's file is refused too: the startup load reads the folder's
     files, not its subfolders'.
@@ -205,8 +201,8 @@ def test_a_file_outside_the_registered_folder_is_not_claimed(tmp_path, where):
 
     claimed = tmp_path / "claimed"
     claimed.mkdir()
-    other = claimed / "nested" if where == "subfolder" else tmp_path / "docs"
-    other.mkdir()
+    other = tmp_path / other_folder
+    other.mkdir(parents=True)
     doc = other / "index.txt"
     doc.write_text("hello")
     reg = _registry(claimed)
