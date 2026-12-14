@@ -1132,10 +1132,6 @@
  "tests/studio/test_file_viewer_on_focus.py": {
   "mocks": 1
  },
- "tests/studio/test_graph_editor_on_focus.py": {
-  "mocks": 2,
-  "private": 3
- },
  "tests/studio/test_haystack_editor_remove.py": {
   "call_asserts": 14,
   "mocks": 13,
