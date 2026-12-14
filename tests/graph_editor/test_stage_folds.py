@@ -1,84 +1,68 @@
-"""A fold toggled from a stage card flips the node's one fold state, and the patch card follows."""
+"""A fold opened on a stage card opens the node's one fold, and the patch card follows.
+
+A node has one open state per fold, which both of its cards draw. A real graph editor
+(``tests/graph_editor/real_editor.py``) holds a Fold Probe on the stage, its ``advanced`` fold closed;
+a test clicks the fold's header on the stage card and reads the node and both cards on the page.
+"""
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
-from haywire.ui.skin.factory import SkinFactory
+from haywire.ui.components.number.drag import NumberDrag
+from tests.graph_editor.real_editor import OpenGraph, canvases_of, open_graph_editor
+from tests.graph_editor.test_graph_editor_views import _on_stage, _show, _view, _view_on_screen
+from tests.ui.user_wait import eventually
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-_CLIENT: list[Any] = []
-
-
-def _noop_page() -> None:
-    pass
+_FOLDS = "haybale-testing:node:FoldProbeNode"
 
 
 @pytest.fixture
-def nicegui_slot_context():
-    """Keep a valid NiceGUI default slot active (copied from ``tests/ui/skin/conftest.py``)."""
-    from nicegui import Client
-
-    if not _CLIENT:
-        _CLIENT.append(Client(cast(Any, _noop_page), request=None))
-    with _CLIENT[0]:
-        yield
+def anyio_backend() -> str:
+    return "asyncio"
 
 
-def _render(factory: SkinFactory, wrapper, *, on_stage: bool, route=None):
-    key = factory._skin_registry.get_default_skin_registry_key()
-    assert key
-    with ui.element("div"):
-        card = factory.render(key, wrapper, on_stage=on_stage, route=route)
-    assert card is not None
-    return card.get_card()
+def _cards(user: Any, opened: OpenGraph) -> dict[str, Any]:
+    """The element holding the node's card on each canvas that has drawn one, by view."""
+    node = opened.nodes[0]
+    found = {}
+    for canvas in canvases_of(user, opened):
+        card = next((el for el in canvas.descendants() if el.props.get("data-node-id") == node), None)
+        if card is not None:
+            found[_view(canvas)] = card
+    return found
 
 
-def _header(card):
-    headers = [e for e in card.descendants() if "data-hw-fold-id" in e._props]
-    assert len(headers) == 1
-    return headers[0]
+def _fields(card: Any) -> int:
+    return len([el for el in card.descendants() if isinstance(el, NumberDrag)])
 
 
-def _labels(card) -> list[str]:
-    return [e.text for e in card.descendants() if isinstance(e, ui.label)]
+def _header(card: Any, fold: str) -> Any:
+    return next((el for el in card.descendants() if el.props.get("data-hw-fold-id") == fold), None)
 
 
-def test_toggling_a_fold_on_a_stage_card_changes_the_node_and_the_patch_follows(
-    library_system, nicegui_slot_context
-) -> None:
-    from haybale_testing.nodes.testbed.display_probe import DisplayProbeNode
-    from haywire.barn.builtin.types import FLOAT
+async def test_opening_a_fold_on_a_stage_card_opens_it_on_the_node_and_the_patch_card(studio_user, studio):
+    opened = await open_graph_editor(
+        studio_user, studio, nodes=[_FOLDS], prepare=_on_stage(0, open_view="patch")
+    )
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    _show(studio_user, "stage")
+    assert await eventually(lambda: _view_on_screen(studio_user) == "stage")
+    assert await eventually(lambda: set(_cards(studio_user, opened)) == {"patch", "stage"})
+    node = opened.entry.graph.get_node_wrapper(opened.nodes[0]).node
+    assert node.value("advanced") is False
+    closed = {view: _fields(card) for view, card in _cards(studio_user, opened).items()}
+    header = _header(_cards(studio_user, opened)["stage"], "advanced")
+    assert header is not None, "the stage card draws the fold"
 
-    factory = library_system.injector.get(SkinFactory)
-    graph = BaseGraph(filestem="stage folds", validation_scheduler=SyncScheduler())
-    wrapper = graph.create_node_wrapper(DisplayProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-    with wrapper.node.fold("Adv", default=False):
-        wrapper.node.add(
-            FLOAT.as_config(
-                "eps", label="Epsilon", default=1.0, widget_key="haywire-core:widget:NumberWidget"
-            )
-        )
-    fold_id = _header(_render(factory, wrapper, on_stage=True))._props["data-hw-fold-id"]
-    assert wrapper.node.value(fold_id) is False
+    UserInteraction(studio_user, {header}, None).click()
+    opened.entry.graph.force_validation()
 
-    from haywire.core.access import LevelMode
-    from haywire.core.graph.edit_route import EditRoute
-    from haywire.core.graph.editor import Editor
-
-    editor = Editor(graph, library_system.get_node_factory())
-    route = EditRoute(lambda: editor, lambda: LevelMode.EDIT)
-    stage_card = _render(factory, wrapper, on_stage=True, route=route)
-    click = next(h for h in _header(stage_card)._event_listeners.values() if h.type == "click")
-    click.handler()
-
-    assert wrapper.node.value(fold_id) is True
-    assert "Epsilon" in _labels(_render(factory, wrapper, on_stage=True))
-    assert "Epsilon" in _labels(_render(factory, wrapper, on_stage=False))
+    assert node.value("advanced") is True
+    assert await eventually(lambda: _fields(_cards(studio_user, opened)["patch"]) == closed["patch"] + 1)
+    assert _fields(_cards(studio_user, opened)["stage"]) == closed["stage"] + 1

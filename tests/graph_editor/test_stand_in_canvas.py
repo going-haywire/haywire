@@ -1,75 +1,74 @@
-"""The graph editor reads a stand-in node like any other: the toolbar gates and the canvas.
+"""The graph editor treats a stand-in node like any other: its card, its redraw and its toolbar.
 
-Each test runs for both causes of a stand-in: a node whose library is missing, and a
-node whose constructor raises (see tests/core/test_node/test_stand_in.py).
+A stand-in holds a node that could not be built, so its wrapper carries a node of another class
+(``tests/core/test_node/test_stand_in.py``). Each test runs for both causes: a node whose library is
+missing, and a node whose constructor raises. A real graph editor
+(``tests/graph_editor/real_editor.py``) opens the graph as if from its file, the stand-in in it; a
+test reads the card on the canvas and the toolbar the browser's selection opens.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haybale_graph_editor.panels._gating import is_reroute_node
-from haybale_graph_editor.panels._selection_forms import node_appearance_subject
-from haybale_graph_editor.states.edit_state import EditState
-from haywire.core.graph.types import ChangeReason, ValidationResult
-from tests.conftest import edit_route
+from haywire.api.workbench import hui
+from tests.graph_editor.real_editor import OpenGraph, canvas_of, open_graph_editor
+from tests.graph_editor.test_selection_toolbar_provider import _buttons, _toolbar
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _UNKNOWN = "haybale-testing:node:NoSuchNode"
+_PRINT = "haybale-testing:node:PrintProbeNode"
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
 @pytest.fixture(params=["unknown_key", "constructor_raises"])
-def stand_in(request, graph_with_library_system, construction_fails):
-    if request.param == "unknown_key":
-        key = _UNKNOWN
-    else:
-        from haybale_testing.nodes.testbed.print_probe import PrintProbeNode
+async def stand_in(request, studio_user, studio, construction_fails) -> OpenGraph:
+    """An editor on a graph holding one stand-in, its card on the canvas."""
 
-        key = PrintProbeNode.class_identity.registry_key
-        construction_fails(1)
-    wrapper = graph_with_library_system.create_node_wrapper(key, position=(10.0, 20.0))
-    assert wrapper is not None
-    assert wrapper.is_stand_in
-    if request.param == "constructor_raises":
-        assert wrapper.state.error_instantiate is not None
-    return graph_with_library_system, wrapper
+    def prepare(entry: Any) -> None:
+        if request.param == "constructor_raises":
+            construction_fails(1)
+        key = _UNKNOWN if request.param == "unknown_key" else _PRINT
+        wrapper = entry.graph.create_node_wrapper(key, position=(10.0, 20.0))
+        assert wrapper is not None
+        assert wrapper.is_stand_in
+        if request.param == "constructor_raises":
+            assert wrapper.state.error_instantiate is not None
 
-
-def _selected(graph, wrapper) -> Any:
-    edit = SimpleNamespace(
-        active_node=wrapper,
-        active_graph=graph,
-        active_route=edit_route(MagicMock()),
-        selected_nodes={wrapper.node_id},
-        selected_edges=set(),
-    )
-    return SimpleNamespace(data={EditState: edit})
+    opened = await open_graph_editor(studio_user, studio, prepare=prepare)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    opened.nodes.extend(opened.entry.graph.node_wrappers)
+    assert await eventually(lambda: _card(studio_user, opened) is not None), "the canvas has drawn the card"
+    return opened
 
 
-def test_the_selection_toolbar_gates_read_a_stand_in(stand_in):
-    graph, wrapper = stand_in
-    ctx = _selected(graph, wrapper)
-
-    assert is_reroute_node(ctx) is False
-    assert node_appearance_subject(ctx).status != "hidden"
+def _card(user: Any, opened: OpenGraph) -> Any:
+    node = opened.nodes[0]
+    return next((el for el in canvas_of(user).descendants() if el.props.get("data-node-id") == node), None)
 
 
-def test_the_canvas_redraws_a_stand_in(stand_in):
-    graph, wrapper = stand_in
-    handler = VisualLayerHandlers(
-        graph=graph, route=edit_route(MagicMock()), skin_factory=MagicMock(), canvas_vue=MagicMock()
-    )
-    card = MagicMock(position=(10.0, 20.0))
-    handler.node_panels[wrapper.node_id] = card
+async def test_a_stand_in_card_is_drawn_anew_on_a_redraw(studio_user, stand_in):
+    drawn = {el.id for el in _card(studio_user, stand_in).descendants()}
+    assert drawn, "the card holds its face"
 
-    handler.on_validated(
-        ValidationResult(nodes={wrapper.node_id: ChangeReason.NODE_HOT_RELOADED}, validation_time_ms=0.0)
-    )
+    stand_in.entry.graph.request_node_redraw(stand_in.nodes[0])
+    stand_in.entry.graph.force_validation()
 
-    card.refresh.assert_called_once_with(ChangeReason.NODE_HOT_RELOADED)
+    redrawn = {el.id for el in _card(studio_user, stand_in).descendants()}
+    assert drawn - redrawn, "the old face is gone"
+    assert redrawn - drawn, "a new face is drawn in its place"
+
+
+async def test_a_stand_in_is_offered_the_toolbar_of_any_node(studio_user, stand_in):
+    """Not taken for a reroute (which is offered no Fold and no appearance)."""
+    toolbar = await _toolbar(studio_user, stand_in.nodes[0])
+
+    assert {hui.icon.node_collapse, hui.icon.theme} <= _buttons(toolbar)

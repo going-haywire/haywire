@@ -345,6 +345,101 @@ async def _open_slots(
     ]
 
 
+@dataclass
+class Inspector:
+    """An editor of the session's context slot (the Properties editor), drawn beside a graph editor."""
+
+    panel: Any  # the element it is drawn in
+
+    async def show(self, user: User, icon: str) -> None:
+        """Click the tab of the editor's toolbar that shows ``icon`` (a surface's ``presentation.icon``).
+
+        The toolbar redraws after a selection on the event loop's next turn, and a greyed tab takes
+        no click, so the click waits for the tab to be live.
+        """
+        from tests.ui.user_wait import eventually
+
+        def live() -> Any:
+            return next(
+                (
+                    el
+                    for el in self.panel.descendants()
+                    if isinstance(el, ui.button)
+                    and el.props.get("icon") == icon
+                    and el.style.get("pointer-events") != "none"
+                ),
+                None,
+            )
+
+        assert await eventually(lambda: live() is not None), f"the {icon} tab is live"
+        UserInteraction(user, {live()}, None).click()
+
+    def section(self, panel_cls: Any) -> Any:
+        """The section ``panel_cls`` is drawn in on the tab shown, or ``None``."""
+        testid = f"panel:{panel_cls.class_identity.registry_key}"
+        return next((el for el in self.panel.descendants() if el.props.get("data-testid") == testid), None)
+
+
+async def open_with_inspector(
+    user: User,
+    studio: Studio,
+    *,
+    nodes: Sequence[str] = (),
+    prepare: Callable[[Any], None] | None = None,
+    beside: Any = None,
+) -> tuple[OpenGraph, Inspector]:
+    """Open a graph as :func:`open_graph_editor` does, with the session's Properties editor beside it.
+
+    The Properties editor is a real one, in a real context slot of the same session: it shows
+    what the session has selected, and redraws as the studio's does. ``beside`` names another
+    editor of the context slot to draw there instead (``HistoryEditor``).
+    """
+    from haybale_graph_editor.editors.graph_editor import GraphEditor
+    from haybale_studio.editors.properties_editor import PropertiesEditor
+    from haywire.ui.app.tab_slot import TabSlot
+    from haywire.ui.editor.identity import SlotName
+    from haywire.ui.editor.registry import EditorRegistry
+    from haywire.ui.editor.wrapper import EditorWrapper
+
+    entry, node_ids = _new_graph(studio, nodes, prepare)
+    registry = studio.library_service.injector.get(EditorRegistry)
+    wrapper = EditorWrapper(
+        GraphEditor.class_identity.registry_key,
+        GraphEditor,
+        registry,
+        studio.session,
+        binding_id=entry.binding_id,
+    )
+    drawn_in: dict[str, Any] = {}
+
+    @ui.page("/")
+    def _page() -> None:
+        with ui.row().classes("w-full h-screen no-wrap gap-0"):
+            wrapper.on_focus()  # a slot activates a wrapper before it draws it
+            with ui.element("div").classes("h-full flex-1") as panel:
+                wrapper.draw(panel)
+            slot = TabSlot(studio.session, SlotName.CONTEXT, registry)
+            editor_cls: Any = beside or PropertiesEditor
+            added = slot.add_binding(editor_cls.class_identity.registry_key, editor_cls, activate=True)
+            assert added is not None
+            with ui.element("div").classes("h-full w-96") as aside:
+                slot.render(aside)
+        drawn_in.update(graph=panel, inspector=aside)
+
+    await user.open("/")
+    errors = wrapper.state.get_errors()
+    assert not errors, f"the graph editor failed to draw: {errors}"
+    opened = OpenGraph(
+        entry=entry,
+        editor=wrapper.instance,
+        wrapper=wrapper,
+        session=studio.session,
+        nodes=node_ids,
+        panel=drawn_in["graph"],
+    )
+    return opened, Inspector(panel=drawn_in["inspector"])
+
+
 def _shown(element: Any) -> bool:
     """Whether ``element`` is on screen: visible, and in the shown panel of every tab panels above it."""
     while element is not None:

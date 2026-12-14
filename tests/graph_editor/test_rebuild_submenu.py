@@ -1,45 +1,31 @@
-"""The "Rebuild" submenu: one row on ``SelectionMenu`` over three commands.
+"""The selection menu's "Rebuild" row: a live submenu over Redraw, Revalidate and Reset.
 
-Registration is pinned in ``tests/ui/test_canvas_handlers/test_selection_panels_unified.py``;
-what needs a *render* is the part that fails silently — a hosting row greys
-itself retroactively when its body draws nothing (``SubmenuRow.__exit__``), so
-the row being live is a fact about the leaf counter, not about the decorator.
-Rendered through the real ``render_panel`` + ``PanelRegistry``, inside the
-ambient sibling group a context-menu host opens, exactly as the popup does.
+The part that fails silently is the row's own state: a hosting row greys itself once its body is
+drawn if the body counted no row (``SubmenuRow.__exit__``), and a greyed row does not open in the
+browser, so its three commands are out of reach though still drawn. A real graph editor
+(``tests/graph_editor/real_editor.py``) opens the menu as the browser's right-click does, and a test
+reads the row and its body, found by their icons. What each command does is
+``test_selection_toolbar_provider.py``'s (``test_a_rebuild_row_asks_the_graph_for_its_own_pass``,
+``test_the_rebuild_reset_row_resets_the_selection_as_one_step``).
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from types import SimpleNamespace
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
-from nicegui import ui
-from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
-from haybale_graph_editor.panels.graph.menu.selection.rebuild import (
-    RebuildSelectionMenuPanel,
-    RedrawSelectionMenuPanel,
-    ResetSelectionMenuPanel,
-    RevalidateSelectionMenuPanel,
-)
-from haybale_graph_editor.surfaces import SelectionActions
-from haywire.core.library.identity import LibraryIdentity
-from haywire.ui import elements as hui
-from haywire.ui.panel import PanelRegistry
-from haywire.ui.panel.host_rendering import render_panel
-from haywire.ui.panel.layout import PanelLayout
-from tests.protocol_stubs import stub_for
+from haywire.api.workbench import hui
+from haywire.ui.components.graph.event_definitions import ContextMenuSelectedEvent, SelectionChangedEvent
+from tests.graph_editor.real_editor import browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_selection_toolbar_provider import _icon_of, _is_row, _opens_a_submenu, _submenu
+from tests.ui.user_wait import eventually
 
-_FAKE_LIBRARY_IDENTITY = LibraryIdentity(
-    label="graph editor test",
-    version="0.0.1",
-    folder_path="/tmp/rebuild-submenu-test",
-    module_name="haybale_graph_editor",
-    name="graph_editor",
-)
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_PRINT = "haybale-testing:node:PrintProbeNode"
+_AT: dict[str, Any] = {"screenX": 1, "screenY": 2, "canvasX": 3, "canvasY": 4}
 
 
 @pytest.fixture
@@ -47,99 +33,19 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+async def test_the_rebuild_row_is_live_and_holds_its_three_commands(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    node = opened.nodes[0]
+    browser_sends(
+        studio_user, SelectionChangedEvent(selectedNodes=[node], selectedEdges=[], activeNodeId=node)
+    )
+    browser_sends(studio_user, ContextMenuSelectedEvent(**_AT, selectedNodes=[node], selectedEdges=[]))
+    assert await eventually(lambda: len(_open_popups(studio_user)) == 1)
+    (menu,) = _open_popups(studio_user)
 
+    row = _submenu(menu, hui.icon.refresh)
 
-def _ctx(nodes):  # untyped, like test_render_surface's own stub: a SessionContext stand-in
-    edit = SimpleNamespace(selected_nodes=set(nodes), selected_edges=set(), active_node=None)
-    data = MagicMock()
-    data.__getitem__.return_value = edit
-    return SimpleNamespace(data=data, app=MagicMock(), session_id="t", can_access=lambda required: True)
-
-
-def _actions_stub():
-    """A real object, not a MagicMock: ``render_surface`` validates the chosen
-    host with ``isinstance`` against a runtime Protocol, and 3.12 resolves those
-    members statically — a MagicMock's lazy attributes do not satisfy it.
-
-    Derived from ``SelectionActions`` rather than hand-listed, so a verb added
-    to the Protocol does not break this file. See ``tests/protocol_stubs.py``.
-    """
-    return stub_for(SelectionActions)
-
-
-def _registry() -> PanelRegistry:
-    registry = PanelRegistry()
-    for cls in (
-        RedrawSelectionMenuPanel,
-        RevalidateSelectionMenuPanel,
-        ResetSelectionMenuPanel,
-    ):
-        registry._register_class(cls, _FAKE_LIBRARY_IDENTITY)
-    return registry
-
-
-@pytest.mark.anyio
-async def test_rebuild_row_hosts_the_three_commands_and_stays_live(user: User) -> None:
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with hui.open_flyout_group():
-            layout = PanelLayout(ui.column())
-            render_panel(
-                RebuildSelectionMenuPanel,
-                _ctx({"n1"}),
-                layout,
-                actions_host=_actions_stub(),
-                registry=_registry(),
-            )
-            captured["layout"] = layout
-
-    await user.open("/")
-
-    layout: PanelLayout = captured["layout"]  # type: ignore[assignment]
-    # The row drew a body, so it must not have greyed itself on exit.
-    rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
-    assert rows, "the submenu row itself should have rendered"
-    assert "hw-disabled" not in rows[0]._classes
-
-    # Row and leaves are the same element, so the menu reads as one thing.
-    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c.classes]
-    assert len(menu_rows) == 4, "the Rebuild row plus its three commands"
-
-
-@pytest.mark.anyio
-async def test_rebuild_row_greys_without_a_selection(user: User) -> None:
-    """poll() is False, so the host calls draw_disabled(): a row that does not
-    expand — the same fixed-shape convention every command in this menu keeps.
-    """
-    captured: dict[str, object] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        with hui.open_flyout_group():
-            layout = PanelLayout(ui.column())
-            ctx = _ctx(set())
-            assert RebuildSelectionMenuPanel.poll(ctx) is False
-            render_panel(
-                RebuildSelectionMenuPanel,
-                ctx,
-                layout,
-                actions_host=_actions_stub(),
-                registry=_registry(),
-                disabled=True,
-            )
-            captured["layout"] = layout
-
-    await user.open("/")
-
-    layout: PanelLayout = captured["layout"]  # type: ignore[assignment]
-    rows = [c for c in layout.container.descendants() if "hw-flyout-row" in c._classes]
-    assert rows, "the greyed row should still render — an inapplicable command greys"
-    assert "hw-disabled" in rows[0]._classes
-    menu_rows = [c for c in layout.container.descendants() if "hw-menu-row" in c.classes]
-    assert len(menu_rows) == 1, "the greyed row does not expand into its commands"
+    assert "hw-disabled" not in row.classes, "a greyed row does not open"
+    commands = [el for el in row.descendants() if _is_row(el) and not _opens_a_submenu(el)]
+    assert [_icon_of(el) for el in commands] == [hui.icon.refresh, hui.icon.node_status, hui.icon.reset]
+    assert not [el for el in commands if "hw-disabled" in el.classes]
