@@ -35,6 +35,7 @@
 - `haybale-studio:panel:EditingSettingsPanel` — Editing — Undo history, and the external editor Haywire opens files in.
 - `haybale-studio:panel:EditorZoomPanSettingsPanel` — Zoom & Pan — Canvas pan/zoom behaviour settings.
 - `haybale-studio:panel:ExecutionSettingsPanel` — Execution — Auto-execute, timeouts, parallelism, caching and error handling.
+- `haybale-studio:panel:GraphFileSectionPanel` — Graph — For a graph file, what can be done with the graph (Load into Haystack, …), on top.
 - `haybale-studio:panel:LogoutPanel` — Sign out — Ends this browser session. Hidden entirely when authentication is off.
 - `haybale-studio:panel:MinimapSettingsPanel` — Minimap — Minimap visibility, position and size.
 - `haybale-studio:panel:NodeSkinDefaultPanel` — Default Skins — Node Default Skins.

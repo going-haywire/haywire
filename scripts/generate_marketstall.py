@@ -78,11 +78,20 @@ def build_entry(
     version and installed whatever PyPI currently served: the studio's update
     check (`installed < row.version`) then never settled, and clicking Update
     reinstalled the same thing.
+
+    A "pypi" row also carries `ref` and `path` (see `_build_entry_for_library`):
+    the feed is generated for a release, whose tag is `v<version>` (every
+    package is versioned in lockstep, as the share pipeline tags too). A "git"
+    row is built without a tag, as before.
     """
     entry = _build_entry_for_library(pkg_dir, distribute=source)
     if entry is None:
         raise ValueError(f"{pkg_dir} has no pyproject.toml — cannot build a marketstall entry")
-    return entry
+    if source != "pypi":
+        return entry
+    tagged = _build_entry_for_library(pkg_dir, tag=f"v{entry['version']}", distribute=source)
+    assert tagged is not None  # the same pyproject.toml was just read
+    return tagged
 
 
 # Order of fields in every [[haybales]] entry. Matches Haybale._TOML_FIELDS —
@@ -97,6 +106,8 @@ _ENTRY_FIELD_ORDER: tuple[str, ...] = (
     "description",
     "source",
     "install_spec",
+    "ref",
+    "path",
     "tags",
     "os",
     "on_reload",

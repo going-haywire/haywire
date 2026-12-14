@@ -1,8 +1,9 @@
 """Turn a marketstall row's coordinates into a URL.
 
-A row says which repo (``origin``), which commit (``install_spec``), and which
-file (``notes``/``examples_path``/``tests_path``); it stores no URLs, so the
-caller picks raw-versus-rendered at read time.
+A row says which repo (``origin``), which commit (``install_spec``, or ``ref`` for a
+row whose ``install_spec`` names none, such as a PyPI row), and which file
+(``notes``/``examples_path``/``tests_path``); it stores no URLs, so the caller picks
+raw-versus-rendered at read time.
 
 Resolution happens on the reader's machine, so a self-hosted host registered in
 the reader's config resolves even when the publisher had never heard of it.
@@ -47,10 +48,13 @@ def resolve_row_path(
     ``form`` picks the shape: ``"raw"`` to fetch bytes, ``"blob"`` to link a file
     in a browser, ``"tree"`` to link a directory.
 
+    The ref is the tag ``install_spec`` names, or the row's ``ref`` when it names none
+    (``name==version`` names no commit).
+
     Returns None — never a guessed ref — when the host is unrecognised, the row
     lacks ``origin`` or a ref, or *path* is empty.
     """
-    if not path or not row.origin or not row.install_spec:
+    if not path or not row.origin:
         return None
 
     hostname = urlparse(row.origin).hostname
@@ -65,7 +69,7 @@ def resolve_row_path(
         return None
     owner, repo = parsed
 
-    ref = _ref_from_install_spec(row.install_spec)
+    ref = _ref_from_install_spec(row.install_spec) or row.ref
     if not ref:
         return None
 
@@ -85,15 +89,13 @@ def link_form(path: str) -> Literal["blob", "tree"]:
 def module_dir_path(row: Haybale) -> str:
     """The row's module directory, relative to the git root — ``barn/x/haybale_x/``.
 
-    Built from ``install_spec``'s ``#subdirectory=`` and the module name derived
-    from ``row.name``. Empty when ``install_spec`` names no subdirectory.
+    Built from ``install_spec``'s ``#subdirectory=``, or the row's ``path`` when it names
+    none, and the module name derived from ``row.name``. Empty when neither names one.
     """
     from haywire.core.library.haybale_toml import module_of
 
     spec = row.install_spec
-    if "#subdirectory=" not in spec:
-        return ""
-    subdirectory = spec.split("#subdirectory=", 1)[1].strip()
+    subdirectory = spec.split("#subdirectory=", 1)[1].strip() if "#subdirectory=" in spec else row.path
     if not subdirectory:
         return ""
     return f"{subdirectory.rstrip('/')}/{module_of(row.name)}/"

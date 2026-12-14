@@ -100,6 +100,8 @@ def _parse_haybale_entry(raw: dict) -> Haybale:
         authors=_parse_authors(raw),
         source=raw.get("source", "pypi"),
         install_spec=raw.get("install_spec", name),
+        ref=raw.get("ref", ""),
+        path=raw.get("path", ""),
         tags=list(raw.get("tags", [])),
         os=list(raw.get("os", [])),
         on_reload=raw.get("on_reload", "none"),

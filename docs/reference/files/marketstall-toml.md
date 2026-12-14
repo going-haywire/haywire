@@ -104,8 +104,11 @@ install_spec      = "haybale-studio @ git+https://github.com/going-haywire/haywi
 source            = "git"
 ```
 
-A PyPI-published row is shorter — the install spec is a plain requirement and
-there is no repository to resolve paths against:
+A PyPI-published row installs by a plain requirement, which names no commit and no
+folder. So that its paths still resolve, the row carries both itself, as `ref` (the
+release tag) and `path` (the package's folder in the repository), and only then: a
+row whose `install_spec` names them never carries these two, so no two fields can
+disagree.
 
 ```toml
 [[haybales]]
@@ -115,7 +118,15 @@ require      = "haywire-core>=0.0.39"
 description  = "Image processing nodes for haywire"
 source       = "pypi"
 install_spec = "haybale-image==1.0.0"
+ref          = "v1.0.0"
+path         = "barn/haybale-image"
+origin       = "https://github.com/going-haywire/haywire"
 ```
+
+A consumer reads a PyPI row's files (its notes, its [library index](library-index.md),
+its examples) at `ref`, the release the row installs. A PyPI row built without a tag
+(`haywire share` on a checkout that has none yet) has neither field, and its paths do
+not resolve.
 
 A PyPI row is written when the project declares
 `[tool.haywire.marketstall].distribute = "pypi"` — see
@@ -157,6 +168,8 @@ they appear. The runtime dataclass is `Haybale`
 | `deprecated`        | hand-edited in the file; no modal field                | copy — also projects into a PyPI classifier                                                                               | `{since="0.0.41", reason="…", successor="haybale-vision"}`              |
 | `require`           | —                                                      | generated — the haywire-core floor from `[project] dependencies`                                                          | `"haywire-core>=0.0.31"`                                                |
 | `install_spec`      | —                                                      | generated — `{name} @ git+{origin}.git@{tag}#subdirectory={lib_rel}`, or `{name}=={version}` under `distribute = "pypi"` | `"haybale-core @ git+https://…@v0.0.40#subdirectory=barn/haybale-core"` |
+| `ref`               | —                                                      | generated — the release tag, on a `pypi` row only                                                                         | `"v0.0.40"`                                                             |
+| `path`              | —                                                      | generated — the package's folder in the repository, on a `pypi` row only                                                  | `"barn/haybale-image"`                                                  |
 | `source`            | —                                                      | generated — `"git"` (wizard) / `"pypi"` (CI script) / `"local"` (a row read from a haybale.toml on disk, never published) | `"git"`                                                                 |
 | `source_label`      | —                                                      | runtime routing, not persisted                                                                                            | —                                                                       |
 | `source_file`       | —                                                      | runtime routing, not persisted                                                                                            | —                                                                       |
@@ -169,9 +182,10 @@ Three groups, and the shape of the table is the point:
 
 - **copy** — 18 fields pass through untouched. A marketstall row is mostly a
   verbatim `haybale.toml`.
-- **generated** — 3 fields the library cannot state itself: `install_spec`
-  (name + origin + tag + subdirectory), `source`, and `require` (the framework
-  floor projected out of `[project] dependencies`).
+- **generated** — 5 fields the library cannot state itself: `install_spec`
+  (name + origin + tag + subdirectory), `source`, `require` (the framework
+  floor projected out of `[project] dependencies`), and, on a `pypi` row whose
+  `install_spec` names neither, `ref` and `path` (the tag and the subdirectory).
 - **not persisted / refresh-owned** — 6 fields belonging to the consumer's
   cache, never written by a publisher.
 

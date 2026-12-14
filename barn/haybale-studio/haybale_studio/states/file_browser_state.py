@@ -3,10 +3,12 @@
 Holds transient context for the right-click context menu. Contracts:
 
   - ``right_clicked_file`` is set by SessionFileMenuProvider when the
-    user right-clicks a file in the tree.
+    user right-clicks a file in the tree, or a graph in a list of graphs
+    elsewhere (``on_graph_context``: Component Detail's and the Library
+    Detail's examples).
   - Cleared back to None when the menu closes (any dismissal path).
-  - Panels on FileMenu may read this in their poll() to
-    decide whether they appear in the menu (e.g. extension-based
+  - Panels on FileMenu and on GraphFileMenu may read this in their poll()
+    to decide whether they appear in the menu (e.g. extension-based
     filtering).
 
 Mirrors the EditState.active_port / active_edge pattern: pure menu

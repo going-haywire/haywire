@@ -82,6 +82,7 @@ def _make_server(tmp_root: Path, library_paths: list[str]):
         service=service,
         port=port,
         host=host,
+        workspace=tmp_root,
     )
 
     def teardown():

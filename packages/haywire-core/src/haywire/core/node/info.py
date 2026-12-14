@@ -39,12 +39,24 @@ def search_tier(node_info: NodeInfo, query: str) -> int | None:
 
     A query with no words finds every node, at tier ``0``.
     """
+    identity = node_info.identity
+    return text_tier(query, identity.label, identity.search_tags, identity.description)
+
+
+def text_tier(
+    query: str, label: str, search_tags: list[str] | tuple[str, ...] = (), description: str = ""
+) -> int | None:
+    """How well *query* finds a node with this *label*, *search_tags* and *description*.
+
+    The rule of :func:`search_tier`, for a node known only by these texts: a node of a
+    library that is not installed, read from its library index.
+    """
     words = query.lower().split()
     if not words:
         return 0
-    label = node_info.identity.label.lower()
-    tags = [tag.lower() for tag in node_info.identity.search_tags]
-    description = node_info.identity.description.lower()
+    label = label.lower()
+    tags = [tag.lower() for tag in search_tags]
+    description = description.lower()
     if not all(_starts_a_word(word, [label, description, *tags]) for word in words):
         return None
     if label.startswith(" ".join(words)):
