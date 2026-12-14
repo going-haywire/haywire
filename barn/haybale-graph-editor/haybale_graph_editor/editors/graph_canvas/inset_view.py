@@ -34,7 +34,7 @@ class InsetView:
     Example::
 
         with body:
-            view = InsetView(body, card.node.resolve_definition(), skin_factory, host_route)
+            view = InsetView(body, definition, skin_factory, host_route)
         ...
         view.cleanup()   # when the host card is redrawn or torn down
     """
@@ -42,13 +42,11 @@ class InsetView:
     def __init__(
         self,
         body: ui.element,
-        definition: SubgraphDefinition | None,
+        definition: SubgraphDefinition,
         factory: SkinFactory,
         route: EditRoute | None,
     ) -> None:
         self._cards: dict[str, UINode] = {}
-        if definition is None:
-            return
         interior_route = route.for_subgraph(definition) if route is not None else None
         staged = [w for w in definition.node_wrappers.values() if STAGE.includes(w.node.props)]
         staged.sort(key=lambda w: w.node.props.stage_z)
