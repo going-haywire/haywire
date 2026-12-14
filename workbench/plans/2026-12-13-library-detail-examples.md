@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-13 (1 a · 2 a · 3 b · 4/5 as below · 6 a · 7 a), 2026-12-14 (8 a); implemented on `feat/marketplace-index`; live check owed |
+| Status | decided 2026-12-13 (1 a · 2 a · 3 b · 4/5 as below · 6 a · 7 a), 2026-12-14 (8 a); implemented on `feat/marketplace-index`; live-checked 2026-12-14 (round 2, 8 of 8 pass) |
 | Issue | [#506](https://github.com/going-haywire/haywire/issues/506), PR [#516](https://github.com/going-haywire/haywire/pull/516) |
-| Follow-ups | [#517](https://github.com/going-haywire/haywire/issues/517) a refresh deletes other projects' cached docs |
+| Follow-ups | [#517](https://github.com/going-haywire/haywire/issues/517) a refresh deletes other projects' cached docs; [#519](https://github.com/going-haywire/haywire/issues/519) the model catalog claims `docs/index.json` on hot reload |
 
 ## Before
 
