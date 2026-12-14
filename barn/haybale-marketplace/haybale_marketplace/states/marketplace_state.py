@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 from pathlib import Path
 
@@ -30,6 +32,8 @@ from haywire.core.marketstall import (
 from haywire.core.marketstall import (
     resolve_catalog as runtime_resolve,
 )
+from haywire.core.marketstall.cache import fetch_doc
+from haywire.core.marketstall.locate import module_dir_path, resolve_row_path
 
 logger = logging.getLogger(__name__)
 
@@ -273,37 +277,13 @@ class MarketplaceState(AppState):
     async def fetch_overview(self, pkg: Haybale, *, cache_dir: Path | None = None) -> str | None:
         """Fetch the generated OVERVIEW.md of a library that is not installed.
 
-        Priority:
-        1. The module directory's OVERVIEW.md, for a git row: the directory
-           comes from ``install_spec``'s ``#subdirectory=``, the file from
-           ``origin`` at ``install_spec``'s ref.
-        2. For a PyPI row (``install_spec`` pins ``==<version>``, no git URL):
-           the same file read from that release's wheel, whose URL comes from
-           PyPI's JSON for the pinned version. Every published wheel carries
-           the module directory (#523).
-        3. PyPI long_description fallback — only when the above yielded nothing
-           and ``source == 'pypi'``.
-
-        The row's ``notes`` page is not read here: it is the author's
-        supplementary page beside the overview, never in its place.
-
-        There is no ref-guessing heuristic. The previous one tried ``main``
-        then ``master`` against a URL derived from ``source_url``, which meant
-        a repo using neither silently produced 404s; the ref comes from
-        ``install_spec``, or resolution returns None.
-
-        All remote fetches go through the shared doc cache, keyed by
-        ``pkg.name``, so a doc body survives a later offline lookup.
+        The file is read from the row's module directory at the row's release (see
+        :func:`~haywire.core.marketstall.locate.resolve_row_path`), through the
+        ``fetch_doc`` cache keyed by ``pkg.name``, so it also shows offline once
+        fetched. The row's ``notes`` page is the author's page beside the
+        overview, never in its place. A PyPI row whose module directory cannot
+        be resolved falls back to its PyPI description.
         """
-        import asyncio
-        import json
-        from pathlib import Path
-
-        from haywire.core.library.haybale_toml import module_of
-        from haywire.core.marketstall.cache import fetch_doc, fetch_wheel_doc
-        from haywire.core.marketstall.locate import module_dir_path, pinned_version, resolve_row_path
-
-        # ── 1. The module directory's OVERVIEW.md, from git ──────────────────
         docs_dir = module_dir_path(pkg)
         if docs_dir:
             overview = f"{docs_dir}OVERVIEW.md"
@@ -316,45 +296,13 @@ class MarketplaceState(AppState):
                 if content:
                     return content
 
-        # ── 2. The same file from the pinned release's wheel ─────────────────
-        version = pinned_version(pkg)
-        if version:
-            release_url = f"https://pypi.org/pypi/{pkg.name}/{version}/json"
-            release = await asyncio.to_thread(fetch_doc, release_url, pkg.name, cache_dir=cache_dir)
-            wheel_url = _wheel_url(release) if release else None
-            if wheel_url:
-                content = await asyncio.to_thread(
-                    fetch_wheel_doc,
-                    wheel_url,
-                    f"{module_of(pkg.name)}/OVERVIEW.md",
-                    pkg.name,
-                    cache_dir=cache_dir,
-                )
-                if content:
-                    return content
-
-        # ── 3. PyPI long_description fallback ────────────────────────────────
         if pkg.source == "pypi":
             url = f"https://pypi.org/pypi/{pkg.name}/json"
             body = await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir)
             if body:
                 try:
                     return json.loads(body).get("info", {}).get("description") or None
-                except Exception:
+                except (ValueError, AttributeError):
                     return None
 
         return None
-
-
-def _wheel_url(release_json: str) -> str | None:
-    """The first wheel's download URL in a PyPI release JSON, or None."""
-    import json
-
-    try:
-        files = json.loads(release_json).get("urls", [])
-    except ValueError:
-        return None
-    for entry in files:
-        if entry.get("packagetype") == "bdist_wheel" and entry.get("url"):
-            return str(entry["url"])
-    return None

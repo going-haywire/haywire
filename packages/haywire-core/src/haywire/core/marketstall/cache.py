@@ -10,12 +10,10 @@ Every function takes ``cache_dir``, defaulting to ~/.haywire/cache.
 from __future__ import annotations
 
 import hashlib
-import io
 import shutil
 import time
 import urllib.error
 import urllib.request
-import zipfile
 from pathlib import Path
 
 from haywire.core.marketstall.errors import RemoteFetchError
@@ -117,40 +115,6 @@ def fetch_doc(
     except RemoteFetchError:
         return None
     return result.body
-
-
-def fetch_wheel_doc(
-    wheel_url: str,
-    member: str,
-    library: str,
-    *,
-    timeout: float = 15.0,
-    cache_dir: Path | None = None,
-) -> str | None:
-    """The file *member* of the wheel at *wheel_url*, as text.
-
-    The wheel is downloaded and read in memory; only the member is cached, in
-    the same per-library partition as :func:`fetch_doc`, under
-    ``<wheel_url>#<member>``. A wheel's URL names one release, so its content
-    never changes: a cached member is served without a download, and offline.
-
-    Returns ``None`` when the member is not cached and the wheel is
-    unreachable, is not a zip, or does not contain it.
-    """
-    key = f"{wheel_url}#{member}"
-    docs_dir = docs_cache_dir(library, cache_dir=cache_dir)
-    cached, _ = cache_read(key, cache_dir=docs_dir)
-    if cached is not None:
-        return cached
-    try:
-        with _urlopen(wheel_url, timeout=timeout) as resp:
-            data = resp.read()
-        with zipfile.ZipFile(io.BytesIO(data)) as wheel:
-            body = wheel.read(member).decode("utf-8")
-    except (OSError, urllib.error.URLError, zipfile.BadZipFile, KeyError, UnicodeDecodeError):
-        return None
-    cache_write(key, body, cache_dir=docs_dir)
-    return body
 
 
 def gc_doc_dirs(active_libraries: set[str], *, cache_dir: Path | None = None) -> int:

@@ -30,6 +30,7 @@ async def test_fetch_overview_writes_to_docs_cache(tmp_path, monkeypatch):
         version="1.0.0",
         origin="https://github.com/me/repo",
         install_spec="lib @ git+https://github.com/me/repo.git@v1.0.0#subdirectory=barn/lib",
+        notes="OVERVIEW.md",
     )
     state = MarketplaceState.__new__(MarketplaceState)  # avoid full DI init
     text = await state.fetch_overview(pkg, cache_dir=tmp_path)
