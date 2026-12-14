@@ -121,40 +121,36 @@ def fetch_doc(
 
 def fetch_wheel_doc(
     wheel_url: str,
-    members: list[str],
+    member: str,
     library: str,
     *,
     timeout: float = 15.0,
     cache_dir: Path | None = None,
 ) -> str | None:
-    """The first of *members* that the wheel at *wheel_url* contains, as text.
+    """The file *member* of the wheel at *wheel_url*, as text.
 
-    The wheel is downloaded once and read in memory; only the member found is
-    cached, in the same per-library partition as :func:`fetch_doc`, under
+    The wheel is downloaded and read in memory; only the member is cached, in
+    the same per-library partition as :func:`fetch_doc`, under
     ``<wheel_url>#<member>``. A wheel's URL names one release, so its content
     never changes: a cached member is served without a download, and offline.
 
-    Returns ``None`` when no member is cached and the wheel is unreachable, is
-    not a zip, or contains none of *members*.
+    Returns ``None`` when the member is not cached and the wheel is
+    unreachable, is not a zip, or does not contain it.
     """
+    key = f"{wheel_url}#{member}"
     docs_dir = docs_cache_dir(library, cache_dir=cache_dir)
-    for member in members:
-        cached, _ = cache_read(f"{wheel_url}#{member}", cache_dir=docs_dir)
-        if cached is not None:
-            return cached
+    cached, _ = cache_read(key, cache_dir=docs_dir)
+    if cached is not None:
+        return cached
     try:
         with _urlopen(wheel_url, timeout=timeout) as resp:
             data = resp.read()
         with zipfile.ZipFile(io.BytesIO(data)) as wheel:
-            names = set(wheel.namelist())
-            for member in members:
-                if member in names:
-                    body = wheel.read(member).decode("utf-8")
-                    cache_write(f"{wheel_url}#{member}", body, cache_dir=docs_dir)
-                    return body
-    except (OSError, urllib.error.URLError, zipfile.BadZipFile, UnicodeDecodeError):
+            body = wheel.read(member).decode("utf-8")
+    except (OSError, urllib.error.URLError, zipfile.BadZipFile, KeyError, UnicodeDecodeError):
         return None
-    return None
+    cache_write(key, body, cache_dir=docs_dir)
+    return body
 
 
 def gc_doc_dirs(active_libraries: set[str], *, cache_dir: Path | None = None) -> int:

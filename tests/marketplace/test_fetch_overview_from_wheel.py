@@ -57,6 +57,7 @@ def _serve(monkeypatch, wheel_files: dict[str, str]) -> None:
         LATEST_URL: json.dumps({"info": {"description": "# From the description"}}).encode(),
         WHEEL_URL: _wheel(wheel_files),
     }
+
     def fake_urlopen(url, *, timeout):
         if url not in bodies:
             raise OSError(f"no route to {url}")
@@ -82,22 +83,17 @@ def _state():
 
 
 @pytest.mark.anyio
-async def test_a_pypi_row_reads_its_declared_notes_from_the_wheel(tmp_path, monkeypatch):
-    _serve(
-        monkeypatch,
-        {
-            "haybale_x/NOTES.md": "# Notes",
-            "haybale_x/OVERVIEW.md": "# Overview",
-        },
-    )
-    text = await _state().fetch_overview(_pypi_row(notes="NOTES.md"), cache_dir=tmp_path)
-    assert text == "# Notes"
+async def test_a_pypi_row_reads_overview_from_the_wheel(tmp_path, monkeypatch):
+    _serve(monkeypatch, {"haybale_x/OVERVIEW.md": "# Overview"})
+    text = await _state().fetch_overview(_pypi_row(), cache_dir=tmp_path)
+    assert text == "# Overview"
 
 
 @pytest.mark.anyio
-async def test_a_pypi_row_without_notes_reads_overview_from_the_wheel(tmp_path, monkeypatch):
-    _serve(monkeypatch, {"haybale_x/OVERVIEW.md": "# Overview"})
-    text = await _state().fetch_overview(_pypi_row(), cache_dir=tmp_path)
+async def test_a_declared_notes_page_does_not_replace_the_overview(tmp_path, monkeypatch):
+    """`notes` is the author's page beside the generated overview, never in its place."""
+    _serve(monkeypatch, {"haybale_x/NOTES.md": "# Notes", "haybale_x/OVERVIEW.md": "# Overview"})
+    text = await _state().fetch_overview(_pypi_row(notes="NOTES.md"), cache_dir=tmp_path)
     assert text == "# Overview"
 
 

@@ -271,31 +271,28 @@ class MarketplaceState(AppState):
     # ------------------------------------------------------------------
 
     async def fetch_overview(self, pkg: Haybale, *, cache_dir: Path | None = None) -> str | None:
-        """Fetch OVERVIEW.md (or README fallback) for a marketplace-only package.
+        """Fetch the generated OVERVIEW.md of a library that is not installed.
 
         Priority:
-        1. ``notes`` — a bare filename inside the package directory, resolved
-           against ``origin`` at ``install_spec``'s ref. Named by the author, so
-           there is nothing to guess: the previous shape carried a *directory*
-           and tried OVERVIEW.md then QUICKREF.md, which meant a page called
-           anything else was unreachable and every miss cost a round trip.
-        2. The module directory's OVERVIEW.md — derived from ``install_spec``,
-           for a library that declares no ``notes``. Same convention the
-           generated docs already follow.
-        3. For a PyPI row (``install_spec`` pins ``==<version>``, no git URL):
-           the same file — ``notes``, otherwise OVERVIEW.md — read from that
-           release's wheel, whose URL comes from PyPI's JSON for the pinned
-           version. Every published wheel carries the module directory, so this
-           finds the page a git row would (#523).
-        4. PyPI long_description fallback — only when the above yielded nothing
+        1. The module directory's OVERVIEW.md, for a git row: the directory
+           comes from ``install_spec``'s ``#subdirectory=``, the file from
+           ``origin`` at ``install_spec``'s ref.
+        2. For a PyPI row (``install_spec`` pins ``==<version>``, no git URL):
+           the same file read from that release's wheel, whose URL comes from
+           PyPI's JSON for the pinned version. Every published wheel carries
+           the module directory (#523).
+        3. PyPI long_description fallback — only when the above yielded nothing
            and ``source == 'pypi'``.
 
-        There is no branch-guessing heuristic any more. The previous one tried
-        ``main`` then ``master`` against a URL derived from ``source_url``,
-        which meant a repo using neither silently produced 404s; the ref now
-        comes from ``install_spec``, or resolution returns None.
+        The row's ``notes`` page is not read here: it is the author's
+        supplementary page beside the overview, never in its place.
 
-        All remote fetches go through the shared ``fetch_doc`` cache, keyed by
+        There is no ref-guessing heuristic. The previous one tried ``main``
+        then ``master`` against a URL derived from ``source_url``, which meant
+        a repo using neither silently produced 404s; the ref comes from
+        ``install_spec``, or resolution returns None.
+
+        All remote fetches go through the shared doc cache, keyed by
         ``pkg.name``, so a doc body survives a later offline lookup.
         """
         import asyncio
@@ -306,39 +303,32 @@ class MarketplaceState(AppState):
         from haywire.core.marketstall.cache import fetch_doc, fetch_wheel_doc
         from haywire.core.marketstall.locate import module_dir_path, pinned_version, resolve_row_path
 
-        def _first_reachable(urls: list) -> str | None:
-            for url in urls:
-                body = fetch_doc(url, pkg.name, cache_dir=cache_dir)
-                if body:
-                    return body
-            return None
-
-        # ── 1. The author's declared page, or the module dir's OVERVIEW.md ──
+        # ── 1. The module directory's OVERVIEW.md, from git ──────────────────
         docs_dir = module_dir_path(pkg)
-        declared = f"{docs_dir}{pkg.notes}" if (docs_dir and pkg.notes) else ""
-        default = f"{docs_dir}OVERVIEW.md" if docs_dir else ""
-        for candidate_path in (declared, default):
-            if not candidate_path:
-                continue
-            local = Path(candidate_path)
+        if docs_dir:
+            overview = f"{docs_dir}OVERVIEW.md"
+            local = Path(overview)
             if local.is_file():
                 return local.read_text()
-            url = resolve_row_path(pkg, candidate_path, form="raw")
+            url = resolve_row_path(pkg, overview, form="raw")
             if url:
-                content = await asyncio.to_thread(_first_reachable, [url])
+                content = await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir)
                 if content:
                     return content
 
-        # ── 2. The same page from the pinned release's wheel ─────────────────
+        # ── 2. The same file from the pinned release's wheel ─────────────────
         version = pinned_version(pkg)
         if version:
-            members = [f"{module_of(pkg.name)}/{name}" for name in (pkg.notes, "OVERVIEW.md") if name]
             release_url = f"https://pypi.org/pypi/{pkg.name}/{version}/json"
             release = await asyncio.to_thread(fetch_doc, release_url, pkg.name, cache_dir=cache_dir)
             wheel_url = _wheel_url(release) if release else None
             if wheel_url:
                 content = await asyncio.to_thread(
-                    fetch_wheel_doc, wheel_url, members, pkg.name, cache_dir=cache_dir
+                    fetch_wheel_doc,
+                    wheel_url,
+                    f"{module_of(pkg.name)}/OVERVIEW.md",
+                    pkg.name,
+                    cache_dir=cache_dir,
                 )
                 if content:
                     return content
