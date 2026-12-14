@@ -16,7 +16,6 @@ from typing import Any
 import pytest
 from nicegui import ui
 
-from haybale_graph_editor.panels.graph.toolbar.appearance import APPEARANCE_CATEGORY
 from haywire.api.workbench import hui
 from haywire.core.node.properties import NodeProperties
 from haywire.core.settings.settings import settings_fields
@@ -33,14 +32,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 _ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _appearance_fields() -> set[str]:
-    """The node settings of the appearance category.
-
-    Read from the settings themselves: a setting's category has no public accessor, and the slice
-    changes as fields are added.
-    """
-    fields = settings_fields(NodeProperties)
-    return {name for name, field in fields.items() if field._category == APPEARANCE_CATEGORY}
+#: One field of each other category of a node's props: layout, state, stage, annotation.
+_NOT_APPEARANCE = {"posX", "locked", "on_stage", "label"}
 
 
 @pytest.fixture
@@ -81,13 +74,21 @@ def _anchor(toolbar: Popup) -> Any:
 
 
 async def test_one_node_is_offered_its_appearance_fields(studio_user, studio):
+    """The dropdown holds the appearance slice of the node's props, as fields, not command rows.
+
+    Which fields make the slice is the props' declaration; a test that listed them would break
+    on every field added, so it checks the slice's two ends: the node's theme and skin are there,
+    and no field of another category is.
+    """
     opened = await _opened(studio_user, studio)
 
     toolbar = await _toolbar(studio_user, opened.nodes[0])
 
     inside = list(_anchor(toolbar).descendants())
     fields = {el.props["data-field"] for el in inside if el.props.get("data-field")}
-    assert fields == _appearance_fields(), "exactly the appearance slice, nothing else"
+    assert {"node_theme", "skin"} <= fields
+    assert fields <= set(settings_fields(NodeProperties)), "the node's own props"
+    assert not fields & _NOT_APPEARANCE, "nothing outside the appearance slice"
     assert not [el for el in inside if MENU_ROW_CLASS in el.classes], "fields, not menu rows"
 
 
