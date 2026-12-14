@@ -1829,7 +1829,7 @@ export default {
                 return;
             }
 
-            // 2. Active connection mode: this click commits or cancels
+            // 2. Active connection mode: this click commits, opens the node search or cancels
             if (this.edgeDrag.mode === 'active') {
                 event.preventDefault();
                 event.stopPropagation();
@@ -1839,6 +1839,12 @@ export default {
                 } else if (!pin && this.edgeDrag.nearestCompatiblePin) {
                     // Clicked empty canvas but a suggestion is active — commit to it
                     this._commitConnection(null);
+                } else if (!pin && !target.closest('[data-node-id]')
+                        && this._allows(GraphEvents.UserInteractions.NODE_SEARCH_CANVAS)) {
+                    // Clicked empty canvas with no suggestion: the node search opens there, as
+                    // Shift+A opens it. A picked node is wired to the drag; closing the search
+                    // resumes the drag, and Escape then cancels it.
+                    this._handleNodeSearchRequest({ x: event.clientX, y: event.clientY });
                 } else {
                     this._returnToIdleEdge();
                 }
@@ -2130,16 +2136,17 @@ export default {
         },
 
         /**
-         * Answer the server's node-search request with where the search opens: the pointer
-         * when it is inside the viewport, else the viewport's centre (keyboard Paste's rule),
-         * plus the connection being dragged, if any.
+         * Open the node search: at `point` (screen coords) when given, as a click mid-drag does;
+         * otherwise, answering the server's request (Shift+A), at the pointer when it is inside
+         * the viewport, else the viewport's centre (keyboard Paste's rule). It carries the
+         * connection being dragged, if any.
          */
-        _handleNodeSearchRequest() {
+        _handleNodeSearchRequest(point = null) {
             if (!this._allows(GraphEvents.UserInteractions.NODE_SEARCH_CANVAS)) return;
             const viewport = this.$el.closest('.zoom-pan-container');
             if (!viewport) return;
             const r = viewport.getBoundingClientRect();
-            const ptr = this._lastPointerClient;
+            const ptr = point || this._lastPointerClient;
             const inside = ptr && ptr.x >= r.left && ptr.x <= r.right && ptr.y >= r.top && ptr.y <= r.bottom;
             const at = inside ? ptr : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
             const canvasCoords = this._transformScreenToSVG(at.x, at.y);

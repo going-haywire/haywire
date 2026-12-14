@@ -25,7 +25,7 @@ which examples use a node, without building anything.
 
 | Reader | What for |
 |---|---|
-| Node search (Shift+A) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would, directly or through the adapters of the loaded libraries; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
+| Node search (Shift+A, or a click on empty canvas during a drag) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would, directly or through the adapters of the loaded libraries; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
 | Auto-wiring | the adapters, to wire a port the dragged type reaches through them when none fits exactly |
 | Component Detail | the *Examples* panel: every example of every loaded library that places the component |
 | Library Detail (marketplace) | the *Examples* tab: what an installed library ships beside what is on this machine; for a library not installed, the examples of the catalog row's release, fetched from the library's repository ([not installed yet](#a-library-not-installed-yet)) |
@@ -207,8 +207,8 @@ once the library is installed.
 `T` is a type's registry id (`IMAGE`) or key (`haybale-image:type:IMAGE`), in any case, with
 its items in brackets or without: `ARRAY[STRING]`, `POOLED[ARRAY]`, `ARRAY`. A type without
 its items takes any, on either side: `in:ARRAY[FILE_PATH]` finds Step Array's `ADD[ARRAY]`
-slot exactly. During a drag the search opens with the dragged pin's type written out
-(`in:ARRAY[FILE_PATH] `).
+slot exactly. During a drag, Shift+A or a click on empty canvas away from every pin the wire
+fits opens the search there, with the dragged pin's type written out (`in:ARRAY[FILE_PATH] `).
 
 A port fits `T` in one of three ways:
 

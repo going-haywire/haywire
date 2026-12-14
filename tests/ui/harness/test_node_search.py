@@ -1,7 +1,8 @@
 """The node search on the graph canvas (#488): opened by Shift+A or from the canvas menu.
 
-It opens at the pointer with its field focused, is driven from the keyboard, creates the
-node where it opened, and takes over a connection being dragged.
+During a wire drag a click on empty canvas opens it too. It opens at the pointer with its
+field focused, is driven from the keyboard, creates the node where it opened, and takes over
+a connection being dragged.
 """
 
 from __future__ import annotations
@@ -218,8 +219,10 @@ def test_a_drag_from_an_array_types_the_token_of_the_array_and_its_items(page: P
     expect(page.locator(f"{_POPUP} input")).to_have_value("in:ARRAY[TEST_STRING] ")
 
 
-def test_a_drag_from_an_array_does_not_wire_an_array_of_other_items(page: Page, harness):
-    """Edge Link Probe's only array inlet takes TEST_STRING items: a TEST_INT array goes to its ghost pin."""
+def test_a_drag_from_an_array_wires_an_array_inlet_whose_items_its_items_convert_into(page: Page, harness):
+    """Edge Link Probe's only array inlet takes TEST_STRING items; TEST_INT reaches TEST_STRING in two
+    adapters, which the edge puts into ARRAY → ARRAY, so a TEST_INT array is wired to it (#509).
+    """
     _open(page, harness, "?arrays=1")
     before = _node_ids(page)
     _drag_to_search(page, "array_int_outlet@EdgeLinkProbe")
@@ -230,8 +233,9 @@ def test_a_drag_from_an_array_does_not_wire_an_array_of_other_items(page: Page, 
 
     assert wait_until(page, lambda: len(_node_ids(page)) == len(before) + 1)
     (new_id,) = _node_ids(page) - before
-    assert wait_until(page, lambda: any(new_id in edge for edge in _edge_ids(page))), _edge_ids(page)
-    assert not any(f"{new_id}[pooled_array_string_inlet]" in edge for edge in _edge_ids(page))
+    assert wait_until(
+        page, lambda: any(f"{new_id}[pooled_array_string_inlet]" in edge for edge in _edge_ids(page))
+    ), _edge_ids(page)
 
 
 @pytest.mark.parametrize("focus_in_field", [True, False])
@@ -306,3 +310,49 @@ def test_the_canvas_menu_has_no_search_field_and_its_icon_opens_the_search(page:
 
     assert wait_until(page, lambda: _search_focused(page))
     expect(page.locator(_POPUP)).to_have_count(1)
+
+
+def _spot_with_no_suggestion(page: Page) -> dict:
+    """A point on empty canvas where the dragged wire suggests no pin, so a click there commits to none.
+
+    Within reach of a compatible pin (``suggestionProximityRange``) the canvas draws a suggestion and
+    a click commits to it; the point is found by moving the pointer, from the far corner in.
+    """
+    box = page.locator(".zoom-pan-container").first.bounding_box()
+    assert box is not None
+    for y in range(int(box["y"] + box["height"]) - 30, int(box["y"]), -40):
+        for x in range(int(box["x"] + box["width"]) - 30, int(box["x"]), -40):
+            # Empty canvas: the graph canvas's own element, off every card (the minimap is not it).
+            empty = page.evaluate(
+                """([x, y]) => {
+                    const hit = document.elementFromPoint(x, y);
+                    const canvas = document.querySelector('.graph-canvas');
+                    return !!hit && !!canvas && canvas.contains(hit) && !hit.closest('[data-node-id]');
+                }""",
+                [x, y],
+            )
+            if not empty:
+                continue
+            page.mouse.move(x, y)
+            next_frames(page)
+            if page.locator(".connection-suggestion-nearest").count() == 0:
+                return {"x": x, "y": y}
+    raise AssertionError("no canvas point out of every compatible pin's reach")
+
+
+def test_a_click_on_empty_canvas_during_a_wire_drag_opens_the_search_for_the_dragged_type(
+    page: Page, harness
+):
+    """A click away from every pin opens the search where Shift+A would, and carries the drag."""
+    _open(page, harness)
+    outlet = _pin_center(page, "exec@BeginPlayProbe")
+    page.mouse.move(outlet["x"], outlet["y"])
+    page.mouse.click(outlet["x"], outlet["y"])  # starts the connection
+    next_frames(page)
+    spot = _spot_with_no_suggestion(page)
+
+    page.mouse.click(spot["x"], spot["y"])
+
+    page.wait_for_selector(_POPUP)
+    assert wait_until(page, lambda: _search_focused(page))
+    expect(page.locator(f"{_POPUP} input")).to_have_value("in:EXEC ")
