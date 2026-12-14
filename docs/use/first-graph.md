@@ -47,8 +47,9 @@ A node appears with its top left corner where the pointer was, so leave room aro
 
 The words you type can come in any order. ↑ and ↓ move through the results, Esc closes the
 search. Press Shift+A while you drag a wire from a pin, and the search opens with `in:EXEC`
-or `in:IMAGE` already typed: it lists only the nodes the wire fits, and the one you pick is
-wired to it ([the search tokens](../reference/files/library-index.md#node-search-tokens)). Right-clicking an empty spot opens a menu that lists every node by category instead;
+or `in:IMAGE` already typed: it lists only the nodes the wire fits, those that take its type
+through a conversion after the others (an `INT` wire into a `FLOAT` inlet), and the one you
+pick is wired to it ([the search tokens](../reference/files/library-index.md#node-search-tokens)). Right-clicking an empty spot opens a menu that lists every node by category instead;
 its magnifier icon opens the same search. To move a node, drag it by its title; Cmd+Z
 (Ctrl+Z) undoes a step.
 

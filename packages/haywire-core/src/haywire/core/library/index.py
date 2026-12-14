@@ -1,27 +1,31 @@
-"""The library index: a library's nodes, their ports and its examples, as ``haywire docs`` writes them.
+"""The library index: a library's nodes and ports, adapters and examples, as ``haywire docs`` writes them.
 
 A node declares its ports only once it is built, and building every node in the studio is
 unsafe (some grab hardware). ``haywire docs`` builds them in its own process and writes what
 it finds to ``<module>/docs/index.json``, which ships with the library. :class:`LibraryIndex`
-reads those files for the studio: node search filters by port with it, and Component Detail
-lists the examples that use a node.
+reads those files for the studio: node search filters by port with it, following the
+adapters (:class:`AdapterPairs`), and Component Detail lists the examples that use a node.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from haywire.core.library.examples import ExampleFile
+from haywire.core.types.wire import type_named
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "ADAPTER_HOPS",
     "INDEX_FILE",
     "INDEX_SCHEMA",
+    "AdapterPairs",
     "IndexExample",
     "IndexFile",
     "IndexPort",
@@ -35,6 +39,9 @@ INDEX_FILE = "docs/index.json"
 
 INDEX_SCHEMA = 1
 """The format version ``haywire docs`` writes; a file with another one is not read."""
+
+ADAPTER_HOPS = 3
+"""The most adapters a conversion chains, as ``AdapterRegistry.find_adapter_chain``."""
 
 
 @dataclass(frozen=True)
@@ -106,6 +113,8 @@ class IndexFile:
         nodes: Registry key → the node's ports, or ``None`` when ``haywire docs`` could not
             build the node. Macros are listed like nodes.
         files: Every file of the library's example folder, for a download.
+        adapters: Each adapter of the library as the registry keys of the types it converts
+            from and to, sorted.
     """
 
     library: str
@@ -114,6 +123,7 @@ class IndexFile:
     nodes: dict[str, list[IndexPort] | None]
     examples: dict[str, IndexExample]
     files: list[ExampleFile]
+    adapters: tuple[tuple[str, str], ...] = ()
 
     @classmethod
     def from_json(cls, data: Any) -> IndexFile:
@@ -158,6 +168,11 @@ class IndexFile:
             and isinstance(entry.get("path"), str)
             and isinstance(entry.get("size"), int)
         ]
+        adapters = tuple(
+            (str(pair[0]), str(pair[1]))
+            for pair in data.get("adapters", [])
+            if isinstance(pair, list) and len(pair) == 2
+        )
         return cls(
             library=library,
             version=str(data.get("version", "")),
@@ -165,7 +180,57 @@ class IndexFile:
             nodes=nodes,
             examples=examples,
             files=files,
+            adapters=adapters,
         )
+
+
+class AdapterPairs:
+    """Which types convert into which through the adapters of some libraries, read from their indexes.
+
+    A type converts into another when a chain of at most ``ADAPTER_HOPS`` adapters leads
+    there, as an edge would build it. Names are matched as ``port_fits`` matches them: a
+    registry key or its id, in any case. What a type reaches is worked out once.
+
+    Example::
+
+        pairs = AdapterPairs([("lib:type:INT", "lib:type:FLOAT")])
+        pairs.converts("INT", "lib:type:FLOAT")  # True
+        pairs.converts("FLOAT", "INT")  # False: no adapter back
+    """
+
+    def __init__(self, pairs: Iterable[tuple[str, str]]) -> None:
+        """Hold the *pairs* (source key, target key), one per adapter."""
+        self._targets: dict[str, set[str]] = {}
+        for source, target in pairs:
+            self._targets.setdefault(source, set()).add(target)
+        self._reached: dict[str, frozenset[str]] = {}
+        self._answers: dict[tuple[str, str], bool] = {}
+
+    def converts(self, source: str, target: str) -> bool:
+        """Whether a value of type *source* converts into type *target*, both names."""
+        answer = self._answers.get((source, target))
+        if answer is None:
+            answer = any(type_named(target, key) for key in self._reach(source))
+            self._answers[(source, target)] = answer
+        return answer
+
+    def _reach(self, source: str) -> frozenset[str]:
+        """The keys a value of type *source* converts into, breadth first up to ``ADAPTER_HOPS``."""
+        cached = self._reached.get(source.lower())
+        if cached is not None:
+            return cached
+        frontier = {key for key in self._targets if type_named(source, key)}
+        seen = set(frontier)
+        reached: set[str] = set()
+        for _ in range(ADAPTER_HOPS):
+            frontier = {
+                target for key in frontier for target in self._targets.get(key, ()) if target not in seen
+            }
+            seen |= frontier
+            reached |= frontier
+        result = frozenset(reached)
+        self._reached[source.lower()] = result
+        return result
 
 
 class LibraryIndex:
@@ -184,6 +249,7 @@ class LibraryIndex:
     def __init__(self) -> None:
         """Start with nothing read."""
         self._files: dict[str, IndexFile | None] = {}
+        self._pairs: tuple[frozenset[str], AdapterPairs] | None = None
 
     def file(self, folder: str | Path) -> IndexFile | None:
         """Return the index of the library in module *folder*, or ``None`` when it has none."""
@@ -201,9 +267,22 @@ class LibraryIndex:
         index = self.file(folder)
         return index.nodes.get(registry_key) if index is not None else None
 
+    def adapter_pairs(self, folders: Iterable[str | Path]) -> AdapterPairs:
+        """Return the conversions the adapters of the libraries in *folders* make, together.
+
+        A library without an index adds none. Kept until the folders change or one is forgotten.
+        """
+        wanted = frozenset(str(folder) for folder in folders)
+        if self._pairs is None or self._pairs[0] != wanted:
+            files = (self.file(folder) for folder in sorted(wanted))
+            pairs = AdapterPairs(pair for index in files if index is not None for pair in index.adapters)
+            self._pairs = (wanted, pairs)
+        return self._pairs[1]
+
     def forget(self, folder: str | Path) -> None:
         """Drop what was read for the library in *folder*; the next use reads its file again."""
         self._files.pop(str(folder), None)
+        self._pairs = None
 
 
 def read_index(folder: str | Path) -> IndexFile | None:

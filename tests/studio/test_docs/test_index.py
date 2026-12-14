@@ -105,6 +105,25 @@ def test_the_index_links_each_node_to_the_examples_that_use_it(tmp_path):
     assert {f.path: f.size for f in index.files} == {"blur.haywire": 10, "assets/clip.mp4": 2048}
 
 
+def test_the_index_lists_each_adapter_as_the_types_it_converts_from_and_to(tmp_path):
+    """Node search follows these pairs to find a port the dragged type reaches through adapters (#509)."""
+    adapter = ComponentRecord(
+        registry_key="lib:adapter:IntToFloat",
+        kind="adapter",
+        library_id="lib",
+        label="Int to Float",
+        description="",
+        deprecation="",
+        hidden=False,
+        extra={"converts_from": "lib:type:INT", "converts_to": "lib:type:FLOAT", "priority": 0},
+    )
+    module = _write(tmp_path, LibraryDoc("lib", "Lib", "1.0.0", "", [adapter]))
+
+    index = LibraryIndex()
+
+    assert index.adapter_pairs([module]).converts("INT", "FLOAT") is True
+
+
 def test_the_same_library_always_writes_the_same_text():
     """The CI docs gate fails on any diff, so the order components are found in must not matter."""
     nodes = [_node("lib:node:A", [_port("x", "inlet", "lib:type:T")]), _node("lib:node:B", [])]

@@ -7,8 +7,11 @@ promotion are not part of what it reports.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+
+from haywire.core.types.wire import port_fits
 
 if TYPE_CHECKING:
     from haywire.core.node.base import BaseNode
@@ -135,6 +138,35 @@ class NodeInstanceInspector:
                 )
             )
         return rows
+
+    def port_taking(
+        self,
+        dragged_direction: str,
+        dragged_wire: str | None,
+        dragged_type: Sequence[str],
+        adapts: Callable[[str, str], bool] | None = None,
+    ) -> str | None:
+        """Return the id of the first port that takes a wire dragged from a pin, or ``None``.
+
+        A port that fits exactly wins over one that takes the value only through adapters
+        (*adapts*), wherever it stands; see ``port_fits`` for the arguments. Auto-wiring
+        connects a node made during a drag to this port.
+        """
+        ports = self.ports()
+        for adapted in (None, adapts) if adapts is not None else (None,):
+            for port in ports:
+                if port_fits(
+                    dragged_direction,
+                    dragged_wire,
+                    dragged_type,
+                    port.direction,
+                    port.wire_type,
+                    port.stored_chain,
+                    adapts=adapted,
+                    hidden=port.hidden,
+                ):
+                    return port.id
+        return None
 
     def settings(self) -> list[SettingInfo]:
         rows: list[SettingInfo] = []

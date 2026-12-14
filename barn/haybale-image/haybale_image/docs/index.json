@@ -1,4 +1,18 @@
 {
+  "adapters": [
+    [
+      "haybale-image:type:IMAGE",
+      "haybale-image:type:GRAY_IMAGE"
+    ],
+    [
+      "haybale-image:type:IMAGE",
+      "haybale-image:type:RGBA_IMAGE"
+    ],
+    [
+      "haybale-image:type:IMAGE",
+      "haybale-image:type:RGB_IMAGE"
+    ]
+  ],
   "examples": {},
   "files": [],
   "library": "haybale-image",

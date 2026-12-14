@@ -1,7 +1,7 @@
 ---
 status: current
 doc_template: reference
-scope: Read when a tool needs a library's nodes, their ports or its examples without loading the library — docs/index.json, what writes it, its fields, and how a library ships examples
+scope: Read when a tool needs a library's nodes, their ports, its adapters or its examples without loading the library — docs/index.json, what writes it, its fields, and how a library ships examples
 see-also:
   - haybale-toml.md
   - ../docs-pipeline.md
@@ -25,7 +25,8 @@ which examples use a node, without building anything.
 
 | Reader | What for |
 |---|---|
-| Node search (Shift+A) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
+| Node search (Shift+A) | `in:T`, `out:T` and `type:T` keep the nodes with a port of type `T` that takes the wire the way auto-wiring would, directly or through the adapters of the loaded libraries; during a drag the search opens with the token for the dragged type ([node search](#node-search-tokens)) |
+| Auto-wiring | the adapters, to wire a port the dragged type reaches through them when none fits exactly |
 | Component Detail | the *Examples* panel: every example of every loaded library that places the component |
 | Share preflight | none: it reads the example graphs itself, with the same checks |
 
@@ -52,6 +53,9 @@ which examples use a node, without building anything.
       "examples": ["path_demo.haywire"]
     }
   },
+  "adapters": [
+    ["haybale-example:type:TEMPERATURE", "haywire-core:type:FLOAT"]
+  ],
   "examples": {
     "path_demo.haywire": {
       "label": "Resolve an example's file",
@@ -82,6 +86,7 @@ which examples use a node, without building anything.
 | `ports[].type` | The port's type written out, outermost first, as registry keys: `[POOLED, ARRAY, STRING]` for a `POOLED[ARRAY[STRING]]` port. Every `ARRAY[…]` has the key `ARRAY`, so the list is what tells them apart. |
 | `ports[].data_type` | The type a value travels on an edge as, the one auto-wiring compares, written out the same way: `[ARRAY, STRING]` for that port, `[INT]` for an `OPTIONAL[INT]` one. |
 | `nodes.*.examples` | The library's examples that place the node. |
+| `adapters` | Every adapter of the library as `[from, to]`, the registry keys of the types it converts, sorted. Read from the adapter records `haywire docs` extracts, so nothing is built. An index without the field has none. |
 | `examples` | The library's example graphs, by path below its example folder. |
 | `examples.*.uses` | Every registry key the graph places (any library, subgraphs included), with the ports an edge connects. |
 | `files` | Every file of the example folder, with its size in bytes, for a download. |
@@ -175,14 +180,22 @@ its items in brackets or without: `ARRAY[STRING]`, `POOLED[ARRAY]`, `ARRAY`. A t
 its items takes any. During a drag the search opens with the dragged pin's type written out
 (`in:ARRAY[FILE_PATH] `).
 
-A port fits `T` in one of two ways:
+A port fits `T` in one of three ways:
 
 - **exactly**, when its `data_type` is `T`: a wire of type `T` fills it. `in:STRING` finds a
-  `STRING`, a `POOLED[STRING]` and an `ADD[STRING]` inlet this way. Auto-wiring takes only
-  these.
+  `STRING`, a `POOLED[STRING]` and an `ADD[STRING]` inlet this way. Auto-wiring takes these
+  first.
+- **adapted**, when `T` and its `data_type` are each a single type and the adapters of the
+  loaded libraries' indexes (`adapters`) convert the one the value leaves into the one it
+  arrives at, through at most three of them, as an edge builds its chain: `in:INT` finds a
+  `FLOAT` inlet, and `out:FLOAT` an `INT` outlet. Auto-wiring takes the first such port when
+  none fits exactly, and the edge builds the conversion. An adapter converts one way only:
+  `INT → FLOAT` lets an `INT` drag fill a `FLOAT` inlet, not the other way round.
 - **loosely**, when `T` occurs anywhere in its `type`: `in:STRING` also finds an
   `ARRAY[STRING]` inlet, and `in:POOLED` every pooled one. The rule reads the type from the
   inside out and knows no wrapper by name, so it also holds for a wrapper added later.
 
-The nodes that fit exactly come first; the other words rank within each group. A hidden port
-never counts. A node of a library without an index drops out of a token search.
+The nodes that fit exactly come first, then the adapted ones, then the loose ones; the other
+words rank within each group. A hidden port
+never counts. A node of a library without an index drops out of a token search, and the adapters of a
+library without an index or without a node or macro are not followed.

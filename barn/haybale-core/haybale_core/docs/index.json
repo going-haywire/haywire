@@ -1,4 +1,10 @@
 {
+  "adapters": [
+    [
+      "haybale-core:type:ARRAY",
+      "haybale-core:type:ARRAY"
+    ]
+  ],
   "examples": {},
   "files": [],
   "library": "haybale-core",

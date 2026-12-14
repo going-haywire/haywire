@@ -18,6 +18,8 @@ LOAD = "haybale-image:node:LoadImageNode"  # IMAGE outlet
 EDGE_LINK = "haybale-testing:node:EdgeLinkProbeNode"  # CALLBACK, POOLED[ARRAY[TEST_STRING]] inlets
 ARRAY_CALLBACK = "haybale-testing:node:ArrayCallbackProbeNode"  # ARRAY[CALLBACK] inlet, no CALLBACK one
 STEP_ARRAY = "haybale-core:node:StepArrayNode"  # bare ADD inlet
+FOR_LOOP = "haybale-core:node:ForLoopNode"  # INT inlets
+ADD_FLOAT = "haybale-testing:node:AddFloatProbeNode"  # FLOAT inlets, which an INT reaches by an adapter
 
 
 def test_a_query_splits_into_words_and_tokens():
@@ -120,3 +122,22 @@ def test_a_node_that_only_holds_the_type_inside_another_comes_after_those_that_t
     keys = _keys(factory, "in:CALLBACK")
 
     assert keys.index(ARRAY_CALLBACK) > keys.index(EDGE_LINK)
+
+
+@pytest.mark.integration
+def test_a_node_whose_inlet_takes_the_type_through_an_adapter_is_found(factory):
+    """``INT → FLOAT`` is an adapter of haywire-core: a manual drop wires it, so search finds it (#509)."""
+    assert ADD_FLOAT in _keys(factory, "in:INT")
+
+
+@pytest.mark.integration
+def test_an_adapter_is_followed_only_the_way_it_converts(factory):
+    """``STRING`` converts into ``CHOICES`` alone, never into ``FLOAT``."""
+    assert ADD_FLOAT not in _keys(factory, "in:STRING")
+
+
+@pytest.mark.integration
+def test_the_nodes_that_take_the_type_exactly_come_before_those_that_adapt_it(factory):
+    keys = _keys(factory, "in:INT")
+
+    assert keys.index(FOR_LOOP) < keys.index(ADD_FLOAT)

@@ -1,4 +1,10 @@
 {
+  "adapters": [
+    [
+      "haybale-example:type:STRING_MAP",
+      "haybale-core:type:ARRAY"
+    ]
+  ],
   "examples": {
     "path_demo.haywire": {
       "description": "Path Demo resolves a picture kept beside this example in the Examples volume, and Print shows where it lies on this machine when the graph starts.",
