@@ -15,7 +15,7 @@ import pytest
 
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haywire.core.signals import ActiveGraphMoved
+from haywire.core.signals import ActiveGraphMoved, GraphDataMutated
 from tests.graph_editor.real_editor import open_graph_tabs
 from tests.ui.user_wait import eventually
 
@@ -64,6 +64,7 @@ async def test_showing_a_tab_whose_document_is_gone_closes_it(studio_user, studi
 
 
 async def test_a_drawn_tab_closes_once_its_document_is_gone(studio_user, studio):
+    """The document goes as the haystack removes one: out of the registry, then ``GraphDataMutated``."""
     tabs = await open_graph_tabs(studio_user, studio, [[_PRINT], [_PRINT]])
     shown, gone = tabs.graphs
     tabs.focus(studio_user, gone)
@@ -73,5 +74,6 @@ async def test_a_drawn_tab_closes_once_its_document_is_gone(studio_user, studio)
     assert await eventually(lambda: edit.active_graph is shown.entry.graph)
 
     studio.session.context.app_data[GraphAppState].unregister(gone.entry.binding_id)
+    studio.session.publish(GraphDataMutated())
 
     assert await eventually(lambda: not tabs.is_open(studio_user, gone))
