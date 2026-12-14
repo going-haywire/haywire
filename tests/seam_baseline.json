@@ -870,9 +870,6 @@
  "tests/farmhand/test_server_integration.py": {
   "private": 1
  },
- "tests/graph_editor/conftest.py": {
-  "mocks": 1
- },
  "tests/graph_editor/test_client_teardown.py": {
   "private": 1
  },
