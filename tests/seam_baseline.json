@@ -876,12 +876,6 @@
  "tests/graph_editor/test_inset_view.py": {
   "private": 1
  },
- "tests/graph_editor/test_stage_creation.py": {
-  "call_asserts": 1,
-  "mocks": 4,
-  "new": 1,
-  "private": 4
- },
  "tests/haystack/test_autorestart.py": {
   "mocks": 19,
   "new": 1,
