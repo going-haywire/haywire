@@ -356,3 +356,25 @@ def test_a_click_on_empty_canvas_during_a_wire_drag_opens_the_search_for_the_dra
     page.wait_for_selector(_POPUP)
     assert wait_until(page, lambda: _search_focused(page))
     expect(page.locator(f"{_POPUP} input")).to_have_value("in:EXEC ")
+
+
+def test_a_node_picked_from_a_search_a_click_opened_is_wired_to_the_drag(page: Page, harness):
+    """The click hands the drag to the search, as Shift+A does: Enter places the node and wires it."""
+    _open(page, harness)
+    before = _node_ids(page)
+    outlet = _pin_center(page, "exec@BeginPlayProbe")
+    page.mouse.move(outlet["x"], outlet["y"])
+    page.mouse.click(outlet["x"], outlet["y"])  # starts the connection
+    next_frames(page)
+    spot = _spot_with_no_suggestion(page)
+    page.mouse.click(spot["x"], spot["y"])
+    page.wait_for_selector(_POPUP)
+    assert wait_until(page, lambda: _search_focused(page))
+
+    page.keyboard.type("print probe")
+    expect(page.locator(_HIGHLIGHTED)).to_have_count(1)
+    page.keyboard.press("Enter")
+
+    assert wait_until(page, lambda: len(_node_ids(page)) == len(before) + 1)
+    (new_id,) = _node_ids(page) - before
+    assert wait_until(page, lambda: any(new_id in edge for edge in _edge_ids(page))), _edge_ids(page)
