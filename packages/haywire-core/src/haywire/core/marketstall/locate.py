@@ -82,6 +82,24 @@ def link_form(path: str) -> Literal["blob", "tree"]:
     return "tree" if path.endswith("/") else "blob"
 
 
+def pinned_version(row: Haybale) -> str | None:
+    """The version a PyPI row pins with ``==`` — ``haybale-x==0.6.11`` → ``0.6.11``.
+
+    None for a git row, an unparseable spec, or one that pins no single version:
+    a wheel is only read for the exact release the row names, never a guess.
+    """
+    from packaging.requirements import InvalidRequirement, Requirement
+
+    try:
+        req = Requirement(row.install_spec.strip())
+    except InvalidRequirement:
+        return None
+    if req.url:
+        return None
+    pins = [spec.version for spec in req.specifier if spec.operator == "==" and "*" not in spec.version]
+    return pins[0] if len(pins) == 1 else None
+
+
 def module_dir_path(row: Haybale) -> str:
     """The row's module directory, relative to the git root — ``barn/x/haybale_x/``.
 

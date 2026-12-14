@@ -282,7 +282,12 @@ class MarketplaceState(AppState):
         2. The module directory's OVERVIEW.md — derived from ``install_spec``,
            for a library that declares no ``notes``. Same convention the
            generated docs already follow.
-        3. PyPI long_description fallback — only when the above yielded nothing
+        3. For a PyPI row (``install_spec`` pins ``==<version>``, no git URL):
+           the same file — ``notes``, otherwise OVERVIEW.md — read from that
+           release's wheel, whose URL comes from PyPI's JSON for the pinned
+           version. Every published wheel carries the module directory, so this
+           finds the page a git row would (#523).
+        4. PyPI long_description fallback — only when the above yielded nothing
            and ``source == 'pypi'``.
 
         There is no branch-guessing heuristic any more. The previous one tried
@@ -297,8 +302,9 @@ class MarketplaceState(AppState):
         import json
         from pathlib import Path
 
-        from haywire.core.marketstall.cache import fetch_doc
-        from haywire.core.marketstall.locate import module_dir_path, resolve_row_path
+        from haywire.core.library.haybale_toml import module_of
+        from haywire.core.marketstall.cache import fetch_doc, fetch_wheel_doc
+        from haywire.core.marketstall.locate import module_dir_path, pinned_version, resolve_row_path
 
         def _first_reachable(urls: list) -> str | None:
             for url in urls:
@@ -323,7 +329,21 @@ class MarketplaceState(AppState):
                 if content:
                     return content
 
-        # ── 2. PyPI long_description fallback ────────────────────────────────
+        # ── 2. The same page from the pinned release's wheel ─────────────────
+        version = pinned_version(pkg)
+        if version:
+            members = [f"{module_of(pkg.name)}/{name}" for name in (pkg.notes, "OVERVIEW.md") if name]
+            release_url = f"https://pypi.org/pypi/{pkg.name}/{version}/json"
+            release = await asyncio.to_thread(fetch_doc, release_url, pkg.name, cache_dir=cache_dir)
+            wheel_url = _wheel_url(release) if release else None
+            if wheel_url:
+                content = await asyncio.to_thread(
+                    fetch_wheel_doc, wheel_url, members, pkg.name, cache_dir=cache_dir
+                )
+                if content:
+                    return content
+
+        # ── 3. PyPI long_description fallback ────────────────────────────────
         if pkg.source == "pypi":
             url = f"https://pypi.org/pypi/{pkg.name}/json"
             body = await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir)
@@ -334,3 +354,17 @@ class MarketplaceState(AppState):
                     return None
 
         return None
+
+
+def _wheel_url(release_json: str) -> str | None:
+    """The first wheel's download URL in a PyPI release JSON, or None."""
+    import json
+
+    try:
+        files = json.loads(release_json).get("urls", [])
+    except ValueError:
+        return None
+    for entry in files:
+        if entry.get("packagetype") == "bdist_wheel" and entry.get("url"):
+            return str(entry["url"])
+    return None
