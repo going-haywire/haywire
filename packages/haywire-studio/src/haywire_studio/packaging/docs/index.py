@@ -112,6 +112,17 @@ def build_index(doc: LibraryDoc, source: IndexSource, examples: LibraryExamples)
         if record.registry_key in using:
             entry["examples"] = sorted(using[record.registry_key])
         nodes[record.registry_key] = entry
+    pairs = {
+        (record.extra.get("converts_from"), record.extra.get("converts_to"))
+        for record in doc.components
+        if record.kind == "adapter"
+    }
+    adapters = sorted((source, target) for source, target in pairs if source and target)
+    parents = {
+        record.registry_key: list(record.extra["parents"])
+        for record in doc.components
+        if record.kind == "type" and record.extra.get("parents")
+    }
     return {
         "schema": INDEX_SCHEMA,
         "library": doc.library_id,
@@ -123,6 +134,8 @@ def build_index(doc: LibraryDoc, source: IndexSource, examples: LibraryExamples)
             "examples": source.examples,
         },
         "nodes": nodes,
+        "adapters": [list(pair) for pair in adapters],
+        "parents": parents,
         "examples": {
             graph.path: {
                 "label": graph.label,

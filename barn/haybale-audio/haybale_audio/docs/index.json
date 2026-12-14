@@ -1,4 +1,5 @@
 {
+  "adapters": [],
   "examples": {},
   "files": [],
   "library": "haybale-audio",
@@ -1286,6 +1287,11 @@
         }
       ]
     }
+  },
+  "parents": {
+    "haybale-audio:type:AUDIO_EXEC": [
+      "haywire-core:type:EXEC"
+    ]
   },
   "schema": 1,
   "source": {

@@ -4,7 +4,7 @@ A panel on **haybale-graph-editor's** ``SelectionMacroMenu``, hosted here becaus
 opening a document is this library's act: it adds the macro to the in-memory
 registry (as an :class:`EntryKind.MACRO` entry) and reveals a GraphEditor tab
 over it. The same split ``OpenInHaystackMenuPanel`` makes on haybale-studio's
-``FileMenu``.
+``GraphFileMenu``.
 
 Promotion is the other half of the macro story and lives in graph-editor
 instead, because it only mutates the graph being edited.

@@ -105,6 +105,40 @@ def test_the_index_links_each_node_to_the_examples_that_use_it(tmp_path):
     assert {f.path: f.size for f in index.files} == {"blur.haywire": 10, "assets/clip.mp4": 2048}
 
 
+def test_the_index_lists_each_adapter_as_the_types_it_converts_from_and_to(tmp_path):
+    """Node search follows these pairs to find a port the dragged type reaches through adapters (#509)."""
+    adapter = ComponentRecord(
+        registry_key="lib:adapter:IntToFloat",
+        kind="adapter",
+        library_id="lib",
+        label="Int to Float",
+        description="",
+        deprecation="",
+        hidden=False,
+        extra={"converts_from": "lib:type:INT", "converts_to": "lib:type:FLOAT", "priority": 0},
+    )
+    module = _write(tmp_path, LibraryDoc("lib", "Lib", "1.0.0", "", [adapter]))
+
+    assert LibraryIndex().conversions([module]).converts(("INT",), ("FLOAT",)) is True
+
+
+def test_the_index_lists_the_types_each_type_derives_from(tmp_path):
+    """An edge passes a value into a port of a type it derives from, so search follows these too (#509)."""
+    temperature = ComponentRecord(
+        registry_key="lib:type:TEMPERATURE",
+        kind="type",
+        library_id="lib",
+        label="Temperature",
+        description="",
+        deprecation="",
+        hidden=False,
+        extra={"parents": ["core:type:FLOAT"]},
+    )
+    module = _write(tmp_path, LibraryDoc("lib", "Lib", "1.0.0", "", [temperature]))
+
+    assert LibraryIndex().conversions([module]).converts(("TEMPERATURE",), ("FLOAT",)) is True
+
+
 def test_the_same_library_always_writes_the_same_text():
     """The CI docs gate fails on any diff, so the order components are found in must not matter."""
     nodes = [_node("lib:node:A", [_port("x", "inlet", "lib:type:T")]), _node("lib:node:B", [])]

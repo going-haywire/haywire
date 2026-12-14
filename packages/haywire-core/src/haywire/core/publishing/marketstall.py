@@ -121,7 +121,9 @@ def _build_entry_for_library(
     no two fields can disagree about which commit was published. When `tag` is
     None (standalone `write_marketstall()` calls, or a repo with no tags yet),
     a git install_spec floats to the branch as before. A pypi install_spec is
-    pinned either way — its ref is the version, which is always known.
+    pinned either way — its ref is the version, which is always known. It names no
+    commit, though, so a pypi row carries the tag as ``ref`` and the package's folder in
+    the repository as ``path``; both stay empty without a tag.
 
     The framework requirement is DERIVED from this library's own
     ``haywire-core`` floor, not passed in: the pyproject is the truth and
@@ -179,8 +181,17 @@ def _build_entry_for_library(
     # The git coordinate above is still computed under `distribute = "pypi"`:
     # `origin` and the repo-relative paths are derived from the same remote, and
     # a PyPI row carries them so a consumer can still reach the source.
+    #
+    # `name==version` names no commit and no folder, so a PyPI row carries both as `ref` and
+    # `path` instead, and only then: a git install_spec already names them, and two fields
+    # that say the same thing could disagree. Without a tag there is no commit to name.
+    ref = ""
+    row_path = ""
     if distribute == DISTRIBUTE_PYPI:
         install_spec = f"{name}=={version}"
+        if tag and remote_url:
+            ref = tag
+            row_path = "" if str(subdirectory) == "." else Path(subdirectory).as_posix()
 
     label_fallback = name.removeprefix("haybale-").replace("-", " ").replace("_", " ").title()
     label = declared.label or label_fallback
@@ -225,6 +236,8 @@ def _build_entry_for_library(
         authors=authors,
         source=distribute,
         install_spec=install_spec,
+        ref=ref,
+        path=row_path,
         tags=tags,
         os=os_decl,
         linked_libraries=linked,

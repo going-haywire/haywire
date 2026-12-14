@@ -14,3 +14,4 @@ callable}.
 - default: `{'value': ''}`
 - widget_key: `haywire-core:widget:MenuWidget`
 - color: `#ffd54f`
+- parents: `['haywire-core:type:STRING']`

@@ -58,6 +58,7 @@ INSPECTOR_PANELS = {
 }
 VIEW_PANELS = {
     "DeveloperModePanel",
+    "GraphFileSectionPanel",
     "LogoutPanel",
     "OpenActivityPanel",
     "OpenInFileViewerMenuPanel",

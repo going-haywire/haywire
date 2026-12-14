@@ -1,4 +1,62 @@
 {
+  "adapters": [
+    [
+      "haywire-core:type:BOOL",
+      "haywire-core:type:INT"
+    ],
+    [
+      "haywire-core:type:FLOAT",
+      "haywire-core:type:INT"
+    ],
+    [
+      "haywire-core:type:FLOAT",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:INT",
+      "haywire-core:type:FLOAT"
+    ],
+    [
+      "haywire-core:type:MAT3",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:MAT4",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:PATH",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:STRING",
+      "haywire-core:type:CHOICES"
+    ],
+    [
+      "haywire-core:type:VEC2F",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:VEC2I",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:VEC3F",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:VEC3I",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:VEC4F",
+      "haywire-core:type:STRING"
+    ],
+    [
+      "haywire-core:type:VEC4I",
+      "haywire-core:type:STRING"
+    ]
+  ],
   "examples": {},
   "files": [],
   "library": "haywire-core",
@@ -239,6 +297,29 @@
         }
       ]
     }
+  },
+  "parents": {
+    "haywire-core:type:ANNOTATION": [
+      "haywire-core:type:STRING"
+    ],
+    "haywire-core:type:BUNDLE": [
+      "haywire-core:type:CARRIER"
+    ],
+    "haywire-core:type:CALLBACK": [
+      "haywire-core:type:STRING"
+    ],
+    "haywire-core:type:CHOICES": [
+      "haywire-core:type:STRING"
+    ],
+    "haywire-core:type:FILE_PATH": [
+      "haywire-core:type:PATH"
+    ],
+    "haywire-core:type:FOLD": [
+      "haywire-core:type:BOOL"
+    ],
+    "haywire-core:type:FOLDER_PATH": [
+      "haywire-core:type:PATH"
+    ]
   },
   "schema": 1,
   "source": {

@@ -40,6 +40,7 @@ Library for haywire studio
 - **Edges** — Computed edges' arrow head, head size, width and hit padding.
 - **Editing** — Undo history, and the external editor Haywire opens files in.
 - **Execution** — Auto-execute, timeouts, parallelism, caching and error handling.
+- **Graph** — For a graph file, what can be done with the graph (Load into Haystack, …), on top.
 - **Grid** — Grid, zoom, pan and background pattern.
 - **Log Levels** — Logging, execution visibility, visual debugging and data inspection.
 - **Manage principals** — Opens the RosterEditor. Admin-only, so a view principal never sees it.

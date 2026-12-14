@@ -1,4 +1,18 @@
 {
+  "adapters": [
+    [
+      "haybale-image:type:IMAGE",
+      "haybale-image:type:GRAY_IMAGE"
+    ],
+    [
+      "haybale-image:type:IMAGE",
+      "haybale-image:type:RGBA_IMAGE"
+    ],
+    [
+      "haybale-image:type:IMAGE",
+      "haybale-image:type:RGB_IMAGE"
+    ]
+  ],
   "examples": {},
   "files": [],
   "library": "haybale-image",
@@ -335,6 +349,26 @@
         }
       ]
     }
+  },
+  "parents": {
+    "haybale-image:type:DEPTH_BUFFER": [
+      "haywire-core:type:CARRIER"
+    ],
+    "haybale-image:type:GRAY_IMAGE": [
+      "haybale-image:type:IMAGE",
+      "haywire-core:type:CARRIER"
+    ],
+    "haybale-image:type:IMAGE": [
+      "haywire-core:type:CARRIER"
+    ],
+    "haybale-image:type:RGBA_IMAGE": [
+      "haybale-image:type:IMAGE",
+      "haywire-core:type:CARRIER"
+    ],
+    "haybale-image:type:RGB_IMAGE": [
+      "haybale-image:type:IMAGE",
+      "haywire-core:type:CARRIER"
+    ]
   },
   "schema": 1,
   "source": {

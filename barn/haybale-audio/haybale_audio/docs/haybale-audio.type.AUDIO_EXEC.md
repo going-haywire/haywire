@@ -17,3 +17,4 @@ the block period.
 - wire_type: `haywire-core:wire:ControlWire`
 - default: `{'value': {}}`
 - color: `#3f96b8`
+- parents: `['haywire-core:type:EXEC']`

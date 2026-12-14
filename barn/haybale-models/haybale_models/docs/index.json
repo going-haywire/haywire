@@ -1,4 +1,5 @@
 {
+  "adapters": [],
   "examples": {},
   "files": [],
   "library": "haybale-models",
@@ -56,6 +57,7 @@
       ]
     }
   },
+  "parents": {},
   "schema": 1,
   "source": {
     "examples": "",

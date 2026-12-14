@@ -10,3 +10,4 @@ Test-only type on `TestVisualWire`, with `STRING`'s text widget.
 - default: `{'value': ''}`
 - widget_key: `haywire-core:widget:TextWidget`
 - color: `#8e8e8e`
+- parents: `['haywire-core:type:STRING']`

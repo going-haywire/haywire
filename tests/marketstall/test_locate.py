@@ -84,3 +84,38 @@ def test_missing_coordinates_yield_none(row):
 
 def test_empty_path_yields_none():
     assert resolve_row_path(GH, "", form="raw") is None
+
+
+PYPI = Haybale(
+    name="haybale-image",
+    version="0.6.11",
+    origin="https://github.com/going-haywire/haywire",
+    install_spec="haybale-image==0.6.11",
+    ref="v0.6.11",
+    path="barn/haybale-image",
+)
+
+
+def test_a_pypi_row_resolves_at_its_ref():
+    """`name==version` names no commit, so the row's `ref` does (#506)."""
+    assert resolve_row_path(PYPI, "examples/haybale-image/", form="tree") == (
+        "https://github.com/going-haywire/haywire/tree/v0.6.11/examples/haybale-image/"
+    )
+
+
+def test_a_pypi_row_names_its_module_folder_by_its_path():
+    assert module_dir_path(PYPI) == "barn/haybale-image/haybale_image/"
+
+
+def test_the_tag_install_spec_names_wins_over_ref():
+    """A row whose install_spec names a tag carries no `ref`; one that does anyway is not read."""
+    row = Haybale(
+        name="x",
+        origin="https://github.com/o/r",
+        install_spec="x @ git+https://github.com/o/r.git@v2#subdirectory=libs/x",
+        ref="v1",
+        path="elsewhere",
+    )
+    assert resolve_row_path(row, module_dir_path(row), form="raw") == (
+        "https://raw.githubusercontent.com/o/r/v2/libs/x/x/"
+    )
