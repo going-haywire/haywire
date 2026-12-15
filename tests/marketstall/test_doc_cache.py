@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import os
+import time
+from pathlib import Path
+
+import pytest
+
 from haywire.core.marketstall import cache as cache_mod
 from haywire.core.marketstall.cache import docs_cache_dir, fetch_doc, gc_doc_dirs
 
@@ -50,13 +56,49 @@ def test_fetch_doc_returns_none_when_unreachable_and_uncached(tmp_path, monkeypa
     assert fetch_doc("http://x/OVERVIEW.md", "lib", cache_dir=tmp_path) is None
 
 
-def test_gc_doc_dirs_removes_only_inactive_libraries(tmp_path):
-    (tmp_path / "docs" / "keep").mkdir(parents=True)
-    (tmp_path / "docs" / "drop").mkdir(parents=True)
-    removed = gc_doc_dirs({"keep"}, cache_dir=tmp_path)
-    assert removed == 1
-    assert (tmp_path / "docs" / "keep").is_dir()
-    assert not (tmp_path / "docs" / "drop").exists()
+_DAY = 24 * 60 * 60
+
+
+def _doc_dir_read_days_ago(cache_dir: Path, library: str, days: float) -> Path:
+    """A library's doc folder whose docs were last read *days* ago."""
+    d = docs_cache_dir(library, cache_dir=cache_dir)
+    d.mkdir(parents=True)
+    (d / "page.toml").write_text("# Docs", encoding="utf-8")
+    stamp = time.time() - days * _DAY
+    os.utime(d, (stamp, stamp))
+    return d
+
+
+@pytest.mark.parametrize(("days", "survives"), [(89, True), (91, False)])
+def test_gc_doc_dirs_collects_a_folder_unread_past_the_window(tmp_path, days, survives):
+    """A library no catalog passed in is collected only once unread for 90 days (#517)."""
+    d = _doc_dir_read_days_ago(tmp_path, "other-project-lib", days)
+    gc_doc_dirs(set(), cache_dir=tmp_path)
+    assert d.is_dir() is survives
+
+
+def test_gc_doc_dirs_keeps_the_catalogs_libraries_however_long_unread(tmp_path):
+    d = _doc_dir_read_days_ago(tmp_path, "in-catalog", 365)
+    gc_doc_dirs({"in-catalog"}, cache_dir=tmp_path)
+    assert d.is_dir()
+
+
+def test_reading_docs_from_the_cache_offline_counts_as_a_read(tmp_path, monkeypatch):
+    """Overwriting or reading a cached file leaves the folder's mtime alone; fetch_doc stamps it."""
+
+    def offline(url, *, timeout):
+        raise OSError("network down")
+
+    d = docs_cache_dir("lib", cache_dir=tmp_path)
+    cache_mod.cache_write("http://x/OVERVIEW.md", "# Docs", cache_dir=d)
+    stamp = time.time() - 91 * _DAY
+    os.utime(d, (stamp, stamp))
+    monkeypatch.setattr(cache_mod, "_urlopen", offline)
+
+    assert fetch_doc("http://x/OVERVIEW.md", "lib", cache_dir=tmp_path) == "# Docs"
+    gc_doc_dirs(set(), cache_dir=tmp_path)
+
+    assert d.is_dir()
 
 
 def test_gc_doc_dirs_missing_dir_is_zero(tmp_path):

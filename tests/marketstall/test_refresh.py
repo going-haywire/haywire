@@ -593,22 +593,48 @@ def test_refresh_populates_updates_available_in_report(tmp_path: Path, monkeypat
 
 
 @pytest.mark.unit
-def test_refresh_evicts_doc_dir_for_dropped_library(tmp_path: Path) -> None:
-    """A library absent from the resolved catalog loses its cached docs."""
-    from haywire.core.marketstall.cache import docs_cache_dir
+def test_refresh_keeps_docs_another_project_reads_and_collects_stale_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two projects share one doc cache: A's refresh spares what B read, drops what nobody did (#517)."""
+    import os
+    import time
+
+    from haywire.core.marketstall import cache as cache_mod
+    from haywire.core.marketstall.cache import docs_cache_dir, fetch_doc
     from haywire.core.marketstall.refresh import refresh
 
-    # Seed a doc cache for a library that will not be in any subscription.
-    orphan = docs_cache_dir("ghost-lib", cache_dir=tmp_path)
-    orphan.mkdir(parents=True)
+    class _Resp:
+        def read(self) -> bytes:
+            return b"# B's overview"
+
+        def __enter__(self) -> _Resp:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+    monkeypatch.setattr(cache_mod, "_urlopen", lambda url, *, timeout: _Resp())
+    cache_dir = tmp_path / "cache"
+
+    # Project B views a library its catalog lists and project A's does not.
+    assert fetch_doc("https://x/OVERVIEW.md", "b-only-lib", cache_dir=cache_dir)
+    b_docs = docs_cache_dir("b-only-lib", cache_dir=cache_dir)
+    # Nobody has read this one for a year.
+    stale = docs_cache_dir("ghost-lib", cache_dir=cache_dir)
+    stale.mkdir(parents=True)
+    year_ago = time.time() - 365 * 24 * 60 * 60
+    os.utime(stale, (year_ago, year_ago))
 
     global_path = tmp_path / "marketplace.toml"
     global_path.write_text("")  # no subscriptions, no haybales
-    project_path = tmp_path / "project.toml"
+    project_a = tmp_path / "a" / ".haywire" / "marketplace.toml"
+    project_a.parent.mkdir(parents=True)
 
-    refresh(global_path=global_path, project_path=project_path, cache_dir=tmp_path)
+    refresh(global_path=global_path, project_path=project_a, cache_dir=cache_dir)
 
-    assert not orphan.exists()  # ghost-lib evicted (not in resolved set)
+    assert b_docs.is_dir()
+    assert not stale.exists()
 
 
 @pytest.mark.unit
