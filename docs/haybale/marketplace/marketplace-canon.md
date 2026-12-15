@@ -75,10 +75,17 @@ other package imports it or depends on it.
   library index) and what is on this machine (`NodeFactory.library_examples`); a click on one on
   this machine opens haybale-studio's graph-file menu (Load into Haystack, …, never an editor:
   the raw graph means nothing to a user), and the others are inert until downloaded. A library not
-  installed shows two tabs, *Overview* and *Examples*: its examples come from its
+  installed shows *Overview* and *Examples* (and *Notes*, below): its examples come from its
   [library index](../../reference/files/library-index.md) in its repository at the catalog row's
   ref (`fetch_row_index` in `haywire.core.marketstall.row_index`, through the `fetch_doc` cache)
   and are inert. Without a tab the header links the example folder instead.
+- **The *Notes* tab shows the author's notes page**, after *Examples*, when the library's row
+  declares [`notes`](../../reference/files/haybale-toml.md#notes): a page beside the generated
+  `OVERVIEW.md`, never in its place. For an installed library it is read from the module folder,
+  and the tab opens it in the CodeEditor, a page not written yet included. For one not installed
+  it is read like the overview, from the row's module directory at the row's release
+  (`MarketplaceState.fetch_notes`, through the `fetch_doc` cache). The header has no notes link.
+  `haybale-marketplace_get_library_docs` with `page=notes` gives an agent the same page.
 - **Agents find nodes before installing.** `haybale-marketplace_find_nodes` takes node search's
   query (`in:IMAGE out:MASK face`, `lib:audio`;
   [node search tokens](../../reference/files/library-index.md#node-search-tokens)) over the

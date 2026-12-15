@@ -282,6 +282,10 @@ means the same thing wherever the library lands.
 A declared file that does not exist fails preflight, with a fix that scans the
 package root for `*.md` and offers what it finds.
 
+The Library Detail shows the page in its *Notes* tab, beside the generated
+`OVERVIEW.md`, never in its place; an agent reads it with
+`haybale-marketplace_get_library_docs page=notes`.
+
 ### `[deprecated]`
 
 `since` is required: deprecation is a historical fact, not a current state.

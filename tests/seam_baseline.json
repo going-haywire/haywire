@@ -1009,10 +1009,6 @@
   "mocks": 4,
   "private": 10
  },
- "tests/marketplace/test_notes_click_target.py": {
-  "mocks": 1,
-  "private": 4
- },
  "tests/marketplace/test_update_identity_quoting.py": {
   "mocks": 2,
   "new": 2

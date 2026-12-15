@@ -18,6 +18,8 @@ from haywire.api.workbench import (
 from haywire.core.library.registry import LibraryRegistry
 
 _DOC_FILES = ("OVERVIEW.md", "QUICKREF.md", "README.md")
+_PAGES = ("overview", "notes")
+"""The library pages ``get_library_docs`` reads, as the Library Detail shows them in its tabs."""
 
 
 def _marketplace_state(ctx: FarmhandContext):
@@ -149,21 +151,69 @@ def _doc_result(summary: str, text: str, full: bool, **extra: object) -> dict:
 
 @farmhand(
     label="Get library docs",
-    description="Docs for an installed library (OVERVIEW/QUICKREF/README) or an available one.",
+    description="Docs for an installed library (OVERVIEW/QUICKREF/README, or its notes page) "
+    "or an available one.",
     instructions="Docs for an installed library (OVERVIEW/QUICKREF/README from its folder) or an "
-    "available one (network fetch of its docs_url). Pass component=<registry_key> to fetch one "
-    "component's deep doc (installed: wheel; available: docs_url). Long documents are truncated "
+    "available one (network fetch of its OVERVIEW.md at the catalog row's release). Pass "
+    "page=notes for the author's notes page the library's haybale.toml names with `notes` (the "
+    "Library Detail's Notes tab), from its folder or, not installed, from its release. Pass "
+    "component=<registry_key> to fetch one component's deep doc instead (installed: wheel; "
+    "available: its release). Long documents are truncated "
     f"at {_DOC_CHAR_CAP} chars with total_chars reported; pass full=true for everything.",
     registry_id="get_library_docs",
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True),
     requires=AccessTier.VIEW,
 )
 class MarketplaceGetLibraryDocsTool(Farmhand):
-    async def run(self, ctx: FarmhandContext, library: str, component: str = "", full: bool = False) -> dict:
+    input_schema_override = {
+        "type": "object",
+        "properties": {
+            "library": {"type": "string", "description": "Library id, installed or in the catalog."},
+            "page": {
+                "type": "string",
+                "enum": list(_PAGES),
+                "default": "overview",
+                "description": "overview: the library's OVERVIEW (QUICKREF/README when installed "
+                "without one). notes: the author's notes page its haybale.toml names.",
+            },
+            "component": {
+                "type": "string",
+                "description": "A component's registry key, for its deep doc instead of a page.",
+            },
+            "full": {"type": "boolean", "default": False, "description": "Return the whole document."},
+        },
+        "required": ["library"],
+    }
+
+    async def run(
+        self,
+        ctx: FarmhandContext,
+        library: str,
+        page: str = "overview",
+        component: str = "",
+        full: bool = False,
+    ) -> dict:
         from haywire.core.library.kinds import doc_filename
 
         registry = ctx.registry(LibraryRegistry)
         installed = library in registry.list_names()
+
+        if page not in _PAGES:
+            raise FarmhandError(
+                "bad_page",
+                f"Unknown page {page!r}.",
+                ids={"library": library, "page": page},
+                help=f"Pass page= one of {', '.join(_PAGES)}.",
+            )
+        if page == "notes":
+            if component:
+                raise FarmhandError(
+                    "bad_arguments",
+                    "page=notes and component= ask for two different documents.",
+                    ids={"library": library, "component": component},
+                    help="Omit component= for the notes page, or page= for the component's doc.",
+                )
+            return await self._notes(ctx, registry, library, installed, full)
 
         if component:
             rel = f"docs/{doc_filename(component)}"
@@ -242,13 +292,64 @@ class MarketplaceGetLibraryDocsTool(Farmhand):
                         ids={"library": library},
                     )
                 return _doc_result(f"{library}: remote docs.", text, full, source="available")
-        raise FarmhandError(
-            "library_not_found",
-            f"'{library}' is neither installed nor in the catalog.",
+        raise _library_not_found(library)
+
+    async def _notes(
+        self, ctx: FarmhandContext, registry: LibraryRegistry, library: str, installed: bool, full: bool
+    ) -> dict:
+        """The notes page of *library*: from its folder when installed, else from its release."""
+        from haywire.core.library.haybale_toml import read_haybale
+
+        no_notes = FarmhandError(
+            "notes_not_declared",
+            f"'{library}' declares no notes page.",
             ids={"library": library},
-            help=(
-                "Run haybale-studio_list_libraries for installed libraries, "
-                "haybale-marketplace_list_available "
-                "for the catalog, or haybale-marketplace_refresh if the catalog looks stale."
-            ),
+            help=f"Run haybale-marketplace_get_library_docs library={library!r} for its overview.",
         )
+        if installed:
+            folder = Path(registry.get_library_identity(library).folder_path)
+            notes = read_haybale(folder).notes
+            if not notes:
+                raise no_notes
+            path = folder / notes
+            if not path.is_file():
+                raise FarmhandError(
+                    "docs_not_found",
+                    f"'{library}' names {notes} as its notes page, but the file is not written yet.",
+                    ids={"library": library, "file": str(path)},
+                )
+            return _doc_result(
+                f"{library}: {notes} ({path.stat().st_size} bytes).",
+                path.read_text(encoding="utf-8"),
+                full,
+                source="installed",
+                file=notes,
+            )
+        for pkg in _marketplace_state(ctx).get_project_haybales():
+            if pkg.name == library:
+                if not pkg.notes:
+                    raise no_notes
+                text = await _marketplace_state(ctx).fetch_notes(pkg)
+                if not text:
+                    raise FarmhandError(
+                        "docs_not_found",
+                        f"The notes page of '{library}' could not be fetched.",
+                        ids={"library": library, "file": pkg.notes},
+                    )
+                return _doc_result(
+                    f"{library}: remote {pkg.notes}.", text, full, source="available", file=pkg.notes
+                )
+        raise _library_not_found(library)
+
+
+def _library_not_found(library: str) -> FarmhandError:
+    return FarmhandError(
+        "library_not_found",
+        f"'{library}' is neither installed nor in the catalog.",
+        ids={"library": library},
+        help=(
+            "Run haybale-studio_list_libraries for installed libraries, "
+            "haybale-marketplace_list_available "
+            "for the catalog, or haybale-marketplace_refresh if the catalog looks stale."
+        ),
+    )
