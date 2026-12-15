@@ -24,8 +24,8 @@ own kind. Which libraries are watched is in
 
 | Part | Responsibility |
 |---|---|
-| File watcher | One per library. Routes every saved, created, moved or deleted file to the registries whose folder holds it, and to the library's root for anything outside them. Debounced: files saved within one window go out as one batch, and batches never overlap. |
-| Class registry | Takes `.py` files. Reloads the changed module after the helper modules it imports, then every module that imports it, and registers the new classes under their keys. |
+| File watcher | One per library. Routes every saved, created, moved or deleted file to the registries whose folder holds it, and to the library's root for anything outside them. Debounced: files saved within one window go out as one batch, and batches never overlap. A file deleted and created again within one window, as git writes a file it changes, goes out as changed. |
+| Class registry | Takes `.py` files. Reloads the changed module after the helper modules it imports, then every module that imports it, and registers the new classes under their keys. A created file whose module is already loaded is reloaded the same way. |
 | Document registry | Takes files of its own suffix directly inside a folder it registered (a [`MacroRegistry`](../../reference/api/MacroRegistry.md) `.hwm` in `macros/`, a catalog `.json` in `catalog/`), the files its startup load reads, and parses them again; any other file, such as `docs/index.json`, it ignores. A save that changes no byte notifies nobody. |
 | Lifecycle events | What a registry reports per registry key: added, reloaded, removed, or reload failed, delivered as one batch to its subscribers. |
 | Registry cascade | A reload in one registry is passed on to the registries that depend on it: types to adapters, widgets and nodes; settings to states, nodes, skins, panels and editors; states to nodes, panels and editors. |
