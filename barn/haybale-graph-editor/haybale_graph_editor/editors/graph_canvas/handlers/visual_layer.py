@@ -1126,7 +1126,6 @@ class VisualLayerHandlers:
                 (event.position["x"], event.position["y"]),
                 registry_key=reroute_cls.class_identity.registry_key,
                 channel=self.channel,
-                patch_fallback=self._patch_fallback(),
             )
             if reroute_id:
                 ui.notify("Inserted reroute", type="positive")

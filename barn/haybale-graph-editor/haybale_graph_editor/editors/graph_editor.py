@@ -1043,10 +1043,7 @@ class GraphEditor(BaseEditor):
     def draw(self, context: SessionContext, container: Element) -> None:
         self._context = context
         self._project_state = context.app
-
-        if self._ensure_document_level(context) is None:
-            self.wrapper.force_close()
-            return
+        self._ensure_document_level(context)
 
         # Canvases are rebuilt into the new DOM; the levels themselves survive,
         # so a redraw comes back to the Groups that were open, each view at its viewport.

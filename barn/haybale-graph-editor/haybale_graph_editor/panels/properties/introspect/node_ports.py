@@ -36,6 +36,7 @@ from haywire.ui.utils import anchor_cleanup_to_element
 
 if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
+    from haywire.core.graph.edit_route import EditRoute
 
 
 _DRAG_HANDLE_CLASS = "hw-port-drag-handle"
@@ -324,8 +325,8 @@ class NodePortsPanel(BasePanel):
             event: A ``SortableEventArguments``, whose indices address
                 ``sibling_ids``.
         """
-        route = route_for(context)
-        editor = route.editor() if route is not None else None
+        # A node is selected only on a level that holds the session, so the route is there.
+        editor = cast("EditRoute", route_for(context)).editor()
         if editor is None:
             return
         old_index = event.old_index
