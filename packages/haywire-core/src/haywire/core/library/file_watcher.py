@@ -144,6 +144,13 @@ class LibraryFileHandler(FileSystemEventHandler):
                     matches.append((library_identity, registry, debounce_delay, True))
         return matches
 
+    def _has_pending_delete(self, file_path: str) -> bool:
+        """Whether a DELETED for ``file_path`` waits in the open debounce window; call under ``_lock``."""
+        return any(
+            path == file_path and pending.event_type == FileEventType.DELETED
+            for (path, _registry_id), (pending, _registry) in self.pending_events.items()
+        )
+
     def on_modified(self, event):
         if event.is_directory:
             return
@@ -156,10 +163,12 @@ class LibraryFileHandler(FileSystemEventHandler):
             return
         with self._lock:
             already_known = event.src_path in self._known_files
+            # Git rewrites a changed file by unlinking it and creating it again.
+            recreated = self._has_pending_delete(event.src_path)
             self._known_files.add(event.src_path)
-        if already_known:
-            # The file already existed, so this CREATE is an overwrite.
-            logger.debug(f"FileWatcher: downgrading CREATE to MODIFIED for known file: {event.src_path}")
+        if already_known or recreated:
+            # The file existed before this CREATE, so for the registries it changed.
+            logger.debug(f"FileWatcher: CREATE of an existing file read as MODIFIED: {event.src_path}")
             self._handle_file_change(event.src_path, FileEventType.MODIFIED)
         else:
             self._handle_file_change(event.src_path, FileEventType.CREATED)

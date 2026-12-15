@@ -48,6 +48,11 @@ def _errors_shown(within: Any) -> list[Any]:
 async def _right_click(user: Any, selected: list[str], active: str) -> Popup:
     """Select ``selected`` with ``active`` the active node, right-click them; return the menu."""
     browser_sends(user, SelectionChangedEvent(selectedNodes=selected, selectedEdges=[], activeNodeId=active))
+    return await _right_click_selection(user, selected)
+
+
+async def _right_click_selection(user: Any, selected: list[str]) -> Popup:
+    """Right-click ``selected`` as the browser reports it, with no selection change first."""
     browser_sends(user, ContextMenuSelectedEvent(**_AT, selectedNodes=selected, selectedEdges=[]))
     assert await eventually(lambda: len(_open_popups(user)) == 1)
     (menu,) = _open_popups(user)
@@ -82,6 +87,44 @@ async def test_the_selection_menu_shows_one_nodes_errors_not_the_selections(stud
     _fail(opened, second)
 
     menu = await _right_click(studio_user, [first, second], second)
+
+    assert len(_errors_shown(menu)) == 1
+
+
+async def test_the_selection_menu_shows_the_active_nodes_errors_not_another_selected_nodes(
+    studio_user, studio
+):
+    """A failed node right-clicked with a sound active one shows no errors: the menu is the active node's.
+
+    Regression test for #539: the menu picked its node from set order, so either node's errors
+    showed, and which one could change from one run to the next.
+    """
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT])
+    failed, sound = opened.nodes
+    _fail(opened, failed)
+
+    menu = await _right_click(studio_user, [failed, sound], sound)
+
+    assert _errors_shown(menu) == []
+
+
+async def test_a_right_click_outside_the_active_node_shows_the_first_selected_node_in_graph_order(
+    studio_user, studio
+):
+    """With the active node not right-clicked, the menu is about the first selected node in graph order.
+
+    The browser lists the selection in its own order, here the reverse of the graph's. Regression
+    test for #539.
+    """
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT, _PRINT])
+    failed, sound, elsewhere = opened.nodes
+    _fail(opened, failed)
+    browser_sends(
+        studio_user,
+        SelectionChangedEvent(selectedNodes=[elsewhere], selectedEdges=[], activeNodeId=elsewhere),
+    )
+
+    menu = await _right_click_selection(studio_user, [sound, failed])
 
     assert len(_errors_shown(menu)) == 1
 
