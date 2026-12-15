@@ -295,6 +295,8 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
         """Dispatch file change events to the appropriate handlers based on event type.
 
         This method is called by the file watcher when a file change is detected.
+        A CREATED for a module that is already imported is handled as MODIFIED: its
+        classes are reloaded under their registry keys.
 
         Args:
             event (FileChangeEvent): The file change event to handle
@@ -312,6 +314,7 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
             return None
 
         module_name = None
+        rewritten = False
 
         try:
             # Skip validation for deleted files
@@ -342,8 +345,12 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
                 # caret) into the reload-failure path below.
                 self._parse_python_file(event.file_path)
 
-            if event.dependency_event or event.event_type == FileEventType.MODIFIED:
-                if module_name in sys.modules:
+            loaded = module_name in sys.modules
+            # A CREATED for a loaded module is a file rewritten in place (git unlinks and
+            # creates a file it changes): registering it afresh would collide with its classes.
+            rewritten = event.event_type == FileEventType.CREATED and loaded
+            if event.dependency_event or event.event_type == FileEventType.MODIFIED or rewritten:
+                if loaded:
                     # A component module that lost its managed status is
                     # re-promoted before the reload, so the change below takes
                     # the managed path (which re-registers the classes) instead
@@ -368,11 +375,10 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
                         f"new module."
                     )
                     self._on_creation(module_name, event.library_identity, event)
-            elif not event.dependency_event:
-                if event.event_type == FileEventType.CREATED:
-                    self._on_creation(module_name, event.library_identity, event)
-                if event.event_type == FileEventType.DELETED:
-                    self._on_delete(module_name, event.library_identity)
+            elif event.event_type == FileEventType.CREATED:
+                self._on_creation(module_name, event.library_identity, event)
+            elif event.event_type == FileEventType.DELETED:
+                self._on_delete(module_name, event.library_identity)
 
             self.logger.info(f"Library '{event.library_identity.label}': ...Hot Reloading -> DONE.")
 
@@ -387,7 +393,7 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
         except Exception as e:
             self._lifecycle_event_queue.clear()  # Clear any pending events
             if module_name:
-                if event.event_type == FileEventType.MODIFIED:
+                if event.event_type == FileEventType.MODIFIED or rewritten:
                     # Reload failed during modification
                     for key in self._module_to_registry_keys.get(module_name, []):
                         error = HaywireException.from_exception(

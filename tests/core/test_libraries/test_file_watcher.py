@@ -7,6 +7,7 @@ Covers:
   - Spurious DELETE suppression after atomic writes
   - True renames (foo.py → bar.py): should emit DELETED + CREATED
   - Debounce coalescing: rapid events collapse into the latest one
+  - Rewrite in place (unlink, then create, as git does): should emit MODIFIED
   - Non-.py files are routed like any other and rejected by the registry
   - Directory events are ignored
   - Multiple registry routing
@@ -467,6 +468,47 @@ class TestDebounceCoalescing:
         timers.fire()
         assert len(registry.events) == 1
         assert registry.events[0].event_type == FileEventType.DELETED
+
+
+# ---------------------------------------------------------------------------
+# Rewrite in place (unlink, then create)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+@pytest.mark.core
+class TestRewriteInPlace:
+    """Git writes a file it changes by unlinking it and creating it again (#333)."""
+
+    def test_delete_then_create_in_one_window_is_modified(self, timers, wired_handler, identity, registry):
+        """Read as CREATED, a loaded module was registered again and refused as a duplicate."""
+        path = f"{identity.folder_path}/existing.py"
+        wired_handler.on_deleted(FileDeletedEvent(path))
+        wired_handler.on_created(FileCreatedEvent(path))
+        timers.fire()
+        assert [(e.file_path, e.event_type) for e in registry.events] == [(path, FileEventType.MODIFIED)]
+
+    def test_delete_then_create_in_separate_windows_stays_both(
+        self, timers, wired_handler, identity, registry
+    ):
+        path = f"{identity.folder_path}/existing.py"
+        wired_handler.on_deleted(FileDeletedEvent(path))
+        timers.fire()
+        wired_handler.on_created(FileCreatedEvent(path))
+        timers.fire()
+        assert [e.event_type for e in registry.events] == [FileEventType.DELETED, FileEventType.CREATED]
+
+    def test_a_new_file_beside_a_pending_delete_stays_created(
+        self, timers, wired_handler, identity, registry
+    ):
+        base = identity.folder_path
+        wired_handler.on_deleted(FileDeletedEvent(f"{base}/existing.py"))
+        wired_handler.on_created(FileCreatedEvent(f"{base}/new_module.py"))
+        timers.fire()
+        assert [(e.file_path, e.event_type) for e in registry.events] == [
+            (f"{base}/existing.py", FileEventType.DELETED),
+            (f"{base}/new_module.py", FileEventType.CREATED),
+        ]
 
 
 # ---------------------------------------------------------------------------
