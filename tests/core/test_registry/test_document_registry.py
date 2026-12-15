@@ -38,8 +38,8 @@ class _Doc:
         return self._library
 
 
-def _registry(fail_on: str = ""):
-    """A DocumentRegistry over '.txt' that parses into _Doc."""
+def _registry(folder=None, fail_on: str = ""):
+    """A DocumentRegistry over '.txt' that parses into _Doc, claiming ``folder`` if given."""
     from haywire.core.registry.document import DocumentRegistry
 
     class _Fake(DocumentRegistry):
@@ -53,7 +53,10 @@ def _registry(fail_on: str = ""):
         def _document_key(self, path: Path, library_identity):
             return f"{library_identity.name}:doc:{path.stem}"
 
-    return _Fake()
+    reg = _Fake()
+    if folder is not None:
+        reg.add_folder(str(folder), _identity(str(folder)))
+    return reg
 
 
 def _event(path, kind, identity=None):
@@ -71,9 +74,9 @@ def test_a_created_file_registers_and_emits_added(tmp_path):
     from haywire.core.registry.events import FileEventType
     from haywire.core.registry.lifecycle_event import LifeCycleEventType
 
+    reg = _registry(tmp_path)
     doc = tmp_path / "alpha.txt"
     doc.write_text("hello")
-    reg = _registry()
     batches = []
     reg.add_batch_event_subscriber(lambda b: batches.append(list(b)))
 
@@ -88,7 +91,7 @@ def test_a_file_of_another_suffix_is_ignored(tmp_path):
 
     other = tmp_path / "notes.md"
     other.write_text("hello")
-    reg = _registry()
+    reg = _registry(tmp_path)
 
     reg.event_dispatcher(_event(other, FileEventType.CREATED, _identity(str(tmp_path))))
 
@@ -101,8 +104,7 @@ def test_unchanged_content_on_modify_emits_nothing(tmp_path):
     doc = tmp_path / "alpha.txt"
     doc.write_text("hello")
     identity = _identity(str(tmp_path))
-    reg = _registry()
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
+    reg = _registry(tmp_path)
 
     batches = []
     reg.add_batch_event_subscriber(lambda b: batches.append(list(b)))
@@ -118,8 +120,7 @@ def test_changed_content_on_modify_emits_reloaded(tmp_path):
     doc = tmp_path / "alpha.txt"
     doc.write_text("hello")
     identity = _identity(str(tmp_path))
-    reg = _registry()
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
+    reg = _registry(tmp_path)
 
     doc.write_text("goodbye")
     batches = []
@@ -136,8 +137,7 @@ def test_a_deleted_file_unregisters_and_emits_removed(tmp_path):
     doc = tmp_path / "alpha.txt"
     doc.write_text("hello")
     identity = _identity(str(tmp_path))
-    reg = _registry()
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
+    reg = _registry(tmp_path)
 
     doc.unlink()
     batches = []
@@ -156,8 +156,7 @@ def test_a_parse_failure_keeps_the_key_and_emits_reload_failed(tmp_path):
     doc = tmp_path / "alpha.txt"
     doc.write_text("good")
     identity = _identity(str(tmp_path))
-    reg = _registry(fail_on="BROKEN")
-    reg.event_dispatcher(_event(doc, FileEventType.CREATED, identity))
+    reg = _registry(tmp_path, fail_on="BROKEN")
 
     doc.write_text("BROKEN")
     batches = []
@@ -189,3 +188,28 @@ def test_remove_folder_unregisters_them_again(tmp_path):
     reg.remove_folder(str(tmp_path), identity)
 
     assert reg.list_names() == []
+
+
+@pytest.mark.parametrize("other_folder", ["claimed/nested", "docs"], ids=["subfolder", "sibling"])
+def test_a_file_outside_the_registered_folder_is_not_claimed(tmp_path, other_folder):
+    """#519: the watcher offers every file of a library; only the registered folder's own count.
+
+    A subfolder's file is refused too: the startup load reads the folder's
+    files, not its subfolders'.
+    """
+    from haywire.core.registry.events import FileEventType
+
+    claimed = tmp_path / "claimed"
+    claimed.mkdir()
+    other = tmp_path / other_folder
+    other.mkdir(parents=True)
+    doc = other / "index.txt"
+    doc.write_text("hello")
+    reg = _registry(claimed)
+    batches = []
+    reg.add_batch_event_subscriber(lambda b: batches.append(list(b)))
+
+    reg.event_dispatcher(_event(doc, FileEventType.MODIFIED, _identity(str(tmp_path))))
+
+    assert reg.list_names() == []
+    assert batches == []
