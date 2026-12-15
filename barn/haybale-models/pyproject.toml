@@ -3,6 +3,7 @@ name = "haybale-models"
 version = "0.6.11"
 description = "Model references, local model store, downloads and graph needs-list"
 requires-python = ">=3.12"
+readme = "README.md"
 license = {text = "MIT"}
 
 dependencies = [

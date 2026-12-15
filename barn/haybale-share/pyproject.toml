@@ -3,6 +3,7 @@ name = "haybale-share"
 version = "0.6.11"
 description = "Publish this project: dependencies, version, docs, commit, tag, push"
 requires-python = ">=3.12"
+readme = "README.md"
 license = {text = "MIT"}
 
 # Deliberately NOT dependent on haybale-marketplace. The publish flow needs a

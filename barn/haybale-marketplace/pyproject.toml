@@ -3,6 +3,7 @@ name = "haybale-marketplace"
 version = "0.6.11"
 description = "Library installer + browser editors"
 requires-python = ">=3.12"
+readme = "README.md"
 license = {text = "MIT"}
 
 dependencies = [

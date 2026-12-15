@@ -3,6 +3,7 @@ name = "haybale-haystack"
 version = "0.6.11"
 description = "File-centric multi-graph manager"
 requires-python = ">=3.12"
+readme = "README.md"
 license = {text = "MIT"}
 
 dependencies = [

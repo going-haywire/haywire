@@ -3,6 +3,7 @@ name = "haybale-studio"
 version = "0.6.11"
 description = "Library for haywire studio"
 requires-python = ">=3.12"
+readme = "README.md"
 license = {text = "MIT"}
 
 dependencies = [

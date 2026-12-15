@@ -231,6 +231,12 @@ class TestLibraryPyproject:
         data = toml.loads((scaffold_project / "barn" / "hay-test-project" / "pyproject.toml").read_text())
         assert data["project"]["version"] == "0.0.1"
 
+    def test_readme_is_declared_and_exists(self, scaffold_project):
+        """The declared README becomes the PyPI project page; without it the page is empty (#524)."""
+        lib_dir = scaffold_project / "barn" / "hay-test-project"
+        data = toml.loads((lib_dir / "pyproject.toml").read_text())
+        assert (lib_dir / data["project"]["readme"]).is_file()
+
 
 class TestLibraryHaybaleToml:
     """Verify the generated library haybale.toml content."""
