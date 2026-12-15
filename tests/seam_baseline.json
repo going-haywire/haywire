@@ -1437,17 +1437,10 @@
   "new": 1,
   "private": 8
  },
- "tests/ui/test_canvas_handlers/test_create_node_panel.py": {
-  "call_asserts": 2,
-  "mocks": 10
- },
  "tests/ui/test_canvas_handlers/test_graph_load_modal.py": {
   "call_asserts": 12,
   "mocks": 3,
   "private": 11
- },
- "tests/ui/test_canvas_handlers/test_haybale_context_menu_panels.py": {
-  "mocks": 5
  },
  "tests/ui/test_canvas_handlers/test_selection_handlers.py": {
   "call_asserts": 36,
