@@ -2,14 +2,18 @@
 
 Cache lives at ~/.haywire/cache/<url-hash>.toml. Entries never expire: they are
 valid until overwritten by a successful fetch, or collected by
-:func:`gc_orphans` / :func:`gc_doc_dirs`.
+:func:`gc_orphans` / :func:`gc_doc_dirs`. The doc cache under <cache>/docs/ is
+shared by every project and worktree studio on the machine, so it is collected
+by when it was last read, never by one project's catalog alone.
 
 Every function takes ``cache_dir``, defaulting to ~/.haywire/cache.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import os
 import shutil
 import time
 import urllib.error
@@ -20,6 +24,10 @@ from haywire.core.marketstall.errors import RemoteFetchError
 from haywire.core.marketstall.types import FetchResult, RefreshOutcome
 
 _URL_HASH_LEN = 16
+
+# A doc folder nobody has read for this long is collected, unless the refreshing
+# project's catalog lists its library (#517).
+_DOC_MAX_IDLE_SECONDS = 90 * 24 * 60 * 60
 
 
 def _default_cache_dir() -> Path:
@@ -90,7 +98,8 @@ def docs_cache_dir(library: str, *, cache_dir: Path | None = None) -> Path:
     """Per-library partition of the doc-body cache: <cache>/docs/<library>/.
 
     :func:`gc_orphans` scans only top-level files, so these directories survive
-    it; :func:`gc_doc_dirs` collects them instead.
+    it; :func:`gc_doc_dirs` collects them instead. The directory's mtime is the
+    time its docs were last read (see :func:`fetch_doc`).
     """
     base = cache_dir if cache_dir is not None else _default_cache_dir()
     return base / "docs" / library
@@ -106,19 +115,28 @@ def fetch_doc(
     """Fetch a documentation URL through the shared cache-with-fallback.
 
     Returns the body, fresh or from cache, or ``None`` when the URL fails and
-    no cache exists.
+    no cache exists. Each body returned stamps the library's directory as read
+    now, which :func:`gc_doc_dirs` goes by: neither overwriting nor reading a
+    cached file changes a directory's mtime.
     """
+    lib_dir = docs_cache_dir(library, cache_dir=cache_dir)
     try:
-        result = fetch_with_cache_fallback(
-            url, timeout=timeout, cache_dir=docs_cache_dir(library, cache_dir=cache_dir)
-        )
+        result = fetch_with_cache_fallback(url, timeout=timeout, cache_dir=lib_dir)
     except RemoteFetchError:
         return None
+    # Another studio's refresh may have collected the directory meanwhile.
+    with contextlib.suppress(OSError):
+        os.utime(lib_dir)
     return result.body
 
 
 def gc_doc_dirs(active_libraries: set[str], *, cache_dir: Path | None = None) -> int:
-    """Delete <cache>/docs/<library>/ for libraries not in ``active_libraries``.
+    """Delete <cache>/docs/<library>/ unread for 90 days, except for ``active_libraries``.
+
+    The cache is shared by every project on the machine, so a library missing
+    from one project's catalog may still be read by another: its directory goes
+    only once no project has read it for the whole window (#517). The libraries
+    in ``active_libraries``, the refreshing project's catalog, are always kept.
 
     Returns the number of directories removed; 0 when the docs directory does
     not exist.
@@ -126,10 +144,13 @@ def gc_doc_dirs(active_libraries: set[str], *, cache_dir: Path | None = None) ->
     base = (cache_dir if cache_dir is not None else _default_cache_dir()) / "docs"
     if not base.is_dir():
         return 0
+    cutoff = time.time() - _DOC_MAX_IDLE_SECONDS
     removed = 0
     for child in base.iterdir():
-        if child.is_dir() and child.name not in active_libraries:
-            shutil.rmtree(child)
+        if not child.is_dir() or child.name in active_libraries:
+            continue
+        if child.stat().st_mtime < cutoff:
+            shutil.rmtree(child, ignore_errors=True)
             removed += 1
     return removed
 

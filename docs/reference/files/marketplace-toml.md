@@ -198,7 +198,7 @@ Everything the marketplace writes, and what is lost by deleting each.
 | `~/.haywire/db/haybale_marketplace/marketplace.toml` | Subscriptions | Yes — recreated with the official feed; loses the user's own subscriptions |
 | `~/.haywire/db/haybale_marketplace/stalls/<dist>.toml` | Pasted-in blocks | Yes — orphans the `file://` stall entry pointing at it |
 | `~/.haywire/cache/<url-hash>.toml` | Raw fetched bodies, no TTL | Yes — forces a refetch on next refresh |
-| `~/.haywire/cache/docs/<library>/` | Fetched doc bodies | Yes |
+| `~/.haywire/cache/docs/<library>/` | Fetched doc bodies of libraries not installed, shared by every project; a refresh removes a folder no project has read for 90 days, unless its catalog lists the library | Yes — refetched when next viewed; offline, the docs are gone until then |
 | `<project>/.haywire/marketplace.toml` | Hand-written heaps + caches | Yes, unless it holds a hand-written heap |
 
 No installed package is ever lost by deleting any of these: installation is pip
