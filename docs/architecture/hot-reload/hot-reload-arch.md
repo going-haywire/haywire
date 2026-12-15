@@ -27,7 +27,7 @@ own kind. Which libraries are watched is in
 | File watcher | One per library. Routes every saved, created, moved or deleted file to the registries whose folder holds it, and to the library's root for anything outside them. Debounced: files saved within one window go out as one batch, and batches never overlap. A file deleted and created again within one window, as git writes a file it changes, goes out as changed. |
 | Class registry | Takes `.py` files. Reloads the changed module after the helper modules it imports, then every module that imports it, and registers the new classes under their keys. A created file whose module is already loaded is reloaded the same way. |
 | Document registry | Takes files of its own suffix directly inside a folder it registered (a [`MacroRegistry`](../../reference/api/MacroRegistry.md) `.hwm` in `macros/`, a catalog `.json` in `catalog/`), the files its startup load reads, and parses them again; any other file, such as `docs/index.json`, it ignores. A save that changes no byte notifies nobody. |
-| Lifecycle events | What a registry reports per registry key: added, reloaded, removed, or reload failed, delivered as one batch to its subscribers. |
+| Lifecycle events | What a registry reports per registry key: added, reloaded, removed, or reload failed, delivered as one batch to its subscribers on the thread that reloaded (the file watcher's, for a saved file). The editor registry delivers its batches on the event loop instead, since its subscribers draw; the skin factory and a panel host move theirs there too. |
 | Registry cascade | A reload in one registry is passed on to the registries that depend on it: types to adapters, widgets and nodes; settings to states, nodes, skins, panels and editors; states to nodes, panels and editors. |
 | `haybale.toml` watcher | Refreshes the library's label, `linked_libraries` and `on_reload` in place when its `haybale.toml` is saved, with no module reload. |
 
@@ -38,10 +38,10 @@ own kind. Which libraries are watched is in
 | Node | Every placement in every open graph is rebuilt from the new code through [`init()`](../../reference/api/BaseNode.md#init): its port values, `props` and store are gone, and only its arrangement and its edges stay. A node whose setup changed keeps its previous setup for the user to restore or discard ([ADR 0062](../../adr/0062-a-reload-keeps-the-previous-setup.md)). A node whose definition lives outside its class absorbs the reload instead ([`BaseNode.on_class_reloaded`](../../reference/api/BaseNode.md#on_class_reloaded)): a Macro placement swaps its interior and keeps its values ([ADR 0038](../../adr/0038-a-placements-interior-is-runtime-state.md)). |
 | Edge | Rebuilds against the new ports and adapter chains, and unlinks if it no longer passes ([edges](../execution/edges/edges-arch.md)). |
 | Adapter | Each edge whose chain holds it builds its chain again. |
-| Widget, skin | The cards that use it redraw. |
+| Widget, skin | The cards that use it redraw, on the event loop. |
 | State | The old instance is disabled and a new one enabled; what it held is lost ([ADR 0103](../../adr/0103-an-appstate-enables-after-its-batch-and-a-reload-starts-it-afresh.md), [session and state](../session-and-state/session-and-state-arch.md#invariants)). |
 | Settings | The schema is registered again under the same keys, and the values in both settings files are read back for them. |
-| Panel, editor | The next draw builds it from the new class, and its panel or slot redraws. |
+| Panel, editor | The next draw builds it from the new class, and its panel or slot redraws, on the event loop. |
 | Theme | Takes effect the next time a theme is applied (picked, or a page loads); nothing applies the active one again on reload until [#404](https://github.com/going-haywire/haywire/issues/404) is fixed. |
 
 A structural change in a running graph stops the run; the graph starts again, assembled

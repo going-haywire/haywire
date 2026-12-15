@@ -403,11 +403,12 @@ class Slot(ABC):
         Called from :meth:`_render_area_contents`, which runs inside the
         ``@ui.page`` handler chain — the only moment ``ui.context.client``
         is guaranteed valid. The reference is later used by :meth:`_redraw`
-        to re-enter the client's context when invoked from a background
-        thread (hot-reload via the watchdog file watcher), so NiceGUI calls
-        inside an editor's ``draw()`` — including elements created outside
-        a ``with container:`` block such as ``ui.timer`` — can find the
-        right slot stack instead of silently misbehaving.
+        to re-enter the client's context when invoked outside any page
+        handler (a hot reload, which the editor registry hands to the event
+        loop), so NiceGUI calls inside an editor's ``draw()`` — including
+        elements created outside a ``with container:`` block such as
+        ``ui.timer`` — can find the right slot stack instead of silently
+        misbehaving.
         """
         try:
             self._tab_client = ui.context.client
@@ -500,8 +501,9 @@ class Slot(ABC):
         bar element derived from the editor class (label, icon, can_close
         policy) re-renders with the new class.
 
-        When invoked from a background thread (hot-reload), enters the
-        captured tab client's context first so NiceGUI element/timer
+        Runs on the event loop: the editor registry delivers a hot reload
+        there. Enters the captured tab client's context first, since a hot
+        reload arrives outside any page handler, so NiceGUI element/timer
         creation inside the editor's draw() can find a valid slot stack.
         See :meth:`_capture_tab_client`.
         """

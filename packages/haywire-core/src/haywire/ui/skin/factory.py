@@ -13,8 +13,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from haywire.core.errors.haywire_exception import HaywireException
+from haywire.core.graph.scheduler import LoopScheduler
 from haywire.core.node.node_wrapper import NodeWrapper
 from haywire.core.registry.lifecycle_event import LifeCycleEvent
+from haywire.ui.utils import on_event_loop
 
 from ..widget.factory import WidgetFactory
 from .base import BaseSkin
@@ -281,14 +283,23 @@ class SkinFactory:
                 callback()
 
     def _listen_on_skin_lifecycle_event(self, batch: list[LifeCycleEvent]) -> None:
-        """Listener for skin hot reload events; clears the cache for affected skins.
+        """Listener for skin hot reload events; clears the cache for affected skins and redraws their cards.
 
-        Called by the SkinRegistry when a skin class is reloaded, added, or removed.
+        Called by the SkinRegistry when a skin class is reloaded, added, or removed. The
+        cards redraw on the event loop: at once when called there, later when called on
+        another thread (the library file watcher's).
 
         Args:
             batch: List of lifecycle events with complete context
         """
-        # Forward to all individual event listeners
+        events = list(batch)  # the registry clears its batch once its subscribers return
+        if on_event_loop():
+            self._on_skins_changed(events)
+        else:
+            LoopScheduler().schedule(0, lambda: self._on_skins_changed(events))
+
+    def _on_skins_changed(self, batch: list[LifeCycleEvent]) -> None:
+        """Drop the cached instances of the skins in ``batch`` and redraw the cards drawn with them."""
         for event in batch:
             if event.registry_key:
                 self.logger.info(
@@ -317,11 +328,21 @@ class SkinFactory:
     def _listen_on_widget_lifecycle_events(self, node_ids: set[str]):
         """Listener for widget lifecycle events emitted by the widget factory
 
-        it directly forwards the affected node IDs to the factory subscribers.
+        it forwards the affected node IDs to the factory subscribers, which redraw the
+        cards on the event loop: at once when called there, later when called on another
+        thread (the library file watcher's).
 
         Args:
             node_ids: Set of node IDs affected by the widget lifecycle event
         """
+        affected = set(node_ids)
+        if on_event_loop():
+            self._redraw_cards(affected)
+        else:
+            LoopScheduler().schedule(0, lambda: self._redraw_cards(affected))
+
+    def _redraw_cards(self, node_ids: set[str]) -> None:
+        """Tell the factory subscribers of each node in ``node_ids`` to redraw its card."""
         for node_id in node_ids:
             self._notify_factory_subscribers(node_id)
 
