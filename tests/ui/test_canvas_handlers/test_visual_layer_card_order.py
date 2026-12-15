@@ -2,64 +2,45 @@
 
 Cards sharing a z-index paint in DOM order; the model breaks the tie by graph order. A card
 mounted later (a node put on stage) must therefore land at its graph position, not at the end.
+A real graph editor (``tests/graph_editor/real_editor.py``) shows its stage, and the test reads
+the order of the cards the stage canvas holds.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
-
 import pytest
-from nicegui import Client
 
-from haybale_graph_editor.editors.graph_canvas.handlers import visual_layer as vl_module
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haywire.core.node.layout import STAGE
-from haywire.ui.components.graph.canvas import GraphCanvasVue
-from tests.conftest import edit_route
+from tests.graph_editor.real_editor import canvas_of, open_graph_editor
+from tests.graph_editor.test_graph_editor_views import _on_stage, _view_on_screen
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _noop_page() -> None:
-    pass
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-class _StubUINode:
-    def __init__(self, container, wrapper, *_args, **_kwargs) -> None:
-        self.container = container
+def _cards_in_dom_order(user) -> list[str]:
+    """The node ids of the cards the canvas on screen holds, in DOM order.
 
-    def register_sync_event_emitter(self, _emit) -> None:
-        pass
-
-    def refresh(self, _reason) -> None:
-        pass
-
-
-def _node(node_id: str) -> Any:
-    return SimpleNamespace(node_id=node_id)
+    Read from the canvas's own children: a card's inner elements carry its node id too.
+    """
+    return [
+        el.props["data-node-id"]
+        for el in canvas_of(user).default_slot.children
+        if "data-node-id" in el.props
+    ]
 
 
-def test_a_card_mounted_later_lands_at_its_graph_position(monkeypatch):
-    monkeypatch.setattr(vl_module, "UINode", _StubUINode)
-    graph = MagicMock()
-    graph.node_wrappers = {"a": MagicMock(), "b": MagicMock(), "c": MagicMock()}
-    graph.get_node_wrapper.side_effect = lambda nid: graph.node_wrappers.get(nid)
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        canvas = GraphCanvasVue(stage=True)
-        layer = VisualLayerHandlers(
-            graph=graph,
-            route=edit_route(MagicMock()),
-            skin_factory=MagicMock(),
-            canvas_vue=canvas,
-            channel=STAGE,
-        )
-        layer.add_node_visual(_node("a"))
-        layer.add_node_visual(_node("c"))
+async def test_a_card_put_on_stage_later_lands_at_its_graph_position(studio_user, studio):
+    opened = await open_graph_editor(
+        studio_user, studio, nodes=[_PRINT, _PRINT, _PRINT], prepare=_on_stage(0, 2, open_view="stage")
+    )
+    first, middle, last = opened.nodes
+    assert _view_on_screen(studio_user) == "stage"
+    assert await eventually(lambda: _cards_in_dom_order(studio_user) == [first, last])
 
-        layer.add_node_visual(_node("b"))  # b joins the stage after a and c
+    opened.entry.graph.get_node_wrapper(middle).node.props.on_stage = True
+    opened.entry.graph.force_validation()  # the studio's tick, which the canvas follows
 
-        cards = [child.props.get("data-node-id") for child in canvas.default_slot.children]
-        assert [c for c in cards if c] == ["a", "b", "c"]
+    assert await eventually(lambda: middle in _cards_in_dom_order(studio_user)), "the card was mounted"
+    assert _cards_in_dom_order(studio_user) == [first, middle, last]

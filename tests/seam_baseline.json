@@ -1495,9 +1495,6 @@
   "mocks": 7,
   "private": 4
  },
- "tests/ui/test_canvas_handlers/test_visual_layer_card_order.py": {
-  "mocks": 6
- },
  "tests/ui/test_canvas_handlers/test_visual_layer_chunked_sync.py": {
   "call_asserts": 5,
   "mocks": 39,
