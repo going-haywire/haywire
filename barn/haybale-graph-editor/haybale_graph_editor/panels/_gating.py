@@ -1,4 +1,4 @@
-# barn/haybale-graph-editor/haybale_graph_editor/panels/graph/toolbar/_gating.py
+# barn/haybale-graph-editor/haybale_graph_editor/panels/_gating.py
 """Shared ``poll`` predicates for the floating-toolbar panels.
 
 Both answer a question about locked nodes, and they are **not**
@@ -183,7 +183,7 @@ def is_cloneable_selection(ctx: SessionContext) -> bool:
     from haywire.core.authoring import is_clone_source
 
     edit = ctx.data[EditState]
-    if len(edit.selected_nodes) != 1:
+    if len(edit.selected_nodes) > 1:
         return False
     wrapper = edit.active_node
     if wrapper is None:

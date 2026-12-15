@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from nicegui import ui
 
@@ -24,6 +24,7 @@ from haywire.core.types.enums import Propagation
 if TYPE_CHECKING:
     from haywire.api.workbench import SessionContext
     from haywire.core.edge.edge_wrapper import EdgeWrapperState
+    from haywire.core.graph.edit_route import EditRoute
 
 
 def _state_from_context(ctx: SessionContext) -> EdgeWrapperState | None:
@@ -188,8 +189,8 @@ class EdgePropagationPanel(BasePanel):
         def _on_change(e) -> None:
             if e.value == _is_lazy():
                 return
-            route = route_for(ctx)
-            editor = route.editor() if route is not None else None
+            # An edge is selected only on a level that holds the session, so the route is there.
+            editor = cast("EditRoute", route_for(ctx)).editor()
             if editor is not None:
                 editor.set_edge_propagation(
                     edge_wrapper.edge_id, Propagation.LAZY if e.value else Propagation.EAGER
