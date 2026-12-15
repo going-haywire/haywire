@@ -17,7 +17,6 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
-from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -44,6 +43,7 @@ from haybale_marketplace.editors._overview_install_flow import (
     open_version_picker,
     update_library,
 )
+from haybale_marketplace.editors._overview_notes import render_installed_notes, render_remote_notes
 from haybale_marketplace.library_actions import (
     DISABLE,
     ENABLE,
@@ -97,7 +97,7 @@ from haywire.core.library.utils import (
     TYPE,
     WIDGET,
 )
-from haywire.core.marketstall.locate import link_form, module_dir_path, resolve_row_path
+from haywire.core.marketstall.locate import link_form, resolve_row_path
 from haywire.core.marketstall.row_index import fetch_row_index
 from haywire.ui.modals import info_modal
 
@@ -136,13 +136,14 @@ _CFG_FARMHANDS = TabConfig("farmhands", FARMHAND)
 
 @dataclasses.dataclass(frozen=True)
 class _Remote:
-    """What the Library Detail fetched for a library not installed: its library index and its overview.
+    """What the Library Detail fetched for a library not installed: its library index, overview and notes.
 
     Fetched once per row (see ``_remote_key``) and kept, so a redraw fetches nothing again.
     """
 
     index: IndexFile | None
     overview: str | None
+    notes: str | None = None
 
 
 def _remote_key(row: Haybale) -> tuple[str, ...]:
@@ -197,6 +198,8 @@ def collect_overview_links(pkg) -> list[tuple[str, str]]:
     documentation.
 
     ``issues_url`` is likewise absolute and used verbatim.
+
+    The ``notes`` page has its own tab, not a link here (#527).
     """
     if pkg is None:
         return []
@@ -207,16 +210,10 @@ def collect_overview_links(pkg) -> list[tuple[str, str]]:
         links.append(("Docs", pkg.documentation_url))
     if pkg.issues_url:
         links.append(("Issues", pkg.issues_url))
-    notes_dir = module_dir_path(pkg)
-    for label, path in (
-        ("Notes", f"{notes_dir}{pkg.notes}" if (notes_dir and pkg.notes) else ""),
-        ("Examples", pkg.examples_path),
-    ):
-        if not path:
-            continue
-        href = resolve_row_path(pkg, path, form=link_form(path))
+    if pkg.examples_path:
+        href = resolve_row_path(pkg, pkg.examples_path, form=link_form(pkg.examples_path))
         if href:
-            links.append((label, href))
+            links.append(("Examples", href))
     return links
 
 
@@ -232,7 +229,7 @@ class LibraryOverviewEditor(BaseEditor):
 
     Displays:
     - Fixed header: name, version, dist name, badges, action buttons, metadata
-    - Scrollable content: tabs (Overview, Nodes, Macros, Widgets, Types,
+    - Scrollable content: tabs (Overview, Examples, Notes, Nodes, Macros, Widgets, Types,
       Adapters, Renderers) for installed libraries, or async overview for marketplace-only.
 
     Rebuilds on LIBRARY_STATE_CHANGED.
@@ -463,32 +460,6 @@ class LibraryOverviewEditor(BaseEditor):
                         on_click=lambda ctx=context: confirm_uninstall(lib_id, lib_label, manager, ctx),
                     )
 
-    def _notes_click_target(
-        self,
-        installed_lib: LibraryInfo | None,
-        row: Haybale,
-        context: SessionContext,
-    ) -> tuple[Callable[[], None], str] | None:
-        """Click target that opens a local "Notes" file in the studio's CodeEditor.
-
-        Clicking a local "Notes"  opened an editable in the
-        studio's CodeEditor rather than linked out to a remote blob.
-
-        The file need not exist yet: CodeEditor opens a nonexistent path in a new tab
-
-        Returns ``(on_click, icon)`` or None
-        """
-        if installed_lib is None or not row.notes or not installed_lib.identity.folder_path:
-            return None
-        notes_path = Path(installed_lib.identity.folder_path) / row.notes
-
-        def _open() -> None:
-            from haybale_studio.editors.error_navigation import open_file_in_studio
-
-            open_file_in_studio(str(notes_path), None, context)
-
-        return _open, hui.icon.edit_document
-
     def _render_deprecation_banner(
         self,
         row: Haybale,
@@ -602,7 +573,7 @@ class LibraryOverviewEditor(BaseEditor):
         )
 
         # Tab references — created in fixed section, used in scroll section
-        tabs = t_overview = t_examples = t_nodes = t_macros = t_catalog = t_widgets = None
+        tabs = t_overview = t_examples = t_notes = t_nodes = t_macros = t_catalog = t_widgets = None
         t_types = t_adapters = t_skins = None
         t_settings = t_states = t_themes = t_panels = t_editors = t_farmhands = None
 
@@ -693,24 +664,14 @@ class LibraryOverviewEditor(BaseEditor):
                             else:
                                 hui.hint(_name)
 
-                # Collect relevant links. Notes gets special handling
                 # The Examples tab, when there is one, replaces the link to the example folder.
                 _links = [
                     (_lbl, _href)
                     for _lbl, _href in collect_overview_links(row)
-                    if _lbl != "Notes" and (folder_link or _lbl != "Examples")
+                    if folder_link or _lbl != "Examples"
                 ]
-                _notes_click = self._notes_click_target(installed_lib, row, context)
-                if _links or _notes_click:
+                if _links:
                     with ui.row().classes("items-center gap-3 mt-1 flex-wrap"):
-                        if _notes_click:
-                            _open_notes, _icon = _notes_click
-                            with ui.row().classes("items-center gap-1"):
-                                hui.hint("Notes")
-                                # the target is a studio-side navigation action (open in CodeEditor)
-                                ui.icon(_icon, size="14px").classes("hw-text-accent cursor-pointer").on(
-                                    "click", _open_notes
-                                ).tooltip("Open in CodeEditor")
                         for _lbl, _href in _links:
                             with ui.row().classes("items-center gap-1"):
                                 hui.hint(_lbl)
@@ -732,6 +693,7 @@ class LibraryOverviewEditor(BaseEditor):
                     with ui.tabs().classes("w-full hw-tabs").props("dense no-caps") as tabs:
                         t_overview = ui.tab("Overview", icon=hui.icon.library_component)
                         t_examples = ui.tab("Examples", icon=hui.icon.graph) if examples else None
+                        t_notes = ui.tab("Notes", icon=hui.icon.library_docs) if row.notes else None
                 else:
                     n_nodes = _count(node_registry, f"{lib_id}:{NODE}:")
                     n_macros = _count(macro_registry, f"{lib_id}:{MACRO}:")
@@ -751,6 +713,7 @@ class LibraryOverviewEditor(BaseEditor):
                     with ui.tabs().classes("w-full hw-tabs").props("dense no-caps") as tabs:
                         t_overview = ui.tab("Overview", icon=hui.icon.library_component)
                         t_examples = ui.tab("Examples", icon=hui.icon.graph) if examples else None
+                        t_notes = ui.tab("Notes", icon=hui.icon.library_docs) if row.notes else None
                         t_nodes = ui.tab("Nodes", icon=hui.icon.node) if n_nodes else None
                         t_macros = ui.tab("Macros", icon=hui.icon.macro) if n_macros else None
                         t_catalog = ui.tab("Catalog", icon=hui.icon.catalog) if n_catalog else None
@@ -777,6 +740,13 @@ class LibraryOverviewEditor(BaseEditor):
                             render_example_rows,
                             examples,
                             lambda file, args: self._open_example_menu(context, args, file),
+                        )
+                    if t_notes and installed_lib.identity.folder_path:
+                        self._make_tab_panel(
+                            t_notes,
+                            render_installed_notes,
+                            Path(installed_lib.identity.folder_path) / row.notes,
+                            partial(self._open_in_code_editor, context=context),
                         )
                     _tab_configs = [
                         (t_nodes, node_registry, _CFG_NODES),
@@ -808,17 +778,25 @@ class LibraryOverviewEditor(BaseEditor):
                         self._make_tab_panel(
                             t_examples, render_example_rows, examples, lambda file, args: None
                         )
+                    if t_notes:
+                        self._make_tab_panel(
+                            t_notes,
+                            render_remote_notes,
+                            remote.notes if remote is not None else None,
+                            loading=remote is None,
+                            origin=row.origin,
+                        )
 
     # ─────────────────────────────────────────────────────────────────────────
     # Tab content renderers
     # ─────────────────────────────────────────────────────────────────────────
 
-    def _make_tab_panel(self, tab, render_fn, *args):
+    def _make_tab_panel(self, tab, render_fn, *args, **kwargs):
         """Wrap render_fn in the standard scroll-area + column scaffold."""
         with ui.tab_panel(tab).style("height: 100%; padding: 0;"):
             with ui.scroll_area().classes("w-full").style("height: 100%;"):
                 with ui.column().classes("w-full p-6 gap-1"):
-                    render_fn(*args)
+                    render_fn(*args, **kwargs)
 
     @staticmethod
     def _registry_items(registry, prefix: str):
@@ -858,7 +836,7 @@ class LibraryOverviewEditor(BaseEditor):
                     hui.hint(description).classes("truncate")
                 hui.hint(key).classes("font-mono")
 
-            # Lazy, matching _notes_click_target: haybale_studio is a declared
+            # Lazy, matching _open_in_code_editor: haybale_studio is a declared
             # dependency, but editor modules are imported during registration
             # scans and a top-level import would widen that ordering.
             from haybale_studio.editors.error_navigation import (
@@ -988,15 +966,16 @@ class LibraryOverviewEditor(BaseEditor):
         return self._remote[key]
 
     async def _fetch_remote(self, row: Haybale, key: tuple[str, ...], context: SessionContext) -> None:
-        """Fetch *row*'s library index and overview (both cached by ``fetch_doc``), then redraw."""
+        """Fetch *row*'s library index, overview and notes (cached by ``fetch_doc``), then redraw."""
         from haybale_marketplace.states.marketplace_state import MarketplaceState
 
         marketplace_state = context.app_data.get(MarketplaceState) if context.app_data else None
-        index, overview = await asyncio.gather(
+        index, overview, notes = await asyncio.gather(
             run.io_bound(fetch_row_index, row),
             marketplace_state.fetch_overview(row) if marketplace_state is not None else _nothing(),
+            marketplace_state.fetch_notes(row) if marketplace_state is not None else _nothing(),
         )
-        self._remote[key] = _Remote(index=index, overview=overview)
+        self._remote[key] = _Remote(index=index, overview=overview, notes=notes)
         self.wrapper.redraw()
 
     def _render_remote_overview(self, pkg: Haybale, remote: _Remote | None) -> None:
@@ -1014,6 +993,14 @@ class LibraryOverviewEditor(BaseEditor):
             ui.link("View source repository →", pkg.origin, new_tab=True).classes(
                 "text-xs hw-text-accent mt-1"
             )
+
+    @staticmethod
+    def _open_in_code_editor(path: Path, *, context: SessionContext) -> None:
+        """Open *path* in the studio's CodeEditor; a file not written yet opens in a new tab."""
+        # Lazy: editor modules are imported during registration scans.
+        from haybale_studio.editors.error_navigation import open_file_in_studio
+
+        open_file_in_studio(str(path), None, context)
 
     def _open_example_menu(self, context: SessionContext, args: dict, file: Path) -> None:
         """Open the graph-file menu of the example *file* at the click in *args* (clientX, clientY)."""

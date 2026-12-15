@@ -49,6 +49,33 @@ def test_get_library_docs_unknown_library_is_stable_error(farmhand_call):
     assert "help:" in result.content[0].text
 
 
+def test_get_library_docs_returns_the_notes_page_of_an_installed_library(farmhand_call, project_root):
+    """What the Library Detail's Notes tab shows, an agent reads with page=notes (#527)."""
+    from haywire.core.library.haybale_toml import read_haybale
+
+    folder = project_root / "barn" / "haybale-graph-editor" / "haybale_graph_editor"
+    declared = read_haybale(folder).notes
+    assert declared, "haybale-graph-editor declares the notes page this test reads"
+
+    payload = call_tool_json(
+        _call(
+            farmhand_call,
+            "haybale-marketplace_get_library_docs",
+            {"library": "haybale-graph-editor", "page": "notes", "full": True},
+        )
+    )
+
+    assert (payload["source"], payload["file"]) == ("installed", declared)
+    assert payload["text"] == (folder / declared).read_text(encoding="utf-8")
+
+
+def test_get_library_docs_without_a_notes_page_is_a_stable_error(farmhand_call):
+    args = {"library": "haybale-testing", "page": "notes"}
+    result = _call(farmhand_call, "haybale-marketplace_get_library_docs", args)
+    assert result.isError is True
+    assert "[notes_not_declared]" in result.content[0].text
+
+
 @pytest.mark.unit
 def test_doc_result_truncates_long_text_and_reports_the_real_size():
     from haybale_marketplace.farmhands.catalog_tools import _DOC_CHAR_CAP, _doc_result

@@ -1,5 +1,7 @@
 """The overview of a library that is not installed is its generated OVERVIEW.md (#523).
 
+Its notes page sits beside the overview, never in its place (#527).
+
 A PyPI row names its release tag and folder (``ref``, ``path``, #506), so the file is read
 from the repository at that release; the network is the only double (``fake_remote``).
 """
@@ -52,3 +54,27 @@ async def test_a_pypi_row_without_a_release_folder_falls_back_to_its_description
     )
 
     assert await _state().fetch_overview(replace(ROW, ref="", path="")) == "# From PyPI"
+
+
+@pytest.mark.anyio
+async def test_a_declared_notes_page_is_read_at_the_release(monkeypatch, tmp_path) -> None:
+    """The Notes tab of a library not installed reads the page beside its OVERVIEW.md (#527)."""
+    fake_remote.serve(monkeypatch, tmp_path, {OVERVIEW_URL: "# Remote", NOTES_URL: "# Notes"})
+
+    assert await _state().fetch_notes(replace(ROW, notes="NOTES.md")) == "# Notes"
+
+
+@pytest.mark.anyio
+async def test_a_row_without_notes_has_no_notes_page(monkeypatch, tmp_path) -> None:
+    """Without the key nothing is guessed, even when a NOTES.md exists at the release."""
+    requested = fake_remote.serve(monkeypatch, tmp_path, {NOTES_URL: "# Notes"})
+
+    assert await _state().fetch_notes(ROW) is None
+    assert requested == []
+
+
+@pytest.mark.anyio
+async def test_a_notes_page_missing_at_the_release_is_none(monkeypatch, tmp_path) -> None:
+    fake_remote.serve(monkeypatch, tmp_path, {OVERVIEW_URL: "# Remote"})
+
+    assert await _state().fetch_notes(replace(ROW, notes="NOTES.md")) is None

@@ -284,17 +284,9 @@ class MarketplaceState(AppState):
         overview, never in its place. A PyPI row whose module directory cannot
         be resolved falls back to its PyPI description.
         """
-        docs_dir = module_dir_path(pkg)
-        if docs_dir:
-            overview = f"{docs_dir}OVERVIEW.md"
-            local = Path(overview)
-            if local.is_file():
-                return local.read_text()
-            url = resolve_row_path(pkg, overview, form="raw")
-            if url:
-                content = await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir)
-                if content:
-                    return content
+        content = await self._fetch_module_file(pkg, "OVERVIEW.md", cache_dir=cache_dir)
+        if content:
+            return content
 
         if pkg.source == "pypi":
             url = f"https://pypi.org/pypi/{pkg.name}/json"
@@ -306,3 +298,32 @@ class MarketplaceState(AppState):
                     return None
 
         return None
+
+    async def fetch_notes(self, pkg: Haybale, *, cache_dir: Path | None = None) -> str | None:
+        """Fetch the ``notes`` page of a library that is not installed, or None if it declares none.
+
+        Read like the overview, from the row's module directory at the row's release, through
+        the ``fetch_doc`` cache. Unlike the overview it has no fallback: the page is the author's.
+        """
+        if not pkg.notes:
+            return None
+        return await self._fetch_module_file(pkg, pkg.notes, cache_dir=cache_dir)
+
+    @staticmethod
+    async def _fetch_module_file(pkg: Haybale, filename: str, *, cache_dir: Path | None) -> str | None:
+        """The file *filename* in *pkg*'s module directory at the row's release, or None.
+
+        A module directory on this machine is read directly; otherwise the file is fetched
+        from the row's repository (:func:`~haywire.core.marketstall.locate.resolve_row_path`).
+        """
+        docs_dir = module_dir_path(pkg)
+        if not docs_dir:
+            return None
+        path = f"{docs_dir}{filename}"
+        local = Path(path)
+        if local.is_file():
+            return local.read_text()
+        url = resolve_row_path(pkg, path, form="raw")
+        if not url:
+            return None
+        return await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir) or None

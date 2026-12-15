@@ -19,10 +19,8 @@ def test_directory_paths_link_to_the_tree_form():
     assert examples == "https://github.com/me/repo/tree/v1.2.3/barn/lib/examples/"
 
 
-def test_notes_links_to_the_blob_form_inside_the_module_dir():
-    """`notes` is a bare filename; the module directory it sits in is derived
-    from install_spec rather than stored.
-    """
+def test_a_declared_notes_page_is_not_a_header_link():
+    """The notes page has its own tab in the Library Detail; the header no longer links it (#527)."""
     pkg = Haybale(
         name="lib",
         version="1.0.0",
@@ -30,8 +28,7 @@ def test_notes_links_to_the_blob_form_inside_the_module_dir():
         install_spec=_SPEC,
         notes="NOTES.md",
     )
-    notes = dict(collect_overview_links(pkg))["Notes"]
-    assert notes == "https://github.com/me/repo/blob/v1.2.3/barn/lib/lib/NOTES.md"
+    assert not [href for _label, href in collect_overview_links(pkg) if href.endswith("NOTES.md")]
 
 
 def test_documentation_url_is_used_verbatim():
