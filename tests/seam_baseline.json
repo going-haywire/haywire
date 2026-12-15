@@ -1455,9 +1455,6 @@
   "new": 3,
   "private": 4
  },
- "tests/ui/test_canvas_handlers/test_selection_panels_unified.py": {
-  "mocks": 3
- },
  "tests/ui/test_canvas_handlers/test_session_context_menu_provider.py": {
   "call_asserts": 7,
   "mocks": 16,
