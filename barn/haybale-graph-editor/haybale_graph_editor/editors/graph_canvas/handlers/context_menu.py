@@ -327,14 +327,24 @@ class SessionContextMenuProvider(IContextMenuProvider, BaseContextMenuProvider):
         edit = self._context.data[EditState]
         edit.selected_nodes = set(nodes)
         edit.selected_edges = set(edges)
-        # Keep the Active axis (inspector subject) consistent with the
-        # selection's primary, matching SelectionHandlers.process_selection_change.
+        # Keep the Active axis (inspector subject) inside the selection. The
+        # active element the browser's selectionChanged set stays when it was
+        # right-clicked; otherwise the first selected one in graph order takes
+        # its place, so the choice never depends on set order.
         graph = edit.active_graph
         if graph is not None:
-            primary_node = next(iter(edit.selected_nodes), None)
-            primary_edge = next(iter(edit.selected_edges), None)
-            edit.active_node = graph.get_node_wrapper(primary_node) if primary_node else None
-            edit.active_edge = graph.get_edge_wrapper(primary_edge) if primary_edge else None
+            active_node = edit.active_node
+            if active_node is None or active_node.node_id not in edit.selected_nodes:
+                active_node = next(
+                    (w for w in graph.list_node_wrappers() if w.node_id in edit.selected_nodes), None
+                )
+            active_edge = edit.active_edge
+            if active_edge is None or active_edge.edge_id not in edit.selected_edges:
+                active_edge = next(
+                    (w for w in graph.list_edge_wrappers() if w.edge_id in edit.selected_edges), None
+                )
+            edit.active_node = active_node
+            edit.active_edge = active_edge
 
         self._open_ctx = _OpenMenuContext(click_pos=pos)
         self._open_menu(SelectionMenu, pos)
