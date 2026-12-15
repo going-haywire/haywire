@@ -7302,7 +7302,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Document registry</strong></td>
-<td>A <strong>Component registry</strong> whose components are <strong>files</strong> rather than Python modules (<code>DocumentRegistry</code>): it globs one suffix under a claimed folder, parses each file into an element, hashes the content so an unchanged save notifies nobody, and maps file events onto the same <code>CLASS_ADDED</code>/<code>CLASS_RELOADED</code>/<code>CLASS_REMOVED</code> lifecycle a class registry emits. <code>MacroRegistry</code> is the first; a parse or validation failure emits <code>CLASS_RELOAD_FAILED</code> on the key, leaving the previous element registered. See <a href="../../adr/0037-macros-are-node-kind-components/">ADR 0037</a></td>
+<td>A <strong>Component registry</strong> whose components are <strong>files</strong> rather than Python modules (<code>DocumentRegistry</code>): it globs one suffix directly inside a claimed folder, parses each file into an element, hashes the content so an unchanged save notifies nobody, and maps file events onto the same <code>CLASS_ADDED</code>/<code>CLASS_RELOADED</code>/<code>CLASS_REMOVED</code> lifecycle a class registry emits. <code>MacroRegistry</code> is the first; a parse or validation failure emits <code>CLASS_RELOAD_FAILED</code> on the key, leaving the previous element registered. See <a href="../../adr/0037-macros-are-node-kind-components/">ADR 0037</a></td>
 <td>File registry, asset registry</td>
 </tr>
 <tr>

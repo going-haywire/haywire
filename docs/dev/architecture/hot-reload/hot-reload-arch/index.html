@@ -5737,7 +5737,7 @@ own kind. Which libraries are watched is in
 </tr>
 <tr>
 <td>Document registry</td>
-<td>Takes files of its own suffix (a <a href="../../../reference/api/MacroRegistry/"><code>MacroRegistry</code></a> <code>.hwm</code>) and parses them again; a save that changes no byte notifies nobody.</td>
+<td>Takes files of its own suffix directly inside a folder it registered (a <a href="../../../reference/api/MacroRegistry/"><code>MacroRegistry</code></a> <code>.hwm</code> in <code>macros/</code>, a catalog <code>.json</code> in <code>catalog/</code>), the files its startup load reads, and parses them again; any other file, such as <code>docs/index.json</code>, it ignores. A save that changes no byte notifies nobody.</td>
 </tr>
 <tr>
 <td>Lifecycle events</td>
