@@ -1467,9 +1467,6 @@
   "new": 1,
   "private": 4
  },
- "tests/ui/test_canvas_handlers/test_node_errors_panel_focus.py": {
-  "mocks": 2
- },
  "tests/ui/test_canvas_handlers/test_resize_commit.py": {
   "call_asserts": 15,
   "mocks": 6
