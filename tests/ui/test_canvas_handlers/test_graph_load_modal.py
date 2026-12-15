@@ -1,141 +1,109 @@
-"""Tests for the blocking graph-load overlay.
+"""The overlay a large graph loads behind: up before the first card, out of the user's reach, counting.
 
-The overlay's job is not decoration: while a large graph mounts, the canvas
-holds a partial graph (some nodes, no edges — those arrive in one batch at the
-end) and the Python-side registries are still being written. Interaction has to
-be impossible for that whole window, and the overlay has to come down no matter
-how the load ends, or the user is stranded behind an undismissable backdrop.
+While a large graph mounts, its canvas holds some cards and no edges, and the server's registries
+are still being written; the overlay makes the canvas unreachable for that whole window. A real
+graph editor loads a large graph when its tab is clicked (``large_graph.py``); the test reads the
+overlay as the browser is told to draw it. When it comes down is
+``test_chunked_sync_modal_teardown.py``'s.
 """
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+import asyncio
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.editors.graph_canvas.graph_load_modal import (
-    GraphLoadModal,
-    graph_load_modal,
-)
+from tests.ui.test_canvas_handlers.large_graph import PRINT, browser_answers, open_large_graph
 
-pytestmark = pytest.mark.unit
-
-
-@pytest.fixture
-def modal():
-    return GraphLoadModal(popup=MagicMock(), label=MagicMock(), bar=MagicMock(), total=10)
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-# ---------------------------------------------------------------------------
-# Blocking configuration — the load-bearing part
-# ---------------------------------------------------------------------------
+def _press_escape(user: Any) -> None:
+    """Press Escape, as the browser reports it to every keyboard listener on the page."""
+    assert user.client is not None
+    listeners = [el for el in user.client.elements.values() if isinstance(el, ui.keyboard)]
+    key = {"key": "Escape", "code": "Escape", "location": 0, "repeat": False}
+    modifiers = {"altKey": False, "ctrlKey": False, "metaKey": False, "shiftKey": False}
+    for listener in listeners:
+        UserInteraction(user, {listener}, None).trigger("key", {"action": "keydown", **key, **modifiers})
 
 
-def test_popup_is_not_dismissable_by_the_user():
-    """No close button, no backdrop-click, no Escape.
+async def test_the_overlay_is_up_before_the_first_card_mounts(studio_user, studio):
+    load = await open_large_graph(studio_user, studio)
 
-    Any of the three would let a user reach a half-built canvas, which is the
-    exact state this overlay exists to make unreachable.
-    """
-    with (
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.Popup") as popup_cls,
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.ui"),
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.hui"),
-    ):
-        graph_load_modal(graph_name="big", total_nodes=200)
+    load.click_its_tab()
 
-    kwargs = popup_cls.call_args.kwargs
-    assert kwargs["closable"] is False
-    assert kwargs["backdrop_click_close"] is False
-    assert kwargs["escape_close"] is False
+    assert load.overlay.is_open
+    assert load.cards() == []
 
 
-def test_the_overlay_does_not_dim_the_canvas():
-    """The canvas fills in behind the overlay, so the backdrop is clear; it still swallows input."""
-    with (
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.Popup") as popup_cls,
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.ui"),
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.hui"),
-    ):
-        graph_load_modal(graph_name="big", total_nodes=200)
+async def test_the_overlay_offers_the_user_no_way_out(studio_user, studio):
+    """No close button, no click beside it, no Escape: each would hand the user a half-built canvas."""
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
 
-    assert popup_cls.call_args.kwargs["backdrop_color"] == "transparent"
+    _press_escape(studio_user)
 
-
-def test_popup_is_opened_immediately():
-    """The block must be in place before the first node mounts, not after."""
-    with (
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.Popup") as popup_cls,
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.ui"),
-        patch("haybale_graph_editor.editors.graph_canvas.graph_load_modal.hui"),
-    ):
-        graph_load_modal(graph_name="big", total_nodes=200)
-
-    popup_cls.return_value.open.assert_called_once()
+    assert load.overlay.is_open
+    assert load.overlay.props["closable"] is False
+    assert load.overlay.props["backdrop-click-close"] is False
 
 
-# ---------------------------------------------------------------------------
-# Progress
-# ---------------------------------------------------------------------------
+async def test_the_canvas_stays_visible_behind_the_overlay(studio_user, studio):
+    """The cards fill in behind it, so it does not dim them; it still takes every click."""
+    load = await open_large_graph(studio_user, studio)
+
+    load.click_its_tab()
+
+    assert load.overlay.props["backdrop-color"] == "transparent"
 
 
-def test_advance_updates_label_and_bar(modal):
-    modal.advance(5)
+async def test_the_bar_counts_the_nodes_the_load_mounts(studio_user, studio):
+    """A node added as the load starts is mounted too, and counted: the bar still ends at its last card."""
+    load = await open_large_graph(studio_user, studio)
+    seen: list[float] = []
 
-    modal._label.set_text.assert_called_with("Mounting nodes… 5 / 10")
-    modal._bar.set_value.assert_called_with(0.5)
+    async def watch() -> None:
+        while load.overlay.is_open:
+            seen.append(load.bar.value)
+            await asyncio.sleep(0)
 
+    load.click_its_tab()
+    assert load.opened.entry.editor.create_wrapper(PRINT, position=(10.0, 400.0)) is not None
+    watching = asyncio.get_running_loop().create_task(watch())
+    await load.finished()
+    await watching
 
-def test_advance_accepts_the_loaders_two_arg_callback_shape(modal):
-    """Passed straight as on_progress(mounted, total); total wins over the ctor count."""
-    modal.advance(3, 6)
-
-    modal._label.set_text.assert_called_with("Mounting nodes… 3 / 6")
-    modal._bar.set_value.assert_called_with(0.5)
-
-
-def test_advance_never_exceeds_full(modal):
-    modal.advance(99)
-
-    modal._bar.set_value.assert_called_with(1.0)
-
-
-def test_advance_after_close_is_ignored(modal):
-    """A cancelled load may still emit progress; it must not touch dead elements."""
-    modal.close()
-    modal._label.reset_mock()
-
-    modal.advance(7)
-
-    modal._label.set_text.assert_not_called()
+    count = len(load.opened.entry.graph.node_wrappers)
+    assert count == len(load.cards())
+    assert sorted(set(seen)) == [mounted / count for mounted in range(1, count + 1)]
 
 
-# ---------------------------------------------------------------------------
-# Teardown
-# ---------------------------------------------------------------------------
+async def test_while_the_browser_draws_the_edges_the_bar_shows_no_count(studio_user, studio):
+    """The cards are all mounted; what is left is one message the browser draws, with no count to show."""
+    load = await open_large_graph(studio_user, studio)
+    counting: list[bool] = []
+
+    def answer(edges: int) -> dict[str, Any]:
+        counting.append("indeterminate" not in load.bar.props)
+        return {"drawn": edges, "parked": 0, "timedOut": False}
+
+    browser_answers(studio_user, answer)
+    load.click_its_tab()
+    await load.finished()
+
+    assert counting == [False]
 
 
-def test_close_closes_and_deletes_the_popup(modal):
-    modal.close()
+async def test_a_graph_without_edges_keeps_its_count_to_the_end(studio_user, studio):
+    load = await open_large_graph(studio_user, studio, key=PRINT, chained=False)
+    load.click_its_tab()
+    bar = load.bar
 
-    modal._popup.close.assert_called_once()
-    modal._popup.delete.assert_called_once()
+    await load.finished()
 
-
-def test_close_is_idempotent(modal):
-    """Success and cancellation paths can both call it; the second is a no-op."""
-    modal.close()
-    modal.close()
-
-    modal._popup.close.assert_called_once()
-
-
-def test_close_survives_a_dead_client(modal):
-    """Tearing down against a disconnected browser must not raise.
-
-    close() runs in the loader's ``finally``; if it raised, it would mask the
-    real exception from the load.
-    """
-    modal._popup.close.side_effect = RuntimeError("client is gone")
-
-    modal.close()  # does not raise
+    assert bar.value == 1.0
+    assert "indeterminate" not in bar.props
