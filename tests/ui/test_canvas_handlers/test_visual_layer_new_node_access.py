@@ -1,80 +1,49 @@
-"""New Node and Clone to Library write into a library, so their handler needs the admin tier."""
+"""New Node and Clone to Library write into a library, so their request needs the admin tier.
+
+The canvas menu offers neither below admin (``tests/graph_editor/test_new_node_entries.py``); the
+handler refuses a request that arrives anyway, from a menu drawn before the tier fell. A real
+graph editor (``tests/graph_editor/real_editor.py``) receives the request as the browser sends it,
+and the test reads whether the wizard's popup opened and whether the user was told.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock
-
 import pytest
-from nicegui import ui
 
-import haybale_graph_editor._new_node_flow as new_node_flow
-import haywire.core.authoring as authoring
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haywire.api.workbench import AccessTier
-from haywire.core.di import config
+from haywire.core.access import AccessTier
 from haywire.ui.components.graph.event_definitions import OpenNewNodeWizardEvent
-from tests.conftest import edit_route
+from tests.graph_editor.real_editor import browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _open_wizard(
-    monkeypatch, tier: AccessTier, event: OpenNewNodeWizardEvent
-) -> tuple[MagicMock, MagicMock]:
-    """Send ``event`` as a ``tier`` principal; returns ``(show_new_node_flow, notify)``."""
-    wrapper = SimpleNamespace(node=SimpleNamespace(props=MagicMock()))
-    graph = MagicMock()
-    graph.get_node_wrapper.side_effect = lambda node_id: wrapper if node_id == "card" else None
-    context = MagicMock()
-    context.can_access.side_effect = tier.satisfies
-    handler = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=MagicMock(),
-        context=context,
-    )
-    handler.channel = MagicMock()
-    handler.channel.to_canvas.return_value = (0.0, 0.0)
-    show = MagicMock()
-    monkeypatch.setattr(new_node_flow, "show_new_node_flow", show)
-    monkeypatch.setattr(new_node_flow, "new_node_flow", MagicMock())
-    monkeypatch.setattr(new_node_flow, "EditorNewNodeHost", MagicMock())
-    monkeypatch.setattr(authoring, "is_clone_source", lambda cls: True)
-    monkeypatch.setattr(config, "get_library_system", MagicMock())
-    notify = MagicMock()
-    monkeypatch.setattr(ui, "notify", notify)
-
-    handler.process_open_new_node_wizard(event)
-    return show, notify
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-_NEW_NODE = OpenNewNodeWizardEvent(position={"x": 10, "y": 20})
-_CLONE = OpenNewNodeWizardEvent(node_id="card")
+def _new_node() -> OpenNewNodeWizardEvent:
+    return OpenNewNodeWizardEvent(position={"x": 10, "y": 20})
 
 
-def test_an_edit_principal_cannot_open_new_node(monkeypatch):
-    show, notify = _open_wizard(monkeypatch, AccessTier.EDIT, _NEW_NODE)
+@pytest.mark.parametrize("clone", [False, True], ids=["new node", "clone"])
+async def test_below_admin_the_wizard_does_not_open_and_the_user_is_told(studio_user, studio, tier, clone):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    tier(AccessTier.EDIT)
 
-    show.assert_not_called()
-    assert "admin" in notify.call_args.args[0]
+    browser_sends(studio_user, OpenNewNodeWizardEvent(node_id=opened.nodes[0]) if clone else _new_node())
 
-
-def test_an_edit_principal_cannot_clone_to_a_library(monkeypatch):
-    show, notify = _open_wizard(monkeypatch, AccessTier.EDIT, _CLONE)
-
-    show.assert_not_called()
-    assert "admin" in notify.call_args.args[0]
+    assert await eventually(lambda: bool(studio_user.notify.messages)), "the user is told why"
+    assert _open_popups(studio_user) == []
 
 
-def test_an_admin_principal_opens_new_node(monkeypatch):
-    show, _ = _open_wizard(monkeypatch, AccessTier.ADMIN, _NEW_NODE)
+@pytest.mark.parametrize("clone", [False, True], ids=["new node", "clone"])
+async def test_at_admin_the_wizard_opens(studio_user, studio, tier, clone):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    opened.entry.graph.force_validation()
+    tier(AccessTier.ADMIN)
 
-    show.assert_called_once()
+    browser_sends(studio_user, OpenNewNodeWizardEvent(node_id=opened.nodes[0]) if clone else _new_node())
 
-
-def test_an_admin_principal_opens_clone_to_library(monkeypatch):
-    show, _ = _open_wizard(monkeypatch, AccessTier.ADMIN, _CLONE)
-
-    show.assert_called_once()
+    assert await eventually(lambda: len(_open_popups(studio_user)) == 1)
+    assert studio_user.notify.messages == []

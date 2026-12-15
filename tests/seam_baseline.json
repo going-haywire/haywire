@@ -1500,18 +1500,6 @@
   "mocks": 29,
   "private": 1
  },
- "tests/ui/test_canvas_handlers/test_visual_layer_new_node_access.py": {
-  "call_asserts": 6,
-  "mocks": 12
- },
- "tests/ui/test_canvas_handlers/test_visual_layer_promote_access.py": {
-  "call_asserts": 3,
-  "mocks": 9
- },
- "tests/ui/test_canvas_handlers/test_visual_layer_revert.py": {
-  "call_asserts": 3,
-  "mocks": 11
- },
  "tests/ui/test_count_badge.py": {
   "private": 2
  },

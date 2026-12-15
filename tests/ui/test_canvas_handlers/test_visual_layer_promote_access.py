@@ -1,57 +1,54 @@
-"""Save new Macro… writes into a library, so its handler needs the admin tier."""
+"""Save new Macro… writes into a library, so its request needs the admin tier.
+
+The selection menu offers it only at admin (``tests/graph_editor/test_group_verbs.py``); the
+handler refuses a request that arrives anyway, from a menu drawn before the tier fell. A real
+graph editor (``tests/graph_editor/real_editor.py``) over a Group receives the request as the
+browser sends it, and the test reads whether the flow's popup opened and whether the user was told.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 from nicegui import ui
 
-import haybale_graph_editor._promote_flow as promote_flow
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haywire.api.workbench import AccessTier
-from haywire.core.authoring import targets
-from haywire.core.di import config
+from haywire.core.access import AccessTier
 from haywire.ui.components.graph.event_definitions import PromoteToMacroEvent
-from tests.conftest import edit_route
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_group_verbs import _grouped
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _promote(monkeypatch, tier: AccessTier) -> tuple[MagicMock, MagicMock]:
-    """Send Save new Macro… on a Group as a ``tier`` principal; returns ``(show_promote_flow, notify)``."""
-    wrapper = SimpleNamespace(node=SimpleNamespace(resolve_definition=lambda: SimpleNamespace()))
-    graph = MagicMock()
-    graph.get_node_wrapper.side_effect = lambda node_id: wrapper if node_id == "card" else None
-    context = MagicMock()
-    context.can_access.side_effect = tier.satisfies
-    handler = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=MagicMock(),
-        context=context,
-    )
-    show = MagicMock()
-    monkeypatch.setattr(promote_flow, "show_promote_flow", show)
-    monkeypatch.setattr(targets, "authoring_targets", MagicMock(return_value=[]))
-    monkeypatch.setattr(config, "get_library_system", MagicMock())
-    notify = MagicMock()
-    monkeypatch.setattr(ui, "notify", notify)
-
-    handler.process_promote_to_macro(PromoteToMacroEvent(node_id="card"))
-    return show, notify
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-def test_an_edit_principal_cannot_save_a_new_macro(monkeypatch):
-    show, notify = _promote(monkeypatch, AccessTier.EDIT)
+async def _a_group(user: Any, studio: Any) -> tuple[OpenGraph, str]:
+    """An editor over one Group (two nodes collapsed); the second item is its card's id."""
+    opened = await open_graph_editor(user, studio, nodes=[_PRINT, _PRINT], prepare=_grouped)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    (card,) = opened.entry.graph.node_wrappers
+    return opened, card
 
-    show.assert_not_called()
-    assert "admin" in notify.call_args.args[0]
+
+async def test_below_admin_the_flow_does_not_open_and_the_user_is_told(studio_user, studio, tier):
+    _opened, card = await _a_group(studio_user, studio)
+    tier(AccessTier.EDIT)
+
+    browser_sends(studio_user, PromoteToMacroEvent(node_id=card))
+
+    assert await eventually(lambda: bool(studio_user.notify.messages)), "the user is told why"
+    assert _open_popups(studio_user) == []
 
 
-def test_an_admin_principal_opens_the_save_new_macro_flow(monkeypatch):
-    show, _ = _promote(monkeypatch, AccessTier.ADMIN)
+async def test_at_admin_the_flow_opens_over_the_group(studio_user, studio, tier):
+    _opened, card = await _a_group(studio_user, studio)
+    tier(AccessTier.ADMIN)
 
-    show.assert_called_once()
+    browser_sends(studio_user, PromoteToMacroEvent(node_id=card))
+
+    assert await eventually(lambda: len(_open_popups(studio_user)) == 1)
+    (flow,) = _open_popups(studio_user)
+    assert any(isinstance(el, ui.input) for el in flow.descendants())  # the macro's name
