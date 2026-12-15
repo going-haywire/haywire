@@ -1457,12 +1457,6 @@
  "tests/ui/test_canvas_handlers/test_haybale_context_menu_panels.py": {
   "mocks": 5
  },
- "tests/ui/test_canvas_handlers/test_manager_props_subscriptions.py": {
-  "call_asserts": 3,
-  "mocks": 3,
-  "new": 1,
-  "private": 4
- },
  "tests/ui/test_canvas_handlers/test_selection_handlers.py": {
   "call_asserts": 36,
   "mocks": 41,
