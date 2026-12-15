@@ -32,6 +32,8 @@ those leave out.
   and `agent files`. They hold write rights and only read data from the pull request, so a
   change to any of them takes effect after its merge, never in the pull request that makes
   it.
+  `test-results.yml` skips a cancelled CI run: a newer push superseded it, and it may have
+  no `event-file` artifact to publish from.
 - **Actions are pinned to commits**, with the version as a comment; Dependabot proposes a
   grouped update weekly. A new Action goes in pinned the same way.
 - **Linux and macOS differ in registration order** (the filesystem's order), so code that

@@ -4,6 +4,10 @@
 # out or runs the code of the run it reports on: it downloads that run's JUnit XML files
 # and event file and parses them as data. That is what lets a fork's pull request, whose
 # CI token is read-only, get the same report.
+#
+# It skips a CI run that was skipped or cancelled. A cancelled run was superseded by a
+# newer one, which carries the report, and it may have ended before its event-file job
+# uploaded anything: publishing it would fail on the missing artifacts/event-file/event.json.
 name: Test Results
 
 on:
@@ -16,7 +20,7 @@ permissions: {}
 jobs:
   publish:
     name: publish
-    if: github.event.workflow_run.conclusion != 'skipped'
+    if: github.event.workflow_run.conclusion != 'skipped' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
