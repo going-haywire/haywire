@@ -101,18 +101,13 @@ A test never pins wording: [CS-V6](../docs/reference/coding-standards.md#cs-v6-a
 
 ## Shared mutable state
 
-`tests/studio/test_docs/test_generate.py` rewrites the real
-`barn/haybale-testing` in place and restores it with `git checkout` — see
-[.insights/project_docs_test_reverts_barn_testing.md](../.insights/project_docs_test_reverts_barn_testing.md)
-for what that costs you and why it cannot be redirected to a scratch copy.
-
-For parallelism it is the one genuine shared-resource hazard: workers
-regenerating and `git checkout`-ing the same directory. The
-`clean_haybale_testing` fixture serializes its users across workers with an
-`fcntl` lock in the shared xdist basetemp. Any new test that writes into
-`barn/` must take that fixture, or a version-specific assertion
-(`test_generate_renders_explicit_version_over_declared`) reads another
-worker's QUICKREF.
+A test never writes into `barn/`. A library that asks for file watching
+(`@library(file_watcher=True)`, haybale-testing among them) is watched by every
+library system a worker builds, `enable_file_watching=False` or not, so a write
+there reaches the other workers' registries and their error ledgers:
+[.insights/project_watched_barn_writes_reach_other_workers.md](../.insights/project_watched_barn_writes_reach_other_workers.md).
+The docs generator tests work on a copy under `tmp_path` and run `haywire docs`
+in a subprocess that imports the copy.
 
 ## Nightly mutation testing
 
