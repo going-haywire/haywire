@@ -1,63 +1,47 @@
-"""Revert to Macro and Forget Macro Origin name the macro in their notices."""
+"""Revert to Macro and Forget Macro Origin name the macro in their notices, by its label.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) holds a modified instance of the
+``Blur`` macro (the ``macros`` fixture), and receives each request as the browser sends it. The
+rows that send them, and what each leaves of the card, are ``tests/graph_editor/test_group_verbs.py``'s.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
-from nicegui import ui
 
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haywire.core.macro import source
-from haywire.ui.components.graph.event_definitions import RevertToMacroEvent
-from tests.conftest import edit_route
+from haywire.ui.components.graph.event_definitions import ForgetMacroOriginEvent, RevertToMacroEvent
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
+from tests.graph_editor.test_group_verbs import _BLUR, _detached, _kind
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
-
-_KEY = "haybale-testing:macro:blur_stack"
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def test_the_revert_notice_names_the_macro(monkeypatch):
-    origin = SimpleNamespace(key=_KEY)
-    definition = SimpleNamespace(label="Blur Stack", origin=origin, template_key=None)
-    wrapper = SimpleNamespace(node=SimpleNamespace(resolve_definition=lambda: definition))
-    graph = MagicMock()
-    graph.get_node_wrapper.side_effect = lambda node_id: wrapper if node_id == "card" else None
-    editor = MagicMock()
-    editor.promote_to_macro.return_value = ("placement", None)
-    editor.last_promotion_dropped_edges = 0
-    handler = VisualLayerHandlers(
-        graph=graph, route=edit_route(editor), skin_factory=MagicMock(), canvas_vue=MagicMock()
-    )
-    monkeypatch.setattr(handler, "sync_with_graph", MagicMock())
-    monkeypatch.setattr(source, "modified_instance_origin", lambda node: origin)
-    monkeypatch.setattr(source, "macro_template", lambda key: None)
-    notify = MagicMock()
-    monkeypatch.setattr(ui, "notify", notify)
-
-    handler.process_revert_to_macro(RevertToMacroEvent(node_id="card"))
-
-    assert "Blur Stack" in notify.call_args.args[0]
+async def _a_modified_instance(user: Any, studio: Any) -> tuple[OpenGraph, str]:
+    """An editor over one detached placement of ``Blur``; the second item is its card's id."""
+    opened = await open_graph_editor(user, studio, nodes=[_BLUR], prepare=_detached)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    assert _kind(opened) == "modified instance"
+    (card,) = opened.entry.graph.node_wrappers
+    return opened, card
 
 
-def test_the_forget_notice_names_the_macro(monkeypatch):
-    from haywire.ui.components.graph.event_definitions import ForgetMacroOriginEvent
+def _names_the_macro_by_its_label(message: str) -> bool:
+    return "Blur" in message and _BLUR not in message
 
-    definition = SimpleNamespace(label="Blur Stack", origin=SimpleNamespace(key=_KEY), template_key=None)
-    wrapper = SimpleNamespace(node=SimpleNamespace(resolve_definition=lambda: definition))
-    graph = MagicMock()
-    graph.get_node_wrapper.side_effect = lambda node_id: wrapper if node_id == "card" else None
-    editor = MagicMock()
-    editor.forget_macro_origin.return_value = True
-    handler = VisualLayerHandlers(
-        graph=graph, route=edit_route(editor), skin_factory=MagicMock(), canvas_vue=MagicMock()
-    )
-    monkeypatch.setattr(source, "macro_template", lambda key: None)
-    notify = MagicMock()
-    monkeypatch.setattr(ui, "notify", notify)
 
-    handler.process_forget_macro_origin(ForgetMacroOriginEvent(node_id="card"))
+@pytest.mark.parametrize(
+    ("event", "kind"),
+    [(RevertToMacroEvent, "placement"), (ForgetMacroOriginEvent, "plain Group")],
+    ids=["revert", "forget"],
+)
+async def test_the_notice_names_the_macro(studio_user, studio, macros, event, kind):
+    opened, card = await _a_modified_instance(studio_user, studio)
 
-    editor.forget_macro_origin.assert_called_once_with("card")
-    assert "Blur Stack" in notify.call_args.args[0]
+    browser_sends(studio_user, event(node_id=card))
+
+    assert await eventually(lambda: _kind(opened) == kind)
+    (told,) = studio_user.notify.messages
+    assert _names_the_macro_by_its_label(told)

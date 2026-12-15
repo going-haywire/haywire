@@ -1,106 +1,81 @@
-"""Tests for InteractionHandlers — handles drag and edge-click events.
+"""A drag on the canvas moves the dragged nodes where they were dropped, as one undo step.
 
-InteractionHandlers is a stateless handler object that translates canvas drag
-events into Editor calls (which handle undo internally).
+The browser sends a drag as three events: its start, one update carrying the final snapped
+positions, and its end. The start and the end fence the move, so the drag is a step of its own in
+the history and never merges with an edit made just before it. A real graph editor
+(``tests/graph_editor/real_editor.py``) receives the events as the browser sends them, and the
+test reads where the nodes are and what one undo puts back. The same on the stage is
+``tests/graph_editor/test_stage_parity.py``'s
+(``test_a_drag_on_the_stage_moves_the_card_on_the_stage_only``).
 """
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
-from haybale_graph_editor.editors.graph_canvas.handlers.interaction import InteractionHandlers
-from haywire.core.node.layout import PATCH, LayoutChannel
+from haywire.core.node.layout import PATCH
 from haywire.ui.components.graph.event_definitions import (
+    NodeCreateRequestEvent,
     UserDragEndEvent,
     UserDragStartEvent,
     UserDragUpdateEvent,
 )
-from tests.conftest import edit_route
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-SWAPPED = LayoutChannel(
-    "swapped", x="posY", y="posX", width="height", height="width", size_adapt="size_adapt", z="z"
-)
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-@pytest.fixture
-def editor():
-    return MagicMock()
+def drag(user: Any, to: dict[str, tuple[float, float]]) -> None:
+    """Drag the nodes of ``to`` to its canvas positions, as the browser sends a drag."""
+    nodes = list(to)
+    browser_sends(user, UserDragStartEvent(nodes=nodes))
+    browser_sends(user, UserDragUpdateEvent(positions={n: {"x": x, "y": y} for n, (x, y) in to.items()}))
+    browser_sends(user, UserDragEndEvent(nodes=nodes))
 
 
-@pytest.fixture
-def handler(editor):
-    return InteractionHandlers(route=edit_route(editor))
+def at(opened: OpenGraph, node: str) -> tuple[float, float]:
+    """Where ``node`` sits in the patch, as the canvas draws it."""
+    return PATCH.to_canvas(*opened.entry.graph.get_node_wrapper(node).node.props.get_position(PATCH))
 
 
-# ---------------------------------------------------------------------------
-# Drag start
-# ---------------------------------------------------------------------------
+async def test_a_drag_moves_the_dragged_nodes_where_they_were_dropped(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT, _PRINT])
+    a, b = opened.nodes
+
+    drag(studio_user, {a: (400.0, 300.0), b: (600.0, 320.0)})
+
+    assert (at(opened, a), at(opened, b)) == ((400.0, 300.0), (600.0, 320.0))
 
 
-def test_drag_start_calls_add_fence(handler, editor):
-    """DragStart places an undo fence on the editor."""
-    handler.process_drag_start(UserDragStartEvent(nodes=["n1"]))
-    editor.add_fence.assert_called_once()
+def create(user: Any, opened: OpenGraph) -> str:
+    """Make a node from the canvas menu, as the browser asks; return its id."""
+    before = set(opened.entry.graph.node_wrappers)
+    browser_sends(user, NodeCreateRequestEvent(registryKey=_PRINT, position={"x": 900.0, "y": 900.0}))
+    (made,) = set(opened.entry.graph.node_wrappers) - before
+    return made
 
 
-def test_drag_start_does_not_move_nodes(handler, editor):
-    """DragStart must not call move_nodes_to — only fences."""
-    handler.process_drag_start(UserDragStartEvent(nodes=["n1"]))
-    editor.move_nodes_to.assert_not_called()
+def undo_until(opened: OpenGraph, gone: str) -> None:
+    """Undo one step; it must take ``gone`` away."""
+    opened.entry.editor.undo()
+    assert opened.entry.graph.get_node_wrapper(gone) is None
 
 
-# ---------------------------------------------------------------------------
-# Drag update
-# ---------------------------------------------------------------------------
+async def test_a_drag_between_two_edits_is_undone_on_its_own(studio_user, studio):
+    """The edits fall in one grouping window with the drag: only its fences keep them apart."""
+    opened = await open_graph_editor(studio_user, studio, nodes=[_PRINT])
+    (node,) = opened.nodes
+    first = create(studio_user, opened)
+    drag(studio_user, {node: (400.0, 300.0)})
+    second = create(studio_user, opened)
 
+    undo_until(opened, second)
+    assert at(opened, node) == (400.0, 300.0), "the drag stays when the edit after it is undone"
+    opened.entry.editor.undo()
 
-def test_drag_update_calls_move_nodes_to(handler, editor):
-    """DragUpdate forwards absolute positions to editor.move_nodes_to."""
-    positions = {"n1": {"x": 100.0, "y": 80.0}, "n2": {"x": 200.0, "y": 160.0}}
-    handler.process_drag_update(UserDragUpdateEvent(positions=positions))
-    editor.move_nodes_to.assert_called_once_with(positions, PATCH)
-
-
-def test_drag_update_with_empty_positions(handler, editor):
-    """DragUpdate with no positions still forwards the call (editor decides)."""
-    handler.process_drag_update(UserDragUpdateEvent(positions={}))
-    editor.move_nodes_to.assert_called_once_with({}, PATCH)
-
-
-# ---------------------------------------------------------------------------
-# Drag end
-# ---------------------------------------------------------------------------
-
-
-def test_drag_end_calls_add_fence(handler, editor):
-    """DragEnd places a closing undo fence on the editor."""
-    handler.process_drag_end(UserDragEndEvent(nodes=["n1"]))
-    editor.add_fence.assert_called_once()
-
-
-# ---------------------------------------------------------------------------
-# Handler registration
-# ---------------------------------------------------------------------------
-
-
-def test_all_interaction_events_are_registered(handler):
-    """All expected event types are discoverable via @handles_event."""
-    result = build_event_handler_map([handler])
-
-    assert "userDragStart" in result
-    assert "userDragUpdate" in result
-    assert "userDragEnd" in result
-    assert "edgeClicked" in result
-
-
-def test_drag_update_moves_through_the_canvas_channel(editor):
-    positions = {"n1": {"x": 100.0, "y": 80.0}}
-    InteractionHandlers(route=edit_route(editor), channel=SWAPPED).process_drag_update(
-        UserDragUpdateEvent(positions=positions)
-    )
-    editor.move_nodes_to.assert_called_once_with(positions, SWAPPED)
+    assert at(opened, node) != (400.0, 300.0)
+    assert opened.entry.graph.get_node_wrapper(first) is not None, "the edit before the drag stays"

@@ -44,7 +44,7 @@ def test_an_invalid_edge_leaves_its_colour_to_the_theme(graph_with_library_syste
     source, sink = make_node(graph, key), make_node(graph, key)
     edge = graph.create_edge_wrapper(source.node_id, "add_out_0", sink.node_id, "add_in_0")
     assert edge is not None
-    graph._validation.force_immediate_validation()
+    graph.force_validation()
 
     state = edge_visual_state(edge)
     assert state.is_valid is False
@@ -100,9 +100,10 @@ def test_an_unknown_dash_keeps_the_chain_dash(graph_with_library_system):
     assert edge_visual_state(edge).stroke_dasharray == calculate_dasharray(0)
 
 
-def test_the_warning_state_keeps_its_dash_and_takes_the_colour(graph_with_library_system, monkeypatch):
+def test_the_warning_state_keeps_its_dash_and_takes_the_colour(graph_with_library_system):
     edge = _styled_edge(graph_with_library_system, color="#ff0000", dash="dotted")
-    monkeypatch.setattr(type(edge.state), "has_warning", lambda self: True)
+    # A hot reload that changes the adapter chain leaves this warning on the edge.
+    edge.state.warnings.append("the adapter chain changed")
 
     state = edge_visual_state(edge)
     assert state.has_warning is True

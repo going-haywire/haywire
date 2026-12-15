@@ -1,75 +1,74 @@
-"""A torn-down canvas manager stops following its graph's props.
+"""A canvas follows its graph's canvas-level props, and a closed one stops following them.
 
-The graph outlives every canvas drawn for it (``GraphEditor.draw()`` rebuilds
-canvases, Group canvases close), so a manager that leaves its props
-subscriptions behind pushes values to a deleted element on the next edit.
+The graph outlives every canvas drawn for it (a tab closed, ``GraphEditor.draw()`` rebuilding its
+canvases, a Group's level closed), so a canvas that leaves its props subscriptions behind pushes
+values to a deleted element on the next edit. A real graph editor
+(``tests/graph_editor/real_editor.py``) is opened as a tab of a real slot, and the test reads the
+props and the style of the canvas element: what the browser is sent.
 """
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
-from haywire.core.di.context import get_settings_registry
-from haywire.core.edge.settings import EdgeDefaultSettings
-from haywire.core.graph.base import BaseGraph
-from haywire.core.skin.settings import NodeDefaultSkinSettings
+from haywire.core.di.config import get_settings_registry, get_theme_registry
+from tests.graph_editor.real_editor import canvas_of, open_graph_editor, open_graph_tabs
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-@pytest.fixture
-def props_graph(graph_with_library_system: BaseGraph) -> BaseGraph:
-    """A graph whose props shadows resolve, whichever registry was built first in this process."""
-    registry = get_settings_registry()
-    for schema in (EdgeDefaultSettings, NodeDefaultSkinSettings):
-        assert registry.has(schema.class_identity.registry_key)
-    return graph_with_library_system
+def _edge_defaults(canvas: Any) -> tuple[Any, Any, Any]:
+    """The computed-edge head, head size and width the canvas element carries."""
+    return (
+        canvas.props.get("edge-arrow"),
+        canvas.props.get("edge-arrow-size"),
+        canvas.props.get("edge-width"),
+    )
 
 
-def _manager(graph: BaseGraph) -> tuple[GraphCanvasManager, MagicMock, MagicMock]:
-    """A manager with __init__ bypassed, holding only what the props wiring touches.
-
-    Returns the manager, its canvas mock and its node-theme-apply mock.
-    """
-    mgr = object.__new__(GraphCanvasManager)
-    mgr.graph = graph
-    mgr.session_id = "test"
-    mgr._sync_task = None
-    canvas = MagicMock()
-    apply_theme = MagicMock()
-    mgr.canvas_vue = canvas
-    mgr.visual_layer = MagicMock()
-    mgr._apply_graph_node_theme = apply_theme  # type: ignore[method-assign]
-    return mgr, canvas, apply_theme
+def _another_node_theme() -> str:
+    """A registered node theme other than the studio's own, so a graph choosing it diverges."""
+    studio_theme, _ = get_settings_registry().resolve("ui.node.default.skin.studio_node_theme")
+    return next(key for key in get_theme_registry().list_node_theme_keys() if key != studio_theme)
 
 
-def test_edge_defaults_reach_the_canvas_while_the_manager_lives(props_graph: BaseGraph):
-    graph = props_graph
-    mgr, canvas, apply_theme = _manager(graph)
-    mgr._follow_graph_props()
-    canvas.set_edge_defaults.reset_mock()
+async def test_an_edit_of_the_graphs_edge_defaults_reaches_its_canvas(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio)
+    canvas = canvas_of(studio_user)
 
-    graph.props.edge_width = 3.0
+    opened.entry.graph.props.edge_arrow = "filled"
+    opened.entry.graph.props.edge_arrow_size = "xl"
+    opened.entry.graph.props.edge_width = 4.0
 
-    canvas.set_edge_defaults.assert_called_once()
-    mgr.cleanup()
+    assert _edge_defaults(canvas) == ("filled", "xl", 4.0)
 
 
-def test_cleanup_stops_every_props_push(props_graph: BaseGraph):
-    graph = props_graph
-    mgr, canvas, apply_theme = _manager(graph)
-    mgr._follow_graph_props()
-    mgr.cleanup()
-    canvas.reset_mock()
-    apply_theme.reset_mock()
+async def test_an_edit_of_the_graphs_node_theme_reaches_its_canvas(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio)
+    canvas = canvas_of(studio_user)
+    assert not canvas.style, "the graph follows the studio's node theme"
 
+    opened.entry.graph.props.node_theme = _another_node_theme()
+
+    assert canvas.style, "the canvas carries the graph's own theme"
+
+
+async def test_a_closed_tabs_canvas_no_longer_follows_the_graph(studio_user, studio):
+    tabs = await open_graph_tabs(studio_user, studio, [[]])
+    (opened,) = tabs.graphs
+    canvas = canvas_of(studio_user)
+    before = _edge_defaults(canvas)
+    tabs.close(studio_user, opened)
+    assert await eventually(lambda: not tabs.is_open(studio_user, opened))
+
+    graph = opened.entry.graph  # still in the haystack: closing a tab does not close the document
     graph.props.edge_arrow = "filled"
     graph.props.edge_arrow_size = "xl"
     graph.props.edge_width = 4.0
-    graph.props.node_theme = "somewhere-else"
+    graph.props.node_theme = _another_node_theme()
 
-    canvas.set_edge_defaults.assert_not_called()
-    apply_theme.assert_not_called()
+    assert _edge_defaults(canvas) == before
+    assert not canvas.style

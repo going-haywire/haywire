@@ -1445,9 +1445,6 @@
   "call_asserts": 2,
   "mocks": 10
  },
- "tests/ui/test_canvas_handlers/test_edge_visual_state.py": {
-  "private": 1
- },
  "tests/ui/test_canvas_handlers/test_graph_load_modal.py": {
   "call_asserts": 12,
   "mocks": 3,
@@ -1455,23 +1452,6 @@
  },
  "tests/ui/test_canvas_handlers/test_haybale_context_menu_panels.py": {
   "mocks": 5
- },
- "tests/ui/test_canvas_handlers/test_interaction_handlers.py": {
-  "call_asserts": 6,
-  "mocks": 1
- },
- "tests/ui/test_canvas_handlers/test_manager_props_subscriptions.py": {
-  "call_asserts": 3,
-  "mocks": 3,
-  "new": 1,
-  "private": 4
- },
- "tests/ui/test_canvas_handlers/test_node_errors_panel_focus.py": {
-  "mocks": 2
- },
- "tests/ui/test_canvas_handlers/test_resize_commit.py": {
-  "call_asserts": 15,
-  "mocks": 6
  },
  "tests/ui/test_canvas_handlers/test_selection_handlers.py": {
   "call_asserts": 36,
@@ -1492,14 +1472,6 @@
   "mocks": 12,
   "private": 2
  },
- "tests/ui/test_canvas_handlers/test_visual_layer_auto_wire.py": {
-  "call_asserts": 4,
-  "mocks": 7,
-  "private": 4
- },
- "tests/ui/test_canvas_handlers/test_visual_layer_card_order.py": {
-  "mocks": 6
- },
  "tests/ui/test_canvas_handlers/test_visual_layer_chunked_sync.py": {
   "call_asserts": 5,
   "mocks": 39,
@@ -1509,18 +1481,6 @@
   "call_asserts": 24,
   "mocks": 29,
   "private": 1
- },
- "tests/ui/test_canvas_handlers/test_visual_layer_new_node_access.py": {
-  "call_asserts": 6,
-  "mocks": 12
- },
- "tests/ui/test_canvas_handlers/test_visual_layer_promote_access.py": {
-  "call_asserts": 3,
-  "mocks": 9
- },
- "tests/ui/test_canvas_handlers/test_visual_layer_revert.py": {
-  "call_asserts": 3,
-  "mocks": 11
  },
  "tests/ui/test_count_badge.py": {
   "private": 2
