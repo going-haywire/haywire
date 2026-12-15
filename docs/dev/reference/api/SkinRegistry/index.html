@@ -5883,7 +5883,9 @@
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">event_dispatcher</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">FileChangeEvent</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Dispatch file change events to the appropriate handlers based on event type.</p>
-<p>This method is called by the file watcher when a file change is detected.</p>
+<p>This method is called by the file watcher when a file change is detected.
+A CREATED for a module that is already imported is handled as MODIFIED: its
+classes are reloaded under their registry keys.</p>
 <p><strong>Parameters</strong></p>
 <ul>
 <li><strong><code>event</code></strong> (<code>FileChangeEvent</code>): The file change event to handle</li>
