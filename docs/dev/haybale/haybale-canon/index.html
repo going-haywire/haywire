@@ -5974,9 +5974,11 @@ the folders filled their registries.</p>
 </ul>
 <h3 id="hot-reload">Hot reload<a class="headerlink" href="#hot-reload" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Two switches and an editable install.</strong> <code>file_watcher=True</code> on <code>@library</code>, and the
-  studio's file watching, which the studio turns on. A wheel installed into
-  <code>site-packages</code> has no source for the watcher.</li>
+<li><strong>An editable install, in the studio.</strong> The studio watches every editable and folder
+  library, whatever <code>@library(file_watcher=…)</code> says; a script or test that builds its own
+  library system watches none. A wheel installed into <code>site-packages</code> is never watched.
+  <code>file_watcher=True</code> asks to be watched only by a host that turns watching on without
+  forcing it (<a href="../../architecture/library-system/library-system-arch/#install-types">library system</a>).</li>
 <li><strong>List what you build on in <code>linked_libraries</code></strong>, as module names: every sibling library
   whose classes you subclass, import or subscribe to. Without it your library is outside
   that library's reload, and keeps its old classes after the library reloads.</li>
