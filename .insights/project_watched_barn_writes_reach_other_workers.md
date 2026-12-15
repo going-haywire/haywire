@@ -14,11 +14,12 @@ in one run out of several, on CI more than locally:
   watchdog observers on the real `barn/` folders.
 - Nothing stops them when the test ends: `LibrarySystemService` has no shutdown, and a
   library's watcher stops only in `BaseLibrary.disable()` or `library.file_watcher.stop()`.
-- The library-root fallback routes every file under a library to every registry, and a
-  `DocumentRegistry` claims a file by suffix alone. `docs/index.json`, which
-  `haywire docs` writes, reaches the `CatalogRegistry`, which refuses it as a catalog
-  entry and logs the refusal. The ledger is process-global, so the error lands in
-  whatever ledger the worker has current, from the watcher's thread.
+- The library-root fallback routes every file under a library to every registry, so a
+  write anywhere in a watched library reaches every worker's registries. Any reload a
+  registry fails logs an error, and the ledger is process-global: the error lands in
+  whatever ledger the worker has current, from the watcher's thread. In #530 it was
+  `docs/index.json`, which `haywire docs` writes, refused by the `CatalogRegistry` as a
+  catalog entry; #528 stops a document registry claiming files outside its own folders.
 
 So one worker writing under `barn/` logs errors into the tests of other workers.
 
