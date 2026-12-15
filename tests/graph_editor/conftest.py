@@ -1,35 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Iterator
-from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import pytest
 from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
+from tests.core.test_macro.test_detach_placement import macro_folder  # noqa: F401
 from tests.graph_editor.real_editor import Studio, studio_session
-
-
-@pytest.fixture
-def make_ctx_with_selection():
-    """Return a factory that builds a minimal SessionContext stub with selection state.
-
-    Uses the same SimpleNamespace pattern as test_selection_panels_unified.py so
-    the stub satisfies ctx.data[EditState] lookups without a real DI container.
-    """
-
-    def _make(nodes, edges):
-        edit = SimpleNamespace(selected_nodes=set(nodes), selected_edges=set(edges), active_node=None)
-        data = MagicMock()
-        data.__getitem__.return_value = edit
-        return SimpleNamespace(data=data)
-
-    return _make
-
-
-from tests.core.test_macro.test_detach_placement import macro_folder  # noqa: E402, F401
-from tests.graph_editor.test_graph_editor_placement_levels import macros  # noqa: E402, F401
+from tests.graph_editor.test_graph_editor_placement_levels import macros  # noqa: F401
 
 
 @pytest.fixture(autouse=True)

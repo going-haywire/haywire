@@ -1,8 +1,10 @@
-"""The New Node flow's state machine, and the gates on its two entry panels.
+"""The New Node flow's state machine.
 
-UI rendering is not exercised here. The property under test: nothing is
-written until Create, and Create reports what the registry answered. A helper
-thread plays the file watcher, as in the authoring pipeline's own tests.
+UI rendering is not exercised here (``test_new_node_flow_render.py``), nor the two entries that
+open the flow (``test_new_node_entries.py``). The property under test: nothing is written until
+Create, and Create reports what the registry answered. A helper thread plays the file watcher,
+as in the authoring pipeline's own tests. ``_Host`` stands in for the flow's ``NewNodeHost``, the
+protocol the flow is built against; the editor's adapter to it is ``EditorNewNodeHost``.
 """
 
 from __future__ import annotations
@@ -10,7 +12,6 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -85,7 +86,8 @@ def env(src_modules, target, dst_library):
     }
 
 
-def _flow(env, **kwargs):
+def new_flow(env, **kwargs):
+    """A flow over ``env``'s registry and target; ``kwargs`` override its arguments."""
     from haybale_graph_editor._new_node_flow import NewNodeFlow
 
     return NewNodeFlow(
@@ -128,13 +130,13 @@ def _watch_for(registry, identity, plan) -> threading.Thread:
 
 
 def test_the_graph_entry_starts_at_source(env):
-    flow = _flow(env)
+    flow = new_flow(env)
     assert flow.step == "source"
     assert flow.source_cls is None
 
 
 def test_the_node_entry_starts_at_details_with_the_node_as_source(env):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     assert flow.step == "details"
     assert flow.fields.label == "Single Copy"
     assert flow.fields.class_name == "SingleCopy"
@@ -144,7 +146,7 @@ def test_the_node_entry_starts_at_details_with_the_node_as_source(env):
 
 
 def test_templates_group_by_library_and_clones_by_menu_path(env):
-    flow = _flow(env)
+    flow = new_flow(env)
     assert [(group, info.identity.label) for group, info in flow.source_rows()] == [
         ("Source", "Template-ish")
     ]
@@ -157,7 +159,7 @@ def test_templates_group_by_library_and_clones_by_menu_path(env):
 
 
 def test_the_search_filters_the_list(env):
-    flow = _flow(env)
+    flow = new_flow(env)
     flow.mode = "clone"
     flow.query = "sing"
     assert [info.identity.label for _group, info in flow.source_rows()] == ["Single"]
@@ -165,7 +167,7 @@ def test_the_search_filters_the_list(env):
 
 @pytest.mark.anyio
 async def test_picking_a_row_advances_to_details(env, anyio_backend):
-    flow = _flow(env)
+    flow = new_flow(env)
     flow.mode = "clone"
     assert flow.pick(_info(env["child"]))
     await flow.advance_from_source()
@@ -176,7 +178,7 @@ async def test_picking_a_row_advances_to_details(env, anyio_backend):
 
 @pytest.mark.anyio
 async def test_nothing_picked_cannot_advance(env, anyio_backend):
-    flow = _flow(env)
+    flow = new_flow(env)
     await flow.advance_from_source()
     assert flow.step == "source"
     assert flow.error
@@ -186,7 +188,7 @@ async def test_nothing_picked_cannot_advance(env, anyio_backend):
 
 
 def test_the_class_name_follows_the_label_until_edited(env):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     flow.set_label("Blur filter")
     assert flow.fields.class_name == "BlurFilter"
     assert flow.file_name == "nodes/blur_filter.py"
@@ -198,19 +200,19 @@ def test_the_class_name_follows_the_label_until_edited(env):
 
 @pytest.mark.parametrize("class_name", ["", "1Bad"])
 def test_an_unusable_class_name_is_refused_live(env, class_name):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     flow.set_class_name(class_name)
     assert flow.details_refusal is not None
 
 
 def test_an_existing_file_is_refused_live(env):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     (env["target"].folder / "single_copy.py").write_text("")
     assert flow.details_refusal
 
 
 def test_no_target_is_refused(env):
-    flow = _flow(env, source_cls=env["single"], targets=[])
+    flow = new_flow(env, source_cls=env["single"], targets=[])
     assert flow.details_refusal is not None
 
 
@@ -219,7 +221,7 @@ def test_no_target_is_refused(env):
 
 @pytest.mark.anyio
 async def test_planning_writes_nothing(env, anyio_backend):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     await flow.advance_from_details()
 
     assert flow.step == "planned"
@@ -231,7 +233,7 @@ async def test_planning_writes_nothing(env, anyio_backend):
 
 @pytest.mark.anyio
 async def test_create_writes_and_reports_the_registered_key(env, anyio_backend):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     await flow.advance_from_details()
     thread = _watch_for(env["registry"], env["library"].identity, flow.plan)
 
@@ -247,7 +249,7 @@ async def test_create_writes_and_reports_the_registered_key(env, anyio_backend):
 
 @pytest.mark.anyio
 async def test_place_and_edit_call_the_host(env, anyio_backend):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     await flow.advance_from_details()
     thread = _watch_for(env["registry"], env["library"].identity, flow.plan)
     await flow.advance_from_planned()
@@ -266,7 +268,7 @@ async def test_a_failed_import_reports_the_error_and_opens_the_file(env, anyio_b
 
     ledger = ErrorLedger()
     monkeypatch.setattr(di_context, "_error_ledger", ledger)
-    flow = _flow(env, source_cls=env["single"], ledger=ledger)
+    flow = new_flow(env, source_cls=env["single"], ledger=ledger)
     await flow.advance_from_details()
     flow.plan.source = BROKEN
     thread = _watch_for(env["registry"], env["library"].identity, flow.plan)
@@ -288,7 +290,7 @@ async def test_a_failed_import_reports_the_error_and_opens_the_file(env, anyio_b
 
 @pytest.mark.anyio
 async def test_a_refused_plan_is_never_written(env, anyio_backend):
-    flow = _flow(env, source_cls=env["single"])
+    flow = new_flow(env, source_cls=env["single"])
     await flow.advance_from_details()
     flow.plan.refusal = "no"
 
@@ -297,60 +299,3 @@ async def test_a_refused_plan_is_never_written(env, anyio_backend):
     assert flow.step == "planned"
     assert flow.error == "no"
     assert not flow.plan.path.exists()
-
-
-# ── entry panels ─────────────────────────────────────────────────────────────
-
-
-def test_both_entry_panels_require_admin():
-    from haybale_graph_editor.panels.graph.menu.graph.context import NewNodeToolbarPanel
-    from haybale_graph_editor.panels.graph.menu.selection.selection import CloneToLibraryMenuPanel
-    from haywire.core.access import AccessTier
-
-    assert NewNodeToolbarPanel.class_identity.requires is AccessTier.ADMIN
-    assert CloneToLibraryMenuPanel.class_identity.requires is AccessTier.ADMIN
-
-
-def _ctx(*, node_cls=None, selected: set[str] | None = None):
-    from haybale_graph_editor.states.edit_state import EditState
-
-    edit = MagicMock()
-    edit.active_node = None
-    if node_cls is not None:
-        wrapper = MagicMock()
-        wrapper.node = node_cls.__new__(node_cls)
-        edit.active_node = wrapper
-    edit.selected_nodes = selected if selected is not None else ({"n1"} if node_cls else set())
-    ctx = MagicMock()
-    ctx.data = {EditState: edit}
-    return ctx
-
-
-def test_the_clone_row_shows_for_one_ordinary_node(env):
-    from haybale_graph_editor.panels._gating import is_cloneable_selection
-
-    assert is_cloneable_selection(_ctx(node_cls=env["single"])) is True
-
-
-def test_the_clone_row_is_absent_for_zero_or_several_nodes(env):
-    from haybale_graph_editor.panels._gating import is_cloneable_selection
-
-    assert is_cloneable_selection(_ctx()) is False
-    assert is_cloneable_selection(_ctx(node_cls=env["single"], selected={"a", "b"})) is False
-
-
-@pytest.mark.parametrize(
-    ("module", "name"),
-    [
-        ("haywire.barn.builtin.nodes.reroute", "RerouteNode"),
-        ("haywire.barn.builtin.nodes.graph_node", "GraphNode"),
-        ("haywire.barn.builtin.nodes.macro_node", "MacroNode"),
-    ],
-)
-def test_the_clone_row_is_absent_for_framework_role_nodes(module, name):
-    import importlib
-
-    from haybale_graph_editor.panels._gating import is_cloneable_selection
-
-    cls = getattr(importlib.import_module(module), name)
-    assert is_cloneable_selection(_ctx(node_cls=cls)) is False

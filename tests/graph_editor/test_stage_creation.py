@@ -1,30 +1,48 @@
-"""A node made on a stage canvas lands on stage, and near its siblings in the patch."""
+"""A node made on a stage canvas lands on stage, and near its siblings in the patch.
+
+Two seams. Where a node lands is the level ``Editor``'s: ``create_wrapper``, ``paste_clipboard``
+and ``split_edge_with_reroute`` take the layout channel of the canvas the user acted on and, on
+the stage, where the patch canvas looks; the placement rules are checked there, on a real graph.
+What the canvas hands the editor is the graph editor's: a real editor
+(``tests/graph_editor/real_editor.py``) shows its stage view, the browser sends the create, the
+paste, the edge menu's right-click, and the shell sends Duplicate; a test reads the graph, the
+session's selection and the undo history.
+"""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.handlers.selection import DUPLICATE_OFFSET, SelectionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
+from haybale_graph_editor.editors.graph_canvas.handlers.selection import DUPLICATE_OFFSET
+from haybale_graph_editor.states.edit_state import EditState
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.clipboard import build_clipboard_payload
 from haywire.core.graph.editor import Editor
 from haywire.core.graph.stage import next_stage_spot, stage_position_for_patch
-from haywire.core.node.layout import PATCH, STAGE, LayoutChannel
+from haywire.core.node.inspector import NodeInstanceInspector
+from haywire.core.node.layout import PATCH, STAGE
+from haywire.core.signals import Duplicate
 from haywire.ui.components.graph.event_definitions import (
     NodeCreateRequestEvent,
+    SelectionChangedEvent,
     SplitEdgeWithRerouteEvent,
     UserPasteClipboardEvent,
 )
-from tests.conftest import edit_route, make_node
-
-pytestmark = pytest.mark.unit
+from tests.conftest import make_node
+from tests.graph_editor.real_editor import OpenGraph, Studio, browser_sends, canvas_of, open_graph_editor
+from tests.graph_editor.test_graph_editor_views import _browser_reports_viewport, _show, _view_on_screen
+from tests.ui.user_wait import eventually
 
 _ADD = "haybale-testing:node:AddFloatProbeNode"
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
 
 
 @pytest.fixture
@@ -32,97 +50,241 @@ def editor(graph_with_library_system: BaseGraph, library_system) -> Editor:
     return Editor(graph_with_library_system, library_system.get_node_factory())
 
 
-def _visual(editor: Editor, channel: LayoutChannel, viewport_centre=None) -> VisualLayerHandlers:
-    handler = object.__new__(VisualLayerHandlers)
-    handler.patch_viewport_centre = (lambda: viewport_centre) if viewport_centre else None
-    handler.route = edit_route(editor)
-    handler.graph = editor.graph
-    handler.channel = channel
-    handler._make_sole_active_node = MagicMock()  # type: ignore[method-assign]
-    return handler
-
-
-def _selection(editor: Editor, channel: LayoutChannel, viewport_centre=None) -> SelectionHandlers:
-    session = MagicMock()
-    session.context.data.__getitem__.return_value.clipboard = None
-    handler = SelectionHandlers(
-        graph=editor.graph,
-        route=edit_route(editor),
-        session_id="s",
-        session=session,
-        channel=channel,
-        patch_viewport_centre=(lambda: viewport_centre) if viewport_centre else None,
-    )
-    handler._select_pasted = MagicMock()  # type: ignore[method-assign]
-    return handler
-
-
-@pytest.fixture(autouse=True)
-def _no_notify():
-    with (
-        patch("haybale_graph_editor.editors.graph_canvas.handlers.visual_layer.ui.notify"),
-        patch("haybale_graph_editor.editors.graph_canvas.handlers.selection.ui.notify"),
-    ):
-        yield
-
-
-def _values(editor: Editor, node_id: str) -> dict[str, Any]:
-    wrapper = editor.graph.get_node_wrapper(node_id)
-    assert wrapper is not None
-    return wrapper.serialize()["node_data"]["props"]["values"]
-
-
-def _props(editor: Editor, node_id: str):
-    wrapper = editor.graph.get_node_wrapper(node_id)
+def _props(graph: BaseGraph, node_id: str):
+    wrapper = graph.get_node_wrapper(node_id)
     assert wrapper is not None
     return wrapper.node.props
 
 
 def _assert_on_stage(
-    editor: Editor, node_id: str, x: float, y: float, patch: tuple[float, float] | None = None
+    graph: BaseGraph, node_id: str, x: float, y: float, patch: tuple[float, float] | None = None
 ) -> None:
-    props = _props(editor, node_id)
+    props = _props(graph, node_id)
     assert props.on_stage is True
     assert props.get_position(STAGE) == (x, y)
     assert props.get_position(PATCH) == (patch or (x, y))
     assert props.stage_size_adapt == "auto"
 
 
-def _assert_patch(editor: Editor, node_id: str, x: float, y: float) -> None:
-    props = _props(editor, node_id)
+def _assert_patch(graph: BaseGraph, node_id: str, x: float, y: float) -> None:
+    props = _props(graph, node_id)
     assert props.on_stage is False
     assert props.get_position(PATCH) == (x, y)
 
 
-def _new_ids(editor: Editor, before: set[str]) -> list[str]:
-    return sorted(set(editor.graph.node_wrappers) - before)
+def _new_ids(graph: BaseGraph, before: set[str]) -> list[str]:
+    return sorted(set(graph.node_wrappers) - before)
+
+
+def _by_patch_x(graph: BaseGraph, ids: list[str]) -> list[str]:
+    return sorted(ids, key=lambda i: _props(graph, i).posX)
+
+
+def _stage_node(editor: Editor, stage: tuple[float, float], patch: tuple[float, float]):
+    wrapper = make_node(editor.graph, _ADD, position=patch)
+    wrapper.node.props.on_stage = True
+    wrapper.node.props.stage_x, wrapper.node.props.stage_y = stage
+    return wrapper
+
+
+def _payload(graph: BaseGraph, ids: list[str]) -> dict[str, Any]:
+    return build_clipboard_payload(graph, ids, [], "s")
 
 
 # ---------------------------------------------------------------------------
-# Create at a click (background menu, add-node search, wizard, edge drop)
+# Where the Editor places a node made on the stage
 # ---------------------------------------------------------------------------
 
 
-def test_create_on_stage_canvas_lands_on_stage_and_undoes_in_one_step(editor):
-    handler = _visual(editor, STAGE)
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 500.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, set())
-    _assert_on_stage(editor, node_id, 300.0, 140.0)
+def test_create_on_stage_lands_in_the_patch_at_the_same_offset_from_its_siblings(editor):
+    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
+    before = set(editor.graph.node_wrappers)
 
+    # Stage centroid (50, 20), patch centroid (1100, 840); new node at stage (150, 120).
+    assert editor.create_wrapper(_ADD, (350.0, 320.0), STAGE) is not None
+
+    (node_id,) = _new_ids(editor.graph, before)
+    _assert_on_stage(editor.graph, node_id, 150.0, 120.0, patch=(1200.0, 940.0))
+    assert editor.undo()
+    assert set(editor.graph.node_wrappers) == before
+
+
+def test_siblings_win_over_the_patch_viewport_centre(editor):
+    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    before = set(editor.graph.node_wrappers)
+
+    assert editor.create_wrapper(_ADD, (250.0, 230.0), STAGE, patch_fallback=(2000.0, 1500.0)) is not None
+
+    (node_id,) = _new_ids(editor.graph, before)
+    _assert_on_stage(editor.graph, node_id, 50.0, 30.0, patch=(1050.0, 830.0))
+
+
+def test_create_on_an_empty_stage_without_a_patch_viewport_uses_the_all_nodes_centroid(editor):
+    make_node(editor.graph, _ADD, position=(100, 100))
+    make_node(editor.graph, _ADD, position=(300, 200))
+    before = set(editor.graph.node_wrappers)
+
+    assert editor.create_wrapper(_ADD, (500.0, 340.0), STAGE) is not None
+
+    (node_id,) = _new_ids(editor.graph, before)
+    _assert_on_stage(editor.graph, node_id, 300.0, 140.0, patch=(200.0, 150.0))
+
+
+def test_create_in_the_patch_ignores_a_patch_fallback_and_the_stage(editor):
+    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    before = set(editor.graph.node_wrappers)
+
+    assert editor.create_wrapper(_ADD, (500.0, 340.0), PATCH, patch_fallback=(2000.0, 1500.0)) is not None
+
+    (node_id,) = _new_ids(editor.graph, before)
+    _assert_patch(editor.graph, node_id, 500.0, 340.0)
+
+
+def test_create_on_stage_left_of_the_origin_clamps_to_the_origin(editor):
+    assert editor.create_wrapper(_ADD, (100.0, 340.0), STAGE) is not None
+
+    (node_id,) = _new_ids(editor.graph, set())
+    _assert_on_stage(editor.graph, node_id, 0.0, 140.0)
     assert editor.undo()
     assert not editor.graph.node_wrappers
 
 
-def test_create_on_patch_canvas_is_unchanged(editor):
-    handler = _visual(editor, PATCH)
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 500.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, set())
-    _assert_patch(editor, node_id, 500.0, 340.0)
+# ---------------------------------------------------------------------------
+# Where the Editor places a paste
+# ---------------------------------------------------------------------------
 
+
+def test_paste_on_stage_overrides_copied_stage_props(editor):
+    a = _stage_node(editor, (50.0, 70.0), (100.0, 100.0))
+    before = set(editor.graph.node_wrappers)
+
+    assert editor.paste_clipboard(_payload(editor.graph, [a.node_id]), 400.0, 300.0, STAGE) is not None
+
+    (new_id,) = _new_ids(editor.graph, before)
+    # The one node on stage is the sibling: patch (100, 100) + (stage (200, 100) - stage (50, 70)).
+    _assert_on_stage(editor.graph, new_id, 200.0, 100.0, patch=(250.0, 130.0))
+
+
+def _paste(editor: Editor, ids: list[str], x: float, y: float, channel=PATCH) -> list[str]:
+    """Paste a copy of ``ids`` at canvas ``(x, y)``; return the new ids."""
+    before = set(editor.graph.node_wrappers)
+    assert editor.paste_clipboard(_payload(editor.graph, ids), x, y, channel) is not None
+    return _new_ids(editor.graph, before)
+
+
+def test_patch_paste_of_an_on_stage_copy_lands_on_stage_by_the_mirrored_centroid_rule(editor):
+    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    b = _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
+    before = set(editor.graph.node_wrappers)
+
+    # Stage centroid (50, 20), patch centroid (1100, 840): paste point (1150, 900) -> stage (100, 80).
+    (new_id,) = _paste(editor, [a.node_id], 1150.0, 900.0)
+
+    _assert_on_stage(editor.graph, new_id, 100.0, 80.0, patch=(1150.0, 900.0))
+    assert editor.undo()
+    assert set(editor.graph.node_wrappers) == before
+    assert b.node.props.on_stage
+
+
+def test_patch_paste_of_several_on_stage_copies_keeps_their_relative_stage_layout(editor):
+    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    b = _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
+
+    new_a, new_b = _by_patch_x(editor.graph, _paste(editor, [a.node_id, b.node_id], 1150.0, 900.0))
+
+    _assert_on_stage(editor.graph, new_a, 100.0, 80.0, patch=(1150.0, 900.0))
+    _assert_on_stage(editor.graph, new_b, 200.0, 120.0, patch=(1350.0, 980.0))
+
+
+def test_patch_paste_of_an_off_stage_copy_stays_off_stage(editor):
+    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    off = make_node(editor.graph, _ADD, position=(100, 100))
+
+    (new_id,) = _paste(editor, [off.node_id], 400.0, 300.0)
+
+    _assert_patch(editor.graph, new_id, 400.0, 300.0)
+
+
+def test_patch_paste_mixing_on_and_off_stage_copies_places_only_the_on_stage_ones(editor):
+    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    off = make_node(editor.graph, _ADD, position=(1100, 800))
+
+    new_on, new_off = _by_patch_x(editor.graph, _paste(editor, [a.node_id, off.node_id], 1000.0, 800.0))
+
+    _assert_on_stage(editor.graph, new_on, 0.0, 0.0, patch=(1000.0, 800.0))
+    _assert_patch(editor.graph, new_off, 1100.0, 800.0)
+
+
+def test_patch_paste_anchors_the_stage_copies_on_their_own_patch_corner_not_the_selections(editor):
+    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
+    off = make_node(editor.graph, _ADD, position=(900, 700))  # holds the selection's top-left
+
+    # The on-stage copy lands at patch (1300, 1100): stage centroid (50, 20), patch centroid (1100, 840).
+    new_off, new_on = _by_patch_x(editor.graph, _paste(editor, [a.node_id, off.node_id], 1200.0, 1000.0))
+
+    _assert_patch(editor.graph, new_off, 1200.0, 1000.0)
+    _assert_on_stage(editor.graph, new_on, 250.0, 280.0, patch=(1300.0, 1100.0))
+
+
+def test_patch_paste_clamps_the_stage_copies_at_the_stage_origin_keeping_their_layout(editor):
+    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    b = _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
+
+    # The mapped corner is stage (-50, 180): x clamps to 0, y stays.
+    new_a, new_b = _by_patch_x(editor.graph, _paste(editor, [a.node_id, b.node_id], 1000.0, 1000.0))
+
+    _assert_on_stage(editor.graph, new_a, 0.0, 180.0, patch=(1000.0, 1000.0))
+    _assert_on_stage(editor.graph, new_b, 100.0, 220.0, patch=(1200.0, 1080.0))
+
+
+def test_patch_paste_clamps_both_axes_at_the_stage_origin(editor):
+    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
+    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
+
+    # The mapped corner is stage (-250, -120).
+    (new_id,) = _paste(editor, [a.node_id], 800.0, 700.0)
+
+    _assert_on_stage(editor.graph, new_id, 0.0, 0.0, patch=(800.0, 700.0))
+
+
+def test_stage_paste_clamps_the_patch_copies_at_the_patch_origin_keeping_their_layout(editor):
+    a = make_node(editor.graph, _ADD, position=(100, 100))
+    b = make_node(editor.graph, _ADD, position=(160, 130))
+    _stage_node(editor, (60.0, 40.0), (10.0, 100.0))
+
+    # Pasted at stage (0, 0): the sibling offset maps the patch corner to (-50, 60), x clamps to 0.
+    new_a, new_b = _by_patch_x(editor.graph, _paste(editor, [a.node_id, b.node_id], 200.0, 200.0, STAGE))
+
+    _assert_on_stage(editor.graph, new_a, 0.0, 0.0, patch=(0.0, 60.0))
+    _assert_on_stage(editor.graph, new_b, 60.0, 30.0, patch=(60.0, 90.0))
+
+
+def test_stage_paste_left_of_the_stage_origin_lands_at_the_origin(editor):
+    a = make_node(editor.graph, _ADD, position=(100, 100))
+
+    (new_id,) = _paste(editor, [a.node_id], 100.0, 340.0, STAGE)
+
+    assert _props(editor.graph, new_id).get_position(STAGE) == (0.0, 140.0)
+
+
+def test_patch_paste_on_an_empty_stage_uses_next_stage_spot(editor):
+    a = _stage_node(editor, (70.0, 90.0), (100.0, 100.0))
+    payload = _payload(editor.graph, [a.node_id])
+    a.node.props.on_stage = False  # the stage is empty when the paste lands
+    before = set(editor.graph.node_wrappers)
+
+    assert editor.paste_clipboard(payload, 400.0, 300.0, PATCH) is not None
+
+    (new_id,) = _new_ids(editor.graph, before)
+    assert next_stage_spot(editor.graph, 1)[0] != (40.0, 40.0)  # the copy now occupies the stage
+    _assert_on_stage(editor.graph, new_id, 40.0, 40.0, patch=(400.0, 300.0))
+
+
+# ---------------------------------------------------------------------------
+# Nodes made on the stage are whole nodes
+# ---------------------------------------------------------------------------
 
 _ANNOTATION = "haywire-core:node:AnnotationNode"
 _SLIDER = "haybale-core:node:FloatSliderNode"
@@ -166,152 +328,6 @@ def test_create_node_wrapper_applies_props_after_init(graph_with_library_system)
     assert wrapper.node.props.posX == 7.0
 
 
-def test_create_from_edge_drop_on_stage_lands_on_stage(editor):
-    # Drop-to-create is the same event with a pending connection.
-    source = make_node(editor.graph, _ADD, position=(0, 0))
-    handler = _visual(editor, STAGE)
-    handler._try_auto_wire = MagicMock()  # type: ignore[method-assign]
-    pending = {"pin_id": "value_out", "node_id": source.node_id, "pin_dir": "outlet"}
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(
-            registryKey=_ADD, position={"x": 260.0, "y": 240.0}, pending_connection=pending
-        )
-    )
-    (node_id,) = _new_ids(editor, {source.node_id})
-    _assert_on_stage(editor, node_id, 60.0, 40.0, patch=(0.0, 0.0))
-    handler._try_auto_wire.assert_called_once()
-
-
-def _stage_node(editor: Editor, stage: tuple[float, float], patch: tuple[float, float]):
-    wrapper = make_node(editor.graph, _ADD, position=patch)
-    wrapper.node.props.on_stage = True
-    wrapper.node.props.stage_x, wrapper.node.props.stage_y = stage
-    return wrapper
-
-
-def test_create_on_stage_lands_in_the_patch_at_the_same_offset_from_its_siblings(editor):
-    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    before = set(editor.graph.node_wrappers)
-
-    # Stage centroid (50, 20), patch centroid (1100, 840); new node at stage (150, 120).
-    _visual(editor, STAGE).process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 350.0, "y": 320.0})
-    )
-
-    (node_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, node_id, 150.0, 120.0, patch=(1200.0, 940.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_create_on_an_empty_stage_uses_the_patch_viewport_centre(editor):
-    make_node(editor.graph, _ADD, position=(10, 10))  # off stage: must not matter
-    before = set(editor.graph.node_wrappers)
-    _visual(editor, STAGE, viewport_centre=(2000.0, 1500.0)).process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 500.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, node_id, 300.0, 140.0, patch=(2000.0, 1500.0))
-
-
-def test_siblings_win_over_the_patch_viewport_centre(editor):
-    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    before = set(editor.graph.node_wrappers)
-    _visual(editor, STAGE, viewport_centre=(2000.0, 1500.0)).process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 250.0, "y": 230.0})
-    )
-    (node_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, node_id, 50.0, 30.0, patch=(1050.0, 830.0))
-
-
-def test_create_on_an_empty_stage_without_a_patch_canvas_uses_the_all_nodes_centroid(editor):
-    make_node(editor.graph, _ADD, position=(100, 100))
-    make_node(editor.graph, _ADD, position=(300, 200))
-    before = set(editor.graph.node_wrappers)
-    _visual(editor, STAGE).process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 500.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, node_id, 300.0, 140.0, patch=(200.0, 150.0))
-
-
-def test_patch_canvas_ignores_the_viewport_centre_and_siblings(editor):
-    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    before = set(editor.graph.node_wrappers)
-    _visual(editor, PATCH, viewport_centre=(2000.0, 1500.0)).process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 500.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, before)
-    _assert_patch(editor, node_id, 500.0, 340.0)
-
-
-# ---------------------------------------------------------------------------
-# Paste
-# ---------------------------------------------------------------------------
-
-
-def _paste_event(editor: Editor, ids: list[str], x: float, y: float) -> UserPasteClipboardEvent:
-    payload = build_clipboard_payload(editor.graph, ids, [], "s")
-    return UserPasteClipboardEvent(canvasX=x, canvasY=y, clipboardText=json.dumps(payload))
-
-
-def test_paste_on_stage_canvas_lands_on_stage_keeping_relative_layout(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    b = make_node(editor.graph, _ADD, position=(160, 130))
-    before = set(editor.graph.node_wrappers)
-    event = _paste_event(editor, [a.node_id, b.node_id], 400.0, 300.0)
-
-    _selection(editor, STAGE).process_paste_clipboard(event)
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    # No node on stage and no patch canvas: the anchor is the centroid of all nodes, (130, 115).
-    _assert_on_stage(editor, new_a, 200.0, 100.0, patch=(130.0, 115.0))
-    _assert_on_stage(editor, new_b, 260.0, 130.0, patch=(190.0, 145.0))
-
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_paste_on_stage_keeps_relative_layout_in_both_views_anchored_at_the_viewport_centre(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    b = make_node(editor.graph, _ADD, position=(160, 130))
-    event = _paste_event(editor, [a.node_id, b.node_id], 400.0, 300.0)
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE, viewport_centre=(2000.0, 1500.0)).process_paste_clipboard(event)
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    _assert_on_stage(editor, new_a, 200.0, 100.0, patch=(2000.0, 1500.0))
-    _assert_on_stage(editor, new_b, 260.0, 130.0, patch=(2060.0, 1530.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_paste_on_stage_canvas_overrides_copied_stage_props(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    props = a.node.props
-    props.on_stage = True
-    props.stage_x, props.stage_y = 50.0, 70.0
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE).process_paste_clipboard(_paste_event(editor, [a.node_id], 400.0, 300.0))
-
-    (new_id,) = _new_ids(editor, before)
-    # The one node on stage is the sibling: patch (100, 100) + (stage (200, 100) - stage (50, 70)).
-    _assert_on_stage(editor, new_id, 200.0, 100.0, patch=(250.0, 130.0))
-
-
-def test_paste_on_patch_canvas_is_unchanged(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).process_paste_clipboard(_paste_event(editor, [a.node_id], 400.0, 300.0))
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_patch(editor, new_id, 400.0, 300.0)
-
-
 def test_stage_position_for_patch_mirrors_the_sibling_offset_and_is_none_on_an_empty_stage(editor):
     assert stage_position_for_patch(editor.graph, (5.0, 5.0)) is None
     _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
@@ -321,317 +337,361 @@ def test_stage_position_for_patch_mirrors_the_sibling_offset_and_is_none_on_an_e
     assert stage_position_for_patch(editor.graph, (1150.0, 900.0)) == (100.0, 80.0)
 
 
-def test_patch_paste_of_an_on_stage_copy_lands_on_stage_by_the_mirrored_centroid_rule(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    b = _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    before = set(editor.graph.node_wrappers)
-
-    # Stage centroid (50, 20), patch centroid (1100, 840): paste point (1150, 900) -> stage (100, 80).
-    _selection(editor, PATCH).process_paste_clipboard(_paste_event(editor, [a.node_id], 1150.0, 900.0))
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, new_id, 100.0, 80.0, patch=(1150.0, 900.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-    assert b.node.props.on_stage
-
-
-def test_patch_paste_of_several_on_stage_copies_keeps_their_relative_stage_layout(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    b = _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).process_paste_clipboard(
-        _paste_event(editor, [a.node_id, b.node_id], 1150.0, 900.0)
-    )
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    _assert_on_stage(editor, new_a, 100.0, 80.0, patch=(1150.0, 900.0))
-    _assert_on_stage(editor, new_b, 200.0, 120.0, patch=(1350.0, 980.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_patch_paste_of_an_off_stage_copy_stays_off_stage(editor):
-    _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    off = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).process_paste_clipboard(_paste_event(editor, [off.node_id], 400.0, 300.0))
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_patch(editor, new_id, 400.0, 300.0)
-
-
-def test_patch_paste_mixing_on_and_off_stage_copies_places_only_the_on_stage_ones(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    off = make_node(editor.graph, _ADD, position=(1100, 800))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).process_paste_clipboard(
-        _paste_event(editor, [a.node_id, off.node_id], 1000.0, 800.0)
-    )
-
-    new_on, new_off = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    _assert_on_stage(editor, new_on, 0.0, 0.0, patch=(1000.0, 800.0))
-    _assert_patch(editor, new_off, 1100.0, 800.0)
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_patch_paste_anchors_the_stage_copies_on_their_own_patch_corner_not_the_selections(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    off = make_node(editor.graph, _ADD, position=(900, 700))  # holds the selection's top-left
-    before = set(editor.graph.node_wrappers)
-
-    # The on-stage copy lands at patch (1300, 1100): stage centroid (50, 20), patch centroid (1100, 840).
-    _selection(editor, PATCH).process_paste_clipboard(
-        _paste_event(editor, [a.node_id, off.node_id], 1200.0, 1000.0)
-    )
-
-    new_off, new_on = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    _assert_patch(editor, new_off, 1200.0, 1000.0)
-    _assert_on_stage(editor, new_on, 250.0, 280.0, patch=(1300.0, 1100.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_patch_paste_clamps_the_stage_copies_at_the_stage_origin_keeping_their_layout(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    b = _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    before = set(editor.graph.node_wrappers)
-
-    # The mapped corner is stage (-50, 180): x clamps to 0, y stays.
-    _selection(editor, PATCH).process_paste_clipboard(
-        _paste_event(editor, [a.node_id, b.node_id], 1000.0, 1000.0)
-    )
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    _assert_on_stage(editor, new_a, 0.0, 180.0, patch=(1000.0, 1000.0))
-    _assert_on_stage(editor, new_b, 100.0, 220.0, patch=(1200.0, 1080.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_patch_paste_clamps_both_axes_at_the_stage_origin(editor):
-    a = _stage_node(editor, (0.0, 0.0), (1000.0, 800.0))
-    _stage_node(editor, (100.0, 40.0), (1200.0, 880.0))
-    before = set(editor.graph.node_wrappers)
-
-    # The mapped corner is stage (-250, -120).
-    _selection(editor, PATCH).process_paste_clipboard(_paste_event(editor, [a.node_id], 800.0, 700.0))
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_on_stage(editor, new_id, 0.0, 0.0, patch=(800.0, 700.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_stage_paste_clamps_the_patch_copies_at_the_patch_origin_keeping_their_layout(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    b = make_node(editor.graph, _ADD, position=(160, 130))
-    _stage_node(editor, (60.0, 40.0), (10.0, 100.0))
-    before = set(editor.graph.node_wrappers)
-    event = _paste_event(editor, [a.node_id, b.node_id], 200.0, 200.0)  # stage (0, 0)
-
-    # The sibling offset maps the patch corner to (-50, 60): x clamps to 0, y stays.
-    _selection(editor, STAGE).process_paste_clipboard(event)
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    _assert_on_stage(editor, new_a, 0.0, 0.0, patch=(0.0, 60.0))
-    _assert_on_stage(editor, new_b, 60.0, 30.0, patch=(60.0, 90.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_stage_paste_left_of_the_stage_origin_lands_at_the_origin(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE).process_paste_clipboard(_paste_event(editor, [a.node_id], 100.0, 340.0))
-
-    (new_id,) = _new_ids(editor, before)
-    assert _props(editor, new_id).get_position(STAGE) == (0.0, 140.0)
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_create_on_stage_canvas_left_of_the_origin_clamps_to_the_origin(editor):
-    handler = _visual(editor, STAGE)
-    handler.process_node_creation_request(
-        NodeCreateRequestEvent(registryKey=_ADD, position={"x": 100.0, "y": 340.0})
-    )
-    (node_id,) = _new_ids(editor, set())
-    _assert_on_stage(editor, node_id, 0.0, 140.0)
-
-    assert editor.undo()
-    assert not editor.graph.node_wrappers
-
-
-def test_patch_paste_on_an_empty_stage_uses_next_stage_spot(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    a.node.props.on_stage = True
-    a.node.props.stage_x, a.node.props.stage_y = 70.0, 90.0
-    event = _paste_event(editor, [a.node_id], 400.0, 300.0)
-    a.node.props.on_stage = False  # the stage is empty when the paste lands
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).process_paste_clipboard(event)
-
-    (new_id,) = _new_ids(editor, before)
-    assert next_stage_spot(editor.graph, 1)[0] != (40.0, 40.0)  # the copy now occupies the stage
-    _assert_on_stage(editor, new_id, 40.0, 40.0, patch=(400.0, 300.0))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
 # ---------------------------------------------------------------------------
-# Duplicate
+# What the canvas hands the Editor: a real graph editor
 # ---------------------------------------------------------------------------
 
+Layout = tuple[tuple[float, float], tuple[float, float] | None]  # (patch, stage or None for off stage)
 
-def test_duplicate_on_stage_canvas_offsets_from_the_originals_stage_position(editor):
-    a = make_node(editor.graph, _ADD, position=(900, 900))
-    a.node.props.on_stage = True
-    a.node.props.stage_x, a.node.props.stage_y = 30.0, 50.0
-    before = set(editor.graph.node_wrappers)
 
-    _selection(editor, STAGE).duplicate_selection([a.node_id], [])
+def _laid_out(*layouts: Layout) -> Callable[[Any], None]:
+    """A ``prepare`` placing the graph's nodes, in order: each in the patch, and on the stage or not."""
 
-    (new_id,) = _new_ids(editor, before)
-    _assert_on_stage(
-        editor,
-        new_id,
-        30.0 + DUPLICATE_OFFSET,
-        50.0 + DUPLICATE_OFFSET,
-        patch=(900.0 + DUPLICATE_OFFSET, 900.0 + DUPLICATE_OFFSET),
+    def prepare(entry: Any) -> None:
+        for wrapper, (patch, stage) in zip(entry.graph.node_wrappers.values(), layouts, strict=True):
+            props = wrapper.node.props
+            props.posX, props.posY = patch
+            if stage is not None:
+                props.on_stage = True
+                props.stage_x, props.stage_y = stage
+
+    return prepare
+
+
+async def _editor(
+    user: Any,
+    studio: Studio,
+    *layouts: Layout,
+    view: str = "stage",
+    patch_looks_at: tuple[float, float] | None = None,
+    key: str = _ADD,
+) -> OpenGraph:
+    """An editor over one ``key`` node per layout, showing ``view``; nothing to undo.
+
+    ``patch_looks_at`` is the centre of the patch canvas's viewport, as the browser reports it
+    once the canvas has mounted; without it the patch canvas has reported none.
+    """
+    opened = await open_graph_editor(user, studio, nodes=[key] * len(layouts), prepare=_laid_out(*layouts))
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    if patch_looks_at is not None:
+        x, y = patch_looks_at
+        _browser_reports_viewport(user, canvas_of(user), 1.0, 400.0 - x, 300.0 - y)  # an 800 x 600 view
+    if view == "stage":
+        _show(user, "stage")
+        assert await eventually(lambda: _view_on_screen(user) == "stage")
+    return opened
+
+
+def _graph(opened: OpenGraph) -> BaseGraph:
+    return opened.entry.graph
+
+
+def _selection(opened: OpenGraph) -> tuple[set[str], Any]:
+    edit = opened.session.context.data[EditState]
+    return edit.selected_nodes, edit.active_node
+
+
+def _create(user: Any, x: float, y: float, **kwargs: Any) -> None:
+    browser_sends(
+        user,
+        NodeCreateRequestEvent(registryKey=kwargs.pop("key", _ADD), position={"x": x, "y": y}, **kwargs),
     )
 
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
+
+def _paste_from_os(user: Any, opened: OpenGraph, ids: list[str], x: float, y: float) -> None:
+    """Paste, at canvas ``(x, y)``, the OS clipboard holding a copy of ``ids``, as the browser sends it."""
+    text = json.dumps(_payload(_graph(opened), ids))
+    browser_sends(user, UserPasteClipboardEvent(canvasX=x, canvasY=y, clipboardText=text))
 
 
-def test_duplicate_on_stage_offsets_the_patch_position_from_the_originals_patch_position(editor):
-    a = _stage_node(editor, (30.0, 50.0), (900.0, 700.0))
-    b = _stage_node(editor, (130.0, 90.0), (1000.0, 760.0))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE, viewport_centre=(5.0, 5.0)).duplicate_selection([a.node_id, b.node_id], [])
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    off = DUPLICATE_OFFSET
-    _assert_on_stage(editor, new_a, 30.0 + off, 50.0 + off, patch=(900.0 + off, 700.0 + off))
-    _assert_on_stage(editor, new_b, 130.0 + off, 90.0 + off, patch=(1000.0 + off, 760.0 + off))
+def _duplicate(user: Any, opened: OpenGraph, ids: list[str]) -> None:
+    """Select ``ids`` on the canvas on screen, then press the shell's Duplicate."""
+    browser_sends(user, SelectionChangedEvent(selectedNodes=ids, selectedEdges=[], activeNodeId=""))
+    with user:
+        opened.session.publish(Duplicate(binding_id=opened.wrapper.editor_binding_id))
 
 
-def test_duplicate_in_patch_offsets_the_on_stage_copy_from_the_originals_stage_position(editor):
-    a = _stage_node(editor, (30.0, 50.0), (900.0, 700.0))
-    b = _stage_node(editor, (130.0, 90.0), (1000.0, 760.0))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).duplicate_selection([a.node_id, b.node_id], [])
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    off = DUPLICATE_OFFSET
-    _assert_on_stage(editor, new_a, 30.0 + off, 50.0 + off, patch=(900.0 + off, 700.0 + off))
-    _assert_on_stage(editor, new_b, 130.0 + off, 90.0 + off, patch=(1000.0 + off, 760.0 + off))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
+def _undo_restores(opened: OpenGraph, before: set[str]) -> bool:
+    return opened.entry.editor.undo() and set(_graph(opened).node_wrappers) == before
 
 
-def test_duplicate_in_patch_mixing_on_and_off_stage_places_only_the_on_stage_copy(editor):
-    a = _stage_node(editor, (30.0, 50.0), (900.0, 700.0))
-    off = make_node(editor.graph, _ADD, position=(400, 300))
-    before = set(editor.graph.node_wrappers)
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_node_made_on_the_stage_view_lands_on_stage_selected_in_one_step(studio_user, studio):
+    opened = await _editor(studio_user, studio)
 
-    _selection(editor, PATCH).duplicate_selection([a.node_id, off.node_id], [])
+    _create(studio_user, 500.0, 340.0)
 
-    new_off, new_on = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
+    (node_id,) = _new_ids(_graph(opened), set())
+    _assert_on_stage(_graph(opened), node_id, 300.0, 140.0)
+    selected, active = _selection(opened)
+    assert selected == {node_id}
+    assert active is not None
+    assert active.node_id == node_id
+    assert _undo_restores(opened, set())
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_node_made_on_the_patch_view_stays_in_the_patch(studio_user, studio):
+    opened = await _editor(studio_user, studio, view="patch")
+
+    _create(studio_user, 500.0, 340.0)
+
+    (node_id,) = _new_ids(_graph(opened), set())
+    _assert_patch(_graph(opened), node_id, 500.0, 340.0)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_node_made_on_an_empty_stage_lands_where_the_patch_view_looks(studio_user, studio):
+    opened = await _editor(studio_user, studio, ((10.0, 10.0), None), patch_looks_at=(2000.0, 1500.0))
+    before = set(_graph(opened).node_wrappers)
+
+    _create(studio_user, 500.0, 340.0)
+
+    (node_id,) = _new_ids(_graph(opened), before)
+    _assert_on_stage(_graph(opened), node_id, 300.0, 140.0, patch=(2000.0, 1500.0))
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_node_dropped_from_a_dragged_link_on_the_stage_lands_on_stage_linked(studio_user, studio):
+    """A drag from a pin, dropped on the empty stage, opens the menu; the node made there is wired to it.
+
+    On the stage only annotation links are drawn, so the drag starts at an Annotation's side.
+    """
+    opened = await _editor(studio_user, studio, ((0.0, 0.0), (0.0, 0.0)), key=_ANNOTATION)
+    (source,) = opened.nodes
+    wrapper = _graph(opened).get_node_wrapper(source)
+    assert wrapper is not None
+    (pin,) = [p for p in NodeInstanceInspector(wrapper.node).ports() if p.id == "right_0"]
+    pending = {
+        "pin_id": pin.id,
+        "node_id": source,
+        "pin_dir": pin.direction,
+        "wire": pin.wire_type,
+        "type": list(pin.stored_chain),
+    }
+
+    _create(studio_user, 260.0, 240.0, key=_ANNOTATION, pending_connection=pending)
+
+    (node_id,) = _new_ids(_graph(opened), {source})
+    assert _props(_graph(opened), node_id).get_position(STAGE) == (60.0, 40.0)
+    assert _props(_graph(opened), node_id).on_stage
+    ends = {(e.source_node_id, e.sink_node_id) for e in _graph(opened).edge_wrappers.values()}
+    assert ends == {(source, node_id)}, "the new node is wired to the dragged pin"
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_paste_on_the_stage_view_lands_on_stage_selected(studio_user, studio):
+    opened = await _editor(studio_user, studio, ((100.0, 100.0), None), ((160.0, 130.0), None))
+    before = set(_graph(opened).node_wrappers)
+
+    _paste_from_os(studio_user, opened, opened.nodes, 400.0, 300.0)
+
+    new = _new_ids(_graph(opened), before)
+    new_a, new_b = _by_patch_x(_graph(opened), new)
+    # No node on stage and no patch viewport: the anchor is the centroid of all nodes, (130, 115).
+    _assert_on_stage(_graph(opened), new_a, 200.0, 100.0, patch=(130.0, 115.0))
+    _assert_on_stage(_graph(opened), new_b, 260.0, 130.0, patch=(190.0, 145.0))
+    assert _selection(opened) == (set(new), None), "a paste of several selects them with no primary"
+    assert _undo_restores(opened, before)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_paste_on_an_empty_stage_lands_where_the_patch_view_looks(studio_user, studio):
+    opened = await _editor(
+        studio_user, studio, ((100.0, 100.0), None), ((160.0, 130.0), None), patch_looks_at=(2000.0, 1500.0)
+    )
+    before = set(_graph(opened).node_wrappers)
+
+    _paste_from_os(studio_user, opened, opened.nodes, 400.0, 300.0)
+
+    new_a, new_b = _by_patch_x(_graph(opened), _new_ids(_graph(opened), before))
+    _assert_on_stage(_graph(opened), new_a, 200.0, 100.0, patch=(2000.0, 1500.0))
+    _assert_on_stage(_graph(opened), new_b, 260.0, 130.0, patch=(2060.0, 1530.0))
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_paste_on_the_patch_view_stays_in_the_patch(studio_user, studio):
+    opened = await _editor(studio_user, studio, ((100.0, 100.0), None), view="patch")
+    before = set(_graph(opened).node_wrappers)
+
+    _paste_from_os(studio_user, opened, opened.nodes, 400.0, 300.0)
+
+    (new_id,) = _new_ids(_graph(opened), before)
+    _assert_patch(_graph(opened), new_id, 400.0, 300.0)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_duplicate_on_the_stage_view_sits_off_the_original_in_both_views(studio_user, studio):
+    opened = await _editor(studio_user, studio, ((900.0, 900.0), (30.0, 50.0)))
+    before = set(_graph(opened).node_wrappers)
+
+    _duplicate(studio_user, opened, opened.nodes)
+
+    (new_id,) = _new_ids(_graph(opened), before)
     d = DUPLICATE_OFFSET
-    _assert_patch(editor, new_off, 400.0 + d, 300.0 + d)
-    _assert_on_stage(editor, new_on, 30.0 + d, 50.0 + d, patch=(900.0 + d, 700.0 + d))
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
+    _assert_on_stage(_graph(opened), new_id, 30.0 + d, 50.0 + d, patch=(900.0 + d, 900.0 + d))
+    selected, active = _selection(opened)
+    assert selected == {new_id}
+    assert active is not None, "a single copy is the primary"
+    assert active.node_id == new_id
+    assert _undo_restores(opened, before)
 
 
-def test_duplicate_on_patch_canvas_is_unchanged(editor):
-    a = make_node(editor.graph, _ADD, position=(100, 100))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).duplicate_selection([a.node_id], [])
-
-    (new_id,) = _new_ids(editor, before)
-    _assert_patch(editor, new_id, 100.0 + DUPLICATE_OFFSET, 100.0 + DUPLICATE_OFFSET)
-
-
-def test_duplicate_on_stage_canvas_clamps_a_legacy_negative_patch_corner(editor):
-    # Legacy originals sit above and left of the patch origin: the copy's patch corner is clamped
-    # to (0, 0), the pair keeps its relative layout, and one undo removes both.
-    a = _stage_node(editor, (30.0, 50.0), (-100.0, -80.0))
-    b = _stage_node(editor, (130.0, 90.0), (-40.0, -50.0))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, STAGE).duplicate_selection([a.node_id, b.node_id], [])
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).get_position(STAGE)[0])
-    pa, pb = _props(editor, new_a).get_position(PATCH), _props(editor, new_b).get_position(PATCH)
-    assert (min(pa[0], pb[0]), min(pa[1], pb[1])) == (0.0, 0.0)
-    assert (pb[0] - pa[0], pb[1] - pa[1]) == (60.0, 30.0)
-    assert _props(editor, new_a).get_position(STAGE) == (30.0 + DUPLICATE_OFFSET, 50.0 + DUPLICATE_OFFSET)
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-def test_duplicate_in_patch_clamps_a_legacy_negative_stage_corner(editor):
-    # Legacy on-stage originals at negative stage numbers: the copies' stage corner is clamped to
-    # (0, 0) with the relative stage layout kept, and one undo removes both.
-    a = _stage_node(editor, (-60.0, -40.0), (900.0, 700.0))
-    b = _stage_node(editor, (-10.0, -20.0), (1000.0, 760.0))
-    before = set(editor.graph.node_wrappers)
-
-    _selection(editor, PATCH).duplicate_selection([a.node_id, b.node_id], [])
-
-    new_a, new_b = sorted(_new_ids(editor, before), key=lambda i: _props(editor, i).posX)
-    sa, sb = _props(editor, new_a).get_position(STAGE), _props(editor, new_b).get_position(STAGE)
-    assert (min(sa[0], sb[0]), min(sa[1], sb[1])) == (0.0, 0.0)
-    assert (sb[0] - sa[0], sb[1] - sa[1]) == (50.0, 20.0)
-    assert _props(editor, new_a).get_position(PATCH) == (900.0 + DUPLICATE_OFFSET, 700.0 + DUPLICATE_OFFSET)
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
-
-
-# ---------------------------------------------------------------------------
-# Split an edge with a reroute
-# ---------------------------------------------------------------------------
-
-
-def _edge(editor: Editor) -> str:
-    source = make_node(editor.graph, _ADD, position=(0, 0))
-    sink = make_node(editor.graph, _ADD, position=(300, 0))
-    edge = editor.graph.create_edge_wrapper(source.node_id, "result", sink.node_id, "value_a")
-    assert edge is not None
-    return edge.edge_id
-
-
-@pytest.mark.parametrize("channel", [STAGE, PATCH], ids=["stage", "patch"])
-def test_split_with_reroute_places_the_reroute_per_channel(editor, channel):
-    edge_id = _edge(editor)
-    before = set(editor.graph.node_wrappers)
-
-    _visual(editor, channel).process_split_edge_with_reroute(
-        SplitEdgeWithRerouteEvent(edge_id=edge_id, position={"x": 350.0, "y": 240.0})
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_duplicate_on_the_stage_view_ignores_where_the_patch_view_looks(studio_user, studio):
+    opened = await _editor(
+        studio_user,
+        studio,
+        ((900.0, 700.0), (30.0, 50.0)),
+        ((1000.0, 760.0), (130.0, 90.0)),
+        patch_looks_at=(5.0, 5.0),
     )
+    before = set(_graph(opened).node_wrappers)
 
-    (reroute_id,) = _new_ids(editor, before)
-    assert len(editor.graph.node_wrappers[reroute_id].node.ports) == 2, "the reroute's inlet and outlet"
-    if channel.stage:
-        _assert_on_stage(editor, reroute_id, 150.0, 40.0, patch=(150.0, 0.0))
+    _duplicate(studio_user, opened, opened.nodes)
+
+    new_a, new_b = _by_patch_x(_graph(opened), _new_ids(_graph(opened), before))
+    d = DUPLICATE_OFFSET
+    _assert_on_stage(_graph(opened), new_a, 30.0 + d, 50.0 + d, patch=(900.0 + d, 700.0 + d))
+    _assert_on_stage(_graph(opened), new_b, 130.0 + d, 90.0 + d, patch=(1000.0 + d, 760.0 + d))
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_duplicate_on_the_patch_view_keeps_the_copies_on_stage_off_their_originals(
+    studio_user, studio
+):
+    opened = await _editor(
+        studio_user, studio, ((900.0, 700.0), (30.0, 50.0)), ((1000.0, 760.0), (130.0, 90.0)), view="patch"
+    )
+    before = set(_graph(opened).node_wrappers)
+
+    _duplicate(studio_user, opened, opened.nodes)
+
+    new_a, new_b = _by_patch_x(_graph(opened), _new_ids(_graph(opened), before))
+    d = DUPLICATE_OFFSET
+    _assert_on_stage(_graph(opened), new_a, 30.0 + d, 50.0 + d, patch=(900.0 + d, 700.0 + d))
+    _assert_on_stage(_graph(opened), new_b, 130.0 + d, 90.0 + d, patch=(1000.0 + d, 760.0 + d))
+    assert _undo_restores(opened, before)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_duplicate_on_the_patch_view_places_only_the_on_stage_copies_on_stage(studio_user, studio):
+    opened = await _editor(
+        studio_user, studio, ((900.0, 700.0), (30.0, 50.0)), ((400.0, 300.0), None), view="patch"
+    )
+    before = set(_graph(opened).node_wrappers)
+
+    _duplicate(studio_user, opened, opened.nodes)
+
+    new_off, new_on = _by_patch_x(_graph(opened), _new_ids(_graph(opened), before))
+    d = DUPLICATE_OFFSET
+    _assert_patch(_graph(opened), new_off, 400.0 + d, 300.0 + d)
+    _assert_on_stage(_graph(opened), new_on, 30.0 + d, 50.0 + d, patch=(900.0 + d, 700.0 + d))
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_duplicate_on_the_stage_view_clamps_a_legacy_negative_patch_corner(studio_user, studio):
+    """Legacy originals sit above and left of the patch origin: the copies' patch corner clamps to (0, 0)."""
+    opened = await _editor(
+        studio_user, studio, ((-100.0, -80.0), (30.0, 50.0)), ((-40.0, -50.0), (130.0, 90.0))
+    )
+    before = set(_graph(opened).node_wrappers)
+
+    _duplicate(studio_user, opened, opened.nodes)
+
+    new_a, new_b = sorted(_new_ids(_graph(opened), before), key=lambda i: _props(_graph(opened), i).stage_x)
+    pa, pb = (
+        _props(_graph(opened), new_a).get_position(PATCH),
+        _props(_graph(opened), new_b).get_position(PATCH),
+    )
+    assert (min(pa[0], pb[0]), min(pa[1], pb[1])) == (0.0, 0.0)
+    assert (pb[0] - pa[0], pb[1] - pa[1]) == (60.0, 30.0), "the pair keeps its relative layout"
+    d = DUPLICATE_OFFSET
+    assert _props(_graph(opened), new_a).get_position(STAGE) == (30.0 + d, 50.0 + d)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_duplicate_on_the_patch_view_clamps_a_legacy_negative_stage_corner(studio_user, studio):
+    """Legacy on-stage originals at negative stage numbers: the copies' stage corner is clamped to (0, 0)."""
+    opened = await _editor(
+        studio_user,
+        studio,
+        ((900.0, 700.0), (-60.0, -40.0)),
+        ((1000.0, 760.0), (-10.0, -20.0)),
+        view="patch",
+    )
+    before = set(_graph(opened).node_wrappers)
+
+    _duplicate(studio_user, opened, opened.nodes)
+
+    new_a, new_b = _by_patch_x(_graph(opened), _new_ids(_graph(opened), before))
+    sa, sb = (
+        _props(_graph(opened), new_a).get_position(STAGE),
+        _props(_graph(opened), new_b).get_position(STAGE),
+    )
+    assert (min(sa[0], sb[0]), min(sa[1], sb[1])) == (0.0, 0.0)
+    assert (sb[0] - sa[0], sb[1] - sa[1]) == (50.0, 20.0), "the pair keeps its relative stage layout"
+    d = DUPLICATE_OFFSET
+    assert _props(_graph(opened), new_a).get_position(PATCH) == (900.0 + d, 700.0 + d)
+
+
+def _linked(entry: Any) -> None:
+    """A ``prepare`` linking the first node to the second: data adders, or Annotations by their sides."""
+    a, b = entry.graph.node_wrappers
+    if entry.graph.node_wrappers[a].registry_key == _ANNOTATION:
+        assert entry.editor.create_edge(a, "right_0", b, "left_0")
     else:
-        _assert_patch(editor, reroute_id, 350.0, 240.0)
+        assert entry.editor.create_edge(a, "result", b, "value_a")
 
-    assert editor.undo()
-    assert set(editor.graph.node_wrappers) == before
+
+@pytest.mark.integration
+@pytest.mark.anyio
+@pytest.mark.parametrize("view", ["patch", "stage"])
+async def test_a_reroute_inserted_on_a_view_lands_in_that_view(studio_user, studio, view):
+    """The edge menu's Insert Reroute, sent as the browser sends it at the right-click's point.
+
+    On the stage only annotation links are drawn, so the stage's case splits one.
+    """
+    key = _ANNOTATION if view == "stage" else _ADD
+    layouts: tuple[Layout, Layout] = (((0.0, 0.0), None), ((300.0, 0.0), None))
+    if view == "stage":
+        layouts = (((1000.0, 800.0), (0.0, 0.0)), ((1300.0, 800.0), (300.0, 0.0)))
+
+    def prepare(entry: Any) -> None:
+        _laid_out(*layouts)(entry)
+        _linked(entry)
+
+    opened = await open_graph_editor(studio_user, studio, nodes=[key, key], prepare=prepare)
+    _graph(opened).force_validation()
+    if view == "stage":
+        _show(studio_user, "stage")
+        assert await eventually(lambda: _view_on_screen(studio_user) == "stage")
+    (edge_id,) = _graph(opened).edge_wrappers
+    before = set(_graph(opened).node_wrappers)
+
+    browser_sends(studio_user, SplitEdgeWithRerouteEvent(edge_id=edge_id, position={"x": 350.0, "y": 240.0}))
+
+    (reroute_id,) = _new_ids(_graph(opened), before)
+    assert len(_graph(opened).node_wrappers[reroute_id].node.ports) == 2, "the reroute's inlet and outlet"
+    if view == "stage":
+        # Stage centroid (150, 0), patch centroid (1150, 800): the reroute sits as far off both.
+        _assert_on_stage(_graph(opened), reroute_id, 150.0, 40.0, patch=(1150.0, 840.0))
+    else:
+        _assert_patch(_graph(opened), reroute_id, 350.0, 240.0)
+    assert _undo_restores(opened, before)
 
 
 # ---------------------------------------------------------------------------
