@@ -1437,11 +1437,6 @@
   "new": 3,
   "private": 4
  },
- "tests/ui/test_canvas_handlers/test_visual_layer_handlers.py": {
-  "call_asserts": 24,
-  "mocks": 29,
-  "private": 1
- },
  "tests/ui/test_count_badge.py": {
   "private": 2
  },

@@ -18,7 +18,8 @@ import pytest
 
 from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import STAGE_EDGE_REFUSED
 from haybale_graph_editor.editors.graph_editor import CHUNKED_LOAD_THRESHOLD
-from haywire.core.node.layout import STAGE
+from haywire.core.access import AccessTier
+from haywire.core.node.layout import PATCH, STAGE
 from haywire.ui.components.graph.event_definitions import (
     BaseGraphEvent,
     CanvasMountedEvent,
@@ -28,6 +29,8 @@ from haywire.ui.components.graph.event_definitions import (
     SyncEdgeConnectCancelEvent,
     SyncEdgeRemovalEvent,
     SyncNodePositionEvent,
+    SyncNodeSizeEvent,
+    UserResizeEndEvent,
 )
 from tests.graph_editor.real_editor import (
     BrowserLog,
@@ -190,6 +193,40 @@ async def test_a_node_moved_far_on_the_stage_grows_the_stage_canvas_and_not_the_
     assert stage.props["canvasWidth"] > 9000
     assert stage.props["canvasHeight"] > 8000
     assert (patch.props["canvasWidth"], patch.props["canvasHeight"]) == patch_size
+
+
+@pytest.mark.parametrize("below", [AccessTier.VIEW, AccessTier.OPERATE])
+async def test_a_refused_resize_on_the_stage_puts_the_card_back_to_its_stage_size(
+    studio_user, studio, tier, below
+):
+    """The browser already resized the card; below edit the stage sends back its size, not the patch's."""
+    tier(below)
+    opened = await open_graph_editor(studio_user, studio, nodes=[_ADD], prepare=_sized_on_stage)
+    assert await eventually(lambda: _view(canvas_of(studio_user, opened)) == "stage")
+    node = opened.nodes[0]
+    log = record_browser(studio_user)
+
+    browser_sends(
+        studio_user, UserResizeEndEvent(nodeId=node, width=999.0, height=999.0, size_adapt="manual"), opened
+    )
+
+    assert await eventually(lambda: bool(_sent(log, _stage(studio_user, opened), SyncNodeSizeEvent)))
+    (size,) = _sent(log, _stage(studio_user, opened), SyncNodeSizeEvent)
+    assert (size["nodeId"], size["width"], size["height"]) == (node, *_STAGE_SIZE)
+
+
+_STAGE_SIZE = (222.0, 111.0)
+
+
+def _sized_on_stage(entry: Any) -> None:
+    """One adder on the stage, opened there, its stage card sized apart from its patch card."""
+    (wrapper,) = entry.graph.node_wrappers.values()
+    props = wrapper.node.props
+    props.on_stage = True
+    setattr(props, STAGE.width, _STAGE_SIZE[0])
+    setattr(props, STAGE.height, _STAGE_SIZE[1])
+    assert (getattr(props, PATCH.width), getattr(props, PATCH.height)) != _STAGE_SIZE
+    entry.graph.props.open_view = "stage"
 
 
 # ---------------------------------------------------------------------------
