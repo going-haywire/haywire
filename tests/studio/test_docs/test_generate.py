@@ -27,10 +27,8 @@ _REPO = Path(__file__).resolve().parents[3]
 def haybale_testing_copy(tmp_path: Path) -> Path:
     """A copy of ``barn/haybale-testing`` for the generator to write into, without its generated files.
 
-    Never generate into the real tree: haybale-testing asks for file watching, so every
-    library system in the run watches it, and the catalog registry reads a rewritten
-    ``docs/index.json`` as a broken catalog entry and logs the failure into whatever
-    error ledger is current in that worker (#530).
+    Never generate into the real tree: every worker of the run reads it, and the studio
+    of this checkout watches it and reloads each file written there (#530).
     """
     copy = tmp_path / "haybale-testing"
     shutil.copytree(_REPO / "barn" / "haybale-testing", copy, ignore=shutil.ignore_patterns("__pycache__"))

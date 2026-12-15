@@ -41,7 +41,11 @@ def library(*, file_watcher: bool = False) -> Callable[[type[T]], type[T]]:
     or the share wizard, which sync the generated copy into ``pyproject.toml``.
 
     Args:
-        file_watcher: Watch this library's files and hot-reload on change.
+        file_watcher: Ask for this library's files to be watched and hot-reloaded
+            on change, when the host turns watching on without forcing it
+            (``LibraryRegistry.enable_file_watching``). The studio forces it: there
+            every editable and folder library is watched, whatever this says.
+            Without watching nothing is, and a regular install never is.
             Development only; has no publishing meaning.
 
     Raises:

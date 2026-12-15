@@ -391,7 +391,8 @@ def apply(
 
     Rewrites <project>/.haywire/marketplace.toml with the resolved catalog,
     keeping the hand-written [[heaps]], then drops cache files for URLs no longer
-    subscribed and doc caches for libraries no longer in the catalog.
+    subscribed and doc caches no project has read for 90 days, keeping this
+    catalog's libraries.
 
     The global marketplace is never written by a refresh: it holds user intent
     (subscriptions, ``preference``, ``blocked``).

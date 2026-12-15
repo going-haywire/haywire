@@ -60,6 +60,7 @@ class LibraryRegistry:
         self.discovered_libraries: dict[str, dict[str, Any]] = {}
         self._library_root_paths: list[str] = []  # Paths to search for libraries
         self._load_order: list[str] = []
+        self._file_watching = False
         self.enforce_file_watching = False
         self.debounce_delay = 0.5
 
@@ -123,14 +124,17 @@ class LibraryRegistry:
             self._library_root_paths.append(path)
 
     def enable_file_watching(self, debounce_delay: float = 0.5, force: bool = False):
-        """Configure file watching for library directories.
+        """Watch the files of the libraries instantiated from now on, for hot reload.
+
+        Until this is called no library is watched. A regular pip install is
+        never watched.
 
         Args:
             debounce_delay: Seconds of quiet before a file change is dispatched.
-            force: Watch libraries that did not ask for it with
-                ``@library(file_watcher=True)``. A regular pip install is
-                never watched this way.
+            force: Watch every editable and folder library. Without it, only
+                those that ask with ``@library(file_watcher=True)``.
         """
+        self._file_watching = True
         self.debounce_delay = debounce_delay
         self.enforce_file_watching = force
 
@@ -614,7 +618,11 @@ class LibraryRegistry:
             try:
                 # Never watch a regular install: site-packages changes while
                 # other packages are installed, which fires spurious reloads.
-                should_watch = self.enforce_file_watching and lib_info.install_type != InstallType.REGULAR
+                should_watch = (
+                    self._file_watching
+                    and lib_info.install_type != InstallType.REGULAR
+                    and (self.enforce_file_watching or lib_info.identity.file_watcher)
+                )
 
                 library_instance = lib_info.library_cls(
                     str(lib_info.library_path), should_watch, self.debounce_delay

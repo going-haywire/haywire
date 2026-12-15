@@ -88,7 +88,7 @@ class LibraryIdentity:
     names (``haybale_studio``), not distribution names. Required for hot-reload
     scope tracking: without the declaration a subscriber holds a stale class
     reference after a reload."""
-    file_watcher: bool = False  # Whether to watch for file changes
+    file_watcher: bool = False  # Whether @library(file_watcher=...) asks to be watched
     on_reload: str = LibraryReloadAction.NONE.value
     """What the user must do after this library is installed, updated, or
     uninstalled. Stored in the wire form (``"none"``/``"refresh"``/``"restart"``)

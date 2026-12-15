@@ -64,6 +64,14 @@ class BaseLibrary(ABC):
     class_identity: ClassVar[LibraryIdentity]
 
     def __init__(self, file_path: str, enforce_file_watching: bool = False, debounce_delay: float = 0.5):
+        """Create the library, disabled.
+
+        Args:
+            file_path: Path of the library's ``__init__.py``.
+            enforce_file_watching: Watch this library's files while it is enabled,
+                whatever ``@library(file_watcher=...)`` says.
+            debounce_delay: Seconds of quiet before a file change is dispatched.
+        """
         self.file_path = file_path
         self.registries: dict[type[ComponentRegistry[Any]], Any] = {}
         self.enforce_file_watching = enforce_file_watching
@@ -114,8 +122,11 @@ class BaseLibrary(ABC):
 
     @property
     def is_watched(self) -> bool:
-        """Whether a file watcher registers this library's file changes while it is enabled."""
-        return bool(self.enforce_file_watching or self.identity.file_watcher)
+        """Whether a file watcher registers this library's file changes while it is enabled.
+
+        The ``enforce_file_watching`` the library was created with.
+        """
+        return self.enforce_file_watching
 
     @property
     def identity(self) -> LibraryIdentity:
