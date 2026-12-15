@@ -443,12 +443,6 @@ def library_system(project_root: Path, test_library_path: Path):
 
     yield service
 
-    # Cleanup
-    # Stop file watchers if any
-    lib_registry = service.get_library_registry()
-    if hasattr(lib_registry, "stop_file_watching"):
-        lib_registry.stop_file_watching()
-
     # Clear global references
     set_library_system(None)
     set_global_injector(None)

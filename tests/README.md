@@ -101,11 +101,11 @@ A test never pins wording: [CS-V6](../docs/reference/coding-standards.md#cs-v6-a
 
 ## Shared mutable state
 
-A test never writes into `barn/`. A library that asks for file watching
-(`@library(file_watcher=True)`, haybale-testing among them) is watched by every
-library system a worker builds, `enable_file_watching=False` or not, so a write
-there reaches the other workers' registries and their error ledgers:
-[.insights/project_watched_barn_writes_reach_other_workers.md](../.insights/project_watched_barn_writes_reach_other_workers.md).
+A test never writes into `barn/`: every worker of the run reads it, and the
+studio of the same checkout watches it and reloads each file written there:
+[.insights/project_tests_never_write_into_barn.md](../.insights/project_tests_never_write_into_barn.md).
+A library system built with `enable_file_watching=False`, the fixtures' default,
+starts no watcher; a test that turns watching on stops its own watchers.
 The docs generator tests work on a copy under `tmp_path` and run `haywire docs`
 in a subprocess that imports the copy.
 

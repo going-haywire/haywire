@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from haywire.core.di.test_config import create_test_library_system
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.lifecycle_event import (
     LifeCycleEvent,
@@ -23,11 +24,11 @@ from haywire.core.state import (
 
 @pytest.mark.integration
 class TestLibraryStateIntegration:
-    def test_class_added_event_triggers_full_lifecycle(self, loaded_injector):
+    def test_class_added_event_triggers_full_lifecycle(self):
         """Simulate a library registering a LibraryState class via the registry's
         public API path; verify the container picks it up and on_enable runs.
         """
-        injector = loaded_injector
+        injector = create_test_library_system(load_libraries=True).injector
 
         registry = injector.get(StateRegistry)
         container = injector.get(LibraryStateContainer)

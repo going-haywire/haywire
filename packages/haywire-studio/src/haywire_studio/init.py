@@ -825,9 +825,6 @@ def library_system(project_root: Path) -> Iterator[object]:
 
     yield service
 
-    lib_registry = service.get_library_registry()
-    if hasattr(lib_registry, "stop_file_watching"):
-        lib_registry.stop_file_watching()
     set_library_system(None)
     set_global_injector(None)
 '''
