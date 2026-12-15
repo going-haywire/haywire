@@ -58,10 +58,14 @@ How a library is installed decides what the studio offers for it:
 | Editable | anywhere else, through a pip `-e` install | yes |
 | Folder | the builtin library, or a `library_paths` folder | no |
 
-A fourth value, *not installed*, marks a catalog row the user could install. The studio
-turns file watching on, which watches every editable and folder library. With it off, or
-for a regular install until [#403](https://github.com/going-haywire/haywire/issues/403) is fixed, a library is watched only when its
-`@library(file_watcher=True)` asks.
+A fourth value, *not installed*, marks a catalog row the user could install.
+
+The library registry decides which libraries are watched for hot reload. The studio turns
+file watching on and forces it, which watches every editable and folder library. Off,
+which is the default of a library system built for a test, a script or a command such as
+`haywire docs`, nothing is watched. A host that turns watching on without forcing it
+watches only the libraries whose `@library(file_watcher=True)` asks. A regular install is
+never watched.
 
 ## Invariants
 
@@ -82,8 +86,9 @@ for a regular install until [#403](https://github.com/going-haywire/haywire/issu
 - Every library loads eagerly at startup, with all its imports.
 - A library's enabled state is per workspace, kept by the library registry, never by the
   marketplace ([ADR 0001](../../adr/0001-haybale-marketplace-carveout.md)).
-- The studio's file watching never watches a regular install, since `site-packages`
-  changes whenever another package installs.
+- File watching never watches a regular install, since `site-packages` changes whenever
+  another package installs, and a library system built with watching off starts no
+  watcher at all.
 
 ## Links
 

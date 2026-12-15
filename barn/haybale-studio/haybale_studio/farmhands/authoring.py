@@ -5,8 +5,8 @@ haybale-studio_write_component_source / haybale-studio_verify_component.
 
 Authoring is self-contained through Farmhand (no client filesystem access
 assumed) and kind-generic. Writes are project-local-library-only; git is the
-source-level undo. Hot-reload registers new/changed files (file_watcher=True
-libraries) with zero further calls.
+source-level undo. Hot-reload registers new/changed files of a watched library
+(the studio watches every editable and folder library) with zero further calls.
 """
 
 from __future__ import annotations
@@ -95,8 +95,8 @@ def _registration_result(
     hints = []
     if outcome.status == "timeout":
         hints.append(
-            "Nothing registered in time. The library may not run a file watcher "
-            "(file_watcher=True in @library); restart the studio to load the file."
+            "Nothing registered in time. The library may not be watched (a regular "
+            "install never is); restart the studio to load the file."
         )
     elif outcome.status == "failed":
         hints.append("Fix the errors, then write the file again with haybale-studio_write_component_source.")

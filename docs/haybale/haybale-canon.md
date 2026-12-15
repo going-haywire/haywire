@@ -107,9 +107,11 @@ the folders filled their registries.
 
 ### Hot reload
 
-- **Two switches and an editable install.** `file_watcher=True` on `@library`, and the
-  studio's file watching, which the studio turns on. A wheel installed into
-  `site-packages` has no source for the watcher.
+- **An editable install, in the studio.** The studio watches every editable and folder
+  library, whatever `@library(file_watcher=…)` says; a script or test that builds its own
+  library system watches none. A wheel installed into `site-packages` is never watched.
+  `file_watcher=True` asks to be watched only by a host that turns watching on without
+  forcing it ([library system](../architecture/library-system/library-system-arch.md#install-types)).
 - **List what you build on in `linked_libraries`**, as module names: every sibling library
   whose classes you subclass, import or subscribe to. Without it your library is outside
   that library's reload, and keeps its old classes after the library reloads.
