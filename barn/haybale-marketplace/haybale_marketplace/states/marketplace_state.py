@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 from pathlib import Path
 
@@ -30,6 +32,8 @@ from haywire.core.marketstall import (
 from haywire.core.marketstall import (
     resolve_catalog as runtime_resolve,
 )
+from haywire.core.marketstall.cache import fetch_doc
+from haywire.core.marketstall.locate import module_dir_path, resolve_row_path
 
 logger = logging.getLogger(__name__)
 
@@ -271,66 +275,34 @@ class MarketplaceState(AppState):
     # ------------------------------------------------------------------
 
     async def fetch_overview(self, pkg: Haybale, *, cache_dir: Path | None = None) -> str | None:
-        """Fetch OVERVIEW.md (or README fallback) for a marketplace-only package.
+        """Fetch the generated OVERVIEW.md of a library that is not installed.
 
-        Priority:
-        1. ``notes`` — a bare filename inside the package directory, resolved
-           against ``origin`` at ``install_spec``'s ref. Named by the author, so
-           there is nothing to guess: the previous shape carried a *directory*
-           and tried OVERVIEW.md then QUICKREF.md, which meant a page called
-           anything else was unreachable and every miss cost a round trip.
-        2. The module directory's OVERVIEW.md — derived from ``install_spec``,
-           for a library that declares no ``notes``. Same convention the
-           generated docs already follow.
-        3. PyPI long_description fallback — only when the above yielded nothing
-           and ``source == 'pypi'``.
-
-        There is no branch-guessing heuristic any more. The previous one tried
-        ``main`` then ``master`` against a URL derived from ``source_url``,
-        which meant a repo using neither silently produced 404s; the ref now
-        comes from ``install_spec``, or resolution returns None.
-
-        All remote fetches go through the shared ``fetch_doc`` cache, keyed by
-        ``pkg.name``, so a doc body survives a later offline lookup.
+        The file is read from the row's module directory at the row's release (see
+        :func:`~haywire.core.marketstall.locate.resolve_row_path`), through the
+        ``fetch_doc`` cache keyed by ``pkg.name``, so it also shows offline once
+        fetched. The row's ``notes`` page is the author's page beside the
+        overview, never in its place. A PyPI row whose module directory cannot
+        be resolved falls back to its PyPI description.
         """
-        import asyncio
-        import json
-        from pathlib import Path
-
-        from haywire.core.marketstall.cache import fetch_doc
-        from haywire.core.marketstall.locate import module_dir_path, resolve_row_path
-
-        def _first_reachable(urls: list) -> str | None:
-            for url in urls:
-                body = fetch_doc(url, pkg.name, cache_dir=cache_dir)
-                if body:
-                    return body
-            return None
-
-        # ── 1. The author's declared page, or the module dir's OVERVIEW.md ──
         docs_dir = module_dir_path(pkg)
-        declared = f"{docs_dir}{pkg.notes}" if (docs_dir and pkg.notes) else ""
-        default = f"{docs_dir}OVERVIEW.md" if docs_dir else ""
-        for candidate_path in (declared, default):
-            if not candidate_path:
-                continue
-            local = Path(candidate_path)
+        if docs_dir:
+            overview = f"{docs_dir}OVERVIEW.md"
+            local = Path(overview)
             if local.is_file():
                 return local.read_text()
-            url = resolve_row_path(pkg, candidate_path, form="raw")
+            url = resolve_row_path(pkg, overview, form="raw")
             if url:
-                content = await asyncio.to_thread(_first_reachable, [url])
+                content = await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir)
                 if content:
                     return content
 
-        # ── 2. PyPI long_description fallback ────────────────────────────────
         if pkg.source == "pypi":
             url = f"https://pypi.org/pypi/{pkg.name}/json"
             body = await asyncio.to_thread(fetch_doc, url, pkg.name, cache_dir=cache_dir)
             if body:
                 try:
                     return json.loads(body).get("info", {}).get("description") or None
-                except Exception:
+                except (ValueError, AttributeError):
                     return None
 
         return None
