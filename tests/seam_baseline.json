@@ -1437,11 +1437,6 @@
   "new": 3,
   "private": 4
  },
- "tests/ui/test_canvas_handlers/test_session_context_menu_provider.py": {
-  "call_asserts": 7,
-  "mocks": 16,
-  "private": 8
- },
  "tests/ui/test_canvas_handlers/test_stage_visual_layer.py": {
   "call_asserts": 15,
   "mocks": 12,
