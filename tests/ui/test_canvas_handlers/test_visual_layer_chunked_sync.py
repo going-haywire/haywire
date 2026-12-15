@@ -62,7 +62,7 @@ async def test_every_node_gets_one_card(studio_user, studio, mid_load):
     await load.finished()
 
     if mid_load is not None:
-        assert tick.done(), "the validation ran during the load"
+        await tick  # the validation ran during the load, and raised nothing
     assert sorted(load.cards()) == sorted(load.opened.nodes)
 
 
@@ -100,11 +100,12 @@ async def test_the_edges_go_to_the_browser_once_in_one_batch(studio_user, studio
     """
     load = await open_large_graph(studio_user, studio)
     load.click_its_tab()
-    if mid_load is not None:
-        when_the_bar_reaches(load, 0.3, mid_load(load))
+    disturbed = when_the_bar_reaches(load, 0.3, mid_load(load)) if mid_load is not None else None
 
     await load.finished()
 
+    if disturbed is not None:
+        await disturbed
     (batch,) = load.edge_batches()
     assert sorted(batch) == sorted(_edge_ids(load))
     (sent,) = [sent for sent in load.sent if sent.event_type == "syncAllEdges"]
@@ -131,7 +132,7 @@ async def test_an_edge_changed_mid_load_is_sent_as_it_is_when_the_cards_are_done
     edited = when_the_bar_reaches(load, 0.3, edit)
     await load.finished()
 
-    assert edited.done()
+    await edited
     (batch,) = load.edge_batches()
     assert sorted(batch) == sorted(_edge_ids(load))
     (ask,) = load.asks

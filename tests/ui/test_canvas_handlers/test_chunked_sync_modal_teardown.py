@@ -32,6 +32,7 @@ async def _closed_mid_load(user: Any, studio: Any) -> LargeLoad:
     load.click_its_tab()
     closed = when_the_bar_reaches(load, 0.3, lambda: load.tabs.close(user, load.opened))
     assert await eventually(closed.done)
+    closed.result()  # the close raised nothing
     assert await eventually(lambda: not load.tabs.is_open(user, load.opened)), "the tab closed"
     return load
 
