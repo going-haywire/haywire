@@ -121,18 +121,27 @@ def _progress_of(popup: Popup) -> Any:
 
 
 async def open_large_graph(
-    user: User, studio: Any, *, key: str = ADD, count: int = CHUNKED_LOAD_THRESHOLD, chained: bool = True
+    user: User,
+    studio: Any,
+    *,
+    key: str = ADD,
+    count: int = CHUNKED_LOAD_THRESHOLD,
+    chained: bool = True,
+    prepare: Callable[[OpenGraph], None] | None = None,
 ) -> LargeLoad:
     """Open a small graph's tab, with a large one of ``count`` ``key`` nodes in a tab beside it, not shown.
 
-    With ``chained``, each node's ``result`` feeds the next node's ``value_a``. The large graph is
-    left unvalidated, as a graph opened from its file is until the studio's next tick.
+    With ``chained``, each node's ``result`` feeds the next node's ``value_a``; ``prepare`` then
+    changes the large graph further. The large graph is left unvalidated, as a graph opened from
+    its file is until the studio's next tick.
     """
     tabs = await open_graph_tabs(user, studio, [[PRINT], [key] * count])
     opened = tabs.graphs[1]
     if chained:
         for source, sink in zip(opened.nodes, opened.nodes[1:], strict=False):
             assert opened.entry.editor.create_edge(source, "result", sink, "value_a")
+    if prepare is not None:
+        prepare(opened)
     load = LargeLoad(user=user, tabs=tabs, opened=opened, log=record_browser(user))
     _count_cards_per_call(load)
 
@@ -180,7 +189,8 @@ def when_the_bar_reaches(load: LargeLoad, share: float, action: Callable[[], Non
     """Run ``action`` once, between two node mounts, when the bar first shows at least ``share``.
 
     The load yields to the event loop after each node, so other work (the studio's validation
-    tick, a message from the browser, the user closing the tab) runs between two mounts.
+    tick, a message from the browser, the user closing the tab) runs between two mounts. Await
+    the task returned: an assertion in ``action`` fails the test only through it.
     """
 
     async def watch() -> None:
