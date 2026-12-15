@@ -1431,12 +1431,6 @@
  "tests/ui/test_canvas_edge_props.py": {
   "private": 2
  },
- "tests/ui/test_canvas_handlers/test_selection_handlers.py": {
-  "call_asserts": 36,
-  "mocks": 41,
-  "new": 3,
-  "private": 4
- },
  "tests/ui/test_count_badge.py": {
   "private": 2
  },
