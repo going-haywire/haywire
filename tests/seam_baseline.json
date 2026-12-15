@@ -936,9 +936,6 @@
   "mocks": 6,
   "private": 10
  },
- "tests/haystack/test_open_in_haystack_panel.py": {
-  "mocks": 3
- },
  "tests/haystack/test_persistence.py": {
   "call_asserts": 4,
   "mocks": 45
@@ -1451,9 +1448,6 @@
  "tests/ui/test_canvas_handlers/test_create_node_panel.py": {
   "call_asserts": 2,
   "mocks": 10
- },
- "tests/ui/test_canvas_handlers/test_edge_visual_state.py": {
-  "private": 1
  },
  "tests/ui/test_canvas_handlers/test_graph_load_modal.py": {
   "call_asserts": 12,
