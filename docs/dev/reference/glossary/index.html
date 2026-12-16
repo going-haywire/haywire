@@ -7297,7 +7297,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>Component registry</strong></td>
-<td>The base every hot-reload registry shares (<code>ComponentRegistry</code>): folder bookkeeping, the lifecycle queue, both subscriber lists, and <code>get</code>/<code>has</code>/<code>list_names</code>/<code>list_visible_names</code>. What a consumer — the file watcher, the node factory, <code>BaseLibrary</code> — talks to, so it never learns whether the components behind it are classes or files. Two subclasses: <code>BaseRegistry</code> and <strong>Document registry</strong></td>
+<td>The base every hot-reload registry shares (<code>ComponentRegistry</code>): folder bookkeeping and the one check of whether a file lies in a folder (<code>in_folders</code>, by path, so <code>nodes2/</code> is not inside <code>nodes/</code>), the lifecycle queue, both subscriber lists, and <code>get</code>/<code>has</code>/<code>list_names</code>/<code>list_visible_names</code>. What a consumer — the file watcher, the node factory, <code>BaseLibrary</code> — talks to, so it never learns whether the components behind it are classes or files. Two subclasses: <code>BaseRegistry</code> and <strong>Document registry</strong></td>
 <td>Registry (unqualified — say which)</td>
 </tr>
 <tr>

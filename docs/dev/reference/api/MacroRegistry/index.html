@@ -5635,6 +5635,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#in_folders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        in_folders
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#get" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5819,36 +5830,63 @@ cast for callers that read the template's own fields.</p>
 </span></code></pre></div>
 <p>Route one file change onto the component lifecycle.</p>
 <p><em>Defined on <code>DocumentRegistry</code>.</em></p>
+<h3 id="in_folders">in_folders<a class="headerlink" href="#in_folders" title="Permanent link">&para;</a></h3>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nd">@staticmethod</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">def</span><span class="w"> </span><span class="nf">in_folders</span><span class="p">(</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="n">file_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>    <span class="n">folders</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="o">*</span><span class="p">,</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="n">directly</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span>
+</span></code></pre></div>
+<p>Return whether <code>file_path</code> lies inside one of <code>folders</code>.</p>
+<p>Paths are compared part by part, as written: <code>nodes2/a.py</code> is not
+inside <code>nodes</code>, and symlinks and <code>..</code> are not resolved.</p>
+<p><strong>Parameters</strong></p>
+<ul>
+<li><strong><code>file_path</code></strong> (<code>str | Path</code>): The file to look for.</li>
+<li><strong><code>folders</code></strong> (<code>Iterable[str]</code>): Folder paths, such as the folders a registry registered
+    with <code>add_folder</code>.</li>
+<li><strong><code>directly</code></strong> (<code>bool</code>, default <code>False</code>): <code>True</code> to count only a file whose parent is the
+    folder, <code>False</code> to count one at any depth below it.</li>
+</ul>
+<p>Example:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># A document registry: a file directly inside a folder it registered.</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="bp">self</span><span class="o">.</span><span class="n">in_folders</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_folder_to_library</span><span class="p">,</span> <span class="n">directly</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1"># The file watcher: a file anywhere below one watched folder.</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">ComponentRegistry</span><span class="o">.</span><span class="n">in_folders</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">[</span><span class="n">folder_path</span><span class="p">])</span>
+</span></code></pre></div>
+<p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="get">get<a class="headerlink" href="#get" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">T</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">T</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Retrieve a registered class by its haywire registry_key</p>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="has">has<a class="headerlink" href="#has" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">has</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">has</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span>
 </span></code></pre></div>
 <p>Check if a class is registered</p>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="list_names">list_names<a class="headerlink" href="#list_names" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">list_names</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">list_names</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
 </span></code></pre></div>
 <p>List all classes registry_keys in this registry.</p>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="list_visible_names">list_visible_names<a class="headerlink" href="#list_visible_names" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">list_visible_names</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">list_visible_names</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
 </span></code></pre></div>
 <p>List registry_keys of non-hidden classes.</p>
 <p>These are the classes offered as a choice in author-facing selection UIs (menus, pickers).</p>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="get_lastevent">get_lastevent<a class="headerlink" href="#get_lastevent" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">get_lastevent</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LifeCycleEvent</span> <span class="o">|</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">get_lastevent</span><span class="p">(</span><span class="n">registry_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">LifeCycleEvent</span> <span class="o">|</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Return the most recent lifecycle event for <code>registry_key</code>, or <code>None</code>.</p>
 <p>Survives removal: a key unregistered by a failed reload still reports
 the event that removed it.</p>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="add_batch_event_subscriber">add_batch_event_subscriber<a class="headerlink" href="#add_batch_event_subscriber" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">add_batch_event_subscriber</span><span class="p">(</span><span class="n">callback</span><span class="p">:</span> <span class="n">LifeCycleBatchCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">add_batch_event_subscriber</span><span class="p">(</span><span class="n">callback</span><span class="p">:</span> <span class="n">LifeCycleBatchCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Register a customer callback to be notified of hot reload events.</p>
 <p>Customer callbacks are invoked immediately after a class is reloaded,
@@ -5860,7 +5898,7 @@ added, or removed. They receive a LifeCycleEvent batch with complete context.</p
 </ul>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="remove_batch_event_subscriber">remove_batch_event_subscriber<a class="headerlink" href="#remove_batch_event_subscriber" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">remove_batch_event_subscriber</span><span class="p">(</span><span class="n">callback</span><span class="p">:</span> <span class="n">LifeCycleBatchCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">remove_batch_event_subscriber</span><span class="p">(</span><span class="n">callback</span><span class="p">:</span> <span class="n">LifeCycleBatchCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Unregister a customer callback.</p>
 <p><strong>Parameters</strong></p>
@@ -5869,7 +5907,7 @@ added, or removed. They receive a LifeCycleEvent batch with complete context.</p
 </ul>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="add_registry_subscriber">add_registry_subscriber<a class="headerlink" href="#add_registry_subscriber" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">add_registry_subscriber</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span> <span class="n">HotReloadRegistry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">add_registry_subscriber</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span> <span class="n">HotReloadRegistry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Register another registry to be notified of hot reload events.</p>
 <p>Registry subscribers are invoked after customer callbacks and receive
@@ -5880,7 +5918,7 @@ complete FileChangeEvent information for their own processing.</p>
 </ul>
 <p><em>Defined on <code>ComponentRegistry</code>.</em></p>
 <h3 id="remove_registry_subscriber">remove_registry_subscriber<a class="headerlink" href="#remove_registry_subscriber" title="Permanent link">&para;</a></h3>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">remove_registry_subscriber</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span> <span class="n">HotReloadRegistry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">remove_registry_subscriber</span><span class="p">(</span><span class="n">registry</span><span class="p">:</span> <span class="n">HotReloadRegistry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 <p>Unregister a registry subscriber.</p>
 <p><strong>Parameters</strong></p>
