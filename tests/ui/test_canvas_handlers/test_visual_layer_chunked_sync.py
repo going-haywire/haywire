@@ -1,554 +1,249 @@
-"""Tests for the chunked (background) graph load.
+"""A large graph loads in chunks: a card at a time, the edges in one batch once the cards exist.
 
-``sync_with_graph_chunked`` exists so opening a large graph does not block the
-event loop for every session at once — mounting is ~12 ms per widget-heavy node
-and scales linearly, so a 300-node graph was ~4 s of straight-line Python during
-which a second session's HTTP request measured 4.3 s to be served.
+Opening a large graph mounts its cards in the background, yielding to the event loop after each,
+so the server keeps serving every other session while the graph fills in. Its edges go to the
+browser in one batch after the last card, and the load waits until the browser confirms it drew
+them. A real graph editor loads a graph of ``CHUNKED_LOAD_THRESHOLD`` adders, each feeding the next,
+when its tab is clicked (``large_graph.py``); the test reads the cards, the overlay's bar, and what
+the server sent the browser.
 
-What must hold, and is asserted here:
-  * it mounts every node, exactly once, like the synchronous path;
-  * it yields between nodes (that is the whole point — a version that mounted
-    everything before its first await would pass a "did it mount?" test while
-    fixing nothing);
-  * edges still go out in ONE batched event, not one per edge;
-  * cancelling mid-load stops it, so a closing editor does not keep mounting
-    into a torn-down canvas.
+What the overlay looks like and when it comes down is ``test_graph_load_modal.py``'s and
+``test_chunked_sync_modal_teardown.py``'s. That the browser's side of the edge-draw wait ends once
+the edges are drawn, not on its deadline, is the browser test
+``tests/ui/harness/test_graph_chunked_load_modal.py``'s.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haywire.ui.components.graph.event_definitions import CanvasMountedEvent, SyncAllEdgesEvent
-from tests.conftest import edit_route
+from haywire.ui.components.graph.event_definitions import CanvasMountedEvent
+from tests.graph_editor.real_editor import browser_sends, canvas_of
+from tests.graph_editor.test_graph_editor_views import _browser_reports_viewport, _zoom_moves
+from tests.ui.test_canvas_handlers.large_graph import (
+    PRINT,
+    LargeLoad,
+    browser_answers,
+    open_large_graph,
+    when_the_bar_reaches,
+)
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _VISUAL_LAYER_LOGGER = "haybale_graph_editor.editors.graph_canvas.handlers.visual_layer"
 
-pytestmark = pytest.mark.unit
+
+def _edge_ids(load: LargeLoad) -> set[str]:
+    return set(load.opened.entry.graph.edge_wrappers)
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    """Run async tests on the asyncio backend."""
-    return "asyncio"
+def _validate(load: LargeLoad) -> Any:
+    """The studio's validation tick, which the canvas follows: a file's graph is validated as it loads."""
+    return load.opened.entry.graph.force_validation
 
 
-def _node_wrapper(node_id: str) -> MagicMock:
-    w = MagicMock()
-    w.node.node_id = node_id
-    w.node.props.posX = 10.0
-    w.node.props.posY = 20.0
-    w.state.has_warning.return_value = False
-    return w
+def _canvas_mounted(load: LargeLoad) -> Any:
+    """The browser's canvas component mounting again, as a re-keyed tab panel makes it."""
+    return lambda: browser_sends(load.user, CanvasMountedEvent(), load.opened)
 
 
-@pytest.fixture
-def graph():
-    g = MagicMock()
-    g.node_wrappers = {f"n{i}": _node_wrapper(f"n{i}") for i in range(5)}
-    g.edge_wrappers = {}
-    g.get_edge_wrapper.return_value = MagicMock(style=None)
-    g.canvas_extent.return_value = (8000, 8000)
-    g.library_compatibility_findings = []
-    return g
+@pytest.mark.parametrize("mid_load", [None, _validate], ids=["undisturbed", "validated mid-load"])
+async def test_every_node_gets_one_card(studio_user, studio, mid_load):
+    """A validation mid-load mounts the cards not mounted yet; the load must not mount them again."""
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
+    if mid_load is not None:
+        tick = when_the_bar_reaches(load, 0.3, mid_load(load))
+
+    await load.finished()
+
+    if mid_load is not None:
+        await tick  # the validation ran during the load, and raised nothing
+    assert sorted(load.cards()) == sorted(load.opened.nodes)
 
 
-@pytest.fixture
-def handler(graph):
-    h = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=MagicMock(),
-    )
-    # add_node_visual is NiceGUI-dependent; record calls and register the panel
-    # the way the real one does, so the "already mounted" guard is exercised.
-    mounted: list[str] = []
+async def test_other_work_runs_between_two_card_mounts(studio_user, studio):
+    """The load yields after each card, so another task sees the bar at every step.
 
-    def _add(node, position):
-        mounted.append(node.node_id)
-        h.node_panels[node.node_id] = MagicMock()
-        return True
-
-    h.add_node_visual = MagicMock(side_effect=_add)  # type: ignore[method-assign]
-    h.mounted = mounted  # type: ignore[attr-defined]
-    return h
-
-
-@pytest.mark.anyio
-async def test_mounts_every_node_once(handler, graph):
-    await handler.sync_with_graph_chunked()
-
-    assert handler.mounted == list(graph.node_wrappers)
-    assert len(handler.node_panels) == len(graph.node_wrappers)
-
-
-@pytest.mark.anyio
-async def test_skips_nodes_already_mounted(handler, graph):
-    handler.node_panels["n2"] = MagicMock()
-
-    await handler.sync_with_graph_chunked()
-
-    assert "n2" not in handler.mounted
-    assert len(handler.mounted) == len(graph.node_wrappers) - 1
-
-
-@pytest.mark.anyio
-async def test_yields_between_nodes(handler, graph):
-    """The load must be interleavable — not merely correct at the end.
-
-    A competing task counts how many times it gets to run while the load is in
-    flight. Mounting everything in one go before the first await would leave it
-    at zero, which is exactly the bug this method exists to prevent.
+    A load that mounted every card before its first await would block every other session for
+    the whole graph; it would show this task the bar at its start and its end only.
     """
-    ticks = 0
+    load = await open_large_graph(studio_user, studio)
+    seen: list[float] = []
 
-    async def competitor():
-        nonlocal ticks
-        while True:
+    async def other_work() -> None:
+        while load.overlay.is_open:
+            seen.append(load.bar.value)
             await asyncio.sleep(0)
-            ticks += 1
 
-    task = asyncio.create_task(competitor())
-    await handler.sync_with_graph_chunked()
-    task.cancel()
+    load.click_its_tab()
+    other = asyncio.get_running_loop().create_task(other_work())
+    await load.finished()
+    await other
 
-    # One fewer than the node count: the competitor is scheduled after the
-    # first node's mount, so it interleaves in each of the remaining gaps.
-    expected = len(graph.node_wrappers) - 1
-    assert ticks >= expected, (
-        f"competing task ran only {ticks}x while mounting {len(graph.node_wrappers)} nodes — "
-        "the load is not yielding per node, so it still blocks every other session"
-    )
+    count = len(load.opened.nodes)  # the other task first runs once the first card is mounted
+    assert sorted(set(seen)) == [mounted / count for mounted in range(1, count + 1)]
 
 
-@pytest.mark.anyio
-async def test_edges_emit_one_batched_event(handler, graph):
-    """Edges stay batched: one SyncAllEdgesEvent, never one message per edge."""
-    edge = MagicMock(style=None)
-    graph.edge_wrappers = {f"e{i}": edge for i in range(4)}
-    graph.get_edge_wrapper.return_value = edge
-    handler._register_edge_visual = MagicMock(return_value={"id": "e"})
+@pytest.mark.parametrize(
+    "mid_load", [None, _validate, _canvas_mounted], ids=["undisturbed", "validated", "canvas re-mounted"]
+)
+async def test_the_edges_go_to_the_browser_once_in_one_batch(studio_user, studio, mid_load):
+    """Sent mid-load, an edge would reach a canvas whose pins do not exist yet.
 
-    await handler.sync_with_graph_chunked()
-
-    edge_events = [
-        c.args[0]
-        for c in handler.canvas_vue.emit_sync_event.call_args_list
-        if isinstance(c.args[0], SyncAllEdgesEvent)
-    ]
-    assert len(edge_events) == 1
-    assert len(edge_events[0].edges) == 4
-
-
-@pytest.mark.anyio
-async def test_waits_for_the_client_to_draw_the_edges(handler, graph):
-    """The load must not finish while the edge batch is still in flight.
-
-    ``emit_sync_event`` only queues a websocket message, so returning as soon
-    as Python is done released the overlay onto a canvas with every node and
-    ZERO edges (measured: 0 edge paths at unlock, 198 a second later). The
-    confirmation round-trip must happen, and must happen AFTER the emit.
+    The studio's validation and a re-mounted canvas both send edges outside a load; during one,
+    the load's own batch is the only one.
     """
-    graph.edge_wrappers = {"e0": MagicMock(style=None)}
-    graph.get_edge_wrapper.return_value = MagicMock(style=None)
-    handler._register_edge_visual = MagicMock(return_value={"id": "e"})
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
+    disturbed = when_the_bar_reaches(load, 0.3, mid_load(load)) if mid_load is not None else None
 
-    order: list[str] = []
-    handler.canvas_vue.emit_sync_event.side_effect = lambda *_: order.append("emit")
+    await load.finished()
 
-    async def _confirm(edge_count):
-        order.append("confirm")
-
-    handler._await_client_drawn = _confirm
-
-    await handler.sync_with_graph_chunked()
-
-    assert order == ["emit", "confirm"], f"expected the client confirmation after the edge emit, got {order}"
+    if disturbed is not None:
+        await disturbed
+    (batch,) = load.edge_batches()
+    assert sorted(batch) == sorted(_edge_ids(load))
+    (sent,) = [sent for sent in load.sent if sent.event_type == "syncAllEdges"]
+    assert sent.cards == len(load.opened.nodes), "the batch left once every card was on the canvas"
 
 
-@pytest.mark.anyio
-async def test_no_client_wait_when_there_are_no_edges(handler, graph):
-    """An edge-free graph has nothing in flight — don't pay a round-trip."""
-    graph.edge_wrappers = {}
-    seen: list[int] = []
+@pytest.mark.parametrize("change", ["added", "removed"])
+async def test_an_edge_changed_mid_load_is_sent_as_it_is_when_the_cards_are_done(
+    studio_user, studio, change
+):
+    """The batch holds the edges the graph has after the last card, and the load waits for exactly those."""
+    load = await open_large_graph(studio_user, studio)
+    graph, editor = load.opened.entry.graph, load.opened.entry.editor
+    first, second = load.opened.nodes[:2]
 
-    async def _confirm(edge_count):
-        seen.append(edge_count)
+    def edit() -> None:
+        if change == "added":
+            assert editor.create_edge(first, "result", second, "value_b")
+        else:
+            gone = next(e.edge_id for e in graph.edge_wrappers.values() if e.sink_node_id == second)
+            assert editor.remove_elements([], [gone])
 
-    handler._await_client_drawn = _confirm
+    load.click_its_tab()
+    edited = when_the_bar_reaches(load, 0.3, edit)
+    await load.finished()
 
-    await handler.sync_with_graph_chunked()
+    await edited
+    (batch,) = load.edge_batches()
+    assert sorted(batch) == sorted(_edge_ids(load))
+    (ask,) = load.asks
+    assert ask.edges == len(batch)
 
-    assert seen == [0]
+
+async def test_the_load_waits_for_the_browser_to_draw_the_edges(studio_user, studio):
+    """The batch leaves as a message; the overlay stays up until the browser has drawn what it holds."""
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
+
+    await load.finished()
+
+    (ask,) = load.asks
+    assert ask.edges == len(_edge_ids(load))
+    assert ask.batches_before == 1, "the browser is asked after the batch went out"
+    assert ask.overlay_open, "the overlay is still up when the browser is asked"
 
 
-@pytest.mark.anyio
-async def test_client_confirmation_failure_does_not_strand_the_load(handler, graph):
-    """A dead client must not leave the caller (and its overlay) hanging.
+async def test_the_edge_draw_question_is_about_the_canvas_being_loaded(studio_user, studio):
+    """The browser counts the edges of the canvas the question's selector finds.
 
-    The overlay has no dismiss button, so an exception escaping the wait would
-    strand the user behind it.
+    The page holds two canvases, one per tab. The question names the loaded one by its selector:
+    the canvas element's own id never reaches the DOM, and a question that finds no canvas is
+    answered at once, releasing the overlay before the edges are drawn.
     """
-    graph.edge_wrappers = {"e0": MagicMock(style=None)}
-    graph.get_edge_wrapper.return_value = MagicMock(style=None)
-    handler._register_edge_visual = MagicMock(return_value={"id": "e"})
-    handler.canvas_vue.client.run_javascript = MagicMock(side_effect=RuntimeError("client gone"))
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
 
-    await handler.sync_with_graph_chunked()  # must not raise
+    await load.finished()
 
-
-@pytest.mark.anyio
-async def test_cancellation_stops_the_load(graph):
-    """Cancelling mid-load must propagate, leaving the rest unmounted."""
-    h = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=MagicMock(),
-    )
-    graph.node_wrappers = {f"n{i}": _node_wrapper(f"n{i}") for i in range(200)}
-
-    def _add(node, position):
-        h.node_panels[node.node_id] = MagicMock()
-        return True
-
-    h.add_node_visual = MagicMock(side_effect=_add)  # type: ignore[method-assign]
-
-    task = asyncio.create_task(h.sync_with_graph_chunked())
-    await asyncio.sleep(0)  # let it mount a little
-    task.cancel()
-
-    with pytest.raises(asyncio.CancelledError):
-        await task
-
-    assert len(h.node_panels) < 200, "cancellation did not stop the mount loop"
+    (ask,) = load.asks
+    assert canvas_of(studio_user, load.opened).dom_selector in ask.script
 
 
-@pytest.mark.anyio
-async def test_nodes_mounted_fires_after_the_last_node_and_before_the_edges(handler, graph):
-    """The viewport is placed over content that exists, and the edges draw into it."""
-    graph.edge_wrappers = {"e0": MagicMock(style=None)}
-    order: list[str] = []
-    handler.canvas_vue.emit_sync_event.side_effect = lambda event: order.append(type(event).__name__)
+async def test_a_graph_without_edges_asks_the_browser_nothing(studio_user, studio):
+    load = await open_large_graph(studio_user, studio, key=PRINT, chained=False)
+    load.click_its_tab()
 
-    await handler.sync_with_graph_chunked(
-        on_progress=lambda mounted, total: order.append(f"node{mounted}"),
-        on_nodes_mounted=lambda: order.append("centre"),
-    )
+    await load.finished()
 
-    assert order.index("centre") > order.index(f"node{len(graph.node_wrappers)}")
-    assert order.index("centre") < order.index(SyncAllEdgesEvent.__name__)
+    assert load.asks == []
+    assert load.edge_batches() == []
 
 
-@pytest.mark.anyio
-async def test_a_load_cancelled_before_the_last_node_centres_nothing(handler, graph):
-    called: list[int] = []
+async def test_the_view_is_fitted_after_the_last_card_and_before_the_edges(studio_user, studio):
+    """The viewport is placed over cards that exist, and the edges draw into it."""
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
 
-    def _cancel_midway(mounted: int, _total: int) -> None:
-        if mounted == 2:
-            raise asyncio.CancelledError
+    await load.finished()
 
-    with pytest.raises(asyncio.CancelledError):
-        await handler.sync_with_graph_chunked(
-            on_progress=_cancel_midway,
-            on_nodes_mounted=lambda: called.append(1),
-        )
-
-    assert called == []
+    order = [sent.event_type or sent.method for sent in load.sent]
+    (fit,) = [sent for sent in load.sent if sent.method == "fitToContent"]
+    assert fit.cards == len(load.opened.nodes)
+    assert order.index("fitToContent") < order.index("syncAllEdges")
 
 
-class TestContentBounds:
-    """The box a large graph's saved positions span, for the viewport fit before any card exists."""
+async def test_a_large_graph_fits_first_to_where_its_nodes_were_saved(studio_user, studio):
+    """Its cards arrive in chunks; fitting their saved positions first lands each card in view.
 
-    def test_content_bounds_span_every_included_node(self, handler, graph):
-        graph.node_wrappers = {"a": _node_wrapper("a"), "b": _node_wrapper("b")}
-        graph.node_wrappers["a"].node.props.get_position.return_value = (10.0, 20.0)
-        graph.node_wrappers["b"].node.props.get_position.return_value = (500.0, 300.0)
-
-        assert handler.content_bounds() == (10.0, 20.0, 700.0, 400.0)
-
-    def test_content_bounds_of_an_empty_canvas_is_none(self, handler, graph):
-        graph.node_wrappers = {}
-
-        assert handler.content_bounds() is None
-
-
-class TestResyncEdges:
-    """A canvas that came back without its edges gets the batch again."""
-
-    def test_it_re_emits_the_batch(self, handler, graph):
-        graph.edge_wrappers = {"e0": MagicMock(style=None), "e1": MagicMock(style=None)}
-
-        handler.resync_edges()
-
-        events = [c.args[0] for c in handler.canvas_vue.emit_sync_event.call_args_list]
-        batches = [e for e in events if isinstance(e, SyncAllEdgesEvent)]
-        assert len(batches) == 1
-        assert len(batches[0].edges) == 2
-
-    def test_a_graph_with_no_edges_sends_nothing(self, handler, graph):
-        graph.edge_wrappers = {}
-
-        handler.resync_edges()
-
-        handler.canvas_vue.emit_sync_event.assert_not_called()
-
-    def test_it_does_not_re_mount_the_nodes(self, handler, graph):
-        """Nodes are server-side elements; they survived whatever lost the edges."""
-        graph.edge_wrappers = {"e0": MagicMock(style=None)}
-        before = dict(handler.node_panels)
-
-        handler.resync_edges()
-
-        assert handler.node_panels == before
-
-
-class TestTheEdgeDrawGate:
-    """What the load overlay waits for, and what it must NOT wait for.
-
-    Waiting for one drawn path per edge is what made the overlay sit on its
-    full 20 s deadline: an edge whose node is culled off-viewport, or whose
-    pins have not mounted, is parked by the canvas and drawn later, so the
-    count it was waiting for never arrives.
+    The nodes sit in a row from (10, 10), 200 apart; the box holds the last node's whole card.
     """
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
+    canvas = canvas_of(studio_user, load.opened)
 
-    def _replies(self, handler, result, recorded: list | None = None):
-        """Stub the confirmation round-trip, which the loader awaits."""
+    _browser_reports_viewport(studio_user, canvas, 1.0, 0.0, 0.0)  # the canvas has mounted
 
-        async def _run(script, **_kwargs):
-            if recorded is not None:
-                recorded.append(script)
-            return result
+    (rect,) = [args for method, args in _zoom_moves(load.log, canvas) if method == "fitToRect"]
+    last = load.opened.entry.graph.get_node_wrapper(load.opened.nodes[-1]).node.props.get_position()
+    assert rect[:2] == [10.0, 10.0]
+    assert rect[2] > last[0]
+    assert rect[3] > last[1]
 
-        handler.canvas_vue.client.run_javascript = _run
 
-    @pytest.mark.anyio
-    async def test_it_waits_on_what_the_canvas_accounted_for(self, handler):
-        recorded: list[str] = []
-        self._replies(handler, None, recorded)
+async def test_a_canvas_mounted_again_gets_every_edge_again_and_keeps_its_cards(studio_user, studio):
+    """A re-keyed tab panel rebuilds the canvas component: the cards (server-side) stay, the edges not."""
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
+    await load.finished()
+    (canvas,) = [canvas_of(studio_user, load.opened)]
+    cards_before = list(canvas.default_slot.children)
 
-        await handler._await_client_drawn(3)
+    browser_sends(studio_user, CanvasMountedEvent(), load.opened)
 
-        (script,) = recorded
-        assert "hwEdgeDrawn" in script
-        assert "hwEdgeParked" in script
-        # Not a DOM path count: parked edges make that total unreachable.
-        assert "path[data-edge-id]" not in script
-        # Not "a new batch since I started": the batch has usually gone out
-        # already, emitted by the validation timer during the node loop.
-        assert "seen" not in script
+    first, again = load.edge_batches()
+    assert sorted(again) == sorted(first) == sorted(_edge_ids(load))
+    assert list(canvas.default_slot.children) == cards_before
 
-    @pytest.mark.anyio
-    async def test_it_scopes_the_lookup_to_this_canvas(self, handler):
-        """By attribute, not by id: the canvas's containerId never reaches the DOM."""
-        recorded: list[str] = []
-        handler.canvas_vue.dom_selector = '[data-hw-canvas-id="graph-canvas-42"]'
-        self._replies(handler, None, recorded)
 
-        await handler._await_client_drawn(1)
+async def test_a_canvas_without_edges_mounted_again_is_sent_nothing(studio_user, studio):
+    load = await open_large_graph(studio_user, studio, key=PRINT, chained=False)
+    load.click_its_tab()
+    await load.finished()
+    sent = len(load.sent)
 
-        assert """querySelector('[data-hw-canvas-id="graph-canvas-42"]')""" in recorded[0]
-        assert "getElementById" not in recorded[0]
+    browser_sends(studio_user, CanvasMountedEvent(), load.opened)
 
-    @pytest.mark.anyio
-    async def test_a_timeout_is_reported_and_not_raised(self, handler, caplog):
-        self._replies(handler, {"drawn": 0, "parked": 0, "timedOut": True})
+    assert [s.event_type for s in load.sent[sent:] if s.event_type == "syncAllEdges"] == []
 
-        with caplog.at_level("WARNING"):
-            await handler._await_client_drawn(2)
 
-        assert "accounted for 0 of 2 edges" in caplog.text
+async def test_a_browser_out_of_time_drawing_the_edges_is_logged_and_hands_the_canvas_back(
+    studio_user, studio, caplog
+):
+    """The browser stops waiting after its own deadline; the load reports it and finishes."""
+    load = await open_large_graph(studio_user, studio)
+    browser_answers(studio_user, lambda edges: {"drawn": 0, "parked": 0, "timedOut": True})
+    load.click_its_tab()
 
-    @pytest.mark.anyio
-    async def test_parked_edges_are_reported_and_release_the_load(self, handler, caplog, request):
-        """Culled nodes leave edges parked; that is normal, not a failure.
+    with caplog.at_level(logging.WARNING, logger=_VISUAL_LAYER_LOGGER):
+        await load.finished()
 
-        The library's namespace is held at WARNING, as the debug configurator sets
-        it when another test in the worker initialised a library system.
-        """
-        library_logger = logging.getLogger("haybale_graph_editor")
-        request.addfinalizer(lambda level=library_logger.level: library_logger.setLevel(level))
-        library_logger.setLevel(logging.WARNING)
-        self._replies(handler, {"drawn": 120, "parked": 440, "timedOut": False})
-
-        with caplog.at_level("INFO", logger=_VISUAL_LAYER_LOGGER):
-            await handler._await_client_drawn(560)
-
-        assert "440 waiting" in caplog.text
-
-
-class TestCanvasMounted:
-    """A re-mounted canvas holds no edges; the server is the only one who can say."""
-
-    def test_mounting_re_sends_the_edges(self, handler, graph):
-        graph.edge_wrappers = {"e0": MagicMock(style=None), "e1": MagicMock(style=None)}
-
-        handler.process_canvas_mounted(CanvasMountedEvent())
-
-        events = [c.args[0] for c in handler.canvas_vue.emit_sync_event.call_args_list]
-        batches = [e for e in events if isinstance(e, SyncAllEdgesEvent)]
-        assert len(batches) == 1
-        assert len(batches[0].edges) == 2
-
-    def test_it_re_sends_edges_the_server_already_recorded_as_drawn(self, handler, graph):
-        """The guard on_validated uses would swallow every one of them."""
-        graph.edge_wrappers = {"e0": MagicMock(style=None)}
-        handler.edge_states["e0"] = MagicMock()  # already "sent" once
-
-        handler.process_canvas_mounted(CanvasMountedEvent())
-
-        assert handler.canvas_vue.emit_sync_event.called
-
-    def test_it_is_wired_to_the_event(self):
-        from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
-
-        handlers = build_event_handler_map(
-            [
-                VisualLayerHandlers(
-                    graph=MagicMock(),
-                    route=edit_route(MagicMock()),
-                    skin_factory=MagicMock(),
-                    canvas_vue=MagicMock(),
-                )
-            ]
-        )
-
-        assert CanvasMountedEvent.event_type in handlers
-
-
-def _edge_batches(handler) -> list[SyncAllEdgesEvent]:
-    return [
-        c.args[0]
-        for c in handler.canvas_vue.emit_sync_event.call_args_list
-        if isinstance(c.args[0], SyncAllEdgesEvent)
-    ]
-
-
-def _with_edges(handler, graph, ids) -> None:
-    """Give ``graph`` an edge per id, each registered under its own id when sent."""
-    graph.edge_wrappers = {i: MagicMock(style=None, edge_id=i) for i in ids}
-    graph.get_edge_wrapper.side_effect = lambda edge_id: graph.edge_wrappers.get(edge_id)
-
-    def _register(wrapper):
-        handler.edge_states[wrapper.edge_id] = MagicMock()
-        return {"id": wrapper.edge_id}
-
-    handler._register_edge_visual = MagicMock(side_effect=_register)
-    handler._await_client_drawn = _noop_confirm
-
-
-class TestEdgesWaitForTheNodes:
-    """A chunked load sends its edges once, after the last node is mounted.
-
-    The validation pass a file load schedules runs while the nodes are still
-    mounting (the scheduler's debounce fires between chunks), and a canvas mount
-    asks for every edge; both would
-    send edges whose pins do not exist yet, which the browser then retries on
-    every DOM change.
-    """
-
-    def test_a_validation_pass_during_the_mount_sends_no_edges(self, handler, graph):
-        _with_edges(handler, graph, ["e0", "e1"])
-        handler.mounting = True
-
-        handler.on_validated(handler._full_add_result(include_nodes=False))
-
-        assert _edge_batches(handler) == []
-        assert handler.edge_states == {}
-
-    def test_a_canvas_mount_during_the_load_sends_no_edges(self, handler, graph):
-        _with_edges(handler, graph, ["e0", "e1"])
-        handler.mounting = True
-
-        handler.process_canvas_mounted(CanvasMountedEvent())
-
-        assert _edge_batches(handler) == []
-
-    @pytest.mark.anyio
-    async def test_the_load_sends_every_edge_once_after_the_last_node(self, handler, graph):
-        _with_edges(handler, graph, ["e0", "e1", "e2", "e3"])
-        sent_while_mounting: list[int] = []
-
-        def _progress(mounted: int, _total: int) -> None:
-            handler.on_validated(handler._full_add_result(include_nodes=False))
-            handler.process_canvas_mounted(CanvasMountedEvent())
-            sent_while_mounting.append(len(_edge_batches(handler)))
-
-        await handler.sync_with_graph_chunked(on_progress=_progress)
-
-        assert set(sent_while_mounting) == {0}
-        batches = _edge_batches(handler)
-        assert len(batches) == 1
-        assert sorted(e["id"] for e in batches[0].edges) == ["e0", "e1", "e2", "e3"]
-
-    @pytest.mark.anyio
-    async def test_an_edge_added_mid_load_is_in_the_final_batch(self, handler, graph):
-        _with_edges(handler, graph, ["e0"])
-
-        def _progress(mounted: int, _total: int) -> None:
-            if mounted == 2:
-                graph.edge_wrappers["late"] = MagicMock(style=None, edge_id="late")
-
-        await handler.sync_with_graph_chunked(on_progress=_progress)
-
-        assert sorted(e["id"] for e in _edge_batches(handler)[0].edges) == ["e0", "late"]
-
-    @pytest.mark.anyio
-    async def test_an_edge_removed_mid_load_is_not_sent(self, handler, graph):
-        _with_edges(handler, graph, ["e0", "gone"])
-
-        def _progress(mounted: int, _total: int) -> None:
-            if mounted == 2:
-                del graph.edge_wrappers["gone"]
-
-        await handler.sync_with_graph_chunked(on_progress=_progress)
-
-        assert [e["id"] for e in _edge_batches(handler)[0].edges] == ["e0"]
-
-    @pytest.mark.anyio
-    async def test_the_load_waits_for_the_edges_it_sent(self, handler, graph):
-        """An edge removed mid-load is neither drawn nor waited for, so the overlay is not held."""
-        _with_edges(handler, graph, ["e0", "gone"])
-        waited: list[int] = []
-        phases: list[str] = []
-
-        async def _confirm(edge_count):
-            waited.append(edge_count)
-
-        handler._await_client_drawn = _confirm
-
-        def _progress(mounted: int, _total: int) -> None:
-            if mounted == 2:
-                del graph.edge_wrappers["gone"]
-
-        await handler.sync_with_graph_chunked(on_progress=_progress, on_phase=phases.append)
-
-        assert waited == [1]
-        assert phases == ["Drawing 1 edges…"]
-
-    @pytest.mark.anyio
-    async def test_mounting_clears_after_success_and_after_cancellation(self, handler, graph):
-        seen: list[bool] = []
-        await handler.sync_with_graph_chunked(on_progress=lambda *_: seen.append(handler.mounting))
-        assert seen
-        assert all(seen)
-        assert handler.mounting is False
-
-        def _cancel_midway(mounted: int, _total: int) -> None:
-            if mounted == 2:
-                raise asyncio.CancelledError
-
-        handler.node_panels.clear()
-        with pytest.raises(asyncio.CancelledError):
-            await handler.sync_with_graph_chunked(on_progress=_cancel_midway)
-        assert handler.mounting is False
-
-
-async def _noop_confirm(edge_count):
-    return None
+    assert [r for r in caplog.records if r.name == _VISUAL_LAYER_LOGGER and r.levelno == logging.WARNING]

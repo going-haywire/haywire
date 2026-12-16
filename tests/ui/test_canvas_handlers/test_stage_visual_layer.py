@@ -1,358 +1,422 @@
-"""Tests for a stage canvas: ``VisualLayerHandlers`` and ``InteractionHandlers`` on ``STAGE``.
+"""The stage canvas draws the nodes on the stage, where the stage puts them, and only the links between them.
 
-A stage canvas mounts only on-stage nodes, at their stage rect translated by the stage origin,
-and draws only on-stage edges between mounted nodes.
+A stage canvas mounts a card for each node on the stage, at its stage position counted from the
+stage's origin, and draws an edge only when it travels on a stage wire (an annotation link) and
+both its ends are on the stage. A node put on or taken off the stage comes and goes with its links.
+On the stage, a connection the stage would not draw is refused with a notice.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens on its patch; a click on the
+Stage switch mounts the stage canvas. Each gesture comes from the browser as the canvas sends it,
+and the test reads the cards on each canvas and what the server sent each canvas in the browser.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from typing import Any
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.handlers import visual_layer as vl_module
-from haybale_graph_editor.editors.graph_canvas.handlers.interaction import InteractionHandlers
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
-from haywire.core.graph.types import ChangeReason, ValidationResult
+from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import STAGE_EDGE_REFUSED
+from haybale_graph_editor.editors.graph_editor import CHUNKED_LOAD_THRESHOLD
+from haywire.core.access import AccessTier
 from haywire.core.node.layout import PATCH, STAGE
-from haywire.ui.components.graph.event_definitions import SyncAllEdgesEvent, UserDragUpdateEvent
-from tests.conftest import edit_route
+from haywire.ui.components.graph.event_definitions import (
+    BaseGraphEvent,
+    CanvasMountedEvent,
+    EdgeCreatedEvent,
+    NodeCreateRequestEvent,
+    SyncAllEdgesEvent,
+    SyncEdgeConnectCancelEvent,
+    SyncEdgeRemovalEvent,
+    SyncNodePositionEvent,
+    SyncNodeSizeEvent,
+    UserResizeEndEvent,
+)
+from tests.graph_editor.real_editor import (
+    BrowserLog,
+    OpenGraph,
+    browser_sends,
+    canvas_of,
+    canvases_of,
+    open_graph_editor,
+    record_browser,
+)
+from tests.graph_editor.test_graph_editor_views import _show, _view
+from tests.ui.test_canvas_handlers.large_graph import open_large_graph, when_the_bar_reaches
+from tests.ui.test_canvas_handlers.test_visual_layer_auto_wire import _dragged_from
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_NOTE = "haywire-core:node:AnnotationNode"  # annotation pins on each side: top_0, right_0, bottom_0, left_0
+_ADD = "haybale-testing:node:AddFloatProbeNode"  # data pins: inlets value_a, value_b; outlet result
+
+# The graph of ``_open``, by index into ``opened.nodes``.
+_NOTE_A, _NOTE_B, _NOTE_OFF, _ADD_A, _ADD_B = range(5)
+_B_ON_STAGE = (10.0, 20.0)
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    """Run async tests on the asyncio backend."""
-    return "asyncio"
+def _staged(entry: Any) -> None:
+    """Two notes and two adders on the stage, a third note off it; a link between each pair of notes."""
+    wrappers = list(entry.graph.node_wrappers.values())
+    for i in (_NOTE_A, _NOTE_B, _ADD_A, _ADD_B):
+        wrappers[i].node.props.on_stage = True
+    wrappers[_NOTE_B].node.props.stage_x, wrappers[_NOTE_B].node.props.stage_y = _B_ON_STAGE
+    ids = [w.node_id for w in wrappers]
+    assert entry.editor.create_edge(ids[_NOTE_A], "bottom_0", ids[_NOTE_B], "top_0")  # drawn on the stage
+    assert entry.editor.create_edge(ids[_NOTE_B], "bottom_0", ids[_NOTE_OFF], "top_0")  # one end off it
+    assert entry.editor.create_edge(ids[_ADD_A], "result", ids[_ADD_B], "value_a")  # a data edge
 
 
-def _wrapper(node_id: str, *, on_stage: bool, patch_xy=(5.0, 6.0), stage_xy=(0.0, 0.0)):
-    props = SimpleNamespace(on_stage=on_stage, posX=patch_xy[0], posY=patch_xy[1])
-    props.stage_x, props.stage_y = stage_xy
-    props.get_position = lambda channel=PATCH: (getattr(props, channel.x), getattr(props, channel.y))
-    w = MagicMock()
-    w.node_id = node_id
-    w.node.node_id = node_id
-    w.node.props = props
-    w.state.has_warning.return_value = False
-    return w
+async def _open(user: Any, studio: Any) -> tuple[OpenGraph, BrowserLog]:
+    """The graph of ``_staged`` on its patch, then on its stage; the browser recorded from the click."""
+    opened = await open_graph_editor(user, studio, nodes=[_NOTE, _NOTE, _NOTE, _ADD, _ADD], prepare=_staged)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    log = record_browser(user)
+    _show(user, "stage")
+    assert await eventually(lambda: _view(canvas_of(user, opened)) == "stage")
+    assert await eventually(lambda: bool(_cards(_stage(user, opened)))), "the stage has mounted its cards"
+    return opened, log
 
 
-def _edge(edge_id: str, src: str, dst: str, *, on_stage: bool = True):
-    return SimpleNamespace(
-        edge_id=edge_id,
-        source_node_id=src,
-        sink_node_id=dst,
-        outlet_port_id="o",
-        inlet_port_id="i",
-        on_stage=on_stage,
+def _stage(user: Any, opened: OpenGraph) -> Any:
+    (stage,) = [c for c in canvases_of(user, opened) if _view(c) == "stage"]
+    return stage
+
+
+def _patch(user: Any, opened: OpenGraph) -> Any:
+    (patch,) = [c for c in canvases_of(user, opened) if _view(c) == "patch"]
+    return patch
+
+
+def _cards(canvas: Any) -> dict[str, Any]:
+    """The element holding each node's card on ``canvas``, by node id."""
+    cards: dict[str, Any] = {}
+    for el in canvas.descendants():
+        if "data-node-id" in el.props:
+            cards.setdefault(el.props["data-node-id"], el)  # the card comes before its pins
+    return cards
+
+
+def _sent(log: BrowserLog, canvas: Any, event: type[BaseGraphEvent]) -> list[dict[str, Any]]:
+    """The ``data`` of each ``event`` the server sent ``canvas`` in the browser, in order."""
+    return [
+        e["data"]
+        for name, args in log.methods_run_on(canvas)
+        if name == "handleSyncEvent"
+        for e in args
+        if e["event_type"] == event.event_type
+    ]
+
+
+def _edges_sent(log: BrowserLog, canvas: Any) -> list[str]:
+    return [edge["edge_id"] for batch in _sent(log, canvas, SyncAllEdgesEvent) for edge in batch["edges"]]
+
+
+def _edge(opened: OpenGraph, source: int, sink: int) -> str:
+    (edge,) = [
+        e.edge_id
+        for e in opened.entry.graph.edge_wrappers.values()
+        if (e.source_node_id, e.sink_node_id) == (opened.nodes[source], opened.nodes[sink])
+    ]
+    return edge
+
+
+def _ticked(opened: OpenGraph) -> None:
+    """Run the graph's validation, as the studio's tick does; a canvas follows what it reports."""
+    opened.entry.graph.force_validation()
+
+
+# ---------------------------------------------------------------------------
+# what the stage draws
+# ---------------------------------------------------------------------------
+
+
+async def test_the_stage_shows_a_card_for_each_node_on_it_and_none_for_the_rest(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    on_stage = {opened.nodes[i] for i in (_NOTE_A, _NOTE_B, _ADD_A, _ADD_B)}
+
+    assert set(_cards(_stage(studio_user, opened))) == on_stage
+    assert set(_cards(_patch(studio_user, opened))) == set(opened.nodes), "the patch shows them all"
+
+
+async def test_the_stage_draws_only_a_link_between_two_nodes_on_it(studio_user, studio):
+    """Not the data edge, though both its ends are on the stage, nor the link to the note off it."""
+    opened, log = await _open(studio_user, studio)
+
+    assert _edges_sent(log, _stage(studio_user, opened)) == [_edge(opened, _NOTE_A, _NOTE_B)]
+
+
+async def test_a_stage_canvas_mounted_again_gets_only_the_links_it_draws(studio_user, studio):
+    """A re-mounted component has lost its edges; the stage sends it back the ones it draws, no more."""
+    opened, log = await _open(studio_user, studio)
+    stage = _stage(studio_user, opened)
+    sent = len(_sent(log, stage, SyncAllEdgesEvent))
+
+    browser_sends(studio_user, CanvasMountedEvent(), opened)
+
+    (again,) = _sent(log, stage, SyncAllEdgesEvent)[sent:]
+    assert [edge["edge_id"] for edge in again["edges"]] == [_edge(opened, _NOTE_A, _NOTE_B)]
+
+
+async def test_a_card_sits_at_its_stage_position_counted_from_the_stage_origin(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+
+    card = _cards(_stage(studio_user, opened))[opened.nodes[_NOTE_B]]
+
+    x, y = STAGE.to_canvas(*_B_ON_STAGE)
+    assert (x, y) != _B_ON_STAGE, "the stage's origin is not the canvas's corner"
+    assert (card.style["left"], card.style["top"]) == (f"{x}px", f"{y}px")
+
+
+async def test_a_node_moved_on_the_stage_moves_its_stage_card_from_the_origin(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
+    node = opened.nodes[_NOTE_A]
+
+    assert opened.entry.editor.move_nodes_to({node: {"x": 60.0, "y": 100.0}}, STAGE)
+    _ticked(opened)
+
+    x, y = STAGE.to_canvas(60.0, 100.0)
+    assert {"nodeId": node, "position": {"x": x, "y": y}} in _sent(
+        log, _stage(studio_user, opened), SyncNodePositionEvent
     )
 
 
-@pytest.fixture(autouse=True)
-def _plain_edge_payloads(monkeypatch):
-    monkeypatch.setattr(vl_module, "edge_visual_state", lambda e: ("state", e.edge_id))
-    monkeypatch.setattr(vl_module, "edge_sync_payload", lambda e, s: {"id": e.edge_id})
+async def test_a_node_moved_far_on_the_stage_grows_the_stage_canvas_and_not_the_patch(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    stage, patch = _stage(studio_user, opened), _patch(studio_user, opened)
+    patch_size = (patch.props["canvasWidth"], patch.props["canvasHeight"])
+
+    assert opened.entry.editor.move_nodes_to({opened.nodes[_NOTE_A]: {"x": 9000.0, "y": 8000.0}}, STAGE)
+    _ticked(opened)
+
+    assert stage.props["canvasWidth"] > 9000
+    assert stage.props["canvasHeight"] > 8000
+    assert (patch.props["canvasWidth"], patch.props["canvasHeight"]) == patch_size
 
 
-@pytest.fixture
-def graph():
-    g = MagicMock()
-    g.node_wrappers = {
-        "a": _wrapper("a", on_stage=True),
-        "b": _wrapper("b", on_stage=True, stage_xy=(10.0, 20.0)),
-        "c": _wrapper("c", on_stage=False),
+@pytest.mark.parametrize("below", [AccessTier.VIEW, AccessTier.OPERATE])
+async def test_a_refused_resize_on_the_stage_puts_the_card_back_to_its_stage_size(
+    studio_user, studio, tier, below
+):
+    """The browser already resized the card; below edit the stage sends back its size, not the patch's."""
+    tier(below)
+    opened = await open_graph_editor(studio_user, studio, nodes=[_ADD], prepare=_sized_on_stage)
+    assert await eventually(lambda: _view(canvas_of(studio_user, opened)) == "stage")
+    node = opened.nodes[0]
+    log = record_browser(studio_user)
+
+    browser_sends(
+        studio_user, UserResizeEndEvent(nodeId=node, width=999.0, height=999.0, size_adapt="manual"), opened
+    )
+
+    assert await eventually(lambda: bool(_sent(log, _stage(studio_user, opened), SyncNodeSizeEvent)))
+    (size,) = _sent(log, _stage(studio_user, opened), SyncNodeSizeEvent)
+    assert (size["nodeId"], size["width"], size["height"]) == (node, *_STAGE_SIZE)
+
+
+_STAGE_SIZE = (222.0, 111.0)
+
+
+def _sized_on_stage(entry: Any) -> None:
+    """One adder on the stage, opened there, its stage card sized apart from its patch card."""
+    (wrapper,) = entry.graph.node_wrappers.values()
+    props = wrapper.node.props
+    props.on_stage = True
+    setattr(props, STAGE.width, _STAGE_SIZE[0])
+    setattr(props, STAGE.height, _STAGE_SIZE[1])
+    assert (getattr(props, PATCH.width), getattr(props, PATCH.height)) != _STAGE_SIZE
+    entry.graph.props.open_view = "stage"
+
+
+# ---------------------------------------------------------------------------
+# putting a node on the stage and taking it off
+# ---------------------------------------------------------------------------
+
+
+async def test_a_node_put_on_the_stage_comes_with_its_links(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
+    stage = _stage(studio_user, opened)
+    node = opened.nodes[_NOTE_OFF]
+
+    assert opened.entry.editor.add_to_stage([node])
+    _ticked(opened)
+
+    assert node in _cards(stage)
+    assert _edges_sent(log, stage)[-1:] == [_edge(opened, _NOTE_B, _NOTE_OFF)]
+
+
+async def test_a_node_taken_off_the_stage_goes_with_its_links_and_leaves_the_rest(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
+    stage = _stage(studio_user, opened)
+    node = opened.nodes[_NOTE_A]
+
+    assert opened.entry.editor.remove_from_stage([node])
+    _ticked(opened)
+
+    assert node not in _cards(stage)
+    assert node in _cards(_patch(studio_user, opened)), "the patch still shows it"
+    assert [e["edge_id"] for e in _sent(log, stage, SyncEdgeRemovalEvent)] == [
+        _edge(opened, _NOTE_A, _NOTE_B)
+    ]
+
+
+async def test_a_node_put_on_the_stage_leaves_its_data_edges_off_it(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_ADD, _ADD], prepare=_one_adder_on_stage)
+    _ticked(opened)
+    log = record_browser(studio_user)
+    _show(studio_user, "stage")
+    assert await eventually(lambda: bool(_cards(_stage(studio_user, opened))))
+    stage = _stage(studio_user, opened)
+    node = opened.nodes[1]
+
+    assert opened.entry.editor.add_to_stage([node])
+    _ticked(opened)
+
+    assert node in _cards(stage)
+    assert _edges_sent(log, stage) == []
+
+
+def _one_adder_on_stage(entry: Any) -> None:
+    first, second = entry.graph.node_wrappers
+    entry.graph.get_node_wrapper(first).node.props.on_stage = True
+    assert entry.editor.create_edge(first, "result", second, "value_a")
+
+
+# ---------------------------------------------------------------------------
+# a large stage, loaded in chunks
+# ---------------------------------------------------------------------------
+
+
+def _a_large_stage(opened: OpenGraph) -> None:
+    """Every note but the last on the stage, each linked to the next; the stage opens first."""
+    for node in opened.nodes[:-1]:
+        opened.entry.graph.get_node_wrapper(node).node.props.on_stage = True
+    for source, sink in zip(opened.nodes, opened.nodes[1:], strict=False):
+        assert opened.entry.editor.create_edge(source, "bottom_0", sink, "top_0")
+    opened.entry.graph.props.open_view = "stage"
+
+
+def _a_large_stage_validated(opened: OpenGraph) -> None:
+    """``_a_large_stage``, validated as the studio's tick validates it before its tab is clicked.
+
+    A graph never validated reports each node as added, which hides a stage change behind it.
+    """
+    _a_large_stage(opened)
+    opened.entry.graph.force_validation()
+
+
+async def _large_stage(user: Any, studio: Any, prepare: Any = _a_large_stage) -> Any:
+    load = await open_large_graph(
+        user, studio, key=_NOTE, count=CHUNKED_LOAD_THRESHOLD + 1, chained=False, prepare=prepare
+    )
+    load.click_its_tab()
+    return load
+
+
+async def test_a_large_stage_mounts_the_nodes_on_it_and_waits_for_the_links_it_draws(studio_user, studio):
+    load = await _large_stage(studio_user, studio)
+
+    await load.finished()
+
+    assert set(load.cards()) == set(load.opened.nodes[:-1])
+    (ask,) = load.asks
+    assert ask.edges == CHUNKED_LOAD_THRESHOLD - 1, "the link to the note off the stage is not drawn"
+    assert [len(batch) for batch in load.edge_batches()] == [ask.edges]
+
+
+async def test_a_node_put_on_a_large_stage_while_it_loads_has_its_link_sent_with_the_others(
+    studio_user, studio
+):
+    """The load sends the links once its cards are mounted: one sent before has no pins to land on."""
+    load = await _large_stage(studio_user, studio, _a_large_stage_validated)
+    last = load.opened.nodes[-1]
+
+    def put_on_stage() -> None:
+        assert load.opened.entry.editor.add_to_stage([last])
+        load.opened.entry.graph.force_validation()
+        assert last in load.cards()
+        assert load.edge_batches() == [], "no link was sent mid-load"
+
+    put = when_the_bar_reaches(load, 0.3, put_on_stage)
+    await load.finished()
+    await put  # its checks ran mid-load
+
+    assert [len(batch) for batch in load.edge_batches()] == [CHUNKED_LOAD_THRESHOLD]
+
+
+# ---------------------------------------------------------------------------
+# connections the stage would not draw
+# ---------------------------------------------------------------------------
+
+
+def _connect(user: Any, opened: OpenGraph, source: int, outlet: str, sink: int, inlet: str) -> None:
+    """Drop a link from ``outlet`` of node ``source`` on ``inlet`` of node ``sink``, as the browser says."""
+    browser_sends(
+        user,
+        EdgeCreatedEvent(
+            sourceNodeId=opened.nodes[source],
+            outletPinId=outlet,
+            sinkNodeId=opened.nodes[sink],
+            inletPinId=inlet,
+        ),
+        opened,
+    )
+
+
+async def test_a_data_edge_dropped_on_the_stage_is_refused_with_a_notice(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    edges = set(opened.entry.graph.edge_wrappers)
+
+    _connect(studio_user, opened, _ADD_A, "result", _ADD_B, "value_b")
+
+    assert set(opened.entry.graph.edge_wrappers) == edges
+    assert STAGE_EDGE_REFUSED in studio_user.notify.messages, "the user is told why"
+
+
+async def test_the_same_data_edge_dropped_on_the_patch_is_made(studio_user, studio):
+    opened = await open_graph_editor(
+        studio_user, studio, nodes=[_NOTE, _NOTE, _NOTE, _ADD, _ADD], prepare=_staged
+    )
+
+    _connect(studio_user, opened, _ADD_A, "result", _ADD_B, "value_b")
+
+    assert (opened.nodes[_ADD_A], opened.nodes[_ADD_B]) in {
+        (e.source_node_id, e.sink_node_id)
+        for e in opened.entry.graph.edge_wrappers.values()
+        if e.inlet_port_id == "value_b"
     }
-    g.edge_wrappers = {
-        "ab": _edge("ab", "a", "b"),
-        "ac": _edge("ac", "a", "c"),
-        "ab_patch": _edge("ab_patch", "a", "b", on_stage=False),
+
+
+async def test_an_annotation_link_dropped_on_the_stage_is_made(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+
+    _connect(studio_user, opened, _NOTE_B, "right_0", _NOTE_A, "left_0")
+
+    assert {"right_0"} == {
+        e.outlet_port_id
+        for e in opened.entry.graph.edge_wrappers.values()
+        if (e.source_node_id, e.sink_node_id) == (opened.nodes[_NOTE_B], opened.nodes[_NOTE_A])
     }
-    g.get_node_wrapper.side_effect = lambda nid: g.node_wrappers.get(nid)
-    g.get_edge_wrapper.side_effect = lambda eid: g.edge_wrappers.get(eid)
-    g.canvas_extent.return_value = (1000, 900)
-    g.library_compatibility_findings = []
-    return g
+    assert STAGE_EDGE_REFUSED not in studio_user.notify.messages
 
 
-def _layer(graph, channel=STAGE):
-    canvas_vue = MagicMock()
-    h = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=canvas_vue,
-        channel=channel,
-    )
-    h.mounted_at = {}  # type: ignore[attr-defined]
+async def test_a_node_made_on_the_stage_from_a_dragged_data_pin_is_not_wired(studio_user, studio):
+    """The drag ends without an edge, and the canvas is told to drop the dragged link."""
+    opened, log = await _open(studio_user, studio)
+    before_nodes, before_edges = set(opened.entry.graph.node_wrappers), set(opened.entry.graph.edge_wrappers)
 
-    def _add(node, position):
-        h.mounted_at[node.node_id] = position  # type: ignore[attr-defined]
-        h.node_panels[node.node_id] = MagicMock()
-        return True
-
-    h.add_node_visual = MagicMock(side_effect=_add)  # type: ignore[method-assign]
-    return h
-
-
-def _edge_ids(h):
-    """Edge ids sent in SyncAllEdgesEvents so far."""
-    ids: list[str] = []
-    for call in h.canvas_vue.emit_sync_event.call_args_list:
-        (event,), _ = call
-        if isinstance(event, SyncAllEdgesEvent):
-            ids.extend(p["id"] for p in event.edges)
-    return ids
-
-
-def test_only_on_stage_nodes_mount_in_sync_with_graph(graph):
-    h = _layer(graph)
-    h.sync_with_graph()
-    assert set(h.node_panels) == {"a", "b"}
-
-
-@pytest.mark.anyio
-async def test_only_on_stage_nodes_mount_in_chunked_sync(graph):
-    h = _layer(graph)
-    progress = []
-    await h.sync_with_graph_chunked(on_progress=lambda i, n: progress.append((i, n)))
-    assert set(h.node_panels) == {"a", "b"}
-    assert progress == [(1, 2), (2, 2)]
-
-
-def test_only_on_stage_edges_between_mounted_nodes_register(graph):
-    h = _layer(graph)
-    h.sync_with_graph()
-    assert set(h.edge_states) == {"ab"}
-    assert _edge_ids(h) == ["ab"]
-
-
-def test_resync_edges_sends_only_eligible_edges(graph):
-    h = _layer(graph)
-    h.resync_edges()
-    assert _edge_ids(h) == ["ab"]
-
-
-def test_add_edge_visual_refuses_an_ineligible_edge(graph):
-    h = _layer(graph)
-    assert h.add_edge_visual(graph.edge_wrappers["ac"]) is False
-    assert h.add_edge_visual(graph.edge_wrappers["ab_patch"]) is False
-    assert h.edge_states == {}
-    h.canvas_vue.emit_sync_event.assert_not_called()
-    assert h.add_edge_visual(graph.edge_wrappers["ab"]) is True
-
-
-def test_on_validated_registers_only_eligible_edges(graph):
-    h = _layer(graph)
-    h.on_validated(
-        ValidationResult(
-            nodes={},
-            edges={e: ChangeReason.EDGE_ADDED for e in graph.edge_wrappers},
-            validation_time_ms=0.0,
-        )
-    )
-    assert _edge_ids(h) == ["ab"]
-
-
-def test_counts_follow_the_filter(graph):
-    assert _layer(graph).included_node_count() == 2
-    assert _layer(graph).included_edge_count() == 1
-    assert _layer(graph, PATCH).included_node_count() == 3
-    assert _layer(graph, PATCH).included_edge_count() == 3
-
-
-@pytest.mark.anyio
-async def test_chunked_sync_waits_for_the_included_edge_count(graph):
-    h = _layer(graph)
-    waited = []
-
-    async def _wait(n):
-        waited.append(n)
-
-    h._await_client_drawn = _wait
-    await h.sync_with_graph_chunked()
-    assert waited == [1]
-
-
-def _stage_changed(*ids):
-    return ValidationResult(
-        nodes={i: ChangeReason.NODE_STAGE_CHANGED for i in ids}, edges={}, validation_time_ms=0.0
+    browser_sends(
+        studio_user,
+        NodeCreateRequestEvent(
+            registryKey=_ADD,
+            position={"x": 400, "y": 200},
+            pending_connection=_dragged_from(opened, opened.nodes[_ADD_A], "result"),
+        ),
+        opened,
     )
 
-
-def test_stage_change_mounts_and_unmounts(graph):
-    h = _layer(graph)
-    h.sync_with_graph()
-    h.canvas_vue.emit_sync_event.reset_mock()
-
-    graph.node_wrappers["c"].node.props.on_stage = True
-    graph.edge_wrappers["ac"].on_stage = True
-    h.on_validated(_stage_changed("c"))
-    assert "c" in h.node_panels
-    assert "ac" in h.edge_states
-    assert "ac" in _edge_ids(h)
-
-    graph.node_wrappers["c"].node.props.on_stage = False
-    h.on_validated(_stage_changed("c"))
-    assert "c" not in h.node_panels
-    assert "ac" not in h.edge_states
-    assert "ab" in h.edge_states  # untouched
-
-
-def test_stage_change_mounts_only_the_eligible_edges(graph):
-    h = _layer(graph)
-    h.sync_with_graph()
-    graph.edge_wrappers["ac"].on_stage = False
-    graph.node_wrappers["c"].node.props.on_stage = True
-    h.on_validated(_stage_changed("c"))
-    # ac is a data edge (not on stage), so it stays undrawn though both ends are mounted.
-    assert "c" in h.node_panels
-    assert "ac" not in h.edge_states
-
-
-def test_a_stage_change_during_a_chunked_load_mounts_the_node_but_sends_no_edges(graph):
-    """The chunked load sends every edge once its nodes are mounted; an earlier one has no pins yet."""
-    h = _layer(graph)
-    h.sync_with_graph()
-    h.mounting = True
-    graph.node_wrappers["c"].node.props.on_stage = True
-    graph.edge_wrappers["ac"].on_stage = True
-
-    h.on_validated(_stage_changed("c"))
-
-    assert "c" in h.node_panels
-    assert "ac" not in h.edge_states
-
-
-def test_a_patch_canvas_ignores_the_stage_reason(graph):
-    h = _layer(graph, PATCH)
-    h.on_validated(_stage_changed("c"))
-    h.add_node_visual.assert_not_called()
-    assert h.node_panels == {}
-
-
-def test_positions_are_translated_by_the_origin(graph):
-    h = _layer(graph)
-    h.sync_with_graph()
-    assert h.mounted_at == {"a": (200.0, 200.0), "b": (210.0, 220.0)}
-
-    resent = []
-    h.update_node_position = lambda nid, pos: resent.append((nid, pos))
-    graph.node_wrappers["a"].node.props.stage_x = 60.0
-    graph.node_wrappers["a"].node.props.stage_y = 100.0
-    h.resync_positions(["a"])
-    assert resent == [("a", (260.0, 300.0))]
-
-    resent.clear()
-    h.on_validated(ValidationResult(nodes={"a": ChangeReason.NODE_MOVED}, edges={}, validation_time_ms=0.0))
-    assert resent == [("a", (260.0, 300.0))]
-
-
-def test_a_drag_update_is_translated_back_into_stage_coordinates():
-    editor = MagicMock()
-    handlers = InteractionHandlers(edit_route(editor), channel=STAGE)
-    handlers.process_drag_update(UserDragUpdateEvent(positions={"a": {"x": 260.0, "y": 300.0}}))
-    editor.move_nodes_to.assert_called_once_with({"a": {"x": 60.0, "y": 100.0}}, STAGE)
-
-
-def test_a_patch_drag_update_is_untouched():
-    editor = MagicMock()
-    handlers = InteractionHandlers(edit_route(editor))
-    handlers.process_drag_update(UserDragUpdateEvent(positions={"a": {"x": 260.0, "y": 300.0}}))
-    editor.move_nodes_to.assert_called_once_with({"a": {"x": 260.0, "y": 300.0}}, PATCH)
-
-
-def test_each_canvas_applies_only_its_own_extent(graph):
-    stage, patch_layer = _layer(graph), _layer(graph, PATCH)
-    result = ValidationResult(nodes={}, edges={}, canvas_sizes={"stage": (700, 600)}, validation_time_ms=0.0)
-    with (
-        patch.object(stage, "_apply_canvas_resize") as s,
-        patch.object(patch_layer, "_apply_canvas_resize") as p,
-    ):
-        stage.on_validated(result)
-        patch_layer.on_validated(result)
-    s.assert_called_once_with(700, 600)
-    p.assert_not_called()
-
-
-_REFUSED = vl_module.STAGE_EDGE_REFUSED
-
-
-def _with_ports(graph, ports: dict[str, dict[str, bool]]) -> None:
-    """Give the mocked nodes real-looking ports: ``{node_id: {port_id: on_stage}}``."""
-    for node_id, by_id in ports.items():
-        graph.node_wrappers[node_id].node.ports = {
-            pid: SimpleNamespace(on_stage=on) for pid, on in by_id.items()
-        }
-
-
-def _create(h, editor, src="a", outlet="o", dst="b", inlet="i"):
-    from haywire.ui.components.graph.event_definitions import EdgeCreatedEvent
-
-    with patch.object(vl_module.ui, "notify") as notify:
-        h.process_edge_creation(
-            EdgeCreatedEvent(sourceNodeId=src, outletPinId=outlet, sinkNodeId=dst, inletPinId=inlet)
-        )
-    return notify
-
-
-def _gated_layer(graph, channel):
-    h = _layer(graph, channel)
-    editor = MagicMock()
-    editor.create_edge.return_value = True
-    h.route = edit_route(editor)
-    return h, editor
-
-
-def test_a_data_edge_is_refused_on_a_stage_canvas(graph):
-    _with_ports(graph, {"a": {"o": False}, "b": {"i": False}})
-
-    stage, stage_editor = _gated_layer(graph, STAGE)
-    notify = _create(stage, stage_editor)
-    stage_editor.create_edge.assert_not_called()
-    notify.assert_called_once_with(_REFUSED, type="warning")
-
-    patch_layer, patch_editor = _gated_layer(graph, PATCH)
-    _create(patch_layer, patch_editor)
-    patch_editor.create_edge.assert_called_once_with("a", "o", "b", "i")
-
-
-def test_an_annotation_link_is_created_on_stage(graph):
-    _with_ports(graph, {"a": {"bottom_0": True}, "b": {"top_0": True}})
-    stage, editor = _gated_layer(graph, STAGE)
-
-    _create(stage, editor, outlet="bottom_0", inlet="top_0")
-
-    editor.create_edge.assert_called_once_with("a", "bottom_0", "b", "top_0")
-
-
-def test_a_drop_on_an_annotation_open_slot_is_created_on_stage(graph):
-    # A side's open slot is an ADD[ANNOTATION] port, which travels on the annotation wire.
-    _with_ports(graph, {"a": {"bottom_0": True}, "b": {"left_3": True}})
-    stage, editor = _gated_layer(graph, STAGE)
-
-    _create(stage, editor, outlet="bottom_0", inlet="left_3")
-
-    editor.create_edge.assert_called_once()
-
-
-def test_an_auto_wire_from_a_data_pin_is_refused_on_stage(graph):
-    from haywire.ui.components.graph.event_definitions import SyncEdgeConnectCancelEvent
-
-    _with_ports(graph, {"a": {"o": False}})
-    stage, editor = _gated_layer(graph, STAGE)
-    stage.context = MagicMock()
-    new_node = MagicMock()
-    new_node.node_id = "new"
-    new_node.node.ports = {}
-    pending = {"pin_dir": "outlet", "wire": "", "data_type": "", "node_id": "a", "pin_id": "o"}
-
-    with patch.object(vl_module.ui, "notify") as notify:
-        stage._try_auto_wire(new_node, pending)
-
-    editor.create_edge.assert_not_called()
-    notify.assert_called_once_with(_REFUSED, type="warning")
-    sent = [call.args[0] for call in stage.canvas_vue.emit_sync_event.call_args_list]
-    assert any(isinstance(e, SyncEdgeConnectCancelEvent) for e in sent)
+    assert set(opened.entry.graph.node_wrappers) != before_nodes, "the node was made"
+    assert set(opened.entry.graph.edge_wrappers) == before_edges
+    assert STAGE_EDGE_REFUSED in studio_user.notify.messages, "the user is told why"
+    assert _sent(log, _stage(studio_user, opened), SyncEdgeConnectCancelEvent)

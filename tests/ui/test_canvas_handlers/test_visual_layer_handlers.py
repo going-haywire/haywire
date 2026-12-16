@@ -1,455 +1,350 @@
-"""Tests for VisualLayerHandlers — the pure-Python parts that don't require NiceGUI.
+"""A canvas follows its graph: each validation batch mounts, moves, redraws and removes what it names.
 
-NiceGUI-dependent methods (add_node_visual, update_node_position, etc.) are
-exercised through the integration/harness tests. Here we verify:
-- Initial state
-- read accessor (get_edge)
-- Handler registration
-- on_validated dispatch for add/remove/moved/redraw cases
+The studio's tick validates the graph and hands each canvas the batch; the canvas puts a card where
+its node is, sends the browser the edges added and removed, moves a card whose node moved (even
+when the batch records another reason for it), grows with the graph, and tells the session's panels
+when the selected node is redrawn, unless the user edited that node in the same batch. A Redraw,
+Revalidate or Reset from the canvas menu is passed on to the graph; a Reset of a node is the editor's,
+as one undoable step.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) receives each change through its graph
+or its editor, and each request from the browser as the canvas sends it; the test reads the cards,
+what the server sent the browser, and the graph.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
-from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
-from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
+from haybale_graph_editor.signals import ActiveNodeRedrawn
 from haywire.core.graph.types import ChangeReason, ValidationResult
-from haywire.core.node.layout import LayoutChannel
+from haywire.core.node.layout import PATCH, STAGE
 from haywire.ui.components.graph.event_definitions import (
+    BaseGraphEvent,
     ElementRedrawEvent,
     ElementResetEvent,
     ElementRevalidateEvent,
+    NodeCreateRequestEvent,
+    NodesMeasuredEvent,
+    SelectionChangedEvent,
+    SyncAllEdgesEvent,
+    SyncEdgeRemovalEvent,
+    SyncNodePositionEvent,
+    SyncNodeRemovalEvent,
 )
-from tests.conftest import edit_route
-
-pytestmark = pytest.mark.unit
-
-SWAPPED = LayoutChannel(
-    "swapped", x="posY", y="posX", width="height", height="width", size_adapt="size_adapt", z="z"
+from tests.graph_editor.real_editor import (
+    BrowserLog,
+    OpenGraph,
+    browser_sends,
+    canvas_of,
+    open_graph_editor,
+    record_browser,
 )
+from tests.graph_editor.test_graph_editor_views import _on_stage, _show
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ADD = "haybale-testing:node:AddFloatProbeNode"  # inlets value_a, value_b; outlet result
 
 
-@pytest.fixture
-def canvas_vue():
-    return MagicMock()
+def _wired(entry: Any) -> None:
+    first, second = entry.graph.node_wrappers
+    assert entry.editor.create_edge(first, "result", second, "value_a")
 
 
-@pytest.fixture
-def graph():
-    g = MagicMock()
-    g.edge_wrappers = {}
-    return g
+async def _open(user: Any, studio: Any, **kwargs: Any) -> tuple[OpenGraph, BrowserLog]:
+    """Two adders joined by an edge, validated; the browser recorded from then on."""
+    opened = await open_graph_editor(user, studio, nodes=[_ADD, _ADD], prepare=_wired, **kwargs)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    return opened, record_browser(user)
 
 
-@pytest.fixture
-def handler(graph, canvas_vue):
-    return VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=canvas_vue,
-    )
+def _ticked(opened: OpenGraph) -> None:
+    """Run the graph's validation, as the studio's tick does; each canvas follows the batch."""
+    opened.entry.graph.force_validation()
+
+
+def _cards(canvas: Any) -> dict[str, Any]:
+    """The element holding each node's card on ``canvas``, by node id."""
+    cards: dict[str, Any] = {}
+    for el in canvas.descendants():
+        if "data-node-id" in el.props:
+            cards.setdefault(el.props["data-node-id"], el)  # the card comes before its pins
+    return cards
+
+
+def _at(card: Any) -> tuple[str, str]:
+    return card.style["left"], card.style["top"]
+
+
+def _sent(log: BrowserLog, event: type[BaseGraphEvent]) -> list[dict[str, Any]]:
+    return log.of_type(event.event_type)
+
+
+def _edges_sent(log: BrowserLog) -> list[str]:
+    return [edge["edge_id"] for batch in _sent(log, SyncAllEdgesEvent) for edge in batch["edges"]]
+
+
+def _edge(opened: OpenGraph) -> str:
+    (edge,) = opened.entry.graph.edge_wrappers
+    return edge
+
+
+def _batches(opened: OpenGraph) -> list[ValidationResult]:
+    """Each validation batch of the graph from now on, as the canvases receive it."""
+    batches: list[ValidationResult] = []
+    opened.entry.graph.subscribe_to_validation(batches.append)
+    return batches
 
 
 # ---------------------------------------------------------------------------
-# Initial state
+# cards and edges follow the graph
 # ---------------------------------------------------------------------------
 
 
-def _place(wrapper, x: float, y: float) -> None:
-    """Give a mock node a props whose ``get_position`` reads ``posX``/``posY`` like the real one."""
-    props = wrapper.node.props
-    props.posX, props.posY = x, y
-    props.get_position.side_effect = lambda channel=None: (
-        getattr(props, channel.x),
-        getattr(props, channel.y),
-    )
+async def test_a_node_made_in_the_graph_gets_a_card_where_the_node_is(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    before = set(opened.entry.graph.node_wrappers)
+
+    browser_sends(studio_user, NodeCreateRequestEvent(registryKey=_ADD, position={"x": 640, "y": 480}))
+    _ticked(opened)
+
+    (new,) = set(opened.entry.graph.node_wrappers) - before
+    x, y = opened.entry.graph.get_node_wrapper(new).node.props.get_position(PATCH)
+    assert _at(_cards(canvas_of(studio_user))[new]) == (f"{x}px", f"{y}px")
 
 
-def test_initial_node_panels_empty(handler):
-    assert handler.node_panels == {}
+async def test_a_node_removed_from_the_graph_takes_its_card_and_edges_with_it(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
+    node, edge = opened.nodes[0], _edge(opened)
+
+    assert opened.entry.editor.remove_elements([node], [])
+    _ticked(opened)
+
+    assert node not in _cards(canvas_of(studio_user))
+    assert [sent["nodeId"] for sent in _sent(log, SyncNodeRemovalEvent)] == [node]
+    assert [sent["edge_id"] for sent in _sent(log, SyncEdgeRemovalEvent)] == [edge]
 
 
-def test_initial_edge_states_empty(handler):
-    assert handler.edge_states == {}
+async def test_an_edge_made_in_the_graph_is_sent_to_the_browser(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
+    first, second = opened.nodes
+
+    assert opened.entry.editor.create_edge(first, "result", second, "value_b")
+    _ticked(opened)
+
+    (added,) = set(opened.entry.graph.edge_wrappers) - {_edge_to(opened, "value_a")}
+    assert _edges_sent(log) == [added]
+
+
+async def test_an_edge_removed_from_the_graph_is_taken_from_the_browser(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
+    edge = _edge(opened)
+
+    assert opened.entry.editor.remove_elements([], [edge])
+    _ticked(opened)
+
+    assert [sent["edge_id"] for sent in _sent(log, SyncEdgeRemovalEvent)] == [edge]
+
+
+def _edge_to(opened: OpenGraph, inlet: str) -> str:
+    (edge,) = [e.edge_id for e in opened.entry.graph.edge_wrappers.values() if e.inlet_port_id == inlet]
+    return edge
 
 
 # ---------------------------------------------------------------------------
-# on_validated — node added
+# moves
 # ---------------------------------------------------------------------------
 
 
-def test_on_validated_node_added_calls_add_node_visual(handler, graph):
-    wrapper = MagicMock()
-    _place(wrapper, 100.0, 200.0)
-    graph.get_node_wrapper.return_value = wrapper
-
-    with patch.object(handler, "add_node_visual") as mock_add:
-        result = ValidationResult(
-            nodes={"n1": ChangeReason.NODE_ADDED},
-            edges={},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_add.assert_called_once_with(wrapper.node, (100.0, 200.0))
+def _redraw(opened: OpenGraph, node: str) -> None:
+    opened.entry.graph.request_node_redraw(node)
 
 
-def test_on_validated_skips_node_add_if_panel_exists(handler, graph):
-    """If node already has a panel, don't add it again."""
-    handler.node_panels["n1"] = MagicMock()
-    wrapper = MagicMock()
-    graph.get_node_wrapper.return_value = wrapper
-
-    with patch.object(handler, "add_node_visual") as mock_add:
-        result = ValidationResult(
-            nodes={"n1": ChangeReason.NODE_ADDED},
-            edges={},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_add.assert_not_called()
+def _revalidate(opened: OpenGraph, node: str) -> None:
+    opened.entry.graph.request_node_revalidation(node)
 
 
-def test_node_moved_reads_the_canvas_channel(graph, canvas_vue):
-    handler = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=canvas_vue,
-        channel=SWAPPED,
-    )
-    handler.node_panels["n1"] = MagicMock()
-    wrapper = MagicMock()
-    _place(wrapper, 100.0, 200.0)
-    graph.get_node_wrapper.return_value = wrapper
-
-    with patch.object(handler, "update_node_position") as mock_update:
-        handler.on_validated(
-            ValidationResult(
-                nodes={"n1": ChangeReason.NODE_MOVED},
-                edges={},
-                validation_time_ms=0.0,
-            )
-        )
-    mock_update.assert_called_once_with("n1", (200.0, 100.0))
+def _hide_a_port(opened: OpenGraph, node: str) -> None:
+    assert opened.entry.editor.set_port_hidden(node, "value_b", True)
 
 
 @pytest.mark.parametrize(
-    "reason",
-    [
-        ChangeReason.NODE_VALIDATION_REQUESTED,
-        ChangeReason.NODE_LAYOUT_CHANGED,
-        ChangeReason.NODE_REDRAW_REQUESTED,
-        ChangeReason.NODE_STAGE_CHANGED,
-    ],
+    "also", [_redraw, _revalidate, _hide_a_port], ids=["redraw", "revalidate", "layout"]
 )
-def test_a_move_batched_with_another_reason_still_moves_the_card(handler, graph, reason):
-    """A batch keeps one reason per node; a higher or later one must not lose the move."""
-    handler.node_panels["n1"] = MagicMock(position=(0.0, 0.0))
-    wrapper = MagicMock()
-    _place(wrapper, 100.0, 200.0)
-    graph.get_node_wrapper.return_value = wrapper
+async def test_a_node_moved_in_a_batch_that_records_another_reason_for_it_still_moves_its_card(
+    studio_user, studio, also: Callable[[OpenGraph, str], None]
+):
+    """A batch keeps one reason per node: a move must survive a reason that outranks it."""
+    opened, _log = await _open(studio_user, studio)
+    node = opened.nodes[0]
+    batches = _batches(opened)
 
-    with patch.object(handler, "update_node_position") as mock_update:
-        handler.on_validated(ValidationResult(nodes={"n1": reason}, edges={}, validation_time_ms=0.0))
+    assert opened.entry.editor.move_nodes_to({node: {"x": 700.0, "y": 300.0}})
+    also(opened, node)
+    _ticked(opened)
 
-    mock_update.assert_called_once_with("n1", (100.0, 200.0))
+    (batch,) = batches
+    assert batch.nodes[node] is not ChangeReason.NODE_MOVED, "the move was outranked"
+    assert _at(_cards(canvas_of(studio_user))[node]) == ("700.0px", "300.0px")
 
 
-def test_a_card_already_in_place_is_not_repositioned(handler, graph):
-    handler.node_panels["n1"] = MagicMock(position=(100.0, 200.0))
-    wrapper = MagicMock()
-    _place(wrapper, 100.0, 200.0)
-    graph.get_node_wrapper.return_value = wrapper
+async def test_a_card_already_where_its_node_is_is_not_sent_again(studio_user, studio):
+    opened, log = await _open(studio_user, studio)
 
-    with patch.object(handler, "update_node_position") as mock_update:
-        handler.on_validated(
-            ValidationResult(
-                nodes={"n1": ChangeReason.NODE_VALIDATION_REQUESTED}, edges={}, validation_time_ms=0.0
-            )
-        )
+    _redraw(opened, opened.nodes[0])
+    _ticked(opened)
 
-    mock_update.assert_not_called()
+    assert _sent(log, SyncNodePositionEvent) == []
 
 
-def test_resync_positions_and_size_use_the_channel(graph, canvas_vue):
-    handler = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=canvas_vue,
-        channel=SWAPPED,
-    )
-    wrapper = MagicMock()
-    _place(wrapper, 10.0, 20.0)
-    graph.get_node_wrapper.return_value = wrapper
-    with patch.object(handler, "update_node_position") as mock_update:
-        handler.resync_positions(["n1"])
-    mock_update.assert_called_once_with("n1", (20.0, 10.0))
+async def test_a_move_keeps_the_cards_stacking_order(studio_user, studio):
+    """The card's z-index is its place in the stack, which the card writes; a move writes its position."""
+    opened, _log = await _open(studio_user, studio)
+    node = opened.nodes[1]
+    card = _cards(canvas_of(studio_user))[node]
+    stacked = card.style.get("z-index")
+    assert stacked is not None, "the card is stacked"
 
-    ui_node = MagicMock()
-    ui_node.wrapper.node.props = SimpleNamespace(size_adapt="manual", width=1.0, height=2.0)
-    handler.node_panels["n1"] = ui_node
-    handler.resync_size("n1")
-    (event,), _ = canvas_vue.emit_sync_event.call_args
-    assert (event.width, event.height) == (2.0, 1.0)
+    assert opened.entry.editor.move_nodes_to({node: {"x": 500.0, "y": 600.0}})
+    _ticked(opened)
 
+    assert _at(card) == ("500.0px", "600.0px")
+    assert card.style.get("z-index") == stacked
 
-def test_nodes_measured_writes_the_channel_size_fields(graph, canvas_vue):
-    handler = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(MagicMock()),
-        skin_factory=MagicMock(),
-        canvas_vue=canvas_vue,
-        channel=SWAPPED,
-    )
-    props = SimpleNamespace(size_adapt="auto", width=10.0, height=10.0)
-    ui_node = MagicMock()
-    ui_node.wrapper.node.props = props
-    handler.node_panels["n1"] = ui_node
-    handler.process_nodes_measured(
-        SimpleNamespace(measurements=[{"nodeId": "n1", "width": 300.0, "height": 50.0}])
-    )
-    assert (props.height, props.width) == (300.0, 50.0)
 
+async def test_a_node_moved_far_grows_the_canvas_and_its_viewport(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    canvas = canvas_of(studio_user)
 
-# ---------------------------------------------------------------------------
-# on_validated — node removed
-# ---------------------------------------------------------------------------
+    assert opened.entry.editor.move_nodes_to({opened.nodes[0]: {"x": 9000.0, "y": 8000.0}})
+    _ticked(opened)
 
-
-def test_on_validated_node_removed_calls_remove_node_visual(handler):
-    handler.node_panels["n1"] = MagicMock()
-
-    with patch.object(handler, "remove_node_visual") as mock_remove:
-        result = ValidationResult(
-            nodes={"n1": ChangeReason.NODE_REMOVED},
-            edges={},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_remove.assert_called_once_with("n1")
-
-
-def test_on_validated_skips_node_remove_if_no_panel(handler):
-    with patch.object(handler, "remove_node_visual") as mock_remove:
-        result = ValidationResult(
-            nodes={"n_missing": ChangeReason.NODE_REMOVED},
-            edges={},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_remove.assert_not_called()
-
-
-# ---------------------------------------------------------------------------
-# on_validated — edge added / removed
-# ---------------------------------------------------------------------------
-
-
-def test_on_validated_edge_added_registers_edge_visual(handler, graph):
-    wrapper = MagicMock()
-    graph.get_edge_wrapper.return_value = wrapper
-
-    # The pass registers rather than emitting per edge: it collects payloads
-    # and sends one batched SyncAllEdgesEvent at the end.
-    with patch.object(handler, "_register_edge_visual") as mock_register:
-        result = ValidationResult(
-            nodes={},
-            edges={"e1": ChangeReason.EDGE_ADDED},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_register.assert_called_once_with(wrapper)
-
-
-def test_on_validated_edge_removed_calls_remove_edge_visual(handler):
-    handler.edge_states["e1"] = MagicMock()
-
-    with patch.object(handler, "remove_edge_visual") as mock_remove:
-        result = ValidationResult(
-            nodes={},
-            edges={"e1": ChangeReason.EDGE_REMOVED},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_remove.assert_called_once_with("e1")
-
-
-# ---------------------------------------------------------------------------
-# on_validated — canvas resize
-# ---------------------------------------------------------------------------
-
-
-def test_on_validated_applies_canvas_resize(handler, canvas_vue):
-    with patch.object(handler, "_apply_canvas_resize") as mock_resize:
-        result = ValidationResult(
-            nodes={},
-            edges={},
-            canvas_sizes={"patch": (1920, 1080)},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_resize.assert_called_once_with(1920, 1080)
-
-
-def test_apply_canvas_resize_updates_canvas_and_zoom_container(handler, canvas_vue):
-    """Canvas resize propagates to both the canvas and its zoom viewport."""
-    zoom_container = MagicMock()
-    canvas_vue.zoom_container = zoom_container
-
-    handler._apply_canvas_resize(1920, 1080)
-
-    canvas_vue.set_canvas_size.assert_called_once_with(1920, 1080)
-    zoom_container.set_canvas_size.assert_called_once_with(1920, 1080)
-
-
-def test_on_validated_no_resize_when_no_canvas_sizes(handler):
-    with patch.object(handler, "_apply_canvas_resize") as mock_resize:
-        result = ValidationResult(
-            nodes={},
-            edges={},
-            validation_time_ms=0.0,
-        )
-        handler.on_validated(result)
-        mock_resize.assert_not_called()
-
-
-# ---------------------------------------------------------------------------
-# ElementRedraw / Reset / Revalidate — graph request forwarding
-# ---------------------------------------------------------------------------
-
-
-def test_process_update_element_redraw_calls_graph(handler, graph):
-    handler.process_update_element(ElementRedrawEvent(nodes=["n1"], edges=["e1"]))
-    graph.request_node_redraw.assert_called_once_with("n1")
-    graph.request_edge_redraw.assert_called_once_with("e1")
-
-
-def _reset_handler(graph, canvas_vue, mode):
-    from haywire.core.access import LevelMode
-
-    editor = MagicMock()
-    handler = VisualLayerHandlers(
-        graph=graph,
-        route=edit_route(editor, getattr(LevelMode, mode)),
-        skin_factory=MagicMock(),
-        canvas_vue=canvas_vue,
-    )
-    return handler, editor
-
-
-def test_a_reset_event_goes_through_the_editor(graph, canvas_vue):
-    """A node Reset is one undoable step, so it is the editor's to run."""
-    handler, editor = _reset_handler(graph, canvas_vue, "EDIT")
-
-    handler.process_update_element(ElementResetEvent(nodes=["n1", "n2"], edges=["e1"]))
-
-    editor.reset_nodes.assert_called_once_with(["n1", "n2"])
-    graph.request_node_rebuild.assert_not_called()
-    graph.request_edge_reset.assert_called_once_with("e1")
-
-
-def test_a_reset_below_edit_does_nothing_to_nodes(graph, canvas_vue):
-    handler, editor = _reset_handler(graph, canvas_vue, "VIEW")
-
-    handler.process_update_element(ElementResetEvent(nodes=["n1"], edges=[]))
-
-    editor.reset_nodes.assert_not_called()
-    graph.request_node_rebuild.assert_not_called()
-
-
-def test_process_update_element_revalidate_calls_graph(handler, graph):
-    handler.process_update_element(ElementRevalidateEvent(nodes=[], edges=["e1"]))
-    graph.request_edge_revalidation.assert_called_once_with("e1")
-
-
-# ---------------------------------------------------------------------------
-# Handler registration
-# ---------------------------------------------------------------------------
-
-
-def test_visual_layer_events_are_registered(handler):
-    result = build_event_handler_map([handler])
-    assert "userRemove" in result
-    assert "nodeCreateRequest" in result
-    assert "edgeCreated" in result
-    assert "elementRedraw" in result
-    assert "elementReset" in result
-    assert "elementRevalidate" in result
-
-
-def test_a_move_leaves_the_z_index_alone(handler, canvas_vue):
-    """The card's z-index is its stacking order, written by the card; a move writes position only."""
-    ui_node = MagicMock()
-    handler.node_panels["n1"] = ui_node
-
-    handler.update_node_position("n1", (10.0, 20.0))
-
-    styles = [call.args[0] for call in ui_node.container.style.call_args_list if call.args]
-    assert styles, "the move should restyle the container"
-    assert all("z-index" not in style for style in styles)
-
-
-# ---------------------------------------------------------------------------
-# on_validated — redrawn nodes reported to on_nodes_redrawn
-# ---------------------------------------------------------------------------
-
-
-def _reported(handler, graph, result: ValidationResult) -> list:
-    """Run ``on_validated`` and return each list of wrappers ``on_nodes_redrawn`` received."""
-    graph.get_node_wrapper.side_effect = lambda node_id: SimpleNamespace(node_id=node_id)
-    calls: list = []
-    handler.on_nodes_redrawn = calls.append
-    handler.on_validated(result)
-    return [[w.node_id for w in wrappers] for wrappers in calls]
-
-
-def test_a_redraw_request_is_reported_whether_or_not_the_canvas_draws_the_node(handler, graph):
-    result = ValidationResult(nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED})
-
-    assert _reported(handler, graph, result) == [["n1"]]
-
-
-def test_a_node_a_user_edited_in_the_batch_is_not_reported(handler, graph):
-    result = ValidationResult(
-        nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED, "n2": ChangeReason.NODE_REDRAW_REQUESTED},
-        edited_nodes=frozenset({"n1"}),
+    size = (canvas.props["canvasWidth"], canvas.props["canvasHeight"])
+    assert size[0] > 9000
+    assert size[1] > 8000
+    zoom = canvas.zoom_container
+    assert (zoom.props["canvasWidth"], zoom.props["canvasHeight"]) == size, (
+        "the viewport pans the whole canvas"
     )
 
-    assert _reported(handler, graph, result) == [["n2"]]
+
+# ---------------------------------------------------------------------------
+# sizes measured in the browser
+# ---------------------------------------------------------------------------
+
+
+async def test_a_size_the_stage_measures_is_the_stage_cards_size_only(studio_user, studio):
+    opened = await open_graph_editor(studio_user, studio, nodes=[_ADD], prepare=_on_stage(0))
+    _show(studio_user, "stage")
+    node = opened.nodes[0]
+    props = opened.entry.graph.get_node_wrapper(node).node.props
+    patch_size = (getattr(props, PATCH.width), getattr(props, PATCH.height))
+    assert await eventually(lambda: node in _cards(canvas_of(studio_user)))
+
+    browser_sends(
+        studio_user, NodesMeasuredEvent(measurements=[{"nodeId": node, "width": 321.0, "height": 123.0}])
+    )
+
+    assert (getattr(props, STAGE.width), getattr(props, STAGE.height)) == (321.0, 123.0)
+    assert (getattr(props, PATCH.width), getattr(props, PATCH.height)) == patch_size
+
+
+# ---------------------------------------------------------------------------
+# the selected node's redraw, for the session's panels
+# ---------------------------------------------------------------------------
+
+
+async def test_a_redraw_of_the_selected_node_the_user_edited_in_the_same_batch_tells_the_panels_nothing(
+    studio_user, studio
+):
+    """The user is typing in that node's panel; rebuilding the panels would take the field away."""
+    opened, _log = await _open(studio_user, studio)
+    node = opened.nodes[0]
+    browser_sends(
+        studio_user, SelectionChangedEvent(selectedNodes=[node], selectedEdges=[], activeNodeId=node)
+    )
+    heard: list[Any] = []
+    opened.session.subscribe(ActiveNodeRedrawn, heard.append)
+
+    assert opened.entry.editor.set_property(node, "value_b", 3.0)
+    _redraw(opened, node)
+    _ticked(opened)
+
+    assert heard == []
+
+
+# ---------------------------------------------------------------------------
+# Redraw, Revalidate and Reset from the canvas menu
+# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "reason",
+    ("event", "node_reason", "edge_reason"),
     [
-        ChangeReason.NODE_MOVED,
-        ChangeReason.NODE_VALUE_CHANGED,
-        ChangeReason.NODE_LAYOUT_CHANGED,
-        ChangeReason.NODE_STAGE_CHANGED,
-        ChangeReason.NODE_REMOVED,
+        (ElementRedrawEvent, ChangeReason.NODE_REDRAW_REQUESTED, ChangeReason.EDGE_REDRAW_REQUESTED),
+        (
+            ElementRevalidateEvent,
+            ChangeReason.NODE_VALIDATION_REQUESTED,
+            ChangeReason.EDGE_VALIDATION_REQUESTED,
+        ),
     ],
+    ids=["redraw", "revalidate"],
 )
-def test_other_reasons_are_not_reported(handler, graph, reason):
-    assert _reported(handler, graph, ValidationResult(nodes={"n1": reason})) == []
+@pytest.mark.parametrize("element", ["node", "edge"])
+async def test_a_request_from_the_canvas_menu_reaches_the_graph(
+    studio_user, studio, event, node_reason, edge_reason, element
+):
+    """Asked of one element at a time: a node's revalidation names its edges too."""
+    opened, _log = await _open(studio_user, studio)
+    node, edge = opened.nodes[0], _edge(opened)
+    batches = _batches(opened)
+
+    browser_sends(
+        studio_user,
+        event(nodes=[node] if element == "node" else [], edges=[edge] if element == "edge" else []),
+    )
+    _ticked(opened)
+
+    (batch,) = batches
+    if element == "node":
+        assert batch.nodes[node] is node_reason
+    else:
+        assert batch.edges[edge] is edge_reason
 
 
-def test_a_node_no_longer_in_the_graph_is_not_reported(handler, graph):
-    calls: list = []
-    handler.on_nodes_redrawn = calls.append
-    graph.get_node_wrapper.return_value = None
+async def test_a_reset_from_the_canvas_menu_resets_the_edge(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    edge = _edge(opened)
+    batches = _batches(opened)
 
-    handler.on_validated(ValidationResult(nodes={"gone": ChangeReason.NODE_REDRAW_REQUESTED}))
+    browser_sends(studio_user, ElementResetEvent(nodes=[], edges=[edge]))
+    _ticked(opened)
 
-    assert calls == []
+    (batch,) = batches
+    assert batch.edges[edge] is ChangeReason.EDGE_RESET_REQUESTED
 
 
-def test_without_a_callback_a_redraw_reports_nothing(handler, graph):
-    graph.get_node_wrapper.return_value = SimpleNamespace(node_id="n1")
+async def test_a_reset_of_a_node_from_the_canvas_menu_is_one_undoable_step(studio_user, studio):
+    opened, _log = await _open(studio_user, studio)
+    node = opened.nodes[1]
+    initial = _value_b(opened, node)
+    assert opened.entry.editor.set_property(node, "value_b", initial + 7.0)
+    _ticked(opened)
+    opened.entry.editor.add_fence()  # the edit was an earlier gesture: steps close in time group
 
-    # Must not raise.
-    handler.on_validated(ValidationResult(nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED}))
+    browser_sends(studio_user, ElementResetEvent(nodes=[node], edges=[]))
+    _ticked(opened)
+
+    assert _value_b(opened, node) == initial
+    assert opened.entry.editor.undo()
+    _ticked(opened)
+    assert _value_b(opened, node) == initial + 7.0, "one Undo puts the edit back"
+
+
+def _value_b(opened: OpenGraph, node: str) -> Any:
+    return opened.entry.graph.get_node_wrapper(node).node.ports["value_b"].data.get_own_value()

@@ -1,57 +1,38 @@
-"""Tests for the unified SelectionMenu command panels (count-aware labels,
-batch redraw/revalidate/reset, poll contracts).
+"""The selection menu's commands: where the batch commands sit, what each row counts, which key it names.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens the menu as the browser's
+right-click on a selection does, and the test reads its rows, found by their icons. The rows run
+only on a selection: the menu does not open on an empty one, so their greyed forms are never drawn
+there. What the Rebuild commands do is ``test_selection_toolbar_provider.py``'s.
 """
 
 from __future__ import annotations
 
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
+from nicegui import ui
 
-from haybale_graph_editor.panels.graph.menu.selection.rebuild import (
-    RebuildSelectionMenuPanel as RebuildSelectionPanel,
+from haybale_graph_editor.panels.graph.menu.selection.selection import selection_label
+from haywire.api.workbench import hui
+from haywire.core.signals import Copy, Delete
+from haywire.ui.components.graph.event_definitions import ContextMenuSelectedEvent
+from haywire.ui.components.popup.popup import Popup
+from tests.graph_editor.real_editor import browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_selection_toolbar_provider import (
+    _icon_of,
+    _is_row,
+    _opens_a_submenu,
+    _rows,
+    _submenu,
 )
-from haybale_graph_editor.panels.graph.menu.selection.rebuild import (
-    RedrawSelectionMenuPanel as RedrawSelectionPanel,
-)
-from haybale_graph_editor.panels.graph.menu.selection.rebuild import (
-    ResetSelectionMenuPanel as ResetSelectionPanel,
-)
-from haybale_graph_editor.panels.graph.menu.selection.rebuild import (
-    RevalidateSelectionMenuPanel as RevalidateSelectionPanel,
-)
-from haybale_graph_editor.panels.graph.menu.selection.selection import (
-    DeleteSelectionMenuPanel as DeleteSelectionPanel,
-)
-from haybale_graph_editor.panels.graph.menu.selection.selection import (
-    selection_label,
-)
-from haybale_graph_editor.surfaces import SelectionActions, SelectionDevelopMenu, SelectionRebuildMenu
+from tests.ui.user_wait import eventually
 
+pytestmark = pytest.mark.integration
 
-@pytest.mark.parametrize(
-    "panel_cls",
-    [RedrawSelectionPanel, RevalidateSelectionPanel, ResetSelectionPanel],
-)
-def test_batch_panel_registration(panel_cls):
-    """The three batch commands sit on the Rebuild submenu, not flat on the menu."""
-    assert panel_cls.class_identity.surface is SelectionRebuildMenu
-    assert SelectionRebuildMenu.provides is SelectionActions
-
-
-def test_rebuild_panel_hosts_the_batch_submenu():
-    """The row sits on the Develop submenu and declares what it renders —
-    render_surface refuses any surface not listed in hosts=.
-    """
-    assert RebuildSelectionPanel.class_identity.surface is SelectionDevelopMenu
-    assert RebuildSelectionPanel.class_identity.hosts == (SelectionRebuildMenu,)
-    assert SelectionDevelopMenu.provides is SelectionActions
-
-
-def test_rebuild_panel_polls_like_the_commands_it_hosts():
-    assert RebuildSelectionPanel.poll(_ctx_with_selection(["n1"], [])) is True
-    assert RebuildSelectionPanel.poll(_ctx_with_selection([], [])) is False
+_PRINT = "haybale-testing:node:PrintProbeNode"
+_AT: dict[str, Any] = {"screenX": 1, "screenY": 2, "canvasX": 3, "canvasY": 4}
 
 
 @pytest.mark.parametrize(
@@ -65,94 +46,69 @@ def test_selection_label_counts_a_plural_selection_of_one_kind(n_nodes, n_edges,
     assert (str(n_nodes or n_edges) in label) is shows_count
 
 
-def _ctx_with_selection(nodes, edges):
-    """Minimal SessionContext stub exposing data[EditState] -> selection sets."""
-    from types import SimpleNamespace
-
-    edit = SimpleNamespace(selected_nodes=set(nodes), selected_edges=set(edges), active_node=None)
-    data = MagicMock()
-    data.__getitem__.return_value = edit
-    return SimpleNamespace(data=data)
-
-
-def test_batch_panels_poll_true_when_nodes_selected():
-    ctx = _ctx_with_selection(["n1"], [])
-    assert RedrawSelectionPanel.poll(ctx) is True
-    assert RevalidateSelectionPanel.poll(ctx) is True
-    assert ResetSelectionPanel.poll(ctx) is True
+async def _menu_on(user: Any, studio: Any, count: int) -> Popup:
+    """Right-click a selection of ``count`` nodes; return the menu that opened."""
+    opened = await open_graph_editor(user, studio, nodes=[_PRINT] * count)
+    browser_sends(user, ContextMenuSelectedEvent(**_AT, selectedNodes=opened.nodes, selectedEdges=[]))
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (menu,) = _open_popups(user)
+    return menu
 
 
-def test_batch_panels_poll_false_when_nothing_selected():
-    ctx = _ctx_with_selection([], [])
-    assert RedrawSelectionPanel.poll(ctx) is False
-    assert RevalidateSelectionPanel.poll(ctx) is False
-    assert ResetSelectionPanel.poll(ctx) is False
+def _submenus(within: Any, icon: str) -> list[Any]:
+    """The rows under ``within`` that open a submenu and show ``icon``."""
+    return [
+        el for el in within.descendants() if _is_row(el) and _opens_a_submenu(el) and _icon_of(el) == icon
+    ]
 
 
-def test_copy_and_delete_panels_use_count_aware_labels(monkeypatch):
-    """Copy/Delete panel draw() renders a count-aware label via selection_label."""
-    import haybale_graph_editor.panels.graph.menu.selection.selection as sa
-    from haybale_graph_editor.panels.graph.menu.selection.selection import (
-        CopySelectionMenuPanel as CopySelectionPanel,
-    )
-
-    rendered_labels = []
-
-    class _FakeLayout:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    def _fake_menu_row(label, **kwargs):
-        rendered_labels.append(label)
-
-    monkeypatch.setattr(sa.hui, "menu_row", _fake_menu_row)
-
-    ctx = _ctx_with_selection(["n1", "n2", "n3"], [])
-    actions = MagicMock()
-
-    panel = DeleteSelectionPanel()
-    panel.actions = actions
-    panel.draw(ctx, cast(Any, _FakeLayout()))
-
-    panel2 = CopySelectionPanel()
-    panel2.actions = actions
-    panel2.draw(ctx, cast(Any, _FakeLayout()))
-
-    assert "Delete 3 Nodes" in rendered_labels
-    assert "Copy 3 Nodes" in rendered_labels
+def _outermost(rows: list[Any]) -> Any:
+    """The one row of ``rows`` no other of them holds (Develop holds Edit Source, which shares its icon)."""
+    (outer,) = [row for row in rows if not any(row in list(other.descendants()) for other in rows)]
+    return outer
 
 
-@pytest.mark.parametrize("disabled", [False, True])
-def test_copy_and_delete_rows_carry_their_keyboard_command(monkeypatch, disabled):
-    """Both forms of the Copy/Delete rows name the command whose shortcut they show."""
-    import haybale_graph_editor.panels.graph.menu.selection.selection as sa
-    from haybale_graph_editor.panels.graph.menu.selection.selection import (
-        CopySelectionMenuPanel as CopySelectionPanel,
-    )
-    from haywire.core.signals import Copy, Delete
+def _texts(element: Any) -> list[str]:
+    return [el.text for el in element.descendants() if getattr(el, "text", "")]
 
-    commands = []
 
-    class _FakeLayout:
-        def __enter__(self):
-            return self
+@pytest.mark.anyio
+async def test_the_rebuild_commands_sit_in_the_develop_submenu(studio_user, studio):
+    menu = await _menu_on(studio_user, studio, 1)
 
-        def __exit__(self, *a):
-            return False
+    develop = _outermost(_submenus(menu, hui.icon.node_source))
+    rebuild = _submenu(menu, hui.icon.refresh)
 
-    def _fake_menu_row(label, **kwargs):
-        commands.append(kwargs.get("command"))
+    assert rebuild in list(develop.descendants())
+    assert _rows(rebuild, hui.icon.node_status), "Revalidate is among the Rebuild commands"
 
-    monkeypatch.setattr(sa.hui, "menu_row", _fake_menu_row)
 
-    ctx = _ctx_with_selection([] if disabled else ["n1"], [])
-    for panel_cls in (CopySelectionPanel, DeleteSelectionPanel):
-        panel = panel_cls()
-        panel.actions = MagicMock()
-        draw = panel.draw_disabled if disabled else panel.draw
-        draw(ctx, cast(Any, _FakeLayout()))
+@pytest.mark.anyio
+async def test_copy_and_delete_count_the_nodes_they_act_on(studio_user, studio):
+    menu = await _menu_on(studio_user, studio, 3)
 
-    assert commands == [Copy, Delete]
+    (copy,) = _rows(menu, hui.icon.copy)
+    (delete,) = _rows(menu, hui.icon.delete)
+
+    assert any("3" in text for text in _texts(copy))
+    assert any("3" in text for text in _texts(delete))
+
+
+@pytest.mark.anyio
+async def test_copy_and_delete_each_show_their_own_commands_shortcut(studio_user, studio):
+    """The shortcut drawn on the row is the one the keyboard command answers to."""
+    menu = await _menu_on(studio_user, studio, 1)
+    assert studio_user.client is not None
+    with studio_user.client:
+        with ui.element() as copy_keys:
+            hui.key_hint(Copy)
+        with ui.element() as delete_keys:
+            hui.key_hint(Delete)
+    assert _texts(copy_keys), "Copy has a default shortcut"
+    assert _texts(copy_keys) != _texts(delete_keys)
+
+    (copy,) = _rows(menu, hui.icon.copy)
+    (delete,) = _rows(menu, hui.icon.delete)
+
+    assert set(_texts(copy_keys)) <= set(_texts(copy))
+    assert set(_texts(delete_keys)) <= set(_texts(delete))

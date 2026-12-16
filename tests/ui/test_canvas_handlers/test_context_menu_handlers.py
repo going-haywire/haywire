@@ -1,165 +1,160 @@
-"""Tests for IContextMenuProvider protocol and ContextMenuHandlers.
+"""A right-click opens the menu of what was clicked: the canvas, an edge, or the selection.
 
-ContextMenuHandlers translates canvas events into intent calls on an
-IContextMenuProvider. The provider decides how to surface the menu
-(currently PopupContextMenu; future: session-context-driven panels).
+A real graph editor (``tests/graph_editor/real_editor.py``) receives each right-click as the
+canvas's Vue component sends it, and the test reads the menu that opened (where it opened, the
+rows it shows) and what a row does.
 """
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.editors.graph_canvas.event_handlers import build_event_handler_map
-from haybale_graph_editor.editors.graph_canvas.handlers.context_menu import (
-    ContextMenuHandlers,
-    IContextMenuProvider,
-)
+from haywire.api.workbench import hui
+from haywire.core.types.enums import Propagation
 from haywire.ui.components.graph.event_definitions import (
     ContextMenuCanvasEvent,
     ContextMenuEdgeEvent,
     ContextMenuSelectedEvent,
+    SelectionChangedEvent,
 )
+from haywire.ui.components.popup.popup import Popup
+from tests.graph_editor.real_editor import OpenGraph, browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_selection_toolbar_provider import _icon_of, _is_row, _rows
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-# ---------------------------------------------------------------------------
-# Spy provider — records intent calls
-# ---------------------------------------------------------------------------
-
-
-class SpyProvider(IContextMenuProvider):
-    def __init__(self):
-        self.canvas_calls = []
-        self.edge_calls = []
-        self.selection_calls = []
-
-    def on_canvas_context(self, pos, canvas_pos, pending_connection=None):
-        self.canvas_calls.append((pos, canvas_pos))
-
-    def on_edge_context(self, pos, edge_id, edge, state, at_sink_end=False, canvas_pos=None):
-        self.edge_calls.append((pos, edge_id, edge, state))
-
-    def on_selection_context(self, pos, nodes, edges):
-        self.selection_calls.append((pos, nodes, edges))
+_ADD = "haybale-testing:node:AddFloatProbeNode"  # inlets value_a, value_b; outlet result
 
 
-@pytest.fixture
-def provider():
-    return SpyProvider()
+def _wired(entry: Any) -> None:
+    """A ``prepare`` feeding both inlets of the second adder from the first: one eager edge, one lazy."""
+    a, b = entry.graph.node_wrappers
+    assert entry.editor.create_edge(a, "result", b, "value_a")
+    assert entry.editor.create_edge(a, "result", b, "value_b")
+    lazy = next(e for e in entry.graph.edge_wrappers.values() if e.inlet_port_id == "value_b")
+    assert entry.editor.set_edge_propagation(lazy.edge_id, Propagation.LAZY)
 
 
-@pytest.fixture
-def visual_layer():
-    vl = MagicMock()
-    # default: edge not in the graph
-    vl.graph.get_edge_wrapper.return_value = None
-    return vl
+async def _opened(user: Any, studio: Any, *, wired: bool = False) -> OpenGraph:
+    opened = await open_graph_editor(user, studio, nodes=[_ADD, _ADD], prepare=_wired if wired else None)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    return opened
 
 
-@pytest.fixture
-def handler(visual_layer, provider):
-    return ContextMenuHandlers(visual_layer=visual_layer, provider=provider)
+async def _menu(user: Any) -> Popup:
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (menu,) = _open_popups(user)
+    return menu
 
 
-# ---------------------------------------------------------------------------
-# Canvas context menu
-# ---------------------------------------------------------------------------
+def _names(item: Any, label: str) -> bool:
+    """Whether the menu item ``item`` offers the node labelled ``label``, not a category holding it."""
+    inside = list(item.descendants())
+    if any(isinstance(el, ui.menu_item) for el in inside):
+        return False
+    return any(getattr(el, "text", "").endswith(f" {label}") for el in inside)
 
 
-def test_canvas_event_calls_on_canvas_context(handler, provider):
-    handler.process_context_menu(ContextMenuCanvasEvent(screenX=10, screenY=20, canvasX=100, canvasY=200))
-    assert len(provider.canvas_calls) == 1
-    pos, canvas_pos = provider.canvas_calls[0]
-    assert pos == (10, 20)
-    assert canvas_pos == (100, 200)
+def _edge_to(opened: OpenGraph, inlet: str) -> str:
+    return next(e.edge_id for e in opened.entry.graph.edge_wrappers.values() if e.inlet_port_id == inlet)
 
 
-# ---------------------------------------------------------------------------
-# Edge context menu
-# ---------------------------------------------------------------------------
+async def test_a_right_click_on_the_canvas_opens_its_menu_where_the_user_clicked(studio_user, studio):
+    await _opened(studio_user, studio)
+
+    browser_sends(studio_user, ContextMenuCanvasEvent(screenX=120, screenY=80, canvasX=900, canvasY=700))
+
+    menu = await _menu(studio_user)
+    assert (menu.props["initial-x"], menu.props["initial-y"]) == (120, 80)
 
 
-def test_edge_event_reads_visual_layer(handler, visual_layer):
-    """ContextMenuHandlers looks the edge up in the graph, not in a UI registry."""
-    handler.process_context_menu(
-        ContextMenuEdgeEvent(screenX=0, screenY=0, canvasX=0, canvasY=0, edge_id="e1")
+async def test_a_node_picked_from_the_canvas_menu_lands_where_the_canvas_was_clicked(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    label = opened.entry.graph.get_node_wrapper(opened.nodes[0]).node.class_identity.label
+    browser_sends(studio_user, ContextMenuCanvasEvent(screenX=120, screenY=80, canvasX=900, canvasY=700))
+    menu = await _menu(studio_user)
+    before = set(opened.entry.graph.node_wrappers)
+
+    (item,) = [el for el in menu.descendants() if isinstance(el, ui.menu_item) and _names(el, label)]
+    UserInteraction(studio_user, {item}, None).click()
+
+    (new,) = set(opened.entry.graph.node_wrappers) - before
+    assert opened.entry.graph.get_node_wrapper(new).node.props.get_position() == (900, 700)
+
+
+@pytest.mark.parametrize(
+    ("inlet", "icon"), [("value_a", hui.icon.edge_eager), ("value_b", hui.icon.edge_lazy)]
+)
+async def test_a_right_click_on_an_edge_opens_the_menu_of_that_edge(studio_user, studio, inlet, icon):
+    """The menu's Propagation row shows the mode of the edge clicked, of two edges in different modes."""
+    opened = await _opened(studio_user, studio, wired=True)
+
+    browser_sends(
+        studio_user,
+        ContextMenuEdgeEvent(screenX=1, screenY=2, canvasX=3, canvasY=4, edge_id=_edge_to(opened, inlet)),
     )
-    visual_layer.graph.get_edge_wrapper.assert_called_once_with("e1")
+
+    menu = await _menu(studio_user)
+    shown = [_icon_of(el) for el in menu.descendants() if _is_row(el)]
+    (other,) = {hui.icon.edge_eager, hui.icon.edge_lazy} - {icon}
+    assert icon in shown
+    assert other not in shown
 
 
-def test_edge_event_calls_on_edge_context_when_found(handler, provider, visual_layer):
-    """When the edge is found, on_edge_context is called with edge + state."""
-    mock_wrapper = MagicMock()
-    mock_wrapper.edge = "fake-edge-obj"
-    mock_wrapper.get_state.return_value = "fake-state"
-    visual_layer.graph.get_edge_wrapper.return_value = mock_wrapper
+async def test_a_right_click_on_an_edge_already_removed_opens_nothing(studio_user, studio):
+    """The browser can still show an edge the graph has dropped; its right-click arrives anyway."""
+    opened = await _opened(studio_user, studio, wired=True)
+    edge = _edge_to(opened, "value_a")
+    assert opened.entry.editor.remove_elements([], [edge])
 
-    handler.process_context_menu(
-        ContextMenuEdgeEvent(screenX=1, screenY=2, canvasX=10, canvasY=20, edge_id="e1")
+    browser_sends(
+        studio_user, ContextMenuEdgeEvent(screenX=1, screenY=2, canvasX=3, canvasY=4, edge_id=edge)
     )
-    assert len(provider.edge_calls) == 1
-    pos, edge_id, edge, state = provider.edge_calls[0]
-    assert edge_id == "e1"
-    assert edge == "fake-edge-obj"
-    assert state == "fake-state"
+
+    assert _open_popups(studio_user) == []
+    assert studio_user.notify.messages == [], "the right-click raised nothing"
 
 
-def test_edge_event_does_not_call_provider_when_edge_missing(handler, provider, visual_layer):
-    """When the edge is not in the graph, provider is not called (nothing to show)."""
-    visual_layer.graph.get_edge_wrapper.return_value = None
-    handler.process_context_menu(
-        ContextMenuEdgeEvent(screenX=0, screenY=0, canvasX=0, canvasY=0, edge_id="e_missing")
+async def test_a_right_click_on_a_selection_opens_its_menu_for_the_nodes_it_names(studio_user, studio):
+    """The right-click carries the selection; it wins over an older ``selectionChanged``."""
+    opened = await _opened(studio_user, studio)
+    first, second = opened.nodes
+    browser_sends(
+        studio_user, SelectionChangedEvent(selectedNodes=[first], selectedEdges=[], activeNodeId=first)
     )
-    assert len(provider.edge_calls) == 0
 
-
-# ---------------------------------------------------------------------------
-# Selection context menu
-# ---------------------------------------------------------------------------
-
-
-def test_selection_event_calls_on_selection_context(handler, provider):
-    handler.process_context_menu(
+    browser_sends(
+        studio_user,
         ContextMenuSelectedEvent(
-            screenX=3,
-            screenY=4,
-            canvasX=30,
-            canvasY=40,
-            selectedNodes=["n1", "n2"],
-            selectedEdges=["e1"],
-        )
+            screenX=1, screenY=2, canvasX=3, canvasY=4, selectedNodes=[first, second], selectedEdges=[]
+        ),
     )
-    assert len(provider.selection_calls) == 1
-    pos, nodes, edges = provider.selection_calls[0]
-    assert nodes == ["n1", "n2"]
-    assert edges == ["e1"]
+
+    menu = await _menu(studio_user)
+    (delete,) = _rows(menu, hui.icon.delete)
+    UserInteraction(studio_user, {delete}, None).click()
+
+    assert opened.entry.graph.node_wrappers == {}, "the menu's Delete removed both nodes"
 
 
-# ---------------------------------------------------------------------------
-# Protocol structure
-# ---------------------------------------------------------------------------
+async def test_a_second_right_click_replaces_the_open_menu(studio_user, studio):
+    """In the browser the right-click reaches the canvas through an open menu, which must close."""
+    opened = await _opened(studio_user, studio)
+    browser_sends(studio_user, ContextMenuCanvasEvent(screenX=1, screenY=2, canvasX=3, canvasY=4))
+    first = await _menu(studio_user)
 
+    browser_sends(
+        studio_user,
+        ContextMenuSelectedEvent(
+            screenX=5, screenY=6, canvasX=7, canvasY=8, selectedNodes=opened.nodes[:1], selectedEdges=[]
+        ),
+    )
 
-def test_provider_protocol_has_intent_methods():
-    """IContextMenuProvider declares all intent methods."""
-    import inspect
-
-    members = {name for name, _ in inspect.getmembers(IContextMenuProvider)}
-    assert "on_canvas_context" in members
-    assert "on_edge_context" in members
-    assert "on_selection_context" in members
-
-
-# ---------------------------------------------------------------------------
-# Handler registration
-# ---------------------------------------------------------------------------
-
-
-def test_all_context_menu_events_are_registered(handler):
-    result = build_event_handler_map([handler])
-    assert "contextMenuCanvas" in result
-    assert "contextMenuEdge" in result
-    assert "contextMenuSelected" in result
+    assert await eventually(lambda: not first.is_open)
+    assert len(_open_popups(studio_user)) == 1
