@@ -68,7 +68,7 @@ jobs:
         run: uv python install ${{ env.PYTHON_VERSION }}
 
       # The gate runs the tests exactly as ci.yml's `tests` job does (same
-      # install, same markers, same `-n 4`), so a test that passes CI on the
+      # install, same markers, same `-n 4 --dist worksteal`), so a test that passes CI on the
       # release PR passes the gate. A gate that ran differently (serially,
       # without the integration tests) failed twice after the merge on a test
       # that fails only in serial order, leaving master on an untagged version.
@@ -85,7 +85,7 @@ jobs:
         # `browser` tests drive a real Playwright browser, not installed on
         # this runner; ci.yml runs them in a job of their own, and leaves them
         # out of this one too. `perf` is left out as in ci.yml.
-        run: uv run pytest -m "not browser and not perf" -n 4 -q --maxfail=0
+        run: uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
 
   build:
     name: Build wheels
