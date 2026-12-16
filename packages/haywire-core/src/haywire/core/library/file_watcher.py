@@ -11,6 +11,7 @@ from watchdog.observers import Observer
 from watchdog.observers.api import BaseObserver
 
 from ..registry.base import FileChangeEvent, FileEventType, HotReloadRegistry
+from ..registry.component import ComponentRegistry
 from .identity import LibraryIdentity
 
 logger = logging.getLogger(__name__)
@@ -33,8 +34,9 @@ def _walk_files(folder_path: str) -> Iterator[str]:
 class LibraryFileHandler(FileSystemEventHandler):
     """Routes file system events to registries, by folder-to-registry mapping.
 
-    Every non-directory event is routed to the registries whose folder path is
-    a prefix of the file's, whatever the file's kind; a registry rejects what
+    Every non-directory event is routed to the registries whose folder holds
+    the file at any depth (see ``ComponentRegistry.in_folders``), whatever the
+    file's kind; a registry rejects what
     it does not care about itself (see ``BaseRegistry.event_dispatcher``). Each
     folder mapping carries its own library identity, so one handler serves
     several libraries.
@@ -130,7 +132,7 @@ class LibraryFileHandler(FileSystemEventHandler):
         """
         matches: list[tuple[LibraryIdentity, HotReloadRegistry, float, bool]] = []
         for folder_path, mapping in self.folder_mappings.items():
-            if file_path.startswith(folder_path):
+            if ComponentRegistry.in_folders(file_path, [folder_path]):
                 library_identity, registry, debounce_delay = mapping
                 matches.append((library_identity, registry, debounce_delay, False))
 
@@ -138,7 +140,7 @@ class LibraryFileHandler(FileSystemEventHandler):
             return matches
 
         for root_path, fallback in self.root_fallbacks.items():
-            if file_path.startswith(root_path):
+            if ComponentRegistry.in_folders(file_path, [root_path]):
                 library_identity, registries, debounce_delay = fallback
                 for registry in registries:
                     matches.append((library_identity, registry, debounce_delay, True))

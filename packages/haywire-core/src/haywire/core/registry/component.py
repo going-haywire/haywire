@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import logging
 from abc import abstractmethod
+from collections.abc import Iterable
+from pathlib import Path
 from typing import cast
 
 from ..errors import report_failure
@@ -89,6 +91,32 @@ class ComponentRegistry[T: RegisteredClass](HotReloadRegistry):
             exclude_patterns: Filename patterns to exclude.
         """
         pass
+
+    @staticmethod
+    def in_folders(file_path: str | Path, folders: Iterable[str], *, directly: bool = False) -> bool:
+        """Return whether ``file_path`` lies inside one of ``folders``.
+
+        Paths are compared part by part, as written: ``nodes2/a.py`` is not
+        inside ``nodes``, and symlinks and ``..`` are not resolved.
+
+        Args:
+            file_path: The file to look for.
+            folders: Folder paths, such as the folders a registry registered
+                with :meth:`add_folder`.
+            directly: ``True`` to count only a file whose parent is the
+                folder, ``False`` to count one at any depth below it.
+
+        Example::
+
+            # A document registry: a file directly inside a folder it registered.
+            self.in_folders(path, self._folder_to_library, directly=True)
+            # The file watcher: a file anywhere below one watched folder.
+            ComponentRegistry.in_folders(path, [folder_path])
+        """
+        path = Path(file_path)
+        if directly:
+            return any(path.parent == Path(folder) for folder in folders)
+        return any(Path(folder) in path.parents for folder in folders)
 
     # ============================================================================
     # Read API

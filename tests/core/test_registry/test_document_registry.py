@@ -190,7 +190,11 @@ def test_remove_folder_unregisters_them_again(tmp_path):
     assert reg.list_names() == []
 
 
-@pytest.mark.parametrize("other_folder", ["claimed/nested", "docs"], ids=["subfolder", "sibling"])
+@pytest.mark.parametrize(
+    "other_folder",
+    ["claimed/nested", "docs", "claimed2"],
+    ids=["subfolder", "sibling", "sibling with the same prefix"],
+)
 def test_a_file_outside_the_registered_folder_is_not_claimed(tmp_path, other_folder):
     """#519: the watcher offers every file of a library; only the registered folder's own count.
 
@@ -213,3 +217,25 @@ def test_a_file_outside_the_registered_folder_is_not_claimed(tmp_path, other_fol
 
     assert reg.list_names() == []
     assert batches == []
+
+
+@pytest.mark.parametrize(
+    ("folder", "removed"),
+    [("claimed/nested", True), ("claimed2", False)],
+    ids=["subfolder", "sibling with the same prefix"],
+)
+def test_remove_folder_takes_documents_at_any_depth_below_it(tmp_path, folder, removed):
+    """A document registered from a subfolder goes with its folder; one in a sibling folder stays (#531)."""
+    claimed = tmp_path / "claimed"
+    claimed.mkdir()
+    other = tmp_path / folder
+    other.mkdir(parents=True)
+    doc = other / "beta.txt"
+    doc.write_text("hello")
+    identity = _identity(str(tmp_path))
+    reg = _registry(claimed)
+    reg.register_file(str(doc), identity)
+
+    reg.remove_folder(str(claimed), identity)
+
+    assert reg.has("testlib:doc:beta") is not removed

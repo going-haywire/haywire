@@ -79,8 +79,7 @@ class DocumentRegistry[T: RegisteredClass](ComponentRegistry[T]):
         """
         if not self.SUFFIX or not file_path.endswith(self.SUFFIX):
             return False
-        parent = Path(file_path).parent
-        return any(parent == Path(folder) for folder in self._folder_to_library)
+        return self.in_folders(file_path, self._folder_to_library, directly=True)
 
     # ============================================================================
     # Folder registration
@@ -116,9 +115,8 @@ class DocumentRegistry[T: RegisteredClass](ComponentRegistry[T]):
         """Unregister everything ``folder_path`` contributed."""
         self._folder_to_library.pop(folder_path, None)
 
-        root = Path(folder_path)
         for key, path in list(self._key_to_path.items()):
-            if root in path.parents:
+            if self.in_folders(path, [folder_path]):
                 self._forget(key)
                 self._queue_lifecycle_event(
                     self._lifecycle(key, LifeCycleEventType.CLASS_REMOVED, library_identity)
