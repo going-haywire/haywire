@@ -13,15 +13,15 @@ Redirect the test output to a file and read its tail; the exit code is the signa
 ## Steps
 
 ```sh
-uv run ruff check .                                    # lint
-uv run ruff format --check .                           # format check
+uv run ruff check .                                                    # lint
+uv run ruff format --check .                                           # format check
 uv run mypy <the paths of the types job in .github/workflows/ci.yml>   # type check
-uv run pytest -m "not browser and not perf" -n 4 -q    # ~4 min
-uv run pytest -m browser -n 4 -q                       # ~2 min
+uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q   # ~4 min
+uv run pytest -m browser -n 4 --dist worksteal -q                      # ~2 min
 ```
 
-Use `-n 4`, never more (tests/README.md explains why). A run that hangs to the 120 s
-timeout is a lock cycle, not flakiness.
+Use `-n 4`, never more, and `--dist worksteal`, as CI does (tests/README.md explains why).
+A run that hangs to the 120 s timeout is a lock cycle, not flakiness.
 
 ## Reporting
 

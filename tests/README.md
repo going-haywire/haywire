@@ -19,14 +19,14 @@ end, not on every iteration.
 
 The browser tier runs in Chromium only. After touching browser-side input,
 clipboard or canvas code, also run it in Firefox once:
-`uv run pytest -m browser -n 4 --browser firefox`. Playwright's synthetic input
+`uv run pytest -m browser -n 4 --dist worksteal --browser firefox`. Playwright's synthetic input
 differs per engine: Firefox's `ClipboardEvent` constructor drops a
 `clipboardData` init, and Control+A has no native effect in a field on macOS.
 A test that fakes input must hold in both engines.
 
 ## Parallelism
 
-Both tiers parallelise with `-n 4` (pytest-xdist). Together that is roughly
+Both tiers parallelise with `-n 4 --dist worksteal` (pytest-xdist). Together that is roughly
 386s → 133s.
 
 **The browser tier is safe because each xdist worker gets its own harness
@@ -47,8 +47,13 @@ Playwright timeout on a loaded box. They measure work per frame, so contention
 **Never use `--dist loadfile`.** It was tried as the textbook fix for the
 shared-directory hazard below and is strictly worse: ~5 failures on every run,
 in rotating macro/registry tests, *and* it silently collects fewer tests than
-exist (3689–4242 instead of 5769). The default `--dist load` is the working
-mode.
+exist (3689–4242 instead of 5769).
+
+**`--dist worksteal`, as CI runs it.** The graph editor's studio tests take 2–7 s each and
+tend to finish last. Under the default `--dist load` each worker keeps its own queue of the
+remaining tests, so one worker can be left with a run of them while the others sit idle:
+the last 10 % of a CI run took longer than the first 90 % (#538). With `worksteal` an idle
+worker takes queued tests from a busy one.
 
 ### A parallel hang is a real bug, not flakiness
 

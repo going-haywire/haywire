@@ -107,11 +107,11 @@ uv run haywire docs --all && git status --porcelain  # library docs: nothing lis
 ## Tests
 
 ```sh
-uv run pytest tests/path/to/file.py -q                # one file: the default while iterating
-uv run pytest tests/some_dir/ -q                      # one area
-uv run pytest tests/ -k "edge" -q                     # by name
-uv run pytest -m "not browser and not perf" -n 4 -q   # whole non-browser tier, ~4 min
-uv run pytest -m browser -n 4 -q                      # browser tier, ~2 min
+uv run pytest tests/path/to/file.py -q                                 # one file: the default while iterating
+uv run pytest tests/some_dir/ -q                                       # one area
+uv run pytest tests/ -k "edge" -q                                      # by name
+uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q   # whole non-browser tier, ~4 min
+uv run pytest -m browser -n 4 --dist worksteal -q                      # browser tier, ~2 min
 ```
 
 The `floors` CI job runs the non-browser tier with every direct requirement at its floor
@@ -122,11 +122,11 @@ run it locally (it rewrites `uv.lock` and `.venv`, so the last line puts both ba
 export UV_RESOLUTION=lowest-direct   # every uv command, or a plain one relocks at highest
 uv sync --upgrade --all-extras --dev # --upgrade: otherwise uv keeps the versions the lock holds
 uv pip list                          # check the floors are what got installed before trusting a green run
-uv run pytest -m "not browser and not perf" -n 4 -q
+uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q
 unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 ```
 
-`-n 4`, never more. Tiers, parallelism and test traps are in [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
+`-n 4`, never more, and `--dist worksteal`, as CI runs the tiers. Tiers, parallelism and test traps are in [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
 
 ## Build packages and docs
 

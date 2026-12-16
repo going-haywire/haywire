@@ -202,11 +202,11 @@ leaves no tag.
 
 ```sh
 uv sync --all-extras --dev
-pytest -m "not browser and not perf" -n 4 -q --maxfail=0
+pytest -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
 ```
 
 The gate runs the tests exactly as CI's `tests` job does on every pull request: the same
-install, runner, markers and four workers. A test that passed CI on the release PR passes
+install, runner, markers, four workers and scheduling. A test that passed CI on the release PR passes
 the gate, and one that fails the gate fails CI as well. Until v0.6.9 the gate ran
 serially and without the `integration` tests, and twice a test that fails only in serial
 order passed every PR check and failed the gate after the release PR merged, leaving
