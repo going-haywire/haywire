@@ -43,7 +43,10 @@ draw keeps. Where an editor sits is the [app shell](../app-shell/app-shell-arch.
 - A handler is called synchronously on the event loop; a handler written as a coroutine is
   never awaited.
 - Every element is created and changed on the event loop, inside its page's context. Code
-  on another thread (a file watcher, a runner) hands its work to the loop; a redraw that a
+  on another thread (a file watcher, a runner) hands its work to the loop. A hot reload the
+  file watcher reports on its thread reaches the UI on the loop: the editor registry, the
+  skin factory and a panel host's redraw coordinator hand it over through `LoopScheduler`,
+  and handle one reported on the loop (an install from the studio) at once. A redraw that a
   hot reload starts enters the page's client first. A click handler that awaits returns its
   coroutine for NiceGUI to schedule: a task scheduled by hand has no page context, and
   `ui.notify` or a new element then fails (the trap in full:

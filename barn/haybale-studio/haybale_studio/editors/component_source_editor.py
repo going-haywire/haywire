@@ -24,7 +24,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from nicegui import ui
+from nicegui import core, ui
 
 from haywire.api.workbench import (
     BaseEditor,
@@ -449,10 +449,21 @@ class ComponentSourceEditor(BaseEditor):
         self._subscribed_key = None
 
     def _on_lifecycle_batch(self, events: list[LifeCycleEvent]) -> None:
+        """Take the file's change from disk on the event loop; a batch arrives on any thread."""
         if self._path is None or self._subscribed_key is None:
             return
         # Only react if an event touches our watched key.
         if not any(e.matches_registry_key(self._subscribed_key) for e in events):
+            return
+        loop = core.loop
+        if loop is not None and loop.is_running():
+            loop.call_soon_threadsafe(self._take_disk_change)
+        else:
+            self._take_disk_change()
+
+    def _take_disk_change(self) -> None:
+        """Show the file as it is on disk, or flag the conflict while the buffer is pinned."""
+        if self._path is None or self._subscribed_key is None:
             return
         try:
             disk = self._read_file(self._path)

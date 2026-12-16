@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from haywire.core.graph.scheduler import LoopScheduler
+from haywire.ui.utils import on_event_loop
 
 if TYPE_CHECKING:
     from haywire.core.graph.scheduler import ScheduleHandle, ValidationScheduler
@@ -186,7 +187,20 @@ class PanelRedrawCoordinator:
         ``redraw_on=``). Drop all subs and recompute. The catalog change
         can mean new signal types appeared, so the current rendered state
         may be stale — ask for a redraw too.
+
+        The session bus is the event loop's, so a change reported on another
+        thread (the library file watcher's) is reconciled on the loop, through
+        the scheduler; one reported on the loop is reconciled at once.
         """
         del events  # consumed by the LifeCycleBatchCallback interface
+        if on_event_loop():
+            self._reconcile()
+        else:
+            self._scheduler.schedule(0, self._reconcile)
+
+    def _reconcile(self) -> None:
+        """Re-subscribe to the catalog's current signals and ask for a redraw, unless cleaned up since."""
+        if not self._attached:
+            return
         self._rebuild()
         self._request_redraw()

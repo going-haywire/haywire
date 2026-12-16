@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import platform
@@ -8,9 +9,24 @@ import shutil
 import subprocess
 from collections.abc import Callable
 
-from nicegui import ui
+from nicegui import core, ui
 
 logger = logging.getLogger(__name__)
+
+
+def on_event_loop() -> bool:
+    """Return whether the caller runs on NiceGUI's event loop, where every change to the UI belongs.
+
+    ``False`` on any other thread (the library file watcher's, a worker's) and while no loop runs.
+    A caller that is not on it hands its UI work to ``LoopScheduler``.
+    """
+    loop = core.loop
+    if loop is None:
+        return False
+    try:
+        return asyncio.get_running_loop() is loop
+    except RuntimeError:
+        return False
 
 
 def anchor_cleanup_to_element(element: ui.element, callback: Callable[[], None]) -> None:

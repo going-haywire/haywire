@@ -11,9 +11,11 @@ import inspect
 import logging
 from typing import TYPE_CHECKING
 
+from haywire.core.graph.scheduler import LoopScheduler
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.base import BaseRegistry
-from haywire.core.registry.lifecycle_event import LifeCycleEventCallback
+from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventCallback
+from haywire.ui.utils import on_event_loop
 
 from .base import BaseEditor
 
@@ -117,17 +119,27 @@ class EditorRegistry(BaseRegistry[BaseEditor]):
                     del self._lifecycle_event_subscribers[registry_key]
 
     def _notify_batch_event_subscribers(self) -> None:
-        """Override to dispatch per-key callbacks after batch fan-out.
+        """Hand the queued lifecycle events to the subscribers, on the event loop.
 
-        Order: batch subscribers first (preserving existing semantics), then
-        per-key callbacks for every event in the queue. The queue is cleared
-        by the super() call, so we copy events first.
+        Batch subscribers first, then the per-key callbacks of each event's
+        registry key. Subscribers may draw, so they run on NiceGUI's event
+        loop: called there, or while no loop runs, the fan-out runs before this
+        returns; called on another thread (the library file watcher's), it
+        runs on the loop later, and reaches the subscribers registered then.
         """
         events = list(self._lifecycle_event_queue)
-        super()._notify_batch_event_subscribers()
+        self._lifecycle_event_queue.clear()
+        if on_event_loop():
+            self._fan_out(events)
+        else:
+            LoopScheduler().schedule(0, lambda: self._fan_out(events))
+
+    def _fan_out(self, events: list[LifeCycleEvent]) -> None:
+        """Call every batch subscriber with ``events``, then each event's per-key callbacks."""
+        for callback in self._batch_event_subscribers[:]:
+            callback(events)
         for event in events:
-            callbacks = self._lifecycle_event_subscribers.get(event.registry_key, [])
-            for cb in callbacks:
+            for cb in list(self._lifecycle_event_subscribers.get(event.registry_key, [])):
                 try:
                     cb(event)
                 except Exception as exc:
