@@ -5825,6 +5825,12 @@ its registration.</p>
   twice: give a signal one <code>@redraw_on</code> handler. A handler that raises redraws nothing. A
   <code>@react_on</code> handler redraws nothing unless it calls <code>self.wrapper.redraw()</code>. Handlers
   run on every matching signal, also for a tab in the background, so keep them cheap.</li>
+<li><strong>Change the UI on the event loop only.</strong> <code>draw()</code>, the handlers and a hot reload of
+  the editor's class reach the editor there, whatever thread the reload came from. Work of
+  yours on another thread (a download, a device watch, a registry's lifecycle batch you
+  subscribed to, which arrives on the thread that reloaded) hands its UI change to the
+  loop first: <code>core.loop.call_soon_threadsafe(self.wrapper.redraw)</code>. An element changed
+  from another thread races NiceGUI's sending of the page's updates, and the batch is lost.</li>
 <li><strong>An editor whose tabs open per payload answers reveals with <code>@reveal_on</code>.</strong> With none
   of its tabs open it has no instance, so no <code>@react_on</code> handler exists to answer. The
   hook decides first and writes second, writes only to <code>context</code> (the class is shared by

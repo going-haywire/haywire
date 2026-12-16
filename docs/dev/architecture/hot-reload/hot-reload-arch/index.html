@@ -5741,7 +5741,7 @@ own kind. Which libraries are watched is in
 </tr>
 <tr>
 <td>Lifecycle events</td>
-<td>What a registry reports per registry key: added, reloaded, removed, or reload failed, delivered as one batch to its subscribers.</td>
+<td>What a registry reports per registry key: added, reloaded, removed, or reload failed, delivered as one batch to its subscribers on the thread that reloaded (the file watcher's, for a saved file). The editor registry delivers its batches on the event loop instead, since its subscribers draw; the skin factory and a panel host move theirs there too.</td>
 </tr>
 <tr>
 <td>Registry cascade</td>
@@ -5776,7 +5776,7 @@ own kind. Which libraries are watched is in
 </tr>
 <tr>
 <td>Widget, skin</td>
-<td>The cards that use it redraw.</td>
+<td>The cards that use it redraw, on the event loop.</td>
 </tr>
 <tr>
 <td>State</td>
@@ -5788,7 +5788,7 @@ own kind. Which libraries are watched is in
 </tr>
 <tr>
 <td>Panel, editor</td>
-<td>The next draw builds it from the new class, and its panel or slot redraws.</td>
+<td>The next draw builds it from the new class, and its panel or slot redraws, on the event loop.</td>
 </tr>
 <tr>
 <td>Theme</td>
