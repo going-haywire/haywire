@@ -279,6 +279,25 @@ class TestFiltering:
         assert timers.started == [], "a dropped event schedules no dispatch"
         assert len(registry.events) == 0
 
+    @pytest.mark.parametrize("watched_as", ["folder mapping", "root fallback"])
+    def test_a_file_in_a_sibling_folder_is_not_routed(self, timers, handler, registry, tmp_path, watched_as):
+        """#531: ``nodes2/`` beside a watched ``nodes/`` is outside it, though its path starts with it."""
+        watched = tmp_path / "nodes"
+        sibling = tmp_path / "nodes2"
+        watched.mkdir()
+        sibling.mkdir()
+        identity = _make_identity(folder=str(watched))
+        if watched_as == "folder mapping":
+            handler.add_folder_mapping(str(watched), identity, registry, debounce_delay=0.05)
+        else:
+            handler.add_root_fallback(str(watched), identity, [registry], debounce_delay=0.05)
+
+        handler.on_modified(FileModifiedEvent(str(sibling / "module.py")))
+        handler.on_modified(FileModifiedEvent(str(watched / "module.py")))
+        timers.fire()
+
+        assert [e.file_path for e in registry.events] == [str(watched / "module.py")]
+
 
 # ---------------------------------------------------------------------------
 # Atomic writes (tmp → .py)

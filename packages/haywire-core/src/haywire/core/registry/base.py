@@ -800,7 +800,7 @@ class BaseRegistry[T: RegisteredClass](ComponentRegistry[T], FolderScanMixin):
             return True
         if file_path is None or not Path(file_path).exists():
             return False
-        return any(file_path.startswith(folder) for folder in self._folder_to_library)
+        return self.in_folders(file_path, self._folder_to_library)
 
     def _on_delete(self, module_name: str, library_identity: LibraryIdentity):
         """Called when a module is deleted or unloaded.

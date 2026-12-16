@@ -17,6 +17,7 @@ These tests pin the recovery, so the latch cannot come back by another route.
 
 from __future__ import annotations
 
+import importlib
 import time
 from pathlib import Path
 
@@ -156,3 +157,24 @@ def test_a_genuine_helper_is_not_promoted(registry, library):
     helper.write_text("VALUE = 1\n")
 
     assert registry._is_demoted_component("haybale_demo.helpers", str(helper)) is False
+
+
+@pytest.mark.unit
+@pytest.mark.core
+def test_an_editor_in_a_sibling_folder_is_not_promoted(registry, library):
+    """#531: ``editors2/`` beside the registered ``editors/`` is not inside it.
+
+    Its module is a helper to this registry, so a save reloads it without
+    registering its class.
+    """
+    root, identity = library
+    sibling = root / "editors2"
+    sibling.mkdir()
+    (sibling / "__init__.py").write_text("")
+    source = sibling / "other_editor.py"
+    source.write_text(_EDITOR_SOURCE.format(marker="sibling").replace("DemoEditor", "OtherEditor"))
+    importlib.import_module("haybale_demo.editors2.other_editor")
+
+    registry.event_dispatcher(_event(source, FileEventType.MODIFIED, identity))
+
+    assert registry.get("__system__:editor:OtherEditor") is None
