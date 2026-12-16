@@ -377,9 +377,6 @@ class SelectionHandlers:
             return
         self._select_pasted(*result)
 
-    # Class default too, so an instance built without __init__ has no patch canvas to ask.
-    patch_viewport_centre: Callable[[], tuple[float, float] | None] | None = None
-
     def _patch_fallback(self) -> tuple[float, float] | None:
         """The patch anchor of a paste onto an empty stage, or ``None`` without a patch viewport."""
         if not self.channel.stage or self.patch_viewport_centre is None:
