@@ -42,7 +42,7 @@ class UINode:
     registers nothing on the client.
     """
 
-    # Class default too, so an instance built without __init__ reads the patch.
+    # For tests/ui/graph_canvas/, which build UINode with __new__ until the test purge's pass there.
     channel: LayoutChannel = PATCH
 
     def __init__(

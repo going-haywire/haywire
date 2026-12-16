@@ -123,9 +123,6 @@ class VisualLayerHandlers:
     by processing ValidationResult objects from the graph's validation callback.
     """
 
-    # Class default too, so an instance built without __init__ reads the patch.
-    channel: LayoutChannel = PATCH
-
     reports_compatibility: bool | None = None
     """Whether this canvas reports the load's compatibility summary; ``None`` leaves it to the
     patch canvas, which reports, while a stage canvas does not."""
@@ -1066,9 +1063,6 @@ class VisualLayerHandlers:
             ui.notify(msg, type="positive")
         else:
             ui.notify("Failed to delete elements", type="warning")
-
-    # Class default too, so an instance built without __init__ has no patch canvas to ask.
-    patch_viewport_centre: Callable[[], tuple[float, float] | None] | None = None
 
     def _patch_fallback(self) -> tuple[float, float] | None:
         """The patch position of a node made on an empty stage, or ``None`` without a patch viewport."""

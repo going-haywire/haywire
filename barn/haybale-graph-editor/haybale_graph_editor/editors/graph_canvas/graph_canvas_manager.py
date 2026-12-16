@@ -123,11 +123,6 @@ class GraphCanvasManager:
         """
         return self.zoom_container.get_viewport_centre()
 
-    # Class default too, so an instance built without __init__ dispatches without reporting.
-    _on_user_event: Callable[[], None] | None = None
-    # Likewise: an instance built without __init__ is a patch canvas.
-    channel: LayoutChannel = PATCH
-
     def __init__(
         self,
         route: EditRoute,
