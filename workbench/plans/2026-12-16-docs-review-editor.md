@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft; round 1 asked 2026-12-16, nothing decided yet |
+| Status | draft; round 1 asked 2026-12-16, with agents ◆ lead's input on 10 and 11; nothing decided yet |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -147,16 +147,33 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
     a) It polls: the person tells the agent the comments are in, and it calls the list tool,
     as with a Questionnaire. Works with every agent today. b) Pushed through haybale-agents'
     Chat: *Send to agent* prompts a chat agent with the comments, through a signal the Chat
-    claims, so neither library imports the other. Needs haybale-agents' agreement and a hook
-    there (agents ◆ lead). c) A Farmhand tool that waits until a comment arrives: holds the
-    agent's turn, and ends at the client's timeout. d) Claude Code channels: a research
-    preview, not available under T3.
-    Recommended: a now; b as a later slice if agents ◆ lead agrees.
+    claims, so neither library imports the other (shape below). c) A Farmhand tool that waits
+    until a comment arrives: holds the agent's turn, and ends at the client's timeout.
+    d) Claude Code channels: a research preview, not available under T3.
+    Recommended: a now; b as a later slice.
+    *agents ◆ lead (2026-12-16), input, not a decision:* agrees with a now and b later, and
+    would accept b in this shape. The signal is a shared contract in core
+    (`haywire.api.workbench`), for example `PromptAgent(text: str, source: str)`, in neither
+    library; adding it is a core change, the owner's word. haybale-agents claims it only for
+    this session's visible chat and only while that chat is ready, sending it with
+    `Chat.send(text, by=source)` ([`session.py`](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/chat/session.py)
+    L513). With no ready chat nothing is sent and the sender is told: it never starts an
+    agent, never queues, never picks a hidden chat. The prompt shows in the transcript as a
+    user turn marked with its source. Only a person's click (*Send to agent*) sends one. Core
+    owns the signal; haybale-agents owns the claim and its tests.
 11. **The chat beside the page.**
     a) haybale-agents' Chat as it is, in ASIDE beside the review editor, which sits in EDIT:
     no coupling until 10 b. To edit the docs the chat agent is an *open* agent started from
     the review's worktree (or 9 b). b) A chat of the review library's own: a second agent
     client. c) The review library depends on haybale-agents and drives its `ChatState`.
+    *agents ◆ lead (2026-12-16), input, not a decision:* a is sound with the Chat as it
+    stands. An *open* agent may start in the project volume: run the studio from the review's
+    worktree and choose *Starts in: project*. An open agent needs the `admin` principal, and
+    its own file tools edit the docs. A *sandboxed* agent can only read and comment through
+    Farmhand, unless 9 b adds an edit tool. Against b: it duplicates haybale-agents' ACP
+    client (recipes, sandboxing, permissions, sign-in, lifecycle) and would drift from it.
+    Against c: a hard dependency on the internal `ChatState`, not a public API; ask for a
+    signal, not an import.
 12. **Rearranging the menu.**
     a) A tree of `nav:` with drag and drop, written through ruamel.yaml in round-trip mode
     (new dependency), with a rule that keeps an entry's own comment lines with it and leaves
