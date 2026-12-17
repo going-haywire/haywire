@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft; round 1 asked 2026-12-16, with agents ◆ lead's input on 10 and 11; nothing decided yet |
+| Status | draft; round 1 answered 2026-12-17: decided 1 c, 2 b, 3 a, 4 a, 5 a, 6 a, 7 a, 8 a, 10 b, 12 a, 13 a, 14 b; 9 and 11 asked again (round 1b) |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -78,6 +78,9 @@ dependency of the workspace today.
 ## Decisions
 
 Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a · 7 a · 8 a · 9 a · 10 a · 11 a · 12 a · 13 a · 14 b.
+Answered by the owner 2026-12-17: **1 c · 2 b · 3 a · 4 a · 5 a · 6 a · 7 a · 8 a · 10 b ·
+12 a · 13 a · 14 b**; 9 and 11 asked again in round 1b below. Each decision below carries
+its answer; the options are kept as asked.
 
 1. **Where the library lives.**
    a) `barn/` in core, in `lockstep_unpublished` beside haybale-testing: next to the docs and
@@ -88,11 +91,23 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
    Optionality, any option: the marketplace's contract (depends on `haybale-studio`, nothing
    imports it or depends on it, no branch for its absence, a test like
    `test_optional_marketplace.py`).
+   **Decided 2026-12-17: c**, and not added to the marketplace. The library depends on
+   haybale-agents and prompts an agent through its Chat (10 b); the owner notes that this
+   needs new features in haybale-agents, and Farmhand tools in both libraries. What follows
+   from it: outside the marketplace it reaches a studio through the umbrella's full studio,
+   which loads every library of every repository the umbrella holds
+   ([workflow](../../docs/collaboration/workflow.md), *Parallel sessions*), so the
+   umbrella must include the new repository; it depends on `haybale-studio` and
+   haybale-agents, nothing depends on it, and its own repository holds the optionality test;
+   a change to core's `mkdocs.yml` (a new extension) can break it from another repository;
+   reading `mkdocs.yml` without mkdocs needs a loader that resolves its `!!python/name` tag
+   (round 2).
 2. **Which docs.**
    a) Core's site only. b) The site of the checkout the studio runs in (`mkdocs.yml` and its
    `docs_dir`), plus any other markdown file of that checkout as a single page without a
    menu (`NOTES.md`, a guide page): an org library gets it by running the studio in its own
    worktree. c) Every org repository's docs from one studio, across checkouts.
+   **Decided 2026-12-17: b.**
 3. **How the page renders.**
    a) The site's renderer: Python-Markdown with `mkdocs.yml`'s extension list, in the
    studio's theme (`hw-doc`) with styles of its own for admonitions, highlighted code and
@@ -101,6 +116,7 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
    b) NiceGUI's `ui.markdown`, as the Code Editor's preview: no admonitions, snippets shown
    as directives, no source lines. c) The built Material site in a frame: its exact look, no
    way back to source lines (2c).
+   **Decided 2026-12-17: a.**
 4. **Mapping a rendered block to its lines.**
    a) The spike's method: markdown-it-py blocks with line ranges and the three merge rules,
    each block rendered alone and carrying its range; a click opens CodeMirror on exactly
@@ -110,16 +126,19 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
    tag. b) A Python-Markdown extension that marks lines in its own tree: no line numbers
    survive its preprocessors. c) Render the page whole and find each element's text in the
    source: ambiguous for repeated text.
+   **Decided 2026-12-17: a.**
 5. **Generated pages** (API and CLI reference, the ADR index, library docs).
    a) Shown read-only, comments allowed; the comment names the page and the agent changes
    the source (a docstring, a decorator, `haybale.toml`). A generated page not built in this
    checkout says how to build it. b) Left out of the editor. c) Edited in place, mapped back
    to the docstring: a second mapping, through `generate_reference.py` and `haywire docs`.
+   **Decided 2026-12-17: a.**
 6. **The whole-file raw switch.**
    a) A raw mode inside the same tab (CodeMirror over the whole file), reusing the Code
    Editor's patterns (dirty mark, close consent, `Save`): one tab, one buffer per file.
    b) *Raw* opens the file in the Code Editor through `RevealSource`: no new raw view, but
    two tabs can then hold unsaved changes to one file.
+   **Decided 2026-12-17: a.**
 7. **Comment anchors.**
    a) Anchored to the source: file, line range, the quoted source text and the heading path
    (*Live check › When*). A chapter is a heading's lines down to the next heading of its
@@ -129,6 +148,7 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
    neither is listed at the top of the page as outdated. b) Anchored to the rendered text
    only (quote with prefix and suffix, as web annotations do): survives edits, but an agent
    gets no line numbers. c) Line numbers only: wrong after the first edit above.
+   **Decided 2026-12-17: a.**
 8. **Comment storage and lifetime.**
    a) One JSON file in the reviewed checkout's `.haywire/` (gitignored): comments belong to
    that checkout's text and line numbers, live as long as the review's worktree, and any
@@ -137,12 +157,15 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
    cleared. b) A committed file (`workbench/reviews/…`): shared across machines, noise in
    every diff. c) `library_storage_dir` (`~/.haywire/db/…`), keyed by checkout: survives the
    worktree, and is shared by every worktree's studio on the machine.
+   **Decided 2026-12-17: a.**
 9. **The agent's Farmhand tools.**
    a) Read and answer only: list the comments (page, anchor, quote, status; detail on
    request), reply, resolve, and reveal a page at a line in the person's studio. The agent
    edits the files with its own tools; the editor notices a changed file and redraws.
    b) As a, plus an edit tool (replace these lines of this page), so an agent without file
    tools (haybale-agents' *sandboxed* agent) can edit too.
+   **Asked again** (owner 2026-12-17: leans to b, "we might want to work with agents that
+   are sandboxed"): round 1b below.
 10. **How an agent learns of a new comment.**
     a) It polls: the person tells the agent the comments are in, and it calls the list tool,
     as with a Questionnaire. Works with every agent today. b) Pushed through haybale-agents'
@@ -161,6 +184,16 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
     agent, never queues, never picks a hidden chat. The prompt shows in the transcript as a
     user turn marked with its source. Only a person's click (*Send to agent*) sends one. Core
     owns the signal; haybale-agents owns the claim and its tests.
+    **Decided 2026-12-17: b**, with the signal declared by haybale-agents rather than core:
+    the owner has no objection to the review library depending on haybale-agents (1 c), so
+    no core change is needed; otherwise as in agents ◆ lead's shape above. haybale-agents
+    already declares session signals that carry a payload, `ShowChat` and `ShowGuide`
+    ([`signals.py`](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/chat/signals.py)
+    L46–57); the prompt signal would sit beside them. A signal returns nothing to its
+    sender, so "the sender is told" means haybale-agents tells the person who clicked;
+    the review editor can grey out *Send to agent* only if haybale-agents offers a public
+    way to ask whether this session has a ready chat (agents ◆ lead's call, in round 2).
+    In the slices it stays where 14 b puts it, last.
 11. **The chat beside the page.**
     a) haybale-agents' Chat as it is, in ASIDE beside the review editor, which sits in EDIT:
     no coupling until 10 b. To edit the docs the chat agent is an *open* agent started from
@@ -174,12 +207,16 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
     client (recipes, sandboxing, permissions, sign-in, lifecycle) and would drift from it.
     Against c: a hard dependency on the internal `ChatState`, not a public API; ask for a
     signal, not an import.
+    **Asked again** (owner 2026-12-17: leans to c, read as a signal with no tight coupling,
+    plus a Farmhand tool that edits files, close to how agents edit files now, unless an
+    *open* agent works better): round 1b below.
 12. **Rearranging the menu.**
     a) A tree of `nav:` with drag and drop, written through ruamel.yaml in round-trip mode
     (new dependency), with a rule that keeps an entry's own comment lines with it and leaves
     blank lines and section comments in place. b) Moving the entry's lines as text, with
     re-indentation: no dependency, a YAML parser of our own for one shape. c) No menu editor:
     a comment on the menu asks the agent to move the entry.
+    **Decided 2026-12-17: a.**
 13. **Where edits land.**
     a) In the checkout the studio runs in, saved to disk only; the agent of that checkout's
     task commits, pushes and opens the pull request, as the workflow says. A review runs in
@@ -188,24 +225,98 @@ Round 1, asked 2026-12-16. Recommended: 1 a · 2 b · 3 a · 4 a · 5 a · 6 a �
     the checkout and its branch, and warns on the default branch. b) A docs checkout named in
     a setting, any folder. c) The editor makes a worktree and a branch of its own for each
     review: git from the studio, a second way to start a task.
+    **Decided 2026-12-17: a.**
 14. **Order of the slices.**
     a) Read, edit, comment, agent, menu. b) Read, comment, agent, edit, menu: the review loop
     with an agent works before editing does, and comments need only the block map. Either
     way, later: single pages outside the site (2 b), *Send to agent* (10 b).
+    **Decided 2026-12-17: b.**
+
+### Round 1b: 9 and 11 again
+
+Asked 2026-12-17. What the closer look found:
+
+- **How agents edit files now.** The Chat offers the agent no file or terminal capability
+  ([`session.py`](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/chat/session.py)
+  L1–9, L692–694; `_ChatClient` L351–369). An *open* agent edits with its own tools, in its
+  own process; its permission requests become cards in the transcript that wait for a
+  person (L366, L1099). A *sandboxed* agent's recipe turns its own shell, file and web
+  tools off, Claude Code's `Read`, `Write` and `Edit` among them, and it starts in its own
+  folder
+  ([`recipes.py`](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/chat/recipes.py)
+  L1–10, L146–170): it can neither read nor write the checkout. Only Farmhand reaches it.
+- **The agent's own Edit through the studio?** ACP lets a client offer
+  `fs/read_text_file` and `fs/write_text_file`, so an agent's own file tools could run
+  through the studio. The installed Claude Code adapter (claude-agent-acp 0.114) never calls
+  them, so for Claude Code this path does not exist; a Farmhand tool is the only way a
+  sandboxed agent edits.
+- **A precedent in haybale-studio.** Component source already has this pair:
+  `read_component_source` (tier `view`, numbered lines, windowed) and
+  `write_component_source` (tier `admin`, project-local libraries only, "git is the
+  source-level undo")
+  ([`authoring.py`](../../barn/haybale-studio/haybale_studio/farmhands/authoring.py)
+  L1–10, L225–343). Python source needs `admin` because a hot reload runs it; markdown
+  runs nothing.
+- **Consent differs per program.** Claude Code asks before a Farmhand call (a card) unless
+  its settings allow the tool, Codex asks on request, OpenCode's recipe allows every bridge tool without asking
+  (`recipes.py` L131–138, L173–178). The review editor is where the person sees an edit
+  either way.
+- **What an open agent still does better.** Fixes outside the markdown: a generated page's
+  source (5 a: a docstring, a decorator, `haybale.toml`), a snippet's source in `barn/`
+  (4 a), running `mkdocs build --strict`, committing (13 a). A sandboxed agent's edits are
+  committed by the task's agent, as every edit is now.
+
+No strong advice against the owner's reading: a sandboxed agent that reviews and edits text
+through Farmhand works, and an open agent keeps working with its own tools (the file watch
+redraws the page).
+
+9. **The agent's Farmhand tools: b, in which shape.** Three parts.
+   9.1 *The edit's shape.* a) Like the agents' own Edit tool: `page`, `old_text`,
+   `new_text`; `old_text` must occur exactly once in the page's source, so a stale read
+   fails loudly and a line shift above does no harm. A read tool gives the page's source
+   with numbered lines, windowed like `read_component_source`. b) Replace lines `start` to
+   `end`: wrong after any edit above it, unless it carries a version check. c) Write the
+   whole page, like `write_component_source`: one stale read overwrites the person's edits.
+   9.2 *What an edit does.* a) Written to disk at once, like an open agent's edit; the page
+   redraws; git is the undo; refused while the page has unsaved changes in the editor (the
+   error tells the agent to ask the person to save); the agent's reply on the comment says
+   what changed. b) A suggestion on the block that the person accepts or rejects, written
+   only when accepted: nearest to a review, but a third kind of thing beside comments and
+   edits, with its own storage and lifetime.
+   9.3 *What it may touch, at which tier.* a) Only the markdown pages the editor shows (the
+   site's pages and the checkout's single pages, 2 b): no new or deleted files, never
+   `mkdocs.yml` (the menu stays a person's drag, 12 a, or a comment), never a `--8<--` line
+   (snippet blocks are not edited in place, 4 a); tier `edit`, the default. b) The same at
+   tier `admin`: a sandboxed agent would then need the principal an open agent needs, which
+   takes away the point. c) Any file of the checkout: a sandboxed agent could then change
+   code, past its recipe.
+11. **The chat beside the page: c, as the owner reads it.** a) haybale-agents' Chat with no
+    coupling (round 1's a): overtaken by 1 c and 10 b. c) The review library depends on
+    haybale-agents, prompts its Chat only through the signal haybale-agents declares (10 b),
+    never imports `ChatState`, and the agent edits through 9's tools, so a sandboxed and an
+    open agent both work. b) A chat of its own: still a second agent client.
+15. **Farmhand tools in haybale-agents.** The owner expects Farmhand tools in both
+    libraries. This design found none that haybale-agents needs: every tool the chat agent
+    calls (list, reply, resolve, reveal, read, edit) belongs to the review library, and the
+    bridge serves it to every agent. a) None for now; haybale-agents adds the signal and its
+    claim (10 b). b) The tool the owner has in mind, to be named.
+
+Recommended: 9 b with 9.1 a · 9.2 a · 9.3 a · 11 c · 15 a.
 
 Round 2, after these: the editor and state classes, their slots, the library's name and
 the Farmhand tools' names, the file watch, and the slice plans.
 
 ## Slices
 
-Proposed, in order 14 b; each gets its plan in `workbench/plans/` once round 2 is decided.
+In order 14 b (decided); each gets its plan in `workbench/plans/` once round 2 is decided.
+What a slice holds follows round 1b.
 
 | Slice | What | State |
 |---|---|---|
-| S1 Read | the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | open |
+| S1 Read | the repository, the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | open |
 | S2 Comment | anchors, threads, storage, re-anchoring, the outdated list | open |
-| S3 Agent | Farmhand tools: list, reply, resolve, reveal | open |
-| S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws | open |
+| S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | open |
+| S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws; the agent's edit tool if 9 b | open |
 | S5 Menu | rearranging `nav:` | open |
 | S6 Single pages | other markdown of the checkout; generated pages read-only | open |
-| S7 Send to agent | with haybale-agents (10 b) | open |
+| S7 Send to agent | the review library's button and haybale-agents' signal and claim (10 b, agents ◆ lead) | open |
