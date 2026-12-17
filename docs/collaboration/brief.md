@@ -13,12 +13,14 @@ see-also:
 
 A lead starts each task with a brief as its first message (*Lead and tasks* in
 [the workflow](workflow.md)). Copy the block, fill in every section, and write *none* where
-nothing applies; a missing section is something the task has to guess.
+nothing applies; a missing section is something the task has to guess. Issues, PRs and
+threads in it are named as *Naming issues, PRs and threads* in
+[the workflow](workflow.md#naming-issues-prs-and-threads) says.
 
 ```markdown
 ## Brief
 
-**Issue:** <issue URL>
+**Issue:** [Issue-<N>](<issue URL>) <title>
 
 **Branch:** <kind>/<name>
 
