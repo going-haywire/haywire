@@ -16,6 +16,7 @@ Routes:
 from __future__ import annotations
 
 import importlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -190,12 +191,44 @@ def _build_edge_batch_graph(node_factory, edge_count: int, wire: int | None = No
     return graph, editor
 
 
-def _build_chunked_load_graph(node_factory, node_count: int):
+def _chunked_load_position(index: int, node_count: int) -> tuple[float, float]:
+    """Rows of 20 cards, 260 px apart."""
+    return 3400.0 + (index % 20) * 260.0, 3400.0 + (index // 20) * 220.0
+
+
+#: How far right of the first half of ``/graph-chunked-load-parked``'s chain the second half sits.
+_PARKED_LOAD_FAR_X = 6000.0
+
+#: The top-left corner of ``/graph-chunked-load-parked``'s view at zoom 1, over the chain's first half.
+_PARKED_LOAD_VIEW = (3600.0, 3600.0)
+
+
+def _parked_load_position(index: int, node_count: int) -> tuple[float, float]:
+    """Two blocks of three columns: the first half of the chain, and the second half far to its right.
+
+    The first block fills the view from ``_PARKED_LOAD_VIEW``; the second sits
+    ``_PARKED_LOAD_FAR_X`` to the right of it, beyond the band culling keeps around the view.
+    """
+    half = node_count // 2
+    far = index >= half
+    k = index - half if far else index
+    x = 3650.0 + (k % 3) * 250.0 + (_PARKED_LOAD_FAR_X if far else 0.0)
+    return x, 3650.0 + (k // 3) * 130.0
+
+
+def _build_chunked_load_graph(
+    node_factory,
+    node_count: int,
+    position: Callable[[int, int], tuple[float, float]] = _chunked_load_position,
+):
     """A chain of ``node_count`` Test Prints, each wired to the next.
 
     Many NODES, unlike ``_build_edge_batch_graph``: the load overlay is only
     observable while the chunked loop has nodes left to mount, so a two-node
     fixture opens and closes it faster than a test can see it.
+
+    Args:
+        position: ``(index, node_count) -> (x, y)``, where each node goes.
     """
     from haywire.core.graph.editor import Editor
 
@@ -204,9 +237,7 @@ def _build_chunked_load_graph(node_factory, node_count: int):
 
     previous = None
     for i in range(node_count):
-        wrapper = graph.create_node_wrapper(
-            _RECONNECT_SINK_KEY, position=(3400.0 + (i % 20) * 260.0, 3400.0 + (i // 20) * 220.0)
-        )
+        wrapper = graph.create_node_wrapper(_RECONNECT_SINK_KEY, position=position(i, node_count))
         assert wrapper is not None, "could not create chunked-load node"
         if previous is not None:
             assert editor.create_edge(previous.node_id, "done", wrapper.node_id, "exec")
@@ -643,6 +674,7 @@ def _mount_graph_canvas(
     sync: bool = True,
     channel=None,
     level: _HarnessLevel | None = None,
+    centre: bool = True,
 ):
     """Boot a real GraphCanvasManager over (graph, editor) inside the page.
 
@@ -656,6 +688,8 @@ def _mount_graph_canvas(
         channel: The layout channel of the canvas; the patch when ``None``.
         level: The level whose ``mode`` the canvas's route reads; ``None`` is a level in
             ``EDIT``.
+        centre: Fit the view to the content once the canvas is ready. ``False`` leaves the
+            view to the page.
     """
     from haybale_graph_editor.editors.graph_canvas.graph_canvas_manager import GraphCanvasManager
     from haybale_graph_editor.states.edit_state import EditState
@@ -681,7 +715,8 @@ def _mount_graph_canvas(
         manager.canvas_vue.props(f'data-testid="{testid}-canvas"')
         if sync:
             manager.sync_with_graph()
-        _centre_when_ready(manager.zoom_container)
+        if centre:
+            _centre_when_ready(manager.zoom_container)
     return manager
 
 
@@ -1380,6 +1415,53 @@ def register_routes(library_service) -> None:
         graph, editor = _build_chunked_load_graph(library_service.get_node_factory(), nodes)
         manager = _mount_graph_canvas(library_service, graph, editor, testid="chunked", sync=False)
         manager.start_chunked_sync(graph_name="chunked fixture")
+        _stamp_synced()
+
+    # -------------------------------------------------------------------------
+    # GET /graph-chunked-load-parked?nodes=N
+    #
+    # The chunked load of /graph-chunked-load on a chain whose second half sits
+    # far to the right of its first. Viewport culling is on for any node count
+    # and zoom, and armed as the last card mounts: the user's middle-button pan
+    # over the first half ends then (pan.vue arms culling on that mouseup), so
+    # the far cards are unmounted when the edge batch arrives and the edges to
+    # them are parked. Backs test_graph_chunked_load_modal.py: the overlay must
+    # come down with those edges parked, and they must draw once their nodes
+    # come on screen.
+    # -------------------------------------------------------------------------
+
+    @ui.page("/graph-chunked-load-parked")
+    async def graph_chunked_load_parked_page(request: Request):
+        from haybale_graph_editor.editors.graph_editor import CHUNKED_LOAD_THRESHOLD
+
+        nodes = int(request.query_params.get("nodes", CHUNKED_LOAD_THRESHOLD))
+        graph, editor = _build_chunked_load_graph(
+            library_service.get_node_factory(), nodes, position=_parked_load_position
+        )
+        # Not centred: a fit to the whole chain would bring the far half on screen.
+        manager = _mount_graph_canvas(
+            library_service, graph, editor, testid="parked", sync=False, centre=False
+        )
+        zoom = manager.zoom_container
+        # This canvas's props, not the process-wide settings, so later pages are not culled.
+        zoom.props["cull-enabled"] = True
+        zoom.props["cull-min-nodes"] = 1
+        zoom.props["cull-min-zoom"] = 0.0
+        client = ui.context.client
+
+        def _pan_ends() -> None:
+            # Queued after the last card's update and before the edge batch: the cards are in
+            # the DOM when culling measures them, and the far ones are gone when the edges arrive.
+            client.run_javascript(
+                f"""
+                const zp = document.getElementById('{zoom.container_id}')._zoomPanControls;
+                zp.setZoom(1);
+                zp.setPan({-_PARKED_LOAD_VIEW[0]}, {-_PARKED_LOAD_VIEW[1]});
+                document.dispatchEvent(new MouseEvent('mouseup', {{button: 1}}));
+                """
+            )
+
+        manager.start_chunked_sync(on_nodes_mounted=_pan_ends, graph_name="parked fixture")
         _stamp_synced()
 
     # -------------------------------------------------------------------------
