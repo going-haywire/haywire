@@ -27,7 +27,7 @@ def test_a_pasted_listener_publishes_its_own_id(graph_with_library_system, libra
     original = make_node(graph, cls.class_identity.registry_key).node
     assert isinstance(original, cls), "an unknown key yields an ErrorNode"
 
-    payload = build_clipboard_payload(graph, [original.node_id], [], "session")
+    payload = build_clipboard_payload(graph, [original.node_id], [])
     pasted = Editor(graph, library_system.get_node_factory()).paste_clipboard(payload, 500.0, 500.0)
     assert pasted is not None
     copy = graph.node_wrappers[pasted[0][0]].node

@@ -153,9 +153,7 @@ class SelectionHandlers:
         if not event.selectedNodes:
             return
         try:
-            payload = build_clipboard_payload(
-                self.graph, event.selectedNodes, event.selectedEdges, self.session_id
-            )
+            payload = build_clipboard_payload(self.graph, event.selectedNodes, event.selectedEdges)
             self._session.context.data[EditState].clipboard = ClipboardData(
                 payload=payload, timestamp=payload["source"]["timestamp"]
             )
@@ -337,7 +335,7 @@ class SelectionHandlers:
         editor = self.route.editor()
         if not nodes or editor is None:
             return
-        payload = build_clipboard_payload(self.graph, nodes, edges, self.session_id)
+        payload = build_clipboard_payload(self.graph, nodes, edges)
         if not payload["nodes"]:
             return
         patch_anchor = None

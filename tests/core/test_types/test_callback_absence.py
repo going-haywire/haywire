@@ -157,7 +157,7 @@ class TestEverySaveGoesThroughTheField:
 
         graph = graph_with_library_system
         probe = self._probe_set_absent(graph)
-        payload = build_clipboard_payload(graph, [probe.node_id], [], session_id="s")
+        payload = build_clipboard_payload(graph, [probe.node_id], [])
         node_data = payload["nodes"][probe.node_id]["node_data"]
         assert _port_block(node_data, "out")["field_data"] is None
 

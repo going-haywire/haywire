@@ -26,6 +26,21 @@ def _on_the_page(load: LargeLoad) -> bool:
     return load.overlay.id in load.user.client.elements
 
 
+def _the_browser_cannot_close(load: LargeLoad) -> None:
+    """From now on, telling the browser to close the overlay raises, as it does for a browser gone."""
+    client = load.user.client
+    assert client is not None
+    send = client.run_javascript
+    close = f'runMethod({load.overlay.id}, "close"'
+
+    def run_javascript(code: str, *, timeout: float = 1.0) -> Any:
+        if close in code:
+            raise RuntimeError("the browser is gone")
+        return send(code, timeout=timeout)
+
+    client.run_javascript = run_javascript  # type: ignore[method-assign]
+
+
 async def _closed_mid_load(user: Any, studio: Any) -> LargeLoad:
     """Load a large graph and close its tab once a third of its cards are mounted."""
     load = await open_large_graph(user, studio)
@@ -45,6 +60,17 @@ async def test_the_overlay_leaves_the_page_once_the_graph_is_drawn(studio_user, 
     await load.finished()
 
     assert not _on_the_page(load), "the overlay is deleted, not only hidden"
+
+
+async def test_the_overlay_leaves_the_page_when_the_browser_cannot_close_it(studio_user, studio):
+    """A failed close still deletes the overlay, or the page keeps an overlay nobody can dismiss (#552)."""
+    load = await open_large_graph(studio_user, studio)
+    load.click_its_tab()
+    _the_browser_cannot_close(load)
+
+    await load.finished()
+
+    assert not _on_the_page(load)
 
 
 async def test_closing_the_tab_mid_load_takes_the_overlay_down(studio_user, studio):

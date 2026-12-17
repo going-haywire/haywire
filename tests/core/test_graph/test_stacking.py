@@ -271,7 +271,7 @@ def test_paste_lands_on_top_keeping_relative_order(graph_with_library_system, li
     p.node.props.stage_z, q.node.props.stage_z = 2, 1
     p.node.props.z, q.node.props.z = 2, 1
 
-    payload = build_clipboard_payload(graph, [p.node_id, q.node_id], [], "s")
+    payload = build_clipboard_payload(graph, [p.node_id, q.node_id], [])
     pasted = editor.paste_clipboard(payload, *STAGE.to_canvas(300.0, 300.0), channel=STAGE)
     assert pasted is not None
     new_ids, _ = pasted

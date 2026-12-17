@@ -649,7 +649,6 @@ class TestBoundaryNodeFiltering:
             definition,
             list(definition.node_wrappers),
             list(definition.edge_wrappers),
-            "sess",
         )
 
         assert input_node.node_id not in payload["nodes"]
@@ -785,7 +784,7 @@ class TestPastingAGroup:
 
         graph, card_node_id, subgraph_key = collapsed
 
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
         paste.execute()
         graph.force_validation()
@@ -805,7 +804,7 @@ class TestPastingAGroup:
 
         graph, card_node_id, subgraph_key = collapsed
 
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
         paste.execute()
         graph.force_validation()
@@ -824,7 +823,7 @@ class TestPastingAGroup:
         original = graph.get_subgraph(subgraph_key)
         original_keys = sorted(w.registry_key for w in original.node_wrappers.values())
 
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
         paste.execute()
         graph.force_validation()
@@ -842,7 +841,7 @@ class TestPastingAGroup:
 
         graph, card_node_id, _subgraph_key = collapsed
 
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=500.0, paste_y=500.0)
         paste.execute()
         graph.force_validation()
@@ -883,7 +882,7 @@ class TestPastingANestedGroup:
 
         graph, card_node_id, outer_key, inner_key = nested
 
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=800.0, paste_y=800.0)
         paste.execute()
         graph.force_validation()
@@ -908,7 +907,7 @@ class TestPastingANestedGroup:
 
         graph, card_node_id, _outer_key, _inner_key = nested
 
-        payload = build_clipboard_payload(graph, [card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=800.0, paste_y=800.0)
         paste.execute()
         graph.force_validation()
@@ -943,7 +942,7 @@ class TestPastingANestedGroup:
         level1 = _collapse(graph, [level2.card_node_id, c.node_id], label="L1")
         graph.force_validation()
 
-        payload = build_clipboard_payload(graph, [level1.card_node_id], [], session_id="test")
+        payload = build_clipboard_payload(graph, [level1.card_node_id], [])
         paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=900.0, paste_y=900.0)
         paste.execute()
         graph.force_validation()

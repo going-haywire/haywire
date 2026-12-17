@@ -115,7 +115,7 @@ def test_pasting_two_linked_notes_keeps_their_link(graph):  # Review Focus 5
     original = make_edge(graph, a.node_id, "right_0", b.node_id, "left_0")
     graph.force_validation()
 
-    copied = build_clipboard_payload(graph, [a.node_id, b.node_id], [original.edge_id], session_id="s")
+    copied = build_clipboard_payload(graph, [a.node_id, b.node_id], [original.edge_id])
     # The OS clipboard carries the payload as JSON text.
     payload = json.loads(json.dumps(copied))
     action = PasteClipboardAction(graph=graph, payload=payload, paste_x=900.0, paste_y=900.0)

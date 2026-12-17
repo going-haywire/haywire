@@ -27,7 +27,6 @@ def build_clipboard_payload(
     graph: BaseGraph,
     node_ids: list[str],
     edge_ids: list[str],
-    session_id: str,
 ) -> dict[str, Any]:
     """Serialize the given nodes and edges of ``graph`` into a clipboard payload.
 
@@ -45,10 +44,10 @@ def build_clipboard_payload(
     No node in the payload, inside a Subgraph or not, carries a previous setup.
 
     Returns:
-        ``haywire_clipboard``, ``format_version``, ``source`` (``session_id``
-        and a ``timestamp`` in epoch seconds), ``bounding_box`` over the node
-        positions, the serialized ``nodes`` and ``edges``, and the
-        ``subgraphs`` any copied Graph-node stands for.
+        ``haywire_clipboard``, ``format_version``, ``source`` (a ``timestamp``
+        in epoch seconds), ``bounding_box`` over the node positions, the
+        serialized ``nodes`` and ``edges``, and the ``subgraphs`` any copied
+        Graph-node stands for.
     """
     nodes: dict[str, Any] = {}
     subgraphs: dict[str, Any] = {}
@@ -94,7 +93,7 @@ def build_clipboard_payload(
     payload = {
         "haywire_clipboard": True,
         "format_version": CLIPBOARD_FORMAT_VERSION,
-        "source": {"session_id": session_id, "timestamp": time.time()},
+        "source": {"timestamp": time.time()},
         "bounding_box": bounding_box,
         "nodes": nodes,
         "edges": edges,

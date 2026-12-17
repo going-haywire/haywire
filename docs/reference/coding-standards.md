@@ -584,7 +584,7 @@ or the output the code leaves behind, not the calls it made to other Haywire cod
 ```python
 wrapper = MagicMock()
 ...
-build_clipboard_payload(g, ["n1"], [], "s")
+build_clipboard_payload(g, ["n1"], [])
 wrapper.serialize.assert_called_once_with(include_data=True)
 ```
 

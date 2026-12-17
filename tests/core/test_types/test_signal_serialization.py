@@ -95,6 +95,6 @@ class TestSignalSerialization:
         wrapper = graph.create_node_wrapper(EdgeLinkProbeNode.class_identity.registry_key, position=(0, 0))
         assert wrapper is not None
 
-        payload = build_clipboard_payload(graph, [wrapper.node_id], [], session_id="s")
+        payload = build_clipboard_payload(graph, [wrapper.node_id], [])
 
         assert wrapper.node_id in payload["nodes"]

@@ -79,9 +79,7 @@ def test_paste_keeps_propagation_and_style(graph):
     from haywire.core.undo.actions.graph_actions import PasteClipboardAction
 
     nodes, lazy, styled = _pair(graph)
-    payload = build_clipboard_payload(
-        graph, [n.node_id for n in nodes], [lazy.edge_id, styled.edge_id], session_id="test"
-    )
+    payload = build_clipboard_payload(graph, [n.node_id for n in nodes], [lazy.edge_id, styled.edge_id])
     paste = PasteClipboardAction(graph=graph, payload=payload, paste_x=0.0, paste_y=600.0)
     paste.execute()
     graph.force_validation()
