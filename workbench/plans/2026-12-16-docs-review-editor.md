@@ -335,6 +335,14 @@ on haybale-agents' public signal.
     bridge serves it to every agent; agents ◆ lead agrees (above). a) None for now;
     haybale-agents adds the signal and its claim (10 b), and a line in its guide's page 50.
     b) The tool the owner has in mind, to be named.
+    *agents ◆ lead (2026-12-17), input, not a decision:* agrees with a. haybale-agents has
+    no Farmhand tools today (no `@farmhand` in it), and the loop needs none: the chat agent
+    reads and answers through the review library's tools, edits through its 9 b tool, and
+    the editor reaches the chat through the signal. Two candidates they would not add for
+    #548: a tool to post into a chat (one agent prompting another, outside 10 b's rule that
+    only a person's click sends), and a read-only list of chats and their state (harmless,
+    but nothing in the loop calls it). A tool the owner has in mind (b) gets its own
+    haybale-agents issue and design round, not #548.
 
 Recommended: 9 b with 9.1 a · 9.2 a · 9.3 a · 11 c · 15 a.
 
