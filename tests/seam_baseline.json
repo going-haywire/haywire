@@ -1208,37 +1208,6 @@
  "tests/ui/components/zoom/test_viewport_api.py": {
   "private": 3
  },
- "tests/ui/graph_canvas/test_node_detail_attr.py": {
-  "call_asserts": 1,
-  "mocks": 3,
-  "new": 1,
-  "private": 8
- },
- "tests/ui/graph_canvas/test_node_enterable_attr.py": {
-  "mocks": 2,
-  "new": 1,
-  "private": 3
- },
- "tests/ui/graph_canvas/test_node_size_apply.py": {
-  "call_asserts": 9,
-  "mocks": 7,
-  "new": 1,
-  "private": 33
- },
- "tests/ui/graph_canvas/test_pin_menu_panels.py": {
-  "call_asserts": 1,
-  "mocks": 3,
-  "private": 2
- },
- "tests/ui/graph_canvas/test_selection_edit_menu.py": {
-  "mocks": 3,
-  "private": 4
- },
- "tests/ui/graph_canvas/test_session_context_menu_provider.py": {
-  "call_asserts": 7,
-  "mocks": 24,
-  "private": 52
- },
  "tests/ui/harness/routes.py": {
   "mocks": 9,
   "private": 27
