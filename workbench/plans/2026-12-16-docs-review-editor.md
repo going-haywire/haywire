@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft; round 1 answered 2026-12-17: decided 1 c, 2 b, 3 a, 4 a, 5 a, 6 a, 7 a, 8 a, 10 b, 12 a, 13 a, 14 b; 9 and 11 asked again (round 1b) |
+| Status | draft; round 1 answered 2026-12-17: decided 1 c, 2 b, 3 a, 4 a, 5 a, 6 a, 7 a, 8 a, 10 b, 12 a, 13 a, 14 b; 9 and 11 asked again (round 1b), with agents ◆ lead's input |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -256,7 +256,15 @@ Asked 2026-12-17. What the closer look found:
   source-level undo")
   ([`authoring.py`](../../barn/haybale-studio/haybale_studio/farmhands/authoring.py)
   L1–10, L225–343). Python source needs `admin` because a hot reload runs it; markdown
-  runs nothing.
+  runs nothing. A sandboxed agent with an `admin` principal can already write component
+  source this way.
+- **A related open issue.** [#306](https://github.com/going-haywire/haywire/issues/306)
+  proposes a volumes tool in haybale-studio (list and read at tier `view`, a path inside
+  the volume only, symlinks resolved and checked) and leaves writes open: none, `edit`, or
+  per volume. The docs edit tool answers that question for one folder. It stays the review
+  library's own, since it must know the editor's unsaved buffer, the block map and the
+  comments, but its rules (one root, symlinks resolved, tier `edit`) should match what
+  #306 decides.
 - **Consent differs per program.** Claude Code asks before a Farmhand call (a card) unless
   its settings allow the tool, Codex asks on request, OpenCode's recipe allows every bridge tool without asking
   (`recipes.py` L131–138, L173–178). The review editor is where the person sees an edit
@@ -270,6 +278,25 @@ No strong advice against the owner's reading: a sandboxed agent that reviews and
 through Farmhand works, and an open agent keeps working with its own tools (the file watch
 redraws the page).
 
+*agents ◆ lead (2026-12-17), input, not a decision:* haybale-agents has no edit tools of
+its own: a sandboxed agent's shell, file and web tools are off by recipe and only Farmhand
+tools remain, so "close to the agents' own edit tools" can only mean a Farmhand tool of
+the review library; haybale-agents adds nothing for 9 b. 9 b changes what *Sandboxed*
+means: today a sandboxed agent writes no file
+([guide](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/guide/50-where-it-starts.md)
+L57–59). That is acceptable only if the tool is narrow: it writes only under the reviewed
+checkout's docs root (symlinks resolved; anything outside refused, `.haywire/`, `.git` and
+configuration included); it changes lines of an existing page only (no create, delete or
+rename unless the owner wants it); it is declared at tier `edit` at least, like other write
+tools (the bridge caps tools by principal); every edit is visible in the review editor (a
+diff or a changed mark) before a commit; the editor's agent commits nothing. Guide page 50
+then gains a line that a library's Farmhand tools may write files, such as the review
+editor's edit tool, limited to its docs folder; agents ◆ lead takes that docs PR once the
+review library ships. On 10 b: haybale-agents owns the signal class, the claim and their
+tests, a small PR when the review library's slice needs it. On 11 c (a signal plus a
+Farmhand edit tool, no `ChatState` import): no objection; the review library depends only
+on haybale-agents' public signal.
+
 9. **The agent's Farmhand tools: b, in which shape.** Three parts.
    9.1 *The edit's shape.* a) Like the agents' own Edit tool: `page`, `old_text`,
    `new_text`; `old_text` must occur exactly once in the page's source, so a stale read
@@ -280,16 +307,23 @@ redraws the page).
    9.2 *What an edit does.* a) Written to disk at once, like an open agent's edit; the page
    redraws; git is the undo; refused while the page has unsaved changes in the editor (the
    error tells the agent to ask the person to save); the agent's reply on the comment says
-   what changed. b) A suggestion on the block that the person accepts or rejects, written
+   what changed. The editor marks every block that differs from the last commit (git's
+   diff of the page), so each edit, the agent's, an open agent's or the person's, shows
+   before the commit; the tool commits nothing (agents ◆ lead's conditions). b) A suggestion on the block that the person accepts or rejects, written
    only when accepted: nearest to a review, but a third kind of thing beside comments and
    edits, with its own storage and lifetime.
-   9.3 *What it may touch, at which tier.* a) Only the markdown pages the editor shows (the
-   site's pages and the checkout's single pages, 2 b): no new or deleted files, never
-   `mkdocs.yml` (the menu stays a person's drag, 12 a, or a comment), never a `--8<--` line
-   (snippet blocks are not edited in place, 4 a); tier `edit`, the default. b) The same at
-   tier `admin`: a sandboxed agent would then need the principal an open agent needs, which
-   takes away the point. c) Any file of the checkout: a sandboxed agent could then change
-   code, past its recipe.
+   9.3 *What it may touch, at which tier.* a) The docs root only, as agents ◆ lead asks:
+   existing hand-written pages under the site's `docs_dir` in the reviewed checkout,
+   symlinks resolved; no new, deleted or renamed files; never `mkdocs.yml` (the menu stays
+   a person's drag, 12 a, or a comment), `.haywire/`, `.git` or configuration; never a
+   `--8<--` line (snippet blocks are not edited in place, 4 a); tier `edit`, the default.
+   The single pages of 2 b (`NOTES.md`, a guide page) then stay with the person and open
+   agents, and in an org library's checkout, which has no site, a sandboxed agent edits
+   nothing. b) As a, plus the single pages of 2 b, each an existing `.md` file of the
+   checkout that the editor shows, outside hidden folders: wider than agents ◆ lead's docs
+   root; could be decided with S6 instead. c) The same at tier `admin`: a sandboxed agent
+   would then need the principal an open agent needs, which takes away the point. d) Any
+   file of the checkout: a sandboxed agent could then change code, past its recipe.
 11. **The chat beside the page: c, as the owner reads it.** a) haybale-agents' Chat with no
     coupling (round 1's a): overtaken by 1 c and 10 b. c) The review library depends on
     haybale-agents, prompts its Chat only through the signal haybale-agents declares (10 b),
@@ -298,8 +332,9 @@ redraws the page).
 15. **Farmhand tools in haybale-agents.** The owner expects Farmhand tools in both
     libraries. This design found none that haybale-agents needs: every tool the chat agent
     calls (list, reply, resolve, reveal, read, edit) belongs to the review library, and the
-    bridge serves it to every agent. a) None for now; haybale-agents adds the signal and its
-    claim (10 b). b) The tool the owner has in mind, to be named.
+    bridge serves it to every agent; agents ◆ lead agrees (above). a) None for now;
+    haybale-agents adds the signal and its claim (10 b), and a line in its guide's page 50.
+    b) The tool the owner has in mind, to be named.
 
 Recommended: 9 b with 9.1 a · 9.2 a · 9.3 a · 11 c · 15 a.
 
