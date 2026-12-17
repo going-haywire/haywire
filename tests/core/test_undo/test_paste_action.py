@@ -523,7 +523,6 @@ class TestPasteExecutionIntegration:
             graph,
             node_ids=[node_a.node_id, node_b.node_id],
             edge_ids=[edge.edge_id],
-            session_id="test-session",
         )
         assert len(payload["nodes"]) == 2
         assert len(payload["edges"]) == 1  # both-endpoints edge retained
@@ -583,7 +582,6 @@ class TestPasteExecutionIntegration:
             graph,
             node_ids=[node.node_id],
             edge_ids=[],
-            session_id="test-session",
         )
         assert len(payload["nodes"]) == 1
 

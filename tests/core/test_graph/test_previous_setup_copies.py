@@ -57,7 +57,7 @@ def test_a_pasted_node_holds_no_previous_setup(graph_with_library_system, librar
     graph, editor = _graph_and_editor(library_system)
     held = _held_printer(graph)
 
-    payload = build_clipboard_payload(graph, [held.node_id], [], "session")
+    payload = build_clipboard_payload(graph, [held.node_id], [])
     pasted = editor.paste_clipboard(payload, 400.0, 400.0)
 
     assert "previous_setup" not in json.dumps(payload)
@@ -74,7 +74,7 @@ def test_a_pasted_group_holds_none_inside_either(graph_with_library_system, libr
     host, definition = _group(graph, editor, [held.node_id])
     assert _held_inside(definition)
 
-    payload = build_clipboard_payload(graph, [host.node_id], [], "session")
+    payload = build_clipboard_payload(graph, [host.node_id], [])
     pasted = editor.paste_clipboard(payload, 600.0, 600.0)
 
     assert "previous_setup" not in json.dumps(payload)

@@ -88,7 +88,7 @@ def _stage_node(editor: Editor, stage: tuple[float, float], patch: tuple[float, 
 
 
 def _payload(graph: BaseGraph, ids: list[str]) -> dict[str, Any]:
-    return build_clipboard_payload(graph, ids, [], "s")
+    return build_clipboard_payload(graph, ids, [])
 
 
 # ---------------------------------------------------------------------------

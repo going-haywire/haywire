@@ -30,7 +30,7 @@ def _restored(graph: BaseGraph, wrapper: Any) -> Any:
 
 
 def _pasted(graph: BaseGraph, wrapper: Any) -> Any:
-    payload = build_clipboard_payload(graph, [wrapper.node_id], [], session_id="s")
+    payload = build_clipboard_payload(graph, [wrapper.node_id], [])
     action = PasteClipboardAction(graph=graph, payload=payload, paste_x=900.0, paste_y=900.0)
     action.execute()
     (node_id,) = action.new_node_ids

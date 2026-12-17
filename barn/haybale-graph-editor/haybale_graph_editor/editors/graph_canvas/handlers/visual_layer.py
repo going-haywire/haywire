@@ -878,18 +878,6 @@ class VisualLayerHandlers:
         self.edge_states[edge_id] = state
         return edge_sync_payload(edge_wrapper, state)
 
-    def add_edge_visual(self, edge_wrapper: EdgeWrapper) -> bool:
-        """Register an edge visual and sync it on its own.
-
-        The single-edge path, for callers outside the validation pass; the
-        pass itself batches through ``_register_edge_visual``.
-        """
-        payload = self._register_edge_visual(edge_wrapper)
-        if payload is None:
-            return False
-        self.canvas_vue.emit_sync_event(SyncAllEdgesEvent(edges=[payload]))
-        return True
-
     def remove_edge_visual(self, edge_id: str) -> bool:
         """Remove an edge's visual representation."""
         if edge_id not in self.edge_states:

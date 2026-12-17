@@ -58,33 +58,32 @@ def _fake_graph(boundary_ids: frozenset[str] = frozenset()):
 
 
 def test_payload_has_discriminator_and_version():
-    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], ["e_in"], "sess123")
+    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], ["e_in"])
     assert payload["haywire_clipboard"] is True
     assert payload["format_version"] == CLIPBOARD_FORMAT_VERSION
-    assert payload["source"]["session_id"] == "sess123"
     assert "timestamp" in payload["source"]
 
 
 def test_payload_serializes_selected_nodes():
-    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], [], "s")
+    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], [])
     assert set(payload["nodes"].keys()) == {"n1", "n2"}
     assert payload["nodes"]["n1"]["registry_key"] == "key.n1"
 
 
 def test_both_endpoints_rule_drops_boundary_crossing_edges():
     # e_out (n2->n3) must be dropped because n3 is not in the selection.
-    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], ["e_in", "e_out"], "s")
+    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], ["e_in", "e_out"])
     assert list(payload["edges"].keys()) == ["e_in"]
 
 
 def test_bounding_box_spans_selected_node_positions():
-    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], [], "s")
+    payload = build_clipboard_payload(_fake_graph(), ["n1", "n2"], [])
     bb = payload["bounding_box"]
     assert bb == {"min_x": 100.0, "min_y": 200.0, "max_x": 300.0, "max_y": 200.0}
 
 
 def test_empty_selection_yields_zero_bounding_box():
-    payload = build_clipboard_payload(_fake_graph(), [], [], "s")
+    payload = build_clipboard_payload(_fake_graph(), [], [])
     assert payload["bounding_box"] == {"min_x": 0.0, "min_y": 0.0, "max_x": 0.0, "max_y": 0.0}
     assert payload["nodes"] == {}
 
@@ -99,12 +98,12 @@ def test_serialize_called_with_include_data_true():
         "node_data": {"props": {"values": {"posX": 100.0, "posY": 200.0}}},
     }
     g.get_node_wrapper.return_value = wrapper
-    build_clipboard_payload(g, ["n1"], [], "s")
+    build_clipboard_payload(g, ["n1"], [])
     wrapper.serialize.assert_called_once_with(include_data=True)
 
 
 def test_is_haywire_payload_accepts_valid_rejects_other():
-    payload = build_clipboard_payload(_fake_graph(), ["n1"], [], "s")
+    payload = build_clipboard_payload(_fake_graph(), ["n1"], [])
     assert is_haywire_payload(payload) is True
     assert is_haywire_payload({"foo": "bar"}) is False
     assert is_haywire_payload("plain text") is False
@@ -120,24 +119,20 @@ def test_is_haywire_payload_accepts_valid_rejects_other():
 
 def test_a_boundary_node_is_left_out_of_the_payload():
     """A Subgraph Input pasted into an ordinary graph would stand for nothing."""
-    payload = build_clipboard_payload(
-        _fake_graph(boundary_ids=frozenset({"n1"})), ["n1", "n2"], ["e_in"], "sess"
-    )
+    payload = build_clipboard_payload(_fake_graph(boundary_ids=frozenset({"n1"})), ["n1", "n2"], ["e_in"])
 
     assert set(payload["nodes"]) == {"n2"}
 
 
 def test_an_edge_onto_a_filtered_boundary_node_goes_with_it():
-    payload = build_clipboard_payload(
-        _fake_graph(boundary_ids=frozenset({"n1"})), ["n1", "n2"], ["e_in"], "sess"
-    )
+    payload = build_clipboard_payload(_fake_graph(boundary_ids=frozenset({"n1"})), ["n1", "n2"], ["e_in"])
 
     assert payload["edges"] == {}
 
 
 def test_a_selection_of_only_boundary_nodes_yields_an_empty_payload():
     payload = build_clipboard_payload(
-        _fake_graph(boundary_ids=frozenset({"n1", "n2"})), ["n1", "n2"], ["e_in"], "sess"
+        _fake_graph(boundary_ids=frozenset({"n1", "n2"})), ["n1", "n2"], ["e_in"]
     )
 
     assert payload["nodes"] == {}
@@ -159,5 +154,5 @@ def test_clipboard_bounding_box_reads_props():
         return w
 
     g.get_node_wrapper.side_effect = node_wrapper
-    payload = build_clipboard_payload(g, ["n1", "n2"], [], "s")
+    payload = build_clipboard_payload(g, ["n1", "n2"], [])
     assert payload["bounding_box"] == {"min_x": 100.0, "min_y": 0.0, "max_x": 300.0, "max_y": 200.0}

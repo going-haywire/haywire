@@ -243,6 +243,22 @@ async def test_paste_takes_the_newer_of_the_os_clipboard_and_the_sessions(
     assert len(_nodes(opened) - before) == pasted
 
 
+async def test_a_copy_from_an_older_studio_pastes(studio_user, studio):
+    """Studios before #552 also wrote ``source.session_id``; their copies on the OS clipboard still paste."""
+    opened = await _open(studio_user, studio)
+    older_text, session_payload = await _two_copies(studio_user, opened)
+    os_payload = json.loads(older_text)
+    os_payload["source"] = {
+        "session_id": "another-studio",
+        "timestamp": session_payload["source"]["timestamp"] + 1.0,
+    }
+    before = _nodes(opened)
+
+    _send(studio_user, opened, _paste(opened, json.dumps(os_payload)))
+
+    assert len(_nodes(opened) - before) == 2, "the OS clipboard's two nodes, not the session's one"
+
+
 async def test_text_that_is_not_a_haywire_copy_leaves_the_paste_to_the_sessions_clipboard(
     studio_user, studio
 ):

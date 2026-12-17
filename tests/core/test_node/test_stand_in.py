@@ -263,7 +263,7 @@ def test_a_pasted_stand_in_carries_the_original_data(
 
     graph, node_id, original = _loaded_with_a_stand_in(graph_with_library_system, construction_fails)
     editor = Editor(graph, library_system.get_node_factory())
-    payload = build_clipboard_payload(graph, [node_id], [], "session")
+    payload = build_clipboard_payload(graph, [node_id], [])
 
     construction_fails(1)
     pasted = editor.paste_clipboard(payload, 500.0, 500.0)
@@ -331,7 +331,7 @@ def test_a_pasted_group_stand_in_gets_a_subgraph_of_its_own(
     assert graph.node_wrappers[card_id].is_stand_in
     source_key = _saved(graph, card_id)["node_data"]["store"][SUBGRAPH_KEY]
 
-    payload = build_clipboard_payload(graph, [card_id], [], "session")
+    payload = build_clipboard_payload(graph, [card_id], [])
     assert set(payload["subgraphs"]) == {source_key}
 
     fails["left"] = 1

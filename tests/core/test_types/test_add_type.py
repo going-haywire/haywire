@@ -540,9 +540,7 @@ class TestAddPersistence:
         edge = graph.create_edge_wrapper(source.node_id, "settings", target.node_id, "add_in_0")
         assert edge is not None
 
-        payload = build_clipboard_payload(
-            graph, [source.node_id, target.node_id], [edge.edge_id], session_id="s"
-        )
+        payload = build_clipboard_payload(graph, [source.node_id, target.node_id], [edge.edge_id])
         copied = sorted(payload["nodes"][target.node_id]["node_data"]["ports"])
 
         action = PasteClipboardAction(graph=graph, payload=payload, paste_x=900.0, paste_y=900.0)

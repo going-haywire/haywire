@@ -89,9 +89,14 @@ class GraphLoadModal:
         self._closed = True
         try:
             self._popup.close()
+        except Exception:
+            # Teardown: a client that is gone can't be told; the delete below still takes the overlay away.
+            logger.debug("GraphLoadModal: close raised (client gone?)", exc_info=True)
+        try:
             self._popup.delete()
-        except Exception as exc:  # dead client, or slot already gone
-            logger.debug(f"GraphLoadModal: close raised (client gone?): {exc}")
+        except Exception:
+            # Teardown: a slot already gone took the overlay with it.
+            logger.debug("GraphLoadModal: delete raised (slot gone?)", exc_info=True)
 
 
 def graph_load_modal(*, graph_name: str, total_nodes: int) -> GraphLoadModal:
