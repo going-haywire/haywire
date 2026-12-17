@@ -1,164 +1,152 @@
-"""Tests for the SelectionMenu "Edit…" submenu (Node / Skin / Theme).
+"""The selection menu's Develop ▸ Edit Source: the node, skin and theme behind one selected node.
 
-The submenu mirrors the pin menu's: ungated navigation that resolves a
-registry key and publishes ``RevealComponentSource``. ``poll`` is the
-load-bearing half — the rows are single-node only (skin and theme resolve per
-node), and each declines rather than pointing at something arbitrary.
+Each row opens a component's source by revealing it, which pops the context slot open. The rows
+are for one node alone: skin and theme are per node, so a selection of two nodes, or of a node
+and an edge, has no one answer, and the submenu is greyed rather than pointing at either. A node
+with no theme of its own has no Theme row; one with no skin of its own shows the default skin,
+which is what draws its card.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) opens the menu as the browser's
+right-click on a selection does; the test reads its rows, found by their icons, clicks one and
+reads the reveal the session publishes.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from collections.abc import Sequence
 from typing import Any
-from unittest.mock import MagicMock
 
-from haybale_graph_editor.panels.graph.menu.selection.selection import (
-    EditSelectionMenuPanel,
-    NodeSkinMenuPanel,
-    NodeSourceMenuPanel,
-    NodeThemeMenuPanel,
-    _single_node,
-)
-from haywire.core.session.context import SessionContext
+import pytest
+from nicegui.testing.user_interaction import UserInteraction
 
+from haybale_graph_editor.skins.split_skin import SplitNodeSkin
+from haywire.api.workbench import hui
+from haywire.core.signals import RevealComponentSource
+from haywire.ui.components.graph.event_definitions import ContextMenuSelectedEvent, SelectionChangedEvent
+from haywire.ui.components.popup.popup import Popup
+from tests.graph_editor.real_editor import OpenGraph, Studio, browser_sends, open_graph_editor
+from tests.graph_editor.test_canvas_event_gating import _open_popups
+from tests.graph_editor.test_selection_toolbar_provider import _icon_of, _is_row, _opens_a_submenu, _rows
+from tests.ui.user_wait import eventually
 
-def _ctx(
-    *,
-    nodes: set[str] | None = None,
-    edges: set[str] | None = None,
-    active_node: Any = None,
-    default_skin: str = "",
-) -> SessionContext:
-    """A SessionContext whose EditState lookup yields the given selection.
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-    Mirrors ``test_session_context_menu_provider._make_provider``: the data
-    namespace is stubbed so the lookup resolves regardless of the EditState
-    class identity, which differs across a library hot-reload.
-    """
-    edit_stub = SimpleNamespace(
-        selected_nodes=nodes if nodes is not None else set(),
-        selected_edges=edges if edges is not None else set(),
-        active_node=active_node,
-    )
-    fake_data = MagicMock()
-    fake_data.__getitem__.return_value = edit_stub
-
-    app = MagicMock()
-    app.skin_factory._skin_registry.get_default_skin_registry_key.return_value = default_skin
-    ctx = SessionContext(session_id="t", app=app)
-    ctx.data = fake_data
-    ctx.session = MagicMock()
-    return ctx
+_ADD = "haybale-testing:node:AddFloatProbeNode"  # inlets value_a, value_b; outlet result
+_THEME = "haybale-testing:theme:TestNodeTheme"
+_AT: dict[str, Any] = {"screenX": 1, "screenY": 2, "canvasX": 3, "canvasY": 4}
+_SOURCES = (hui.icon.node, hui.icon.skin, hui.icon.theme)  # the rows Edit Source can hold
 
 
-def _wrapper(*, registry_key: str = "lib:node:Thing", skin: Any = None, node_theme: Any = None) -> Any:
-    node = SimpleNamespace(
-        props=SimpleNamespace(skin=skin, node_theme=node_theme),
-        identity=SimpleNamespace(label="Thing"),
-    )
-    return SimpleNamespace(registry_key=registry_key, node=node)
+def _wired(entry: Any) -> None:
+    a, b = entry.graph.node_wrappers
+    assert entry.editor.create_edge(a, "result", b, "value_a")
 
 
-# ---------------------------------------------------------------------------
-# Single-node gating — shared by every row in the submenu
-# ---------------------------------------------------------------------------
+async def _opened(user: Any, studio: Studio, prepare: Any = None) -> OpenGraph:
+    """Two adders joined by an edge."""
+    return await open_graph_editor(user, studio, nodes=[_ADD, _ADD], prepare=prepare or _wired)
 
 
-def test_single_node_requires_exactly_one_node():
-    w = _wrapper()
-    assert _single_node(_ctx(nodes={"a"}, active_node=w)) is w
+async def _menu(user: Any, nodes: list[str], edges: Sequence[str] = ()) -> Popup:
+    """Select ``nodes`` and ``edges`` and right-click them; return the menu that opens."""
+    active = {"activeNodeId": nodes[0]} if nodes else {}
+    browser_sends(user, SelectionChangedEvent(selectedNodes=nodes, selectedEdges=list(edges), **active))
+    browser_sends(user, ContextMenuSelectedEvent(**_AT, selectedNodes=nodes, selectedEdges=list(edges)))
+    assert await eventually(lambda: len(_open_popups(user)) == 1)
+    (menu,) = _open_popups(user)
+    return menu
 
 
-def test_single_node_declines_a_multi_node_selection():
-    """Skin and theme resolve per node, so several nodes have no one answer."""
-    assert _single_node(_ctx(nodes={"a", "b"}, active_node=_wrapper())) is None
+def _sources(menu: Popup) -> list[str]:
+    """The icons of the source rows the menu offers, in order."""
+    return [icon for el in menu.descendants() if _is_row(el) and (icon := _icon_of(el)) in _SOURCES]
 
 
-def test_single_node_declines_a_mixed_selection():
-    assert _single_node(_ctx(nodes={"a"}, edges={"e"}, active_node=_wrapper())) is None
-
-
-def test_single_node_declines_an_empty_selection():
-    assert _single_node(_ctx()) is None
-
-
-def test_edit_row_polls_with_the_single_node_rule():
-    assert EditSelectionMenuPanel.poll(_ctx(nodes={"a"}, active_node=_wrapper())) is True
-    assert EditSelectionMenuPanel.poll(_ctx(nodes={"a", "b"}, active_node=_wrapper())) is False
-
-
-# ---------------------------------------------------------------------------
-# Node row
-# ---------------------------------------------------------------------------
-
-
-def test_node_row_polls_true_for_one_selected_node():
-    assert NodeSourceMenuPanel.poll(_ctx(nodes={"a"}, active_node=_wrapper())) is True
-
-
-# ---------------------------------------------------------------------------
-# Skin row
-# ---------------------------------------------------------------------------
-
-
-def test_skin_row_uses_the_nodes_own_skin_when_set():
-    ctx = _ctx(nodes={"a"}, active_node=_wrapper(skin="lib:skin:Fancy"))
-    assert NodeSkinMenuPanel._skin_key(ctx) == "lib:skin:Fancy"
-
-
-def test_skin_row_falls_back_to_the_registry_default():
-    """props.skin is None on every node that never overrode it — which is
-    most of them — and the registry default is what actually draws the card,
-    so the row must not vanish there.
-    """
-    ctx = _ctx(nodes={"a"}, active_node=_wrapper(skin=None), default_skin="core:skin:Default")
-    assert NodeSkinMenuPanel._skin_key(ctx) == "core:skin:Default"
-    assert NodeSkinMenuPanel.poll(ctx) is True
-
-
-def test_skin_row_declines_when_nothing_resolves():
-    ctx = _ctx(nodes={"a"}, active_node=_wrapper(skin=None), default_skin="")
-    assert NodeSkinMenuPanel.poll(ctx) is False
-
-
-# ---------------------------------------------------------------------------
-# Theme row
-# ---------------------------------------------------------------------------
-
-
-def test_theme_row_reads_the_resolved_node_theme():
-    ctx = _ctx(nodes={"a"}, active_node=_wrapper(node_theme="lib:nodetheme:Neon"))
-    assert NodeThemeMenuPanel._theme_key(ctx) == "lib:nodetheme:Neon"
-    assert NodeThemeMenuPanel.poll(ctx) is True
-
-
-def test_theme_row_declines_with_no_node_theme():
-    """An empty node_theme means the card takes its colours from the
-    workbench theme — there is no node theme to open, unlike skin, which has
-    a registry default standing behind it.
-    """
-    ctx = _ctx(nodes={"a"}, active_node=_wrapper(node_theme=None))
-    assert NodeThemeMenuPanel.poll(ctx) is False
-
-
-# ---------------------------------------------------------------------------
-# Ordering
-# ---------------------------------------------------------------------------
-
-
-def test_rows_are_ordered_node_skin_theme():
-    orders = [
-        NodeSourceMenuPanel.class_identity.order,
-        NodeSkinMenuPanel.class_identity.order,
-        NodeThemeMenuPanel.class_identity.order,
-    ]
-    assert orders == sorted(orders)
-    assert len(set(orders)) == 3
-
-
-def test_edit_row_sits_before_detail_on_the_parent_menu():
-    from haybale_graph_editor.panels.graph.menu.selection.selection import (
-        DetailSelectionMenuPanel,
+def _edit_source_greyed(menu: Popup) -> bool:
+    """Whether the menu shows Edit Source as a greyed row, which opens nothing."""
+    return any(
+        _is_row(el)
+        and _icon_of(el) == hui.icon.node_source
+        and not _opens_a_submenu(el)
+        and "hw-disabled" in el.classes
+        for el in menu.descendants()
     )
 
-    assert EditSelectionMenuPanel.class_identity.order < DetailSelectionMenuPanel.class_identity.order
+
+def _revealed_by(user: Any, opened: OpenGraph, menu: Popup, icon: str) -> list[str]:
+    """Click the source row showing ``icon``; the keys the session is asked to reveal."""
+    heard: list[Any] = []
+    opened.session.subscribe(RevealComponentSource, heard.append)
+    (row,) = _rows(menu, icon)
+    UserInteraction(user, {row}, None).click()
+    return [signal.registry_key for signal in heard]
+
+
+def _props(opened: OpenGraph) -> Any:
+    return opened.entry.graph.get_node_wrapper(opened.nodes[0]).node.props
+
+
+async def test_one_node_offers_its_node_and_skin_rows_in_that_order(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+
+    menu = await _menu(studio_user, opened.nodes[:1])
+
+    assert _sources(menu) == [hui.icon.node, hui.icon.skin]
+    assert not _edit_source_greyed(menu)
+
+
+async def test_a_node_with_a_theme_of_its_own_offers_it_last(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    _props(opened).node_theme = _THEME
+
+    menu = await _menu(studio_user, opened.nodes[:1])
+
+    assert _sources(menu) == [hui.icon.node, hui.icon.skin, hui.icon.theme]
+    assert _revealed_by(studio_user, opened, menu, hui.icon.theme) == [_THEME]
+
+
+@pytest.mark.parametrize(("nodes", "edges"), [(2, 0), (1, 1)])
+async def test_a_selection_of_more_than_one_node_greys_edit_source(studio_user, studio, nodes, edges):
+    """Two nodes, or a node and an edge: no one node's components to show."""
+    opened = await _opened(studio_user, studio)
+    selected_edges = list(opened.entry.graph.edge_wrappers)[:edges]
+
+    menu = await _menu(studio_user, opened.nodes[:nodes], selected_edges)
+
+    assert _sources(menu) == []
+    assert _edit_source_greyed(menu)
+
+
+async def test_the_node_row_reveals_the_nodes_class(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+
+    menu = await _menu(studio_user, opened.nodes[:1])
+
+    assert _revealed_by(studio_user, opened, menu, hui.icon.node) == [_ADD]
+
+
+async def test_the_skin_row_reveals_the_nodes_own_skin(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    split = SplitNodeSkin.class_identity.registry_key
+    _props(opened).skin = split
+
+    menu = await _menu(studio_user, opened.nodes[:1])
+
+    assert _revealed_by(studio_user, opened, menu, hui.icon.skin) == [split]
+
+
+async def test_the_skin_row_of_a_graph_saved_with_no_skin_reveals_the_default_skin(studio_user, studio):
+    """The default skin is what draws such a node's card, so the row shows it rather than vanishing."""
+
+    def saved_with_no_skin(entry: Any) -> None:
+        _wired(entry)
+        entry.graph.props.default_skin = ""
+
+    opened = await _opened(studio_user, studio, prepare=saved_with_no_skin)
+    assert _props(opened).skin == ""
+    default = studio.library_service.get_skin_registry().get_default_skin_registry_key()
+
+    menu = await _menu(studio_user, opened.nodes[:1])
+
+    assert default
+    assert _revealed_by(studio_user, opened, menu, hui.icon.skin) == [default]
