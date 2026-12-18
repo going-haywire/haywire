@@ -1,54 +1,60 @@
-"""UINode stamps data-node-props-detail on the container — the mechanism
-canvas.vue's [data-node-props-detail] CSS rules key off. Mirrors
-_apply_locked_attr's existing test coverage pattern (see test_node_size_apply.py
-for the bypass-__init__ construction style this follows).
+"""A card is marked with the detail rank its node is drawn at, for the canvas to hide rows by.
+
+The mark is always there: every node resolves to some rank, and a rank the card cannot read,
+such as one saved before the ranks changed, draws the card in full.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) draws the card; a test writes the
+node's Detail setting, or opens a graph that holds one, and reads the card on the page.
 """
 
 from __future__ import annotations
 
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
-from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
-from haywire.core.node.layout import PATCH
+import pytest
+
 from haywire.core.types import NodeDetail
+from tests.graph_editor.real_editor import OpenGraph, open_graph_editor
+from tests.ui.graph_canvas.test_node_size_apply import _card
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _ui_node_with_detail(detail: str) -> UINode:
-    node = UINode.__new__(UINode)  # bypass __init__; we only exercise _apply_detail_attr
-    node.wrapper = MagicMock()
-    node.wrapper.node.props.detail = detail
-    # A skin that follows the node's Detail setting.
-    node.factory = MagicMock()
-    node.factory.get_skin_instance.return_value.honours_detail.return_value = True
-    node.channel = PATCH
-    container = MagicMock()
-    container._props = {}
-    node.container = container
-    return node
+async def _opened(user: Any, studio: Any, prepare: Any = None) -> OpenGraph:
+    """An editor on one node, its card on the canvas."""
+    opened = await open_graph_editor(user, studio, nodes=[_ADD], prepare=prepare)
+    assert await eventually(lambda: _card(user, opened) is not None), "the canvas has mounted the card"
+    return opened
 
 
-def test_container_carries_the_resolved_rank():
-    n = _ui_node_with_detail(NodeDetail.FULL.value)
-    n._apply_detail_attr()
-    assert cast(Any, n.container)._props["data-node-props-detail"] == NodeDetail.FULL.value
-    cast(Any, n.container).update.assert_called()
+def _mark(user: Any, opened: OpenGraph) -> str | None:
+    return _card(user, opened).props.get("data-node-props-detail")
 
 
-def test_attr_updates_when_detail_changes():
-    n = _ui_node_with_detail(NodeDetail.FULL.value)
-    n._apply_detail_attr()
-
-    n.wrapper.node.props.detail = NodeDetail.PINS.value
-    n._apply_detail_attr()
-
-    assert cast(Any, n.container)._props["data-node-props-detail"] == NodeDetail.PINS.value
+def _props(opened: OpenGraph) -> Any:
+    return opened.entry.graph.get_node_wrapper(opened.nodes[0]).node.props
 
 
-def test_unrecognised_value_degrades_to_full():
-    """coerce() is used, not a raw pass-through — an old 3-rank saved value
-    must not reach the DOM as a wire string canvas.vue has no CSS rule for.
-    """
-    n = _ui_node_with_detail("compact")
-    n._apply_detail_attr()
-    assert cast(Any, n.container)._props["data-node-props-detail"] == NodeDetail.FULL.value
+async def test_a_card_is_marked_with_its_rank_and_follows_a_change(studio_user, studio):
+    opened = await _opened(studio_user, studio)
+    assert _mark(studio_user, opened) == NodeDetail.FULL.value, "a new node is drawn in full"
+
+    _props(opened).detail = NodeDetail.PINS.value
+
+    assert _mark(studio_user, opened) == NodeDetail.PINS.value
+
+
+async def test_a_saved_rank_the_card_cannot_read_draws_it_in_full(studio_user, studio):
+    """``compact`` was a rank once; the canvas has no rule for it, so it must not reach the page."""
+
+    def saved_with_an_old_rank(entry: Any) -> None:
+        (wrapper,) = entry.graph.node_wrappers.values()
+        wrapper.node.props.detail = "compact"
+
+    opened = await _opened(studio_user, studio, prepare=saved_with_an_old_rank)
+
+    assert _props(opened).detail == "compact"
+    assert _mark(studio_user, opened) == NodeDetail.FULL.value
