@@ -1,559 +1,126 @@
-"""Persistence — free functions for per-haystack TOML I/O."""
+"""Persistence: a named haystack's file, written from the open graphs and read back into them.
+
+``dump_haystack`` and ``load_haystack`` run on the session's real haystack (``conftest.py``),
+holding real graphs saved under ``tmp_path``, the project folder; the test reads the file they
+write, and the graphs they open. Listing, renaming and deleting haystack files take only the
+project folder.
+"""
 
 from __future__ import annotations
 
+import logging
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 import toml
 
-from haybale_haystack.graph_entry import GraphEntry
-from haybale_haystack.persistence import dump_haystack, load_haystack
-from haywire.core.di import context
+from haybale_haystack.persistence import (
+    delete_haystack,
+    dump_haystack,
+    list_haystacks,
+    load_haystack,
+    rename_haystack,
+)
 from haywire.core.volumes import EXAMPLES_KEY, PROJECT_KEY, get_volume_store
+from tests.haystack.real_haystack import graph_file, make_runnable, saved
+
+pytestmark = pytest.mark.integration
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-@pytest.fixture
-def tmp_workspace(tmp_path):
-    """Open a temporary project with haystacks/ and graphs/ subdirectories (the project volume).
-
-    ``own_ambient_di`` (conftest) puts the previous project back after the test.
-    """
-    (tmp_path / "haystacks").mkdir()
-    (tmp_path / "graphs").mkdir()
-    context.set_workspace_root(tmp_path)
-    return tmp_path
+def _written(root: Path, name: str) -> dict[str, Any]:
+    return toml.loads((root / "haystacks" / f"{name}.toml").read_text())
 
 
-# ---------------------------------------------------------------------------
-# dump_haystack
-# ---------------------------------------------------------------------------
+def _write(root: Path, name: str, data: dict[str, Any]) -> None:
+    (root / "haystacks").mkdir(exist_ok=True)
+    (root / "haystacks" / f"{name}.toml").write_text(toml.dumps(data))
 
 
-def test_dump_haystack_writes_toml_at_expected_path(tmp_workspace):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    g = MagicMock()
-    p = tmp_workspace / "graphs" / "test.haywire"
-    p.write_text("dummy")
-    entry = GraphEntry(graph=g, editor=MagicMock(), path=p, unsaved=False)
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="myset")
-
-    expected = tmp_workspace / "haystacks" / "myset.toml"
-    assert expected.exists()
-    content = expected.read_text()
-    assert "test.haywire" in content
+def _open_paths(haystack: Any) -> list[Path]:
+    return [entry.path for entry in haystack.all_entries()]
 
 
-def test_dump_creates_haystacks_dir_if_missing(tmp_path):
-    """haystacks/ dir is created on demand when it doesn't exist yet."""
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    (tmp_path / "graphs").mkdir()
-    p = tmp_path / "graphs" / "x.haywire"
-    p.write_text("")
-    entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=p, unsaved=False)
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_path, name="auto")
-
-    assert (tmp_path / "haystacks" / "auto.toml").exists()
-
-
-def test_dump_skips_unsaved_entries(tmp_workspace):
-    """Entries with path=None (untitled) are excluded from the TOML."""
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    entry_unsaved = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=None, unsaved=True)
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry_unsaved]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="empty")
-
-    import toml
-
-    data = toml.loads((tmp_workspace / "haystacks" / "empty.toml").read_text())
-    assert data["graphs"] == []
-
-
-def test_dump_includes_execute_flag_for_running_entries(tmp_workspace):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    g = MagicMock()
-    p = tmp_workspace / "graphs" / "running.haywire"
-    p.write_text("")
-
-    entry = GraphEntry(graph=g, editor=MagicMock(), path=p, unsaved=False)
-    # Mark it as currently executing
-    entry.interpreter = MagicMock()
-    entry.interpreter.is_executing = True
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="exec")
-
-    import toml
-
-    data = toml.loads((tmp_workspace / "haystacks" / "exec.toml").read_text())
-    graphs = data["graphs"]
-    assert len(graphs) == 1
-    assert graphs[0]["execute"] is True
-
-
-def test_dump_stores_active_graph_as_relative_path(tmp_workspace):
-    """active_path is stored under haystack.active_graph as a relative path."""
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    p = tmp_workspace / "graphs" / "active.haywire"
-    p.write_text("")
-    entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=p, unsaved=False)
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="withactive", active_path=p)
-
-    import toml
-
-    data = toml.loads((tmp_workspace / "haystacks" / "withactive.toml").read_text())
-    assert data["haystack"]["active_graph"] == "graphs/active.haywire"
-
-
-def test_dump_omits_active_graph_key_when_none(tmp_workspace):
-    """When active_path is None the active_graph key is absent from TOML."""
-    from haybale_haystack.persistence import dump_haystack
-
-    state = MagicMock()
-    state.all_entries.return_value = []
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="noactive")
-
-    import toml
-
-    data = toml.loads((tmp_workspace / "haystacks" / "noactive.toml").read_text())
-    assert "active_graph" not in data.get("haystack", {})
-
-
-def test_dump_stores_paths_relative_to_workspace(tmp_workspace):
-    """Graph paths in TOML are relative to workspace_root, not absolute."""
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    p = tmp_workspace / "graphs" / "sub.haywire"
-    p.write_text("")
-    entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=p, unsaved=False)
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="relpaths")
-
-    import toml
-
-    data = toml.loads((tmp_workspace / "haystacks" / "relpaths.toml").read_text())
-    # Must be relative, not absolute
-    assert not Path(data["graphs"][0]["path"]).is_absolute()
-    assert data["graphs"][0]["path"] == "graphs/sub.haywire"
+def _close_all(haystack: Any) -> None:
+    for entry in haystack.all_entries():
+        haystack.remove_entry(entry)
 
 
 # ---------------------------------------------------------------------------
-# load_haystack
+# Writing a haystack
 # ---------------------------------------------------------------------------
 
 
-def test_load_haystack_returns_none_for_missing_file(tmp_workspace):
-    from haybale_haystack.persistence import load_haystack
+def test_a_haystack_is_written_to_its_name_in_the_haystacks_folder(haystack, tmp_path):
+    """The folder is made on the first save of a project."""
+    saved(haystack, tmp_path / "graphs" / "test.haywire")
 
-    result = load_haystack(MagicMock(), workspace_root=tmp_workspace, name="nonexistent")
-    assert result is None
+    target = dump_haystack(haystack, tmp_path, "myset")
 
+    assert target == tmp_path / "haystacks" / "myset.toml"
+    assert [g["path"] for g in _written(tmp_path, "myset")["graphs"]] == ["graphs/test.haywire"]
 
-def test_load_haystack_skips_missing_graphs(tmp_workspace):
-    """Graphs listed in the TOML that no longer exist on disk are skipped."""
-    import toml
 
-    from haybale_haystack.persistence import load_haystack
+def test_an_untitled_graph_is_left_out(haystack, tmp_path):
+    """It has no file to reopen."""
+    haystack.create_new()
 
-    toml_data = {
-        "haystack": {"name": "ghost"},
-        "graphs": [{"path": "graphs/ghost.haywire", "execute": False}],
-    }
-    (tmp_workspace / "haystacks" / "ghost.toml").write_text(toml.dumps(toml_data))
+    dump_haystack(haystack, tmp_path, "empty")
 
-    state = MagicMock()
-    result = load_haystack(state, workspace_root=tmp_workspace, name="ghost")
-    # open_graph should NOT be called for the missing file
-    state.open_graph.assert_not_called()
-    assert result is None
+    assert _written(tmp_path, "empty")["graphs"] == []
 
 
-def test_load_haystack_opens_existing_graphs(tmp_workspace):
-    """Graphs that exist on disk are opened via state.open_graph."""
-    import toml
+def test_a_macro_open_beside_the_haystack_is_left_out(haystack, tmp_path):
+    haystack.open_macro(graph_file(tmp_path / "macros" / "Blur.hwm"))
 
-    from haybale_haystack.persistence import load_haystack
+    dump_haystack(haystack, tmp_path, "macros")
 
-    p = tmp_workspace / "graphs" / "real.haywire"
-    p.write_text("")
+    assert _written(tmp_path, "macros")["graphs"] == []
 
-    toml_data = {
-        "haystack": {"name": "real"},
-        "graphs": [{"path": "graphs/real.haywire", "execute": False}],
-    }
-    (tmp_workspace / "haystacks" / "real.toml").write_text(toml.dumps(toml_data))
 
-    state = MagicMock()
-    load_haystack(state, workspace_root=tmp_workspace, name="real")
-    state.open_graph.assert_called_once_with(p)
+@pytest.mark.parametrize("running", [True, False])
+def test_each_graph_is_written_with_whether_it_runs(haystack, tmp_path, running):
+    entry = haystack.create_new()
+    make_runnable(entry)
+    haystack.save_graph(entry, save_as=tmp_path / "graphs" / "running.haywire")
+    if running:
+        assert haystack.start_execution(entry).ok
+    try:
+        dump_haystack(haystack, tmp_path, "exec")
+    finally:
+        haystack.stop_execution(entry)
 
+    (graph,) = _written(tmp_path, "exec")["graphs"]
+    assert graph["execute"] is running
 
-def test_load_haystack_starts_execution_when_flag_set(tmp_workspace):
-    """Graphs with execute=true have start_execution() called on their entry."""
-    import toml
 
-    from haybale_haystack.persistence import load_haystack
+def test_the_active_graph_is_written_inside_its_volume(haystack, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "active.haywire")
 
-    p = tmp_workspace / "graphs" / "exec.haywire"
-    p.write_text("")
+    dump_haystack(haystack, tmp_path, "withactive", active_path=entry.path)
 
-    toml_data = {
-        "haystack": {"name": "execset"},
-        "graphs": [{"path": "graphs/exec.haywire", "execute": True}],
-    }
-    (tmp_workspace / "haystacks" / "execset.toml").write_text(toml.dumps(toml_data))
+    meta = _written(tmp_path, "withactive")["haystack"]
+    assert (meta["active_volume"], meta["active_graph"]) == (PROJECT_KEY, "graphs/active.haywire")
 
-    state = MagicMock()
-    entry_mock = MagicMock()
-    state.open_graph.return_value = entry_mock
 
-    load_haystack(state, workspace_root=tmp_workspace, name="execset")
-    entry_mock.start_execution.assert_called_once()
+def test_no_active_graph_writes_none(haystack, tmp_path):
+    dump_haystack(haystack, tmp_path, "noactive")
 
+    meta = _written(tmp_path, "noactive")["haystack"]
+    assert "active_graph" not in meta
+    assert "active_volume" not in meta
 
-def test_load_haystack_returns_active_path(tmp_workspace):
-    """load_haystack returns the active_graph path (absolute) when present."""
-    import toml
 
-    from haybale_haystack.persistence import load_haystack
+def test_a_graph_is_written_with_the_volume_that_holds_it(haystack, tmp_path):
+    haystack.open_graph(graph_file(tmp_path / "graphs" / "a.haywire"))
+    example = haystack.open_graph(graph_file(tmp_path / "examples" / "haybale-x" / "b.haywire"))
 
-    p = tmp_workspace / "graphs" / "act.haywire"
-    p.write_text("")
+    dump_haystack(haystack, tmp_path, "two", active_path=example.path)
 
-    toml_data = {
-        "haystack": {"name": "withact", "active_graph": "graphs/act.haywire"},
-        "graphs": [{"path": "graphs/act.haywire", "execute": False}],
-    }
-    (tmp_workspace / "haystacks" / "withact.toml").write_text(toml.dumps(toml_data))
-
-    state = MagicMock()
-    state.open_graph.return_value = MagicMock()
-    active = load_haystack(state, workspace_root=tmp_workspace, name="withact")
-
-    assert active == tmp_workspace / "graphs" / "act.haywire"
-
-
-# ---------------------------------------------------------------------------
-# list_haystacks
-# ---------------------------------------------------------------------------
-
-
-def test_list_haystacks_returns_names(tmp_workspace):
-    from haybale_haystack.persistence import list_haystacks
-
-    (tmp_workspace / "haystacks" / "alpha.toml").write_text("")
-    (tmp_workspace / "haystacks" / "beta.toml").write_text("")
-    (tmp_workspace / "haystacks" / "ignore.txt").write_text("")  # non-toml ignored
-
-    names = list_haystacks(workspace_root=tmp_workspace)
-    assert set(names) == {"alpha", "beta"}
-
-
-def test_list_haystacks_returns_empty_when_dir_missing(tmp_path):
-    from haybale_haystack.persistence import list_haystacks
-
-    # No haystacks/ dir — should return []
-    names = list_haystacks(workspace_root=tmp_path)
-    assert names == []
-
-
-# ---------------------------------------------------------------------------
-# delete_haystack
-# ---------------------------------------------------------------------------
-
-
-def test_delete_haystack_removes_file(tmp_workspace):
-    from haybale_haystack.persistence import delete_haystack
-
-    (tmp_workspace / "haystacks" / "todel.toml").write_text("")
-    assert delete_haystack(workspace_root=tmp_workspace, name="todel") is True
-    assert not (tmp_workspace / "haystacks" / "todel.toml").exists()
-
-
-def test_delete_haystack_returns_false_for_missing(tmp_workspace):
-    from haybale_haystack.persistence import delete_haystack
-
-    assert delete_haystack(workspace_root=tmp_workspace, name="nope") is False
-
-
-# ---------------------------------------------------------------------------
-# rename_haystack
-# ---------------------------------------------------------------------------
-
-
-def test_rename_haystack_moves_file(tmp_workspace):
-    import toml
-
-    from haybale_haystack.persistence import rename_haystack
-
-    toml_data = {"haystack": {"name": "old"}, "graphs": []}
-    (tmp_workspace / "haystacks" / "old.toml").write_text(toml.dumps(toml_data))
-
-    result = rename_haystack(workspace_root=tmp_workspace, old_name="old", new_name="new")
-    assert result is True
-    assert not (tmp_workspace / "haystacks" / "old.toml").exists()
-    assert (tmp_workspace / "haystacks" / "new.toml").exists()
-
-
-def test_rename_haystack_updates_name_in_toml(tmp_workspace):
-    """The name field inside the TOML is updated to the new name."""
-    import toml
-
-    from haybale_haystack.persistence import rename_haystack
-
-    toml_data = {"haystack": {"name": "old"}, "graphs": []}
-    (tmp_workspace / "haystacks" / "old.toml").write_text(toml.dumps(toml_data))
-
-    rename_haystack(workspace_root=tmp_workspace, old_name="old", new_name="renamed")
-
-    data = toml.loads((tmp_workspace / "haystacks" / "renamed.toml").read_text())
-    assert data["haystack"]["name"] == "renamed"
-
-
-def test_rename_haystack_returns_false_when_src_missing(tmp_workspace):
-    from haybale_haystack.persistence import rename_haystack
-
-    assert rename_haystack(workspace_root=tmp_workspace, old_name="ghost", new_name="x") is False
-
-
-def test_rename_haystack_returns_false_when_dst_exists(tmp_workspace):
-    from haybale_haystack.persistence import rename_haystack
-
-    (tmp_workspace / "haystacks" / "a.toml").write_text("")
-    (tmp_workspace / "haystacks" / "b.toml").write_text("")
-
-    assert rename_haystack(workspace_root=tmp_workspace, old_name="a", new_name="b") is False
-
-
-# ---------------------------------------------------------------------------
-# run_settings persistence
-# ---------------------------------------------------------------------------
-
-
-def test_dump_writes_run_table_when_autorestart_set(tmp_workspace):
-    import toml
-
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    p = tmp_workspace / "graphs" / "r.haywire"
-    p.write_text("")
-    entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=p, unsaved=False)
-    entry.run_settings.autorestart = True
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="rs")
-
-    data = toml.loads((tmp_workspace / "haystacks" / "rs.toml").read_text())
-    # The toml library drops an empty nested table ("promoted": {}) on round-trip.
-    assert data["graphs"][0]["run"] == {"values": {"autorestart": True}}
-
-
-def test_dump_omits_run_table_when_default(tmp_workspace):
-    import toml
-
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import dump_haystack
-
-    p = tmp_workspace / "graphs" / "d.haywire"
-    p.write_text("")
-    entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=p, unsaved=False)
-    # autorestart left at default False -> sparse to_dict() is empty
-
-    state = MagicMock()
-    state.all_entries.return_value = [entry]
-
-    dump_haystack(state, workspace_root=tmp_workspace, name="dd")
-
-    data = toml.loads((tmp_workspace / "haystacks" / "dd.toml").read_text())
-    assert "run" not in data["graphs"][0]
-
-
-def test_load_restores_autorestart_onto_entry(tmp_workspace):
-    """load_haystack applies the [graphs.run] table to entry.run_settings."""
-    import toml
-
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import load_haystack
-
-    gpath = tmp_workspace / "graphs" / "g.haywire"
-    gpath.write_text("")
-    toml_doc = {
-        "haystack": {"name": "ld"},
-        "graphs": [
-            {
-                "path": "graphs/g.haywire",
-                "execute": False,
-                "run": {"values": {"autorestart": True}, "promoted": {}},
-            }
-        ],
-    }
-    (tmp_workspace / "haystacks" / "ld.toml").write_text(toml.dumps(toml_doc))
-
-    opened = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=gpath, unsaved=False)
-
-    state = MagicMock()
-    state.open_graph.return_value = opened
-
-    load_haystack(state, workspace_root=tmp_workspace, name="ld")
-
-    assert opened.run_settings.autorestart is True
-
-
-def test_load_tolerates_missing_run_table(tmp_workspace):
-    """Old haystacks without [graphs.run] load with defaults, no error."""
-    import toml
-
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import load_haystack
-
-    gpath = tmp_workspace / "graphs" / "g2.haywire"
-    gpath.write_text("")
-    toml_doc = {
-        "haystack": {"name": "old"},
-        "graphs": [{"path": "graphs/g2.haywire", "execute": False}],
-    }
-    (tmp_workspace / "haystacks" / "old.toml").write_text(toml.dumps(toml_doc))
-
-    opened = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=gpath, unsaved=False)
-    state = MagicMock()
-    state.open_graph.return_value = opened
-
-    load_haystack(state, workspace_root=tmp_workspace, name="old")
-
-    assert opened.run_settings.autorestart is False
-
-
-def test_load_skips_graph_whose_autostart_fails(tmp_workspace, caplog):
-    """A graph marked execute=true that fails to compile is skipped, not fatal,
-    and loading continues for the rest.
-    """
-    import logging
-
-    import toml
-
-    from haybale_haystack.graph_entry import GraphEntry
-    from haybale_haystack.persistence import load_haystack
-    from haywire.core.execution.compile_result import CompileResult
-
-    g1 = tmp_workspace / "graphs" / "ok.haywire"
-    g1.write_text("")
-    g2 = tmp_workspace / "graphs" / "bad.haywire"
-    g2.write_text("")
-    toml_doc = {
-        "haystack": {"name": "mix"},
-        "graphs": [
-            {"path": "graphs/bad.haywire", "execute": True},
-            {"path": "graphs/ok.haywire", "execute": False},
-        ],
-    }
-    (tmp_workspace / "haystacks" / "mix.toml").write_text(toml.dumps(toml_doc))
-
-    bad_entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=g2, unsaved=False)
-    bad_entry.start_execution = MagicMock(  # type: ignore[method-assign]
-        return_value=CompileResult(ok=False, error="broken graph")
-    )
-    ok_entry = GraphEntry(graph=MagicMock(), editor=MagicMock(), path=g1, unsaved=False)
-
-    state = MagicMock()
-    # open_graph is called once per listed graph, in file order
-    state.open_graph.side_effect = [bad_entry, ok_entry]
-
-    with caplog.at_level(logging.WARNING):
-        load_haystack(state, workspace_root=tmp_workspace, name="mix")
-
-    # both graphs were opened; the bad one's failed autostart did not raise
-    assert state.open_graph.call_count == 2
-    assert any("bad.haywire" in r.message for r in caplog.records)
-
-
-# ---------------------------------------------------------------------------
-# volume paths
-# ---------------------------------------------------------------------------
-
-
-class _Opened:
-    """Records the graphs ``load_haystack`` opens, as ``HaystackState.open_graph`` would."""
-
-    def __init__(self) -> None:
-        self.paths: list[Path] = []
-
-    def open_graph(self, path: Path) -> Any:
-        self.paths.append(path)
-        return GraphEntry(graph=cast(Any, None), editor=cast(Any, None), path=path)
-
-
-def _entries(*paths: Path) -> Any:
-    entries = [GraphEntry(graph=cast(Any, None), editor=cast(Any, None), path=p) for p in paths]
-    return SimpleNamespace(all_entries=lambda: entries)
-
-
-def _graph(path: Path) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("{}")
-    return path
-
-
-def test_a_haystack_written_before_volumes_opens_its_graphs_and_active_graph(tmp_workspace):
-    """Old haystacks hold project-relative paths with no volume (#507): they load unchanged."""
-    shutil.copy(FIXTURES / "before_volumes.toml", tmp_workspace / "haystacks" / "before_volumes.toml")
-    webcam = _graph(tmp_workspace / "graphs" / "webcam.haywire")
-    loop = _graph(tmp_workspace / "graphs" / "sub" / "loop.haywire")
-    opened = _Opened()
-
-    active = load_haystack(opened, workspace_root=tmp_workspace, name="before_volumes")
-
-    assert opened.paths == [webcam, loop]
-    assert active == loop
-
-
-def test_a_graph_is_written_with_the_volume_that_holds_it(tmp_workspace):
-    in_project = _graph(tmp_workspace / "graphs" / "a.haywire")
-    example = _graph(tmp_workspace / "examples" / "haybale-x" / "b.haywire")
-
-    dump_haystack(_entries(in_project, example), tmp_workspace, "two", active_path=example)
-
-    data = toml.loads((tmp_workspace / "haystacks" / "two.toml").read_text())
+    data = _written(tmp_path, "two")
     assert [(g["volume"], g["path"]) for g in data["graphs"]] == [
         (PROJECT_KEY, "graphs/a.haywire"),
         (EXAMPLES_KEY, "haybale-x/b.haywire"),
@@ -564,44 +131,260 @@ def test_a_graph_is_written_with_the_volume_that_holds_it(tmp_workspace):
     )
 
 
-def test_a_graph_in_a_user_volume_opens_again_after_a_save(tmp_workspace, tmp_path_factory):
+def test_a_graph_outside_every_volume_keeps_its_absolute_path(haystack, tmp_path, tmp_path_factory):
+    """It opens only on this machine, but it opens again."""
+    outside = graph_file(tmp_path_factory.mktemp("loose") / "d.haywire")
+    haystack.open_graph(outside)
+    dump_haystack(haystack, tmp_path, "loose")
+
+    (graph,) = _written(tmp_path, "loose")["graphs"]
+    assert graph["path"] == str(outside)
+    assert "volume" not in graph
+    _close_all(haystack)
+    load_haystack(haystack, tmp_path, "loose")
+    assert _open_paths(haystack) == [outside]
+
+
+def test_autorestart_is_written_with_its_graph(haystack, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "r.haywire")
+    entry.run_settings.autorestart = True
+
+    dump_haystack(haystack, tmp_path, "rs")
+
+    # The toml library drops an empty nested table ("promoted": {}) on the round trip.
+    assert _written(tmp_path, "rs")["graphs"][0]["run"] == {"values": {"autorestart": True}}
+
+
+def test_a_graph_on_its_default_run_settings_has_no_run_table(haystack, tmp_path):
+    saved(haystack, tmp_path / "graphs" / "d.haywire")
+
+    dump_haystack(haystack, tmp_path, "dd")
+
+    assert "run" not in _written(tmp_path, "dd")["graphs"][0]
+
+
+# ---------------------------------------------------------------------------
+# Reading a haystack
+# ---------------------------------------------------------------------------
+
+
+def test_a_missing_haystack_opens_nothing(haystack, tmp_path):
+    assert load_haystack(haystack, tmp_path, "nonexistent") is None
+    assert haystack.all_entries() == []
+
+
+def test_a_haystack_opens_the_graphs_it_lists_and_names_the_active_one(haystack, tmp_path):
+    first = saved(haystack, tmp_path / "graphs" / "first.haywire")
+    second = saved(haystack, tmp_path / "graphs" / "act.haywire")
+    dump_haystack(haystack, tmp_path, "withact", active_path=second.path)
+    _close_all(haystack)
+
+    active = load_haystack(haystack, tmp_path, "withact")
+
+    assert _open_paths(haystack) == [first.path, second.path]
+    assert active == second.path
+
+
+def test_a_graph_whose_file_is_gone_is_skipped(haystack, tmp_path):
+    present = graph_file(tmp_path / "graphs" / "real.haywire")
+    _write(
+        tmp_path,
+        "ghost",
+        {
+            "haystack": {"name": "ghost"},
+            "graphs": [
+                {"path": "graphs/ghost.haywire", "execute": False},
+                {"path": "graphs/real.haywire", "execute": False},
+            ],
+        },
+    )
+
+    assert load_haystack(haystack, tmp_path, "ghost") is None
+
+    assert _open_paths(haystack) == [present]
+
+
+def test_a_graph_listed_as_running_runs_again(haystack, tmp_path):
+    entry = haystack.create_new()
+    make_runnable(entry)
+    haystack.save_graph(entry, save_as=tmp_path / "graphs" / "exec.haywire")
+    assert haystack.start_execution(entry).ok
+    dump_haystack(haystack, tmp_path, "execset")
+    _close_all(haystack)
+
+    load_haystack(haystack, tmp_path, "execset")
+
+    (reopened,) = haystack.all_entries()
+    try:
+        assert reopened.is_executing is True
+    finally:
+        haystack.stop_execution(reopened)
+
+
+def test_a_graph_that_fails_to_start_is_skipped_and_the_rest_still_open(
+    haystack, tmp_path, caplog, monkeypatch
+):
+    """A graph marked to run whose compile fails is reported, not fatal; the graphs after it open."""
+    from haybale_testing.nodes.testbed.control_payload_probe import ControlPayloadProbeNode
+
+    bad = haystack.create_new()
+    make_runnable(bad)
+    haystack.save_graph(bad, save_as=tmp_path / "graphs" / "bad.haywire")
+    assert haystack.start_execution(bad).ok
+    ok = saved(haystack, tmp_path / "graphs" / "ok.haywire")
+    dump_haystack(haystack, tmp_path, "mix")
+    _close_all(haystack)
+    # The probe stands for a node whose device is gone: it reports itself not ready to assemble.
+    monkeypatch.setattr(ControlPayloadProbeNode, "on_assembly", lambda self: (False, "missing its device"))
+
+    with caplog.at_level(logging.WARNING):
+        load_haystack(haystack, tmp_path, "mix")
+
+    assert _open_paths(haystack) == [bad.path, ok.path]
+    assert not any(entry.is_executing for entry in haystack.all_entries())
+    assert any("bad.haywire" in r.message for r in caplog.records if r.levelno == logging.WARNING)
+
+
+def test_a_run_table_that_cannot_be_read_leaves_the_rest_of_the_haystack_to_open(haystack, tmp_path):
+    """A run table in the flat format before promotion (a hand-edited file) is reported, not fatal."""
+    first = graph_file(tmp_path / "graphs" / "flat.haywire")
+    second = graph_file(tmp_path / "graphs" / "next.haywire")
+    _write(
+        tmp_path,
+        "flat",
+        {
+            "haystack": {"name": "flat"},
+            "graphs": [
+                {"path": "graphs/flat.haywire", "execute": False, "run": {"autorestart": True}},
+                {"path": "graphs/next.haywire", "execute": False},
+            ],
+        },
+    )
+
+    load_haystack(haystack, tmp_path, "flat")
+
+    assert _open_paths(haystack) == [first, second]
+
+
+def test_autorestart_is_read_back_onto_its_graph(haystack, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire")
+    entry.run_settings.autorestart = True
+    dump_haystack(haystack, tmp_path, "ld")
+    _close_all(haystack)
+
+    load_haystack(haystack, tmp_path, "ld")
+
+    (reopened,) = haystack.all_entries()
+    assert reopened.run_settings.autorestart is True
+
+
+def test_a_haystack_written_before_run_settings_opens_with_the_defaults(haystack, tmp_path):
+    graph_file(tmp_path / "graphs" / "g2.haywire")
+    _write(
+        tmp_path,
+        "old",
+        {"haystack": {"name": "old"}, "graphs": [{"path": "graphs/g2.haywire", "execute": False}]},
+    )
+
+    load_haystack(haystack, tmp_path, "old")
+
+    (reopened,) = haystack.all_entries()
+    assert reopened.run_settings.autorestart is False
+
+
+def test_a_haystack_written_before_volumes_opens_its_graphs_and_active_graph(haystack, tmp_path):
+    """Old haystacks hold project-relative paths with no volume (#507): they load unchanged."""
+    (tmp_path / "haystacks").mkdir()
+    shutil.copy(FIXTURES / "before_volumes.toml", tmp_path / "haystacks" / "before_volumes.toml")
+    webcam = graph_file(tmp_path / "graphs" / "webcam.haywire")
+    loop = graph_file(tmp_path / "graphs" / "sub" / "loop.haywire")
+
+    active = load_haystack(haystack, tmp_path, "before_volumes")
+
+    assert _open_paths(haystack) == [webcam, loop]
+    assert active == loop
+    assert haystack.get_by_path(loop).run_settings.autorestart is True
+
+
+def test_a_graph_in_a_user_volume_opens_again_after_a_save(haystack, tmp_path, tmp_path_factory):
     shared = tmp_path_factory.mktemp("shared")
     get_volume_store().add("user:volume:shared", label="Shared", description="", location=shared)
-    graph = _graph(shared / "set" / "c.haywire")
-    dump_haystack(_entries(graph), tmp_workspace, "shared", active_path=graph)
-    opened = _Opened()
+    graph = haystack.open_graph(graph_file(shared / "set" / "c.haywire"))
+    dump_haystack(haystack, tmp_path, "shared", active_path=graph.path)
+    _close_all(haystack)
 
-    active = load_haystack(opened, workspace_root=tmp_workspace, name="shared")
+    active = load_haystack(haystack, tmp_path, "shared")
 
-    assert opened.paths == [graph]
-    assert active == graph
-
-
-def test_a_graph_outside_every_volume_keeps_its_absolute_path(tmp_workspace, tmp_path_factory):
-    outside = _graph(tmp_path_factory.mktemp("loose") / "d.haywire")
-    dump_haystack(_entries(outside), tmp_workspace, "loose")
-
-    data = toml.loads((tmp_workspace / "haystacks" / "loose.toml").read_text())
-    assert data["graphs"][0]["path"] == str(outside)
-    assert "volume" not in data["graphs"][0]
-    opened = _Opened()
-    load_haystack(opened, workspace_root=tmp_workspace, name="loose")
-    assert opened.paths == [outside]
+    assert _open_paths(haystack) == [graph.path]
+    assert active == graph.path
 
 
-def test_a_graph_whose_volume_is_not_here_is_skipped(tmp_workspace):
-    present = _graph(tmp_workspace / "graphs" / "e.haywire")
-    data = {
-        "haystack": {"name": "gone", "active_volume": "user:volume:gone", "active_graph": "f.haywire"},
-        "graphs": [
-            {"volume": "user:volume:gone", "path": "f.haywire", "execute": False},
-            {"volume": PROJECT_KEY, "path": "graphs/e.haywire", "execute": False},
-        ],
-    }
-    (tmp_workspace / "haystacks" / "gone.toml").write_text(toml.dumps(data))
-    opened = _Opened()
+def test_a_graph_whose_volume_is_not_here_is_skipped(haystack, tmp_path):
+    present = graph_file(tmp_path / "graphs" / "e.haywire")
+    _write(
+        tmp_path,
+        "gone",
+        {
+            "haystack": {"name": "gone", "active_volume": "user:volume:gone", "active_graph": "f.haywire"},
+            "graphs": [
+                {"volume": "user:volume:gone", "path": "f.haywire", "execute": False},
+                {"volume": PROJECT_KEY, "path": "graphs/e.haywire", "execute": False},
+            ],
+        },
+    )
 
-    active = load_haystack(opened, workspace_root=tmp_workspace, name="gone")
+    active = load_haystack(haystack, tmp_path, "gone")
 
-    assert opened.paths == [present]
+    assert _open_paths(haystack) == [present]
     assert active is None
+
+
+# ---------------------------------------------------------------------------
+# Listing, deleting and renaming haystack files
+# ---------------------------------------------------------------------------
+
+
+def test_the_haystacks_listed_are_the_toml_files_of_the_folder(tmp_path):
+    (tmp_path / "haystacks").mkdir()
+    for name in ("alpha.toml", "beta.toml", "ignore.txt"):
+        (tmp_path / "haystacks" / name).write_text("")
+
+    assert list_haystacks(workspace_root=tmp_path) == ["alpha", "beta"]
+
+
+def test_a_project_without_a_haystacks_folder_lists_none(tmp_path):
+    assert list_haystacks(workspace_root=tmp_path) == []
+
+
+def test_deleting_a_haystack_removes_its_file(tmp_path):
+    _write(tmp_path, "todel", {})
+
+    assert delete_haystack(workspace_root=tmp_path, name="todel") is True
+    assert not (tmp_path / "haystacks" / "todel.toml").exists()
+
+
+def test_deleting_a_missing_haystack_reports_it(tmp_path):
+    assert delete_haystack(workspace_root=tmp_path, name="nope") is False
+
+
+def test_renaming_a_haystack_moves_its_file_and_the_name_inside(tmp_path):
+    _write(tmp_path, "old", {"haystack": {"name": "old"}, "graphs": []})
+
+    assert rename_haystack(workspace_root=tmp_path, old_name="old", new_name="renamed") is True
+
+    assert not (tmp_path / "haystacks" / "old.toml").exists()
+    assert _written(tmp_path, "renamed")["haystack"]["name"] == "renamed"
+
+
+def test_renaming_a_missing_haystack_is_refused(tmp_path):
+    assert rename_haystack(workspace_root=tmp_path, old_name="ghost", new_name="x") is False
+
+
+def test_renaming_onto_another_haystack_is_refused(tmp_path):
+    _write(tmp_path, "a", {"haystack": {"name": "a"}})
+    _write(tmp_path, "b", {"haystack": {"name": "b"}})
+
+    assert rename_haystack(workspace_root=tmp_path, old_name="a", new_name="b") is False
+
+    assert _written(tmp_path, "a")["haystack"]["name"] == "a"
+    assert _written(tmp_path, "b")["haystack"]["name"] == "b"
