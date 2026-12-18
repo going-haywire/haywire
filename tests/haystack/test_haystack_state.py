@@ -143,9 +143,17 @@ def test_closing_a_graph_twice_reports_the_second_as_unknown(haystack):
 
 
 def test_closing_a_graph_releases_the_nodes_its_undo_history_deleted(haystack):
-    """The history holds the nodes deleted from the graph; the graph's own cleanup never sees them."""
+    """The history holds the nodes deleted from the graph; the graph's own cleanup never sees them.
+
+    The deleted node takes an edge with it, which the history releases too; an edge wrapper has no
+    public mark of that, so only the node's is asserted.
+    """
     entry = haystack.create_new()
     deleted = entry.editor.create_wrapper(ADD, position=(0.0, 0.0))
+    kept = entry.editor.create_wrapper(ADD, position=(300.0, 0.0))
+    assert deleted is not None
+    assert kept is not None
+    assert entry.editor.create_edge(deleted.node_id, "result", kept.node_id, "value_a")
     assert entry.editor.remove_elements([deleted.node_id], [])
 
     haystack.remove_entry(entry)
