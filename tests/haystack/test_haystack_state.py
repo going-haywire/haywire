@@ -1,366 +1,407 @@
-"""HaystackState — the in-memory entry registry as an AppState."""
+"""HaystackState: the open graphs of a project, and the haystack file that lists them.
+
+Every test runs on the session's real haystack (``conftest.py``'s ``haystack``): its graphs are
+real graphs, written to and read from real files under ``tmp_path``, and what it announces is
+what a session receives (``heard``). Edits are made through the graph's editor, as the canvas
+makes them, so the haystack sees each one through the graph's own validation.
+
+A test that needs edits batched into one validation pass runs under ``studio_user``, whose
+event loop debounces validation as the studio's does; elsewhere each mark validates at once.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from typing import Any
 
 import pytest
+import toml
 
-from haywire.core.graph.types import ChangeReason, ValidationResult
+from haywire.core.graph.types import ChangeReason
+from tests.haystack.real_haystack import ADD, Heard, graph_file, make_runnable, saved
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-@pytest.fixture
-def settings_registry_wired():
-    """Register HaystackSettings with a fresh registry so instances are usable."""
+def _graphs(studio: Any) -> Any:
+    """The session's graph registry (``GraphAppState``), through which the graph editor finds a graph."""
+    from haybale_graph_editor.states.graph_app_state import GraphAppState
+
+    return studio.session.context.app_data[GraphAppState]
+
+
+def _last_haystack_name() -> str:
     from haybale_haystack.settings.haystack_settings import HaystackSettings
-    from haywire.core.settings.registry import SettingsRegistry
 
-    registry = SettingsRegistry()
-    registry.register_schema(HaystackSettings)
-    HaystackSettings._registry = registry
-    yield registry
-    HaystackSettings._registry = None
+    return HaystackSettings().last_haystack_name
 
 
-@pytest.fixture
-def state_with_mocked_deps(settings_registry_wired):
-    """Build a HaystackState with all on_enable deps wired manually."""
-    from haybale_haystack.states.haystack_state import HaystackState
-
-    state = HaystackState()
-    # AppState's _dispatcher is a weakref dereffed via self._dispatcher().
-    # A mock returning itself lets the existing `_dispatcher.broadcast`
-    # assertions target the same object the code calls broadcast on.
-    state._dispatcher = MagicMock()
-    state._dispatcher.return_value = state._dispatcher
-    state._workspace_root = Path("/tmp/ws")
-    state._node_factory = MagicMock()
-    state._library_state_container = MagicMock()
-    return state
+# ---------------------------------------------------------------------------
+# The open graphs
+# ---------------------------------------------------------------------------
 
 
-def test_haystack_state_starts_empty(settings_registry_wired):
-    from haybale_haystack.states.haystack_state import HaystackState
-
-    state = HaystackState()
-    assert state.all_entries() == []
-
-
-def test_create_new_increments_counter_and_adds_entry(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    initial_count = len(state.all_entries())
-    initial_counter = state._haystack_settings.new_counter
-
-    entry = state.create_new()
-
-    assert entry is not None
-    assert len(state.all_entries()) == initial_count + 1
-    assert entry.path is None
-    # The counter names the graph; it is no longer an identity source.
-    assert entry.graph.filestem.endswith(str(initial_counter))
-    assert entry.binding_id == entry.graph.graph_id
-    assert state._haystack_settings.new_counter == initial_counter + 1
+def test_a_new_studio_holds_no_graph_and_nothing_to_save(haystack):
+    assert haystack.all_entries() == []
+    assert haystack.has_unsaved() is False
+    assert haystack.is_haystack_dirty is False
 
 
-def test_create_new_broadcasts_graph_data_mutated(state_with_mocked_deps):
-    """Every mutator broadcasts GraphDataMutated cross-session.
+def test_each_new_graph_is_untitled_and_takes_the_next_number(haystack):
+    first = haystack.create_new()
+    second = haystack.create_new()
 
-    Centralising this in HaystackState (rather than at every UI call
-    site) ensures peer sessions always observe haystack changes — no
-    matter which entry-point added the entry (HaystackEditor +,
-    file-browser panel, persistence rehydration, future call sites).
+    number = int(first.display_name.removeprefix("Untitled "))
+    assert second.display_name == f"Untitled {number + 1}"
+    assert first.path is None
+    assert haystack.all_entries() == [first, second]
+    assert haystack.get_by_id(first.binding_id) is first
+    assert haystack.get_by_id(second.binding_id) is second
+
+
+def test_a_new_graph_is_announced_to_every_session(studio, haystack, heard):
+    """Every way a graph is added announces it here, so no caller has to (a peer window lists it too)."""
+    other = Heard.listening(studio.new_session())
+
+    haystack.create_new()
+
+    assert heard.kinds() == ["GraphDataMutated"]
+    assert other.kinds() == ["GraphDataMutated"]
+
+
+def test_a_new_graph_is_one_the_graph_editor_can_find(studio, haystack):
+    entry = haystack.create_new()
+
+    assert _graphs(studio).get(entry.binding_id) is entry
+
+
+def test_an_unknown_id_finds_no_graph(haystack):
+    haystack.create_new()
+
+    assert haystack.get_by_id("nonexistent") is None
+
+
+def test_opening_a_file_loads_its_nodes_with_nothing_to_save(studio, haystack, tmp_path):
+    path = graph_file(tmp_path / "graphs" / "g.haywire", [ADD, ADD])
+
+    entry = haystack.open_graph(path)
+
+    assert entry.path == path
+    assert len(entry.graph.node_wrappers) == 2
+    assert entry.unsaved is False
+    assert haystack.get_by_path(path) is entry
+    assert _graphs(studio).get(entry.binding_id) is entry
+
+
+async def test_a_file_opened_while_the_studio_runs_starts_with_nothing_to_save(
+    studio_user, haystack, tmp_path
+):
+    """The load's validation is flushed before the haystack listens, or loading would mark the graph unsaved.
+
+    Under the studio's event loop that validation waits for its debounce; flushing it here
+    would reach the haystack if the open had left it queued.
     """
-    from haywire.core.signals import GraphDataMutated
+    path = graph_file(tmp_path / "graphs" / "g.haywire", [ADD, ADD])
 
-    state = state_with_mocked_deps
-    state._dispatcher.broadcast.reset_mock()
+    entry = haystack.open_graph(path)
+    entry.graph.force_validation()
 
-    state.create_new()
-
-    state._dispatcher.broadcast.assert_called_once()
-    (event,), _ = state._dispatcher.broadcast.call_args
-    assert isinstance(event, GraphDataMutated)
-
-
-def test_create_new_registers_entry_under_binding_id(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    assert state.get_by_id(entry.binding_id) is entry
-
-
-def test_open_graph_returns_existing_if_already_open(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    p = tmp_path / "x.haywire"
-    p.write_text("{}")
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        # Build a mock graph + editor that pretends load_from_file/force_validation work.
-        mock_graph = MagicMock()
-        mock_graph.load_from_file.return_value = True
-        mock_editor = MagicMock()
-        mock_make.return_value = (mock_graph, mock_editor)
-
-        entry1 = state.open_graph(p)
-        entry2 = state.open_graph(p)
-
-    assert entry1 is entry2
-
-
-def test_open_graph_loads_and_force_validates(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    p = tmp_path / "x.haywire"
-    p.write_text("{}")
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_graph = MagicMock()
-        mock_editor = MagicMock()
-        mock_make.return_value = (mock_graph, mock_editor)
-
-        entry = state.open_graph(p)
-
-    mock_graph.load_from_file.assert_called_once_with(str(p))
-    mock_graph.force_validation.assert_called_once()
-    assert entry.path == p
     assert entry.unsaved is False
 
 
-def test_get_by_id_returns_entry(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    assert state.get_by_id(entry.binding_id) is entry
+def test_opening_an_open_file_again_keeps_its_edits(haystack, tmp_path):
+    """Two windows share one entry: a second open must not reload the file over the first's edits."""
+    path = graph_file(tmp_path / "graphs" / "g.haywire", [ADD])
+    entry = haystack.open_graph(path)
+    entry.editor.create_wrapper(ADD, position=(400.0, 0.0))
+
+    again = haystack.open_graph(path)
+
+    assert again is entry
+    assert len(again.graph.node_wrappers) == 2
+    assert haystack.all_entries() == [entry]
 
 
-def test_get_by_id_returns_none_for_unknown(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    assert state.get_by_id("nonexistent") is None
+def test_closing_a_graph_takes_it_out_and_leaves_its_file(studio, haystack, tmp_path):
+    entry = haystack.open_graph(graph_file(tmp_path / "graphs" / "g.haywire"))
+    binding_id = entry.binding_id
+
+    assert haystack.remove_entry(entry) is True
+
+    assert haystack.get_by_id(binding_id) is None
+    assert _graphs(studio).get(binding_id) is None
+    assert entry.path is not None
+    assert entry.path.exists()
 
 
-def test_get_by_path_returns_entry(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    p = tmp_path / "x.haywire"
-    p.write_text("{}")
+def test_closing_a_graph_twice_reports_the_second_as_unknown(haystack):
+    entry = haystack.create_new()
+    haystack.remove_entry(entry)
 
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_make.return_value = (MagicMock(), MagicMock())
-        entry = state.open_graph(p)
-
-    assert state.get_by_path(p) is entry
+    assert haystack.remove_entry(entry) is False
 
 
-def test_remove_entry_drops_from_registry(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    assert state.remove_entry(entry) is True
-    assert state.get_by_id(entry.binding_id) is None
+def test_closing_a_graph_releases_the_nodes_its_undo_history_deleted(haystack):
+    """The history holds the nodes deleted from the graph; the graph's own cleanup never sees them."""
+    entry = haystack.create_new()
+    deleted = entry.editor.create_wrapper(ADD, position=(0.0, 0.0))
+    assert entry.editor.remove_elements([deleted.node_id], [])
+
+    haystack.remove_entry(entry)
+
+    assert deleted.is_cleaned_up is True
 
 
-def test_remove_entry_returns_false_for_unknown(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    rogue = MagicMock()
-    rogue.binding_id = "__nope__"
-    rogue.is_executing = False
-    assert state.remove_entry(rogue) is False
+def test_closing_a_running_graph_stops_it(haystack):
+    entry = haystack.create_new()
+    make_runnable(entry)
+    assert haystack.start_execution(entry).ok
+
+    haystack.remove_entry(entry)
+
+    assert entry.is_executing is False
 
 
-def test_remove_entry_cleans_up_its_undo_history(state_with_mocked_deps):
-    """Closing an entry releases what its undo steps hold, such as deleted nodes."""
-    from haywire.core.undo.base_action import ActionBase
-
-    class _Holding(ActionBase):
-        cleaned_up = False
-
-        def _execute_impl(self) -> None:
-            pass
-
-        def _undo_impl(self) -> None:
-            pass
-
-        def cleanup(self) -> None:
-            self.cleaned_up = True
-
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    action = _Holding("hold")
-    entry.editor.history_manager.add_action(action)
-
-    state.remove_entry(entry)
-
-    assert action.cleaned_up is True
+# ---------------------------------------------------------------------------
+# Saving a graph
+# ---------------------------------------------------------------------------
 
 
-def test_unsaved_entries_includes_untitled(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    assert entry in state.unsaved_entries()
+def test_an_untitled_graph_counts_as_unsaved(haystack):
+    entry = haystack.create_new()
+
+    assert haystack.has_unsaved() is True
+    assert haystack.unsaved_entries() == [entry]
 
 
-def test_has_unsaved_true_when_untitled_present(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    state.create_new()
-    assert state.has_unsaved() is True
+def test_a_saved_graph_with_no_edits_has_nothing_to_save(haystack, tmp_path):
+    saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+
+    assert haystack.has_unsaved() is False
+    assert haystack.unsaved_entries() == []
 
 
-def test_save_graph_returns_false_if_no_target(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    # Untitled entry, no save_as → cannot save.
-    assert state.save_graph(entry) is False
+def test_an_untitled_graph_is_not_saved_without_a_path(haystack):
+    entry = haystack.create_new()
+
+    assert haystack.save_graph(entry) is False
+    assert entry.path is None
 
 
-def test_save_graph_calls_graph_save_to_file(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    target = tmp_path / "out.haywire"
+def test_save_as_writes_the_graph_and_files_it_under_its_path(studio, haystack, tmp_path):
+    entry = haystack.create_new()
+    entry.editor.create_wrapper(ADD, position=(0.0, 0.0))
+    untitled_id = entry.binding_id
+    target = tmp_path / "graphs" / "renamed.haywire"
 
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_graph = MagicMock()
-        mock_graph.save_to_file.return_value = True
-        mock_make.return_value = (mock_graph, MagicMock())
-        entry = state.create_new()
+    assert haystack.save_graph(entry, save_as=target) is True
 
-    assert state.save_graph(entry, save_as=target) is True
-    mock_graph.save_to_file.assert_called_once_with(str(target))
     assert entry.path == target
     assert entry.unsaved is False
-    # Re-keyed under new path id.
-    assert state.get_by_id(entry.binding_id) is entry
+    assert haystack.get_by_id(untitled_id) is None
+    assert haystack.get_by_path(target) is entry
+    assert _graphs(studio).get(untitled_id) is None
+    assert _graphs(studio).get(entry.binding_id) is entry
+    haystack.remove_entry(entry)
+    assert len(haystack.open_graph(target).graph.node_wrappers) == 1
 
 
-def test_save_as_rekeys_graph_app_state(state_with_mocked_deps, tmp_path):
-    """save_graph(save_as=new_path) rekeys the entry in GraphAppState."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
+def test_a_save_is_announced_as_a_save(haystack, heard, tmp_path):
+    """Panels that show a file's age follow ``GraphSaved`` alone, not every edit."""
+    entry = haystack.create_new()
+    heard.clear()
 
-    state = state_with_mocked_deps
+    haystack.save_graph(entry, save_as=tmp_path / "graphs" / "g.haywire")
 
-    # Hand-register a GraphAppState. In production HaystackState does this
-    # automatically (Task 13); for THIS test we exercise rekey in isolation.
-    gas = GraphAppState()
-    state._graph_app_state = gas
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_graph = MagicMock()
-        mock_graph.save_to_file.return_value = True
-        mock_make.return_value = (mock_graph, MagicMock())
-        entry = state.create_new()
-
-    old_binding_id = entry.binding_id  # "__unsaved_1__" or similar
-    gas.register(entry)
-
-    new_path = tmp_path / "renamed.haywire"
-    new_path.parent.mkdir(parents=True, exist_ok=True)
-
-    success = state.save_graph(entry, save_as=new_path)
-    assert success
-    assert entry.binding_id == str(new_path)
-    assert gas.get(old_binding_id) is None
-    assert gas.get(entry.binding_id) is entry
+    assert heard.kinds() == ["GraphDataMutated", "GraphSaved"]
 
 
-def test_create_new_registers_in_graph_app_state(state_with_mocked_deps):
-    """create_new() registers the new entry in GraphAppState."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
-
-    state = state_with_mocked_deps
-    gas = GraphAppState()
-    state._graph_app_state = gas
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_make.return_value = (MagicMock(), MagicMock())
-        entry = state.create_new()
-
-    assert gas.get(entry.binding_id) is entry
+# ---------------------------------------------------------------------------
+# What an edit marks and announces
+# ---------------------------------------------------------------------------
 
 
-def test_open_graph_registers_in_graph_app_state(state_with_mocked_deps, tmp_path):
-    """open_graph() registers the loaded entry in GraphAppState."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
+def test_an_edit_marks_the_graph_unsaved_and_is_announced(haystack, heard, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    heard.clear()
 
-    state = state_with_mocked_deps
-    gas = GraphAppState()
-    state._graph_app_state = gas
-
-    graph_path = tmp_path / "graphs" / "g.haywire"
-    graph_path.parent.mkdir(parents=True, exist_ok=True)
-    graph_path.write_text("")
-
-    mock_graph = MagicMock()
-    mock_graph.load_from_file = MagicMock(return_value=None)
-    mock_graph.force_validation = MagicMock(return_value=None)
-    mock_editor = MagicMock()
-
-    with patch.object(state, "_make_graph_and_editor", return_value=(mock_graph, mock_editor)):
-        entry = state.open_graph(graph_path)
-
-    assert gas.get(entry.binding_id) is entry
-
-
-def test_remove_entry_unregisters_from_graph_app_state(state_with_mocked_deps):
-    """remove_entry() unregisters the entry from GraphAppState."""
-    from haybale_graph_editor.states.graph_app_state import GraphAppState
-
-    state = state_with_mocked_deps
-    gas = GraphAppState()
-    state._graph_app_state = gas
-
-    with patch.object(state, "_make_graph_and_editor") as mock_make:
-        mock_make.return_value = (MagicMock(), MagicMock())
-        entry = state.create_new()
-    bid = entry.binding_id
-    assert gas.get(bid) is entry
-
-    state.remove_entry(entry)
-    assert gas.get(bid) is None
-
-
-def test_validation_callback_marks_entry_unsaved_and_broadcasts(state_with_mocked_deps):
-    """Validation handler stamps entry.unsaved=True and broadcasts via SessionManager."""
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    # New entries start with unsaved=False by dataclass default — only the
-    # __unsaved_N__ id and path=None mark them as untitled. The validation
-    # callback flips entry.unsaved on actual node/edge changes.
-    assert entry.unsaved is False
-    # create_new() itself broadcasts (every mutator does). Reset so this
-    # test only observes what _on_entry_validation broadcasts.
-    state._dispatcher.broadcast.reset_mock()
-
-    # Build a result with a real structural reason — a repaint-only reason is
-    # deliberately NOT a data change (see is_visual_only).
-    result = ValidationResult(nodes={"n1": ChangeReason.NODE_ADDED})
-
-    state._on_entry_validation(entry, result)
+    entry.editor.create_wrapper(ADD, position=(400.0, 0.0))
 
     assert entry.unsaved is True
-    state._dispatcher.broadcast.assert_called_once()
-    (event,), _ = state._dispatcher.broadcast.call_args
-    from haywire.core.signals import GraphDataMutated
-
-    assert isinstance(event, GraphDataMutated)
+    assert heard.kinds() == ["GraphDataMutated"]
 
 
-def test_validation_callback_no_broadcast_when_no_changes(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    # create_new() now broadcasts GraphDataMutated itself (every mutator
-    # does). Reset the mock so this test only observes what
-    # _on_entry_validation does with no-change results.
-    state._dispatcher.broadcast.reset_mock()
+def _wired(entry: Any) -> str:
+    """Wire the graph's first ADD into its second; return the edge's id."""
+    first, second = list(entry.graph.node_wrappers)
+    assert entry.editor.create_edge(first, "result", second, "value_a")
+    (edge_id,) = entry.graph.edge_wrappers
+    return edge_id
 
-    state._on_entry_validation(entry, ValidationResult())
 
-    state._dispatcher.broadcast.assert_not_called()
+@pytest.mark.parametrize("what", ["node", "edge"])
+def test_a_repaint_leaves_the_graph_saved_and_announces_nothing(haystack, heard, tmp_path, what):
+    """A repaint saves nothing: announcing it as data rebuilt the properties editor mid-keystroke.
+
+    Regression: editing a node's colour marked it for redraw, and the broadcast destroyed the
+    colour input being typed into, and marked the graph unsaved for a change no save records.
+    """
+    entry = haystack.create_new()
+    entry.editor.create_wrapper(ADD, position=(0.0, 0.0))
+    entry.editor.create_wrapper(ADD, position=(300.0, 0.0))
+    edge_id = _wired(entry)
+    haystack.save_graph(entry, save_as=tmp_path / "graphs" / "g.haywire")
+    heard.clear()
+
+    if what == "node":
+        entry.graph.request_node_redraw(next(iter(entry.graph.node_wrappers)))
+    else:
+        entry.graph.request_edge_redraw(edge_id)
+
+    assert entry.unsaved is False
+    assert heard.kinds() == []
+
+
+def test_a_move_marks_the_graph_unsaved(haystack, heard, tmp_path):
+    """A move repaints too, but the position is saved: ignoring it would drop a drag from the next save."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    heard.clear()
+
+    entry.editor.move_nodes_to({next(iter(entry.graph.node_wrappers)): {"x": 120.0, "y": 80.0}})
+
+    assert entry.unsaved is True
+    assert heard.kinds() == ["GraphDataMutated"]
+
+
+def test_a_move_of_a_graph_already_unsaved_is_still_announced(haystack, heard):
+    """Peers redraw the moved card from the announcement, whether or not the graph was saved."""
+    entry = haystack.create_new()
+    entry.editor.create_wrapper(ADD, position=(0.0, 0.0))
+    assert entry.unsaved is True
+    heard.clear()
+
+    entry.editor.move_nodes_to({next(iter(entry.graph.node_wrappers)): {"x": 120.0, "y": 80.0}})
+
+    assert heard.kinds() == ["GraphDataMutated"]
+
+
+async def test_a_repaint_in_the_same_pass_as_an_edit_does_not_hide_it(
+    studio_user, haystack, heard, tmp_path
+):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    heard.clear()
+
+    entry.graph.request_node_redraw(next(iter(entry.graph.node_wrappers)))
+    entry.editor.create_wrapper(ADD, position=(400.0, 0.0))
+    entry.graph.force_validation()
+
+    assert entry.unsaved is True
+    assert heard.kinds() == ["GraphDataMutated"]
+
+
+def _set_a(entry: Any, value: float, run: object) -> None:
+    """Write the first node's ``value_a`` as one tick of a widget's run of writes (``run`` its token)."""
+    assert entry.editor.set_property(
+        next(iter(entry.graph.node_wrappers)), "value_a", value, merge_owner=run
+    )
+
+
+def test_a_value_edit_announces_only_that_the_graph_is_unsaved(haystack, heard, tmp_path):
+    """The panel being typed into rebuilds on ``GraphDataMutated``, so a value edit must not send it."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    heard.clear()
+
+    _set_a(entry, 2.0, object())
+
+    assert entry.unsaved is True
+    assert heard.kinds() == ["GraphUnsavedChanged"]
+
+
+def test_a_structural_edit_after_a_value_edit_is_announced_as_data(haystack, heard, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    _set_a(entry, 2.0, object())
+    heard.clear()
+
+    entry.editor.create_wrapper(ADD, position=(400.0, 0.0))
+
+    assert heard.kinds() == ["GraphDataMutated"]
+
+
+def test_a_drag_amending_one_step_is_announced_once(haystack, heard, tmp_path):
+    """A slider drag amends one undo step: Undo stays as it was, so no tick after the first is news."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    drag = object()
+    heard.clear()
+
+    for value in (1.0, 2.0, 3.0):
+        _set_a(entry, value, drag)
+
+    assert heard.kinds() == ["GraphUnsavedChanged"]
+
+
+def test_a_value_edit_after_an_undo_is_announced(haystack, heard, tmp_path):
+    """Undo then a new step turns Redo off and Undo on: the header's buttons must hear it."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    _set_a(entry, 2.0, object())
+    assert entry.editor.undo()
+    heard.clear()
+
+    _set_a(entry, 3.0, object())
+
+    assert entry.editor.can_redo() is False
+    assert heard.kinds() == ["GraphUnsavedChanged"]
+
+
+async def test_an_undo_that_changed_nothing_still_counts_for_the_next_announcement(
+    studio_user, haystack, heard, tmp_path
+):
+    """Set, set back, Undo, set: the undone step restores the value already in place.
+
+    No validation runs between the Undo and the next write, and Undo and Redo read as they did
+    before it; only the history's undo count tells the haystack the header has to hear it.
+    """
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    entry.editor.history_manager.clear()
+    run = object()
+    _set_a(entry, 2.0, run)
+    _set_a(entry, 0.0, run)  # amends the step back to the value it started from
+    entry.graph.force_validation()
+    heard.clear()
+
+    assert entry.editor.undo()
+    _set_a(entry, 2.0, object())
+    entry.graph.force_validation()
+
+    assert heard.kinds() == ["GraphUnsavedChanged"]
+
+
+async def test_a_value_edit_in_the_same_pass_as_a_repaint_is_a_value_edit(
+    studio_user, haystack, heard, tmp_path
+):
+    """The repaint is ignored, so the pass is still only a value edit: nothing new to announce."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    drag = object()
+    _set_a(entry, 2.0, drag)
+    entry.graph.force_validation()
+    heard.clear()
+
+    _set_a(entry, 3.0, drag)
+    entry.graph.request_node_redraw(next(iter(entry.graph.node_wrappers)))
+    entry.graph.force_validation()
+
+    assert heard.kinds() == []
 
 
 class TestIsVisualOnly:
-    """The predicate behind the unsaved/broadcast decision.
+    """The predicate behind the unsaved and announcement decision.
 
-    Membership is a judgement about *persistence*, not about repainting, so
-    it is pinned here rather than left to the reader of the reason list.
+    Membership is a judgement about what a save records, not about repainting, so it is
+    pinned here rather than left to the reader of the reason list.
     """
 
     @pytest.mark.parametrize(
-        "reason",
-        [ChangeReason.NODE_REDRAW_REQUESTED, ChangeReason.EDGE_REDRAW_REQUESTED],
+        "reason", [ChangeReason.NODE_REDRAW_REQUESTED, ChangeReason.EDGE_REDRAW_REQUESTED]
     )
     def test_repaints_are_visual_only(self, reason):
         assert reason.is_visual_only()
@@ -381,467 +422,167 @@ class TestIsVisualOnly:
         assert not reason.is_visual_only()
 
 
-def _visual_result(reason: ChangeReason) -> ValidationResult:
-    # A real result, so requires_save() is exercised rather than mocked away.
-    return ValidationResult(nodes={"n1": reason})
-
-
-def test_a_repaint_does_not_mark_unsaved_or_broadcast(state_with_mocked_deps):
-    """A visual-only result is not a data change.
-
-    Regression: editing an appearance prop (colour, border) marks the node
-    for redraw; announcing that as GraphDataMutated rebuilt the whole
-    properties editor and destroyed the colour input mid-keystroke — and
-    marked the graph unsaved for a change no save would record.
-    """
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(entry, _visual_result(ChangeReason.NODE_REDRAW_REQUESTED))
-
-    assert entry.unsaved is False
-    state._dispatcher.broadcast.assert_not_called()
-
-
-def test_an_edge_repaint_does_not_broadcast(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    result = ValidationResult(edges={"e1": ChangeReason.EDGE_REDRAW_REQUESTED})
-    state._on_entry_validation(entry, result)
-
-    assert entry.unsaved is False
-    state._dispatcher.broadcast.assert_not_called()
-
-
-def test_a_move_still_marks_unsaved(state_with_mocked_deps):
-    """NODE_MOVED repaints too, but position is persisted — suppressing it
-    would silently drop a drag from the next save.
-    """
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(entry, _visual_result(ChangeReason.NODE_MOVED))
-
-    assert entry.unsaved is True
-    state._dispatcher.broadcast.assert_called_once()
-
-
-def test_a_repaint_batched_with_a_real_change_still_broadcasts(state_with_mocked_deps):
-    """One structural reason in the batch is enough — the repaint must not mask it."""
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    result = ValidationResult(
-        nodes={"n1": ChangeReason.NODE_REDRAW_REQUESTED, "n2": ChangeReason.NODE_ADDED}
-    )
-    state._on_entry_validation(entry, result)
-
-    assert entry.unsaved is True
-    state._dispatcher.broadcast.assert_called_once()
-
-
-def _broadcast_types(state) -> list[type]:
-    return [type(call.args[0]) for call in state._dispatcher.broadcast.call_args_list]
-
-
-def test_value_edits_announce_only_the_unsaved_flip(state_with_mocked_deps):
-    """A panel being typed into rebuilds on GraphDataMutated, so a value edit announces only the flip."""
-    from haywire.core.signals import GraphDataMutated, GraphUnsavedChanged
-
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    value_batch = ValidationResult(
-        nodes={"n1": ChangeReason.NODE_VALUE_CHANGED}, graph=ChangeReason.GRAPH_CONTENT_CHANGED
-    )
-    state._on_entry_validation(entry, value_batch)
-    state._on_entry_validation(entry, ValidationResult(graph=ChangeReason.GRAPH_CONTENT_CHANGED))
-
-    assert entry.unsaved is True
-    assert _broadcast_types(state) == [GraphUnsavedChanged]
-
-    state._on_entry_validation(entry, ValidationResult(nodes={"n2": ChangeReason.NODE_ADDED}))
-
-    assert _broadcast_types(state) == [GraphUnsavedChanged, GraphDataMutated]
-
-
-def _availability_entry(state, can_undo: bool, can_redo: bool):
-    """An unsaved entry whose editor reports a settable (can_undo, can_redo) pair."""
-    from unittest.mock import MagicMock
-
-    entry = state.create_new()
-    entry.unsaved = True
-    entry.editor = MagicMock()
-    entry.editor.can_undo.return_value = can_undo
-    entry.editor.can_redo.return_value = can_redo
-    return entry
-
-
-def test_a_value_edit_after_an_undo_announces_the_availability_change(state_with_mocked_deps):
-    """Undo available, undone, then a new value step: Undo and Redo both flip, so the header must hear it."""
-    from haywire.core.signals import GraphUnsavedChanged
-
-    state = state_with_mocked_deps
-    entry = _availability_entry(state, can_undo=True, can_redo=False)
-    value = ValidationResult(nodes={"n1": ChangeReason.NODE_VALUE_CHANGED})
-    state._on_entry_validation(entry, value)  # first write: availability seen for the first time
-
-    entry.editor.can_undo.return_value, entry.editor.can_redo.return_value = False, True
-    state._on_entry_validation(entry, value)  # the undo's own validation run
-
-    entry.editor.can_undo.return_value, entry.editor.can_redo.return_value = True, False
-    state._dispatcher.broadcast.reset_mock()
-    state._on_entry_validation(entry, value)  # the next value write
-
-    assert _broadcast_types(state) == [GraphUnsavedChanged]
-
-
-def test_an_undo_that_changed_nothing_still_counts_for_the_next_announcement(state_with_mocked_deps):
-    """Fold, unfold, Undo, fold: the undone step restores a value already in place, so no
-    validation runs between the undo and the next write, and only the undo count tells.
-    """
-    from haywire.core.signals import GraphUnsavedChanged
-
-    state = state_with_mocked_deps
-    entry = _availability_entry(state, can_undo=True, can_redo=False)
-    entry.editor.history_manager.undo_redo_count = 0
-    value = ValidationResult(nodes={"n1": ChangeReason.NODE_VALUE_CHANGED})
-    state._on_entry_validation(entry, value)  # fold (and the unfold amending its step)
-
-    entry.editor.history_manager.undo_redo_count = 1  # the undo: no validation run
-
-    state._dispatcher.broadcast.reset_mock()
-    state._on_entry_validation(entry, value)  # fold again: the same (True, False) as before
-
-    assert _broadcast_types(state) == [GraphUnsavedChanged]
-
-
-def test_writes_amending_one_step_broadcast_nothing_after_the_first(state_with_mocked_deps):
-    """A slider drag amends one step, so availability stays put and no tick broadcasts."""
-    state = state_with_mocked_deps
-    entry = _availability_entry(state, can_undo=True, can_redo=False)
-    value = ValidationResult(nodes={"n1": ChangeReason.NODE_VALUE_CHANGED})
-    state._on_entry_validation(entry, value)
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(entry, value)
-    state._on_entry_validation(entry, value)
-
-    state._dispatcher.broadcast.assert_not_called()
-
-
-def test_a_structural_edit_on_a_clean_entry_broadcasts_graph_data_mutated(state_with_mocked_deps):
-    from haywire.core.signals import GraphDataMutated
-
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = False
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(
-        entry,
-        ValidationResult(nodes={"n1": ChangeReason.NODE_VALUE_CHANGED, "n2": ChangeReason.NODE_ADDED}),
-    )
-
-    assert _broadcast_types(state) == [GraphDataMutated]
-
-
-def test_a_value_edit_batched_with_a_repaint_counts_as_a_value_edit(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = True
-    entry.last_undo_availability = (
-        entry.editor.can_undo(),
-        entry.editor.can_redo(),
-        entry.editor.history_manager.undo_redo_count,
-    )
-    state._dispatcher.broadcast.reset_mock()
-
-    result = ValidationResult(
-        nodes={"n1": ChangeReason.NODE_VALUE_CHANGED, "n2": ChangeReason.NODE_REDRAW_REQUESTED}
-    )
-    state._on_entry_validation(entry, result)
-
-    state._dispatcher.broadcast.assert_not_called()
-
-
-def test_a_move_on_an_unsaved_entry_still_broadcasts(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    entry = state.create_new()
-    entry.unsaved = True
-    state._dispatcher.broadcast.reset_mock()
-
-    state._on_entry_validation(entry, _visual_result(ChangeReason.NODE_MOVED))
-
-    state._dispatcher.broadcast.assert_called_once()
-
-
-def test_validation_callback_stops_execution_on_reassembly(state_with_mocked_deps):
-    """When reassembly is required and entry is executing, stop_execution is called."""
-    state = state_with_mocked_deps
-
-    entry = MagicMock()
-    entry.is_executing = True
-    entry.stop_execution = MagicMock()
-    entry.haystack = state
-    entry.graph._validation.call_soon.side_effect = lambda fn: fn()  # the deferred restart, run now
-
-    inner_graph = MagicMock()
-    inner_graph.requires_graph_reassembly.return_value = True
-
-    result = MagicMock()
-    # ValidationResult.nodes/.edges are Dict[str, ChangeReason].
-    result.nodes = {}
-    result.edges = {}
-    result.has_changes.return_value = True
-    result.graph = inner_graph
-
-    state._on_entry_validation(entry, result)
-
-    entry.stop_execution.assert_called_once()
-
-
-def test_save_haystack_calls_persistence_and_updates_last_name(
-    state_with_mocked_deps, tmp_path, monkeypatch
-):
-    """save_haystack delegates to persistence.dump_haystack and records the name in settings."""
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-
-    dumped = {}
-
-    def fake_dump(s, root, name, active_path=None):
-        dumped["name"] = name
-        dumped["root"] = root
-        dumped["active_path"] = active_path
-        return root / "haystacks" / f"{name}.toml"
-
-    monkeypatch.setattr(persistence, "dump_haystack", fake_dump)
-
-    active = tmp_path / "graphs" / "foo.haywire"
-    result = state.save_haystack("session1", active_path=active)
-
-    assert dumped == {"name": "session1", "root": tmp_path, "active_path": active}
-    assert state._haystack_settings.last_haystack_name == "session1"
-    assert result == tmp_path / "haystacks" / "session1.toml"
-
-
-def test_save_haystack_without_active_path(state_with_mocked_deps, tmp_path, monkeypatch):
-    """active_path is optional; default None propagates through."""
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-
-    captured = {}
-
-    def fake_dump(s, root, name, active_path=None):
-        captured["active_path"] = active_path
-        return root / "haystacks" / f"{name}.toml"
-
-    monkeypatch.setattr(persistence, "dump_haystack", fake_dump)
-
-    result = state.save_haystack("session1")
-    assert captured["active_path"] is None
-    assert state._haystack_settings.last_haystack_name == "session1"
-    assert result == tmp_path / "haystacks" / "session1.toml"
-
-
-def test_load_haystack_calls_persistence_and_updates_last_name(
-    state_with_mocked_deps, tmp_path, monkeypatch
-):
-    """load_haystack delegates to persistence.load_haystack and records the name in settings."""
-    from haybale_haystack import persistence
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-
-    # Create the TOML file so source.exists() returns True (required for last_haystack_name
-    # to be updated — the guard was added to prevent poisoning on missing-file loads).
-    haystacks_dir = tmp_path / "haystacks"
-    haystacks_dir.mkdir()
-    (haystacks_dir / "session1.toml").write_text("")
-
-    expected_active = tmp_path / "graphs" / "foo.haywire"
-
-    def fake_load(s, root, name):
-        return expected_active
-
-    monkeypatch.setattr(persistence, "load_haystack", fake_load)
-
-    result = state.load_haystack("session1")
-
-    assert result == expected_active
-    assert state._haystack_settings.last_haystack_name == "session1"
-
-
-def test_load_haystack_missing_file_does_not_update_last_name(state_with_mocked_deps, tmp_path):
-    """If the named haystack TOML does not exist, last_haystack_name must NOT
-    be updated — otherwise the next on_enable would try to rehydrate from a
-    file that doesn't exist.
-    """
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    state._haystack_settings.last_haystack_name = "previous"
-
-    # No haystacks/ directory created — file is missing.
-    result = state.load_haystack("nonexistent")
-
-    assert result is None
-    assert state._haystack_settings.last_haystack_name == "previous"
-
-
-def test_start_execution_calls_entry_method(state_with_mocked_deps):
-    """HaystackState.start_execution forwards to entry.start_execution."""
-    state = state_with_mocked_deps
-    entry = MagicMock()
-
-    state.start_execution(entry)
-
-    entry.start_execution.assert_called_once_with()
-
-
-def test_stop_execution_calls_entry_method(state_with_mocked_deps):
-    """HaystackState.stop_execution forwards to entry.stop_execution."""
-    state = state_with_mocked_deps
-    entry = MagicMock()
-
-    state.stop_execution(entry)
-
-    entry.stop_execution.assert_called_once_with()
-
-
 # ---------------------------------------------------------------------------
-# HaystackState._haystack_dirty flag
+# Running a graph
 # ---------------------------------------------------------------------------
 
 
-def test_haystack_dirty_starts_false(state_with_mocked_deps):
-    assert state_with_mocked_deps._haystack_dirty is False
+def test_a_graph_started_through_the_haystack_runs(haystack):
+    entry = haystack.create_new()
+    make_runnable(entry)
+
+    result = haystack.start_execution(entry)
+    try:
+        assert result.ok
+        assert entry.is_executing is True
+    finally:
+        haystack.stop_execution(entry)
+
+    assert entry.is_executing is False
 
 
-def test_create_new_marks_haystack_dirty(state_with_mocked_deps):
-    state = state_with_mocked_deps
-    state.create_new()
-    assert state._haystack_dirty is True
+# ---------------------------------------------------------------------------
+# The haystack file
+# ---------------------------------------------------------------------------
 
 
-def test_save_haystack_clears_dirty(state_with_mocked_deps, tmp_path, monkeypatch):
-    from haybale_haystack import persistence
+def test_saving_the_haystack_writes_its_graphs_and_remembers_its_name(haystack, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire")
 
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    state.create_new()
-    assert state._haystack_dirty is True
+    written = haystack.save_haystack("session1", active_path=entry.path)
 
-    monkeypatch.setattr(
-        persistence,
-        "dump_haystack",
-        lambda s, root, name, active_path=None: root / "haystacks" / f"{name}.toml",
-    )
-    state.save_haystack("session1")
-    assert state._haystack_dirty is False
+    assert written == tmp_path / "haystacks" / "session1.toml"
+    data = toml.loads(written.read_text())
+    assert [g["path"] for g in data["graphs"]] == ["graphs/g.haywire"]
+    assert data["haystack"]["active_graph"] == "graphs/g.haywire"
+    assert _last_haystack_name() == "session1"
 
 
-def test_load_haystack_clears_dirty(state_with_mocked_deps, tmp_path, monkeypatch):
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    state._haystack_dirty = True  # pretend we had pending changes
+def test_loading_a_haystack_opens_its_graphs_and_remembers_its_name(haystack, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    haystack.save_haystack("session1", active_path=entry.path)
+    haystack.save_haystack("other")
+    haystack.remove_entry(entry)
 
-    # persistence.load_haystack returns None for missing file; we still
-    # expect the dirty flag to clear because we set last_name to a known
-    # value via the load path.
-    haystacks_dir = tmp_path / "haystacks"
-    haystacks_dir.mkdir()
-    (haystacks_dir / "session1.toml").write_text('[haystack]\nname = "session1"\n')
-    state.load_haystack("session1")
-    assert state._haystack_dirty is False
+    active = haystack.load_haystack("session1")
 
-
-def test_open_graph_marks_haystack_dirty(state_with_mocked_deps, tmp_path):
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    p = tmp_path / "graphs" / "foo.haywire"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("")
-    from unittest.mock import patch
-
-    from haywire.core.graph.base import BaseGraph
-
-    with (
-        patch.object(BaseGraph, "load_from_file"),
-        patch.object(BaseGraph, "force_validation"),
-    ):
-        state.open_graph(p)
-    assert state._haystack_dirty is True
+    assert active == tmp_path / "graphs" / "g.haywire"
+    (reopened,) = haystack.all_entries()
+    assert reopened.path == active
+    assert len(reopened.graph.node_wrappers) == 1
+    assert _last_haystack_name() == "session1"
 
 
-def test_remove_entry_marks_haystack_dirty(state_with_mocked_deps, tmp_path, monkeypatch):
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    entry = state.create_new()
-    # Clear dirty so we know remove_entry sets it again.
-    state._haystack_dirty = False
-    state.remove_entry(entry)
-    assert state._haystack_dirty is True
+def test_a_missing_haystack_opens_nothing_and_is_not_remembered(haystack, tmp_path):
+    """The name is what the next startup reopens: a missing file must not replace the last good one."""
+    saved(haystack, tmp_path / "graphs" / "g.haywire")
+    haystack.save_haystack("previous")
+
+    assert haystack.load_haystack("nonexistent") is None
+
+    assert _last_haystack_name() == "previous"
 
 
-def test_rename_graph_marks_haystack_dirty(state_with_mocked_deps, tmp_path):
-    from unittest.mock import MagicMock
+def test_a_new_studio_reopens_the_last_haystack(library_system, haystack, tmp_path):
+    """Startup rehydrates from the haystack saved last, with nothing left to save in it."""
+    from haybale_haystack.states.haystack_state import HaystackState
+    from tests.graph_editor.real_editor import studio_session
 
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    p = tmp_path / "graphs" / "foo.haywire"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("")
-    entry = MagicMock()
-    entry.path = p
-    entry.binding_id = str(p)
-    state._entries[entry.binding_id] = entry
-    state._haystack_dirty = False
-    state.rename_graph(entry, "bar")
-    assert state._haystack_dirty is True
+    saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    haystack.save_haystack("session1")
 
-
-def test_save_graph_marks_haystack_dirty(state_with_mocked_deps, tmp_path):
-    from unittest.mock import MagicMock
-
-    state = state_with_mocked_deps
-    state._workspace_root = tmp_path
-    entry = state.create_new()
-    entry.graph = MagicMock()
-    entry.graph.save_to_file.return_value = True
-    state._haystack_dirty = False
-    state.save_graph(entry, save_as=tmp_path / "graphs" / "foo.haywire")
-    assert state._haystack_dirty is True
+    restart = studio_session(library_system, tmp_path)
+    studio = next(restart)
+    try:
+        reopened = studio.session.context.app_data[HaystackState]
+        (entry,) = reopened.all_entries()
+        assert entry.path == tmp_path / "graphs" / "g.haywire"
+        assert reopened.is_haystack_dirty is False
+    finally:
+        next(restart, None)
 
 
-def test_start_execution_marks_haystack_dirty(state_with_mocked_deps):
-    from unittest.mock import MagicMock
-
-    state = state_with_mocked_deps
-    state._haystack_dirty = False
-    state.start_execution(MagicMock())
-    assert state._haystack_dirty is True
+# ---------------------------------------------------------------------------
+# The haystack's dirty mark: the open set differs from its file
+# ---------------------------------------------------------------------------
 
 
-def test_stop_execution_marks_haystack_dirty(state_with_mocked_deps):
-    from unittest.mock import MagicMock
+@pytest.fixture
+def clean(haystack, tmp_path) -> Any:
+    """A haystack holding one saved, runnable graph, just written to its file: nothing differs."""
+    entry = haystack.create_new()
+    make_runnable(entry)
+    haystack.save_graph(entry, save_as=tmp_path / "graphs" / "g.haywire")
+    haystack.save_haystack("h")
+    assert haystack.is_haystack_dirty is False
+    yield entry
+    haystack.stop_execution(entry)
 
-    state = state_with_mocked_deps
-    state._haystack_dirty = False
-    state.stop_execution(MagicMock())
-    assert state._haystack_dirty is True
+
+def _stop_a_saved_run(haystack: Any, entry: Any, _tmp: Path) -> None:
+    """Start ``entry`` and save the set with it running, then stop it."""
+    assert haystack.start_execution(entry).ok
+    haystack.save_haystack("h")
+    haystack.stop_execution(entry)
+
+
+_CHANGES_THE_SET: dict[str, Callable[[Any, Any, Path], object]] = {
+    "a new graph": lambda haystack, entry, tmp: haystack.create_new(),
+    "a graph opened": lambda haystack, entry, tmp: haystack.open_graph(
+        graph_file(tmp / "graphs" / "b.haywire")
+    ),
+    "a graph closed": lambda haystack, entry, tmp: haystack.remove_entry(entry),
+    "a graph renamed": lambda haystack, entry, tmp: haystack.rename_graph(entry, "renamed"),
+    "a graph saved elsewhere": lambda haystack, entry, tmp: haystack.save_graph(
+        entry, save_as=tmp / "graphs" / "moved.haywire"
+    ),
+    "a graph started": lambda haystack, entry, tmp: haystack.start_execution(entry),
+    "a graph stopped": _stop_a_saved_run,
+}
+
+
+@pytest.mark.parametrize("change", list(_CHANGES_THE_SET))
+def test_a_change_to_the_set_marks_the_haystack_dirty(haystack, clean, tmp_path, change):
+    """The file lists each graph's path and whether it runs: each of these changes what it would say."""
+    _CHANGES_THE_SET[change](haystack, clean, tmp_path)
+
+    assert haystack.is_haystack_dirty is True
+
+
+def test_a_save_in_place_leaves_the_haystack_clean(haystack, clean):
+    """The file lists paths, not contents: saving a graph where it is changes nothing it says."""
+    clean.editor.create_wrapper(ADD, position=(600.0, 0.0))
+
+    assert haystack.save_graph(clean) is True
+
+    assert haystack.is_haystack_dirty is False
+
+
+def test_a_macro_opened_and_closed_beside_the_haystack_leaves_it_clean(haystack, clean, tmp_path):
+    """A macro document is open beside the set, not in it: no haystack file lists it."""
+    macro = haystack.open_macro(graph_file(tmp_path / "macros" / "Blur.hwm", [ADD]))
+    assert haystack.is_haystack_dirty is False
+
+    haystack.remove_entry(macro)
+
+    assert haystack.is_haystack_dirty is False
+
+
+def test_saving_the_haystack_makes_it_clean(haystack, tmp_path):
+    haystack.create_new()
+    assert haystack.is_haystack_dirty is True
+
+    haystack.save_haystack("h")
+
+    assert haystack.is_haystack_dirty is False
+
+
+def test_loading_a_haystack_makes_it_clean(haystack, tmp_path):
+    """Each graph the load opens dirties the set; after the load the set is the file, by definition."""
+    saved(haystack, tmp_path / "graphs" / "g.haywire")
+    haystack.save_haystack("h")
+    haystack.create_new()
+
+    haystack.load_haystack("h")
+
+    assert haystack.is_haystack_dirty is False
