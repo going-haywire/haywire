@@ -373,6 +373,23 @@ def test_a_mutant_whose_tests_the_kernel_stops_is_killed_and_the_shard_goes_on(p
     assert (root / "age.py").read_text() == AGE
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="oom_score_adj is Linux's")
+def test_out_of_memory_the_kernel_stops_the_mutants_tests_before_the_shard(project):
+    """The shard shares its memory cap with the tests: were it the one stopped, its results would go."""
+    root, the_plan = project
+    (root / "test_score.py").write_text(
+        "import os\nfrom pathlib import Path\n\n\ndef test_score():\n"
+        "    ours, shards = (int(Path(f'/proc/{p}/oom_score_adj').read_text())\n"
+        "                    for p in ('self', os.getppid()))\n"
+        "    assert ours > shards\n"
+    )
+    mutant = {**the_plan["mutants"][0], "tests": ["test_score.py::test_score"]}
+
+    (result,) = run({**the_plan, "mutants": [mutant]}, root=root)
+
+    assert result["outcome"] == "survived", result["output"]
+
+
 def test_a_file_changed_since_the_plan_is_refused(project):
     root, the_plan = project
     (root / "age.py").write_text(AGE.replace("18", "21"))

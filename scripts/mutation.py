@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import difflib
 import hashlib
 import importlib.util
@@ -82,9 +83,9 @@ TIMEOUT_FACTOR = 10.0
 # How long after its budget a shard may still finish the mutant it is on.
 GRACE_S = 900.0
 # Exit codes of pytest: 0 passed (the mutant survived), 1 a test failed, 2 interrupted (a
-# collection error), 3 an internal error, negative stopped by a signal (out of memory): each a
-# kill. 4 (a usage error: a test id not found, a conftest that does not import) and 5 (no test
-# collected) say nothing about the mutant.
+# collection error), 3 an internal error, negative stopped by a signal (the kernel's, out of
+# memory): each a kill. 4 (a usage error: a test id not found, a conftest that does not import)
+# and 5 (no test collected) say nothing about the mutant.
 _SURVIVED, _NOT_RUN = 0, (4, 5)
 _LOG_METHODS = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical", "log"})
 
@@ -463,6 +464,9 @@ def _run_tests(tests: Sequence[str], root: Path, timeout: float) -> tuple[str, s
     proc = subprocess.Popen(
         cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True
     )
+    with contextlib.suppress(OSError):  # there is no /proc outside Linux
+        # Out of memory, the kernel stops these tests first, and not the shard that runs them.
+        Path(f"/proc/{proc.pid}/oom_score_adj").write_text("1000")
     try:
         out, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
