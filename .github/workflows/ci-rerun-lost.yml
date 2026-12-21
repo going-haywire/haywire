@@ -4,7 +4,7 @@
 # guard wants a passed macOS check, so a lost job blocked the merge until a person reran
 # it. scripts/rerun_lost_jobs.py decides: first attempt only, every job that did not pass
 # is a lost macOS job, and no newer CI run exists for the branch; anything else is left
-# for a person.
+# for a person. The scheduled run of macos-nightly.yml gets the same, by the same rules.
 #
 # Runs on workflow_run, from master's copy of this file and of the script, with the rights
 # to rerun jobs. It checks out master, never the pull request's code, and reads the run's
@@ -14,7 +14,7 @@ name: Rerun lost macOS jobs
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, macOS nightly]
     types: [completed]
 
 permissions: {}
@@ -22,10 +22,10 @@ permissions: {}
 jobs:
   rerun:
     name: rerun lost macOS jobs
-    # Only a pull request's ready run has macOS jobs; a lost job makes the run fail. The
-    # script checks the attempt again, from the API, before it reruns anything.
+    # Only a pull request's ready run and the nightly have macOS jobs; a lost job makes the
+    # run fail. The script checks the attempt again, from the API, before it reruns anything.
     if: >
-      github.event.workflow_run.event == 'pull_request'
+      contains(fromJSON('["pull_request", "schedule"]'), github.event.workflow_run.event)
       && github.event.workflow_run.run_attempt == 1
       && contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-24.04

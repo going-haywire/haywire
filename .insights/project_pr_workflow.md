@@ -26,6 +26,11 @@ those leave out.
   A library gets the same from `.github`'s reusable `ci-rerun-lost.yml`, which runs this
   script at a core commit it pins: a change to the script reaches the libraries only once
   that pin moves and `.github` releases.
+- **A job GitHub cancelled is not always a lost one.** A job that reaches its `timeout-minutes`
+  ends as `cancelled` too, not `failure`, and so does one a person stops. Only the annotation
+  tells them apart ("The job has exceeded the maximum execution time of …"). The macOS nightly's
+  report (`scripts/report_macos_nightly.py`) counts the time limit as a failure and the other
+  two as no result.
 - **Three workflows run from `master`, never from the pull request.** `test-results.yml`
   (`workflow_run`, after CI) publishes the test report, `ci-rerun-lost.yml` (the same) reruns
   lost macOS jobs, and `pr-intake.yml` (`pull_request_target`) sets `needs introduction`
