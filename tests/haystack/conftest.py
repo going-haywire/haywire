@@ -15,6 +15,8 @@ import pytest
 from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
+from haywire.core.access import access_provider, set_access_provider
+from tests.access_stubs import TierStub
 from tests.graph_editor.real_editor import Studio, studio_session
 from tests.haystack.real_haystack import Heard
 
@@ -67,3 +69,25 @@ def haystack(studio: Studio) -> Iterator[Any]:
 def heard(studio: Studio) -> Heard:
     """The haystack's cross-session signals, as the session receives them, in order."""
     return Heard.listening(studio.session)
+
+
+@pytest.fixture
+def tier() -> Iterator[Any]:
+    """Set the principal's tier for the rest of the test: ``tier(AccessTier.EDIT)``; restored after."""
+    previous = access_provider()
+    yield lambda t: set_access_provider(TierStub(lambda _name: t))
+    set_access_provider(previous)
+
+
+@pytest.fixture
+def flow_meter_settings() -> Iterator[Any]:
+    """The library's flow meter settings, put back after the test.
+
+    They live in the session library system's settings registry, as the ``haystack`` fixture's do.
+    """
+    from haybale_haystack.settings.flow_meter_settings import FlowMeterSettings
+
+    settings = FlowMeterSettings()
+    kept = settings.show
+    yield settings
+    settings.show = kept

@@ -278,6 +278,25 @@ def test_autorestart_is_read_back_onto_its_graph(haystack, tmp_path):
     assert reopened.run_settings.autorestart is True
 
 
+def test_a_run_setting_this_version_does_not_know_is_ignored(haystack, tmp_path):
+    """A haystack saved by a newer studio still opens, with the settings this one knows."""
+    graph_file(tmp_path / "graphs" / "g3.haywire")
+    run = {"values": {"autorestart": True, "future_flag": "x"}}
+    _write(
+        tmp_path,
+        "newer",
+        {
+            "haystack": {"name": "newer"},
+            "graphs": [{"path": "graphs/g3.haywire", "execute": False, "run": run}],
+        },
+    )
+
+    load_haystack(haystack, tmp_path, "newer")
+
+    (reopened,) = haystack.all_entries()
+    assert reopened.run_settings.autorestart is True
+
+
 def test_a_haystack_written_before_run_settings_opens_with_the_defaults(haystack, tmp_path):
     graph_file(tmp_path / "graphs" / "g2.haywire")
     _write(

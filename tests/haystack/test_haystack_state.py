@@ -216,13 +216,16 @@ def test_save_as_writes_the_graph_and_files_it_under_its_path(studio, haystack, 
 
 
 def test_a_save_is_announced_as_a_save(haystack, heard, tmp_path):
-    """Panels that show a file's age follow ``GraphSaved`` alone, not every edit."""
+    """Panels that show a file's age follow ``GraphSaved`` alone, not every edit.
+
+    Nothing depends on which of the two signals comes first, so the test does not say.
+    """
     entry = haystack.create_new()
     heard.clear()
 
     haystack.save_graph(entry, save_as=tmp_path / "graphs" / "g.haywire")
 
-    assert heard.kinds() == ["GraphDataMutated", "GraphSaved"]
+    assert sorted(heard.kinds()) == ["GraphDataMutated", "GraphSaved"]
 
 
 # ---------------------------------------------------------------------------
@@ -489,6 +492,49 @@ def test_a_missing_haystack_opens_nothing_and_is_not_remembered(haystack, tmp_pa
     assert haystack.load_haystack("nonexistent") is None
 
     assert _last_haystack_name() == "previous"
+
+
+def test_renaming_the_open_haystack_is_followed_and_announced(studio, haystack, tmp_path):
+    """The next startup reopens the haystack by the name it was given last; a peer window shows it."""
+    saved(haystack, tmp_path / "graphs" / "g.haywire")
+    haystack.save_haystack("old")
+    peer = Heard.listening(studio.new_session())
+
+    assert haystack.rename_haystack("old", "new") is True
+
+    assert haystack.list_haystacks() == ["new"]
+    assert _last_haystack_name() == "new"
+    assert peer.kinds() == ["GraphDataMutated"]
+
+
+def test_renaming_another_haystack_leaves_the_open_one_remembered(haystack):
+    haystack.save_haystack("other")
+    haystack.save_haystack("open")
+
+    assert haystack.rename_haystack("other", "renamed") is True
+
+    assert _last_haystack_name() == "open"
+
+
+def test_a_rename_onto_an_existing_haystack_changes_and_announces_nothing(haystack, heard):
+    haystack.save_haystack("other")
+    haystack.save_haystack("open")
+    heard.clear()
+
+    assert haystack.rename_haystack("open", "other") is False
+
+    assert _last_haystack_name() == "open"
+    assert heard.kinds() == []
+
+
+def test_a_project_that_never_saved_a_haystack_remembers_none(studio, haystack):
+    """So its Haystack editor names none, and a new studio looks for none to reopen."""
+    assert haystack.save_haystack("saved")
+    assert _last_haystack_name() == "saved"
+
+    studio.library_service.get_settings_registry().reset_global("haystack.last_haystack_name")
+
+    assert _last_haystack_name() == ""
 
 
 def test_a_new_studio_reopens_the_last_haystack(library_system, haystack, tmp_path):

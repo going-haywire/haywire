@@ -10,12 +10,12 @@ on the run's state rather than on time.
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 import pytest
 
-from tests.haystack.real_haystack import ADD, make_runnable
+from haywire.core.signals import GraphDataMutated
+from tests.haystack.real_haystack import ADD, deferred_work_done, make_runnable
 from tests.ui.user_wait import eventually
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -111,7 +111,6 @@ async def test_every_session_hears_the_run_change_and_the_haystack_is_dirty(
     must come after the stop, so the haystack's play button shows the run as it now is.
     """
     from haybale_testing.nodes.testbed.control_payload_probe import ControlPayloadProbeNode
-    from haywire.core.signals import GraphDataMutated
 
     entry = _running(haystack, autorestart=autorestart)
     first = entry.interpreter
@@ -135,8 +134,14 @@ async def test_every_session_hears_the_run_change_and_the_haystack_is_dirty(
         haystack.stop_execution(entry)
 
 
-async def test_a_value_edit_inside_a_running_group_leaves_the_run_alone(studio_user, haystack, tmp_path):
-    """A value edit is not a structure change: the host is marked unsaved and keeps running."""
+async def test_a_value_edit_inside_a_running_group_leaves_the_run_alone(
+    studio_user, studio, haystack, tmp_path
+):
+    """A value edit is not a structure change: the host is marked unsaved and keeps running.
+
+    The structural edit after it shows that a restart would have been seen: of the two edits,
+    only that one causes one.
+    """
     from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
     from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY, GraphNode
     from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
@@ -155,17 +160,28 @@ async def test_a_value_edit_inside_a_running_group_leaves_the_run_alone(studio_u
     make_runnable(entry)
     graph.force_validation()
     assert haystack.save_graph(entry, save_as=tmp_path / "graphs" / "host.haywire")
+    entry.run_settings.autorestart = True
     assert haystack.start_execution(entry).ok
-    run = entry.interpreter
+    runs = [entry.interpreter]
 
-    interior.mark_value_edited()
+    def note_a_new_run(_signal: object) -> None:
+        if entry.interpreter is not runs[-1]:
+            runs.append(entry.interpreter)
+
+    studio.session.subscribe(GraphDataMutated, note_a_new_run)  # each restart is announced
 
     try:
+        interior.mark_value_edited()
         assert await eventually(lambda: entry.unsaved), "the host hears the edit"
         graph.force_validation()
-        # A negative assertion follows: a stop would land on the loop after the pass, so give it time.
-        await asyncio.sleep(0.2)
-        assert entry.interpreter is run
+        await deferred_work_done()
+        assert len(runs) == 1
+        assert entry.is_executing is True
+
+        _edit_structure(entry)
+        await deferred_work_done()
+
+        assert len(runs) == 2
         assert entry.is_executing is True
     finally:
         haystack.stop_execution(entry)
