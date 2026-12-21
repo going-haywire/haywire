@@ -5678,6 +5678,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#cs-v10-an-expected-value-comes-from-outside-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CS-V10 · An expected value comes from outside the code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sources-for-tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6777,6 +6788,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#cs-v10-an-expected-value-comes-from-outside-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CS-V10 · An expected value comes from outside the code
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sources-for-tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7438,6 +7460,34 @@ CS-V6 removes, had kept it honest. In the purge passes of #441 and #442, planted
 found 6 behaviours no test guarded.
 <strong>Enforced by</strong>: review, with a planted bug for each test written or deleted;
 mutation testing of changed code, nightly. <strong>Scope</strong>: repo.</p>
+<h3 id="cs-v10-an-expected-value-comes-from-outside-the-code">CS-V10 · An expected value comes from outside the code<a class="headerlink" href="#cs-v10-an-expected-value-comes-from-outside-the-code" title="Permanent link">&para;</a></h3>
+<p>It comes from the requirement, the docs, an issue, or values the test itself sets up,
+never from the code's own output. For a test written from existing code:</p>
+<ul>
+<li>A test whose only source is the current behaviour says so in its docstring, as
+  <code>tests/share_pipeline/test_public_surface.py</code> does ("A characterization test").</li>
+<li>When the current behaviour looks wrong, the test doesn't pin it: report the behaviour
+  as a finding.</li>
+<li>A failing test isn't changed to match the code until it is clear which of the two is
+  wrong.</li>
+</ul>
+<p>✗ (<code>tests/studio/test_docs_gen/test_extract.py</code>, before <code>4e189044e</code>) the code's own
+two-way split, which reported every config port as an outlet:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">n</span><span class="o">.</span><span class="n">ports</span><span class="p">:</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="k">assert</span> <span class="n">p</span><span class="o">.</span><span class="n">direction</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;inlet&quot;</span><span class="p">,</span> <span class="s2">&quot;outlet&quot;</span><span class="p">)</span>
+</span></code></pre></div>
+<p>✓ (<code>tests/core/test_node/test_inspector.py</code>) the direction the node under test declares,
+here with <code>INT.as_config("port_count", ...)</code>:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="n">p</span><span class="o">.</span><span class="n">direction</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">inspector</span><span class="o">.</span><span class="n">ports</span><span class="p">()}</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">assert</span> <span class="n">by_id</span><span class="p">[</span><span class="s2">&quot;port_count&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;config&quot;</span>
+</span></code></pre></div>
+<p><strong>Why</strong>: a test that expects a bug passes while the bug is there and fails on the fix, as
+the ✗ above did (<code>cb3396c64</code>). Planted bugs and mutation testing (CS-V9) don't catch it:
+they change the code, the test fails, and it looks like a good one. In #533 a rewritten
+test passed in some runs and failed in others, because the code made an arbitrary node
+active. The test was dropped and the behaviour reported as #539; #543 fixed the code and
+added the test.
+<strong>Enforced by</strong>: review. <strong>Scope</strong>: repo.</p>
 <h3 id="sources-for-tests">Sources for tests<a class="headerlink" href="#sources-for-tests" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Vladimir Khorikov, <em>Unit Testing: Principles, Practices, and Patterns</em>,
