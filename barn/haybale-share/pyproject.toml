@@ -13,7 +13,7 @@ license = {text = "MIT"}
 # mean opening marketplace's editors, and duplicating its browser besides.
 dependencies = [
     "haywire-core>=0.6.11",
-    "nicegui>=3.18.0",
+    "nicegui>=4",
 ]
 keywords = ["publishing"]
 

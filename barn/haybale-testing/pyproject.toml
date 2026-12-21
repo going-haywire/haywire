@@ -10,7 +10,7 @@ authors = [
 ]
 keywords = ["haywire", "node-editor", "visual-programming", "test"]
 
-dependencies = ["haybale-core>=0.6.11", "haybale-graph-editor>=0.6.11", "haywire-core>=0.6.11", "nicegui>=3.18.0"]
+dependencies = ["haybale-core>=0.6.11", "haybale-graph-editor>=0.6.11", "haywire-core>=0.6.11", "nicegui>=4"]
 
 # Entry point for Haywire library discovery
 [project.entry-points."haywire.libraries"]

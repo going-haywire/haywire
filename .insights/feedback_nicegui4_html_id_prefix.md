@@ -7,9 +7,10 @@ swallows it. Found in the live check of the node search (#488); `hui.input_field
 had been dead the same way since the studio moved to NiceGUI 4.
 
 **Cause.** NiceGUI renders an element's id into the DOM with a prefix: `c` in 3.x,
-`ng-` in 4.x (`HTML_ID_PREFIX` in `nicegui.js`). Core declares `nicegui>=3.18.0`, so a
-checkout's own environment (and the test harness) can run 3.18 while the umbrella's studio
-environment runs 4.0. Code that builds the DOM id by hand works in one and not the other.
+`ng-` in 4.x (`HTML_ID_PREFIX` in `nicegui.js`). Core declared `nicegui>=3.18.0` until #493,
+so a checkout's environment and the test harness ran 3.18 while the umbrella's studio ran
+4.0; core now requires `nicegui>=4`, but a library repository pinning an older floor can
+still run 3.x. Code that builds the DOM id by hand works in one and not the other.
 
 **Fix.** Never spell the prefix. In JavaScript, find an element by its NiceGUI id with
 `getHtmlElement(<id>)`, which adds the right prefix in both versions; from Python,
