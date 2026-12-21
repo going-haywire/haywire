@@ -15,8 +15,6 @@ on:
   schedule:
     - cron: '37 5 * * *'
   workflow_dispatch:
-  push: # temporary: one proof run
-    branches: [ci/nightly-macos]
 
 # One run of a branch at a time, so two reports never open two issues.
 concurrency:
