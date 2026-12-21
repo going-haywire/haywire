@@ -42,9 +42,6 @@ class UINode:
     registers nothing on the client.
     """
 
-    # For tests/ui/graph_canvas/, which build UINode with __new__ until the test purge's pass there.
-    channel: LayoutChannel = PATCH
-
     def __init__(
         self,
         container: ui.element,
