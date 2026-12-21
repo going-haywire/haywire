@@ -72,8 +72,9 @@ SCOPE = ("packages", "barn")
 WORKFLOW = "mutation.yml"
 PLAN_JOB = "plan"  # the job of WORKFLOW that runs `plan`
 # The tests the map runs by default: the non-browser tier, as CI runs it. A browser test drives
-# a studio in another process, which the coverage of this one cannot see.
-DEFAULT_TESTS = ("-m", "not browser and not perf", "-n", "4", "--dist", "worksteal", "tests")
+# a studio in another process, which the coverage of this one cannot see. Not --dist worksteal:
+# some tests run code only when no earlier test of their worker did, so it changes the map.
+DEFAULT_TESTS = ("-m", "not browser and not perf", "-n", "4", "tests")
 # A mutant's tests get this long, plus ten times what they took in the map: a mutant that loops
 # forever is killed by the timeout.
 TIMEOUT_FLOOR_S = 60.0
