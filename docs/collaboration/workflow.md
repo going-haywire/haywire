@@ -35,9 +35,9 @@ Every time the user has to decide or review something — a PR to merge, an opti
 pick, a failure to judge — hand them everything needed to decide in one look. They
 should never have to go and find it.
 
-- **Link it.** A PR or issue: its full URL. A CI run: its URL
-  (`gh run view <id> --json url --jq .url`). A local file: a markdown link with the line,
-  `[name.py:42](path/to/name.py#L42)`. A diff: the PR's *Files changed* URL
+- **Link it.** A PR, an issue or a thread: as *Naming issues, PRs and threads* below
+  says. A CI run: its URL (`gh run view <id> --json url --jq .url`). A local file: a
+  markdown link with the line, `[name.py:42](path/to/name.py#L42)`. A diff: the PR's *Files changed* URL
   (`<pr-url>/files`).
 - **Number every decision** (1, 2, 3) and letter its options (a, b, c). Each says what
   is decided, the options, and your recommendation with a one-sentence reason. No
@@ -49,9 +49,27 @@ should never have to go and find it.
 - **"Go" accepts every recommendation.** The user names a number only where they
   differ: "go, but 2 a".
 
-A PR ready to merge is reported as: its URL, one line on what it changes, the CI result
+A PR ready to merge is reported as: its link, one line on what it changes, the CI result
 with the run's URL, anything the user should look at first (with links), then the
 question.
+
+### Naming issues, PRs and threads
+
+The same in every reply, report and message, so the user never looks up what a number is
+or which thread owns it:
+
+1. **An issue or PR is a link**, never a bare `#N`: `[PR-541](url)`, `[Issue-517](url)`;
+   a library repository's `[PR-20 (visiongraph)](url)`.
+2. **A thread is a link**, never its name as plain text, a lead's included.
+3. **An issue or PR a thread handles is followed by that thread's link**,
+   `[→](<thread link>)`, unless the thread is settled and its worktree removed.
+4. **An issue no thread owns** gets its title once, after its link.
+5. **Name an issue or PR only when it needs the user's attention**; otherwise the thread's
+   link alone (it names the PR).
+
+`Ready: [PR-541](https://github.com/going-haywire/haywire/pull/541) [→](t3-thread://…) the drag fix, CI green.`
+
+Each orchestrator's page (`orchestrators/<tool>-agent.md`) says what its thread link is.
 
 ## Starting a task
 
@@ -460,9 +478,9 @@ and the session started with a brief from [the template](brief.md), each the
 orchestrator's way.
 
 **Messages between lead and task.** Content (plans, decisions, options, tables) stays in
-the thread of whoever wrote it. A message is one line, `<Report>: <what, at most one
-sentence> <PR URL if any>`, with the sender's own link as its last line. The reports are
-these and no others: *PR opened*, *Live check waiting*, *Ready* (the live check's table,
+the thread of whoever wrote it. A message is one line, `<Report>: <PR or issue link>
+<what, at most one sentence>`, the link first as *Naming issues, PRs and threads* says,
+with the sender's own link as its last line. The reports are these and no others: *PR opened*, *Live check waiting*, *Ready* (the live check's table,
 or why there was none, goes in the PR body), *Blocked* (on what), *Needs a decision* (a
 plan that needs the user's word is one), *Decided*, *Finished*. A task sends each before
 its turn ends, *Decided* excepted, and passes on what the user told it directly.
@@ -489,7 +507,8 @@ its turn ends, *Decided* excepted, and passes on what the user told it directly.
 maintainer*, step 4), warns the tasks whose PRs now conflict, and tells the task "merged";
 the task runs `finish`. Releases, libraries' included, are the lead's, from the main folder.
 
-**The lead reports to the user by name** (task, PR URL, state), and runs
+**The lead reports to the user by name** (the task's link, its PR as *Naming issues, PRs
+and threads* says, state), and runs
 `python3 <core>/dev/scripts/tasks.py --since <sha of its last report>` first: every task
 with its PR, plus the merges and tags since, which someone else may have made.
 

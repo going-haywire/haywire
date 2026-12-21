@@ -22,6 +22,10 @@ then names this file.
   *space* under the repository; each space holds *tabs*. A session's name is
   *space / tab* (`haywire-repo / fix/edge-drag`); its address (`t1g`) goes only in
   brackets: `haywire-repo / fix/edge-drag (t1g)`.
+- **Naming** follows *Naming issues, PRs and threads* in
+  [the workflow](../workflow.md#naming-issues-prs-and-threads) for issues and PRs. herdr
+  has no thread links: in rules 2 and 3 the session's name with its address stands in,
+  `[PR-541](url) (haywire-repo / fix/edge-drag (t1g))`.
 - The session-start hook renames a worktree session's tab, while it is still called by its
   number, to its branch, and tells a main-folder session to name its tab by role (`lead`,
   `research`, …). It warns when other live sessions share the main folder.
