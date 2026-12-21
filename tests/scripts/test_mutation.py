@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,11 +16,15 @@ from scripts.mutation import (
     LineMap,
     Mutant,
     changed_lines,
+    last_nightly,
+    main,
     mutants_of,
     pick_base,
     plan,
+    read_results,
     report,
     run,
+    save_results,
     select_tests,
     shard_of,
 )
@@ -86,6 +94,104 @@ def test_the_base_is_since_then_the_last_nightly_then_a_day_back(repo: Path):
     orphan = _commit(repo, {PROD: "a = 9\n"})
     _git(repo, "switch", "master")
     assert pick_base("", orphan, repo) == yesterday
+
+
+# A stand-in gh that knows the workflow's runs and filters them as GitHub does.
+GH = """#!{python}
+import json, sys
+args = sys.argv[1:]
+runs = json.load(open({runs!r}))
+opts = dict(zip(args[2::2], args[3::2]))
+if runs is None:
+    sys.exit("gh: no network")
+if args[:2] == ["run", "list"]:
+    runs = [r for r in runs if r["headBranch"] == opts.get("--branch", r["headBranch"])]
+    runs = [r for r in runs if r["event"] == opts.get("--event", r["event"])]
+    print(json.dumps([{{k: r[k] for k in opts["--json"].split(",")}} for r in runs]))
+elif args[:2] == ["run", "view"]:
+    print(json.dumps(next({{"jobs": r["jobs"]}} for r in runs if str(r["databaseId"]) == args[2])))
+else:
+    sys.exit("unexpected gh call: " + " ".join(args))
+"""
+
+Nightlies = Callable[[list[dict[str, Any]] | None], None]
+
+
+@pytest.fixture
+def nightlies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Nightlies:
+    """Give GitHub these runs of the workflow, newest first; ``None``: it does not answer."""
+    runs_file, gh = tmp_path / "runs.json", tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_text(GH.format(python=sys.executable, runs=str(runs_file)))
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{gh.parent}{os.pathsep}{os.environ['PATH']}")
+
+    def answer(runs: list[dict[str, Any]] | None) -> None:
+        runs_file.write_text(json.dumps(runs))
+
+    return answer
+
+
+def _nightly(
+    sha: str,
+    *,
+    plan: str = "success",
+    shard: str = "success",
+    event: str = "schedule",
+    branch: str = "master",
+) -> dict[str, Any]:
+    """A run of the workflow at ``sha``, with the conclusions of its plan job and of one of its shards."""
+    jobs = [{"name": "plan", "conclusion": plan}, {"name": "mutate (1/4)", "conclusion": shard}]
+    return {"databaseId": int(sha, 16), "headSha": sha, "headBranch": branch, "event": event, "jobs": jobs}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("shard", ["failure", "cancelled"])
+def test_a_nightly_with_a_cut_off_shard_is_the_next_ones_base(nightlies: Nightlies, shard: str):
+    """#561: the base stayed at the last fully green run, so every night mutated more lines."""
+    nightlies([_nightly("b2", shard=shard), _nightly("a1")])
+
+    assert last_nightly() == "b2"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("planned", ["failure", "cancelled"])
+def test_a_nightly_that_never_planned_leaves_its_lines_to_the_next(nightlies: Nightlies, planned: str):
+    nightlies([_nightly("c3", plan=planned, shard="skipped"), _nightly("b2"), _nightly("a1")])
+
+    assert last_nightly() == "b2"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("other", [{"event": "workflow_dispatch"}, {"branch": "fix/x"}])
+def test_a_run_by_hand_or_on_another_branch_moves_no_base(nightlies: Nightlies, other: dict[str, str]):
+    nightlies([_nightly("c3", **other), _nightly("b2")])
+
+    assert last_nightly() == "b2"
+
+
+@pytest.mark.unit
+def test_without_a_nightly_there_is_no_base_and_without_an_answer_the_plan_stops(nightlies: Nightlies):
+    """Taking "GitHub did not answer" for "no nightly" would fall back a day and skip lines."""
+    nightlies([])
+    assert last_nightly() is None
+
+    nightlies(None)
+    with pytest.raises(SystemExit):
+        last_nightly()
+
+
+@pytest.mark.unit
+def test_a_night_without_new_commits_plans_nothing_and_runs_no_test(repo: Path):
+    base = _commit(repo, {PROD: "a = 1\n"})
+    head = _commit(repo, {PROD: "a = 2\n"})
+    assert changed_lines(base, repo)  # a commit does bring lines to mutate
+
+    # The mapping run would exit on a test file that is not there.
+    the_plan = plan(dict(changed_lines(pick_base("", head, repo), repo)), ["missing.py"], repo, head)
+
+    assert the_plan["mutants"] == []
+    assert report(the_plan, [])
 
 
 # --- the mutants -------------------------------------------------------------------------------
@@ -219,10 +325,37 @@ def test_a_line_no_test_runs_is_reported_and_not_run(project):
 def test_a_spent_budget_runs_nothing(project):
     root, the_plan = project
 
-    results = run(the_plan, budget_s=0, root=root)
+    results = list(run(the_plan, budget_s=0, root=root))
 
     assert len(results) == len(the_plan["mutants"])
     assert {r["outcome"] for r in results} == {"budget"}
+
+
+def _with_slow_test(project: tuple[Path, dict], timeout: float) -> tuple[Path, dict]:
+    """The project's plan cut to one mutant, whose test outlasts every limit of these tests."""
+    root, the_plan = project
+    (root / "test_slow.py").write_text("import time\n\n\ndef test_slow():\n    time.sleep(30)\n")
+    mutant = {**the_plan["mutants"][0], "tests": ["test_slow.py::test_slow"], "timeout": timeout}
+    return root, {**the_plan, "mutants": [mutant]}
+
+
+def test_a_mutant_stopped_by_the_shards_end_is_not_a_kill(project):
+    """A timeout counts as a kill, so a cut-off reported as one would credit a test with it (#561)."""
+    root, the_plan = _with_slow_test(project, timeout=60)
+
+    (result,) = run(the_plan, budget_s=2, grace_s=1, root=root)
+
+    assert result["outcome"] == "budget"
+    assert result["seconds"] > 0  # it was started, then stopped
+    assert (root / "age.py").read_text() == AGE
+
+
+def test_a_mutant_that_outlasts_its_own_time_is_a_timeout(project):
+    root, the_plan = _with_slow_test(project, timeout=1)
+
+    (result,) = run(the_plan, root=root)
+
+    assert result["outcome"] == "timeout"
 
 
 def test_a_file_changed_since_the_plan_is_refused(project):
@@ -230,13 +363,83 @@ def test_a_file_changed_since_the_plan_is_refused(project):
     (root / "age.py").write_text(AGE.replace("18", "21"))
     try:
         with pytest.raises(SystemExit, match="age.py"):
-            run(the_plan, root=root)
+            list(run(the_plan, root=root))
         assert (root / "age.py").read_text() == AGE.replace("18", "21")
     finally:
         (root / "age.py").write_text(AGE)
 
 
+# --- the results on disk -----------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_each_result_is_on_disk_before_the_next_mutant_runs(tmp_path: Path):
+    out = tmp_path / "results.jsonl"
+    on_disk: list[list[int]] = []
+
+    def shard() -> Iterator[dict[str, Any]]:
+        for i in range(3):
+            yield {"id": i, "outcome": "killed"}
+            on_disk.append([r["id"] for r in read_results(out)])
+
+    save_results(shard(), out)
+
+    assert on_disk == [[0], [0, 1], [0, 1, 2]]
+
+
+@pytest.mark.unit
+def test_what_a_cut_off_shard_finished_reaches_the_report(tmp_path: Path):
+    """The shard is killed while it writes its third result; a fourth mutant never ran."""
+    plan_file, results = tmp_path / "plan.json", tmp_path / "results-1.jsonl"
+    plan_file.write_text(json.dumps(_plan({10: "a > 1", 20: "b > 1", 30: "c > 1", 40: "d > 1"})))
+    save_results([{"id": i, "outcome": "survived"} for i in range(3)], results)
+    results.write_bytes(results.read_bytes()[:-9])
+
+    main(["report", str(plan_file), str(results), "--out", str(tmp_path / "report.md")])
+
+    text = (tmp_path / "report.md").read_text()
+    assert "`a > 1`" in text
+    assert "`b > 1`" in text
+    assert "`c > 1`" not in text
+    assert _untested(text) == [["`age.py`", "lost", "2", "30, 40"]]
+
+
 # --- the report --------------------------------------------------------------------------------
+
+
+def _plan(mutants: dict[int, str]) -> dict[str, Any]:
+    """A plan of one mutant per line of ``age.py``, ids counting from 0, each with the code it leaves."""
+    return {
+        "base": "a" * 40,
+        "head": "b" * 40,
+        "files": {"age.py": ""},
+        "dropped": {},
+        "uncovered": {},
+        "failing_tests": [],
+        "mutants": [
+            {"id": i, "path": "age.py", "operator": "core/X", "line": line, "before": "x", "after": after,
+             "tests": ["test_age.py::test_ages"]}
+            for i, (line, after) in enumerate(mutants.items())
+        ],
+    }  # fmt: skip
+
+
+def _untested(text: str) -> list[list[str]]:
+    """The cells of the report's rows of mutants not tested."""
+    rows = [[cell.strip() for cell in row.strip("|").split("|")] for row in text.splitlines()]
+    return [row for row in rows if len(row) == 4 and row[1] in ("budget", "lost")]
+
+
+@pytest.mark.unit
+def test_the_report_names_the_lines_of_the_mutants_a_night_did_not_test():
+    """The next night starts from a newer commit, so nothing else would tell of them (#561)."""
+    the_plan = _plan({2: "a", 3: "b", 5: "c", 7: "d", 9: "e"})
+    outcomes = ["killed", "budget", "budget", "timeout"]  # and nothing for the fifth
+    results = [{"id": i, "outcome": outcome} for i, outcome in enumerate(outcomes)]
+
+    text = report(the_plan, results)
+
+    assert _untested(text) == [["`age.py`", "budget", "2", "3, 5"], ["`age.py`", "lost", "1", "9"]]
 
 
 @pytest.mark.unit
