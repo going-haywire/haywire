@@ -82,6 +82,16 @@ def _dismiss_buttons(popup: Popup) -> list[Any]:
     ]
 
 
+def _listed(user: Any, panel: Any) -> set[str]:
+    """The notices the popup of the one row in ``panel`` lists; the popup is closed again."""
+    popup = _notices(user, panel)
+    texts = {
+        text for icon in _marked(popup, "graph-notice-line-icon") for text in _texts(icon.parent_slot.parent)
+    }
+    popup.close()
+    return texts
+
+
 def _is_warning_coloured(icon: Any) -> bool:
     """Whether ``icon`` shows in the warning colour.
 
@@ -173,15 +183,19 @@ async def test_a_click_on_the_icon_lists_every_notice_with_its_icon(studio_user,
 
 
 @pytest.mark.parametrize(
-    ("holds", "offered"),
-    [(AccessTier.OPERATE, False), (AccessTier.EDIT, True), (AccessTier.ADMIN, True)],
+    ("requires", "holds", "offered"),
+    [
+        (AccessTier.EDIT, AccessTier.OPERATE, False),
+        (AccessTier.EDIT, AccessTier.EDIT, True),
+        (AccessTier.OPERATE, AccessTier.OPERATE, True),
+    ],
 )
 async def test_an_action_is_offered_from_the_tier_it_requires(
-    studio_user, studio, post, tier, holds, offered
+    studio_user, studio, post, tier, requires, holds, offered
 ):
     """Below it the notice still shows: only its button is left out."""
     tier(holds)
-    post("lib:a", "Needs a look", action_label="Show", action=lambda ctx: None, requires=AccessTier.EDIT)
+    post("lib:a", "Needs a look", action_label="Show", action=lambda ctx: None, requires=requires)
     panel = await open_haystack_editor(studio_user, studio)
 
     popup = _notices(studio_user, panel)
@@ -203,6 +217,22 @@ async def test_a_click_on_an_action_runs_it_for_this_session_and_closes_the_popu
     assert popup.is_open is False
 
 
+async def test_an_action_that_fails_says_why(studio_user, studio, post):
+    """No document says what the row does then: this characterizes the current behaviour."""
+
+    def fail(_ctx: Any) -> None:
+        raise RuntimeError("the models folder is gone")
+
+    post("lib:a", "Needs a look", action_label="Show", action=fail)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    (action,) = _marked(_notices(studio_user, panel), "graph-notice-action")
+    _click(studio_user, action)
+
+    (message,) = studio_user.notify.messages
+    assert "the models folder is gone" in message
+
+
 async def test_only_a_dismissable_notice_has_a_dismiss_button(studio_user, studio, post):
     post("lib:a", "sticky")
     post("lib:b", "loose", dismissable=True)
@@ -216,25 +246,33 @@ async def test_only_a_dismissable_notice_has_a_dismiss_button(studio_user, studi
     assert "sticky" not in _texts(line)
 
 
-async def test_a_dismissed_notice_is_hidden_in_that_editor_only(studio_user, studio, entry, post):
-    """The store keeps it: another window, or a new one, still shows it (ADR 0069 D6)."""
-    post("lib:a", "loose", dismissable=True)
+async def test_a_dismissed_notice_is_hidden_in_that_editor_only(studio_user, studio, post):
+    """The store keeps it, so another window still shows it (ADR 0069 D6)."""
+    post("lib:a", "dismissed", dismissable=True)
+    post("lib:b", "kept", dismissable=True)
     here, there = await open_haystack_editors(studio_user, studio, [studio.session, studio.new_session()])
+    popup = _notices(studio_user, here)
+    (button,) = [el for el in _dismiss_buttons(popup) if "dismissed" in _texts(el.parent_slot.parent)]
 
-    (button,) = _dismiss_buttons(_notices(studio_user, here))
     _click(studio_user, button)
 
-    assert _marked(here, "graph-notice") == []
-    assert len(_marked(there, "graph-notice")) == 1
-    notices = studio.session.context.app_data[GraphAppState].notices(entry.binding_id)
-    assert [notice.key for notice in notices] == ["lib:a"]
+    assert _listed(studio_user, here) == {"kept"}
+
+    # A new notice redraws both windows, so each now hides what it holds as dismissed.
+    post("lib:c", "new")
+    assert await eventually(lambda: "new" in _listed(studio_user, there))
+    assert _listed(studio_user, there) == {"dismissed", "kept", "new"}
+    assert _listed(studio_user, here) == {"kept", "new"}
 
 
 # ---------------------------------------------------------------------------
 # The warning on an example that would not travel
 # ---------------------------------------------------------------------------
 
-_PROBLEM = "example a.haywire refers to haywire-core:volume:project 'media'"
+_PROBLEMS = [
+    "example a.haywire refers to haywire-core:volume:project 'media'",
+    "example a.haywire uses a node of haybale-other",
+]
 
 
 async def test_an_example_that_would_not_travel_lists_its_problems_on_a_click(studio_user, studio, entry):
@@ -242,7 +280,7 @@ async def test_an_example_that_would_not_travel_lists_its_problems_on_a_click(st
 
     What puts them on the entry is the check at each save (``test_example_save_check.py``).
     """
-    entry.example_problems = [_PROBLEM]
+    entry.example_problems = _PROBLEMS
     panel = await open_haystack_editor(studio_user, studio)
 
     (button,) = _marked(panel, "example-travel-warning")
@@ -255,7 +293,7 @@ async def test_an_example_that_would_not_travel_lists_its_problems_on_a_click(st
 
     _click(studio_user, button, "click.stop")
 
-    assert _PROBLEM in _texts(_open_popup(studio_user))
+    assert set(_PROBLEMS) <= _texts(_open_popup(studio_user))
 
 
 async def test_a_graph_with_no_problems_shows_no_warning(studio_user, studio, entry):

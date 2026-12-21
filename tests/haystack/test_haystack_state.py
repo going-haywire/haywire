@@ -527,6 +527,16 @@ def test_a_rename_onto_an_existing_haystack_changes_and_announces_nothing(haysta
     assert heard.kinds() == []
 
 
+def test_a_project_that_never_saved_a_haystack_remembers_none(studio, haystack):
+    """So its Haystack editor names none, and a new studio looks for none to reopen."""
+    assert haystack.save_haystack("saved")
+    assert _last_haystack_name() == "saved"
+
+    studio.library_service.get_settings_registry().reset_global("haystack.last_haystack_name")
+
+    assert _last_haystack_name() == ""
+
+
 def test_a_new_studio_reopens_the_last_haystack(library_system, haystack, tmp_path):
     """Startup rehydrates from the haystack saved last, with nothing left to save in it."""
     from haybale_haystack.states.haystack_state import HaystackState
