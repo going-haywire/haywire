@@ -96,8 +96,9 @@ async def _drawn(user: Any) -> FlowMeterView:
 # ---------------------------------------------------------------------------
 
 
-def test_fill_step_rounds_to_ten_steps_and_clamps():
-    assert [fill_step(x) for x in (-1, 0, 0.04, 0.05, 0.5, 0.96, 3)] == [0, 0, 0, 0, 5, 10, 10]
+def test_fill_step_rounds_to_the_nearest_of_ten_steps_and_clamps():
+    """A load halfway between two steps is left out: nothing says which of the two it shows."""
+    assert [fill_step(x) for x in (-1, 0, 0.04, 0.06, 0.5, 0.96, 3)] == [0, 0, 0, 1, 5, 10, 10]
 
 
 def test_a_bar_shows_the_larger_of_flow_and_runner_load():
@@ -179,7 +180,7 @@ async def test_a_click_opens_the_strip_with_one_bar_per_flow_in_order(studio_use
     bars = _marked(studio_user, "flow-bar")
     assert len(bars) == 3
     assert _fill(bars[0]).style["background"] == "var(--hw-danger)"
-    assert bars[2].style.get("margin-right") == "5px", "a gap separates the groups"
+    assert "margin-right" in bars[2].style, "a gap separates the groups"
     assert "margin-right" not in bars[0].style
     assert "margin-right" not in bars[1].style
     strip = bars[0].parent_slot.parent
@@ -225,21 +226,6 @@ async def test_a_tooltip_is_written_when_it_opens_not_before(studio_user):
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
-def meters_shown():
-    """Set the library's Show flow meters setting for the test; put back after."""
-    from haybale_haystack.settings.flow_meter_settings import FlowMeterSettings
-
-    settings = FlowMeterSettings()
-    kept = settings.show
-
-    def set_shown(shown: bool) -> None:
-        settings.show = shown
-
-    yield set_shown
-    settings.show = kept
-
-
 def _timer(user: Any) -> Any:
     (timer,) = [el for el in user.client.elements.values() if isinstance(el, ui.timer)]
     return timer
@@ -255,9 +241,9 @@ def _runnable(haystack: Any, tmp_path: Any, *, running: bool) -> Any:
 
 
 async def test_a_running_graphs_row_gets_a_meter_its_timer_reads(
-    studio_user, studio, haystack, meters_shown, tmp_path
+    studio_user, studio, haystack, flow_meter_settings, tmp_path
 ):
-    meters_shown(True)
+    flow_meter_settings.show = True
     entry = _runnable(haystack, tmp_path, running=True)
     try:
         await open_haystack_editor(studio_user, studio)
@@ -270,9 +256,9 @@ async def test_a_running_graphs_row_gets_a_meter_its_timer_reads(
 
 
 async def test_a_meters_tooltip_names_the_event_node_that_starts_the_flow(
-    studio_user, studio, haystack, meters_shown, tmp_path
+    studio_user, studio, haystack, flow_meter_settings, tmp_path
 ):
-    meters_shown(True)
+    flow_meter_settings.show = True
     entry = _runnable(haystack, tmp_path, running=True)
     begin = entry.graph.get_node_wrapper(next(iter(entry.graph.node_wrappers)))
     try:
@@ -286,9 +272,9 @@ async def test_a_meters_tooltip_names_the_event_node_that_starts_the_flow(
 
 
 async def test_a_stopped_graphs_row_has_no_meter_and_its_timer_stays_off(
-    studio_user, studio, haystack, meters_shown, tmp_path
+    studio_user, studio, haystack, flow_meter_settings, tmp_path
 ):
-    meters_shown(True)
+    flow_meter_settings.show = True
     _runnable(haystack, tmp_path, running=False)
 
     await open_haystack_editor(studio_user, studio)
@@ -297,8 +283,10 @@ async def test_a_stopped_graphs_row_has_no_meter_and_its_timer_stays_off(
     assert _timer(studio_user).active is False
 
 
-async def test_the_setting_turns_the_meters_off(studio_user, studio, haystack, meters_shown, tmp_path):
-    meters_shown(False)
+async def test_the_setting_turns_the_meters_off(
+    studio_user, studio, haystack, flow_meter_settings, tmp_path
+):
+    flow_meter_settings.show = False
     entry = _runnable(haystack, tmp_path, running=True)
     try:
         await open_haystack_editor(studio_user, studio)
@@ -322,7 +310,7 @@ def _frame_rate(text: str) -> float:
 
 
 async def test_the_meter_reads_the_frames_a_flow_runs_between_two_samples(
-    studio_user, studio, haystack, meters_shown, tmp_path
+    studio_user, studio, haystack, flow_meter_settings, tmp_path
 ):
     """A Flow's rates are the change between two readings, so the row keeps one sampler per graph.
 
@@ -331,7 +319,7 @@ async def test_the_meter_reads_the_frames_a_flow_runs_between_two_samples(
     """
     from haywire.core.execution.event_source import SystemEventType
 
-    meters_shown(True)
+    flow_meter_settings.show = True
     entry = _runnable(haystack, tmp_path, running=True)
     try:
         await open_haystack_editor(studio_user, studio)

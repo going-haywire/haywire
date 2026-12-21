@@ -6,6 +6,7 @@ test library's probes, and the haystack's broadcasts are what a session receives
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -83,25 +84,61 @@ def saved(haystack: Any, path: Path, nodes: Sequence[str] = ()) -> Any:
 
 
 async def open_haystack_editor(user: Any, studio: Any) -> Any:
-    """Draw the session's Haystack editor on a page, as its slot draws it; return its ``EditorWrapper``."""
+    """Draw the session's Haystack editor on a page, in its slot; return the element it is drawn in."""
+    (panel,) = await open_haystack_editors(user, studio, [studio.session])
+    return panel
+
+
+async def open_haystack_editors(user: Any, studio: Any, sessions: Sequence[Any]) -> list[Any]:
+    """Draw a Haystack editor per session of ``sessions``, side by side on one page, as windows show them.
+
+    Each is a tab of a real action slot, which is what redraws an editor when a signal asks for it.
+    """
     from nicegui import ui
 
     from haybale_haystack.editors.haystack_editor import HaystackEditor
+    from haywire.ui.app.tab_slot import TabSlot
+    from haywire.ui.editor.identity import SlotName
     from haywire.ui.editor.registry import EditorRegistry
-    from haywire.ui.editor.wrapper import EditorWrapper
 
     registry = studio.library_service.injector.get(EditorRegistry)
-    wrapper = EditorWrapper(
-        HaystackEditor.class_identity.registry_key, HaystackEditor, registry, studio.session
-    )
+    panels: list[Any] = []
+    wrappers: list[Any] = []
 
     @ui.page("/")
     def _page() -> None:
-        wrapper.on_focus()  # a slot activates a wrapper before it draws it
-        with ui.element("div").classes("w-full h-screen") as panel:
-            wrapper.draw(panel)
+        with ui.row().classes("w-full h-screen no-wrap gap-0"):
+            for session in sessions:
+                slot = TabSlot(session, SlotName.ACTION, registry)
+                key = HaystackEditor.class_identity.registry_key
+                wrappers.append(slot.add_binding(key, HaystackEditor, activate=True))
+                with ui.element("div").classes("h-full flex-1") as panel:
+                    slot.render(panel)
+                panels.append(panel)
 
     await user.open("/")
-    errors = wrapper.state.get_errors()
-    assert not errors, f"the haystack editor failed to draw: {errors}"
-    return wrapper
+    for wrapper in wrappers:
+        errors = wrapper.state.get_errors()
+        assert not errors, f"the haystack editor failed to draw: {errors}"
+    return panels
+
+
+def flip(user: Any, switch: Any) -> None:
+    """Click a setting's switch: the browser reports the new value, which the setting's widget writes."""
+    from nicegui.testing.user_interaction import UserInteraction
+
+    UserInteraction(user, {switch}, None).trigger("update:modelValue", not switch.value)
+
+
+async def deferred_work_done() -> None:
+    """Wait until every stop or restart the haystack has deferred so far has run.
+
+    The haystack defers them through the graph's ``LoopScheduler``, which runs its calls in the
+    order they were made: one made here runs after all of them. So a test that nothing was
+    stopped waits for a point after the stop would have come, not for a length of time.
+    """
+    from haywire.core.graph.scheduler import LoopScheduler
+
+    done = asyncio.Event()
+    LoopScheduler().schedule(0.0, done.set)
+    await asyncio.wait_for(done.wait(), 10.0)

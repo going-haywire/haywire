@@ -1,244 +1,265 @@
-"""Graph notices on the haystack row: icon with count, popup lines, action gating, per-editor dismiss."""
+"""Graph notices and the example warning on a graph's row in the Haystack editor.
+
+A library posts a notice about an open graph through ``GraphAppState.post_notice``
+(``docs/guides/graph-notices.md``, ADR 0069). The Haystack editor is the session's own, drawn in
+its slot on a page (``real_haystack.py``); a test posts notices as a library does, clicks what the
+row shows, and reads what the page holds.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
 from haybale_graph_editor.notices import GraphNotice
-from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import GraphAppState
-from haybale_haystack.editors import haystack_editor as haystack_editor_module
-from haybale_haystack.editors.haystack_editor import HaystackEditor
-from haybale_haystack.graph_entry import EntryKind
-from haybale_haystack.states.haystack_state import HaystackState
-from haywire.core.access import AccessTier, access_provider, set_access_provider
-from haywire.core.session.context import SessionContext
-from haywire.core.undo.no_op_history_manager import NoOpHistoryManager
-from haywire.ui.editor.wrapper import EditorWrapper
-from tests.access_stubs import TierStub
+from haywire.api.workbench import hui
+from haywire.core.access import AccessTier
+from haywire.ui.components.popup.popup import Popup
+from tests.haystack.real_haystack import open_haystack_editor, open_haystack_editors, saved
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
-
-
-@dataclass
-class _Editor:
-    graph: object = None
-    history_manager: Any = field(default_factory=NoOpHistoryManager)
-
-
-@dataclass
-class _Container:
-    binding_id: str
-    editor: Any = field(default_factory=_Editor)
-
-
-@pytest.fixture(autouse=True)
-def _restore_resolver():
-    previous = access_provider()
-    yield
-    set_access_provider(previous)
-
-
-def _noop_page() -> None:
-    pass
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 @pytest.fixture
-def setup(monkeypatch):
-    from nicegui import core
-
-    monkeypatch.setattr(core, "loop", None)  # no signal emission needed
-    set_access_provider(TierStub(lambda name: AccessTier.ADMIN))
-    gas = GraphAppState()
-    gas.register(cast(Any, _Container("id")))
-    entry = SimpleNamespace(
-        binding_id="id",
-        path=Path("/tmp/a.haywire"),
-        unsaved=False,
-        graph=object(),
-        is_executing=False,
-        kind=EntryKind.GRAPH,
-        display_name="a",
-        example_problems=[],
-    )
-    hs = MagicMock()
-    hs.entries_of_kind = MagicMock(side_effect=lambda kind: [entry] if kind.is_executable() else [])
-    context = SessionContext(session_id="s1", app=MagicMock())
-    context.principal = "someone"
-    app_data = MagicMock()
-    app_data.__getitem__.side_effect = lambda key: {HaystackState: hs, GraphAppState: gas}[key]
-    context.app_data = app_data
-    context.data[EditState].active_graph = None
-    editor = HaystackEditor(cast(EditorWrapper, object()))
-    return editor, context, gas
+def entry(haystack, tmp_path) -> Any:
+    """A saved graph in the haystack, whose row the tests look at."""
+    return saved(haystack, tmp_path / "graphs" / "a.haywire")
 
 
-def _render(editor: HaystackEditor, context: SessionContext) -> list[Any]:
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        with ui.column():
-            editor._list_container = ui.column()
-            editor._render_list(context)
-    return list(client.elements.values())
+@pytest.fixture
+def post(studio, entry) -> Any:
+    """Post a notice on ``entry``'s graph as a library does: ``post("lib:a", "text", ...)``."""
+
+    def post_notice(key: str, text: str, **fields: Any) -> None:
+        notice = GraphNotice(key, text, **fields)
+        studio.session.context.app_data[GraphAppState].post_notice(entry.binding_id, notice)
+
+    return post_notice
 
 
-def _marked(elements: list[Any], mark: str) -> list[Any]:
-    return [el for el in elements if el.props.get("data-hw-mark") == mark]
+def _marked(within: Any, mark: str) -> list[Any]:
+    return [el for el in within.descendants() if el.props.get("data-hw-mark") == mark]
 
 
-def _notice_icon(button: Any) -> Any:
-    """Return the q-icon inside the notice button."""
-    (icon,) = button.default_slot.children
+def _open_popup(user: Any) -> Popup:
+    (popup,) = [el for el in user.client.elements.values() if isinstance(el, Popup) and el.is_open]
+    return popup
+
+
+def _click(user: Any, element: Any, event: str = "click") -> None:
+    UserInteraction(user, {element}, None).trigger(event)
+
+
+def _notices(user: Any, panel: Any) -> Popup:
+    """Click the notice icon of the one row in ``panel`` that has one; return the popup it opens.
+
+    The icon takes its click with ``.stop``, so the row behind it does not open the graph.
+    """
+    (button,) = _marked(panel, "graph-notice")
+    _click(user, button, "click.stop")
+    return _open_popup(user)
+
+
+def _texts(within: Any) -> set[str]:
+    return {el.text for el in within.descendants() if isinstance(el, ui.label)}
+
+
+def _icon(button: Any) -> Any:
+    (icon,) = [el for el in button.descendants() if isinstance(el, ui.icon)]
     return icon
 
 
-def test_row_shows_notice_icon_tinted_without_count(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "Needs 2 models (10 MB)"))
-    gas.post_notice("id", GraphNotice("t:b", "Other"))
-    elements = _render(editor, context)
-    (button,) = _marked(elements, "graph-notice")
-    icon = _notice_icon(button)
-    assert icon.props["name"] == "error_outline"
-    assert not [el for el in elements if isinstance(el, ui.badge)]
-    assert "hw-use-props-color" in icon.classes
-    assert "hw-text-warning" in icon.classes
-    tips = [el for el in elements if isinstance(el, ui.tooltip)]
-    assert any(t.text == "Needs 2 models (10 MB)\nOther" for t in tips)
+def _dismiss_buttons(popup: Popup) -> list[Any]:
+    return [
+        el
+        for el in popup.descendants()
+        if isinstance(el, ui.button) and el.props.get("icon") == hui.icon.close
+    ]
 
 
-def test_no_icon_without_notices(setup):
-    editor, context, _gas = setup
-    assert _marked(_render(editor, context), "graph-notice") == []
+def _is_warning_coloured(icon: Any) -> bool:
+    """Whether ``icon`` shows in the warning colour.
+
+    It needs both classes: without ``hw-use-props-color`` the panel's rule dims the icon.
+    """
+    return {"hw-text-warning", "hw-use-props-color"} <= set(icon.classes)
 
 
-def test_action_hidden_below_requires(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "x", "Show", lambda c: None, AccessTier.ADMIN))
-    set_access_provider(TierStub(lambda name: AccessTier.VIEW))
-    elements = _render(editor, context)
-    assert _marked(elements, "graph-notice-action") == []
-    assert any(isinstance(el, ui.label) and el.text == "x" for el in elements)
+# ---------------------------------------------------------------------------
+# The icon on the row
+# ---------------------------------------------------------------------------
 
 
-def test_action_runs_with_session_context(setup, monkeypatch):
-    editor, context, gas = setup
-    action = MagicMock()
-    gas.post_notice("id", GraphNotice("t:a", "x", "Show", action, AccessTier.ADMIN))
-    elements = _render(editor, context)
-    (btn,) = _marked(elements, "graph-notice-action")
-    assert btn.text == "Show"
-    popup = editor._notice_popups[0]
-    monkeypatch.setattr(type(popup), "close", lambda self: None)
-    monkeypatch.setattr(haystack_editor_module.ui, "context", SimpleNamespace(client=MagicMock()))
-    editor._run_notice_action(gas.notices("id")[0], popup, context)
-    action.assert_called_once_with(context)
+async def test_a_notice_shows_on_its_graphs_row_in_every_window_and_goes_when_retracted(
+    studio_user, studio, entry, post
+):
+    panels = await open_haystack_editors(studio_user, studio, [studio.session, studio.new_session()])
+    assert [_marked(panel, "graph-notice") for panel in panels] == [[], []]
+
+    post("lib:a", "Needs 2 models")
+
+    assert await eventually(lambda: all(len(_marked(panel, "graph-notice")) == 1 for panel in panels))
+
+    studio.session.context.app_data[GraphAppState].retract_notice(entry.binding_id, "lib:a")
+
+    assert await eventually(lambda: not any(_marked(panel, "graph-notice") for panel in panels))
 
 
-def _render_keep(editor: HaystackEditor, context: SessionContext) -> Client:
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        with ui.column():
-            editor._list_container = ui.column()
-            editor._render_list(context)
-    return client
+async def test_only_the_graph_the_notice_is_about_shows_it(studio_user, studio, haystack, post, tmp_path):
+    saved(haystack, tmp_path / "graphs" / "other.haywire")
+    post("lib:a", "Needs 2 models")
+
+    panel = await open_haystack_editor(studio_user, studio)
+
+    (button,) = _marked(panel, "graph-notice")
+    (row,) = [
+        el
+        for el in panel.descendants()
+        if str(el.props.get("data-testid", "")).startswith("haystack-entry:")
+        and any(inner is button for inner in el.descendants())
+    ]
+    assert "a" in _texts(row)
+    assert "other" not in _texts(row)
 
 
-def _dismiss_buttons(client: Client) -> list[Any]:
-    return [el for el in client.elements.values() if el.props.get("icon") == "close"]
+@pytest.mark.parametrize(
+    ("posted", "shown"),
+    [
+        ([None], hui.icon.notice),
+        (["model_training", "model_training"], "model_training"),
+        (["model_training", None], hui.icon.notice),
+    ],
+    ids=["no icon", "one icon shared", "icons differ"],
+)
+async def test_the_row_shows_the_notices_icon_in_the_warning_colour(
+    studio_user, studio, post, posted, shown
+):
+    """A notice's own icon, or the generic one (``GraphNotice.icon``).
+
+    That several notices share the icon only when all name the same one is documented nowhere:
+    that case characterizes the current behaviour.
+    """
+    for i, icon in enumerate(posted):
+        post(f"lib:{i}", "text", icon=icon)
+
+    panel = await open_haystack_editor(studio_user, studio)
+
+    (button,) = _marked(panel, "graph-notice")
+    assert _icon(button).props["name"] == shown
+    assert _is_warning_coloured(_icon(button))
 
 
-def test_dismiss_button_hides_for_this_editor_only(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "x", dismissable=True))
-    other = HaystackEditor(cast(EditorWrapper, object()))
-    client = _render_keep(editor, context)
-    assert len(_marked(list(client.elements.values()), "graph-notice")) == 1
-    (btn,) = _dismiss_buttons(client)
-    event = {"listener_id": next(iter(btn._event_listeners)), "args": []}
-    for listener in list(btn._event_listeners.values()):
-        if listener.type == "click":
-            event["listener_id"] = listener.id
-    btn._handle_event(event)
-    assert ("id", "t:a") in editor._dismissed_notices
-    assert _marked(list(client.elements.values()), "graph-notice") == []
-    assert len(_marked(_render(other, context), "graph-notice")) == 1
-    assert [n.key for n in gas.notices("id")] == ["t:a"]
+# ---------------------------------------------------------------------------
+# The popup
+# ---------------------------------------------------------------------------
 
 
-def test_popup_lists_notice_text(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "First line"))
-    gas.post_notice("id", GraphNotice("t:b", "Second line"))
-    elements = _render(editor, context)
-    texts = {el.text for el in elements if isinstance(el, ui.label)}
-    assert {"First line", "Second line"} <= texts
+async def test_a_click_on_the_icon_lists_every_notice_with_its_icon(studio_user, studio, post):
+    post("lib:a", "First line", icon="model_training")
+    post("lib:b", "Second line")
+    panel = await open_haystack_editor(studio_user, studio)
+
+    popup = _notices(studio_user, panel)
+
+    assert {"First line", "Second line"} <= _texts(popup)
+    lines = _marked(popup, "graph-notice-line-icon")
+    assert [el.props["name"] for el in lines] == ["model_training", hui.icon.notice]
+    assert all(_is_warning_coloured(el) for el in lines)
 
 
-def test_dismiss_button_only_when_dismissable(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "sticky"))
-    assert _dismiss_buttons(_render_keep(editor, context)) == []
-    gas.post_notice("id", GraphNotice("t:b", "loose", dismissable=True))
-    assert len(_dismiss_buttons(_render_keep(editor, context))) == 1
+@pytest.mark.parametrize(
+    ("holds", "offered"),
+    [(AccessTier.OPERATE, False), (AccessTier.EDIT, True), (AccessTier.ADMIN, True)],
+)
+async def test_an_action_is_offered_from_the_tier_it_requires(
+    studio_user, studio, post, tier, holds, offered
+):
+    """Below it the notice still shows: only its button is left out."""
+    tier(holds)
+    post("lib:a", "Needs a look", action_label="Show", action=lambda ctx: None, requires=AccessTier.EDIT)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    popup = _notices(studio_user, panel)
+
+    assert "Needs a look" in _texts(popup)
+    assert [el.text for el in _marked(popup, "graph-notice-action")] == (["Show"] if offered else [])
 
 
-def test_row_shows_shared_notice_icon(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "a", icon="model_training"))
-    gas.post_notice("id", GraphNotice("t:b", "b", icon="model_training"))
-    (button,) = _marked(_render(editor, context), "graph-notice")
-    icon = _notice_icon(button)
-    assert icon.props["name"] == "model_training"
-    assert "hw-use-props-color" in icon.classes
-    assert "hw-text-warning" in icon.classes
+async def test_a_click_on_an_action_runs_it_for_this_session_and_closes_the_popup(studio_user, studio, post):
+    ran_for: list[Any] = []
+    post("lib:a", "Needs a look", action_label="Show", action=ran_for.append)
+    panel = await open_haystack_editor(studio_user, studio)
+    popup = _notices(studio_user, panel)
+
+    (action,) = _marked(popup, "graph-notice-action")
+    _click(studio_user, action)
+
+    assert ran_for == [studio.session.context]
+    assert popup.is_open is False
 
 
-def test_row_uses_generic_icon_when_icons_differ(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "a", icon="model_training"))
-    gas.post_notice("id", GraphNotice("t:b", "b"))
-    (button,) = _marked(_render(editor, context), "graph-notice")
-    assert _notice_icon(button).props["name"] == "error_outline"
+async def test_only_a_dismissable_notice_has_a_dismiss_button(studio_user, studio, post):
+    post("lib:a", "sticky")
+    post("lib:b", "loose", dismissable=True)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    popup = _notices(studio_user, panel)
+
+    (button,) = _dismiss_buttons(popup)
+    line = button.parent_slot.parent
+    assert "loose" in _texts(line)
+    assert "sticky" not in _texts(line)
 
 
-def test_popup_line_carries_icon_in_warning_colour(setup):
-    editor, context, gas = setup
-    gas.post_notice("id", GraphNotice("t:a", "a", icon="model_training"))
-    gas.post_notice("id", GraphNotice("t:b", "b"))
-    elements = _render(editor, context)
-    lines = _marked(elements, "graph-notice-line-icon")
-    assert [el.props["name"] for el in lines] == ["model_training", "error_outline"]
-    assert all("hw-text-warning" in el.classes for el in lines)
-    assert all("hw-use-props-color" in el.classes for el in lines)
+async def test_a_dismissed_notice_is_hidden_in_that_editor_only(studio_user, studio, entry, post):
+    """The store keeps it: another window, or a new one, still shows it (ADR 0069 D6)."""
+    post("lib:a", "loose", dismissable=True)
+    here, there = await open_haystack_editors(studio_user, studio, [studio.session, studio.new_session()])
+
+    (button,) = _dismiss_buttons(_notices(studio_user, here))
+    _click(studio_user, button)
+
+    assert _marked(here, "graph-notice") == []
+    assert len(_marked(there, "graph-notice")) == 1
+    notices = studio.session.context.app_data[GraphAppState].notices(entry.binding_id)
+    assert [notice.key for notice in notices] == ["lib:a"]
 
 
-def test_an_example_that_would_not_travel_shows_a_warning_triangle_without_a_tooltip(setup) -> None:
-    """The problems are lines of text, read in the dialog a click opens, not in a tooltip (#505)."""
-    editor, context, _gas = setup
-    entry = context.app_data[HaystackState].entries_of_kind(EntryKind.GRAPH)[0]
-    entry.example_problems = ["example a.haywire refers to haywire-core:volume:project 'media'"]
+# ---------------------------------------------------------------------------
+# The warning on an example that would not travel
+# ---------------------------------------------------------------------------
 
-    elements = _render(editor, context)
+_PROBLEM = "example a.haywire refers to haywire-core:volume:project 'media'"
 
-    (button,) = _marked(elements, "example-travel-warning")
-    icon = _notice_icon(button)
-    assert icon.props["name"] == "warning"
-    assert "hw-text-warning" in icon.classes
-    tips = [el for el in elements if isinstance(el, ui.tooltip)]
+
+async def test_an_example_that_would_not_travel_lists_its_problems_on_a_click(studio_user, studio, entry):
+    """The problems are lines of text, read in the dialog a click opens, not in a tooltip (#505).
+
+    What puts them on the entry is the check at each save (``test_example_save_check.py``).
+    """
+    entry.example_problems = [_PROBLEM]
+    panel = await open_haystack_editor(studio_user, studio)
+
+    (button,) = _marked(panel, "example-travel-warning")
+    assert _icon(button).props["name"] == hui.icon.warning
+    assert _is_warning_coloured(_icon(button))
+    tips = [el for el in panel.descendants() if isinstance(el, ui.tooltip)]
     assert tips, "the row's other buttons have tooltips: the check below can see one"
     assert not [tip for tip in tips if tip.props.get("target") == f"#{button.html_id}"]
     assert not [el for el in button.descendants() if isinstance(el, ui.tooltip)]
 
+    _click(studio_user, button, "click.stop")
 
-def test_a_clean_example_shows_no_warning(setup) -> None:
-    editor, context, _gas = setup
+    assert _PROBLEM in _texts(_open_popup(studio_user))
 
-    assert _marked(_render(editor, context), "example-travel-warning") == []
+
+async def test_a_graph_with_no_problems_shows_no_warning(studio_user, studio, entry):
+    panel = await open_haystack_editor(studio_user, studio)
+
+    assert entry.display_name in _texts(panel)
+    assert _marked(panel, "example-travel-warning") == []

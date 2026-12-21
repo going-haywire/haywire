@@ -876,57 +876,6 @@
  "tests/graph_editor/test_inset_view.py": {
   "private": 1
  },
- "tests/haystack/test_compile_leaves_nothing_running.py": {
-  "mocks": 1,
-  "private": 3
- },
- "tests/haystack/test_edit_macro_access.py": {
-  "call_asserts": 3,
-  "mocks": 4,
-  "private": 1
- },
- "tests/haystack/test_exception_bail_policy.py": {
-  "call_asserts": 6,
-  "mocks": 6,
-  "private": 4
- },
- "tests/haystack/test_graph_entry.py": {
-  "call_asserts": 1,
-  "mocks": 28
- },
- "tests/haystack/test_graph_entry_compile.py": {
-  "call_asserts": 7,
-  "mocks": 15
- },
- "tests/haystack/test_graph_run_settings.py": {
-  "private": 5
- },
- "tests/haystack/test_graph_run_settings_panel.py": {
-  "mocks": 8
- },
- "tests/haystack/test_haystack_settings.py": {
-  "private": 2
- },
- "tests/haystack/test_haystack_settings_panel.py": {
-  "mocks": 2,
-  "new": 1,
-  "private": 1
- },
- "tests/haystack/test_macro_entries.py": {
-  "call_asserts": 1,
-  "mocks": 6,
-  "private": 14
- },
- "tests/haystack/test_notice_row.py": {
-  "call_asserts": 1,
-  "mocks": 6,
-  "private": 10
- },
- "tests/haystack/test_unsaved_markers.py": {
-  "call_asserts": 1,
-  "mocks": 3,
-  "private": 2
- },
  "tests/image/test_depth.py": {
   "private": 1
  },
@@ -1139,12 +1088,6 @@
  },
  "tests/studio/test_volumes_changed_bridge.py": {
   "private": 4
- },
- "tests/test_haystack_state_rename.py": {
-  "call_asserts": 1,
-  "mocks": 1,
-  "new": 1,
-  "private": 2
  },
  "tests/test_library_manager_dep_gating.py": {
   "mocks": 10

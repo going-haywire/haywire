@@ -22,10 +22,9 @@ from typing import Any
 
 import pytest
 
-from haywire.core.access import AccessTier, access_provider, set_access_provider
+from haywire.core.access import AccessTier
 from haywire.core.graph.types import ChangeReason
 from haywire.core.signals import Reveal
-from tests.access_stubs import TierStub
 from tests.core.test_macro.test_macro_reload import _ADD, _modified
 from tests.core.test_macro.test_macro_reload import _document as _reload_document
 from tests.graph_editor.real_editor import OpenGraph, open_graph_editor
@@ -100,14 +99,6 @@ def blur(tmp_path, library_system, graph_with_library_system) -> Iterator[Macro]
         tmp_path / "macros", _EDITABLE, _document(graph_with_library_system), library_system
     ) as macro:
         yield macro
-
-
-@pytest.fixture
-def tier() -> Iterator[Any]:
-    """Set the principal's tier for the rest of the test: ``tier(AccessTier.EDIT)``; restored after."""
-    previous = access_provider()
-    yield lambda t: set_access_provider(TierStub(lambda _name: t))
-    set_access_provider(previous)
 
 
 # ---------------------------------------------------------------------------
