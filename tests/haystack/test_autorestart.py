@@ -1,235 +1,171 @@
-"""Autorestart after a reassembly-requiring validation stop."""
+"""A running graph whose structure changes stops, and starts again under autorestart.
+
+A real graph runs in the session's real haystack (``conftest.py``): Begin Play wired to a
+control probe. An edit through the graph's editor changes its structure, and the haystack
+stops the run once the edit's validation pass is over (ADR 0064: stopping waits for the
+runner threads, whose frames may need the validation lock the pass holds). The tests run
+under ``studio_user``, whose event loop runs that deferred stop as the studio's does, and wait
+on the run's state rather than on time.
+"""
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+import asyncio
+from typing import Any
 
 import pytest
 
-from haywire.core.execution.compile_result import CompileResult
+from tests.haystack.real_haystack import ADD, make_runnable
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def _record(calls: list, name: str, result=None):
-    """A zero-arg stub that records the call and returns *result*.
+def _running(haystack: Any, *, autorestart: bool) -> Any:
+    """A runnable graph started through ``haystack`` with ``autorestart`` set; the set left saved."""
+    entry = haystack.create_new()
+    make_runnable(entry)
+    entry.run_settings.autorestart = autorestart
+    assert haystack.start_execution(entry).ok
+    haystack.save_haystack("h")
+    return entry
 
-    Written as a helper rather than ``lambda: calls.append(x) or y`` because
-    ``list.append`` returns None and mypy rejects it in value position.
+
+def _edit_structure(entry: Any) -> None:
+    """Add a node, and run the edit's validation pass now rather than after its debounce."""
+    entry.editor.create_wrapper(ADD, position=(600.0, 0.0))
+    entry.graph.force_validation()
+
+
+async def _settled(entry: Any, interpreter: Any) -> None:
+    """Wait until the run ``interpreter`` belonged to is over: stopped, or replaced by a restart."""
+    assert await eventually(lambda: entry.interpreter is not interpreter), "the run was stopped"
+
+
+async def test_a_structural_edit_stops_a_running_graph(studio_user, haystack):
+    entry = _running(haystack, autorestart=False)
+    first = entry.interpreter
+
+    _edit_structure(entry)
+    await _settled(entry, first)
+
+    assert entry.is_executing is False
+
+
+async def test_under_autorestart_the_graph_runs_again_on_the_new_structure(studio_user, haystack):
+    entry = _running(haystack, autorestart=True)
+    first = entry.interpreter
+
+    _edit_structure(entry)
+    await _settled(entry, first)
+
+    try:
+        assert entry.is_executing is True
+        assert len(entry.interpreter.current_graph.node_wrappers) == 3
+    finally:
+        haystack.stop_execution(entry)
+
+
+async def test_under_autorestart_a_graph_that_no_longer_compiles_stays_stopped(
+    studio_user, haystack, monkeypatch, caplog
+):
+    from haybale_testing.nodes.testbed.control_payload_probe import ControlPayloadProbeNode
+
+    entry = _running(haystack, autorestart=True)
+    first = entry.interpreter
+    # The probe stands for a node whose device went away while the graph ran.
+    monkeypatch.setattr(ControlPayloadProbeNode, "on_assembly", lambda self: (False, "missing its device"))
+
+    _edit_structure(entry)
+    await _settled(entry, first)
+
+    assert entry.is_executing is False
+    assert entry.interpreter is None
+
+
+async def test_the_stop_waits_for_the_edits_validation_pass_to_end(studio_user, haystack):
+    """Stopping inside the pass would wait on runner threads that may need the pass's lock (ADR 0064)."""
+    entry = _running(haystack, autorestart=False)
+    first = entry.interpreter
+    during_the_pass: list[bool] = []
+    entry.graph.subscribe_to_validation(lambda result: during_the_pass.append(entry.is_executing))
+
+    _edit_structure(entry)
+
+    assert during_the_pass == [True]
+    await _settled(entry, first)
+    assert entry.is_executing is False
+
+
+@pytest.mark.parametrize(
+    ("autorestart", "compiles", "runs_after"),
+    [(False, True, False), (True, True, True), (True, False, False)],
+    ids=["stopped", "restarted", "restart-failed"],
+)
+async def test_every_session_hears_the_run_change_and_the_haystack_is_dirty(
+    studio_user, studio, haystack, monkeypatch, autorestart, compiles, runs_after
+):
+    """The deferred stop is announced, and dirties the set, as a stop after a worker's bail does (#241).
+
+    The edit's own pass announces the edit while the graph still runs; the last announcement
+    must come after the stop, so the haystack's play button shows the run as it now is.
     """
+    from haybale_testing.nodes.testbed.control_payload_probe import ControlPayloadProbeNode
+    from haywire.core.signals import GraphDataMutated
 
-    def _stub():
-        calls.append(name)
-        return result
+    entry = _running(haystack, autorestart=autorestart)
+    first = entry.interpreter
+    if not compiles:
+        monkeypatch.setattr(
+            ControlPayloadProbeNode, "on_assembly", lambda self: (False, "missing its device")
+        )
+    running_when_heard: list[bool] = []
+    peer = studio.new_session()
+    peer.subscribe(GraphDataMutated, lambda _signal: running_when_heard.append(entry.is_executing))
 
-    return _stub
+    _edit_structure(entry)
+    await _settled(entry, first)
 
-
-def _reassembly_result():
-    """A ValidationResult-like double whose graph-change reason requires reassembly."""
-    result = MagicMock()
-    result.has_changes.return_value = True
-    result.nodes = {}
-    result.edges = {}
-    reason = MagicMock()
-    reason.requires_graph_reassembly.return_value = True
-    result.graph = reason
-    return result
-
-
-def _inline_graph():
-    """A graph double whose validation ``call_soon`` runs its callable at once."""
-    graph = MagicMock()
-    graph._validation.call_soon.side_effect = lambda fn: fn()
-    return graph
+    try:
+        assert running_when_heard[0] is True
+        assert running_when_heard[-1] is runs_after
+        assert entry.is_executing is runs_after
+        assert haystack.is_haystack_dirty is True
+    finally:
+        haystack.stop_execution(entry)
 
 
-def _make_state():
-    from haybale_haystack.states.haystack_state import HaystackState
-
-    # __init__ may require deps; construct via object.__new__ and only
-    # exercise _on_entry_validation, which is self-contained.
-    state = object.__new__(HaystackState)
-    state._broadcast_data_mutated = MagicMock()  # type: ignore[method-assign]
-    state._broadcast_unsaved_changed = MagicMock()  # type: ignore[method-assign]
-    return state
-
-
-def test_autorestart_off_only_stops(monkeypatch):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    entry = GraphEntry(graph=_inline_graph(), editor=MagicMock())
-    entry.run_settings.autorestart = False
-
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(entry, "start_execution", _record(calls, "start", CompileResult(ok=True)))
-
-    state = _make_state()
-    state._on_entry_validation(entry, _reassembly_result())
-
-    assert calls == ["stop"]
-
-
-def test_autorestart_on_restarts_when_compile_ok(monkeypatch):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    entry = GraphEntry(graph=_inline_graph(), editor=MagicMock())
-    entry.run_settings.autorestart = True
-
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(entry, "start_execution", _record(calls, "start", CompileResult(ok=True)))
-
-    state = _make_state()
-    state._on_entry_validation(entry, _reassembly_result())
-
-    assert calls == ["stop", "start"]
-
-
-def test_autorestart_on_stays_stopped_when_compile_fails(monkeypatch):
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    entry = GraphEntry(graph=_inline_graph(), editor=MagicMock())
-    entry.run_settings.autorestart = True
-
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(
-        entry,
-        "start_execution",
-        _record(calls, "start", CompileResult(ok=False, error="bad")),
-    )
-
-    state = _make_state()
-    state._on_entry_validation(entry, _reassembly_result())
-
-    # restart was attempted (start called) but it failed — entry stays stopped,
-    # no crash. The attempt is expected; the assertion is that it didn't raise
-    # and stop happened first.
-    assert calls[0] == "stop"
-    assert "start" in calls
-
-
-@pytest.mark.integration
-def test_running_host_not_restarted_by_value_edit(graph_with_library_system, monkeypatch):
-    """An interior value edit marks the running host unsaved and leaves it running."""
-    from haybale_haystack.graph_entry import GraphEntry
+async def test_a_value_edit_inside_a_running_group_leaves_the_run_alone(studio_user, haystack, tmp_path):
+    """A value edit is not a structure change: the host is marked unsaved and keeps running."""
     from haybale_testing.nodes.testbed.add_float_probe import AddFloatProbeNode
     from haywire.barn.builtin.nodes.graph_node import SUBGRAPH_KEY, GraphNode
-    from haywire.barn.builtin.nodes.subgraph_io import SubgraphOutputNode
+    from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
     from haywire.core.graph.subgraph import SubgraphDefinition
     from tests.conftest import make_node
 
-    graph = graph_with_library_system
+    entry = haystack.create_new()
+    graph = entry.graph
     definition = graph.add_subgraph(SubgraphDefinition(key="sg", label="Group"))
+    make_node(definition, SubgraphInputNode.class_identity.registry_key)
     make_node(definition, SubgraphOutputNode.class_identity.registry_key)
     interior = make_node(definition, AddFloatProbeNode.class_identity.registry_key)
     card = make_node(graph, GraphNode.class_identity.registry_key, node_data={"store": {SUBGRAPH_KEY: "sg"}})
     assert isinstance(card.node, GraphNode)
     card.node.reconcile_interface()
+    make_runnable(entry)
     graph.force_validation()
-
-    entry = GraphEntry(graph=graph, editor=MagicMock())
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    state = _make_state()
-    state._subscribe_validation(entry)
+    assert haystack.save_graph(entry, save_as=tmp_path / "graphs" / "host.haywire")
+    assert haystack.start_execution(entry).ok
+    run = entry.interpreter
 
     interior.mark_value_edited()
 
-    assert calls == []
-    assert entry.unsaved is True
-
-
-def test_restart_runs_after_batch_releases_lock(monkeypatch):
-    """The reassembly path defers stop/start to ``call_soon``; it runs outside the validation lock."""
-    import threading
-
-    from haybale_haystack.graph_entry import GraphEntry
-    from haywire.core.execution.compile_result import CompileResult
-
-    lock = threading.RLock()
-    deferred: list = []
-    graph = MagicMock()
-    graph._validation.lock = lock
-    graph._validation.call_soon.side_effect = deferred.append
-
-    entry = GraphEntry(graph=graph, editor=MagicMock())
-    entry.run_settings.autorestart = True
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    owned: list = []
-
-    def stop():
-        calls.append("stop")
-        owned.append(lock._is_owned())  # type: ignore[attr-defined]
-
-    monkeypatch.setattr(entry, "stop_execution", stop)
-    monkeypatch.setattr(entry, "start_execution", _record(calls, "start", CompileResult(ok=True)))
-
-    state = _make_state()
-    with lock:  # the batch notifies subscribers under the validation lock
-        state._on_entry_validation(entry, _reassembly_result())
-        assert calls == []
-    assert len(deferred) == 1
-    deferred[0]()
-    assert calls == ["stop", "start"]
-    assert owned == [False]
-
-
-@pytest.mark.parametrize(
-    ("autorestart", "restarted", "expected"),
-    [
-        (False, None, ["stop", "broadcast"]),
-        (True, CompileResult(ok=True), ["stop", "start", "broadcast"]),
-        (True, CompileResult(ok=False, error="bad"), ["stop", "start", "broadcast"]),
-    ],
-)
-def test_reassembly_stop_tells_the_ui(monkeypatch, autorestart, restarted, expected):
-    """The deferred reassembly stop broadcasts and marks the haystack dirty, as a bail stop does (#241)."""
-    from haybale_haystack.graph_entry import GraphEntry
-
-    deferred: list = []
-    graph = MagicMock()
-    graph._validation.call_soon.side_effect = deferred.append
-
-    state = _make_state()
-    state._haystack_dirty = False
-    entry = GraphEntry(graph=graph, editor=MagicMock(), haystack=state)
-    entry.run_settings.autorestart = autorestart
-    running = MagicMock()
-    running.is_executing = True
-    entry.interpreter = running
-
-    calls: list = []
-    monkeypatch.setattr(entry, "stop_execution", _record(calls, "stop", None))
-    monkeypatch.setattr(entry, "start_execution", _record(calls, "start", restarted))
-    state._on_entry_validation(entry, _reassembly_result())
-    # The batch's own broadcast fires while the entry still runs; only the deferred stop's counts.
-    assert len(deferred) == 1
-    state._broadcast_data_mutated = _record(calls, "broadcast")
-
-    deferred[0]()
-
-    assert calls == expected
-    assert state.is_haystack_dirty is True
+    try:
+        assert await eventually(lambda: entry.unsaved), "the host hears the edit"
+        graph.force_validation()
+        # A negative assertion follows: a stop would land on the loop after the pass, so give it time.
+        await asyncio.sleep(0.2)
+        assert entry.interpreter is run
+        assert entry.is_executing is True
+    finally:
+        haystack.stop_execution(entry)
