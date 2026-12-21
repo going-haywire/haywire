@@ -85,18 +85,9 @@ class BaseContextMenuProvider:
         Closing is what clears ``_open_popup``, via that ``on_close`` — so this
         must not clear the attribute itself, or the cleanup would see a
         provider with no open menu and the two would disagree.
-
-        Never raises: a popup whose client has gone (page closed under a
-        pending gesture) must not take the next menu down with it.
         """
-        popup = self._open_popup
-        if popup is None:
-            return
-        try:
-            popup.close()
-        except Exception as exc:
-            logger.debug(f"closing previous context menu failed: {exc}")
-            self._open_popup = None
+        if self._open_popup is not None:
+            self._open_popup.close()
 
     def _open_menu(
         self,

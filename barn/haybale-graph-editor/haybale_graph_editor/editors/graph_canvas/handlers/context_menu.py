@@ -589,6 +589,7 @@ class SessionContextMenuProvider(IContextMenuProvider, BaseContextMenuProvider):
             return None
         route = route_for(self._context)
         editor = route.editor() if route is not None else None
+        # locked_propagation: the lock can arrive while the menu is open, its row still enabled.
         if editor is not None and wrapper.propagation is not None and wrapper.locked_propagation is None:
             editor.set_edge_propagation(edge_id, wrapper.propagation.toggled())
         return wrapper.propagation
