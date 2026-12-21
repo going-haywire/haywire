@@ -164,6 +164,14 @@ async def test_the_row_shows_the_notices_icon_in_the_warning_colour(
     assert _is_warning_coloured(_icon(button))
 
 
+def test_a_notice_posted_while_no_loop_runs_is_kept(studio, entry, post):
+    """No window is open to tell then: the row reads the store when one is drawn."""
+    post("lib:a", "Needs 2 models")
+
+    notices = studio.session.context.app_data[GraphAppState].notices(entry.binding_id)
+    assert [notice.text for notice in notices] == ["Needs 2 models"]
+
+
 # ---------------------------------------------------------------------------
 # The popup
 # ---------------------------------------------------------------------------
