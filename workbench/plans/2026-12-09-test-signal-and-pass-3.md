@@ -111,8 +111,9 @@ these differences:
   all is not run; the report lists those lines instead.
 - **Four workers are four runners**, since a mutant is written into the checkout: each stops
   starting mutants after 60 minutes, so the nightly takes about an hour and a half with setup.
-- **"Since the last nightly"** is the commit of the last successful run on `master`, asked of
-  GitHub (`actions: read`); without one, or when `master` no longer holds it, a day back. A
+- **"Since the last nightly"** is the commit of the last nightly on `master` whose `plan` job
+  succeeded (until #561: the last run that was green throughout), asked of GitHub
+  (`actions: read`); without one, or when `master` no longer holds it, a day back. A
   manual run takes `since`.
 - **A test that fails in the mapping run** is left out of every mutant's tests, so it cannot
   count as a kill. A mutant's tests time out after 60 s plus ten times their mapped duration.

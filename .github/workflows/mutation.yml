@@ -1,5 +1,5 @@
-# Nightly mutation testing of the production lines changed since the last nightly (CS-V9: a test
-# can fail). Report-only: the job summary and the `mutation-report` artifact list each mutant no
+# Nightly mutation testing of the production lines changed since the last nightly whose plan job
+# succeeded, whatever its shards did (CS-V9: a test can fail). Report-only: the job summary and the `mutation-report` artifact list each mutant no
 # test killed; nothing fails on a survivor and nothing opens an issue. The logic is
 # scripts/mutation.py; tests/README.md, *Nightly mutation testing*, says how to read a report.
 #
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       since:
-        description: Mutate the lines changed since this commit (empty = since the last successful nightly on master)
+        description: Mutate the lines changed since this commit (empty = since the last nightly on master that planned)
         required: false
         default: ''
 
@@ -21,7 +21,7 @@ concurrency:
   group: mutation-${{ github.ref }}
   cancel-in-progress: false
 
-# Read-only, no secrets. actions: read lets the plan find the last successful nightly. No
+# Read-only, no secrets. actions: read lets the plan find the last nightly. No
 # checkout keeps the token in .git/config, and only the step that asks GitHub has it: the tests
 # the run executes never see it.
 permissions:
@@ -57,7 +57,11 @@ jobs:
         id: last
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "sha=$(uv run python scripts/mutation.py last-nightly)" >> "$GITHUB_OUTPUT"
+        # Two commands: an echo around it would hide that GitHub did not answer, and this night
+        # would then take a base that skips lines.
+        run: |
+          sha=$(uv run python scripts/mutation.py last-nightly)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Plan
         id: plan
         env:
@@ -72,7 +76,8 @@ jobs:
           path: mutation/plan.json
 
   # Four workers, each on its own runner: a mutant is written into its file in place, so two
-  # workers never share a checkout. Each stops starting mutants after 60 minutes.
+  # workers never share a checkout. Each stops starting mutants after 60 minutes and stops the one
+  # still running 15 minutes later, which leaves 5 of the job's 80 for the other steps.
   mutate:
     name: mutate (${{ matrix.shard }}/4)
     needs: plan
@@ -101,15 +106,17 @@ jobs:
       - name: Run the shard's mutants
         run: >
           uv run python scripts/mutation.py run mutation/plan.json
-          --shard ${{ matrix.shard }}/4 --budget-minutes 60
-          --out mutation/results-${{ matrix.shard }}.json
+          --shard ${{ matrix.shard }}/4 --budget-minutes 60 --grace-minutes 15
+          --out mutation/results-${{ matrix.shard }}.jsonl
+      # always(): the results of a shard that failed or was cancelled are worth as much.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: mutation-results-${{ matrix.shard }}
-          path: mutation/results-${{ matrix.shard }}.json
+          path: mutation/results-${{ matrix.shard }}.jsonl
 
-  # The survivors in the job summary, and plan, results and report as one artifact. A shard that
-  # failed leaves its mutants "not run" in the report.
+  # The survivors and the mutants not tested in the job summary, and plan, results and report as
+  # one artifact. What a cut-off shard did not finish is "lost" in the report.
   report:
     name: report
     needs: [plan, mutate]
@@ -136,7 +143,7 @@ jobs:
         # nullglob: with no mutant to run, no shard ran and there is no results file.
         run: >
           shopt -s nullglob;
-          uv run python scripts/mutation.py report mutation/plan.json mutation/results-*.json
+          uv run python scripts/mutation.py report mutation/plan.json mutation/results-*.jsonl
           --summary "$GITHUB_STEP_SUMMARY" --out mutation/report.md --blob-url "$BLOB_URL"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -119,13 +119,19 @@ in a subprocess that imports the copy.
 A test can pass and protect nothing ([CS-V9](../docs/reference/coding-standards.md#cs-v9-a-test-can-fail)).
 Every night `.github/workflows/mutation.yml` makes small changes (*mutants*: `<` for `<=`, a
 `not` added, a decorator dropped) to the production lines under `packages/` and `barn/` that
-changed since the last successful nightly, and runs against each mutant the tests that execute
-its lines. A mutant no test fails on *survives*: a behaviour no test checks, or a change that
+changed since the last nightly (*The base*, below), and runs against each mutant the tests that
+execute its lines. A mutant no test fails on *survives*: a behaviour no test checks, or a change that
 makes no difference. The tool is cosmic-ray, which writes each mutant into the file itself, so
 the workspace's editable installs import it; mutmut copies the code elsewhere and the editable
 installs never see its mutants. The logic is `scripts/mutation.py`; the design and the trial
 behind it are §2b of `workbench/plans/2026-12-09-test-signal-and-pass-3.md`.
 
+- **The base** is the commit of the last nightly on `master` whose `plan` job succeeded,
+  whatever its shards did, so it moves forward every night. A night whose plan failed or was
+  cancelled mutated nothing: the next one covers its lines too. A run started by hand, or on
+  another branch, never moves the base. A night with no new commits mutates nothing and ends
+  green. With no such nightly to be found, the base is the commit a day back; when GitHub does
+  not answer, the plan fails, and the next night covers the lines.
 - **Which tests.** One run of the non-browser tier with `--cov-context=test` maps each line to
   the tests that execute it. A line that only runs when its module is imported (a constant, a
   decorator, a default) maps to every test of that file. A test that already failed in that run
@@ -133,12 +139,20 @@ behind it are §2b of `workbench/plans/2026-12-09-test-signal-and-pass-3.md`.
 - **What is dropped.** A mutant in a type annotation or an `if TYPE_CHECKING:` block (never
   evaluated), a docstring, a log call, the bare `*` or `/` of a signature, and one that does not
   compile.
-- **The budget.** Four shards on four runners, each stopping after 60 minutes; a mutant left
-  over is counted `budget`. A mutant's tests stop after 60 s plus ten times what they took in
-  the mapping run; a timeout counts as a kill.
+- **The budget.** Four shards on four runners, each starting mutants for 60 minutes. A mutant's
+  tests stop after 60 s plus ten times what they took in the mapping run; that timeout counts
+  as a kill. The mutant still running 15 minutes after the budget is stopped too, inside the
+  job's 80 minutes: that says nothing about it, so it is counted `budget`, like the mutants
+  that never started.
+- **The results** are written one by one, a JSON object per line, and uploaded even when the
+  shard failed or was cancelled, so the report has what a cut-off shard finished. The rest of
+  its mutants count as `lost`. A runner that is shut down or stops answering takes its results
+  with it: all of its shard is `lost`.
 - **The report** is the run's job summary, and the `mutation-report` artifact (the plan with
   every mutant's tests, each shard's results, the report). It lists each survivor (file, line,
-  the change, the tests that ran) and the lines no test runs. It fails nothing and opens no
+  the change, the tests that ran), the mutants not tested (`budget` or `lost`, by file and
+  line) and the lines no test runs. The base moves on past the mutants not tested: no later
+  night runs them until their lines change again. The report fails nothing and opens no
   issue: whether a survivor ever does is the owner's decision once a week of reports shows how
   much of it is noise.
 
@@ -152,8 +166,8 @@ back; `run` refuses a file that changed since `plan`):
 ```sh
 uv run python scripts/mutation.py plan --out .mutation/plan.json \
     --paths packages/haywire-studio/src/haywire_studio/security/posture.py --tests="-n 4 tests/security"
-uv run python scripts/mutation.py run .mutation/plan.json --out .mutation/results.json
-uv run python scripts/mutation.py report .mutation/plan.json .mutation/results.json
+uv run python scripts/mutation.py run .mutation/plan.json --out .mutation/results.jsonl
+uv run python scripts/mutation.py report .mutation/plan.json .mutation/results.jsonl
 ```
 
 `plan --since <commit>` takes the changed lines instead of whole files; without `--tests` the

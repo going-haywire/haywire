@@ -10,30 +10,33 @@ Three steps, each a subcommand:
 
 ``plan``
     The lines to mutate: those under ``packages/`` and ``barn/`` changed since ``--since``
-    (by default the commit of the last successful nightly on ``master``, else the last day),
-    or every line of ``--paths``. cosmic-ray lists the mutants on those lines; a mutant in a
-    type annotation (or an ``if TYPE_CHECKING:`` block), a docstring or a log call is dropped,
-    as is one of the bare ``*`` or ``/`` of a signature, or one that does not compile. One
-    run of the non-browser tests with ``--cov-context=test`` then maps each line to the
-    tests that execute it. A line only the import of its module executes (a constant, a
-    decorator) maps to every test of its file; a mutant on a line no test executes is not
-    run and is reported as such.
+    (by default the commit of the last nightly on ``master`` whose ``plan`` job succeeded,
+    whatever its shards did, else the last day), or every line of ``--paths``. cosmic-ray
+    lists the mutants on those lines; a mutant in a type annotation (or an ``if
+    TYPE_CHECKING:`` block), a docstring or a log call is dropped, as is one of the bare
+    ``*`` or ``/`` of a signature, or one that does not compile. One run of the non-browser
+    tests with ``--cov-context=test`` then maps each line to the tests that execute it. A
+    line only the import of its module executes (a constant, a decorator) maps to every test
+    of its file; a mutant on a line no test executes is not run and is reported as such.
 ``run``
     One shard of the mutants (``--shard 2/4``): each is written into its file in place, as
     cosmic-ray does (the editable installs of the workspace import the file where it is),
-    only the tests mapped to its lines run against it, and the file is put back. The shard
-    stops starting mutants once ``--budget-minutes`` have passed.
+    only the tests mapped to its lines run against it, and the file is put back. Each result
+    is written when it is known, a JSON object per line, so a shard that is cut off leaves
+    what it finished. The shard stops starting mutants once ``--budget-minutes`` have passed
+    and stops the running one ``--grace-minutes`` later; both count as ``budget``.
 ``report``
-    The survivors (file, line, change, tests run), the lines no test runs, and the counts,
-    as Markdown for the job summary and an artifact. It fails nothing.
+    The survivors (file, line, change, tests run), the mutants not tested (out of time, or
+    lost with their shard), the lines no test runs, and the counts, as Markdown for the job
+    summary and an artifact. It fails nothing.
 
 Locally, on a clean checkout (``run`` refuses a file that changed since ``plan``)::
 
     uv run python scripts/mutation.py plan \\
         --paths packages/haywire-studio/src/haywire_studio/security/posture.py \\
         --tests tests/security --out .mutation/plan.json
-    uv run python scripts/mutation.py run .mutation/plan.json --out .mutation/results.json
-    uv run python scripts/mutation.py report .mutation/plan.json .mutation/results.json
+    uv run python scripts/mutation.py run .mutation/plan.json --out .mutation/results.jsonl
+    uv run python scripts/mutation.py report .mutation/plan.json .mutation/results.jsonl
 """
 
 from __future__ import annotations
@@ -67,13 +70,17 @@ from coverage import CoverageData
 ROOT = Path(__file__).resolve().parent.parent
 SCOPE = ("packages", "barn")
 WORKFLOW = "mutation.yml"
+PLAN_JOB = "plan"  # the job of WORKFLOW that runs `plan`
 # The tests the map runs by default: the non-browser tier, as CI runs it. A browser test drives
-# a studio in another process, which the coverage of this one cannot see.
+# a studio in another process, which the coverage of this one cannot see. Not --dist worksteal:
+# some tests run code only when no earlier test of their worker did, so it changes the map.
 DEFAULT_TESTS = ("-m", "not browser and not perf", "-n", "4", "tests")
 # A mutant's tests get this long, plus ten times what they took in the map: a mutant that loops
 # forever is killed by the timeout.
 TIMEOUT_FLOOR_S = 60.0
 TIMEOUT_FACTOR = 10.0
+# How long after its budget a shard may still finish the mutant it is on.
+GRACE_S = 900.0
 # Exit codes of pytest: 0 passed (the mutant survived), 1 a test failed, 2 interrupted (a
 # collection error), 3 an internal error: each a kill. 4 (a usage error: a test id not found,
 # a conftest that does not import) and 5 (no test collected) say nothing about the mutant.
@@ -124,17 +131,34 @@ def changed_lines(base: str, root: Path = ROOT, head: str = "HEAD") -> dict[str,
     return lines
 
 
-def last_nightly(root: Path = ROOT) -> str | None:
-    """The commit the last successful nightly on ``master`` mutated, asked of GitHub; None without one."""
+def _gh_json(root: Path, *args: str) -> Any:
     try:
-        out = subprocess.run(
-            ["gh", "run", "list", "--workflow", WORKFLOW, "--branch", "master", "--status", "success",
-             "--limit", "1", "--json", "headSha", "--jq", ".[0].headSha // empty"],
-            cwd=root, check=True, capture_output=True, text=True,
-        ).stdout.strip()  # fmt: skip
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return out or None
+        out = subprocess.run(["gh", *args], cwd=root, check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        detail = getattr(error, "stderr", None) or error
+        raise SystemExit(f"cannot ask GitHub for the last nightly (or pass --since): {detail}") from error
+    return json.loads(out)
+
+
+def last_nightly(root: Path = ROOT) -> str | None:
+    """The commit of the last nightly on ``master`` that planned its mutants, asked of GitHub.
+
+    A night whose shards were cut off counts; one whose ``plan`` job failed or was cancelled
+    does not, so its lines stay in the next night's range. A run started by hand never counts.
+
+    Returns:
+        The commit, or ``None`` when none of the last 30 nightlies planned.
+
+    Raises:
+        SystemExit: GitHub did not answer.
+    """
+    runs = _gh_json(root, "run", "list", "--workflow", WORKFLOW, "--branch", "master",
+                    "--event", "schedule", "--limit", "30", "--json", "databaseId,headSha")  # fmt: skip
+    for r in runs:
+        jobs = _gh_json(root, "run", "view", str(r["databaseId"]), "--json", "jobs")["jobs"]
+        if any(job["name"] == PLAN_JOB and job["conclusion"] == "success" for job in jobs):
+            return r["headSha"]
+    return None
 
 
 def pick_base(since: str | None, last_run: str | None, root: Path = ROOT) -> str:
@@ -458,35 +482,77 @@ def shard_of(mutants: Sequence[dict[str, Any]], shard: int, of: int) -> list[dic
 
 
 def run(
-    the_plan: dict[str, Any], shard: int = 1, of: int = 1, budget_s: float = 3600.0, root: Path = ROOT
-) -> list[dict[str, Any]]:
-    """Run one shard's mutants against their tests; each result is ``{id, outcome, seconds, output}``."""
+    the_plan: dict[str, Any],
+    shard: int = 1,
+    of: int = 1,
+    budget_s: float = 3600.0,
+    grace_s: float = GRACE_S,
+    root: Path = ROOT,
+) -> Iterator[dict[str, Any]]:
+    """Run one shard's mutants against their tests, yielding each result when it is known.
+
+    Args:
+        the_plan: What ``plan`` returned.
+        shard: Which shard, from 1 to ``of``.
+        of: The number of shards.
+        budget_s: No mutant starts after this long.
+        grace_s: The mutant running at the end of the budget is stopped this much later.
+        root: The checkout the mutants are written into.
+
+    Yields:
+        ``{id, outcome, seconds, output}`` per mutant. The outcome is ``killed``, ``timeout``
+        (its own time ran out, which counts as a kill), ``survived``, ``error`` (pytest could
+        not run the tests), or ``budget`` (the shard's time ran out before or while it ran).
+
+    Raises:
+        SystemExit: A mutated file changed since the plan.
+    """
+    started = time.monotonic()
     for path, digest in the_plan["files"].items():
         if _sha256(root / path) != digest:
             raise SystemExit(f"{path} changed since the plan: run plan again, on a clean checkout")
         # A bytecode cache of the file as it was could be taken for a mutant of the same size
         # written within the same second; the test runs write none (PYTHONDONTWRITEBYTECODE).
         Path(importlib.util.cache_from_source(str(root / path))).unlink(missing_ok=True)
-    deadline = time.monotonic() + budget_s
-    results = []
+    last_start, end = started + budget_s, started + budget_s + grace_s
     for m in shard_of(the_plan["mutants"], shard, of):
-        if time.monotonic() >= deadline:
-            results.append({"id": m["id"], "outcome": "budget", "seconds": 0.0, "output": ""})
+        began = time.monotonic()
+        if began >= last_start:
+            yield {"id": m["id"], "outcome": "budget", "seconds": 0.0, "output": ""}
             continue
-        started = time.monotonic()
         operator = cosmic_ray.plugins.get_operator(m["operator"])()
         with use_mutation(root / m["path"], operator, m["occurrence"]) as (_, mutated):
             if mutated is None:
                 outcome, output = "error", "cosmic-ray found no such mutation"
             else:
-                outcome, output = _run_tests(m["tests"], root, m["timeout"])
-        results.append({
+                left = end - time.monotonic()
+                outcome, output = _run_tests(m["tests"], root, min(m["timeout"], left))
+                if outcome == "timeout" and left < m["timeout"]:
+                    outcome = "budget"  # stopped by the shard's end, which says nothing about the mutant
+        yield {
             "id": m["id"],
             "outcome": outcome,
-            "seconds": round(time.monotonic() - started, 2),
+            "seconds": round(time.monotonic() - began, 2),
             "output": output if outcome in ("survived", "error") else "",
-        })  # fmt: skip
-    return results
+        }
+
+
+def save_results(results: Iterable[dict[str, Any]], out: Path) -> Counter[str]:
+    """Write each result to ``out`` as it comes, a JSON object per line; return the count per outcome."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    outcomes: Counter[str] = Counter()
+    with out.open("w", encoding="utf-8") as f:
+        for result in results:
+            f.write(json.dumps(result) + "\n")
+            f.flush()
+            outcomes[result["outcome"]] += 1
+    return outcomes
+
+
+def read_results(path: Path) -> list[dict[str, Any]]:
+    """The results in ``path``, without a last line the shard was cut off in."""
+    *complete, _unfinished = path.read_bytes().split(b"\n")
+    return [json.loads(line) for line in complete]
 
 
 # --- report ------------------------------------------------------------------------------------
@@ -507,10 +573,14 @@ def _ranges(lines: Sequence[int]) -> str:
 
 
 def report(the_plan: dict[str, Any], results: Iterable[dict[str, Any]], blob_url: str | None = None) -> str:
-    """The Markdown report: counts, then each survivor and the lines no test runs."""
+    """The Markdown report: counts, each survivor, the mutants not tested, the lines no test runs."""
     by_id = {r["id"]: r for r in results}
     mutants = the_plan["mutants"]
-    outcomes = Counter(by_id[m["id"]]["outcome"] if m["id"] in by_id else "not run" for m in mutants)
+
+    def outcome(m: dict[str, Any]) -> str:
+        return by_id[m["id"]]["outcome"] if m["id"] in by_id else "lost"
+
+    outcomes = Counter(map(outcome, mutants))
 
     def where(path: str, line: int) -> str:
         return f"[`{path}:{line}`]({blob_url}/{path}#L{line})" if blob_url else f"`{path}:{line}`"
@@ -530,10 +600,11 @@ def report(the_plan: dict[str, Any], results: Iterable[dict[str, Any]], blob_url
         f"| not run: no test runs its line | {sum(len(v) for v in the_plan['uncovered'].values())} |",
         "",
         "*killed* includes a timeout; *error*: pytest could not run the tests (exit 4 or 5); "
-        "*budget*: the shard's time ran out first. Report-only: nothing fails on a survivor.",
+        "*budget*: the shard's time ran out first; *lost*: its shard was cut off and left no result. "
+        "Report-only: nothing fails on a survivor.",
         "",
     ]
-    survivors = [m for m in mutants if by_id.get(m["id"], {}).get("outcome") == "survived"]
+    survivors = [m for m in mutants if outcome(m) == "survived"]
     out += [f"## Survivors ({len(survivors)})", ""]
     if survivors:
         out += ["| Where | Change | Operator | Tests run |", "|---|---|---|---|"]
@@ -545,6 +616,23 @@ def report(the_plan: dict[str, Any], results: Iterable[dict[str, Any]], blob_url
             )
     else:
         out.append("None.")
+    untested: dict[tuple[str, str], list[int]] = {}
+    for m in mutants:
+        if (why := outcome(m)) in ("budget", "lost"):
+            untested.setdefault((m["path"], why), []).append(m["line"])
+    if untested:
+        out += [
+            "",
+            f"## Not tested ({sum(map(len, untested.values()))})",
+            "",
+            "No later nightly mutates these lines again until they change.",
+            "",
+            "| File | Why | Mutants | Lines |",
+            "|---|---|---|---|",
+        ]
+        out += [
+            f"| `{p}` | {why} | {len(ls)} | {_ranges(ls)} |" for (p, why), ls in sorted(untested.items())
+        ]
     if the_plan["uncovered"]:
         out += ["", "## Lines no test runs", "", "| File | Lines |", "|---|---|"]
         out += [f"| `{p}` | {_ranges(ls)} |" for p, ls in the_plan["uncovered"].items()]
@@ -576,18 +664,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     p.add_argument(
         "--tests",
-        help="pytest arguments of the instrumented run, one string (default: the non-browser tier, -n 4)",
+        help="pytest arguments of the instrumented run, one string (default: the non-browser tier)",
     )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--github-output", type=Path, help="append mutants=<count> to this file")
 
     # Its own subcommand, so the workflow's token reaches only this step and never the tests.
-    sub.add_parser("last-nightly", help="print the commit the last successful nightly on master mutated")
+    sub.add_parser("last-nightly", help="print the commit of the last nightly on master that planned")
 
     r = sub.add_parser("run", help="run one shard of a plan's mutants")
     r.add_argument("plan", type=Path)
     r.add_argument("--shard", default="1/1", help="which shard, as k/n (default 1/1)")
-    r.add_argument("--budget-minutes", type=float, default=60.0)
+    r.add_argument("--budget-minutes", type=float, default=60.0, help="start no mutant after this long")
+    r.add_argument(
+        "--grace-minutes",
+        type=float,
+        default=GRACE_S / 60,
+        help="stop the mutant still running this long after the budget (default: %(default)g)",
+    )
     r.add_argument("--out", type=Path, required=True)
 
     s = sub.add_parser("report", help="write the report of a plan and its shards' results")
@@ -616,12 +710,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(last_nightly() or "")
     elif args.command == "run":
         k, _, n = args.shard.partition("/")
-        results = run(json.loads(args.plan.read_text()), int(k), int(n), args.budget_minutes * 60)
-        _write_json(args.out, results)
-        print(f"shard {args.shard}: {dict(Counter(r['outcome'] for r in results))} -> {args.out}")
+        budget_s, grace_s = args.budget_minutes * 60, args.grace_minutes * 60
+        results = run(json.loads(args.plan.read_text()), int(k), int(n), budget_s, grace_s)
+        print(f"shard {args.shard}: {dict(save_results(results, args.out))} -> {args.out}")
     else:
-        results = [r for f in args.results for r in json.loads(f.read_text())]
-        text = report(json.loads(args.plan.read_text()), results, args.blob_url)
+        found = [r for f in args.results for r in read_results(f)]
+        text = report(json.loads(args.plan.read_text()), found, args.blob_url)
         for target in (args.summary, args.out):
             if target:
                 target.parent.mkdir(parents=True, exist_ok=True)
