@@ -358,6 +358,21 @@ def test_a_mutant_that_outlasts_its_own_time_is_a_timeout(project):
     assert result["outcome"] == "timeout"
 
 
+def test_a_mutant_whose_tests_the_kernel_stops_is_killed_and_the_shard_goes_on(project):
+    """The nightly caps the shard's memory, so a mutant that fills it ends in a SIGKILL of pytest (#561)."""
+    root, the_plan = project
+    (root / "test_oom.py").write_text(
+        "import os\nimport signal\n\n\ndef test_oom():\n    os.kill(os.getpid(), signal.SIGKILL)\n"
+    )
+    stopped = {**the_plan["mutants"][0], "tests": ["test_oom.py::test_oom"]}
+    missed = next(m for m in the_plan["mutants"] if m["after"] == "return age > 18")
+
+    results = run({**the_plan, "mutants": [stopped, missed]}, root=root)
+
+    assert [r["outcome"] for r in results] == ["killed", "survived"]
+    assert (root / "age.py").read_text() == AGE
+
+
 def test_a_file_changed_since_the_plan_is_refused(project):
     root, the_plan = project
     (root / "age.py").write_text(AGE.replace("18", "21"))

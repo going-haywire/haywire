@@ -143,7 +143,8 @@ behind it are §2b of `workbench/plans/2026-12-09-test-signal-and-pass-3.md`.
   tests stop after 60 s plus ten times what they took in the mapping run; that timeout counts
   as a kill. The mutant still running 15 minutes after the budget is stopped too, inside the
   job's 80 minutes: that says nothing about it, so it is counted `budget`, like the mutants
-  that never started.
+  that never started. On GitHub a shard's tests share 12 GB of memory: a mutant that fills it
+  has its tests stopped by the kernel, which counts as a kill, and the shard goes on.
 - **The results** are written one by one, a JSON object per line, and uploaded even when the
   shard failed or was cancelled, so the report has what a cut-off shard finished. The rest of
   its mutants count as `lost`. A runner that is shut down or stops answering takes its results

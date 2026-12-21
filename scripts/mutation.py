@@ -82,8 +82,9 @@ TIMEOUT_FACTOR = 10.0
 # How long after its budget a shard may still finish the mutant it is on.
 GRACE_S = 900.0
 # Exit codes of pytest: 0 passed (the mutant survived), 1 a test failed, 2 interrupted (a
-# collection error), 3 an internal error: each a kill. 4 (a usage error: a test id not found,
-# a conftest that does not import) and 5 (no test collected) say nothing about the mutant.
+# collection error), 3 an internal error, negative stopped by a signal (out of memory): each a
+# kill. 4 (a usage error: a test id not found, a conftest that does not import) and 5 (no test
+# collected) say nothing about the mutant.
 _SURVIVED, _NOT_RUN = 0, (4, 5)
 _LOG_METHODS = frozenset({"debug", "info", "warning", "warn", "error", "exception", "critical", "log"})
 
