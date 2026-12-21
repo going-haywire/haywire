@@ -5799,7 +5799,11 @@ and <code>T3CODE_THREAD_ID</code>; the session-start hook then names this file. 
   user. A task never renames itself.</li>
 <li><strong>A link</strong> to a thread is <code>t3-thread://v2/&lt;environment&gt;/&lt;thread id&gt;</code>; its last part is
   the id <code>t3_thread_send</code> takes. A reply or message writes it as <code>[title](t3-thread://…)</code>,
-  since T3 shows a bare one as unclickable text.</li>
+  since T3 shows a bare one as unclickable text. T3 shows it as the thread's title
+  whatever the text, and a GitHub link as a chip that keeps its text: issues, PRs and
+  threads are named as <em>Naming issues, PRs and threads</em> in
+  <a href="../../workflow/#naming-issues-prs-and-threads">the workflow</a> says, <code>[→](t3-thread://…)</code>
+  after an issue or PR a thread handles.</li>
 </ul>
 <h2 id="created">Created<a class="headerlink" href="#created" title="Permanent link">&para;</a></h2>
 <p>The lead calls <code>t3_thread_launch</code> with a new worktree from <code>origin/master</code>, the branch

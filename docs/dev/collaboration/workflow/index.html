@@ -2837,6 +2837,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Asking the user for a decision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#naming-issues-prs-and-threads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Naming issues, PRs and threads
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5776,6 +5793,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Asking the user for a decision">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#naming-issues-prs-and-threads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Naming issues, PRs and threads
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5979,9 +6013,9 @@ is in <em>In a library repository</em> at the end.</p>
 pick, a failure to judge — hand them everything needed to decide in one look. They
 should never have to go and find it.</p>
 <ul>
-<li><strong>Link it.</strong> A PR or issue: its full URL. A CI run: its URL
-  (<code>gh run view &lt;id&gt; --json url --jq .url</code>). A local file: a markdown link with the line,
-  <code>[name.py:42](path/to/name.py#L42)</code>. A diff: the PR's <em>Files changed</em> URL
+<li><strong>Link it.</strong> A PR, an issue or a thread: as <em>Naming issues, PRs and threads</em> below
+  says. A CI run: its URL (<code>gh run view &lt;id&gt; --json url --jq .url</code>). A local file: a
+  markdown link with the line, <code>[name.py:42](path/to/name.py#L42)</code>. A diff: the PR's <em>Files changed</em> URL
   (<code>&lt;pr-url&gt;/files</code>).</li>
 <li><strong>Number every decision</strong> (1, 2, 3) and letter its options (a, b, c). Each says what
   is decided, the options, and your recommendation with a one-sentence reason. No
@@ -5993,9 +6027,24 @@ should never have to go and find it.</p>
 <li><strong>"Go" accepts every recommendation.</strong> The user names a number only where they
   differ: "go, but 2 a".</li>
 </ul>
-<p>A PR ready to merge is reported as: its URL, one line on what it changes, the CI result
+<p>A PR ready to merge is reported as: its link, one line on what it changes, the CI result
 with the run's URL, anything the user should look at first (with links), then the
 question.</p>
+<h3 id="naming-issues-prs-and-threads">Naming issues, PRs and threads<a class="headerlink" href="#naming-issues-prs-and-threads" title="Permanent link">&para;</a></h3>
+<p>The same in every reply, report and message, so the user never looks up what a number is
+or which thread owns it:</p>
+<ol>
+<li><strong>An issue or PR is a link</strong>, never a bare <code>#N</code>: <code>[PR-541](url)</code>, <code>[Issue-517](url)</code>;
+   a library repository's <code>[PR-20 (visiongraph)](url)</code>.</li>
+<li><strong>A thread is a link</strong>, never its name as plain text, a lead's included.</li>
+<li><strong>An issue or PR a thread handles is followed by that thread's link</strong>,
+   <code>[→](&lt;thread link&gt;)</code>, unless the thread is settled and its worktree removed.</li>
+<li><strong>An issue no thread owns</strong> gets its title once, after its link.</li>
+<li><strong>Name an issue or PR only when it needs the user's attention</strong>; otherwise the thread's
+   link alone (it names the PR).</li>
+</ol>
+<p><code>Ready: [PR-541](https://github.com/going-haywire/haywire/pull/541) [→](t3-thread://…) the drag fix, CI green.</code></p>
+<p>Each orchestrator's page (<code>orchestrators/&lt;tool&gt;-agent.md</code>) says what its thread link is.</p>
 <h2 id="starting-a-task">Starting a task<a class="headerlink" href="#starting-a-task" title="Permanent link">&para;</a></h2>
 <p><strong>Maintainer</strong>, in the main folder alone (side by side: <em>Parallel sessions</em>):</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>switch<span class="w"> </span>master
@@ -6344,9 +6393,9 @@ itself <code>&lt;tag&gt; ◆ lead</code>.</p>
 and the session started with a brief from <a href="../brief/">the template</a>, each the
 orchestrator's way.</p>
 <p><strong>Messages between lead and task.</strong> Content (plans, decisions, options, tables) stays in
-the thread of whoever wrote it. A message is one line, <code>&lt;Report&gt;: &lt;what, at most one
-sentence&gt; &lt;PR URL if any&gt;</code>, with the sender's own link as its last line. The reports are
-these and no others: <em>PR opened</em>, <em>Live check waiting</em>, <em>Ready</em> (the live check's table,
+the thread of whoever wrote it. A message is one line, <code>&lt;Report&gt;: &lt;PR or issue link&gt;
+&lt;what, at most one sentence&gt;</code>, the link first as <em>Naming issues, PRs and threads</em> says,
+with the sender's own link as its last line. The reports are these and no others: <em>PR opened</em>, <em>Live check waiting</em>, <em>Ready</em> (the live check's table,
 or why there was none, goes in the PR body), <em>Blocked</em> (on what), <em>Needs a decision</em> (a
 plan that needs the user's word is one), <em>Decided</em>, <em>Finished</em>. A task sends each before
 its turn ends, <em>Decided</em> excepted, and passes on what the user told it directly.</p>
@@ -6370,7 +6419,8 @@ its turn ends, <em>Decided</em> excepted, and passes on what the user told it di
 <p><strong>The lead merges</strong> only on the user's word, watches <code>master</code>'s run (<em>Finishing as the
 maintainer</em>, step 4), warns the tasks whose PRs now conflict, and tells the task "merged";
 the task runs <code>finish</code>. Releases, libraries' included, are the lead's, from the main folder.</p>
-<p><strong>The lead reports to the user by name</strong> (task, PR URL, state), and runs
+<p><strong>The lead reports to the user by name</strong> (the task's link, its PR as <em>Naming issues, PRs
+and threads</em> says, state), and runs
 <code>python3 &lt;core&gt;/dev/scripts/tasks.py --since &lt;sha of its last report&gt;</code> first: every task
 with its PR, plus the merges and tags since, which someone else may have made.</p>
 <h2 id="in-a-library-repository">In a library repository<a class="headerlink" href="#in-a-library-repository" title="Permanent link">&para;</a></h2>
