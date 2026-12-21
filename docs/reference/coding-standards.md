@@ -696,6 +696,42 @@ found 6 behaviours no test guarded.
 **Enforced by**: review, with a planted bug for each test written or deleted;
 mutation testing of changed code, nightly. **Scope**: repo.
 
+### CS-V10 · An expected value comes from outside the code
+
+It comes from the requirement, the docs, an issue, or values the test itself sets up,
+never from the code's own output. For a test written from existing code:
+
+- A test whose only source is the current behaviour says so in its docstring, as
+  `tests/share_pipeline/test_public_surface.py` does ("A characterization test").
+- When the current behaviour looks wrong, the test doesn't pin it: report the behaviour
+  as a finding.
+- A failing test isn't changed to match the code until it is clear which of the two is
+  wrong.
+
+✗ (`tests/studio/test_docs_gen/test_extract.py`, before `4e189044e`) the code's own
+two-way split, which reported every config port as an outlet:
+
+```python
+for p in n.ports:
+    assert p.direction in ("inlet", "outlet")
+```
+
+✓ (`tests/core/test_node/test_inspector.py`) the direction the node under test declares,
+here with `INT.as_config("port_count", ...)`:
+
+```python
+by_id = {p.id: p.direction for p in inspector.ports()}
+assert by_id["port_count"] == "config"
+```
+
+**Why**: a test that expects a bug passes while the bug is there and fails on the fix, as
+the ✗ above did (`cb3396c64`). Planted bugs and mutation testing (CS-V9) don't catch it:
+they change the code, the test fails, and it looks like a good one. In #533 a rewritten
+test passed in some runs and failed in others, because the code made an arbitrary node
+active. The test was dropped and the behaviour reported as #539; #543 fixed the code and
+added the test.
+**Enforced by**: review. **Scope**: repo.
+
 ### Sources for tests
 
 - Vladimir Khorikov, *Unit Testing: Principles, Practices, and Patterns*,
