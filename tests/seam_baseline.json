@@ -1038,11 +1038,6 @@
   "mocks": 2,
   "private": 2
  },
- "tests/studio/test_network/test_ip_allowlist_wiring.py": {
-  "call_asserts": 7,
-  "new": 3,
-  "private": 9
- },
  "tests/studio/test_roster_editor.py": {
   "call_asserts": 2,
   "mocks": 3,
