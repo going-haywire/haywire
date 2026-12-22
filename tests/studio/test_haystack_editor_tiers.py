@@ -104,6 +104,11 @@ async def test_start_is_drawn_from_operate(studio_user, studio, haystack, tmp_pa
 
 
 async def test_operate_starts_and_stops_a_graph_from_its_row(studio_user, studio, haystack, tmp_path, tier):
+    """Start and stop, from operate.
+
+    That a running graph's row has no menu is a characterization test: it is what the editor
+    draws, and no page states it.
+    """
     entry = saved(haystack, tmp_path / "graphs" / "a.haywire")
     make_runnable(entry)
     tier(AccessTier.OPERATE)
