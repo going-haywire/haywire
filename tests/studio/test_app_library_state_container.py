@@ -1,13 +1,11 @@
-"""Tests verifying HaywireApp exposes the LibraryStateContainer."""
+"""The studio's app holds the container its libraries' states live in."""
 
 from __future__ import annotations
 
 from haywire.core.state import LibraryStateContainer
+from tests.studio.real_app import haywire_app
 
 
-class TestAppLibraryStateContainer:
-    def test_app_exposes_library_state_container(self):
-        from haywire_studio.app import HaywireApp
-
-        app = HaywireApp()
+def test_app_exposes_library_state_container(tmp_path):
+    with haywire_app(tmp_path) as app:
         assert isinstance(app.library_state_container, LibraryStateContainer)

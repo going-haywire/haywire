@@ -1,0 +1,46 @@
+"""Fixtures for the studio's tests on a real session (CS-V3).
+
+The same as the haystack's (``tests/haystack/conftest.py``): a session of the studio over the
+session library system, its states enabled in a container of the test's own, rooted at
+``tmp_path``; the session's real ``HaystackState``; and NiceGUI's ``user`` fixture as the browser.
+None of them is autouse: the docs generator's tests here run in a subprocess and need none.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from typing import Any
+
+import pytest
+
+from tests.graph_editor.real_editor import Studio, studio_session
+from tests.haystack.conftest import haystack, studio_user, tier  # noqa: F401
+from tests.studio.real_shell import open_studio
+
+
+@pytest.fixture
+def studio(own_ambient_di, library_system, tmp_path) -> Iterator[Studio]:
+    """A real session over the session library system, its states enabled, rooted at ``tmp_path``.
+
+    The project folder holds a ``graphs/`` folder, as a new project does.
+    """
+    (tmp_path / "graphs").mkdir(exist_ok=True)
+    yield from studio_session(library_system, tmp_path)
+
+
+@pytest.fixture
+async def open_shell(studio_user, studio) -> AsyncIterator[Callable[[], Awaitable[Any]]]:  # noqa: F811
+    """Open the studio's shell for the session on a page (``real_shell.py``); cleaned up after the test.
+
+    A call, not a value: a test sets up what the shell should find on its first draw, then opens it.
+    """
+    opened: list[Any] = []
+
+    async def open_() -> Any:
+        shell = await open_studio(studio_user, studio)
+        opened.append(shell)
+        return shell
+
+    yield open_
+    for shell in opened:
+        shell.cleanup()

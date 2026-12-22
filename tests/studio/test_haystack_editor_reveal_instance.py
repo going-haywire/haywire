@@ -1,130 +1,116 @@
-"""HaystackEditor brings forward the document holding a revealed graph, opening its tab if needed."""
+"""A reveal of a node in a graph whose tab is closed opens its document's tab, which selects the node.
+
+``RevealGraphInstance`` names a graph by its id, as an error's "Reveal in Graph" or a search
+result does; a graph editor answers it only for a graph it holds. When no tab holds it, the
+Haystack editor finds the haystack document holding it, its own graph or a Group inside, and
+opens that document's tab; the tab carries the reveal out when it first draws
+(``EditState.pending_reveal``). The graph editor's own answer is tested in
+``tests/graph_editor/test_graph_editor_reveal_instance.py``.
+
+The studio's real shell (``real_shell.py``) holds the Haystack editor in its action slot; the
+documents are the session's real haystack's.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 
-pytestmark = pytest.mark.unit
+from haybale_graph_editor.editors.graph_editor import GraphEditor
+from haybale_graph_editor.states.edit_state import EditState
+from haywire.core.signals import RevealGraphInstance
+from haywire.ui.editor.identity import SlotName
+from tests.haystack.real_haystack import ADD, saved
+from tests.studio.real_shell import binding, shown_in, tabs_in
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_CARD = "haywire-core:node:GraphNode"
 
 
-def _make_editor_and_context():
-    from haybale_haystack.editors.haystack_editor import HaystackEditor
-    from haywire.ui.editor.wrapper import EditorWrapper
-
-    editor = HaystackEditor(cast(EditorWrapper, object()))
-    session = SimpleNamespace(session_id="sess-1", publish=MagicMock())
-    app_data = MagicMock()
-    context = SimpleNamespace(app=None, session=session, app_data=app_data, data=MagicMock())
-    return editor, context, app_data
+def _active_node(studio: Any) -> str | None:
+    node = studio.session.context.data[EditState].active_node
+    return node.node_id if node is not None else None
 
 
-def test_no_matching_container_is_noop():
-    from haywire.core.signals import RevealGraphInstance
-
-    editor, context, app_data = _make_editor_and_context()
-    app_data.__getitem__.return_value.all_containers.return_value = []
-
-    editor._on_reveal_graph_instance_reopen(context, RevealGraphInstance(graph_id="webcam"))
-
-    context.session.publish.assert_not_called()
+def _reveal(user: Any, studio: Any, **named: Any) -> None:
+    with user:
+        studio.session.publish(RevealGraphInstance(**named))
 
 
-def test_matching_container_publishes_reveal():
-    from haywire.core.signals import RevealGraphInstance
+def _grouped(entry: Any) -> tuple[str, str]:
+    """Collapse the entry's first node into a Group, as its file could hold one.
 
-    editor, context, app_data = _make_editor_and_context()
-    # GraphContainer exposes .editor (an Editor), whose .graph is the
-    # BaseGraph — there is no direct container.graph shortcut.
-    container = SimpleNamespace(
-        editor=SimpleNamespace(graph=SimpleNamespace(graph_id="webcam", subgraphs={})),
-        binding_id="/tmp/webcam.haywire",
-        display_name="webcam",
-        example_problems=[],
+    Returns the Group's graph id and the id of the node inside it.
+    """
+    (inside, *_rest) = entry.graph.node_wrappers
+    card_id, reason = entry.editor.collapse_to_group(
+        node_ids=[inside],
+        card_registry_key=_CARD,
+        input_registry_key="haywire-core:node:SubgraphInputNode",
+        output_registry_key="haywire-core:node:SubgraphOutputNode",
+        label="Filter",
     )
-    app_data.__getitem__.return_value.all_containers.return_value = [container]
-
-    editor._on_reveal_graph_instance_reopen(context, RevealGraphInstance(graph_id="webcam", node_id="n1"))
-
-    assert context.session.publish.call_count == 1
-    published = context.session.publish.call_args[0][0]
-    assert published.binding_id == "/tmp/webcam.haywire"
-    assert published.label == "webcam"
+    assert card_id is not None, reason
+    return entry.graph.get_node_wrapper(card_id).node.resolve_definition().graph_id, inside
 
 
-def test_non_matching_container_is_noop():
-    from haywire.core.signals import RevealGraphInstance
-
-    editor, context, app_data = _make_editor_and_context()
-    container = SimpleNamespace(
-        editor=SimpleNamespace(graph=SimpleNamespace(graph_id="other_graph", subgraphs={})),
-        binding_id="/tmp/other.haywire",
-        display_name="other",
-        example_problems=[],
-    )
-    app_data.__getitem__.return_value.all_containers.return_value = [container]
-
-    editor._on_reveal_graph_instance_reopen(context, RevealGraphInstance(graph_id="webcam"))
-
-    context.session.publish.assert_not_called()
-
-
-def _document_with_interior():
-    """A document ``webcam`` holding a Group whose interior holds a nested Group ``deep``."""
-    deep = SimpleNamespace(graph_id="deep", subgraphs={})
-    group = SimpleNamespace(graph_id="group", subgraphs={"sg_deep": deep})
-    return SimpleNamespace(
-        editor=SimpleNamespace(graph=SimpleNamespace(graph_id="webcam", subgraphs={"sg_group": group})),
-        binding_id="/tmp/webcam.haywire",
-        display_name="webcam",
-        example_problems=[],
+@pytest.fixture
+def documents(haystack, tmp_path) -> tuple[Any, Any]:
+    """Two saved graphs of the haystack, ``a`` and ``b``, with two nodes each; no tab open on either."""
+    return (
+        saved(haystack, tmp_path / "graphs" / "a.haywire", [ADD, ADD]),
+        saved(haystack, tmp_path / "graphs" / "b.haywire", [ADD, ADD]),
     )
 
 
-def test_a_graph_inside_a_closed_interior_reveals_its_document():
-    from haywire.core.signals import RevealGraphInstance
+@pytest.mark.parametrize("where", ["the document", "a Group of it"])
+async def test_a_reveal_in_a_closed_document_opens_its_tab_and_selects_the_node(
+    studio_user, studio, open_shell, documents, where
+):
+    _a, b = documents
+    if where == "the document":
+        graph_id, node = b.graph.graph_id, list(b.graph.node_wrappers)[1]
+    else:
+        graph_id, node = _grouped(b)
+    await open_shell()
+    assert tabs_in(studio_user, SlotName.EDIT) == []
 
-    editor, context, app_data = _make_editor_and_context()
-    app_data.__getitem__.return_value.all_containers.return_value = [_document_with_interior()]
+    _reveal(studio_user, studio, graph_id=graph_id, node_id=node)
 
-    editor._on_reveal_graph_instance_reopen(context, RevealGraphInstance(graph_id="deep", node_id="n1"))
-
-    assert context.session.publish.call_count == 1
-    assert context.session.publish.call_args[0][0].binding_id == "/tmp/webcam.haywire"
-
-
-def test_the_reveal_waits_in_edit_state_only_while_the_tab_opens():
-    from haywire.core.signals import RevealGraphInstance
-
-    editor, context, app_data = _make_editor_and_context()
-    app_data.__getitem__.return_value.all_containers.return_value = [_document_with_interior()]
-    edit_state = SimpleNamespace(pending_reveal=None)
-    context.data = MagicMock()
-    context.data.__getitem__.return_value = edit_state
-    seen: list = []
-    context.session.publish.side_effect = lambda _signal: seen.append(edit_state.pending_reveal)
-    event = RevealGraphInstance(graph_id="deep", node_id="n1")
-
-    editor._on_reveal_graph_instance_reopen(context, event)
-
-    assert seen == [event]
-    assert edit_state.pending_reveal is None
+    assert await eventually(
+        lambda: shown_in(studio_user, SlotName.EDIT) == binding(GraphEditor, b.binding_id)
+    )
+    assert tabs_in(studio_user, SlotName.EDIT) == [binding(GraphEditor, b.binding_id)]
+    assert await eventually(lambda: _active_node(studio) == node)
+    assert studio.session.context.data[EditState].pending_reveal is None
 
 
-def test_a_failing_reveal_still_clears_the_waiting_reveal():
-    from haywire.core.signals import RevealGraphInstance
+async def test_a_reveal_of_a_graph_no_document_holds_opens_nothing(
+    studio_user, studio, open_shell, documents
+):
+    await open_shell()
 
-    editor, context, app_data = _make_editor_and_context()
-    app_data.__getitem__.return_value.all_containers.return_value = [_document_with_interior()]
-    edit_state = SimpleNamespace(pending_reveal=None)
-    context.data = MagicMock()
-    context.data.__getitem__.return_value = edit_state
-    context.session.publish.side_effect = RuntimeError("slot gone")
+    _reveal(studio_user, studio, graph_id="stranger", node_id="first")
 
-    with pytest.raises(RuntimeError):
-        editor._on_reveal_graph_instance_reopen(context, RevealGraphInstance(graph_id="deep", node_id="n1"))
+    assert tabs_in(studio_user, SlotName.EDIT) == []
+    assert studio.session.context.data[EditState].pending_reveal is None
 
-    assert edit_state.pending_reveal is None
+
+async def test_a_reveal_in_a_document_already_open_selects_there_and_leaves_nothing_waiting(
+    studio_user, studio, open_shell, documents
+):
+    """The open tab draws nothing new: a reveal left waiting would be carried out by the next tab drawn."""
+    a, _b = documents
+    first, second = a.graph.node_wrappers
+    await open_shell()
+    _reveal(studio_user, studio, graph_id=a.graph.graph_id, node_id=first)
+    assert await eventually(lambda: _active_node(studio) == first)
+
+    _reveal(studio_user, studio, graph_id=a.graph.graph_id, node_id=second)
+
+    assert await eventually(lambda: _active_node(studio) == second)
+    assert tabs_in(studio_user, SlotName.EDIT) == [binding(GraphEditor, a.binding_id)]
+    assert studio.session.context.data[EditState].pending_reveal is None

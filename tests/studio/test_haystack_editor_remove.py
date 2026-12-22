@@ -1,227 +1,194 @@
-"""Tests for HaystackEditor dirty-removal confirmation flow."""
+"""Remove on a graph's row in the Haystack editor: it asks first, then takes the graph out of the haystack.
+
+The graph's file stays on disk, its tab closes in every window, and a graph that was active is
+active no more. The row's menu and the confirm dialog are clicked in the studio's real shell
+(``real_shell.py``), over the session's real haystack and real files under ``tmp_path``.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_haystack.editors import haystack_editor as haystack_editor_module
-from haywire.core.signals import (
-    ActiveGraphMoved,
-    BroadcastClose,
-    Close,
-)
+from haybale_graph_editor.editors.graph_editor import GraphEditor
+from haybale_graph_editor.states.edit_state import EditState
+from haybale_haystack.editors.haystack_editor import HaystackEditor
+from haywire.core.signals import BroadcastClose, Reveal
+from haywire.ui.components.popup.popup import Popup
+from haywire.ui.editor.identity import SlotName
+from tests.haystack.real_haystack import ADD, make_runnable, saved
+from tests.studio.real_shell import binding, shown_in, shown_panel, tabs_in
+from tests.ui.dialog_buttons import confirm, dismiss
+from tests.ui.user_wait import eventually
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_HAYSTACK = binding(HaystackEditor)
+
+
+async def _haystack_editor(user: Any, studio: Any, open_shell: Any) -> Any:
+    """Open the studio, bring its Haystack editor into view, and return the panel it is drawn in."""
+    await open_shell()
+    studio.session.publish(Reveal(editor=HaystackEditor))
+    assert await eventually(lambda: shown_in(user, SlotName.ACTION) == _HAYSTACK)
+    return shown_panel(user, SlotName.ACTION)
+
+
+def _row(panel: Any, entry: Any) -> Any:
+    test_id = f"haystack-entry:{entry.binding_id}"
+    (row,) = [el for el in panel.descendants() if el.props.get("data-testid") == test_id]
+    return row
+
+
+def _remove_item(panel: Any, entry: Any) -> Any:
+    """The last item of the row's menu, Remove (CS-V6: found by its place, not its words)."""
+    (more,) = [
+        el
+        for el in _row(panel, entry).descendants()
+        if isinstance(el, ui.button) and el.props.get("icon") == "more_vert"
+    ]
+    return [el for el in more.descendants() if isinstance(el, ui.menu_item)][-1]
+
+
+def _click(user: Any, element: Any) -> None:
+    UserInteraction(user, {element}, None).click()
+
+
+def _open_popups(user: Any) -> list[Popup]:
+    return [el for el in user.client.elements.values() if isinstance(el, Popup) and el.is_open]
+
+
+async def _open_tab(user: Any, panel: Any, entry: Any) -> None:
+    """Click the graph's row, as a user opens it: its tab in the edit area is shown, and it is active."""
+    _click(user, _row(panel, entry))
+    assert await eventually(lambda: shown_in(user, SlotName.EDIT) == binding(GraphEditor, entry.binding_id))
 
 
 @pytest.fixture
-def editor_and_context():
-    """Return (editor, context, app, haystack) with a real HaystackEditor."""
-    from typing import cast
-
-    from haybale_haystack.editors.haystack_editor import HaystackEditor
-    from haywire.ui.editor.wrapper import EditorWrapper
-
-    editor = HaystackEditor(cast(EditorWrapper, object()))
-    haystack = MagicMock()
-    haystack.save_graph = MagicMock(return_value=True)
-    haystack.remove_entry = MagicMock(return_value=True)
-
-    session = SimpleNamespace(
-        session_id="sess-1",
-        workspace_manager=None,
-        signal=MagicMock(),
-        publish=MagicMock(),
-    )
-
-    app = SimpleNamespace(
-        haystack=haystack,
-        workspace_root="/tmp/ws",
-        session_manager=None,
-    )
-
-    # _remove_entry reads/writes is_active via
-    # ctx.data[EditState].active_graph. Build a fake `data` whose
-    # `[EditState]` lookup yields a stub with bare field values matching
-    # the post-migration signal_field API (production code reads
-    # ``edit.active_graph``, not ``edit.active_graph.value``), regardless
-    # of the EditState class identity passed (important after library
-    # hot-reload swaps in a new class object).
-    edit_stub = SimpleNamespace(
-        active_graph=None,
-        active_graph_path=None,
-        active_node=None,
-        active_edge=None,
-        active_port=None,
-        selected_nodes=set(),
-        selected_edges=set(),
-        clipboard=None,
-    )
-    data = MagicMock()
-    data.__getitem__.return_value = edit_stub
-    data.edit_stub = edit_stub
-
-    # Post-PR2: the editor calls ``ctx.app_data[HaystackState]`` instead
-    # of ``app.haystack``. Make the AppDataNamespace stub return the same
-    # haystack mock for any class key, so the existing assertions still
-    # work without needing to import HaystackState here.
-    app_data = MagicMock()
-    app_data.__getitem__.return_value = haystack
-
-    context = SimpleNamespace(
-        app=app,
-        session=session,
-        active_graph=None,
-        active_graph_path=None,
-        data=data,
-        app_data=app_data,
-        # An edit principal: removing an entry needs edit.
-        can_access=lambda _required: True,
-    )
-    return editor, context, app, haystack
+def clean(haystack, tmp_path) -> Any:
+    """A graph saved to ``graphs/a.haywire``, with nothing left to save."""
+    return saved(haystack, tmp_path / "graphs" / "a.haywire", [ADD])
 
 
-def _make_entry(
-    path=None,
-    unsaved: bool = False,
-    is_executing: bool = False,
-    binding_id: str = "/tmp/a.haywire",
+@pytest.fixture(params=["clean", "unsaved-changes", "never-saved"])
+async def any_graph(request, haystack, tmp_path) -> Any:
+    """A graph of each kind the dialog asks about: saved, saved with changes since, never saved."""
+    if request.param == "never-saved":
+        return haystack.create_new()
+    entry = saved(haystack, tmp_path / "graphs" / "a.haywire", [ADD])
+    if request.param == "unsaved-changes":
+        (node_id,) = entry.graph.node_wrappers
+        assert entry.editor.set_property(node_id, "value_a", 3.0)
+        assert await eventually(lambda: entry.unsaved)
+    return entry
+
+
+async def test_remove_asks_first_and_a_dismissal_keeps_the_graph(
+    studio_user, studio, haystack, open_shell, any_graph
 ):
-    graph = object()
-    return SimpleNamespace(
-        graph=graph,
-        path=path,
-        unsaved=unsaved,
-        is_executing=is_executing,
-        binding_id=binding_id,
-        display_name="a.haywire",
-        example_problems=[],
-        stop_execution=MagicMock(),
+    """Even a saved graph asks: the user may have clicked the wrong row."""
+    panel = await _haystack_editor(studio_user, studio, open_shell)
+
+    _click(studio_user, _remove_item(panel, any_graph))
+
+    assert len(_open_popups(studio_user)) == 1
+    assert any_graph in haystack.all_entries()
+    await dismiss(studio_user)
+    assert any_graph in haystack.all_entries()
+
+
+async def test_a_confirmed_remove_takes_the_graph_out_and_leaves_its_file(
+    studio_user, studio, haystack, open_shell, clean
+):
+    on_disk = clean.path.read_text(encoding="utf-8")
+    panel = await _haystack_editor(studio_user, studio, open_shell)
+
+    _click(studio_user, _remove_item(panel, clean))
+    await confirm(studio_user)
+
+    assert clean not in haystack.all_entries()
+    assert clean.path.read_text(encoding="utf-8") == on_disk
+    assert await eventually(
+        lambda: not [
+            el
+            for el in panel.descendants()
+            if el.props.get("data-testid") == f"haystack-entry:{clean.binding_id}"
+        ]
     )
 
 
-def test_remove_clean_entry_asks_first(editor_and_context):
-    """Even a saved entry asks before it leaves the haystack."""
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-    haystack.get_by_id = MagicMock(return_value=entry)
+async def test_removing_a_graph_closes_its_tab_in_every_window(studio_user, studio, open_shell, clean):
+    """A tab on a graph the haystack no longer holds would edit a document nobody can save."""
+    other_window: list[Any] = []
+    studio.new_session().subscribe(BroadcastClose, other_window.append)
+    panel = await _haystack_editor(studio_user, studio, open_shell)
+    await _open_tab(studio_user, panel, clean)
+    assert binding(GraphEditor, clean.binding_id) in tabs_in(studio_user, SlotName.EDIT)
 
-    with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
-        editor._on_entry_delete(entry.binding_id, context)
+    _click(studio_user, _remove_item(panel, clean))
+    await confirm(studio_user)
 
-    mock_modal.assert_called_once()
-    # The handler must not have removed the entry yet — that's the on_confirm callback's job.
-    haystack.remove_entry.assert_not_called()
-
-
-def test_remove_clean_entry_on_confirm_callback_removes(editor_and_context):
-    """Invoking the on_confirm callback supplied to confirm_modal removes the entry."""
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with (
-        patch.object(haystack_editor_module, "confirm_modal") as mock_modal,
-        patch.object(haystack_editor_module.ui, "notify"),
-    ):
-        editor._on_entry_delete(entry.binding_id, context)
-        on_confirm = mock_modal.call_args.kwargs["on_confirm"]
-        on_confirm()
-
-    haystack.remove_entry.assert_called_once_with(entry)
+    assert await eventually(
+        lambda: binding(GraphEditor, clean.binding_id) not in tabs_in(studio_user, SlotName.EDIT)
+    )
+    assert [signal.binding_id for signal in other_window] == [clean.binding_id]
 
 
-@pytest.mark.parametrize(
-    ("path", "unsaved"), [("/tmp/a.haywire", True), (None, False)], ids=["unsaved-changes", "never-saved"]
-)
-def test_remove_entry_with_unsaved_work_asks_first(editor_and_context, path, unsaved):
-    """Changes that live only in memory are lost on remove, so the user confirms before."""
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path=path, unsaved=unsaved)
-    haystack.get_by_id = MagicMock(return_value=entry)
+async def test_removing_the_active_graph_leaves_no_graph_active(studio_user, studio, open_shell, clean):
+    """Every editor that follows the active graph would otherwise keep drawing the removed one."""
+    panel = await _haystack_editor(studio_user, studio, open_shell)
+    await _open_tab(studio_user, panel, clean)
+    edit_state = studio.session.context.data[EditState]
+    assert edit_state.active_graph is clean.graph
 
-    with patch.object(haystack_editor_module, "confirm_modal") as mock_modal:
-        editor._on_entry_delete(entry.binding_id, context)
+    _click(studio_user, _remove_item(panel, clean))
+    await confirm(studio_user)
 
-    mock_modal.assert_called_once()
-    haystack.remove_entry.assert_not_called()
+    assert edit_state.active_graph is None
+    assert edit_state.active_graph_path is None
 
 
-def test_remove_stale_binding_id_does_not_crash_or_remove(editor_and_context):
-    """A row click after the haystack was hot-reloaded resolves to None.
+async def test_removing_another_graph_keeps_the_active_one(
+    studio_user, studio, haystack, tmp_path, open_shell, clean
+):
+    other = saved(haystack, tmp_path / "graphs" / "b.haywire")
+    panel = await _haystack_editor(studio_user, studio, open_shell)
+    await _open_tab(studio_user, panel, clean)
 
-    Re-resolution via _resolve_entry returns None and notifies — the
-    handler bails before confirm_modal is called. No crash, no orphan.
-    """
-    editor, context, app, haystack = editor_and_context
-    haystack.get_by_id = MagicMock(return_value=None)
+    _click(studio_user, _remove_item(panel, other))
+    await confirm(studio_user)
 
-    with (
-        patch.object(haystack_editor_module, "confirm_modal") as mock_modal,
-        patch.object(haystack_editor_module.ui, "notify") as mock_notify,
-    ):
-        editor._on_entry_delete("__unsaved_42__", context)
-
-    mock_modal.assert_not_called()
-    haystack.remove_entry.assert_not_called()
-    mock_notify.assert_called()
+    assert other not in haystack.all_entries()
+    assert studio.session.context.data[EditState].active_graph is clean.graph
 
 
-def test_remove_executing_entry_blocked_before_dialog(editor_and_context):
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=True, is_executing=True)
-    haystack.get_by_id = MagicMock(return_value=entry)
-
-    with (
-        patch.object(haystack_editor_module, "confirm_modal") as mock_modal,
-        patch.object(haystack_editor_module.ui, "notify") as mock_notify,
-    ):
-        editor._on_entry_delete(entry.binding_id, context)
-
-    mock_modal.assert_not_called()
-    haystack.remove_entry.assert_not_called()
-    # The guard message should have been shown
-    mock_notify.assert_called()
+# ---------------------------------------------------------------------------
+# A menu drawn before the graph changed
+#
+# Between a start elsewhere (another window, an agent) and the redraw its caller announces after
+# it, the browser can still send a click on the row's menu as it was drawn. The test makes that
+# moment by starting through the haystack, which announces nothing itself. The click is refused,
+# and nothing asks. A graph removed elsewhere takes its row with it at once: its menu can't be
+# clicked any more.
+# ---------------------------------------------------------------------------
 
 
-def test_remove_entry_helper_fires_broadcast_close(editor_and_context):
-    """_remove_entry issues a BroadcastClose so peer GraphEditor tabs close.
+async def test_a_graph_started_since_its_menu_was_drawn_is_not_removed(
+    studio_user, studio, haystack, open_shell, clean
+):
+    """Removing a running graph would leave its run going with no row to stop it from."""
+    make_runnable(clean)
+    panel = await _haystack_editor(studio_user, studio, open_shell)
+    remove = _remove_item(panel, clean)
+    assert haystack.start_execution(clean).ok
+    try:
+        _click(studio_user, remove)
 
-    GraphDataMutated cross-session refresh is broadcast by
-    HaystackState.remove_entry itself (via session_manager.broadcast),
-    not via the editor — this mock-haystack test doesn't observe that path.
-    """
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-
-    with patch.object(haystack_editor_module.ui, "notify"):
-        editor._remove_entry(entry, context)
-
-    # Merged bus: signals and lifecycle commands both go through
-    # ``session.publish``. Filter to ``Close`` instances to isolate the
-    # tab-close imperative we want to verify. ``BroadcastClose`` is a
-    # ``Close`` subclass, so it passes the isinstance check.
-    published = [call.args[0] for call in context.session.publish.call_args_list]
-    close_commands = [c for c in published if isinstance(c, Close)]
-    assert len(close_commands) == 1
-    assert isinstance(close_commands[0], BroadcastClose)
-    assert close_commands[0].binding_id == entry.binding_id
-
-
-def test_remove_entry_helper_clears_active_graph_when_active(editor_and_context):
-    editor, context, app, haystack = editor_and_context
-    entry = _make_entry(path="/tmp/a.haywire", unsaved=False)
-    # Mark this entry as the active one — the reader sources active_graph
-    # from EditState (post-C3).
-    edit = context.data.edit_stub
-    edit.active_graph = entry.graph
-    edit.active_graph_path = entry.path
-
-    with patch.object(haystack_editor_module.ui, "notify"):
-        editor._remove_entry(entry, context)
-
-    assert edit.active_graph is None
-    assert edit.active_graph_path is None
-    emitted_signals = [call.args[0] for call in context.session.publish.call_args_list]
-    assert any(isinstance(s, ActiveGraphMoved) for s in emitted_signals)
+        assert studio_user.notify.messages
+        assert _open_popups(studio_user) == []
+        assert clean in haystack.all_entries()
+    finally:
+        clean.stop_execution()

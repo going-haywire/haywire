@@ -1003,10 +1003,8 @@
   "private": 5
  },
  "tests/studio/test_app/test_client_lifecycle.py": {
-  "call_asserts": 8,
-  "mocks": 9,
   "new": 1,
-  "private": 13
+  "private": 10
  },
  "tests/studio/test_app/test_no_browser_flag.py": {
   "call_asserts": 5,
@@ -1028,33 +1026,8 @@
   "mocks": 6,
   "private": 4
  },
- "tests/studio/test_error_navigation.py": {
-  "call_asserts": 19,
-  "mocks": 17,
-  "private": 5
- },
- "tests/studio/test_errors_editor_navigation.py": {
-  "mocks": 9,
-  "new": 5,
-  "private": 18
- },
  "tests/studio/test_file_viewer_on_focus.py": {
   "mocks": 1
- },
- "tests/studio/test_haystack_editor_remove.py": {
-  "call_asserts": 14,
-  "mocks": 13,
-  "private": 7
- },
- "tests/studio/test_haystack_editor_reveal_instance.py": {
-  "call_asserts": 6,
-  "mocks": 5,
-  "private": 6
- },
- "tests/studio/test_haystack_editor_tiers.py": {
-  "call_asserts": 20,
-  "mocks": 15,
-  "private": 24
  },
  "tests/studio/test_library_overview_on_context.py": {
   "call_asserts": 1,
@@ -1074,12 +1047,6 @@
   "call_asserts": 2,
   "mocks": 3,
   "private": 2
- },
- "tests/studio/test_save_command.py": {
-  "call_asserts": 3,
-  "mocks": 5,
-  "new": 3,
-  "private": 29
  },
  "tests/studio/test_shortcuts_editor.py": {
   "call_asserts": 2,
