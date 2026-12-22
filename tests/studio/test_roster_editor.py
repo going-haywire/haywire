@@ -1,8 +1,9 @@
 """The Accounts editor (``RosterEditor``) re-tiers principals, but never the admin using it.
 
-A logged-in admin must not demote themselves from the roster UI: the last way back would be the
-command line (``docs/guides/security.md``). The editor writes through the same operations as the
-CLI, into the security document, ``~/.haywire/security.json``, here under a home in ``tmp_path``.
+A logged-in admin cannot change their own tier from the roster UI. No page states this rule; it is
+the editor's own (the row's lock and the guard in ``_set_tier``), so the test of it characterizes
+the editor (CS-V10). The editor writes through the same operations as the CLI, into the security
+document, ``~/.haywire/security.json``, here under a home in ``tmp_path``.
 
 Who may open the editor, and the account menu's panels, are in the tables of
 ``test_component_access_classification.py``.

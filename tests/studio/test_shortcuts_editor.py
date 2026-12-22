@@ -241,7 +241,10 @@ async def test_a_shadowed_command_is_marked_with_the_command_holding_its_key(
 
 @pytest.mark.parametrize("keymap", [None, _empty_keymap()], ids=["no keymap", "no editor with shortcuts"])
 async def test_no_shortcuts_draws_no_groups(studio_user, studio, open_shell, keymap: Keymap | None) -> None:
-    """The editor shows its empty state, a keyboard icon, in place of a list."""
+    """The editor shows its empty state in place of a list.
+
+    The keyboard icon is how this editor draws it (``ShortcutsEditor.draw``); no page names it.
+    """
     await _open(studio_user, studio, open_shell, keymap)
 
     assert groups(studio_user) == {}
