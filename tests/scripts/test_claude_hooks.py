@@ -620,9 +620,20 @@ def test_an_unresolved_thread_blocks_the_merge(tmp_path):
     assert "unresolved" in _merge(tmp_path, threads=2).stderr
 
 
-def test_a_missing_macos_check_blocks_the_merge(tmp_path):
+def test_haywire_merges_without_macos_where_it_did_not_run(tmp_path):
+    """Core's CI runs macOS only on some PRs (release, listed paths, the label)."""
     linux = [dict(_GREEN[0], name="tests (ubuntu-24.04)")]
-    assert "macOS" in _merge(tmp_path, checks=linux).stderr
+    assert _merge(tmp_path, checks=linux).returncode == 0
+
+
+@pytest.mark.parametrize("conclusion", ["FAILURE", "CANCELLED"])
+def test_a_macos_check_that_ran_and_did_not_pass_blocks_the_merge(tmp_path, conclusion):
+    """CANCELLED is what a macOS job GitHub found no runner for ends as (#454)."""
+    linux = dict(_GREEN[0], name="tests (ubuntu-24.04)")
+    macos = dict(_GREEN[0], conclusion=conclusion)
+    result = _merge(tmp_path, checks=[linux, macos])
+    assert result.returncode == 2
+    assert "tests (macos-latest)" in result.stderr
 
 
 def test_haywire_without_checks_blocks_the_merge(tmp_path):

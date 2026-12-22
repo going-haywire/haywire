@@ -147,8 +147,10 @@ while you are still working.
 ## Review and merge
 
 The maintainer reviews on GitHub and merges with a squash commit once every check has
-passed, macOS included. Feedback that has to be resolved before a merge comes as a line
-comment; a merge waits until every review thread is resolved.
+passed, macOS included where it ran
+([development.md, *Where macOS runs*](../guides/development.md#where-macos-runs)).
+Feedback that has to be resolved before a merge comes as a line comment; a merge waits
+until every review thread is resolved.
 
 ## Working with AI agents
 
