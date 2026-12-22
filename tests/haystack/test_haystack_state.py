@@ -229,6 +229,38 @@ def test_a_save_is_announced_as_a_save(haystack, heard, tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Renaming a graph
+# ---------------------------------------------------------------------------
+
+
+def test_a_rename_keeps_the_edits_unsaved_and_the_file_holds_the_last_save(haystack, tmp_path):
+    """A rename writes nothing: marking the graph saved let a close drop its edits unwarned (#570)."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    entry.editor.create_wrapper(ADD, position=(400.0, 0.0))
+    assert entry.unsaved is True
+
+    assert haystack.rename_graph(entry, "renamed") is True
+
+    renamed = tmp_path / "graphs" / "renamed.haywire"
+    assert entry.path == renamed
+    assert entry.unsaved is True
+    assert haystack.unsaved_entries() == [entry]
+    assert len(entry.graph.node_wrappers) == 2
+    haystack.remove_entry(entry)
+    assert len(haystack.open_graph(renamed).graph.node_wrappers) == 1
+
+
+def test_a_rename_of_a_saved_graph_leaves_nothing_to_save(haystack, tmp_path):
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+
+    assert haystack.rename_graph(entry, "renamed") is True
+
+    assert entry.path == tmp_path / "graphs" / "renamed.haywire"
+    assert entry.unsaved is False
+    assert haystack.has_unsaved() is False
+
+
+# ---------------------------------------------------------------------------
 # What an edit marks and announces
 # ---------------------------------------------------------------------------
 
