@@ -564,8 +564,11 @@ class HaystackState(AppState):
     # ------------------------------------------------------------------
 
     def start_execution(self, entry: GraphEntry) -> CompileResult:
+        """Start ``entry``'s run and return the compile verdict; only a started run dirties the haystack."""
         result = entry.start_execution()
-        self._mark_haystack_dirty()
+        # The haystack TOML stores whether each member runs: a refused start changes nothing.
+        if result.ok:
+            self._mark_haystack_dirty()
         return result
 
     def stop_execution(self, entry: GraphEntry) -> None:

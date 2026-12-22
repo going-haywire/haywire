@@ -1395,7 +1395,8 @@ class BaseGraph:
         """Write the graph to ``filepath`` as JSON, restamping ``modified_at`` and ``filestem``.
 
         The JSON is written to a temporary file and renamed over the target, so
-        a failure leaves any existing file untouched.
+        a failure leaves any existing file untouched. A failed save also leaves
+        ``modified_at`` and ``filestem`` as they were.
 
         Args:
             include_data: When ``False``, saves the structure without field values.
@@ -1413,6 +1414,7 @@ class BaseGraph:
         from datetime import datetime
         from pathlib import Path
 
+        previous_modified_at, previous_filestem = self.modified_at, self.filestem
         try:
             # Stamped before serializing, or the write persists the previous
             # save's values.
@@ -1438,6 +1440,7 @@ class BaseGraph:
             return True
 
         except Exception as e:
+            self.modified_at, self.filestem = previous_modified_at, previous_filestem
             report_failure(
                 e,
                 operation="Save graph",

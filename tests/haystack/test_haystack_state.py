@@ -197,6 +197,21 @@ def test_an_untitled_graph_is_not_saved_without_a_path(haystack):
     assert entry.path is None
 
 
+def test_a_failed_save_as_leaves_the_untitled_graph_as_it_was(haystack, tmp_path):
+    """Nothing was written, so the row must not show the new name nor the graph a new stamp (#571)."""
+    entry = haystack.create_new()
+    untitled = entry.display_name
+    stamp = entry.graph.modified_at
+    target = tmp_path / "graphs" / "renamed.haywire"
+    target.mkdir(parents=True)  # a folder where the file should go: the write cannot replace it
+
+    assert haystack.save_graph(entry, save_as=target) is False
+
+    assert entry.path is None
+    assert entry.display_name == untitled
+    assert entry.graph.modified_at == stamp
+
+
 def test_save_as_writes_the_graph_and_files_it_under_its_path(studio, haystack, tmp_path):
     entry = haystack.create_new()
     entry.editor.create_wrapper(ADD, position=(0.0, 0.0))
@@ -650,6 +665,15 @@ def test_a_macro_opened_and_closed_beside_the_haystack_leaves_it_clean(haystack,
     assert haystack.is_haystack_dirty is False
 
     haystack.remove_entry(macro)
+
+    assert haystack.is_haystack_dirty is False
+
+
+def test_a_refused_start_leaves_the_haystack_clean(haystack, clean, tmp_path):
+    """Nothing started, so whether each graph runs is still what the file says (#571)."""
+    macro = haystack.open_macro(graph_file(tmp_path / "macros" / "Blur.hwm", [ADD]))
+
+    assert haystack.start_execution(macro).ok is False
 
     assert haystack.is_haystack_dirty is False
 
