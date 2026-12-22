@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import jedi
@@ -110,21 +112,21 @@ def test_confined_path_logs_warning_on_rejection(workspace_root: Path, caplog: p
     assert any("rejected" in record.message for record in caplog.records)
 
 
-def test_confined_path_without_workspace_root_still_allows_sys_path(monkeypatch: pytest.MonkeyPatch):
-    """If the workspace root isn't set yet, sys.path roots alone still apply."""
-    from haywire.core.di import context as di_context
+def test_confined_path_without_workspace_root_still_allows_sys_path():
+    """Before the studio sets its workspace root, the ``sys.path`` roots alone still apply.
 
-    snap = _snapshot_ambient_di()
-    di_context._workspace_root = None
-    try:
-        import os
+    That is a process no ``HaywireApp`` has started in, so the check runs in a fresh one.
+    """
+    probe = (
+        "import os\n"
+        "from haywire_studio.code_intelligence import _confined_path\n"
+        "print(_confined_path(os.__file__) == os.__file__, _confined_path('/etc/passwd'))\n"
+    )
 
-        os_path = os.__file__
-        assert os_path is not None
-        assert _confined_path(os_path) == os_path
-        assert _confined_path("/etc/passwd") is None
-    finally:
-        _restore_ambient_di(snap)
+    result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=False)
+
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.split() == ["True", "None"]
 
 
 def test_confined_path_rejected_result_still_yields_valid_script(workspace_root: Path):

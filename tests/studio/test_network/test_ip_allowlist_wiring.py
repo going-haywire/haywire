@@ -11,6 +11,9 @@ What stands outside the process is the server: ``real_app.serving`` records what
 asked for instead of listening on a port, and each request is a real ASGI call into NiceGUI's
 app from a peer address the test picks, through the middleware the studio installed.
 
+What startup does with an entry that is no CIDR range is left untested until the owner decides
+it (PR-585, the security finding): today ``sanitize`` drops it.
+
 One app serves the module, since building one boots every installed library. Each test starts
 it again with its own document; after the first, ``run`` no longer runs the app's shutdown, which
 a second start in one process never needs.
@@ -18,7 +21,6 @@ a second start in one process never needs.
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -111,13 +113,6 @@ def logged_in(address: str) -> TestClient:
     return client
 
 
-def hand_edit(path: Path, **network: Any) -> None:
-    """Change the network block as an operator editing the file by hand does, past the commands' checks."""
-    raw = json.loads(path.read_text())
-    raw["network"].update(network)
-    path.write_text(json.dumps(raw))
-
-
 @pytest.mark.parametrize(("exposed", "host"), [(True, "0.0.0.0"), (False, "127.0.0.1")])
 def test_an_exposed_studio_listens_on_every_interface_and_a_sealed_one_on_loopback(
     document, start, exposed: bool, host: str
@@ -196,24 +191,6 @@ def test_a_forwarded_address_from_a_peer_that_is_no_trusted_proxy_is_ignored(doc
     start()
 
     assert peer(OUTSIDE).get("/login", headers={"X-Forwarded-For": INSIDE}).status_code == 403
-
-
-def test_a_hand_written_range_that_is_no_cidr_is_dropped_and_the_others_apply(document, start) -> None:
-    """A document repaired at startup is repaired in the safe direction, never into an open studio."""
-    expose([RANGE], path=document)
-    hand_edit(document, allowed_ranges=[RANGE, "not-a-cidr"])
-
-    assert start()["host"] == "0.0.0.0"
-    assert peer(INSIDE).get("/login").status_code == 200
-    assert peer(OUTSIDE).get("/login").status_code == 403
-
-
-def test_a_document_whose_only_range_is_no_cidr_keeps_the_studio_on_loopback(document, start) -> None:
-    """An allowlist with nothing left in it admits no one, which is the studio sealed."""
-    expose([RANGE], path=document)
-    hand_edit(document, allowed_ranges=["not-a-cidr"])
-
-    assert start()["host"] == "127.0.0.1"
 
 
 @pytest.mark.parametrize(("proxies", "warned"), [((), True), ((PROXIES,), False)])

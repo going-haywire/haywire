@@ -1,90 +1,109 @@
-"""Tests for FileViewerEditor.on_focus — editor-owned active_file mutation."""
+"""The file of the File Viewer tab in front is the session's active file.
+
+Each File Viewer tab holds one file: "Open in File Viewer" in the Files browser reveals one per
+file. Bringing a tab to the front makes its file the active one (``SessionContext.active_file``),
+which the Files browser and other followers hear as a signal; bringing back a tab whose file is
+active already tells them nothing new.
+
+The studio's real shell (``real_shell.py``) holds the tabs in its edit slot; a tab is brought to
+the front as the browser reports a click on it.
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
+import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
+
+from haybale_graph_editor.editors.graph_editor import GraphEditor
 from haybale_studio.editors.file_viewer import FileViewerEditor
 from haywire.core.session.context import SessionContext
+from haywire.core.signals import Reveal
+from haywire.ui.editor.identity import SlotName
+from tests.studio.real_shell import binding, shown_in
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def _make_context(existing_active_file=None):
-    """Build a real SessionContext with a mock app + a captured-signal session.
-
-    Using a real SessionContext (rather than a SimpleNamespace) exercises
-    the signal_field descriptor: writes to ctx.active_file synthesize a
-    SessionContext.active_file signal via session.publish.
-    """
-    ctx = SessionContext(session_id="test", app=MagicMock())
-
-    captured: list = []
-
-    class _Sess:
-        def __init__(self, sink: list):
-            self._sink = sink
-
-        def publish(self, signal):
-            self._sink.append(signal)
-
-        # ``signal`` is the legacy alias for ``publish``.
-        signal = publish
-
-    session = _Sess(captured)
-    ctx.session = session  # type: ignore[assignment]
-    # Expose captured signals on the session for assertions.
-    session.signals = captured  # type: ignore[attr-defined]
-
-    if existing_active_file is not None:
-        ctx.active_file = existing_active_file
-        # Drop the setup-write emit so tests see only emits from on_focus.
-        captured.clear()
-
-    return ctx
+@pytest.fixture
+def files(tmp_path: Path) -> tuple[Path, Path]:
+    a, b = tmp_path / "a.txt", tmp_path / "b.txt"
+    a.write_text("a")
+    b.write_text("b")
+    return a, b
 
 
-def _make_editor_with_payload(binding_id) -> FileViewerEditor:
-    wrapper = SimpleNamespace(editor_key="file_viewer", _binding_id=binding_id)
-    return FileViewerEditor(wrapper)
+@pytest.fixture
+def heard(studio: Any) -> list[Any]:
+    """Each ``SessionContext.active_file`` signal the session publishes, in order."""
+    signals: list[Any] = []
+    studio.session.subscribe(SessionContext.active_file, signals.append)
+    return signals
 
 
-def test_on_focus_sets_active_file_from_payload() -> None:
-    ctx = _make_context()
-    ed = _make_editor_with_payload("/tmp/a.txt")
-
-    ed.on_focus(ctx)
-
-    assert ctx.active_file == Path("/tmp/a.txt")
+def _view(user: Any, studio: Any, path: Path) -> None:
+    """Open ``path`` in a File Viewer tab, as "Open in File Viewer" reveals it."""
+    with user:
+        studio.session.publish(Reveal(editor=FileViewerEditor, binding_id=str(path), label=path.name))
 
 
-def test_on_focus_fires_active_file_signal() -> None:
-    ctx = _make_context()
-    ed = _make_editor_with_payload("/tmp/a.txt")
-
-    ed.on_focus(ctx)
-
-    # The signal_field descriptor synthesises a SessionContext.active_file
-    # signal on assignment; that's what fires now (the editor no longer
-    # calls session.signal(ActiveFileMoved()) manually).
-    assert len(ctx.session.signals) == 1
-    assert isinstance(ctx.session.signals[0], cast(Any, SessionContext.active_file))
-
-
-def test_on_focus_short_circuits_when_file_unchanged() -> None:
-    ctx = _make_context(existing_active_file=Path("/tmp/a.txt"))
-    ed = _make_editor_with_payload("/tmp/a.txt")
-
-    ed.on_focus(ctx)
-
-    assert ctx.session.signals == []
+def _bring_to_front(user: Any, tab: str) -> None:
+    """Click the edit slot's tab ``tab`` (a :func:`binding`): the browser reports the bar's new value."""
+    assert user.client is not None
+    (bar,) = [
+        el
+        for el in user.client.elements.values()
+        if isinstance(el, ui.tabs)
+        and tab in [t.props.get("name") for t in el.descendants() if isinstance(t, ui.tab)]
+    ]
+    UserInteraction(user, {bar}, None).trigger("update:modelValue", tab)
 
 
-def test_on_focus_no_binding_is_noop() -> None:
-    ctx = _make_context()
-    ed = _make_editor_with_payload(None)
+async def test_a_file_opened_in_the_viewer_becomes_the_active_file(
+    studio_user, studio, open_shell, files
+) -> None:
+    a, _b = files
+    await open_shell()
 
-    ed.on_focus(ctx)
+    _view(studio_user, studio, a)
 
-    assert ctx.session.signals == []
+    assert shown_in(studio_user, SlotName.EDIT) == binding(FileViewerEditor, str(a))
+    assert studio.session.context.active_file == a
+
+
+async def test_bringing_a_viewer_tab_to_the_front_makes_its_file_the_active_one(
+    studio_user, studio, open_shell, files, heard
+) -> None:
+    a, b = files
+    await open_shell()
+    _view(studio_user, studio, a)
+    _view(studio_user, studio, b)
+    heard.clear()
+
+    _bring_to_front(studio_user, binding(FileViewerEditor, str(a)))
+
+    assert shown_in(studio_user, SlotName.EDIT) == binding(FileViewerEditor, str(a))
+    assert studio.session.context.active_file == a
+    assert len(heard) == 1
+
+
+async def test_bringing_back_a_tab_whose_file_is_active_tells_no_one(
+    studio_user, studio, open_shell, haystack, files, heard
+) -> None:
+    """A graph's tab in front leaves the active file as it was; the file's tab comes back to it."""
+    a, _b = files
+    entry = haystack.create_new()
+    await open_shell()
+    _view(studio_user, studio, a)
+    with studio_user:
+        studio.session.publish(Reveal(editor=GraphEditor, binding_id=entry.binding_id))
+    assert studio.session.context.active_file == a
+    heard.clear()
+
+    _bring_to_front(studio_user, binding(FileViewerEditor, str(a)))
+
+    assert shown_in(studio_user, SlotName.EDIT) == binding(FileViewerEditor, str(a))
+    assert heard == []
