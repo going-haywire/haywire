@@ -422,4 +422,3 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
-# Temporary: proves ci.yml selects macOS for a listed path (#538); reverted next.
