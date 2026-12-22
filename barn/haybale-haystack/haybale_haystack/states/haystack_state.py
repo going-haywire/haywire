@@ -507,7 +507,11 @@ class HaystackState(AppState):
         return []
 
     def rename_graph(self, entry: GraphEntry, new_name: str) -> bool:
-        """Rename the underlying file (same directory, new stem)."""
+        """Rename the underlying file (same directory, new stem).
+
+        Writes nothing: the renamed file holds the last save, and a graph with unsaved
+        edits stays unsaved.
+        """
         if entry.path is None:
             return False
         new_path = entry.path.with_stem(new_name)
@@ -525,7 +529,6 @@ class HaystackState(AppState):
         self._entries.pop(old_id, None)
         entry.path = new_path
         self._entries[entry.binding_id] = entry
-        entry.unsaved = False
         if self._graph_app_state is not None:
             self._graph_app_state.rekey(old_id, entry.binding_id)
         self._broadcast_data_mutated()
