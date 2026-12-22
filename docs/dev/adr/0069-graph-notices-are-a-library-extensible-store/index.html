@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="GraphAppState holds notices that any library posts about an open graph; the haystack row shows them as an icon with a count and a popup with each notice's action">
+        <meta name="description" content="GraphAppState holds notices that any library posts about an open graph; the haystack row shows them as a warning-coloured icon and a popup with each notice's action">
       
       
       
@@ -5553,6 +5553,7 @@
 <li><strong>D3</strong> <code>GraphAppState</code> also offers a zero-argument listener fired when graphs open or close, so a producer can re-walk them.</li>
 <li><strong>D4</strong> A payload-free cross-session signal, <code>GraphNoticesChanged</code>, tells editors to re-read the store.</li>
 <li><strong>D5</strong> The haystack row shows an icon with the count beside play; its popup lists each notice and its action. The action shows only to sessions that meet <code>requires</code>.</li>
+<li><strong>Amended 2026-11-01</strong> (<code>6c69a604a</code>; recorded 2026-12-22, <a href="https://github.com/going-haywire/haywire/issues/572">#572</a>): the count was dropped in the owner's live check of the models library (the commit's "live-check UX"). The icon now says what the notices are about instead of how many there are: a notice may carry its own icon (the needs-list's is the models icon), the row shows it in the warning colour, and its tooltip and popup list the texts. The commit records no other reason.</li>
 <li><strong>D6</strong> Play is never disabled by a notice. A dismissable notice is dismissed per editor; the store keeps it.</li>
 <li><strong>D7</strong> Two producers exist: the models needs-list, and the load-time library compatibility findings.</li>
 </ul>
