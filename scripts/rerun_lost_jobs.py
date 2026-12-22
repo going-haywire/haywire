@@ -5,7 +5,8 @@ before its first step, with the annotation "The job was not acquired by Runner o
 hosted even after multiple attempts". The merge guard (``dev/hooks/guard-pr-merge.sh``)
 wants a passed macOS check, so such a run blocked the merge until a person reran it.
 
-``.github/workflows/ci-rerun-lost.yml`` runs this after a CI run. It reruns the run's
+``.github/workflows/ci-rerun-lost.yml`` runs this after a CI run and after a scheduled run
+of the macOS nightly, whose lost jobs it reruns by the same rules. It reruns the run's
 failed jobs only when all of these hold:
 
 - the run is in its first attempt, so a job lost a second time is left for a person;
@@ -59,30 +60,32 @@ class GitHubApi:
         self._token = token
         self._base = base
 
-    def _request(self, method: str, path: str) -> Any:
+    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         request = urllib.request.Request(
             self._base + path,
+            data=None if body is None else json.dumps(body).encode(),
             method=method,
             headers={
                 "Accept": "application/vnd.github+json",
                 "Authorization": f"Bearer {self._token}",
+                "Content-Type": "application/json",
                 "X-GitHub-Api-Version": "2022-11-28",
             },
         )
         with urllib.request.urlopen(request, timeout=30) as response:
-            body = response.read()
-        return json.loads(body) if body else None
+            answer = response.read()
+        return json.loads(answer) if answer else None
 
     def get(self, path: str) -> Any:
         """Return the decoded JSON answer to a GET of ``path``."""
         return self._request("GET", path)
 
-    def post(self, path: str) -> None:
-        """POST to ``path`` without a body."""
-        self._request("POST", path)
+    def post(self, path: str, body: dict[str, Any] | None = None) -> Any:
+        """POST ``body`` as JSON (or nothing) to ``path`` and return the decoded answer, if any."""
+        return self._request("POST", path, body)
 
 
-def _is_lost(api: Api, repo: str, job: dict[str, Any]) -> bool:
+def is_lost(api: Api, repo: str, job: dict[str, Any]) -> bool:
     """Whether GitHub cancelled this macOS job because no runner took it."""
     if job.get("conclusion") != "cancelled" or job.get("steps"):
         return False
@@ -124,7 +127,7 @@ def rerun_lost_jobs(api: Api, repo: str, run_id: int, *, dry_run: bool = False) 
         return []
     jobs = api.get(f"/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")["jobs"]
     unpassed = [job for job in jobs if job.get("conclusion") not in PASSED]
-    lost = [job for job in unpassed if _is_lost(api, repo, job)]
+    lost = [job for job in unpassed if is_lost(api, repo, job)]
     if not lost:
         print(f"Run {run_id} lost no macOS job.")
         return []

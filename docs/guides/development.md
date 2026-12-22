@@ -128,6 +128,35 @@ unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 
 `-n 4`, never more, and `--dist worksteal`, as CI runs the tiers. Tiers, parallelism and test traps are in [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
 
+### The macOS nightly
+
+On `master`, `ci.yml` tests on Linux only. Every night `.github/workflows/macos-nightly.yml` runs
+both tiers there on macOS, with the commands and limits of CI's macOS jobs. By hand: *Actions →
+macOS nightly → Run workflow*; on a branch other than `master` its report writes nothing and
+shows in the job summary what it would write.
+
+`scripts/report_macos_nightly.py` reports a night that is not green in an issue by
+`github-actions`, *The nightly macOS run on master is not green*:
+
+- **A failing night** opens the issue, or comments on the open one: the commit, the run, the
+  failed jobs and tests, and since when the nightly fails. A job that runs into its time limit
+  failed too.
+- **A night without a result**, usually because GitHub found no macOS runner, is no failure. The
+  lost jobs are rerun once (`ci-rerun-lost.yml`), and the job summary says so. The second such
+  night in a row goes to the issue as *no result*.
+- **The first green night after either** comments *green again*.
+
+What to do with the issue:
+
+1. **A failure**: compare the commit under *Failing since* with the last green run; the cause is
+   usually a change between the two. For a test that fails on some nights only, suspect its wait
+   first: [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md#waiting).
+   Fix it in a pull request, then wait for the next night or run the workflow by hand on `master`.
+2. **No result** needs no code change: run the workflow by hand on `master`, and look at
+   [GitHub's status page](https://www.githubstatus.com) if that finds no runner either.
+3. **Close the issue** once it is dealt with; nothing closes it for you. The next failing night
+   opens a new one.
+
 ## Build packages and docs
 
 ```sh
