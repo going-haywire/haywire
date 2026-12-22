@@ -61,6 +61,9 @@ class Studio:
     library_service: Any
     session: Any
     new_session: Callable[[], Any]  # another session of the same studio, as a second window opens one
+    manager: Any = None  # the SessionManager the sessions belong to
+    dispatcher: Any = None  # the SignalDispatcher every session of the studio hears broadcasts on
+    container: Any = None  # the studio's own LibraryStateContainer, its states enabled
 
 
 @dataclass
@@ -104,7 +107,14 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
             app_state=project, workspace_manager=WorkspaceManager(project_path=root)
         )
 
-    yield Studio(library_service=library_service, session=new_session(), new_session=new_session)
+    yield Studio(
+        library_service=library_service,
+        session=new_session(),
+        new_session=new_session,
+        manager=manager,
+        dispatcher=dispatcher,
+        container=container,
+    )
     manager.cleanup_all()
     for library in reversed(loaded):
         container.on_library_disabled(library)

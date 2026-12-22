@@ -1,228 +1,360 @@
-"""HaystackEditor actions need the principal's real tier: view selects, operate runs, edit does the rest."""
+"""The Haystack editor's actions need the principal's tier: view lists, operate runs, edit does the rest.
+
+The editor draws a control only for a tier that may use it, and each control checks the tier
+again when it is clicked: authority is read live on every action, so a principal demoted while
+the editor is drawn is refused at the next click (``SessionContext.can_access``, ADR 0027). A
+macro document is a file in its library, so saving one needs admin (``docs/guides/security.md``).
+
+The editor is the session's own, drawn in its slot on a page (``tests/haystack/real_haystack.py``),
+over the session's real haystack and real files under ``tmp_path``; the tier is the access
+provider's answer (``tier``).
+"""
 
 from __future__ import annotations
 
-from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+from collections.abc import Callable
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing.user_interaction import UserInteraction
 
-from haybale_graph_editor.states.edit_state import EditState
-from haybale_haystack.editors import haystack_editor as haystack_editor_module
-from haybale_haystack.editors.haystack_editor import HaystackEditor
-from haywire.core.access import AccessTier, access_provider, set_access_provider
-from haywire.core.session.context import SessionContext
-from haywire.ui.editor.wrapper import EditorWrapper
-from tests.access_stubs import TierStub
+from haywire.api.workbench import hui
+from haywire.core.access import AccessTier
+from haywire.ui.components.popup.popup import Popup
+from tests.haystack.real_haystack import ADD, graph_file, make_runnable, open_haystack_editor, saved
+from tests.ui.dialog_buttons import confirm
+from tests.ui.user_wait import eventually
 
-pytestmark = pytest.mark.unit
-
-
-@pytest.fixture(autouse=True)
-def _restore_resolver():
-    previous = access_provider()
-    yield
-    set_access_provider(previous)
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def _setup(tier: AccessTier, monkeypatch: pytest.MonkeyPatch) -> tuple[HaystackEditor, Any, Any, MagicMock]:
-    set_access_provider(TierStub(lambda name: tier))
-    haystack = MagicMock()
-    haystack.save_graph = MagicMock(return_value=True)
-    entry = SimpleNamespace(path=Path("/tmp/a.haywire"), unsaved=True, graph=object())
-    haystack.get_by_id = MagicMock(return_value=entry)
-    context = SessionContext(session_id="s1", app=MagicMock())
-    context.principal = "someone"
-    app_data = MagicMock()
-    app_data.__getitem__.return_value = haystack
-    context.app_data = app_data
-    dialog = MagicMock()
-    monkeypatch.setattr(haystack_editor_module, "open_graph_save_as_dialog", dialog)
-    monkeypatch.setattr(haystack_editor_module.ui, "notify", MagicMock())
-    monkeypatch.setattr(haystack_editor_module.ui, "context", SimpleNamespace(client=MagicMock()))
-    editor = HaystackEditor(cast(EditorWrapper, object()))
-    return editor, context, haystack, dialog
+def _buttons(within: Any, icon: str) -> list[Any]:
+    return [el for el in within.descendants() if isinstance(el, ui.button) and el.props.get("icon") == icon]
 
 
-@pytest.mark.parametrize("tier", [AccessTier.VIEW, AccessTier.OPERATE])
-def test_save_refused_below_edit(tier, monkeypatch):
-    editor, context, haystack, dialog = _setup(tier, monkeypatch)
-    editor._on_entry_save("id", context)
-    editor._on_entry_save_as("id", context)
-    haystack.save_graph.assert_not_called()
-    dialog.assert_not_called()
-    assert haystack_editor_module.ui.notify.call_count == 2  # type: ignore[attr-defined]
+def _row(panel: Any, entry: Any) -> Any:
+    test_id = f"haystack-entry:{entry.binding_id}"
+    (row,) = [el for el in panel.descendants() if el.props.get("data-testid") == test_id]
+    return row
 
 
-def test_saving_a_macro_entry_is_refused_below_admin(monkeypatch):
-    editor, context, haystack, _ = _setup(AccessTier.EDIT, monkeypatch)
-    haystack.get_by_id.return_value.path = Path("/lib/macros/gain.hwm")
-    editor._on_entry_save("id", context)
-    haystack.save_graph.assert_not_called()
-    notify = cast(MagicMock, haystack_editor_module.ui.notify)
-    assert "admin" in notify.call_args.args[0]
+def _header(panel: Any) -> Any:
+    """The editor's header: the element above the list that holds the haystack's menu button."""
+    (rows,) = [el for el in panel.descendants() if isinstance(el, ui.scroll_area)]
+    assert rows.parent_slot is not None
+    column = rows.parent_slot.parent
+    return column.default_slot.children[0]
 
 
-def test_an_admin_saves_a_macro_entry(monkeypatch):
-    editor, context, haystack, _ = _setup(AccessTier.ADMIN, monkeypatch)
-    haystack.get_by_id.return_value.path = Path("/lib/macros/gain.hwm")
-    editor._on_entry_save("id", context)
-    haystack.save_graph.assert_called_once()
+def _menu_items(button: Any) -> list[Any]:
+    """The items of the menu ``button`` opens, in the order drawn (CS-V6: not by their words)."""
+    return [el for el in button.descendants() if isinstance(el, ui.menu_item)]
 
 
-def _haystack_header_setup(tier: AccessTier, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, Any, Any]:
-    """An editor with a loaded haystack named ``hs1``, and the modal Save As opens, mocked."""
-    editor, context, haystack, _dialog = _setup(tier, monkeypatch)
-    monkeypatch.setattr(editor, "_get_active_haystack_name", lambda ctx: "hs1")
-    haystack.is_haystack_dirty = True
-    context.data[EditState].active_graph_path = None
-    modal = MagicMock()
-    monkeypatch.setattr(haystack_editor_module, "rename_modal", modal)
-    return editor, context, haystack, modal
+def _click(user: Any, element: Any) -> None:
+    UserInteraction(user, {element}, None).click()
 
 
-@pytest.mark.parametrize("tier", [AccessTier.VIEW, AccessTier.OPERATE])
-def test_haystack_save_refused_below_edit(tier, monkeypatch):
-    editor, context, haystack, modal = _haystack_header_setup(tier, monkeypatch)
-    editor._on_save_haystack_in_place(context)
-    editor._on_save_haystack(context)
-    haystack.save_haystack.assert_not_called()
-    modal.assert_not_called()
-    assert haystack_editor_module.ui.notify.call_count == 2  # type: ignore[attr-defined]
+def _open_popups(user: Any) -> list[Popup]:
+    return [el for el in user.client.elements.values() if isinstance(el, Popup) and el.is_open]
 
 
-def test_haystack_save_allowed_for_edit(monkeypatch):
-    editor, context, haystack, modal = _haystack_header_setup(AccessTier.EDIT, monkeypatch)
-    editor._on_save_haystack_in_place(context)
-    haystack.save_haystack.assert_called_once_with("hs1", active_path=None)
-    editor._on_save_haystack(context)
-    modal.assert_called_once()
+def _refusals(user: Any) -> list[str]:
+    return list(user.notify.messages)
 
 
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+# ---------------------------------------------------------------------------
+# What each tier is shown
+# ---------------------------------------------------------------------------
 
 
-def _render(fn) -> list[Any]:
-    """Run ``fn`` inside a headless client and return every element it created."""
-    from nicegui import Client, ui
+@pytest.mark.parametrize(
+    ("given", "shown"), [(AccessTier.OPERATE, False), (AccessTier.EDIT, True)], ids=["operate", "edit"]
+)
+async def test_the_controls_that_edit_are_drawn_from_edit(studio_user, studio, haystack, tier, given, shown):
+    """Operate is the highest tier below edit: the boundary. The unsaved mark stays at every tier."""
+    entry = haystack.create_new()  # never saved, and the haystack has changed
+    tier(given)
 
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        with ui.column():
-            fn()
-    return list(client.elements.values())
+    panel = await open_haystack_editor(studio_user, studio)
 
-
-def _icon_buttons(elements: list[Any], icon: str) -> list[Any]:
-    from nicegui import ui
-
-    return [el for el in elements if isinstance(el, ui.button) and el.props.get("icon") == icon]
-
-
-def _entry(*, executing: bool = False) -> SimpleNamespace:
-    from haybale_haystack.graph_entry import EntryKind
-
-    return SimpleNamespace(
-        binding_id="id",
-        path=Path("/tmp/a.haywire"),
-        unsaved=True,
-        graph=object(),
-        is_executing=executing,
-        kind=EntryKind.GRAPH,
-        display_name="a",
-        example_problems=[],
+    header, row = _header(panel), _row(panel, entry)
+    assert bool(_buttons(header, hui.icon.save)) is shown
+    assert bool(_buttons(header, "more_vert")) is shown
+    assert bool(_buttons(row, hui.icon.save)) is shown
+    assert bool(_buttons(row, "more_vert")) is shown
+    assert bool(_buttons(panel, "add")) is shown
+    assert [el for el in row.descendants() if "bg-amber-400" in el.classes], (
+        "the row still shows it is unsaved"
     )
 
 
 @pytest.mark.parametrize(
-    ("tier", "shown"), [(AccessTier.VIEW, False), (AccessTier.OPERATE, False), (AccessTier.EDIT, True)]
+    ("given", "shown"), [(AccessTier.VIEW, False), (AccessTier.OPERATE, True)], ids=["view", "operate"]
 )
-def test_haystack_controls_are_hidden_below_edit(tier, shown, monkeypatch):
-    editor, context, haystack, _modal = _haystack_header_setup(tier, monkeypatch)
-    entry = _entry()
-    haystack.entries_of_kind = MagicMock(side_effect=lambda kind: [entry] if kind.is_executable() else [])
-    editor._list_container = None
+async def test_start_is_drawn_from_operate(studio_user, studio, haystack, tmp_path, tier, given, shown):
+    entry = saved(haystack, tmp_path / "graphs" / "a.haywire")
+    make_runnable(entry)
+    tier(given)
 
-    def _draw() -> None:
-        from nicegui import ui
+    panel = await open_haystack_editor(studio_user, studio)
 
-        editor._render_header(context)
-        editor._list_container = ui.column()
-        editor._render_list(context)
-
-    elements = _render(_draw)
-
-    assert bool(_icon_buttons(elements, "save")) is shown  # header and entry Save icons
-    assert bool(_icon_buttons(elements, "more_vert")) is shown  # header and entry menus
-    assert bool(_icon_buttons(elements, "add")) is shown  # the add bar
-    assert any("bg-amber-400" in el._classes for el in elements)  # the unsaved dot stays
+    assert bool(_buttons(_row(panel, entry), hui.icon.execution_start)) is shown
 
 
-@pytest.mark.parametrize(("tier", "runs"), [(AccessTier.VIEW, False), (AccessTier.OPERATE, True)])
-def test_operate_draws_start_stop_and_no_entry_menu(tier, runs, monkeypatch):
-    from haywire.ui import elements as hui
+async def test_operate_starts_and_stops_a_graph_from_its_row(studio_user, studio, haystack, tmp_path, tier):
+    entry = saved(haystack, tmp_path / "graphs" / "a.haywire")
+    make_runnable(entry)
+    tier(AccessTier.OPERATE)
+    panel = await open_haystack_editor(studio_user, studio)
 
-    editor, context, _haystack, _modal = _haystack_header_setup(tier, monkeypatch)
-    elements = _render(lambda: editor._render_entry(cast(Any, _entry(executing=True)), context))
+    (start,) = _buttons(_row(panel, entry), hui.icon.execution_start)
+    _click(studio_user, start)
+    try:
+        assert entry.is_executing
+        assert await eventually(lambda: _buttons(_row(panel, entry), hui.icon.execution_stop))
+        assert not _buttons(_row(panel, entry), "more_vert"), "a running graph's row has no menu"
 
-    assert bool(_icon_buttons(elements, hui.icon.execution_stop)) is runs
-    assert _icon_buttons(elements, "more_vert") == []
+        (stop,) = _buttons(_row(panel, entry), hui.icon.execution_stop)
+        _click(studio_user, stop)
 
-
-@pytest.mark.parametrize("tier", [AccessTier.VIEW, AccessTier.OPERATE])
-def test_each_edit_handler_refuses_below_edit(tier, monkeypatch):
-    editor, context, haystack, modal = _haystack_header_setup(tier, monkeypatch)
-    confirm, pick = MagicMock(), MagicMock()
-    monkeypatch.setattr(haystack_editor_module, "confirm_modal", confirm)
-    monkeypatch.setattr(haystack_editor_module, "pick_modal", pick)
-    haystack.get_by_id = MagicMock(return_value=_entry())
-
-    editor._on_entry_rename("id", context)
-    editor._on_entry_delete("id", context)
-    editor._on_new(context)
-    editor._on_open_graph(context)
-    editor._on_load_haystack(context)
-    editor._on_rename_haystack(context)
-
-    for name in (
-        "create_new",
-        "remove_entry",
-        "open_graph",
-        "load_haystack",
-        "rename_haystack",
-        "rename_graph",
-    ):
-        getattr(haystack, name).assert_not_called()
-    confirm.assert_not_called()
-    pick.assert_not_called()
-    modal.assert_not_called()
-    assert haystack_editor_module.ui.notify.call_count == 6  # type: ignore[attr-defined]
+        assert not entry.is_executing
+    finally:
+        entry.stop_execution()
 
 
-@pytest.mark.parametrize(("tier", "runs"), [(AccessTier.VIEW, False), (AccessTier.OPERATE, True)])
-def test_start_and_stop_need_operate(tier, runs, monkeypatch):
-    editor, context, haystack, _dialog = _setup(tier, monkeypatch)
-    haystack.get_by_id = MagicMock(return_value=_entry())
-    haystack.start_execution = MagicMock(return_value=SimpleNamespace(ok=True, error=None))
-    monkeypatch.setattr(editor, "_notify_data_mutated", lambda ctx: None)
-
-    editor._on_start_execution("id", context)
-    editor._on_stop_execution("id", context)
-
-    assert haystack.start_execution.called is runs
-    assert haystack.stop_execution.called is runs
+# ---------------------------------------------------------------------------
+# A control drawn for a tier the principal has since lost
+# ---------------------------------------------------------------------------
 
 
-def test_save_allowed_for_edit(monkeypatch):
-    editor, context, haystack, dialog = _setup(AccessTier.EDIT, monkeypatch)
-    editor._on_entry_save("id", context)
-    haystack.save_graph.assert_called_once()
+def _row_save(user: Any, panel: Any, entry: Any) -> None:
+    (save,) = _buttons(_row(panel, entry), hui.icon.save)
+    _click(user, save)
 
-    editor._on_entry_save_as("id", context)
-    dialog.assert_called_once()
-    save_fn = dialog.call_args.kwargs["save_fn"]
-    save_fn(Path("/tmp/b.haywire"))
-    assert haystack.save_graph.call_count == 2
+
+def _row_menu(position: int) -> Callable[[Any, Any, Any], None]:
+    """Click the item at ``position`` of the row's menu: Save, Save as, Save as Example, Rename, Remove."""
+
+    def click(user: Any, panel: Any, entry: Any) -> None:
+        (more,) = _buttons(_row(panel, entry), "more_vert")
+        _click(user, _menu_items(more)[position])
+
+    return click
+
+
+def _add_menu(position: int) -> Callable[[Any, Any, Any], None]:
+    """Click the item at ``position`` of the add bar's menu: New Graph, Load Graph."""
+
+    def click(user: Any, panel: Any, _entry: Any) -> None:
+        (add,) = _buttons(panel, "add")
+        _click(user, _menu_items(add)[position])
+
+    return click
+
+
+def _header_save(user: Any, panel: Any, _entry: Any) -> None:
+    (save,) = _buttons(_header(panel), hui.icon.save)
+    _click(user, save)
+
+
+def _header_menu(position: int) -> Callable[[Any, Any, Any], None]:
+    """Click the item at ``position`` of the haystack's menu: Save As, Load, Rename."""
+
+    def click(user: Any, panel: Any, _entry: Any) -> None:
+        (more,) = _buttons(_header(panel), "more_vert")
+        _click(user, _menu_items(more)[position])
+
+    return click
+
+
+_EDIT_CONTROLS = {
+    "row-save": _row_save,
+    "row-menu-save": _row_menu(0),
+    "row-menu-save-as": _row_menu(1),
+    "row-menu-save-as-example": _row_menu(2),
+    "row-menu-rename": _row_menu(3),
+    "row-menu-remove": _row_menu(4),
+    "new-graph": _add_menu(0),
+    "load-graph": _add_menu(1),
+    "haystack-save": _header_save,
+    "haystack-save-as": _header_menu(0),
+    "haystack-load": _header_menu(1),
+    "haystack-rename": _header_menu(2),
+}
+
+
+@pytest.fixture
+async def drawn_for_edit(studio_user, studio, haystack, tmp_path) -> tuple[Any, Any]:
+    """``(panel, entry)``: the editor drawn for an editor, over a loaded haystack ``hs1`` with changes.
+
+    The entry is a saved graph with an unsaved edit, so its row shows every control there is.
+    """
+    entry = saved(haystack, tmp_path / "graphs" / "a.haywire", [ADD])
+    haystack.save_haystack("hs1")
+    haystack.save_haystack("hs2")  # Load lists what there is to load
+    haystack.load_haystack("hs1")
+    (node_id,) = entry.graph.node_wrappers
+    assert entry.editor.set_property(node_id, "value_a", 3.0)
+    haystack.create_new()  # the haystack has changed since it was saved
+    assert await eventually(lambda: entry.unsaved)
+    assert haystack.is_haystack_dirty
+    panel = await open_haystack_editor(studio_user, studio)
+    return panel, entry
+
+
+@pytest.mark.parametrize("control", list(_EDIT_CONTROLS.values()), ids=list(_EDIT_CONTROLS))
+async def test_a_control_drawn_for_edit_refuses_once_edit_is_lost(
+    studio_user, haystack, tmp_path, tier, drawn_for_edit, control
+):
+    """Each control checks the tier itself: the one drawn before the demotion does nothing but say why."""
+    panel, entry = drawn_for_edit
+    on_disk = entry.path.read_text(encoding="utf-8")
+    entries = haystack.all_entries()
+    tier(AccessTier.OPERATE)
+
+    control(studio_user, panel, entry)
+
+    assert await eventually(lambda: _refusals(studio_user))
+    (refusal,) = _refusals(studio_user)
+    assert AccessTier.EDIT.value in refusal
+    assert _open_popups(studio_user) == [], "no dialog opens"
+    assert haystack.all_entries() == entries
+    assert entry.unsaved
+    assert entry.path.read_text(encoding="utf-8") == on_disk
+    assert haystack.is_haystack_dirty
+    assert sorted(haystack.list_haystacks()) == ["hs1", "hs2"]
+
+
+@pytest.fixture
+async def drawn_for_operate(studio_user, studio, haystack, tmp_path, tier) -> tuple[Any, Any]:
+    """``(panel, entry)``: a runnable saved graph, in the editor drawn for an operator."""
+    entry = saved(haystack, tmp_path / "graphs" / "a.haywire")
+    make_runnable(entry)
+    tier(AccessTier.OPERATE)
+    panel = await open_haystack_editor(studio_user, studio)
+    return panel, entry
+
+
+async def test_a_start_drawn_for_operate_refuses_once_operate_is_lost(studio_user, tier, drawn_for_operate):
+    panel, entry = drawn_for_operate
+    tier(AccessTier.VIEW)
+
+    (start,) = _buttons(_row(panel, entry), hui.icon.execution_start)
+    _click(studio_user, start)
+
+    (refusal,) = _refusals(studio_user)
+    assert AccessTier.OPERATE.value in refusal
+    assert not entry.is_executing
+
+
+async def test_a_stop_drawn_for_operate_refuses_once_operate_is_lost(
+    studio_user, haystack, tier, drawn_for_operate
+):
+    panel, entry = drawn_for_operate
+    (start,) = _buttons(_row(panel, entry), hui.icon.execution_start)
+    _click(studio_user, start)
+    try:
+        assert await eventually(lambda: _buttons(_row(panel, entry), hui.icon.execution_stop))
+        tier(AccessTier.VIEW)
+
+        (stop,) = _buttons(_row(panel, entry), hui.icon.execution_stop)
+        _click(studio_user, stop)
+
+        (refusal,) = _refusals(studio_user)
+        assert AccessTier.OPERATE.value in refusal
+        assert entry.is_executing
+    finally:
+        entry.stop_execution()
+
+
+# ---------------------------------------------------------------------------
+# A macro document
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def edited_macro(haystack, tmp_path) -> tuple[Any, str]:
+    """``(entry, text on disk)``: ``Blur``, open as a macro document, with a node added."""
+    macro = haystack.open_macro(graph_file(tmp_path / "macros" / "Blur.hwm", [ADD]))
+    on_disk = macro.path.read_text(encoding="utf-8")
+    assert macro.editor.create_wrapper(ADD, position=(300.0, 0.0)) is not None
+    assert macro.unsaved
+    return macro, on_disk
+
+
+async def test_an_editor_below_admin_is_refused_saving_a_macro(studio_user, studio, tier, edited_macro):
+    macro, on_disk = edited_macro
+    tier(AccessTier.EDIT)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    _row_save(studio_user, panel, macro)
+
+    (refusal,) = _refusals(studio_user)
+    assert AccessTier.ADMIN.value in refusal
+    assert macro.path.read_text(encoding="utf-8") == on_disk
+    assert macro.unsaved
+
+
+async def test_an_admin_saves_a_macro(studio_user, studio, tier, edited_macro):
+    macro, on_disk = edited_macro
+    tier(AccessTier.ADMIN)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    _row_save(studio_user, panel, macro)
+
+    assert macro.path.read_text(encoding="utf-8") != on_disk
+    assert not macro.unsaved
+
+
+# ---------------------------------------------------------------------------
+# An editor saves
+# ---------------------------------------------------------------------------
+
+
+async def test_an_editor_saves_a_graph_as_a_new_file(studio_user, studio, haystack, tmp_path, tier):
+    entry = saved(haystack, tmp_path / "graphs" / "a.haywire")
+    tier(AccessTier.EDIT)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    _row_menu(1)(studio_user, panel, entry)
+    (name,) = studio_user.find(marker="path-save-name").elements
+    name.value = "b"
+    await confirm(studio_user)
+
+    assert (tmp_path / "graphs" / "b.haywire").is_file()
+    assert entry.path == tmp_path / "graphs" / "b.haywire"
+
+
+async def test_an_editor_saves_the_loaded_haystack_in_place(studio_user, studio, haystack, tmp_path, tier):
+    from haybale_haystack import persistence
+
+    saved(haystack, tmp_path / "graphs" / "a.haywire")
+    haystack.save_haystack("hs1")
+    before = persistence.haystack_path(tmp_path, "hs1").read_text(encoding="utf-8")
+    saved(haystack, tmp_path / "graphs" / "b.haywire")
+    assert haystack.is_haystack_dirty
+    tier(AccessTier.EDIT)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    _header_save(studio_user, panel, None)
+
+    assert not haystack.is_haystack_dirty
+    assert persistence.haystack_path(tmp_path, "hs1").read_text(encoding="utf-8") != before
+    assert haystack.list_haystacks() == ["hs1"]
+
+
+async def test_an_editor_saves_the_haystack_under_a_new_name(studio_user, studio, haystack, tmp_path, tier):
+    saved(haystack, tmp_path / "graphs" / "a.haywire")
+    tier(AccessTier.EDIT)
+    panel = await open_haystack_editor(studio_user, studio)
+
+    _header_menu(0)(studio_user, panel, None)
+    (popup,) = _open_popups(studio_user)
+    (name,) = [el for el in popup.descendants() if isinstance(el, ui.input)]
+    name.value = "evening"
+    await confirm(studio_user)
+
+    assert haystack.list_haystacks() == ["evening"]
+    assert not haystack.is_haystack_dirty
