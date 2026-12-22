@@ -55,6 +55,14 @@ remaining tests, so one worker can be left with a run of them while the others s
 the last 10 % of a CI run took longer than the first 90 % (#538). With `worksteal` an idle
 worker takes queued tests from a busy one.
 
+**Run the tiers in separate calls.** The browser-last sort (*Browser tests run last*) orders
+the tests each worker collects, but a worker that has run browser tests can still steal async
+tests from another worker's queue, and they fail with `Cannot run the event loop while another
+loop is running`. `tests/tiers_apart.py` stops a `worksteal` run whose selection holds both
+before its first test, and names the two commands. A serial run of both is safe, and so is one
+under `--dist load`, which hands out tests in collection order. One coverage report over both
+tiers: the second call takes `--cov-append` (*Tests* in `docs/guides/development.md`).
+
 ### A parallel hang is a real bug, not flakiness
 
 Going parallel surfaced a genuine deadlock — a Subgraph validating on a
