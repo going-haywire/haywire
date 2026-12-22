@@ -139,6 +139,30 @@ unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 
 `-n 4`, never more, and `--dist worksteal`, as CI runs the tiers. Tiers, parallelism and test traps are in [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
 
+### Where macOS runs
+
+CI (`ci.yml`) runs everything on Linux. It runs both test tiers on macOS too only for a pull
+request that is ready for review and
+
+- is a release PR (a `release/v*` branch, as `/release` opens it),
+- changes a path on the list in the `platforms` job of `ci.yml`: the code that branches on the
+  platform, file watching, library registration and discovery, and the tests of these; the
+  comment above the list says what belongs on it, or
+- carries the `macos` label.
+
+A draft, `master` and a run by hand get no macOS; the [macOS nightly](#the-macos-nightly) tests
+`master` there. The job summary of `platforms` says why a run has macOS or not.
+
+**To ask for macOS** on a pull request that needs it for another reason (a dependency that
+ships per-platform wheels, a test that waits on the clock), the maintainer adds the `macos`
+label; a contributor asks for it in the pull request. Adding the label starts a run at once,
+without a push, and waits for a run still going instead of cancelling it. Any label starts such
+a run: it repeats the Linux jobs, and runs macOS only when the `macos` label is the one reason
+for it. Removing the label takes macOS off from the next push.
+
+The merge guard (`dev/hooks/guard-pr-merge.sh`) wants a macOS check passed only where one ran;
+one that failed or was cancelled blocks the merge like any other check.
+
 ### The macOS nightly
 
 On `master`, `ci.yml` tests on Linux only. Every night `.github/workflows/macos-nightly.yml` runs

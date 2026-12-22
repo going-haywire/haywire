@@ -38,7 +38,7 @@ sequenceDiagram
     alt a Check failed
         Task->>Task: fix, push, ask before a second round
     end
-    Task->>GH: ready → macOS joins
+    Task->>GH: ready → macOS joins if needed
     Task->>Lead: "ready, live check passed"
     Lead->>You: ③ PR, CI, the table: "merge?"
     You->>Lead: "merge"

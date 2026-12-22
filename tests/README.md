@@ -234,6 +234,12 @@ a pan. Wait on the whole state the assertion reads. The same holds outside the
 browser: a fake file watcher waits for the file's text, not for the file to exist
 (`open(path, "x")` creates it empty). Such a test fails once on a busy runner, usually
 macOS in CI, and passes on re-run: suspect the wait before calling it flaky.
+CI runs a pull request's tests on macOS only when it needs them: a release PR, a change to a
+path on CI's list (the code that branches on the platform, file watching, library registration
+and discovery, and their tests), or the `macos` label, which the maintainer adds on request
+([development.md, *Where macOS runs*](../docs/guides/development.md#where-macos-runs)). A
+new test file of such code outside the listed folders is not on the list: ask for the label,
+and propose the file for the list in the pull request.
 
 The other rules:
 

@@ -9,10 +9,17 @@ those leave out.
 
 ## CI
 
-- **Only the Linux jobs can be required checks.** The macOS jobs run once a PR is ready
-  for review, so a draft would never satisfy them.
-- **Marking a PR ready right after opening it can lose the macOS run.** Opening and
-  readying start two CI runs in the same second; the concurrency rule cancels one of
+- **Only the Linux jobs can be required checks.** The macOS jobs run only on a ready PR
+  that is a release PR, changes a listed path or carries the `macos` label
+  (`docs/guides/development.md`, *Where macOS runs*), so most PRs would never satisfy them.
+- **A skipped job counts as passed for a required check**, and the newest run of a check
+  decides. So a run started by a label repeats every Linux job instead of skipping it:
+  skipped, the label's run would turn a failed `lint` green. Its macOS jobs are left out of
+  the matrix instead (no check at all), so an earlier macOS result stands. `labeled` fires
+  for every label, a person's or Dependabot's, not only `macos`; a workflow's own token
+  starts no run (below).
+- **Marking a PR that runs macOS ready right after opening it can lose the macOS run.**
+  Opening and readying start two CI runs in the same second; the concurrency rule cancels one of
   them, and when it cancels the ready run, the macOS jobs show as cancelled (and the PR
   as failing). Mark a draft ready only after its first run has started, or re-run the
   cancelled run (`gh run rerun <id>`).
@@ -64,8 +71,9 @@ those leave out.
   read per session id under `$TMPDIR/claude-haywire-workflow/`.
 - **`guard-pr-merge.sh` reads the PR where the command runs.** It refuses `gh pr merge`
   while the PR is a draft, carries `needs introduction` or `agent files`, has an unresolved
-  review thread, or the newest run of any check has not passed, and, in
-  going-haywire/haywire, until a macOS check has passed. It reads the PR in the repository
+  review thread, or the newest run of any check has not passed, a macOS check that ran
+  among them, and, in the org's libraries (whose CI runs macOS on every ready PR), until a
+  macOS check has passed. It reads the PR in the repository
   `--repo` / `-R` names, otherwise in the session's current folder (the hook payload's
   `cwd`) or the last `cd <dir>` before the merge in the same command. A repository outside
   the org's rule may report no checks. The user merges by hand to override it.

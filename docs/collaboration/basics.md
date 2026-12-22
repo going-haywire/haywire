@@ -58,7 +58,7 @@ merges a change; afterwards the task deletes its branch with `finish`.
 
 **8 · CI** (*continuous integration*). A robot that, on every change to a PR, installs the
 code on a fresh computer, runs every test and marks the PR passed or failed. Nothing is
-merged unless it passed: on Linux for a draft, on Linux and macOS once ready.
+merged unless it passed: on Linux, and on macOS too once the PR is ready and needs it.
 
 **9 · Workflow file.** The robot's instructions: when to start (a PR, a merge, a button,
 a timer) and what to do. It lives in the repository (`.github/workflows/`), so changing it
