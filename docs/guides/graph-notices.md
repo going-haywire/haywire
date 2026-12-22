@@ -12,7 +12,7 @@ see-also:
 
 ## 1. What the user sees
 
-A **graph notice** is a message a library posts about one open graph. In the **Haystack** editor, a row whose graph has notices shows a notice icon with a count beside play. Clicking it opens a popup that lists every notice. A notice with an action shows its button, such as **Show in Models**, but only to a session that meets the notice's `requires` tier. A notice marked `dismissable` has a dismiss button; dismissal hides it in that editor only.
+A **graph notice** is a message a library posts about one open graph. In the **Haystack** editor, a row whose graph has notices shows one notice icon beside play, in the warning colour and without a count. When every notice on the row brings the same icon, the row shows that one (the models needs-list brings the models icon); otherwise it shows the generic notice icon. Hovering it lists the notices' texts; clicking it opens a popup that lists every notice. A notice with an action shows its button, such as **Show in Models**, but only to a session that meets the notice's `requires` tier. A notice marked `dismissable` has a dismiss button; dismissal hides it in that editor only.
 
 Notices never disable play. Two producers exist today: the models **needs-list** (models the graph refers to that this machine does not have) and the load-time library compatibility findings (a library version differing from the one the graph was saved with).
 
