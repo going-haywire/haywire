@@ -1,6 +1,6 @@
 ---
 name: graph-notices-are-a-library-extensible-store
-description: GraphAppState holds notices that any library posts about an open graph; the haystack row shows them as an icon with a count and a popup with each notice's action
+description: GraphAppState holds notices that any library posts about an open graph; the haystack row shows them as a warning-coloured icon and a popup with each notice's action
 status: accepted
 see-also: ADR-0067
 ---
@@ -20,6 +20,7 @@ see-also: ADR-0067
 - **D3** `GraphAppState` also offers a zero-argument listener fired when graphs open or close, so a producer can re-walk them.
 - **D4** A payload-free cross-session signal, `GraphNoticesChanged`, tells editors to re-read the store.
 - **D5** The haystack row shows an icon with the count beside play; its popup lists each notice and its action. The action shows only to sessions that meet `requires`.
+  - **Amended 2026-11-01** (`6c69a604a`; recorded 2026-12-22, [#572](https://github.com/going-haywire/haywire/issues/572)): the count was dropped in the owner's live check of the models library (the commit's "live-check UX"). The icon now says what the notices are about instead of how many there are: a notice may carry its own icon (the needs-list's is the models icon), the row shows it in the warning colour, and its tooltip and popup list the texts. The commit records no other reason.
 - **D6** Play is never disabled by a notice. A dismissable notice is dismissed per editor; the store keeps it.
 - **D7** Two producers exist: the models needs-list, and the load-time library compatibility findings.
 
