@@ -39,12 +39,13 @@ if TYPE_CHECKING:
 class GraphRunSettingsPanel(BasePanel):
     """Renders the GraphRunSettings of the haystack graph the active graph belongs to.
 
-    Inside a Group the active graph is the Group's interior, which has no run settings of
-    its own: the panel shows those of the document holding it (``file_container``).
+    A Group has no run settings of its own: inside one, at any depth, the panel shows
+    those of the graph holding it, under that graph's name.
     """
 
     @classmethod
     def poll(cls, ctx: SessionContext) -> bool:
+        # Inside a Group the active graph is its interior; file_container resolves the document.
         return isinstance(file_container(ctx), GraphEntry)
 
     def draw(
