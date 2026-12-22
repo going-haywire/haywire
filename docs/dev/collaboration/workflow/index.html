@@ -6175,7 +6175,10 @@ them.</p>
 <h2 id="finishing-as-the-maintainer">Finishing as the maintainer<a class="headerlink" href="#finishing-as-the-maintainer" title="Permanent link">&para;</a></h2>
 <ol>
 <li>When the work is done and its live check, if one was due, has no failed Check
-   (<em>Live check</em>), mark the PR ready: <code>gh pr ready &lt;n&gt;</code>. macOS joins the checks.</li>
+   (<em>Live check</em>), mark the PR ready: <code>gh pr ready &lt;n&gt;</code>. macOS joins the checks when the PR
+   needs it: a release PR, a change to a path on CI's list, or the <code>macos</code> label, which the
+   maintainer adds to ask for it
+   (<a href="https://github.com/going-haywire/haywire/blob/master/docs/guides/development.md#where-macos-runs">development.md, <em>Where macOS runs</em></a>).</li>
 <li>Ask the user to review, as in <em>Asking the user for a decision</em>, with the last live
    check round's table, or why there was none.</li>
 <li>Merge only on the user's word ("merge"), and only once the checks are green. A release

@@ -2705,6 +2705,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#where-macos-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where macOS runs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-macos-nightly" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5775,6 +5786,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#where-macos-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where macOS runs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-macos-nightly" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5960,6 +5982,26 @@ run it locally (it rewrites <code>uv.lock</code> and <code>.venv</code>, so the 
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">unset</span><span class="w"> </span>UV_RESOLUTION<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>uv.lock<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>uv<span class="w"> </span>sync<span class="w"> </span>--all-extras<span class="w"> </span>--dev
 </span></code></pre></div>
 <p><code>-n 4</code>, never more, and <code>--dist worksteal</code>, as CI runs the tiers. Tiers, parallelism and test traps are in <a href="https://github.com/going-haywire/haywire/blob/master/tests/README.md">tests/README.md</a>.</p>
+<h3 id="where-macos-runs">Where macOS runs<a class="headerlink" href="#where-macos-runs" title="Permanent link">&para;</a></h3>
+<p>CI (<code>ci.yml</code>) runs everything on Linux. It runs both test tiers on macOS too only for a pull
+request that is ready for review and</p>
+<ul>
+<li>is a release PR (a <code>release/v*</code> branch, as <code>/release</code> opens it),</li>
+<li>changes a path on the list in the <code>platforms</code> job of <code>ci.yml</code>: the code that branches on the
+  platform, file watching, library registration and discovery, and the tests of these; the
+  comment above the list says what belongs on it, or</li>
+<li>carries the <code>macos</code> label.</li>
+</ul>
+<p>A draft, <code>master</code> and a run by hand get no macOS; the <a href="#the-macos-nightly">macOS nightly</a> tests
+<code>master</code> there. The job summary of <code>platforms</code> says why a run has macOS or not.</p>
+<p><strong>To ask for macOS</strong> on a pull request that needs it for another reason (a dependency that
+ships per-platform wheels, a test that waits on the clock), the maintainer adds the <code>macos</code>
+label; a contributor asks for it in the pull request. Adding the label starts a run at once,
+without a push, and waits for a run still going instead of cancelling it. Any label starts such
+a run: it repeats the Linux jobs, and runs macOS only when the <code>macos</code> label is the one reason
+for it. Removing the label takes macOS off from the next push.</p>
+<p>The merge guard (<code>dev/hooks/guard-pr-merge.sh</code>) wants a macOS check passed only where one ran;
+one that failed or was cancelled blocks the merge like any other check.</p>
 <h3 id="the-macos-nightly">The macOS nightly<a class="headerlink" href="#the-macos-nightly" title="Permanent link">&para;</a></h3>
 <p>On <code>master</code>, <code>ci.yml</code> tests on Linux only. Every night <code>.github/workflows/macos-nightly.yml</code> runs
 both tiers there on macOS, with the commands and limits of CI's macOS jobs. By hand: <em>Actions →

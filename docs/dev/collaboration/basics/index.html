@@ -5844,7 +5844,7 @@ merges a change; afterwards the task deletes its branch with <code>finish</code>
 <h2 id="robots-that-check-the-work">Robots that check the work<a class="headerlink" href="#robots-that-check-the-work" title="Permanent link">&para;</a></h2>
 <p><strong>8 · CI</strong> (<em>continuous integration</em>). A robot that, on every change to a PR, installs the
 code on a fresh computer, runs every test and marks the PR passed or failed. Nothing is
-merged unless it passed: on Linux for a draft, on Linux and macOS once ready.</p>
+merged unless it passed: on Linux, and on macOS too once the PR is ready and needs it.</p>
 <p><strong>9 · Workflow file.</strong> The robot's instructions: when to start (a PR, a merge, a button,
 a timer) and what to do. It lives in the repository (<code>.github/workflows/</code>), so changing it
 goes through a PR like any other change.</p>
