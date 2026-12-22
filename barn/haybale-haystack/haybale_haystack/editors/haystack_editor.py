@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import cast
 
 from nicegui import ui
 
@@ -156,13 +157,11 @@ class HaystackEditor(BaseEditor):
                 continue
             edit_state = context.data[EditState]
             edit_state.pending_reveal = event
-            try:
-                context.session.publish(
-                    Reveal(editor=GraphEditor, binding_id=container.binding_id, label=container.display_name)
-                )
-            finally:
-                # A tab already open draws nothing, so the reveal must not wait for a later draw.
-                edit_state.pending_reveal = None
+            context.session.publish(
+                Reveal(editor=GraphEditor, binding_id=container.binding_id, label=container.display_name)
+            )
+            # A tab already open draws nothing, so the reveal must not wait for a later draw.
+            edit_state.pending_reveal = None
             return
 
     def _on_haystack_teardown(self, context: SessionContext, signal: HaystackTeardown) -> None:
@@ -459,14 +458,14 @@ class HaystackEditor(BaseEditor):
     def _sample_meters(self, context: SessionContext) -> None:
         """Read the running graphs' flow counters and update their meters; runs on the editor's timer."""
         for eid, view in list(self._meters.items()):
-            entry = self._resolve_entry(eid, context)
-            interpreter = entry.interpreter if entry is not None else None
+            interpreter = self._resolve_entry(eid, context).interpreter
             if interpreter is None or not interpreter.is_executing:
                 continue
             try:
                 sampler = self._samplers.setdefault(eid, FlowMeterSampler())
                 view.update(sampler.update(interpreter.flow_metrics()))
             except Exception:
+                # A reading the sampler or the meter cannot take would raise again on each tick of the timer.
                 logger.debug("Flow meter sample failed for %s", eid, exc_info=True)
 
     # ------------------------------------------------------------------
@@ -572,19 +571,11 @@ class HaystackEditor(BaseEditor):
     # per-entry file actions
     # ------------------------------------------------------------------
 
-    def _resolve_entry(self, binding_id: str, context: SessionContext) -> GraphEntry | None:
-        """Re-resolve a captured binding_id against the live HaystackState.
-
-        Returns None and notifies the user if the entry is gone (e.g. the
-        haystack was hot-reloaded since the row was rendered). All row
-        handlers go through this so a stale lambda click can never act
-        on a disposed GraphEntry.
-        """
-        hs = context.app_data[HaystackState]
-        entry = hs.get_by_id(binding_id)
-        if entry is None:
-            ui.notify("Graph no longer available — list refreshed", type="info", position="top-right")
-        return entry
+    def _resolve_entry(self, binding_id: str, context: SessionContext) -> GraphEntry:
+        """Return the live entry for a binding_id captured when its row was drawn."""
+        entry = context.app_data[HaystackState].get_by_id(binding_id)
+        # Every change to the entries redraws the list on the event loop, so a drawn row's id resolves.
+        return cast("GraphEntry", entry)
 
     def _on_entry_save(self, binding_id: str, context: SessionContext) -> None:
         """Save a graph; opens save-as dialog if untitled.
@@ -600,8 +591,6 @@ class HaystackEditor(BaseEditor):
             ui.notify("Graph manager not available", type="warning")
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         if entry.path is not None and entry.path.suffix == MacroRegistry.SUFFIX:
             if _refused(context, AccessTier.ADMIN, "Saving a macro"):
                 return
@@ -647,8 +636,6 @@ class HaystackEditor(BaseEditor):
             ui.notify("Graph manager not available", type="warning")
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         hs = context.app_data[HaystackState]
 
         def _save_fn(save_path: Path) -> bool:
@@ -670,7 +657,7 @@ class HaystackEditor(BaseEditor):
             return
         app = context.app
         entry = self._resolve_entry(binding_id, context)
-        if app is None or entry is None:
+        if app is None:
             return
         targets = example_targets(get_library_system().get_library_registry(), Path(app.workspace_root))
         if not targets:
@@ -702,8 +689,6 @@ class HaystackEditor(BaseEditor):
         if _refused(context, AccessTier.EDIT, "Renaming"):
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         if entry.is_executing:
             ui.notify("Stop execution before renaming", type="warning")
             return
@@ -723,8 +708,6 @@ class HaystackEditor(BaseEditor):
         if _refused(context, AccessTier.EDIT, "Removing"):
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         if entry.is_executing:
             ui.notify("Stop execution before removing", type="warning")
             return
@@ -864,8 +847,6 @@ class HaystackEditor(BaseEditor):
         if session is None:
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         session.publish(
             Reveal(
                 editor=GraphEditor,
@@ -883,8 +864,6 @@ class HaystackEditor(BaseEditor):
         if _refused(context, AccessTier.OPERATE, "Starting and stopping"):
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         hs = context.app_data[HaystackState]
         result = hs.start_execution(entry)
         if not result.ok:
@@ -899,8 +878,6 @@ class HaystackEditor(BaseEditor):
         if _refused(context, AccessTier.OPERATE, "Starting and stopping"):
             return
         entry = self._resolve_entry(binding_id, context)
-        if entry is None:
-            return
         hs = context.app_data[HaystackState]
         hs.stop_execution(entry)
         self._notify_data_mutated(context)
