@@ -1,0 +1,115 @@
+# Both test tiers on macOS, every night on master, where ci.yml runs Linux only. A failing
+# night opens an issue or comments on the open one; a green night after it says so there.
+# scripts/report_macos_nightly.py decides; docs/guides/development.md, *The macOS nightly*,
+# says what to do with the issue.
+#
+# By hand (workflow_dispatch) it runs on any branch of this repository; the report of a
+# branch other than master writes nothing and shows in the job summary what it would write.
+#
+# A job GitHub finds no macOS runner for is no failure: ci-rerun-lost.yml reruns it once, and
+# only a second night in a row without a result reaches the issue.
+name: macOS nightly
+
+on:
+  # GitHub starts schedules hours late at times; nothing depends on the hour.
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+
+# One run of a branch at a time, so two reports never open two issues.
+concurrency:
+  group: macos-nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+# The jobs that run tests are read-only, and no checkout keeps the token in .git/config.
+# Only the report, which runs no test, may write issues (ADR 0080).
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  # `tests` and `browser` run as ci.yml's macOS jobs of the same names do: same install, same
+  # commands, same limits, same reports. Keep them in step with ci.yml. The report finds the
+  # jobs and their JUnit files by name (JOBS in the script).
+  tests:
+    name: tests (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --all-extras --dev
+      - name: pytest (not browser, not perf)
+        run: >
+          uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
+          --junitxml=reports/tests-macos-latest.xml
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-macos-latest
+          path: reports/
+
+  browser:
+    name: browser (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install ${{ env.PYTHON_VERSION }}
+      - run: uv sync --all-extras --dev
+      - name: Install Chromium
+        run: uv run playwright install --with-deps chromium
+      - name: pytest (browser)
+        run: >
+          uv run pytest -m browser -n 4 --dist worksteal -q --maxfail=0
+          --junitxml=reports/browser-macos-latest.xml
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-macos-latest
+          path: reports/
+
+  report:
+    name: report
+    needs: [tests, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # the jobs of this run and the runs before it
+      checks: read # the annotation that tells a lost job
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      # Read as data by the script. A job that ended before pytest did uploaded none.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-macos-latest'
+          path: reports
+          merge-multiple: true
+      - name: Report
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: >
+          python3 scripts/report_macos_nightly.py "$REPO" "$RUN_ID"
+          --reports reports --summary "$GITHUB_STEP_SUMMARY"

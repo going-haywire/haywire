@@ -17,7 +17,8 @@ Maintenance scripts run by humans or CI.
 | `release_sweep.py`          | Report what a release means for the organisation's libraries.        |
 | `finish.py`                 | Delete a merged branch's local and remote branch and its worktree.   |
 | `tasks.py`                  | List the tasks in flight: worktrees, their PRs and agent sessions.   |
-| `rerun_lost_jobs.py`        | Rerun, once, the macOS jobs GitHub lost in a CI run (`ci-rerun-lost.yml`); `--dry-run` checks a run. |
+| `rerun_lost_jobs.py`        | Rerun, once, the macOS jobs GitHub lost in a CI run or a macOS nightly (`ci-rerun-lost.yml`); `--dry-run` checks a run. |
+| `report_macos_nightly.py`   | Report a run of the macOS nightly in its issue (`macos-nightly.yml`); `--dry-run` shows what it would write. [development.md](../docs/guides/development.md#the-macos-nightly) says what to do with the issue. |
 
 `worktree_setup.py`, `finish.py` and `tasks.py` are links to the copies in `dev/scripts/`, which the org's library
 repositories reach through the core clone beside them; edit them there.

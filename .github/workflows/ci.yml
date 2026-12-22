@@ -1,22 +1,31 @@
 # The gate for master: lint, types, the docs build, both test tiers and the tests at the
 # dependency floors, side by side.
 # Runs on every pull request and on master. CI runs every test (--maxfail=0 overrides
-# pyproject's 5) so one run shows every failure. A draft PR runs on Linux only; once it is
-# ready for review, the test tiers run on macOS too. A newer push cancels the run of
-# an older one on the same branch. A macOS job GitHub found no runner for is rerun once
-# by ci-rerun-lost.yml. See .insights/project_pr_workflow.md.
+# pyproject's 5) so one run shows every failure. Everything runs on Linux. The test tiers
+# run on macOS too only on a pull request that is ready for review and is a release PR
+# (a release/v* branch), carries the `macos` label, or changes a path on the list in the
+# `platforms` job; never on a draft or on master, which macos-nightly.yml tests every night.
+# Adding a label to a pull request starts a run: in it macOS runs only when the `macos`
+# label is what selects it, so a run that already has macOS is not repeated. A newer push
+# cancels the run of an older one on the same branch; a label's run waits for the run
+# still going instead. A macOS job GitHub found no runner for is rerun once by
+# ci-rerun-lost.yml. See .insights/project_pr_workflow.md and docs/guides/development.md,
+# *Where macOS runs*.
 name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [master]
   workflow_dispatch:
 
+# A label's run never cancels: it queues behind the run in progress. GitHub keeps one
+# queued run per group, so a second label replaces the first one's queued run; the
+# `platforms` job reads the PR's labels, not the one just added, so nothing is lost.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && github.event.action != 'labeled' }}
 
 # Read-only: a fork's pull request runs this file as the fork wrote it. Anything that
 # writes back (the test report) is in test-results.yml.
@@ -128,13 +137,112 @@ jobs:
         # The paths are [tool.mypy] files in pyproject.toml.
         run: uv run mypy
 
+  # Where the test tiers run: Linux always, macOS as the header says. A label's run reruns
+  # the Linux jobs too: a skipped job would count as passed for the required checks.
+  platforms:
+    name: platforms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      os: ${{ steps.decide.outputs.os }}
+    steps:
+      # The merge commit GitHub tests; its first parent is the base, so the diff between
+      # the two is what the PR changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'macos') }}
+        run: |
+          set -euo pipefail
+          # The paths that need macOS. A file belongs here when it branches on the platform,
+          # or when it depends on what the filesystem does: file watching (FSEvents on macOS,
+          # inotify on Linux) and library registration and discovery (the order a directory
+          # lists in). Each comes with its own tests. Issue #538 decided the list; the owner
+          # adds or removes a path. A PR that needs macOS for another reason gets the label.
+          listed=(
+            # Production code that branches on the platform.
+            barn/haybale-audio/haybale_audio/io/
+            barn/haybale-audio/haybale_audio/states/devices_state.py
+            barn/haybale-audio/haybale_audio/editors/devices_editor.py
+            packages/haywire-core/src/haywire/core/marketstall/platform.py
+            packages/haywire-core/src/haywire/core/marketstall/requirement.py
+            packages/haywire-core/src/haywire/core/library/dep_detect.py
+            packages/haywire-core/src/haywire/core/library/dep_edit.py
+            packages/haywire-core/src/haywire/core/publishing/pipeline/steps/dependencies.py
+            packages/haywire-core/src/haywire/core/publishing/manifest/errors.py
+            packages/haywire-core/src/haywire/ui/utils.py
+            packages/haywire-studio/src/haywire_studio/network/tls_operations.py
+            barn/haybale-models/haybale_models/sources/caches.py
+            dev/scripts/studio.py
+            # File watching: libraries' hot reload, and the settings file.
+            packages/haywire-core/src/haywire/core/library/file_watcher.py
+            packages/haywire-core/src/haywire/core/settings/persistence.py
+            # Library registration and discovery.
+            packages/haywire-core/src/haywire/core/library/registry.py
+            packages/haywire-core/src/haywire/core/library/discovery.py
+            packages/haywire-core/src/haywire/core/library/decorator.py
+            packages/haywire-core/src/haywire/core/registry/folder_scan.py
+            # The tests of all of these.
+            tests/audio/
+            tests/marketstall/test_platform.py
+            tests/test_library_browser_os_gating.py
+            tests/marketstall/test_generate_marketstall_requires.py
+            tests/test_dep_detect.py
+            tests/share_pipeline/test_dependencies_step.py
+            tests/test_share_os_field.py
+            tests/ui/errors/test_open_file_in_editor.py
+            tests/studio/test_network/test_tls_operations.py
+            tests/test_ssl_cli.py
+            tests/models/test_cache_sources.py
+            tests/scripts/test_studio.py
+            tests/core/test_libraries/
+            tests/core/test_settings/test_persistence.py
+            tests/core/test_settings/test_settings_file_watcher.py
+            tests/core/test_registry/test_folder_scan.py
+          )
+          reasons=()
+          summary="Linux only."
+          if [ "$EVENT" = pull_request ] && [ "$DRAFT" = false ]; then
+            case "$HEAD_REF" in release/v*) reasons+=("a release PR") ;; esac
+            changed=$(git diff --name-only HEAD^1 HEAD -- "${listed[@]}")
+            [ -z "$changed" ] || reasons+=("it changes a listed path")
+            # A label's run adds macOS only where the label is the one reason for it; where a
+            # release or a path selects macOS, the run before this one had it already.
+            if [ "$ACTION" = labeled ] && [ "${#reasons[@]}" -gt 0 ]; then
+              summary="Linux only: a label's run, and the run before it had macOS (${reasons[0]})."
+              reasons=()
+            elif [ "$LABELLED" = true ]; then
+              reasons+=("the macos label")
+            fi
+          fi
+          if [ "${#reasons[@]}" -gt 0 ]; then
+            echo 'os=["ubuntu-24.04", "macos-latest"]' >> "$GITHUB_OUTPUT"
+            summary="macOS runs: $(printf '%s; ' "${reasons[@]}")"
+          else
+            echo 'os=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+          fi
+          echo "$summary" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${changed:-}" ]; then
+            { echo; echo 'Listed paths this PR changes:'; echo '```'; echo "$changed"; echo '```'; } \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   tests:
     name: tests (${{ matrix.os }})
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        # macOS joins once a PR is ready for review.
-        os: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.draft) && fromJSON('["ubuntu-24.04", "macos-latest"]') || fromJSON('["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -186,11 +294,11 @@ jobs:
 
   browser:
     name: browser (${{ matrix.os }})
+    needs: platforms
     strategy:
       fail-fast: false
       matrix:
-        # macOS joins once a PR is ready for review.
-        os: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.draft) && fromJSON('["ubuntu-24.04", "macos-latest"]') || fromJSON('["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

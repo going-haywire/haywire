@@ -239,7 +239,10 @@ them.
 ## Finishing as the maintainer
 
 1. When the work is done and its live check, if one was due, has no failed Check
-   (*Live check*), mark the PR ready: `gh pr ready <n>`. macOS joins the checks.
+   (*Live check*), mark the PR ready: `gh pr ready <n>`. macOS joins the checks when the PR
+   needs it: a release PR, a change to a path on CI's list, or the `macos` label, which the
+   maintainer adds to ask for it
+   ([development.md, *Where macOS runs*](https://github.com/going-haywire/haywire/blob/master/docs/guides/development.md#where-macos-runs)).
 2. Ask the user to review, as in *Asking the user for a decision*, with the last live
    check round's table, or why there was none.
 3. Merge only on the user's word ("merge"), and only once the checks are green. A release

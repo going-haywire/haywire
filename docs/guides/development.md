@@ -114,6 +114,17 @@ uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q   # whole n
 uv run pytest -m browser -n 4 --dist worksteal -q                      # browser tier, ~2 min
 ```
 
+Run the tiers in separate calls: under `--dist worksteal` a worker that has run browser tests
+can take async tests from another worker, and they fail
+([tests/README.md, *Parallelism*](https://github.com/going-haywire/haywire/blob/master/tests/README.md#parallelism)).
+A `worksteal` run that holds both stops before its first test. For one coverage report over
+both tiers, the second call appends to the first:
+
+```sh
+uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --cov=haywire --cov-report=
+uv run pytest -m browser -n 4 --dist worksteal -q --cov=haywire --cov-append --cov-report=term
+```
+
 The `floors` CI job runs the non-browser tier with every direct requirement at its floor
 ([ADR 0095](../adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md)). To
 run it locally (it rewrites `uv.lock` and `.venv`, so the last line puts both back):
@@ -127,6 +138,59 @@ unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 ```
 
 `-n 4`, never more, and `--dist worksteal`, as CI runs the tiers. Tiers, parallelism and test traps are in [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
+
+### Where macOS runs
+
+CI (`ci.yml`) runs everything on Linux. It runs both test tiers on macOS too only for a pull
+request that is ready for review and
+
+- is a release PR (a `release/v*` branch, as `/release` opens it),
+- changes a path on the list in the `platforms` job of `ci.yml`: the code that branches on the
+  platform, file watching, library registration and discovery, and the tests of these; the
+  comment above the list says what belongs on it, or
+- carries the `macos` label.
+
+A draft, `master` and a run by hand get no macOS; the [macOS nightly](#the-macos-nightly) tests
+`master` there. The job summary of `platforms` says why a run has macOS or not.
+
+**To ask for macOS** on a pull request that needs it for another reason (a dependency that
+ships per-platform wheels, a test that waits on the clock), the maintainer adds the `macos`
+label; a contributor asks for it in the pull request. Adding the label starts a run at once,
+without a push, and waits for a run still going instead of cancelling it. Any label starts such
+a run: it repeats the Linux jobs, and runs macOS only when the `macos` label is the one reason
+for it. Removing the label takes macOS off from the next push.
+
+The merge guard (`dev/hooks/guard-pr-merge.sh`) wants a macOS check passed only where one ran;
+one that failed or was cancelled blocks the merge like any other check.
+
+### The macOS nightly
+
+On `master`, `ci.yml` tests on Linux only. Every night `.github/workflows/macos-nightly.yml` runs
+both tiers there on macOS, with the commands and limits of CI's macOS jobs. By hand: *Actions →
+macOS nightly → Run workflow*; on a branch other than `master` its report writes nothing and
+shows in the job summary what it would write.
+
+`scripts/report_macos_nightly.py` reports a night that is not green in an issue by
+`github-actions`, *The nightly macOS run on master is not green*:
+
+- **A failing night** opens the issue, or comments on the open one: the commit, the run, the
+  failed jobs and tests, and since when the nightly fails. A job that runs into its time limit
+  failed too.
+- **A night without a result**, usually because GitHub found no macOS runner, is no failure. The
+  lost jobs are rerun once (`ci-rerun-lost.yml`), and the job summary says so. The second such
+  night in a row goes to the issue as *no result*.
+- **The first green night after either** comments *green again*.
+
+What to do with the issue:
+
+1. **A failure**: compare the commit under *Failing since* with the last green run; the cause is
+   usually a change between the two. For a test that fails on some nights only, suspect its wait
+   first: [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md#waiting).
+   Fix it in a pull request, then wait for the next night or run the workflow by hand on `master`.
+2. **No result** needs no code change: run the workflow by hand on `master`, and look at
+   [GitHub's status page](https://www.githubstatus.com) if that finds no runner either.
+3. **Close the issue** once it is dealt with; nothing closes it for you. The next failing night
+   opens a new one.
 
 ## Build packages and docs
 

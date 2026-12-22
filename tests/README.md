@@ -55,6 +55,14 @@ remaining tests, so one worker can be left with a run of them while the others s
 the last 10 % of a CI run took longer than the first 90 % (#538). With `worksteal` an idle
 worker takes queued tests from a busy one.
 
+**Run the tiers in separate calls.** The browser-last sort (*Browser tests run last*) orders
+the tests each worker collects, but a worker that has run browser tests can still steal async
+tests from another worker's queue, and they fail with `Cannot run the event loop while another
+loop is running`. `tests/tiers_apart.py` stops a `worksteal` run whose selection holds both
+before its first test, and names the two commands. A serial run of both is safe, and so is one
+under `--dist load`, which hands out tests in collection order. One coverage report over both
+tiers: the second call takes `--cov-append` (*Tests* in `docs/guides/development.md`).
+
 ### A parallel hang is a real bug, not flakiness
 
 Going parallel surfaced a genuine deadlock — a Subgraph validating on a
@@ -226,6 +234,12 @@ a pan. Wait on the whole state the assertion reads. The same holds outside the
 browser: a fake file watcher waits for the file's text, not for the file to exist
 (`open(path, "x")` creates it empty). Such a test fails once on a busy runner, usually
 macOS in CI, and passes on re-run: suspect the wait before calling it flaky.
+CI runs a pull request's tests on macOS only when it needs them: a release PR, a change to a
+path on CI's list (the code that branches on the platform, file watching, library registration
+and discovery, and their tests), or the `macos` label, which the maintainer adds on request
+([development.md, *Where macOS runs*](../docs/guides/development.md#where-macos-runs)). A
+new test file of such code outside the listed folders is not on the list: ask for the label,
+and propose the file for the list in the pull request.
 
 The other rules:
 
