@@ -114,6 +114,17 @@ uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q   # whole n
 uv run pytest -m browser -n 4 --dist worksteal -q                      # browser tier, ~2 min
 ```
 
+Run the tiers in separate calls: under `--dist worksteal` a worker that has run browser tests
+can take async tests from another worker, and they fail
+([tests/README.md, *Parallelism*](https://github.com/going-haywire/haywire/blob/master/tests/README.md#parallelism)).
+A `worksteal` run that holds both stops before its first test. For one coverage report over
+both tiers, the second call appends to the first:
+
+```sh
+uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --cov=haywire --cov-report=
+uv run pytest -m browser -n 4 --dist worksteal -q --cov=haywire --cov-append --cov-report=term
+```
+
 The `floors` CI job runs the non-browser tier with every direct requirement at its floor
 ([ADR 0095](../adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md)). To
 run it locally (it rewrites `uv.lock` and `.venv`, so the last line puts both back):

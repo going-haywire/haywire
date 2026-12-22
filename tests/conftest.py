@@ -27,6 +27,7 @@ from haywire.core.types.registry import TypeRegistry
 from haywire.core.undo.config import UndoConfig
 from haywire.core.undo.history_manager import HistoryManager
 from haywire.core.undo.interfaces import IHistoryManager
+from tests.tiers_apart import TiersApart
 
 if TYPE_CHECKING:
     from haywire.core.edge.edge_wrapper import EdgeWrapper
@@ -64,7 +65,7 @@ class _BrowserTestsLast:
 
 
 def pytest_configure(config):
-    """Register custom markers and the browser-last ordering plugin."""
+    """Register custom markers, the browser-last ordering plugin and the tiers-apart guard."""
     config.addinivalue_line("markers", "unit: Unit tests (fast, isolated)")
     config.addinivalue_line("markers", "integration: Integration tests (slower, full system)")
     config.addinivalue_line("markers", "slow: Slow running tests")
@@ -75,6 +76,8 @@ def pytest_configure(config):
         "browser: Playwright browser tests (auto-applied to tests/ui/harness/; always run last)",
     )
     config.pluginmanager.register(_BrowserTestsLast(), "browser-tests-last")
+    # The sort holds in a serial run and under --dist load, not under worksteal.
+    config.pluginmanager.register(TiersApart(), "tiers-apart")
 
 
 @pytest.hookimpl(tryfirst=True)
