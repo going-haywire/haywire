@@ -827,8 +827,21 @@ class Slot(ABC):
         self._refresh_bar()
 
     def set_size(self, size_px: int) -> None:
-        """Store the drag-resize result in ``self._size``."""
+        """Store the drag-resize result in ``self._size`` and in the style of the box it sizes.
+
+        The browser has sized the box already. The server's style follows it, so the
+        next update of the box (folding the slot and opening it again) sends the
+        dragged size, not the first one: since NiceGUI 4.2 an update writes every
+        style key again (.insights/feedback_nicegui42_style_reapplied.md).
+        """
         self._size = int(size_px)
+        box, size_property = self._sized_box()
+        if box is not None:
+            box.style(f"{size_property}: {self._size}px")
+
+    def _sized_box(self) -> tuple[ui.element | None, str]:
+        """The box the drag-resize sizes, and the style property it sets on it."""
+        return self._area_parent_box, "width" if self._is_horizontal else "height"
 
     # ------------------------------------------------------------------
     # Mutation methods

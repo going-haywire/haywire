@@ -417,6 +417,8 @@ export default {
     mounted() {
         console.log('GraphCanvas Vue component mounted with container ID:', this.containerId);
         this._pendingNodeIds = new Set();
+        // Card element -> its NiceGUI element id. See _serverStyleOf.
+        this._cardElementIds = new WeakMap();
         // Selected or active nodes not in the DOM yet. See _applyNodeMarks.
         this._nodesAwaitingMarks = new Set();
         // Edges whose pins were not reachable when the batch arrived, by
@@ -970,8 +972,8 @@ export default {
                 // shrink doesn't slide the node.
                 if (movesX) left = Math.max(this.originX, startLeft + (startW - actualW));
                 if (movesY) top = Math.max(this.originY, startTop + (startH - actualH));
-                container.style.left = left + 'px';
-                container.style.top = top + 'px';
+                this._setCardStyle(container, 'left', left + 'px');
+                this._setCardStyle(container, 'top', top + 'px');
                 this.resizeGadget.left = left; this.resizeGadget.top = top;
                 this.resizeGadget.width = actualW; this.resizeGadget.height = actualH;
                 this._updateEdgesForNode(nodeId);
@@ -1343,6 +1345,34 @@ export default {
             }
         },
 
+        // Write a style on a node card that NiceGUI also keeps. Since NiceGUI 4.2 Vue gets an
+        // element's server style as an object and writes every key of it again on each
+        // re-render, so a card's left/top/cursor written here alone snaps back to the server's
+        // value until the server's own update lands. Writing the value into NiceGUI's copy of
+        // the style too, raw so it causes no render, makes a re-render write the same value
+        // (.insights/feedback_nicegui42_style_reapplied.md).
+        _setCardStyle(card, property, value) {
+            card.style.setProperty(property, value);
+            const style = this._serverStyleOf(card);
+            if (style && property in style) style[property] = value;
+        },
+
+        // NiceGUI's raw style object of one of this canvas's cards, or null. The card's DOM id
+        // is the node id, not NiceGUI's, so it is found among the canvas's own children: a page
+        // can hold two canvases with the same node id (a level's hidden view).
+        _serverStyleOf(card) {
+            if (typeof mounted_app === 'undefined' || !mounted_app) return null;
+            const elements = Vue.toRaw(mounted_app.elements);
+            let id = this._cardElementIds.get(card);
+            if (elements[id]?.props?.id !== card.id) {
+                const canvas = elements[parseHtmlId(this.$el.id)];
+                id = canvas?.slots?.default?.ids?.find(child => elements[child]?.props?.id === card.id);
+                if (id === undefined) return null;
+                this._cardElementIds.set(card, id);
+            }
+            return Vue.toRaw(elements[id].style) || null;
+        },
+
         // Sync event handlers (keeping these as-is for backward compatibility)
         _syncNodePosition(data) {
             const { nodeId, position } = data;
@@ -1354,8 +1384,8 @@ export default {
                 // restores a position the browser moved on its own (a refused drag), its
                 // style is unchanged, so that update patches nothing.
                 if (position) {
-                    nodeElement.style.left = `${position.x}px`;
-                    nodeElement.style.top = `${position.y}px`;
+                    this._setCardStyle(nodeElement, 'left', `${position.x}px`);
+                    this._setCardStyle(nodeElement, 'top', `${position.y}px`);
                 }
                 this._updateEdgesForNode(nodeId);
                 // Server-driven move (undo/redo, arrange, farmhand): keep the
@@ -2380,7 +2410,7 @@ export default {
                 // Add visual feedback
                 this.dragState.draggedElements.forEach(element => {
                     if (element.type === 'node') {
-                        element.element.style.cursor = 'grabbing';
+                        this._setCardStyle(element.element, 'cursor', 'grabbing');
                         element.element.classList.add('dragging-node');
                     }
                 });
@@ -2402,8 +2432,8 @@ export default {
                         const newX = Math.max(this.originX, Math.min(snap(startPos.x + canvasDeltaX), this.canvasWidth - 100));
                         const newY = Math.max(this.originY, Math.min(snap(startPos.y + canvasDeltaY), this.canvasHeight - 100));
 
-                        element.element.style.left = `${newX}px`;
-                        element.element.style.top = `${newY}px`;
+                        this._setCardStyle(element.element, 'left', `${newX}px`);
+                        this._setCardStyle(element.element, 'top', `${newY}px`);
                         this._updateEdgesForNode(element.id);
                         // Keep the resize gadget glued to the node it tracks
                         // (the drag writes style directly — no observer fires).
@@ -2429,7 +2459,7 @@ export default {
                 // Remove visual feedback
                 this.dragState.draggedElements.forEach(element => {
                     if (element.type === 'node') {
-                        element.element.style.cursor = 'grab';
+                        this._setCardStyle(element.element, 'cursor', 'grab');
                         element.element.classList.remove('dragging-node');
                     }
                 });

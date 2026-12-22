@@ -120,12 +120,12 @@ def test_no_pin_listens_for_hovers_on_the_server(page: Page, harness) -> None:
 
 
 def test_a_fields_tip_shows_anywhere_on_the_field(page: Page, harness) -> None:
-    # Quasar moves the tip's attributes from a field's root to its native element;
+    # Quasar moves the tip's attributes from a field's root to an element inside it;
     # the tip shows over the field's other parts too, here its dropdown arrow.
     open_access_gate(page, harness, "edit")
     install_hover_tips(page)
     field = page.locator(_card_select(page, chips=False))
-    assert field.locator(".q-field__native[data-hw-tip]").get_attribute("data-hw-tip") == "Plain"
+    assert field.locator("[data-hw-tip]").get_attribute("data-hw-tip") == "Plain"
 
     field.locator(".q-field__append").hover()
 

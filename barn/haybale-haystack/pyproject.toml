@@ -10,7 +10,7 @@ dependencies = [
     "haywire-core>=0.6.11",
     "haybale-studio>=0.6.11",
     "haybale-graph-editor>=0.6.11",
-    "nicegui>=3.18.0",
+    "nicegui>=4",
     "toml>=0.10.2",
 ]
 keywords = ["graph-management"]

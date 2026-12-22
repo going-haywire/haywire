@@ -9,7 +9,7 @@ keywords = ["core", "types", "widgets", "skins", "adapters"]
 
 dependencies = [
     "haywire-core>=0.6.11",
-    "nicegui>=3.18.0",
+    "nicegui>=4",
 ]
 
 # Entry point for Haywire library discovery

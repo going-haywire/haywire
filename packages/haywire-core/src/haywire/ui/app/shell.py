@@ -946,6 +946,26 @@ class AppShell:
             + _slot_js_consts
             + """
   var drag = null;
+  // The NiceGUI element id of a slot panel, found by its DOM id, or null.
+  function elementIdOf(panel) {
+    if (typeof mounted_app === "undefined" || !mounted_app) return null;
+    var elements = Vue.toRaw(mounted_app.elements);
+    for (var id in elements) {
+      if (elements[id].props && elements[id].props.id === panel.id) return id;
+    }
+    return null;
+  }
+  // Size the dragged panel. Since NiceGUI 4.2 Vue gets an element's server style as an
+  // object and writes every key of it again on each re-render, so a width or height
+  // written into the DOM alone snaps back to the server's. The value goes into
+  // NiceGUI's copy of the style too, raw so it causes no render
+  // (.insights/feedback_nicegui42_style_reapplied.md).
+  function setSize(property, value) {
+    drag.panel.style[property] = value;
+    var element = drag.elementId === null ? null : mounted_app.elements[drag.elementId];
+    var style = element && Vue.toRaw(element.style);
+    if (style && property in style) style[property] = value;
+  }
   // Horizontal (.hw-area-divider) resizes the action, aside or context slot; the
   // edit slot fills remaining space. Vertical (.hw-area-vdivider) resizes the info slot.
   // Dividers are only present in the DOM when their slot is visible, so
@@ -966,9 +986,9 @@ class AppShell:
       if (!panel) return;
       var startW = panel.getBoundingClientRect().width;
       panel.style.flex = "none";
-      panel.style.width = startW + "px";
-      drag = { panel: panel, vertical: false, slotName: slotName,
+      drag = { panel: panel, elementId: elementIdOf(panel), vertical: false, slotName: slotName,
                isLeft: isLeft, startPos: e.clientX, startSize: startW, minSize: 150 };
+      setSize("width", startW + "px");
       document.body.style.cursor = "col-resize";
     } else {
       var panel = document.getElementById("hw-slot-" + HW_SLOT_INFO);
@@ -976,9 +996,9 @@ class AppShell:
       var startH = panel.getBoundingClientRect().height;
       panel.style.flex = "none";
       panel.style.minHeight = "0";
-      panel.style.height = startH + "px";
-      drag = { panel: panel, vertical: true, slotName: HW_SLOT_INFO,
+      drag = { panel: panel, elementId: elementIdOf(panel), vertical: true, slotName: HW_SLOT_INFO,
                startPos: e.clientY, startSize: startH, minSize: 80 };
+      setSize("height", startH + "px");
       document.body.style.cursor = "row-resize";
     }
     document.body.style.userSelect = "none";
@@ -988,11 +1008,11 @@ class AppShell:
     if (drag.vertical) {
       var dy = e.clientY - drag.startPos;
       var newH = Math.max(drag.minSize, drag.startSize - dy);
-      drag.panel.style.height = newH + "px";
+      setSize("height", newH + "px");
     } else {
       var dx = e.clientX - drag.startPos;
       var newW = Math.max(drag.minSize, drag.startSize + (drag.isLeft ? dx : -dx));
-      drag.panel.style.width = newW + "px";
+      setSize("width", newW + "px");
     }
   }, true);
   document.addEventListener("mouseup", function () {

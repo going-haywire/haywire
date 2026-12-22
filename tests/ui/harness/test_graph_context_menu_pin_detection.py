@@ -12,6 +12,8 @@ exposes ``.connection-pin`` elements — see ``test_graph_connect.py``.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -64,7 +66,8 @@ def _open(page: Page, harness) -> None:
 
 def _menu_icon(page: Page, name: str):
     """A menu row by its ``hui.icon`` constant: the rows' labels are free to change (CS-V6)."""
-    return page.locator(f'.{MENU_ROW_ICON_CLASS}:text-is("{name}")')
+    # By the icon's whole text, not ``:text-is()``: Quasar puts an icon's ligature in a child span.
+    return page.locator(f".{MENU_ROW_ICON_CLASS}").filter(has_text=re.compile(f"^{re.escape(name)}$"))
 
 
 def _wait_for_icon(page: Page, name: str) -> None:

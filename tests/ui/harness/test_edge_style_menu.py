@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from playwright.sync_api import Page
 
@@ -32,7 +34,9 @@ def _open_edge_menu(page: Page) -> None:
         _STYLED,
     )
     page.mouse.click(point["x"], point["y"], button="right")
-    page.locator(f'{_POPUP} .{MENU_ROW_ICON_CLASS}:text-is("{hui.icon.theme}")').first.hover()
+    # By the icon's whole text, not ``:text-is()``: Quasar puts an icon's ligature in a child span.
+    theme_row = re.compile(f"^{re.escape(hui.icon.theme)}$")
+    page.locator(f"{_POPUP} .{MENU_ROW_ICON_CLASS}").filter(has_text=theme_row).first.hover()
     page.wait_for_selector(f"{_FLYOUT} .q-select")
 
 

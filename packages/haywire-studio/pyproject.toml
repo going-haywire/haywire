@@ -15,7 +15,7 @@ keywords = ["haywire", "node-editor", "visual-programming", "application"]
 
 dependencies = [
     "haywire-core>=0.6.11",
-    "nicegui>=3.18.0",
+    "nicegui>=4",
     "toml>=0.10.2",
     "jedi>=0.19",
     "fastapi>=0.109.1",

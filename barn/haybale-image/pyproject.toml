@@ -15,7 +15,7 @@ dependencies = [
     # rejects grayscale ("subsampling must be 0 (4:4:4) with identity matrix").
     "opencv-contrib-python>=4.13.0.90",
     "pillow>=12.0",
-    "nicegui>=3.18.0",
+    "nicegui>=4",
     "fastapi>=0.109.1",
 ]
 keywords = ["image"]
