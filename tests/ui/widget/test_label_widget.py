@@ -73,7 +73,8 @@ async def test_the_text_is_cut_to_one_line_and_hovering_shows_all_of_it(user: Us
         holder["widget"].render()
 
     await user.open("/")
-    text = holder["widget"]._text
+    text = holder["widget"].ui_element
+    assert isinstance(text, ui.label), "the label is the root the card's port tip goes on"
     assert "truncate" in text.classes
     assert text.text == _LONG
     assert text.props[TIP_DESC_ATTR] == _LONG
@@ -86,7 +87,6 @@ async def test_the_text_is_cut_to_one_line_and_hovering_shows_all_of_it(user: Us
     port.set_value("")
     await user.should_not_see("Idle")
     assert TIP_DESC_ATTR not in text.props
-    assert holder["widget"].ui_element is text, "the label is the root the card's port tip goes on"
 
 
 @widget(description="A select as the widget's root", min_width=160)
@@ -131,7 +131,8 @@ async def test_a_wrapping_label_breaks_its_text_instead_of_cutting_it(user: User
         holder["widget"].render()
 
     await user.open("/")
-    text = holder["widget"]._text
+    text = holder["widget"].ui_element
+    assert isinstance(text, ui.label), "the label is the root the card's port tip goes on"
     assert "truncate" not in text.classes
     assert "whitespace-normal" in text.classes
     assert text.props[TIP_DESC_ATTR] == _LONG

@@ -1373,20 +1373,11 @@
  "tests/ui/widget/test_array_widget.py": {
   "private": 55
  },
- "tests/ui/widget/test_arrow_head_widget.py": {
-  "private": 1
- },
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
  },
- "tests/ui/widget/test_label_widget.py": {
-  "private": 2
- },
  "tests/ui/widget/test_optional_widget.py": {
   "private": 22
- },
- "tests/ui/widget/test_path_widget.py": {
-  "private": 2
  },
  "tests/ui/widget/test_routed_widgets.py": {
   "call_asserts": 4,

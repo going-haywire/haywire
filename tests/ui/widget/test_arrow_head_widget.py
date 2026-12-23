@@ -96,4 +96,6 @@ async def test_the_button_previews_the_stored_head(user: User) -> None:
 
     head = get_arrow_head("diamond")
     assert head is not None
-    assert captured["widget"]._preview.content == preview_svg(head)
+    button = captured["widget"].ui_element
+    shown = [el for el in button.default_slot.children if isinstance(el, ui.html)]
+    assert [el.content for el in shown] == [preview_svg(head)]
