@@ -85,6 +85,15 @@ def test_a_bag_no_document_saves_has_no_owner(held_graph: BaseGraph):
     assert setting_owner(held_graph, GraphProperties()) is None
 
 
+def test_a_removed_nodes_bag_has_no_owner(held_graph: BaseGraph):
+    """``setting_owner``'s docstring: a removed node gives ``None``, so its write is not undoable."""
+    wrapper, owner = _settings_node(held_graph)
+    assert owner is not None
+    held_graph.remove_node_wrapper(wrapper)
+
+    assert setting_owner(held_graph, cast(Any, wrapper.node).example) is None
+
+
 def test_a_node_setting_write_marks_the_node(held_graph: BaseGraph, editor: Editor):
     wrapper, owner = _settings_node(held_graph)
     assert owner is not None
