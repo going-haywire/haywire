@@ -230,7 +230,11 @@ at once and the assertion races the app. Check it against the state you start
 from: `to_contain_text("set")` already matches `"None|unset"`; a toolbar still up
 from the previous selection already passes a visibility wait; a field the browser
 scrolled into view is "in view" a frame before the canvas turns that scroll into
-a pan. Wait on the whole state the assertion reads. The same holds outside the
+a pan. Wait on the whole state the assertion reads. The reverse races too: a check
+that something is gone passes only until the app's next step brings it back in another
+form. After a pick from the node search, "no popup" holds until the selection toolbar,
+a popup too, opens over the new node (#590). Look for the one thing that must be gone,
+not for anything of its kind. The same holds outside the
 browser: a fake file watcher waits for the file's text, not for the file to exist
 (`open(path, "x")` creates it empty). Such a test fails once on a busy runner, usually
 macOS in CI, and passes on re-run: suspect the wait before calling it flaky.
