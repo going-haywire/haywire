@@ -270,6 +270,10 @@ jobs:
           uv run python -m pytest -p scripts.pytest_shards --shard ${{ matrix.shard }}/3
           -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
           --junitxml=reports/tests-${{ matrix.os }}-${{ matrix.shard }}.xml
+      # TEMPORARY (#595): fail shard 2 once, to show that its rerun alone turns the check green.
+      - name: Fail shard 2 in the first attempt
+        if: matrix.shard == 2 && github.run_attempt == 1
+        run: exit 1
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
