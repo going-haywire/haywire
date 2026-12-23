@@ -24,6 +24,13 @@ those leave out.
   (`tests (<os>, ` …), and a renamed shard job fails it. It runs under `!cancelled()`, not
   `always()`, so a cancelled run does not run it. A lost macOS shard fails the summary too;
   `rerun_lost_jobs.py` counts that failure as part of the loss.
+- **A matrix job cancelled before it starts keeps its unexpanded name.** Its matrix comes
+  from a job it needs, so until that job ends it is `tests (${{ matrix.os }})`; cancelled
+  then, it stays a cancelled check of that name on the commit, and no later run replaces it.
+  Marking a PR ready while the push's run is going does it (the ready run cancels the push
+  run of the same commit), and the merge guard refuses the merge. So a job that waits long
+  gets a fixed name: the summaries are `tests` and `tests-macos`, not a matrix (#595). The
+  shard and `browser` matrices wait only for `platforms`, a few seconds.
 - **Marking a PR that runs macOS ready right after opening it can lose the macOS run.**
   Opening and readying start two CI runs in the same second; the concurrency rule cancels one of
   them, and when it cancels the ready run, the macOS jobs show as cancelled (and the PR

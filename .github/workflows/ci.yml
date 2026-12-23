@@ -2,10 +2,11 @@
 # dependency floors, side by side.
 # Runs on every pull request and on master. CI runs every test (--maxfail=0 overrides
 # pyproject's 5) so one run shows every failure. The unit tier runs in three shards side by
-# side, under one check per OS (`shard` and `tests`). Everything runs on Linux. The test tiers
-# run on macOS too only on a pull request that is ready for review and is a release PR
-# (a release/v* branch), carries the `macos` label, or changes a path on the list in the
-# `platforms` job; never on a draft or on master, which macos-nightly.yml tests every night.
+# side, under one check per OS (`shard`, then `tests` and `tests-macos`). Everything runs on
+# Linux. The test tiers run on macOS too only on a pull request that is ready for review
+# and is a release PR (a release/v* branch), carries the `macos` label, or changes a path on
+# the list in the `platforms` job; never on a draft or on master, which macos-nightly.yml
+# tests every night.
 # Adding a label to a pull request starts a run: in it macOS runs only when the `macos`
 # label is what selects it, so a run that already has macOS is not repeated. A newer push
 # cancels the run of an older one on the same branch; a label's run waits for the run
@@ -278,25 +279,30 @@ jobs:
   # they run, and gives one result for all of it; so the job reads the newest attempt of its
   # own OS's shards from the API (read-only, no checkout). `!cancelled()`: a newer push
   # cancels it with the run, and nothing else keeps it from deciding.
+  #
+  # Two jobs with fixed names, not a matrix over `platforms`' list: a matrix job that a newer
+  # run of the same commit (marking the PR ready) cancels before it starts is never expanded,
+  # and leaves a cancelled check named `tests (${{ matrix.os }})` that no later run replaces,
+  # which the merge guard refuses. The Linux one runs even when `platforms` failed, and fails
+  # then: a skipped check counts as passed for the ruleset. The macOS one runs where macOS
+  # does; in a Linux-only run it is skipped, and an earlier macOS result stands in the
+  # shards' checks, which such a run does not repeat. The step is written once (&shards).
   tests:
-    name: tests (${{ matrix.os }})
+    name: tests (ubuntu-24.04)
     needs: [platforms, shard]
-    if: ${{ !cancelled() && needs.platforms.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: read
-    steps:
+    env:
+      OS: ubuntu-24.04
+    steps: &shards
       - name: Every shard passed
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          OS: ${{ matrix.os }}
         run: |
           set -euo pipefail
           gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > jobs.json
@@ -311,6 +317,18 @@ jobs:
             echo "::error::$passed of 3 shards of the unit tier passed on $OS."
             exit 1
           fi
+
+  tests-macos:
+    name: tests (macos-latest)
+    needs: [platforms, shard]
+    if: ${{ !cancelled() && contains(needs.platforms.outputs.os, 'macos-latest') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    env:
+      OS: macos-latest
+    steps: *shards
 
   # Every direct requirement at its floor (ADR 0095): Linux and the non-browser tier, since a
   # resolution is the same on every platform. UV_RESOLUTION reaches every uv command (a plain

@@ -146,7 +146,8 @@ the tests, so the tier takes about a third of the time. `scripts/pytest_shards.p
 test in one shard by a hash of its id: every test runs in exactly one, and stays in its shard
 while its id stays the same. Each OS gets four checks: `tests (<os>, 1/3)` to
 `tests (<os>, 3/3)`, one per shard, and `tests (<os>)`, which passes only when all three
-passed and is the check a merge waits for. Each shard uploads its own JUnit report, and the
+passed and is the check a merge waits for. A run without macOS shows `tests (macos-latest)`
+as skipped; an earlier macOS result stands in its shards' checks. Each shard uploads its own JUnit report, and the
 *Test Results* comment adds them up. To run one shard locally, as CI does:
 
 ```sh
