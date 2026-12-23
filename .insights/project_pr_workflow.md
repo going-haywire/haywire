@@ -23,7 +23,8 @@ those leave out.
   macOS's shards included; so the summary reads its own OS's shards from the API by name
   (`tests (<os>, ` …), and a renamed shard job fails it. It runs under `!cancelled()`, not
   `always()`, so a cancelled run does not run it. A lost macOS shard fails the summary too;
-  `rerun_lost_jobs.py` counts that failure as part of the loss.
+  `rerun_lost_jobs.py` counts that failure as part of the loss. `floors` is the same summary
+  over `floors (K/3)` (#605), with the same step (`&shards`) and the prefix `floors (`.
 - **A matrix job cancelled before it starts keeps its unexpanded name.** Its matrix comes
   from a job it needs, so until that job ends it is `tests (${{ matrix.os }})`; cancelled
   then, it stays a cancelled check of that name on the commit, and no later run replaces it.
