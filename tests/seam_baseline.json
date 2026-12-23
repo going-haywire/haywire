@@ -1370,9 +1370,6 @@
  "tests/ui/widget/_sync_fixtures.py": {
   "private": 1
  },
- "tests/ui/widget/test_annotation_text_widget.py": {
-  "private": 3
- },
  "tests/ui/widget/test_array_widget.py": {
   "private": 55
  },
@@ -1387,9 +1384,6 @@
  },
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
- },
- "tests/ui/widget/test_fold_widget.py": {
-  "private": 8
  },
  "tests/ui/widget/test_label_widget.py": {
   "private": 2
@@ -1416,9 +1410,6 @@
  "tests/ui/widget/test_path_widget.py": {
   "private": 2
  },
- "tests/ui/widget/test_progress_widget.py": {
-  "private": 14
- },
  "tests/ui/widget/test_routed_widgets.py": {
   "call_asserts": 4,
   "mocks": 3,
@@ -1438,9 +1429,6 @@
  },
  "tests/ui/widget/test_text_widget_commit.py": {
   "private": 6
- },
- "tests/ui/widget/test_widget_cleanup_anchor.py": {
-  "private": 1
  },
  "tests/ui/widget/test_widget_cost_attribution.py": {
   "private": 1

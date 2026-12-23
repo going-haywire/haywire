@@ -8,30 +8,52 @@ the old widgets alive until the tab closed.
 from __future__ import annotations
 
 import pytest
+from nicegui.testing import User
 
+from haywire.barn.builtin.types import STRING
 from haywire.barn.builtin.widgets.annotation_text_widget import AnnotationTextWidget
-from tests.ui.widget.test_annotation_text_widget import _model
+from haywire.core.types.enums import PortType
+from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import draw
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def test_rendering_a_widget_adds_nothing_to_the_page(nicegui_slot_context) -> None:
-    first = AnnotationTextWidget(_model("Hello", lambda _value: None))
-    client = first.render().client
+def _port() -> DataPort:
+    return DataPort(
+        registry_id="text",
+        registry_key=STRING.class_identity.registry_key,
+        label="Text",
+        id="text",
+        type_cls=STRING,
+        port_type=PortType.CONFIG,
+    )
+
+
+async def test_redrawing_widgets_adds_nothing_to_the_page(user: User) -> None:
+    port = _port()
+    first = await draw(user, lambda: AnnotationTextWidget(port))
+    client = first.ui_element.client
     before = len(client.delete_handlers)
 
-    for _ in range(5):
-        widget = AnnotationTextWidget(_model("Hello", lambda _value: None))
-        widget.render()
-        widget.cleanup()
+    with first.ui_element:
+        for _ in range(5):  # a card redrawn five times
+            redrawn = AnnotationTextWidget(port)
+            redrawn.render()
+            redrawn.cleanup()
 
     assert len(client.delete_handlers) == before
 
 
-def test_removing_the_widget_element_cleans_the_widget_up(nicegui_slot_context) -> None:
-    widget = AnnotationTextWidget(_model("Hello", lambda _value: None))
-    root = widget.render()
+async def test_removing_the_element_releases_the_widget(user: User) -> None:
+    """Released, the widget no longer listens to the value: nothing of it outlives its element."""
+    port = _port()
+    listening = port.data.on_changed.handler_size
+    widget = await draw(user, lambda: AnnotationTextWidget(port))
+    assert port.data.on_changed.handler_size == listening + 1
 
-    root.delete()
+    with widget.ui_element.client:
+        widget.ui_element.delete()
 
-    assert widget._cleaned_up
+    assert port.data.on_changed.handler_size == listening
+    assert widget.ui_element is None

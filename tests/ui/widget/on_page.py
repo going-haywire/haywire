@@ -87,3 +87,8 @@ def shown(element: ui.element) -> bool:
             return False
         current = current.parent_slot.parent if current.parent_slot is not None else None
     return True
+
+
+def type_text(user: User, element: ui.element, text: str) -> None:
+    """Replace what ``element`` holds with ``text``, typed as the user types it."""
+    UserInteraction(user, {element}, None).clear().type(text)

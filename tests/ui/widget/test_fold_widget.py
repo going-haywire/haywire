@@ -1,11 +1,15 @@
-"""FoldWidget: the fold's header, whose click writes the opposite open state through its model."""
+"""FoldWidget: the fold's header, whose click opens or closes the fold (its docstring).
+
+The triangle points down while the fold is open and the checkbox shows the same state; the
+triangle alone carries the tooltip. The write through a card's edit route, and its refusal in
+view, are in ``tests/graph_editor/test_fold_toggle_route.py``.
+"""
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import FOLD
 from haywire.barn.builtin.widgets.fold_widget import FoldWidget
@@ -13,12 +17,12 @@ from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.ui import elements as hui
 from haywire.ui.hover_tip import TIP_ATTR
-from haywire.ui.panel.setting_widget_model import SettingWidgetModel
+from tests.ui.widget.on_page import click, draw, inside, only
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def _model(value: bool, on_edit) -> SettingWidgetModel:
+def _port(is_open: bool) -> DataPort:
     port = DataPort(
         registry_id="solver",
         registry_key=FOLD.class_identity.registry_key,
@@ -26,68 +30,46 @@ def _model(value: bool, on_edit) -> SettingWidgetModel:
         id="solver",
         type_cls=FOLD,
         port_type=PortType.CONFIG,
+        widget_config={"properties": {"text": "Solver", "description": "How the solver runs"}},
     )
-    port.data.set_value(value)
-    return SettingWidgetModel(
-        field_id="solver",
-        widget_config={"properties": {"text": "Solver"}},
-        cell=port.data,
-        on_edit=on_edit,
-    )
+    port.set_value(is_open)
+    return port
 
 
-def _click(root: ui.element) -> None:
-    listener = next(lis for lis in root._event_listeners.values() if lis.type == "click")
-    assert listener.handler is not None
-    listener.handler()
+def _icons(widget: FoldWidget) -> list[str]:
+    return [el.props["name"] for el in inside(widget, ui.icon)]
 
 
-def _icons(root: ui.element) -> list[Any]:
-    return [e._props.get("name") for e in root.descendants() if isinstance(e, ui.icon)]
+async def test_the_header_shows_the_label_and_a_closed_fold(user: User) -> None:
+    widget = await draw(user, lambda: FoldWidget(_port(False)))
+
+    assert only(widget, ui.label).text == "Solver"
+    assert _icons(widget) == [hui.icon.fold_closed, hui.icon.unchecked]
 
 
-def test_a_click_writes_the_opposite_value(nicegui_slot_context) -> None:
-    writes: list[Any] = []
-    root = FoldWidget(_model(True, writes.append)).render()
+@pytest.mark.parametrize(
+    ("was_open", "icons"),
+    [
+        (True, [hui.icon.fold_closed, hui.icon.unchecked]),
+        (False, [hui.icon.fold_open, hui.icon.checked]),
+    ],
+)
+async def test_a_click_writes_the_opposite_state_and_the_header_shows_it(
+    user: User, was_open: bool, icons: list[str]
+) -> None:
+    port = _port(was_open)
+    widget = await draw(user, lambda: FoldWidget(port))
 
-    _click(root)
+    click(user, widget.ui_element)
 
-    assert writes == [False]
-
-
-def test_a_refused_click_shows_the_model_again(nicegui_slot_context) -> None:
-    root = FoldWidget(_model(True, lambda _v: False)).render()
-
-    _click(root)
-
-    assert root._props["data-hw-fold-open"] == "true"
-    assert _icons(root) == [hui.icon.fold_open, hui.icon.checked]
-
-
-def test_the_header_shows_the_label_and_state(nicegui_slot_context) -> None:
-    root = FoldWidget(_model(False, lambda _v: None)).render()
-
-    assert root._props["data-hw-fold-id"] == "solver"
-    assert root._props["data-hw-fold-open"] == "false"
-    assert [e.text for e in root.descendants() if isinstance(e, ui.label)] == ["Solver"]
-    assert _icons(root) == [hui.icon.fold_closed, hui.icon.unchecked]
+    assert port.get_value() is (not was_open)
+    assert _icons(widget) == icons
 
 
-def test_an_accepted_write_updates_the_header(nicegui_slot_context) -> None:
-    holder: list[SettingWidgetModel] = []
-    model = _model(True, lambda v: holder[0].data.set_value(v))
-    holder.append(model)
-    root = FoldWidget(model).render()
+async def test_only_the_triangle_carries_the_tooltip(user: User) -> None:
+    """A tooltip trigger must be small (``add_pin_tooltip``): the whole header would cover the row."""
+    widget = await draw(user, lambda: FoldWidget(_port(True)))
 
-    _click(root)
-
-    assert root._props["data-hw-fold-open"] == "false"
-    assert _icons(root) == [hui.icon.fold_closed, hui.icon.unchecked]
-
-
-def test_only_the_triangle_triggers_the_tooltip(nicegui_slot_context) -> None:
-    root = FoldWidget(_model(True, lambda _v: None)).render()
-    hovered = [e for e in [root, *root.descendants()] if TIP_ATTR in e._props]
-    assert len(hovered) == 1
-    assert isinstance(hovered[0], ui.icon)
-    assert hovered[0]._props["name"] == hui.icon.fold_open
+    (tipped,) = [el for el in inside(widget) if TIP_ATTR in el.props]
+    assert isinstance(tipped, ui.icon)
+    assert tipped.props["name"] == hui.icon.fold_open
