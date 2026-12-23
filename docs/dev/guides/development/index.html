@@ -5994,9 +5994,11 @@ both tiers, the second call appends to the first:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;not browser and not perf&quot;</span><span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>--dist<span class="w"> </span>worksteal<span class="w"> </span>-q<span class="w"> </span>--cov<span class="o">=</span>haywire<span class="w"> </span>--cov-report<span class="o">=</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-m<span class="w"> </span>browser<span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>--dist<span class="w"> </span>worksteal<span class="w"> </span>-q<span class="w"> </span>--cov<span class="o">=</span>haywire<span class="w"> </span>--cov-append<span class="w"> </span>--cov-report<span class="o">=</span>term
 </span></code></pre></div>
-<p>The <code>floors</code> CI job runs the non-browser tier with every direct requirement at its floor
-(<a href="../../adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work/">ADR 0095</a>). To
-run it locally (it rewrites <code>uv.lock</code> and <code>.venv</code>, so the last line puts both back):</p>
+<p>The <code>floors</code> CI check runs the non-browser tier with every direct requirement at its floor
+(<a href="../../adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work/">ADR 0095</a>), in
+three shards as the tier runs (<a href="#tests-in-ci"><em>Tests in CI</em></a>); each shard's job summary lists
+the versions it installed. To run it locally, unsharded (it rewrites <code>uv.lock</code> and <code>.venv</code>,
+so the last line puts both back):</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UV_RESOLUTION</span><span class="o">=</span>lowest-direct<span class="w">   </span><span class="c1"># every uv command, or a plain one relocks at highest</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>uv<span class="w"> </span>sync<span class="w"> </span>--upgrade<span class="w"> </span>--all-extras<span class="w"> </span>--dev<span class="w"> </span><span class="c1"># --upgrade: otherwise uv keeps the versions the lock holds</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>uv<span class="w"> </span>pip<span class="w"> </span>list<span class="w">                          </span><span class="c1"># check the floors are what got installed before trusting a green run</span>
@@ -6019,8 +6021,10 @@ as skipped; an earlier macOS result stands in its shards' checks. Each shard upl
 page, <em>Re-run failed jobs</em>, or <code>gh run rerun &lt;id&gt; --failed</code>, reruns it and the
 <code>tests (&lt;os&gt;)</code> check after it, not the shards that passed. The release gate
 (<a href="../../reference/publish_releases/#job-gate">publish_releases.md, <em>Job gate</em></a>) runs the same
-three shards with the same steps (<code>.github/actions/unit-tier</code>); the <code>floors</code> job runs the tier
-in one job, unsharded.</p>
+three shards with the same steps (<code>.github/actions/unit-tier</code>). So does the tier at the
+dependency floors: <code>floors (1/3)</code> to <code>floors (3/3)</code>, then <code>floors</code>, which passes only when all
+three passed. A failed floors shard is rerun alone the same way, and <code>floors</code> with it. The
+floors shards upload no report, so the <em>Test Results</em> comment counts the tier once.</p>
 <h3 id="where-macos-runs">Where macOS runs<a class="headerlink" href="#where-macos-runs" title="Permanent link">&para;</a></h3>
 <p>CI (<code>ci.yml</code>) runs everything on Linux. It runs both test tiers on macOS too only for a pull
 request that is ready for review and</p>
