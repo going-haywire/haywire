@@ -1,171 +1,78 @@
+"""MenuWidget shows the ``options`` its config names: a list, a dict, or a callable returning either.
+
+The expected values are the widget's docstring: a callable is invoked at ``build()``, not when
+the config is written; with no options the menu is empty.
+"""
+
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import pytest
+from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import STRING
-from haywire.barn.builtin.widgets import basic_widgets
 from haywire.barn.builtin.widgets.basic_widgets import MenuWidget
 from haywire.core.types.enums import PortOrigin, PortType
 from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import draw, only
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def make_string_port_with_config(widget_config: dict[str, Any], port_id: str = "select_test") -> DataPort:
-    """Create a STRING port with custom widget config.
+def menu_port(properties: dict[str, Any]) -> DataPort:
+    """A STRING port whose widget config has ``properties``.
 
-    ``PortOrigin.PROMOTED``: several tests in this module deliberately exercise a
-    LIVE CALLABLE in ``widget_config`` (dynamic-options resolution at build
-    time). A plain (non-promoted) port rejects a non-serializable widget_config
-    at construction — a promoted port is exempt because its widget_config is
-    never serialized (it round-trips through the owning descriptor instead),
-    which is exactly the "safe" case for a live callable this suite is testing.
+    ``PortOrigin.PROMOTED``: a plain port refuses a ``widget_config`` it cannot save, such as a
+    live callable; a promoted port's config is never saved (it comes from its setting).
     """
-    port = DataPort(
+    return DataPort(
         registry_id="string",
-        registry_key="haybale_core:type:string",
+        registry_key=STRING.class_identity.registry_key,
         label="S",
-        id=port_id,
+        id="choice",
         type_cls=STRING,
         port_type=PortType.INLET,
-        widget_config=widget_config,
+        widget_config={"properties": properties},
         origin=PortOrigin.PROMOTED,
     )
-    return port
 
 
-def test_menu_widget_resolves_callable_options():
-    """MenuWidget should resolve callable options at build time."""
+@pytest.mark.parametrize(
+    ("options", "shown"),
+    [
+        (["Low", "Medium", "High"], ["Low", "Medium", "High"]),
+        ({0: "Off", 1: "On"}, {0: "Off", 1: "On"}),
+        (lambda: ["a", "b", "c"], ["a", "b", "c"]),
+        (lambda: {"1": "One", "2": "Two"}, {"1": "One", "2": "Two"}),
+    ],
+    ids=["list", "dict", "callable-list", "callable-dict"],
+)
+async def test_the_menu_shows_the_options(user: User, options: Any, shown: Any) -> None:
+    widget = await draw(user, lambda: MenuWidget(menu_port({"options": options})))
 
-    # Create a callable that returns a list of options
-    def options_callable() -> list[str]:
-        return ["a", "b", "c"]
-
-    config = {"properties": {"options": options_callable}}
-
-    port = make_string_port_with_config(config)
-    widget = MenuWidget(port)
-
-    # Mock ui.select to capture the options passed to it
-    with patch.object(basic_widgets.ui, "select") as mock_select:
-        mock_element = MagicMock()
-        mock_select.return_value = mock_element
-        mock_element.classes.return_value = mock_element
-
-        # Call build() directly to test option resolution
-        widget.build()
-
-        # Verify that ui.select was called with resolved options
-        mock_select.assert_called_once()
-        call_kwargs = mock_select.call_args[1]
-        assert call_kwargs["options"] == ["a", "b", "c"]
+    assert only(widget, ui.select).options == shown
 
 
-def test_menu_widget_resolves_callable_options_dict():
-    """MenuWidget should resolve callable that returns a dict of options."""
+async def test_without_options_the_menu_is_empty(user: User) -> None:
+    widget = await draw(user, lambda: MenuWidget(menu_port({})))
 
-    def options_callable() -> dict[str, str]:
-        return {"1": "One", "2": "Two", "3": "Three"}
-
-    config = {"properties": {"options": options_callable}}
-
-    port = make_string_port_with_config(config)
-    widget = MenuWidget(port)
-
-    with patch.object(basic_widgets.ui, "select") as mock_select:
-        mock_element = MagicMock()
-        mock_select.return_value = mock_element
-        mock_element.classes.return_value = mock_element
-
-        widget.build()
-
-        call_kwargs = mock_select.call_args[1]
-        assert call_kwargs["options"] == {"1": "One", "2": "Two", "3": "Three"}
+    assert only(widget, ui.select).options == []
 
 
-def test_menu_widget_handles_list_options():
-    """MenuWidget should still work with static list options."""
-    config = {"properties": {"options": ["Low", "Medium", "High"]}}
+async def test_a_callable_is_called_when_the_menu_is_drawn_not_before(user: User) -> None:
+    calls: list[int] = []
 
-    port = make_string_port_with_config(config)
-    widget = MenuWidget(port)
-
-    with patch.object(basic_widgets.ui, "select") as mock_select:
-        mock_element = MagicMock()
-        mock_select.return_value = mock_element
-        mock_element.classes.return_value = mock_element
-
-        widget.build()
-
-        call_kwargs = mock_select.call_args[1]
-        assert call_kwargs["options"] == ["Low", "Medium", "High"]
-
-
-def test_menu_widget_handles_dict_options():
-    """MenuWidget should still work with static dict options."""
-    config = {"properties": {"options": {0: "Off", 1: "On"}}}
-
-    port = make_string_port_with_config(config)
-    widget = MenuWidget(port)
-
-    with patch.object(basic_widgets.ui, "select") as mock_select:
-        mock_element = MagicMock()
-        mock_select.return_value = mock_element
-        mock_element.classes.return_value = mock_element
-
-        widget.build()
-
-        call_kwargs = mock_select.call_args[1]
-        assert call_kwargs["options"] == {0: "Off", 1: "On"}
-
-
-def test_menu_widget_empty_options():
-    """MenuWidget should handle missing options gracefully."""
-    config: dict = {"properties": {}}
-
-    port = make_string_port_with_config(config)
-    widget = MenuWidget(port)
-
-    with patch.object(basic_widgets.ui, "select") as mock_select:
-        mock_element = MagicMock()
-        mock_select.return_value = mock_element
-        mock_element.classes.return_value = mock_element
-
-        widget.build()
-
-        call_kwargs = mock_select.call_args[1]
-        assert call_kwargs["options"] == []
-
-
-def test_menu_widget_callable_invoked_at_build_time():
-    """Verify that callable options are invoked at build time, not at config time."""
-    call_count = 0
-
-    def options_callable() -> list[str]:
-        nonlocal call_count
-        call_count += 1
+    def options() -> list[str]:
+        calls.append(1)
         return ["option1", "option2"]
 
-    config = {"properties": {"options": options_callable}}
+    port = menu_port({"options": options})
+    widget_made = MenuWidget(port)
+    assert calls == []
 
-    port = make_string_port_with_config(config)
-    widget = MenuWidget(port)
+    widget = await draw(user, lambda: widget_made)
 
-    # At this point the callable has not been invoked yet
-    assert call_count == 0
-
-    with patch.object(basic_widgets.ui, "select") as mock_select:
-        mock_element = MagicMock()
-        mock_select.return_value = mock_element
-        mock_element.classes.return_value = mock_element
-
-        # build() should invoke the callable
-        widget.build()
-        assert call_count == 1
-
-        # The options passed to ui.select should be the result of the call
-        call_kwargs = mock_select.call_args[1]
-        assert call_kwargs["options"] == ["option1", "option2"]
+    assert calls == [1]
+    assert only(widget, ui.select).options == ["option1", "option2"]

@@ -1382,16 +1382,6 @@
  "tests/ui/widget/test_label_widget.py": {
   "private": 2
  },
- "tests/ui/widget/test_menu_widget_live_options.py": {
-  "private": 4
- },
- "tests/ui/widget/test_menu_widget_new_values.py": {
-  "private": 1
- },
- "tests/ui/widget/test_menu_widget_options.py": {
-  "call_asserts": 7,
-  "mocks": 6
- },
  "tests/ui/widget/test_optional_widget.py": {
   "private": 22
  },
