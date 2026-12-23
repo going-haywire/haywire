@@ -1064,10 +1064,6 @@
  "tests/ui/panel/test_delete_node_panel_example.py": {
   "mocks": 1
  },
- "tests/ui/panel/test_developer_row_menu.py": {
-  "call_asserts": 2,
-  "private": 9
- },
  "tests/ui/panel/test_panel_access.py": {
   "mocks": 5
  },

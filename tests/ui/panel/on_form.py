@@ -36,7 +36,7 @@ class Form:
 
     user: User
     box: ui.element
-    draw: Callable[[], None]
+    draw: Callable[[], object]
 
     def row(self, name: str) -> ui.element:
         """The row of field ``name`` (its ``data-field``)."""
@@ -83,7 +83,7 @@ class Form:
             self.box.clear()
 
 
-async def draw_form(user: User, draw: Callable[[], None]) -> Form:
+async def draw_form(user: User, draw: Callable[[], object]) -> Form:
     """Open a page on which ``draw`` draws a form; return it.
 
     ``draw`` runs inside the page, so a form drawn there is the user's; ``Form.redraw`` runs it again.
@@ -101,7 +101,7 @@ async def draw_form(user: User, draw: Callable[[], None]) -> Form:
     return Form(user=user, box=box, draw=draw)
 
 
-async def draw_forms(user: User, *draws: Callable[[], None]) -> list[Form]:
+async def draw_forms(user: User, *draws: Callable[[], object]) -> list[Form]:
     """Open a page on which each of ``draws`` draws a form of its own, side by side; return them in order."""
     boxes: list[ui.element] = []
 
