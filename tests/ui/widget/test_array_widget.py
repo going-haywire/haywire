@@ -1,227 +1,327 @@
-"""ArrayWidget — a list editor that draws each item with the item type's own widget.
+"""ArrayWidget: a list editor that draws each item with the item type's own widget.
 
-Delegation is the design, as for ``OptionalWidget``: the widget never names an
-item type. It reads the item type off the cell and builds that type's declared
-widget once per item. ``STRING``, ``INT`` and ``FLOAT`` are the tested item
-types. The browser half is in ``tests/ui/harness/test_list_widget.py``.
+The expected behaviour is the widget's docstring. Delegation is the design, as for
+``OptionalWidget``: the widget never names an item type; each row is the item type's declared
+widget. Add appends the item type's default; a row is dragged by its grip and removed by its
+cross. The widgets are the ones the loaded libraries register (``library_system``). The browser
+half (the real drag) is in ``tests/ui/harness/test_list_widget.py``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
-from nicegui import Client
+from nicegui import ui
+from nicegui.elements.sortable.sortable import Sortable
+from nicegui.testing import User
 
 from haybale_core.types import ARRAY
 from haybale_core.widgets.array_widget import ArrayWidget
-from haywire.barn.builtin import widgets as builtin_widgets
+from haybale_testing.types.test_types import TEST_STRING
 from haywire.barn.builtin.types import FLOAT, INT, STRING
-from haywire.barn.builtin.widgets import NumberWidget, TextWidget
-from haywire.ui.panel.setting_widget_model import SettingWidgetModel
-from haywire.ui.widget.globals import WIDGET_REGISTRY
+from haywire.core.types.port import DataPort
+from haywire.ui.components.number.drag import NumberDrag
+from tests.ui.widget.on_page import click, draw, draw_read_only, inside, only, send, type_text
 
-pytestmark = pytest.mark.integration
-
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-@pytest.fixture(autouse=True)
-def registered_widgets():
-    """Publish the builtin widgets and ArrayWidget as a library load would; restore after."""
-    before = dict(WIDGET_REGISTRY)
-    for name in builtin_widgets.__all__:
-        cls = getattr(builtin_widgets, name)
-        WIDGET_REGISTRY[cls.class_identity.registry_key] = cls
-    WIDGET_REGISTRY[ArrayWidget.class_identity.registry_key] = ArrayWidget
-    yield
-    WIDGET_REGISTRY.clear()
-    WIDGET_REGISTRY.update(before)
+@pytest.fixture
+def array(library_system: Any) -> Callable[..., DataPort]:
+    """``array(item_cls, items, properties)``: an ``ARRAY[item_cls]`` inlet holding ``items``.
 
-
-def _rendered(item_cls, initial, widget_config=None, on_edit=None):
-    """An ArrayWidget on an ``ARRAY[item_cls]`` cell.
-
-    Returns ``(widget, cell, edits)``. The default ``on_edit`` records each
-    write and lands it in the cell.
+    Built from its declaration, as a node's ``init`` adds it; ``properties`` are ArrayWidget's.
     """
-    array: Any = ARRAY
-    cell = array[item_cls].create_field(default_override={"value": list(initial)})
-    edits: list = []
 
-    def write(value: Any) -> None:
-        edits.append(value)
-        cell.set_value(value)
+    def make(item_cls: Any, items: list[Any], properties: dict[str, Any] | None = None) -> DataPort:
+        wrapper: Any = ARRAY  # item_cls is a runtime value, not a type expression
+        config = {"widget_config": {"properties": properties}} if properties else {}
+        spec = wrapper[item_cls].as_inlet("items", **config)
+        port = DataPort.from_spec(spec, library_system.get_type_registry(), cast(Any, None), cast(Any, None))
+        port.set_value(list(items))
+        return port
 
-    model = SettingWidgetModel(
-        field_id="items",
-        widget_config=widget_config or {"properties": {}},
-        cell=cell,
-        on_edit=on_edit or write,
-    )
-    widget = ArrayWidget(model)
-    with Client(cast(Any, _noop_page), request=None):
-        widget.render()
-    return cast(Any, widget), cell, edits
+    return make
 
 
-def _in_client(widget: Any, action) -> None:
-    """Run *action* in the widget's client, since a row rebuild creates elements."""
-    with widget.ui_element.client:
-        action()
+def _rows(widget: ArrayWidget) -> list[ui.row]:
+    return inside(widget, ui.row, data_array_row=...)
+
+
+def _shown(widget: ArrayWidget) -> list[Any]:
+    """The value each row shows, in order."""
+    values = []
+    for row in _rows(widget):
+        (field,) = [el for el in row.descendants() if isinstance(el, (ui.input, NumberDrag))]
+        values.append(field.value)
+    return values
+
+
+def _add(user: User, widget: ArrayWidget) -> None:
+    click(user, only(widget, ui.button, data_array_add=...))
+
+
+def _remove(user: User, widget: ArrayWidget, index: int) -> None:
+    click(user, only(widget, ui.button, data_array_remove=str(index)))
+
+
+def _drop(user: User, widget: ArrayWidget, old: int, new: int) -> None:
+    """End a drag of row ``old`` at ``new``, as SortableJS reports it once it has moved the row."""
+    row = _rows(widget)[old]
+    box = row.parent_slot.parent if row.parent_slot is not None else None
+    assert box is not None
+    args = {"item_id": row.id, "from_id": box.id, "to_id": box.id, "old_index": old, "new_index": new}
+    send(user, box, "sortend", args)
 
 
 @pytest.mark.parametrize(
-    ("item_cls", "initial", "expected"),
-    [(STRING, ["a", "b"], TextWidget), (INT, [1, 2, 3], NumberWidget), (FLOAT, [0.5], NumberWidget)],
+    ("item_cls", "items", "kind"),
+    [(STRING, ["a", "b"], ui.input), (INT, [1, 2, 3], NumberDrag), (FLOAT, [0.5], NumberDrag)],
+    ids=["string", "int", "float"],
 )
-def test_each_item_gets_its_type_widget(item_cls, initial, expected):
-    widget, _, _ = _rendered(item_cls, initial)
-    assert len(widget._rows) == len(initial)
-    assert all(type(row) is expected for row in widget._rows)
+async def test_each_item_is_drawn_by_its_types_widget(
+    user: User, array: Callable[..., DataPort], item_cls: Any, items: list[Any], kind: type[ui.element]
+) -> None:
+    widget = await draw(user, lambda: ArrayWidget(array(item_cls, items)))
+
+    assert len(inside(widget, kind)) == len(items)
+    assert _shown(widget) == items
 
 
-def test_an_int_row_steps_in_whole_numbers():
-    widget, _, _ = _rendered(INT, [1])
-    drag = widget._rows[0].ui_element
-    assert drag._props["precision"] == 0
-    assert drag._props["step"] == 1
+async def test_an_int_row_edits_whole_numbers(user: User, array: Callable[..., DataPort]) -> None:
+    port = array(INT, [1, 2])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    drag = inside(widget, NumberDrag)[0]
+    assert (drag.props["precision"], drag.props["step"]) == (0, 1)
+
+    send(user, drag, "update:modelValue", 4.0)
+
+    assert port.get_value() == [4, 2]
+    assert type(port.get_value()[0]) is int
 
 
-def test_a_row_edit_writes_a_new_list():
-    widget, cell, _ = _rendered(STRING, ["a", "b"])
-    before = cell.get_value()
-    widget._rows[1].port.set_value("B")
-    after = cell.get_value()
-    assert after == ["a", "B"]
-    assert after is not before
+async def test_a_row_edit_writes_its_item_and_keeps_the_rows(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    port = array(STRING, ["a", "b"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    rows = _rows(widget)
+
+    type_text(user, inside(widget, ui.input)[1], "B")
+
+    assert port.get_value() == ["a", "B"]
+    assert _rows(widget) == rows
+    assert _shown(widget) == ["a", "B"]
 
 
-def test_an_int_row_stores_ints():
-    widget, cell, _ = _rendered(INT, [1, 2])
-    widget._rows[0].port.set_value(4.0)
-    assert cell.get_value() == [4, 2]
-    assert type(cell.get_value()[0]) is int
+@pytest.mark.parametrize(
+    ("item_cls", "items", "default"),
+    [(STRING, ["a"], ""), (INT, [1], 0), (FLOAT, [1.5], 0.0)],
+    ids=["string", "int", "float"],
+)
+async def test_add_appends_the_item_types_default(
+    user: User, array: Callable[..., DataPort], item_cls: Any, items: list[Any], default: Any
+) -> None:
+    port = array(item_cls, items)
+    widget = await draw(user, lambda: ArrayWidget(port))
+
+    _add(user, widget)
+
+    assert port.get_value() == [*items, default]
+    assert type(port.get_value()[-1]) is type(default)
+    assert _shown(widget) == [*items, default]
 
 
-@pytest.mark.parametrize(("item_cls", "default"), [(STRING, ""), (INT, 0), (FLOAT, 0.0)])
-def test_add_appends_the_item_default(item_cls, default):
-    initials: dict[Any, list[Any]] = {STRING: ["a"], INT: [1], FLOAT: [1.5]}
-    initial = initials[item_cls]
-    widget, cell, _ = _rendered(item_cls, initial)
-    _in_client(widget, widget._add)
-    assert cell.get_value() == [*initial, default]
-    assert type(cell.get_value()[-1]) is type(default)
-    assert len(widget._rows) == len(initial) + 1
+async def test_the_cross_removes_its_row(user: User, array: Callable[..., DataPort]) -> None:
+    port = array(STRING, ["a", "b", "c"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+
+    _remove(user, widget, 1)
+
+    assert port.get_value() == ["a", "c"]
+    assert _shown(widget) == ["a", "c"]
 
 
-def test_remove():
-    widget, cell, _ = _rendered(STRING, ["a", "b", "c"])
-    _in_client(widget, lambda: widget._remove(1))
-    assert cell.get_value() == ["a", "c"]
+async def test_a_drop_moves_one_item_and_redraws_the_rows(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    """SortableJS has already moved the dragged row, and each row reads a fixed index."""
+    port = array(STRING, ["a", "b", "c"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    old_rows = _rows(widget)
+
+    _drop(user, widget, 0, 2)
+
+    assert port.get_value() == ["b", "c", "a"]
+    assert _shown(widget) == ["b", "c", "a"]
+    assert all(row.is_deleted for row in old_rows)
 
 
-def test_a_drop_moves_one_item_and_rebuilds_the_rows():
-    # SortableJS has already moved the dragged row in the DOM, and every row
-    # widget reads a fixed index, so the rows are rebuilt to match the new list.
-    widget, cell, _ = _rendered(STRING, ["a", "b", "c"])
-    old_rows = list(widget._rows)
-    _in_client(widget, lambda: widget._reorder(0, 2))
-    assert cell.get_value() == ["b", "c", "a"]
-    assert [row._input.value for row in widget._rows] == ["b", "c", "a"]
-    assert all(row._cleaned_up for row in old_rows)
+@pytest.mark.parametrize(("old", "new"), [(1, 1), (0, 5)], ids=["in-place", "out-of-range"])
+async def test_a_drop_that_moves_nothing_writes_nothing(
+    user: User, array: Callable[..., DataPort], old: int, new: int
+) -> None:
+    port = array(STRING, ["a", "b"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    writes: list[object] = []
+    port.data.on_changed += writes.append
+
+    _drop(user, widget, old, new)
+
+    assert writes == []
+    assert port.get_value() == ["a", "b"]
 
 
-def test_a_drop_in_place_writes_nothing():
-    widget, _, edits = _rendered(STRING, ["a", "b"])
-    _in_client(widget, lambda: widget._reorder(1, 1))
-    _in_client(widget, lambda: widget._reorder(0, 5))
-    assert edits == []
+async def test_a_refused_drop_redraws_the_lists_order(
+    user: User, array: Callable[..., DataPort], library_system: Any
+) -> None:
+    """The drop left the rows in the dragged order; the list still holds the old one."""
+    port = array(STRING, ["a", "b"])
+    widget = await draw_read_only(user, library_system, ArrayWidget, port)
+    old_rows = _rows(widget)
+
+    _drop(user, widget, 0, 1)
+
+    assert port.get_value() == ["a", "b"]
+    assert _shown(widget) == ["a", "b"]
+    assert all(row.is_deleted for row in old_rows)
 
 
-def test_a_refused_drop_redraws_the_model_order():
-    widget, cell, _ = _rendered(STRING, ["a", "b"], on_edit=lambda _value: False)
-    old_rows = list(widget._rows)
-    _in_client(widget, lambda: widget._reorder(0, 1))
-    assert cell.get_value() == ["a", "b"]
-    assert [row._input.value for row in widget._rows] == ["a", "b"]
-    assert widget._rows != old_rows, "the DOM order the drop left behind is redrawn"
+async def test_a_refused_row_edit_shows_the_item_again(
+    user: User, array: Callable[..., DataPort], library_system: Any
+) -> None:
+    port = array(STRING, ["a", "b"])
+    widget = await draw_read_only(user, library_system, ArrayWidget, port)
+
+    type_text(user, inside(widget, ui.input)[1], "B")
+
+    assert port.get_value() == ["a", "b"]
+    assert _shown(widget) == ["a", "b"]
 
 
-def test_each_row_has_a_grip_the_canvas_leaves_alone():
-    widget, _, _ = _rendered(STRING, ["a", "b", "c"])
-    assert len(widget._grips) == 3
-    for grip in widget._grips:
-        assert "hw-array-grip" in grip.classes
-        assert "drag-handle" not in grip.classes, "canvas.vue drags the node by .drag-handle"
+async def test_a_refused_add_keeps_the_rows(
+    user: User, array: Callable[..., DataPort], library_system: Any
+) -> None:
+    port = array(STRING, ["a"])
+    widget = await draw_read_only(user, library_system, ArrayWidget, port)
+
+    _add(user, widget)
+
+    assert port.get_value() == ["a"]
+    assert _shown(widget) == ["a"]
+
+
+async def test_each_row_has_a_grip_the_list_drags_and_the_canvas_leaves_alone(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    """The canvas drags a node by ``.drag-handle`` and leaves an element marked ``data-interactive``."""
+    widget = await draw(user, lambda: ArrayWidget(array(STRING, ["a", "b", "c"])))
+
+    grips = inside(widget, ui.icon, data_array_grip=...)
+    assert len(grips) == 3
+    for grip in grips:
+        assert "drag-handle" not in grip.classes
         assert grip.props["data-interactive"] == "true"
-    assert widget._rows_box._sortable is not None
+    box = _rows(widget)[0].parent_slot.parent  # type: ignore[union-attr]
+    (sortable,) = [
+        el
+        for el in box.client.elements.values()
+        if isinstance(el, Sortable) and el.props["element-id"] == box.html_id
+    ]
+    (grip_class,) = [c for c in grips[0].classes if f".{c}" == sortable.options["handle"]]
+    assert all(grip_class in grip.classes for grip in grips)
 
 
-def test_an_external_shrink_rebuilds_rows_without_error():
-    # Outside any client context, as a reset or undo from another handler arrives.
-    widget, cell, _ = _rendered(STRING, ["a", "b", "c"])
-    cell.set_value(["x"])
-    assert len(widget._rows) == 1
-    assert widget._rows[0]._input.value == "x"
+async def test_a_change_of_the_count_from_elsewhere_redraws_the_rows(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    """An undo or a reset arrives outside any page's context."""
+    port = array(STRING, ["a", "b", "c"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+
+    port.set_value(["x"])
+
+    assert _shown(widget) == ["x"]
 
 
-def test_two_widgets_on_one_list_both_follow_a_count_change():
-    # The panel and the card can show the same list; one rebuilding must not
-    # make the cell skip the other's update.
-    first, cell, _ = _rendered(STRING, ["a", "b"])
-    second = cast(Any, ArrayWidget(first.port))
-    with Client(cast(Any, _noop_page), request=None):
-        second.render()
-    _in_client(first, first._add)
-    assert len(first._rows) == 3
-    assert len(second._rows) == 3
-    cell.set_value(["z"])
-    assert len(first._rows) == len(second._rows) == 1
+async def test_a_change_of_the_items_from_elsewhere_is_shown_in_the_same_rows(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    """An undo of a row edit: the count stays, so the rows stay and each shows its item anew."""
+    port = array(STRING, ["a", "b"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    rows = _rows(widget)
+
+    port.set_value(["x", "y"])
+
+    assert _shown(widget) == ["x", "y"]
+    assert _rows(widget) == rows
 
 
-def test_an_edit_keeps_the_rows():
-    widget, _, _ = _rendered(STRING, ["a", "b"])
-    rows = list(widget._rows)
-    widget._rows[0].port.set_value("z")
-    assert widget._rows == rows
-    assert widget._rows[0]._input.value == "z"
+async def test_two_widgets_on_one_list_both_follow_a_change_of_the_count(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    """The panel and the card can show the same list; one redrawing must not make the other miss it."""
+    port = array(STRING, ["a", "b"])
+    shown: list[ArrayWidget] = []
+
+    @ui.page("/")
+    def page() -> None:
+        shown.extend([ArrayWidget(port), ArrayWidget(port)])
+        for widget in shown:
+            widget.render()
+
+    await user.open("/")
+    first, second = shown
+
+    _add(user, first)
+    assert len(_rows(first)) == len(_rows(second)) == 3
+
+    port.set_value(["z"])
+    assert _shown(first) == _shown(second) == ["z"]
 
 
-def test_a_rebuild_releases_old_rows():
-    widget, cell, _ = _rendered(STRING, ["a", "b"])
-    baseline = cell.on_changed.handler_size
-    old_rows = list(widget._rows)
-    _in_client(widget, widget._add)
-    _in_client(widget, lambda: widget._remove(0))
-    assert cell.on_changed.handler_size == baseline
-    assert all(row._cleaned_up for row in old_rows)
+async def test_a_redraw_releases_the_old_rows(user: User, array: Callable[..., DataPort]) -> None:
+    port = array(STRING, ["a", "b"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    listening = port.data.on_changed.handler_size
+
+    _add(user, widget)
+    _remove(user, widget, 0)
+
+    assert port.data.on_changed.handler_size == listening
 
 
-def test_a_refused_add_redraws_the_model():
-    widget, cell, _ = _rendered(STRING, ["a"], on_edit=lambda _value: False)
-    _in_client(widget, widget._add)
-    assert cell.get_value() == ["a"]
-    assert len(widget._rows) == 1
+async def test_the_item_config_reaches_every_row(user: User, array: Callable[..., DataPort]) -> None:
+    """``item``: commit-mode rows write only on Enter or blur."""
+    port = array(STRING, ["a", "b"], {"item": {"commit": True}})
+    widget = await draw(user, lambda: ArrayWidget(port))
+
+    for index in range(2):
+        field = inside(widget, ui.input)[index]
+        type_text(user, field, f"typed{index}")
+        assert port.get_value()[index] == ["a", "b"][index], "nothing is written while typing"
+        send(user, field, "keydown.enter")
+    assert port.get_value() == ["typed0", "typed1"]
 
 
-def test_item_config_reaches_every_row():
-    config = {"properties": {"item": {"commit": True}}}
-    widget, _, _ = _rendered(STRING, ["a", "b"], widget_config=config)
-    assert all(row._config["properties"]["commit"] is True for row in widget._rows)
+async def test_an_item_type_without_a_widget_shows_the_count(
+    user: User, array: Callable[..., DataPort]
+) -> None:
+    port = array(TEST_STRING, ["a", "b"])
+    widget = await draw(user, lambda: ArrayWidget(port))
+    assert _rows(widget) == []
+    assert inside(widget, ui.button) == []
+    assert "2" in only(widget, ui.label).text
+
+    port.set_value(["a", "b", "c"])
+
+    assert "3" in only(widget, ui.label).text
 
 
-def test_an_item_type_without_a_widget_shows_a_summary():
-    del WIDGET_REGISTRY[TextWidget.class_identity.registry_key]
-    widget, _, _ = _rendered(STRING, ["a", "b"])
-    assert widget._rows == []
-    assert widget._add_button is None
-    assert widget._summary.text
-
-
-def test_a_linked_list_refuses_every_edit(graph_with_library_system):
+async def test_a_linked_list_refuses_every_edit(user: User, graph_with_library_system: Any) -> None:
     from haywire.core.node.promotion import promote_setting
     from haywire.core.types.enums import PortType
 
@@ -232,25 +332,18 @@ def test_a_linked_list_refuses_every_edit(graph_with_library_system):
         promote_setting(wrapper.node, "example", "example_string_list", direction=direction)
     pid = type(sink.node.example).__dict__["example_string_list"].storage_key
     assert graph.create_edge_wrapper(src.node_id, pid, sink.node_id, pid) is not None
-
     src.node.example.example_string_list = ["L1", "L2"]
-    sink_port = sink.node.ports[pid]
-    sink_port.resolve_dirty_data()
-    assert sink_port.get_value() == ["L1", "L2"]
+    port = sink.node.ports[pid]
+    port.resolve_dirty_data()
+    own = list(port.data.get_own_value())
+    widget = await draw(user, lambda: ArrayWidget(port))
+    assert _shown(widget) == ["L1", "L2"]
 
-    widget = cast(Any, ArrayWidget(sink_port))
-    with Client(cast(Any, _noop_page), request=None):
-        widget.render()
-        widget._rows[0].set_value("edited")
-        widget._add()
-        widget._remove(0)
-        widget._reorder(0, 1)
+    type_text(user, inside(widget, ui.input)[0], "edited")
+    _add(user, widget)
+    _remove(user, widget, 0)
+    _drop(user, widget, 0, 1)
 
-    assert sink_port.get_value() == ["L1", "L2"]
-    assert sink.node.example._cell_for(
-        type(sink.node.example).__dict__["example_string_list"]
-    ).get_own_value() == [
-        "One",
-        "Two",
-        "Three",
-    ]
+    assert port.get_value() == ["L1", "L2"]
+    assert port.data.get_own_value() == own
+    assert _shown(widget) == ["L1", "L2"]

@@ -1370,9 +1370,6 @@
  "tests/ui/widget/_sync_fixtures.py": {
   "private": 1
  },
- "tests/ui/widget/test_array_widget.py": {
-  "private": 55
- },
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
  },

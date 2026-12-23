@@ -22,8 +22,7 @@ from haywire.barn.builtin.types import BOOL, CHOICES, FLOAT, INT, OPTIONAL, VEC2
 from haywire.barn.builtin.widgets.optional_widget import OptionalWidget
 from haywire.core.types.port import DataPort
 from haywire.ui.components.number.drag import NumberDrag
-from haywire.ui.widget.factory import WidgetFactory
-from tests.ui.widget.on_page import click, draw, inside, only, root, send, shown
+from tests.ui.widget.on_page import click, draw, draw_read_only, inside, only, root, send, shown
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -190,17 +189,8 @@ async def test_a_refused_edit_in_the_element_widget_shows_the_value_again(
     route (``WidgetFactory.render_widget``).
     """
     port = optional(INT, 5)
-    factory = library_system.injector.get(WidgetFactory)
-    holder: dict[str, Any] = {}
-
-    @ui.page("/")
-    def page() -> None:
-        holder["widget"], _element = factory.render_widget(
-            OptionalWidget.class_identity.registry_key, port, "n1", route=None
-        )
-
-    await user.open("/")
-    drag = only(holder["widget"], NumberDrag)
+    widget = await draw_read_only(user, library_system, OptionalWidget, port)
+    drag = only(widget, NumberDrag)
 
     send(user, drag, "update:modelValue", 7)
 

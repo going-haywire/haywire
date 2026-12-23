@@ -101,3 +101,25 @@ def type_text(user: User, element: ui.input, text: str) -> None:
     The browser sends the field's whole text with each keystroke (``update:value``).
     """
     send(user, element, f"update:{element.VALUE_PROP}", text)
+
+
+async def draw_read_only(user: User, library_system: Any, widget_cls: Any, port: Any) -> Any:
+    """Draw ``widget_cls`` for ``port`` as a card does with no edit route: every write is refused.
+
+    ``WidgetFactory.render_widget`` with ``route=None`` gives the widget a model that refuses each
+    write, as a card at a level mode with no route draws it.
+    """
+    from haywire.ui.widget.factory import WidgetFactory
+
+    factory = library_system.injector.get(WidgetFactory)
+    holder: dict[str, Any] = {}
+
+    @ui.page("/")
+    def page() -> None:
+        holder["widget"], _element = factory.render_widget(
+            widget_cls.class_identity.registry_key, port, "n1", route=None
+        )
+
+    await user.open("/")
+    assert holder["widget"] is not None, "the factory drew no widget"
+    return holder["widget"]
