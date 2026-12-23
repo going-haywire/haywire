@@ -277,7 +277,7 @@ markers = [
     "core: Core functionality tests",
     "perf: Performance micro/graph benchmarks (excluded from default run; `uv run pytest -m perf`)",
 ]
-addopts = "-v --strict-markers --tb=short --maxfail=5 -m 'not perf' --durations=60"
+addopts = "-v --strict-markers --tb=short --maxfail=5 -m 'not perf'"
 # A wedged test otherwise stalls the whole run indefinitely with no output —
 # the suite looks alive while making no progress. The slowest legitimate test
 # is ~17s, so this only ever fires on a genuine hang.
