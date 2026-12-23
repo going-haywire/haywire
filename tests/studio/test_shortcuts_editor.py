@@ -1,30 +1,42 @@
-"""ShortcutsEditor: every editor's shortcuts, grouped per editor, the target editor's group open."""
+"""The Shortcuts editor: every editor's shortcuts, grouped per editor, the targeted editor's group open.
+
+As its docstring says: one collapsible group per editor, ordered by label. The group of the editor
+that receives key presses (the target) opens and carries an ``active`` tag, and the others close;
+targeting an editor without shortcuts, this one included, leaves the groups as they are. A command
+that loses its key to another command of the same editor is marked with the command that holds it.
+
+The studio's real shell (``real_shell.py``) holds the editor in its context slot. The keymap is the
+session's (``SessionContext.keymap``), set as the shell sets it, here from editor classes of the
+test's own, as a library would declare them; the target is reported as the browser's key listener
+reports it (``KeymapListener``'s ``hw-target``, which NiceGUI names ``hwTarget``).
+"""
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, ClassVar
-from unittest.mock import MagicMock
 
 import pytest
 from nicegui import ui
 from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
+from nicegui.testing.user_interaction import UserInteraction
 
 from haybale_studio.editors.shortcuts_editor import ShortcutsEditor
-from haywire.core.session.context import SessionContext
-from haywire.core.session.handlers import _REACT_ON_ATTR, _REDRAW_ON_ATTR, react_on
-from haywire.core.signals import Copy, Delete, EditorCommand, Undo
+from haywire.api.workbench import hui
+from haywire.core.session.handlers import react_on
+from haywire.core.signals import Copy, Delete, EditorCommand, Reveal, Undo
 from haywire.core.signals.keys import format_combo
+from haywire.ui.components.keymap.keymap_listener import KeymapListener
 from haywire.ui.editor.identity import SlotName
 from haywire.ui.keymap import Keymap, build_keymap
+from tests.studio.real_shell import binding, shown_in, shown_panel
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _GRAPH_KEY = "lib:editors:Graph"
-_CODE_KEY = "lib:editors:Code"
+# Its key sorts after the Graph editor's and its label before, so an order by key shows.
+_CODE_KEY = "lib:editors:x-code"
 _CLASH_KEY = "lib:editors:Clashy"
 
 
@@ -50,27 +62,29 @@ class _GraphEditor:
     class_identity = _identity("Graph")
 
     @react_on(Copy)
-    def _on_copy(self, ctx, signal): ...
+    def on_copy(self, ctx, signal): ...
 
     @react_on(Delete)
-    def _on_delete(self, ctx, signal): ...
+    def on_delete(self, ctx, signal): ...
 
 
 class _CodeEditor:
     class_identity = _identity("Code")
 
     @react_on(Undo)
-    def _on_undo(self, ctx, signal): ...
+    def on_undo(self, ctx, signal): ...
 
 
 class _ClashEditor:
+    """Two commands on one key: the first by command id holds it (``build_keymap``)."""
+
     class_identity = _identity("Clashy")
 
     @react_on(_FirstK)
-    def _on_first(self, ctx, signal): ...
+    def on_first(self, ctx, signal): ...
 
     @react_on(_SecondK)
-    def _on_second(self, ctx, signal): ...
+    def on_second(self, ctx, signal): ...
 
 
 def _keymap() -> Keymap:
@@ -81,194 +95,160 @@ def _keymap() -> Keymap:
 
 
 def _empty_keymap() -> Keymap:
-    return Keymap(
-        editors={},
-        editor_labels={},
-        commands={},
-        denied={},
-        clashes=(),
-        reserved=(),
-        invalid=(),
-        duplicate_ids=(),
-    )
+    return build_keymap({}, lambda _tier: True)
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+async def _open(
+    user: User, studio: Any, open_shell: Any, keymap: Keymap | None, target: str | None = None
+) -> None:
+    """Open the shell, show the Shortcuts editor, give the session ``keymap`` and target ``target``."""
+    await open_shell()
+    with user:
+        studio.session.publish(Reveal(editor=ShortcutsEditor))
+        studio.session.context.keymap = keymap
+    assert shown_in(user, SlotName.CONTEXT) == binding(ShortcutsEditor)
+    if target is not None:
+        _target(user, target)
 
 
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+def _target(user: User, binding_id: str) -> None:
+    """Point key presses at ``binding_id``, as the browser's key listener reports a pointer-down."""
+    assert user.client is not None
+    (listener,) = [el for el in user.client.elements.values() if isinstance(el, KeymapListener)]
+    UserInteraction(user, {listener}, None).trigger("hwTarget", {"binding_id": binding_id})
 
 
-class _Harness:
-    """Draws a ShortcutsEditor into a container and redraws it the way its wrapper does."""
+def _toggle(user: User, label: str, open_: bool) -> None:
+    """Open or close the group ``label`` by hand, as the browser reports a click on its header."""
+    UserInteraction(user, {groups(user)[label]}, None).trigger("update:modelValue", open_)
 
-    def __init__(self, keymap: Keymap | None, target: str | None) -> None:
-        self.ctx = SimpleNamespace(keymap=keymap, target_binding_id=target)
-        self.wrapper = MagicMock()
-        self.wrapper.redraw.side_effect = self.redraw
-        self.editor = ShortcutsEditor(self.wrapper)
-        self.container: ui.element | None = None
 
-    def mount(self) -> None:
-        self.container = ui.column()
-        self.redraw()
+def groups(user: User) -> dict[str, ui.expansion]:
+    panel = shown_panel(user, SlotName.CONTEXT)
+    assert panel is not None
+    return {el.text: el for el in panel.descendants() if isinstance(el, ui.expansion)}
 
-    def redraw(self) -> None:
-        assert self.container is not None
-        self.container.clear()
-        self.editor.draw(self.ctx, self.container)  # type: ignore[arg-type]
 
-    def retarget(self, binding_id: str | None) -> None:
-        """Change the target editor and dispatch the change the way the session bus does."""
-        self.ctx.target_binding_id = binding_id
-        self.editor._on_target(self.ctx, None)
-
-    def descendants(self) -> list[ui.element]:
-        assert self.container is not None
-        return list(self.container.descendants())
-
-    def groups(self) -> dict[str, ui.expansion]:
-        return {el.text: el for el in self.descendants() if isinstance(el, ui.expansion)}
-
-    def open_groups(self) -> list[str]:
-        return [label for label, exp in self.groups().items() if exp.value]
+def open_groups(user: User) -> list[str]:
+    return [label for label, group in groups(user).items() if group.value]
 
 
 def _texts(root: ui.element, cls: str) -> list[str]:
-    return [el.text for el in [root, *root.descendants()] if cls in el._classes and hasattr(el, "text")]
+    return [el.text for el in [root, *root.descendants()] if cls in el.classes and hasattr(el, "text")]
 
 
-async def _open(user: User, harness: _Harness) -> None:
-    @ui.page("/")
-    def page() -> None:
-        harness.mount()
-
-    await user.open("/")
+def _tagged_active(group: ui.expansion) -> bool:
+    return "active" in [getattr(el, "text", None) for el in group.descendants()]
 
 
-def test_editor_identity_is_a_context_slot_editor() -> None:
-    identity = ShortcutsEditor.class_identity
-    assert identity.default_slot is SlotName.CONTEXT
+async def test_one_group_per_editor_ordered_by_label(studio_user, studio, open_shell) -> None:
+    await _open(studio_user, studio, open_shell, _keymap())
+
+    assert list(groups(studio_user)) == ["Clashy", "Code", "Graph"]
 
 
-def test_editor_redraws_on_keymap_changes_and_reacts_to_target_changes() -> None:
-    assert getattr(ShortcutsEditor._on_keymap, _REDRAW_ON_ATTR, ()) == (SessionContext.keymap,)
-    assert getattr(ShortcutsEditor._on_target, _REACT_ON_ATTR, ()) == (SessionContext.target_binding_id,)
+async def test_the_target_editors_group_is_open_and_tagged_and_the_others_closed(
+    studio_user, studio, open_shell
+) -> None:
+    await _open(studio_user, studio, open_shell, _keymap(), f"{_GRAPH_KEY}::graph-1")
+
+    assert open_groups(studio_user) == ["Graph"]
+    assert _tagged_active(groups(studio_user)["Graph"])
+    assert not _tagged_active(groups(studio_user)["Code"])
 
 
-@pytest.mark.anyio
-async def test_one_group_per_editor_ordered_by_label(user: User) -> None:
-    harness = _Harness(_keymap(), None)
-    await _open(user, harness)
+async def test_a_new_target_opens_its_group(studio_user, studio, open_shell) -> None:
+    await _open(studio_user, studio, open_shell, _keymap(), f"{_GRAPH_KEY}::graph-1")
 
-    assert list(harness.groups()) == ["Clashy", "Code", "Graph"]
+    _target(studio_user, _CODE_KEY)
 
-
-@pytest.mark.anyio
-async def test_the_target_editors_group_is_open_and_the_others_closed(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
-
-    assert harness.open_groups() == ["Graph"]
-    graph = harness.groups()["Graph"]
-    assert "active" in [getattr(el, "text", None) for el in graph.descendants()]
-    code = harness.groups()["Code"]
-    assert "active" not in [getattr(el, "text", None) for el in code.descendants()]
+    assert open_groups(studio_user) == ["Code"]
 
 
-@pytest.mark.anyio
-async def test_a_new_target_reexpands_its_group(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
+async def test_a_target_without_shortcuts_leaves_the_groups_drawn_as_they_are(
+    studio_user, studio, open_shell
+) -> None:
+    """A pointer-down in this editor targets it: a redraw then would replace the header under the
+    pointer and swallow the click, so the groups must be the same elements after.
+    """
+    await _open(studio_user, studio, open_shell, _keymap(), f"{_GRAPH_KEY}::graph-1")
+    before = groups(studio_user)
 
-    harness.retarget(_CODE_KEY)
+    _target(studio_user, binding(ShortcutsEditor))
 
-    assert harness.open_groups() == ["Code"]
-
-
-@pytest.mark.anyio
-async def test_a_target_without_shortcuts_keeps_the_groups_without_a_redraw(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
-    groups_before = harness.groups()
-
-    harness.retarget("studio:editors:Shortcuts")
-
-    harness.wrapper.redraw.assert_not_called()
-    assert harness.groups() == groups_before
-    assert harness.open_groups() == ["Graph"]
+    assert all(groups(studio_user)[label] is group for label, group in before.items())
+    assert open_groups(studio_user) == ["Graph"]
 
 
-@pytest.mark.anyio
-async def test_a_retarget_to_the_followed_editor_does_not_redraw(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
+async def test_targeting_another_document_of_the_followed_editor_leaves_the_groups_drawn(
+    studio_user, studio, open_shell
+) -> None:
+    """The same editor's group is open already: nothing to redraw (see the test above for why it matters)."""
+    await _open(studio_user, studio, open_shell, _keymap(), f"{_GRAPH_KEY}::graph-1")
+    before = groups(studio_user)
 
-    harness.retarget(f"{_GRAPH_KEY}::graph-2")
+    _target(studio_user, f"{_GRAPH_KEY}::graph-2")
 
-    harness.wrapper.redraw.assert_not_called()
-
-
-@pytest.mark.anyio
-async def test_a_hand_toggled_group_keeps_its_state_across_redraws(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
-
-    user.find(kind=ui.expansion, content="Code").trigger("update:modelValue", True)
-    user.find(kind=ui.expansion, content="Graph").trigger("update:modelValue", False)
-    harness.redraw()
-
-    assert harness.open_groups() == ["Code"]
+    assert all(groups(studio_user)[label] is group for label, group in before.items())
 
 
-@pytest.mark.anyio
-async def test_following_resumes_after_a_target_without_shortcuts(user: User) -> None:
-    harness = _Harness(_keymap(), f"{_GRAPH_KEY}::graph-1")
-    await _open(user, harness)
+async def test_a_group_opened_by_hand_stays_open_across_a_redraw(studio_user, studio, open_shell) -> None:
+    """A new keymap (a hot reload) redraws the editor."""
+    await _open(studio_user, studio, open_shell, _keymap(), f"{_GRAPH_KEY}::graph-1")
 
-    harness.retarget("studio:editors:Shortcuts")
-    user.find(kind=ui.expansion, content="Code").trigger("update:modelValue", True)
-    user.find(kind=ui.expansion, content="Graph").trigger("update:modelValue", False)
-    harness.retarget(f"{_GRAPH_KEY}::graph-1")
+    _toggle(studio_user, "Code", True)
+    _toggle(studio_user, "Graph", False)
+    with studio_user:
+        studio.session.context.keymap = _keymap()
 
-    assert harness.open_groups() == ["Graph"]
-    graph = harness.groups()["Graph"]
-    assert "active" in [getattr(el, "text", None) for el in graph.descendants()]
+    assert open_groups(studio_user) == ["Code"]
 
 
-@pytest.mark.anyio
-async def test_every_combo_of_a_command_is_listed(user: User) -> None:
-    harness = _Harness(_keymap(), None)
-    await _open(user, harness)
+async def test_following_resumes_after_a_target_without_shortcuts(studio_user, studio, open_shell) -> None:
+    await _open(studio_user, studio, open_shell, _keymap(), f"{_GRAPH_KEY}::graph-1")
 
-    graph = harness.groups()["Graph"]
-    other = _texts(graph, "hw-keys-other")
-    mac = _texts(graph, "hw-keys-mac")
-    for combo in ("Delete", "Backspace"):
+    _target(studio_user, binding(ShortcutsEditor))
+    _toggle(studio_user, "Code", True)
+    _toggle(studio_user, "Graph", False)
+    _target(studio_user, f"{_GRAPH_KEY}::graph-1")
+
+    assert open_groups(studio_user) == ["Graph"]
+    assert _tagged_active(groups(studio_user)["Graph"])
+
+
+async def test_every_combo_of_a_command_is_listed_for_both_platforms(
+    studio_user, studio, open_shell
+) -> None:
+    """``Delete`` declares two keys, ``Delete`` and ``Backspace``."""
+    await _open(studio_user, studio, open_shell, _keymap())
+
+    graph = groups(studio_user)["Graph"]
+    other, mac = _texts(graph, "hw-keys-other"), _texts(graph, "hw-keys-mac")
+    for combo in Delete.default_keys:
         assert format_combo(combo, mac=False) in other
         assert format_combo(combo, mac=True) in mac
     assert format_combo("Mod+C", mac=False) in other
 
 
-@pytest.mark.anyio
-async def test_a_shadowed_command_is_marked_with_its_winner(user: User) -> None:
-    harness = _Harness(_keymap(), None)
-    await _open(user, harness)
+async def test_a_shadowed_command_is_marked_with_the_command_holding_its_key(
+    studio_user, studio, open_shell
+) -> None:
+    await _open(studio_user, studio, open_shell, _keymap())
 
-    clashy = harness.groups()["Clashy"]
-    warnings = _texts(clashy, "hw-text-warning")
-    assert warnings == ["Shadowed by First K"]
+    (warning,) = _texts(groups(studio_user)["Clashy"], "hw-text-warning")
+    assert _FirstK.label in warning
 
 
-@pytest.mark.anyio
-@pytest.mark.parametrize("keymap", [None, _empty_keymap()])
-async def test_no_shortcuts_draws_no_groups(user: User, keymap: Keymap | None) -> None:
-    harness = _Harness(keymap, None)
-    await _open(user, harness)
+@pytest.mark.parametrize("keymap", [None, _empty_keymap()], ids=["no keymap", "no editor with shortcuts"])
+async def test_no_shortcuts_draws_no_groups(studio_user, studio, open_shell, keymap: Keymap | None) -> None:
+    """The editor shows its empty state in place of a list.
 
-    assert harness.groups() == {}
+    The keyboard icon is how this editor draws it (``ShortcutsEditor.draw``); no page names it.
+    """
+    await _open(studio_user, studio, open_shell, keymap)
+
+    assert groups(studio_user) == {}
+    panel = shown_panel(studio_user, SlotName.CONTEXT)
+    assert panel is not None
+    icons = [el.props.get("name") for el in panel.descendants() if isinstance(el, ui.icon)]
+    assert hui.icon.keyboard in icons

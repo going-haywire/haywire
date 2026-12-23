@@ -6,56 +6,61 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 
-from haywire.core.library.identity import LibraryIdentity
-from haywire.core.library.registry import LibraryRegistry
 from haywire_studio.packaging.docs.generate import (
     _coverage_exempt,
-    _library_id_for_path,
     _package_root,
     _pyproject_version,
-    generate_all_docs,
 )
 
 _REPO = Path(__file__).resolve().parents[3]
 
 
-@pytest.fixture
-def haybale_testing_copy(tmp_path: Path) -> Path:
-    """A copy of ``barn/haybale-testing`` for the generator to write into, without its generated files.
+def _copy_library(name: str, dest: Path) -> Path:
+    """A copy of ``barn/<name>`` under ``dest``, without the files the generator writes.
 
     Never generate into the real tree: every worker of the run reads it, and the studio
     of this checkout watches it and reloads each file written there (#530).
     """
-    copy = tmp_path / "haybale-testing"
-    shutil.copytree(_REPO / "barn" / "haybale-testing", copy, ignore=shutil.ignore_patterns("__pycache__"))
-    module_dir = copy / "haybale_testing"
-    for generated in (copy / "README.md", module_dir / "OVERVIEW.md", module_dir / "QUICKREF.md"):
-        generated.unlink()
-    shutil.rmtree(module_dir / "docs")
+    copy = dest / name
+    shutil.copytree(_REPO / "barn" / name, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    for module_dir in [d for d in copy.iterdir() if (d / "__init__.py").exists()]:
+        for generated in (copy / "README.md", module_dir / "OVERVIEW.md", module_dir / "QUICKREF.md"):
+            generated.unlink(missing_ok=True)
+        shutil.rmtree(module_dir / "docs", ignore_errors=True)
     return copy
 
 
-def _haywire_docs(library_copy: Path, *args: str) -> None:
-    """Run ``haywire docs`` with ``library_copy`` importable ahead of the editable install.
+@pytest.fixture
+def haybale_testing_copy(tmp_path: Path) -> Path:
+    """A copy of ``barn/haybale-testing`` for the generator to write into, without its generated files."""
+    return _copy_library("haybale-testing", tmp_path)
+
+
+def _haywire_docs(
+    library_copy: Path | list[Path], *args: str, check: bool = True
+) -> subprocess.CompletedProcess:
+    """Run ``haywire docs`` with each library copy importable ahead of its editable install.
 
     The generator writes where the loaded library's module lives, and the library is
     found by import, so only a process that imports the copy writes into it.
     """
-    path = os.pathsep.join(filter(None, [str(library_copy), os.environ.get("PYTHONPATH")]))
+    copies = library_copy if isinstance(library_copy, list) else [library_copy]
+    path = os.pathsep.join(filter(None, [*map(str, copies), os.environ.get("PYTHONPATH")]))
     env = {**os.environ, "PYTHONPATH": path}
     result = subprocess.run(
         [sys.executable, "-m", "haywire_studio", "docs", *args],
-        cwd=library_copy.parent,
+        cwd=copies[0].parent,
         env=env,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    if check:
+        assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    return result
 
 
 @pytest.mark.integration
@@ -179,104 +184,70 @@ def test_generate_all_docs_scoped_to_one_library(haybale_testing_copy, tmp_path)
     assert (haybale_testing_copy / "haybale_testing" / "QUICKREF.md").exists()
 
 
-class _FakeLibrary:
-    """Minimal stand-in — LibraryRegistry.get_library_identity only reads
-    `.class_identity` off whatever is stored in `_libraries`.
+_MISNAMED = """from haywire.api import BaseNode, NodeType, node
+
+
+@node(label="Misnamed Probe", node_type=NodeType.CONTROL)
+class MisnamedProbe(BaseNode):
+    def init(self):
+        pass
+
+    def worker(self, context):
+        return None
+"""
+
+
+@pytest.mark.integration
+def test_an_exempt_library_reports_its_naming_lines_but_no_coverage_gaps(tmp_path):
+    """``[tool.haywire.docs].coverage_exempt`` in the repository's pyproject spares a library its gaps only.
+
+    The exempt library is a copy of ``haybale-TEST_A`` given a node that breaks rule N1 (its class
+    does not end in ``Node``) and has no docstring; ``haybale-testing``, not exempt, keeps its gaps.
     """
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "pyproject.toml").write_text('[tool.haywire.docs]\ncoverage_exempt = ["haybale-TEST_A"]\n')
+    exempt = _copy_library("haybale-TEST_A", repo)
+    (exempt / "haybale_test_a" / "nodes" / "misnamed_probe.py").write_text(_MISNAMED)
+    testing = _copy_library("haybale-testing", repo)
+    report = tmp_path / "coverage.json"
 
-    def __init__(self, identity: LibraryIdentity):
-        self.class_identity = identity
+    _haywire_docs([testing, exempt], "--all", "--json", str(report), str(repo))
 
-
-class _FakeInjector:
-    def __init__(self, registry: LibraryRegistry):
-        self._registry = registry
-
-    def get(self, cls):
-        assert cls is LibraryRegistry
-        return self._registry
-
-
-class _FakeService:
-    def __init__(self, registry: LibraryRegistry):
-        self.injector = _FakeInjector(registry)
+    lines = json.loads(report.read_text())
+    assert lines["haybale-TEST_A"]
+    assert all(": naming: " in line for line in lines["haybale-TEST_A"])
+    assert any(line.startswith("haybale-TEST_A:node:MisnamedProbe") for line in lines["haybale-TEST_A"])
+    assert any(": naming: " not in line for line in lines["haybale-testing"])
 
 
-def _make_identity(lib_id: str, folder_path: Path) -> LibraryIdentity:
-    return LibraryIdentity(
-        label=lib_id,
-        version="1.0.0",
-        folder_path=str(folder_path),
-        module_name=lib_id,
-        name=lib_id,
-    )
+@pytest.mark.integration
+def test_a_folder_holding_several_libraries_is_refused_and_nothing_is_written(tmp_path):
+    """Picking whichever library came first would write the wrong one's docs (``_library_id_for_path``).
 
-
-def test_generate_all_docs_exempts_coverage_but_not_naming(tmp_path, monkeypatch):
-    """An exempt library drops its coverage gaps and keeps its naming lines."""
-    from haywire_studio.packaging.docs import generate
-
-    (tmp_path / "pyproject.toml").write_text('[tool.haywire.docs]\ncoverage_exempt = ["lib_b"]\n')
-    registry = LibraryRegistry()
-    for lib_id in ("lib_a", "lib_b"):
-        folder = tmp_path / "barn" / lib_id
-        folder.mkdir(parents=True)
-        registry._libraries[lib_id] = cast(Any, _FakeLibrary)(_make_identity(lib_id, folder))
-    monkeypatch.setattr(generate, "create_library_system_service", lambda **_: _FakeService(registry))
-    monkeypatch.setattr(
-        generate, "_generate_one", lambda _s, lib_id, *_a: ([f"{lib_id} gap"], [f"{lib_id} naming"])
-    )
-
-    assert generate_all_docs(str(tmp_path)) == {
-        "lib_a": ["lib_a gap", "lib_a naming"],
-        "lib_b": ["lib_b naming"],
-    }
-
-
-def test_library_id_for_path_raises_on_ambiguous_shared_parent(tmp_path):
-    """Two libraries loaded under a shared parent directory: calling with
-    that shared parent (an ancestor of both) must raise rather than
-    silently returning whichever library list_names() iterates to first.
+    A repository root holds several libraries, and a package of its own (here ``tests``), which the
+    generator takes for the module it names.
     """
-    parent = tmp_path / "barn"
-    lib_a_folder = parent / "haybale-a"
-    lib_b_folder = parent / "haybale-b"
-    lib_a_folder.mkdir(parents=True)
-    lib_b_folder.mkdir(parents=True)
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests" / "__init__.py").write_text("")
+    copies = [_copy_library(name, repo) for name in ("haybale-testing", "haybale-TEST_A")]
 
-    registry = LibraryRegistry()
-    registry._libraries["lib_a"] = cast(Any, _FakeLibrary)(_make_identity("lib_a", lib_a_folder))
-    registry._libraries["lib_b"] = cast(Any, _FakeLibrary)(_make_identity("lib_b", lib_b_folder))
+    result = _haywire_docs(copies, str(repo), check=False)
 
-    service = _FakeService(registry)
-
-    with pytest.raises(ValueError, match=r"lib_a.*lib_b"):
-        _library_id_for_path(service, parent)
+    assert result.returncode == 1
+    assert not list(repo.rglob("QUICKREF.md"))
 
 
-def test_library_id_for_path_resolves_unambiguous_exact_and_nested_paths(tmp_path):
-    """Exact match and target-inside-folder must still resolve directly,
-    without raising, even though they go through the same collect-all-matches
-    logic as the ambiguous case.
-    """
-    parent = tmp_path / "barn"
-    lib_a_folder = parent / "haybale-a"
-    lib_b_folder = parent / "haybale-b"
-    lib_a_folder.mkdir(parents=True)
-    lib_b_folder.mkdir(parents=True)
+@pytest.mark.integration
+def test_naming_the_module_folder_generates_the_librarys_docs(haybale_testing_copy):
+    """The folder ``__init__.py`` is in is the library's own folder: the exact match."""
+    module_dir = haybale_testing_copy / "haybale_testing"
 
-    registry = LibraryRegistry()
-    registry._libraries["lib_a"] = cast(Any, _FakeLibrary)(_make_identity("lib_a", lib_a_folder))
-    registry._libraries["lib_b"] = cast(Any, _FakeLibrary)(_make_identity("lib_b", lib_b_folder))
+    _haywire_docs(haybale_testing_copy, str(module_dir))
 
-    service = _FakeService(registry)
-
-    # Exact match.
-    assert _library_id_for_path(service, lib_a_folder) == "lib_a"
-    # Target nested inside the library folder.
-    nested = lib_b_folder / "haybale_b"
-    nested.mkdir()
-    assert _library_id_for_path(service, nested) == "lib_b"
+    assert (module_dir / "QUICKREF.md").exists()
+    assert (haybale_testing_copy / "README.md").exists()
 
 
 def test_coverage_exempt_reads_repo_pyproject(tmp_path):

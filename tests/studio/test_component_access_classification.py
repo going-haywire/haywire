@@ -1,21 +1,34 @@
-"""Every shipped editor and panel declares its access deliberately: the default is edit."""
+"""Every shipped editor and panel declares its access deliberately: the default is edit.
+
+The tables below are the tiers each editor and panel is meant to require (ADR 0027, and ADR 0060
+for the Properties editor's inspector tabs, which a viewer reads). The studio's real shell then
+shows what a principal holding a tier is offered (``real_shell.py``): the tier is the access
+provider's answer (the ``tier`` fixture), read live, as ADR 0027 says.
+"""
 
 from __future__ import annotations
 
 import inspect
-from collections.abc import Iterator
 from pathlib import Path
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
+from nicegui import ui
 
 from haybale_graph_editor.surfaces.edge import EdgeInspector
 from haybale_graph_editor.surfaces.graph import GraphInspector
 from haybale_graph_editor.surfaces.node import NodeInspector, SettingsInspector
 from haybale_graph_editor.surfaces.ports import PortInspector
-from haywire.core.access import AccessTier, access_provider, required_tier, set_access_provider
-from haywire.core.session.context import SessionContext
-from tests.access_stubs import TierStub
+from haywire.barn.builtin.surfaces import (
+    AppSettingsSurface,
+    CanvasSettingsSurface,
+    DebugSurface,
+    ExecutionInspectorSurface,
+)
+from haywire.core.access import AccessTier, required_tier
+from haywire.core.signals import Reveal
+from tests.studio.real_shell import binding, shown_panel, tabs_in
+from tests.ui.user_wait import eventually
 
 #: Editors a principal below edit may open: each reads, or gates its own actions.
 VIEW_EDITORS = {
@@ -264,37 +277,95 @@ def test_the_file_menu_offers_only_the_viewer_below_edit(panels) -> None:
     assert required_tier(panels["OpenInHaystackMenuPanel"]) is AccessTier.EDIT
 
 
-@pytest.fixture
-def restore_resolver() -> Iterator[None]:
-    previous = access_provider()
-    yield
-    set_access_provider(previous)
+#: The Properties tabs of the app's own settings: unstamped global settings, edited from edit up.
+APP_SETTINGS_TABS = (AppSettingsSurface, ExecutionInspectorSurface, CanvasSettingsSurface, DebugSurface)
+
+#: The graph editor's inspector tabs (ADR 0060).
+INSPECTOR_TABS = (GraphInspector, NodeInspector, SettingsInspector, PortInspector, EdgeInspector)
+
+
+def _icons(surfaces: Any) -> set[str]:
+    """The icon each surface's Properties tab is drawn with, as its class declares it."""
+    return {surface.presentation.icon for surface in surfaces}
+
+
+def _panel_keys(library_system: Any, surface: Any) -> set[str]:
+    """The registry keys of the panels ``surface``'s tab holds."""
+    from haywire.ui.panel.registry import PanelRegistry
+
+    registry = library_system.injector.get(PanelRegistry)
+    return {str(panel.class_identity.registry_key) for panel in registry.get_panels(surface)}
+
+
+def _properties(user: Any) -> Any:
+    """The Properties editor as the context slot shows it."""
+    from haybale_studio.editors.properties_editor import PropertiesEditor
+
+    panel = shown_panel(user, PropertiesEditor.class_identity.default_slot)
+    assert panel is not None
+    assert panel.props["data-hw-binding"] == binding(PropertiesEditor)
+    return panel
+
+
+def offered_tabs(user: Any) -> set[str]:
+    """The icons of the tabs the Properties editor offers: the buttons beside its content.
+
+    The content is the outermost column the session's mode gates (``data-hw-mode-scope``).
+    """
+    content = next(
+        el for el in _properties(user).descendants() if el.props.get("data-hw-mode-scope") == "session"
+    )
+    (strip,) = [el for el in content.parent_slot.children if el is not content]
+    return {str(el.props["icon"]) for el in strip.default_slot.children if isinstance(el, ui.button)}
+
+
+def shown_panels(user: Any) -> set[str]:
+    """The registry keys of the panels the Properties editor shows, those of its active tab."""
+    prefix = "panel:"
+    return {
+        str(el.props["data-testid"])[len(prefix) :]
+        for el in _properties(user).descendants()
+        if str(el.props.get("data-testid", "")).startswith(prefix)
+    }
+
+
+def _open_graph(user: Any, studio: Any, haystack: Any) -> None:
+    """Open a new graph in the edit slot, as "New graph" does: its graph becomes the active one."""
+    from haybale_graph_editor.editors.graph_editor import GraphEditor
+
+    entry = haystack.create_new()
+    with user:
+        studio.session.publish(Reveal(editor=GraphEditor, binding_id=entry.binding_id))
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(("tier", "sees_share"), [(AccessTier.VIEW, False), (AccessTier.EDIT, True)])
-def test_a_view_principal_is_not_shown_an_edit_editor(
-    editors, restore_resolver, tier: AccessTier, sees_share: bool
+@pytest.mark.anyio
+@pytest.mark.parametrize(("tier_held", "shown"), [(AccessTier.VIEW, False), (AccessTier.EDIT, True)])
+async def test_a_viewer_is_not_shown_an_edit_editor(
+    studio_user, studio, open_shell, tier, editors, tier_held: AccessTier, shown: bool
 ) -> None:
-    """The expression ``Slot._editor_accessible`` evaluates for each binding."""
-    set_access_provider(TierStub(lambda _name: tier))
-    context = SessionContext(session_id="s1", app=MagicMock())
-    context.principal = "someone"
+    """The Share editor publishes the project, so it needs edit; the Properties editor a viewer reads."""
+    share = editors["ShareEditor"]
+    properties = editors["PropertiesEditor"]
+    tier(tier_held)
+    await open_shell()
 
-    assert context.can_access(required_tier(editors["ShareEditor"])) is sees_share
-    assert context.can_access(required_tier(editors["PropertiesEditor"])) is True
-    assert context.can_access(required_tier(editors["GraphEditor"])) is True
+    with studio_user:
+        studio.session.publish(Reveal(editor=share))
+
+    assert (binding(share) in tabs_in(studio_user, share.class_identity.default_slot)) is shown
+    assert binding(properties) in tabs_in(studio_user, properties.class_identity.default_slot)
 
 
 @pytest.mark.integration
-def test_a_view_principal_sees_the_inspector_tabs_but_not_the_app_settings(
-    library_system, restore_resolver
+def test_a_viewer_reaches_the_inspector_tabs_panels_and_none_of_the_app_settings(
+    library_system, studio, tier
 ) -> None:
     """Every Properties tab's panel reaches a viewer only if it is an inspector panel."""
     from haywire.ui.panel.registry import PanelRegistry
 
-    set_access_provider(TierStub(lambda _name: AccessTier.VIEW))
-    context = SessionContext(session_id="s1", app=MagicMock())
+    tier(AccessTier.VIEW)
+    context = studio.session.context
     context.principal = "someone"
     registry = library_system.injector.get(PanelRegistry)
     tabs = [s for s in registry.get_root_surfaces() if s.presentation is not None]
@@ -306,67 +377,54 @@ def test_a_view_principal_sees_the_inspector_tabs_but_not_the_app_settings(
             (shown if context.can_access(required_tier(cls)) else hidden).add(cls.__name__)
 
     assert shown == INSPECTOR_PANELS
-    # The app-settings tabs hold unstamped global settings: none of their panels reach a viewer.
     assert {"ExecutionSettingsPanel", "CanvasSettingsPanel", "DebugSettingsPanel"} <= hidden
 
 
-def _properties_editor(library_system, tier: AccessTier):
-    """A PropertiesEditor and a context whose principal holds ``tier``, over the real panels."""
-    from typing import cast
-
-    from haybale_studio.editors.properties_editor import PropertiesEditor
-    from haywire.ui.editor.wrapper import EditorWrapper
-    from haywire.ui.panel.registry import PanelRegistry
-
-    set_access_provider(TierStub(lambda _name: tier))
-    app = MagicMock()
-    app.library_service.get_panel_registry.return_value = library_system.injector.get(PanelRegistry)
-    context = SessionContext(session_id="s1", app=app)
-    context.principal = "someone"
-    return PropertiesEditor(cast(EditorWrapper, object())), context
-
-
-APP_SETTINGS_TABS = {"app", "execution", "canvas", "debug"}
-
-#: The graph editor's inspector surfaces (Properties tabs), taken from the classes so ids cannot drift.
-INSPECTOR_SURFACE_IDS = {
-    cls.id for cls in (GraphInspector, NodeInspector, SettingsInspector, PortInspector, EdgeInspector)
-}
-
-
 @pytest.mark.integration
-def test_a_view_principal_is_not_offered_the_app_settings_tabs(library_system, restore_resolver) -> None:
-    """A tab none of whose panels reach the principal is neither listed nor the default."""
-    editor, context = _properties_editor(library_system, AccessTier.VIEW)
-
-    offered = {surface.id for surface in editor._offered_surfaces(context)}
-    assert offered
-    assert offered.isdisjoint(APP_SETTINGS_TABS)
-
-    editor._resolve_active_surface(context, editor._offered_surfaces(context))
-    assert editor._active_surface_id in offered
-    # The default is an inspector tab, never an app-settings one.
-    assert editor._active_surface_id in INSPECTOR_SURFACE_IDS
-
-
-@pytest.mark.integration
-def test_an_edit_principal_is_offered_the_app_settings_tabs(library_system, restore_resolver) -> None:
-    editor, context = _properties_editor(library_system, AccessTier.EDIT)
-
-    assert APP_SETTINGS_TABS <= {surface.id for surface in editor._offered_surfaces(context)}
-    editor._resolve_active_surface(context, editor._offered_surfaces(context))
-    assert editor._active_surface_id == "app"
-
-
-@pytest.mark.integration
-def test_an_active_tab_that_stops_being_offered_falls_back_to_one_that_is(
-    library_system, restore_resolver
+@pytest.mark.anyio
+async def test_a_viewer_is_offered_the_inspector_tabs_and_not_the_app_settings(
+    library_system, studio_user, studio, open_shell, haystack, tier
 ) -> None:
-    editor, context = _properties_editor(library_system, AccessTier.EDIT)
-    editor._resolve_active_surface(context, editor._offered_surfaces(context))
-    assert editor._active_surface_id == "app"
+    """A tab none of whose panels reach the principal is neither listed nor the one shown.
 
-    set_access_provider(TierStub(lambda _name: AccessTier.VIEW))
-    editor._resolve_active_surface(context, editor._offered_surfaces(context))
-    assert editor._active_surface_id not in APP_SETTINGS_TABS
-    assert editor._active_surface_id in {surface.id for surface in editor._offered_surfaces(context)}
+    With a graph open, the tab shown first is the lowest-ordered one that applies
+    (``PropertiesEditor._resolve_active_surface``): the graph's.
+    """
+    tier(AccessTier.VIEW)
+    await open_shell()
+    _open_graph(studio_user, studio, haystack)
+
+    await eventually(lambda: bool(shown_panels(studio_user)))
+    assert offered_tabs(studio_user) == _icons(INSPECTOR_TABS)
+    assert shown_panels(studio_user) <= _panel_keys(library_system, GraphInspector)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_an_editor_is_offered_the_app_settings_tabs_and_shown_the_first(
+    library_system, studio_user, studio, open_shell, tier
+) -> None:
+    tier(AccessTier.EDIT)
+    await open_shell()
+
+    assert _icons(APP_SETTINGS_TABS) <= offered_tabs(studio_user)
+    assert shown_panels(studio_user)
+    assert shown_panels(studio_user) <= _panel_keys(library_system, AppSettingsSurface)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_a_shown_tab_that_stops_being_offered_gives_way_to_one_that_is(
+    library_system, studio_user, studio, open_shell, haystack, tier
+) -> None:
+    """A demotion takes effect on the next redraw: here the one a newly opened graph brings."""
+    tier(AccessTier.EDIT)
+    await open_shell()
+    assert shown_panels(studio_user) <= _panel_keys(library_system, AppSettingsSurface)
+
+    tier(AccessTier.VIEW)
+    _open_graph(studio_user, studio, haystack)
+
+    await eventually(lambda: offered_tabs(studio_user).isdisjoint(_icons(APP_SETTINGS_TABS)))
+    assert shown_panels(studio_user)
+    assert shown_panels(studio_user) <= _panel_keys(library_system, GraphInspector)

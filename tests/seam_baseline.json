@@ -1006,55 +1006,9 @@
   "new": 1,
   "private": 10
  },
- "tests/studio/test_app/test_no_browser_flag.py": {
-  "call_asserts": 5,
-  "new": 1,
-  "private": 1
- },
- "tests/studio/test_code_intelligence_provider.py": {
-  "private": 1
- },
- "tests/studio/test_component_access_classification.py": {
-  "mocks": 3,
-  "private": 17
- },
- "tests/studio/test_docs/test_generate.py": {
-  "private": 5
- },
- "tests/studio/test_error_hooks.py": {
-  "call_asserts": 9,
-  "mocks": 6,
-  "private": 4
- },
- "tests/studio/test_file_viewer_on_focus.py": {
-  "mocks": 1
- },
- "tests/studio/test_library_overview_on_context.py": {
-  "call_asserts": 1,
-  "mocks": 2,
-  "private": 4
- },
- "tests/studio/test_log_editor.py": {
-  "mocks": 2,
-  "private": 2
- },
  "tests/studio/test_network/test_ip_allowlist_wiring.py": {
-  "call_asserts": 7,
-  "new": 3,
-  "private": 9
- },
- "tests/studio/test_roster_editor.py": {
   "call_asserts": 2,
-  "mocks": 3,
   "private": 2
- },
- "tests/studio/test_shortcuts_editor.py": {
-  "call_asserts": 2,
-  "mocks": 1,
-  "private": 4
- },
- "tests/studio/test_volumes_changed_bridge.py": {
-  "private": 4
  },
  "tests/test_library_manager_dep_gating.py": {
   "mocks": 10
