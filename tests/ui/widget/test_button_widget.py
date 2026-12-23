@@ -52,7 +52,7 @@ async def test_the_button_shows_pending_while_the_value_is_true(user: User) -> N
 async def test_a_click_the_port_refuses_changes_nothing(user: User) -> None:
     """An edge's value stands in front of the own value, so the click's write is refused."""
     port = _port()
-    port.data.set_value(False, source_id="e1")  # as an edge delivers its value
+    port.set_value(False, edge_id="e1")  # an edge delivers its value
     widget = await draw(user, lambda: ButtonWidget(port))
     button = only(widget, ui.button)
 

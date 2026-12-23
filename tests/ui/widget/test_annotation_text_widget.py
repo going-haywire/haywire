@@ -118,7 +118,7 @@ async def test_leaving_the_editor_unchanged_writes_nothing(user: User) -> None:
 async def test_a_refused_commit_shows_the_stored_text(user: User) -> None:
     """An edge's value stands in front of the own value, so the note's write is refused."""
     port = _port("Hello")
-    port.data.set_value("Hello", source_id="e1")  # as an edge delivers its value
+    port.set_value("Hello", edge_id="e1")  # an edge delivers its value
     widget, editor = await _editing(user, port)
     type_text(user, editor, "Refused")
 

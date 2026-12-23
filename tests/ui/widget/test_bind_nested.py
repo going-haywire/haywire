@@ -1,17 +1,26 @@
+"""``bind(element, to="x")``: an element shows and edits one field of a structured value.
+
+What ``BaseWidget.bind`` and ``PropertyBinding._sync_to_model`` promise a library author: an
+edit writes a copy of the value with that field changed, never the value in place, and is
+refused while an edge's value stands in front of the own value.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing import User
 
 from haywire.core.types.base import BaseType
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.ui.widget.base import BaseWidget
-from tests.ui.widget._sync_fixtures import _RecordingElement
+from tests.ui.widget.on_page import draw, inside, send
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
 @dataclass
@@ -20,8 +29,18 @@ class _Vec2(BaseType):
     y: float = 0.0
 
 
-def _vec2_port() -> DataPort:
-    return DataPort(
+class _Vec2Widget(BaseWidget):
+    """A library author's widget: one number per field, as ``bind``'s own example draws it."""
+
+    def build(self) -> Any:
+        with ui.row() as root:
+            self.bind(ui.number(label="X"), to="x")
+            self.bind(ui.number(label="Y"), to="y")
+        return root
+
+
+def _port(value: _Vec2) -> DataPort:
+    port = DataPort(
         registry_id="vec2",
         registry_key="test:type:vec2",
         label="V",
@@ -29,81 +48,57 @@ def _vec2_port() -> DataPort:
         type_cls=_Vec2,
         port_type=PortType.INLET,
     )
+    port.set_value(value)
+    return port
 
 
-class _Vec2Widget(BaseWidget):
-    def build(self) -> Any:
-        self.ex = _RecordingElement()
-        self.ey = _RecordingElement()
-        self.bind(self.ex, to="x")
-        self.bind(self.ey, to="y")
-        return self.ex
+async def _numbers(user: User, port: DataPort) -> tuple[ui.number, ui.number]:
+    widget = await draw(user, lambda: _Vec2Widget(port))
+    x, y = inside(widget, ui.number)
+    return x, y
 
 
-def test_nested_field_path_model_to_view():
-    port = _vec2_port()
-    port.set_value(_Vec2(x=1.0, y=2.0))
-    w = _Vec2Widget(port)
-    w.render()
-    assert w.ex.value == 1.0
-    assert w.ey.value == 2.0
+async def test_each_element_shows_its_field_and_follows_a_change(user: User) -> None:
+    port = _port(_Vec2(x=1.0, y=2.0))
+    x, y = await _numbers(user, port)
+    assert (x.value, y.value) == (1.0, 2.0)
 
-
-def test_nested_field_path_model_to_view_update():
-    """Model change after initial render propagates to both sub-elements."""
-    port = _vec2_port()
-    port.set_value(_Vec2(x=1.0, y=2.0))
-    w = _Vec2Widget(port)
-    w.render()
     port.set_value(_Vec2(x=7.0, y=9.0))
-    assert w.ex.value == 7.0
-    assert w.ey.value == 9.0
+
+    assert (x.value, y.value) == (7.0, 9.0)
 
 
-def test_nested_field_path_view_to_model():
-    """bind(to='x') view→model path: writing the element sends the model a value with x changed."""
-    port = _vec2_port()
-    port.set_value(_Vec2(x=0.0, y=0.0))
-    w = _Vec2Widget(port)
-    w.render()
+async def test_an_edit_writes_a_copy_with_only_that_field_changed(user: User) -> None:
+    original = _Vec2(x=1.0, y=2.0)
+    port = _port(original)
+    x, _y = await _numbers(user, port)
 
-    # Find the binding that owns source_property="x"
-    x_binding = next(b for b in w._bindings if b.source_property == "x")
+    send(user, x, "update:modelValue", 9.0)
 
-    # Simulate the view→model path: set the element's value then fire the handler
-    w.ex.value = 9.0
-    handler = w.ex.handlers["update:modelValue"]
-    handler(type("E", (), {"sender": w.ex})())
-
-    assert port.get_value().x == 9.0
-    # y must remain untouched
-    assert port.get_value().y == 0.0
-    # binding is the right one
-    assert x_binding.source_property == "x"
+    assert port.get_value() == _Vec2(x=9.0, y=2.0)
+    assert port.get_value() is not original
+    assert original == _Vec2(x=1.0, y=2.0), "the value the model held is not changed in place"
 
 
-def test_a_nested_view_shows_the_linked_value():
-    port = _vec2_port()
-    port.set_value(_Vec2(x=1.0, y=2.0))
-    w = _Vec2Widget(port)
-    w.render()
-    port.incoming.linked["e1"] = cast(Any, object())
+async def test_an_edit_to_the_value_a_field_holds_writes_nothing(user: User) -> None:
+    """A characterization test: no page says so; ``_sync_to_model`` returns before the write."""
+    port = _port(_Vec2(x=1.0, y=2.0))
+    x, _y = await _numbers(user, port)
+    writes: list[object] = []
+    port.data.on_changed += writes.append
 
-    port.set_value(_Vec2(x=7.0, y=9.0), edge_id="e1")
+    send(user, x, "update:modelValue", 1.0)
 
-    assert w.ex.value == 7.0
+    assert writes == []
 
 
-def test_a_nested_view_edit_is_refused_while_linked():
-    port = _vec2_port()
-    port.set_value(_Vec2(x=1.0, y=2.0))
-    w = _Vec2Widget(port)
-    w.render()
-    port.incoming.linked["e1"] = cast(Any, object())
-    port.set_value(_Vec2(x=7.0, y=9.0), edge_id="e1")
+async def test_while_linked_the_view_shows_the_linked_value_and_an_edit_is_refused(user: User) -> None:
+    port = _port(_Vec2(x=1.0, y=2.0))
+    x, _y = await _numbers(user, port)
+    port.set_value(_Vec2(x=7.0, y=9.0), edge_id="e1")  # an edge delivers its value
+    assert x.value == 7.0
 
-    w.ex.value = 3.0
-    w.ex.handlers["update:modelValue"](type("E", (), {"sender": w.ex})())
+    send(user, x, "update:modelValue", 3.0)
 
-    assert cast(_Vec2, port.data.get_own_value()).x == 1.0
-    assert w.ex.value == 7.0
+    assert port.data.get_own_value() == _Vec2(x=1.0, y=2.0)
+    assert x.value == 7.0

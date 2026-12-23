@@ -1376,20 +1376,11 @@
  "tests/ui/widget/test_arrow_head_widget.py": {
   "private": 1
  },
- "tests/ui/widget/test_bind_nested.py": {
-  "private": 1
- },
- "tests/ui/widget/test_cleanup_after_field_swap.py": {
-  "private": 3
- },
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
  },
  "tests/ui/widget/test_label_widget.py": {
   "private": 2
- },
- "tests/ui/widget/test_linked_widget_writes.py": {
-  "private": 4
  },
  "tests/ui/widget/test_menu_widget_live_options.py": {
   "private": 4
@@ -1412,20 +1403,11 @@
   "mocks": 3,
   "private": 14
  },
- "tests/ui/widget/test_set_enabled.py": {
-  "private": 4
- },
- "tests/ui/widget/test_single_activation.py": {
-  "private": 6
- },
  "tests/ui/widget/test_skin_render_profile.py": {
   "private": 1
  },
  "tests/ui/widget/test_widget_cost_attribution.py": {
   "private": 1
- },
- "tests/ui/widget/test_widget_without_own_value.py": {
-  "private": 2
  },
  "tests/update/test_update_confirmed.py": {
   "private": 1

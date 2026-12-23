@@ -1,6 +1,6 @@
 """Regression: a widget must unsubscribe from the SAME DataField it subscribed to.
 
-Promotion/demotion swaps ``port._data`` underneath a live widget:
+Promotion/demotion swaps the port's field underneath a live widget:
 ``bind_field`` points the port at the setting's shared cell; ``unbind_field``
 (called by demote) recreates a fresh private field. A widget that re-reads
 ``self.port.data`` at cleanup would then ``-=`` its dispatch cb from the WRONG
@@ -13,59 +13,31 @@ so cleanup stays symmetric across the swap.
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 import pytest
+from nicegui.testing import User
 
-from haywire.ui.widget.base import BaseWidget
-from tests.ui.widget._sync_fixtures import _StandInElement, make_float_port
+from haywire.barn.builtin.widgets.basic_widgets import NumberWidget
+from tests.ui.widget._sync_fixtures import make_float_port
+from tests.ui.widget.on_page import draw
 
-pytestmark = pytest.mark.unit
-
-
-class _OneBind(BaseWidget):
-    def build(self) -> Any:
-        self.el = _StandInElement()
-        return self.bind(self.el)
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def test_cleanup_after_unbind_field_does_not_warn():
-    """Simulate demote: port._data is swapped after render, before cleanup."""
+async def test_cleanup_after_a_demote_releases_the_field_it_listened_to(
+    user: User, caplog: pytest.LogCaptureFixture
+) -> None:
     port = make_float_port()
-    subscribed_field = port._data
-    before = subscribed_field.on_changed.handler_size
+    listened = port.data
+    before = listened.on_changed.handler_size
+    widget = await draw(user, lambda: NumberWidget(port))
+    assert listened.on_changed.handler_size == before + 1
 
-    w = _OneBind(port)
-    w.render()
-    assert subscribed_field.on_changed.handler_size - before == 1
+    port.unbind_field()  # what demote does: the port gets a fresh field of its own
+    assert port.data is not listened
 
-    # Demote recreates the port's field (port.unbind_field) → a different object.
-    port.unbind_field()
-    assert port._data is not subscribed_field
+    with caplog.at_level(logging.WARNING):
+        widget.cleanup()
 
-    # Cleanup must remove the cb from the field it actually subscribed to,
-    # not from the swapped-in one — cleanly, without logging a failure.
-    with _no_warning(BaseWidget):
-        w.cleanup()
-
-    assert subscribed_field.on_changed.handler_size == before
-    assert w._cleaned_up is True
-
-
-class _no_warning:
-    """Assert the given class's module logger emits no WARNING during the block."""
-
-    def __init__(self, cls: type) -> None:
-        self._logger = logging.getLogger(cls.__module__)
-        self._records: list[logging.LogRecord] = []
-
-    def __enter__(self) -> _no_warning:
-        self._handler = logging.Handler()
-        self._handler.emit = self._records.append  # type: ignore[method-assign,assignment]
-        self._logger.addHandler(self._handler)
-        return self
-
-    def __exit__(self, *exc: Any) -> None:
-        self._logger.removeHandler(self._handler)
-        warnings = [r for r in self._records if r.levelno >= logging.WARNING]
-        assert not warnings, f"unexpected warnings: {[r.getMessage() for r in warnings]}"
+    assert listened.on_changed.handler_size == before
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
