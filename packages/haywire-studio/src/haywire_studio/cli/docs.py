@@ -14,8 +14,8 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         nargs="?",
         default=None,
         help=(
-            "Path to the library package root, or (with --all) the repo root to scan"
-            " — default: current directory"
+            "Path to the library's package root or any folder inside it, or (with --all)"
+            " the repo root to scan — default: current directory"
         ),
     )
     parser.add_argument(
