@@ -136,7 +136,9 @@ def test_enter_creates_the_first_result_where_the_search_opened(page: Page, harn
     box = page.locator(f'[data-node-id="{new_id}"] .node-card').first.bounding_box()
     assert box is not None
     assert abs(box["x"] - spot["x"]) < 24 and abs(box["y"] - spot["y"]) < 24, (box, spot)  # noqa: PT018
-    expect(page.locator(_POPUP)).to_have_count(0)
+    # The search, the popup with the field: the new node is selected, and the selection
+    # toolbar, a popup too, opens over it a moment later (#590).
+    expect(page.locator(f"{_POPUP} input")).to_have_count(0)
 
 
 def test_arrow_down_moves_the_highlight_to_the_next_result(page: Page, harness):
