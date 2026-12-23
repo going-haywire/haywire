@@ -1089,9 +1089,6 @@
   "private": 9
  },
  "tests/ui/panel/test_promoted_row_state.py": {
-  "private": 13
- },
- "tests/ui/panel/test_readonly_row.py": {
   "private": 1
  },
  "tests/ui/panel/test_redraw_coordinator.py": {
@@ -1099,12 +1096,6 @@
  },
  "tests/ui/panel/test_registry_row_reset.py": {
   "private": 2
- },
- "tests/ui/panel/test_render_settings_echo.py": {
-  "private": 2
- },
- "tests/ui/panel/test_render_settings_subscription.py": {
-  "private": 13
  },
  "tests/ui/panel/test_render_surface.py": {
   "mocks": 2,
@@ -1115,7 +1106,7 @@
   "private": 19
  },
  "tests/ui/panel/test_ui_state_row_state.py": {
-  "private": 30
+  "private": 7
  },
  "tests/ui/panels/test_selection_forms.py": {
   "call_asserts": 2,

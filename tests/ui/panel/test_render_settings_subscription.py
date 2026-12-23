@@ -1,135 +1,93 @@
-"""Subscription-lifecycle regression for render_settings external sync.
+"""A drawn settings form follows its bag, and lets go of it when it is deleted.
 
-render_settings subscribes the panel to the model and tears the subscription
-down via the column's _handle_delete anchor. A panel redraw (content.clear()
-then re-render) calls render_settings again on the SAME model, so the
-subscribe path must be idempotent and the teardown must remove exactly the
-panel callback it added — otherwise an external write fans out to stale,
-detached updaters (a leak that grows on every redraw).
+The expected behaviour is ``render_settings``'s docstring: the form subscribes to its bag, so a change
+made elsewhere (another tab, a worker, a mirror) shows in place, and the subscription is removed when
+the form leaves the page. A panel redraws by clearing its content and drawing the form again on the
+same bag, so a redraw must leave one live form, and a form deleted must leave nothing of itself
+behind (a subscription closed over deleted elements leaks on every redraw).
 
-These run headless against a NiceGUI Client context (no browser): the invariant
-is pure callback bookkeeping on the model, observable on Settings._subscriptions
-(callback -> cell adapters).
+The form is drawn on a page for a real session; a test writes the bag as other code does, and reads
+the number field the page shows.
 """
 
 from __future__ import annotations
 
-from typing import Any, cast
+import gc
+import weakref
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
-from nicegui.page import page as page_deco
 
-from haybale_testing.nodes.testbed.settings_probe import SettingsProbeNode
-from haywire.core.settings import SettingsRegistry
+from haywire.barn.builtin.types import FLOAT
+from haywire.core.settings import Settings, setting
+from haywire.ui.components.number.drag import NumberDrag
 from haywire.ui.panel.render_utils import render_settings
-from tests.ui.panel.render_ctx import make_render_ctx
+from tests.ui.panel.on_form import Form, draw_form, draw_forms, label_of
 
-pytestmark = pytest.mark.unit
-
-
-@page_deco("/_render_settings_subscription_test")
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-@pytest.fixture
-def client() -> Client:
-    """A headless NiceGUI client whose slot stack render_settings can build into."""
-    return Client(cast(Any, _noop_page), request=None)
+class _Bag(Settings):
+    gain = setting[FLOAT](1.0, label="Gain")
 
 
-def _make_bag():
-    """Construct the SettingsProbeNode 'example' settings bag on a bare registry."""
-    return SettingsProbeNode.example(registry=SettingsRegistry())
+def _drag(form: Form) -> NumberDrag:
+    (drag,) = [el for el in form.row("gain").descendants() if isinstance(el, NumberDrag)]
+    return drag
 
 
-def test_render_subscribes_exactly_one_callback(client: Client):
-    bag = _make_bag()
-    assert bag._subscriptions == {}
+def _shown(form: Form) -> tuple[float, bool]:
+    """What the gain row shows: its number field's value, and whether its label marks a value of its own.
 
-    with client:
-        render_settings(make_render_ctx(), bag, route=None)
-
-    assert len(bag._subscriptions) == 1, f"render should add one callback, got {bag._subscriptions}"
-
-
-def test_redraw_does_not_double_subscribe(client: Client):
-    """Re-rendering on the same model (panel redraw) stays at one callback.
-
-    The panel callback is a fresh closure each render, so dedup can't rely on
-    identity — it relies on the previous column's _handle_delete having removed
-    the old one before the new render runs (the real redraw order). We model
-    that: render, tear down, render again -> still exactly one.
+    The widget hears its cell itself; the mark is the form's, redrawn from its subscription to the bag.
     """
-    bag = _make_bag()
-
-    with client:
-        first = ui.column()
-        with first:
-            render_settings(make_render_ctx(), bag, route=None)
-    assert len(bag._subscriptions) == 1
-
-    # Redraw: the old column is deleted (content.clear()) before re-render.
-    # Find and fire the column render_settings built so its anchor unsubscribes.
-    built = first.default_slot.children[0]
-    built._handle_delete()
-    assert bag._subscriptions == {}, "teardown must remove the panel callback"
-
-    with client:
-        second = ui.column()
-        with second:
-            render_settings(make_render_ctx(), bag, route=None)
-    assert len(bag._subscriptions) == 1, "redraw must not accumulate callbacks"
+    return float(_drag(form).value), label_of(form.row("gain")).startswith("•")
 
 
-def test_teardown_removes_only_panel_callback(client: Client):
-    """_handle_delete removes the panel's callback and leaves foreign ones intact."""
-    bag = _make_bag()
-    foreign_calls: list = []
-    foreign = lambda name, value, old: foreign_calls.append(name)  # noqa: E731
-    bag._subscribe(foreign)
-
-    with client:
-        col = ui.column()
-        with col:
-            render_settings(make_render_ctx(), bag, route=None)
-    built = col.default_slot.children[0]
-    assert len(bag._subscriptions) == 2  # foreign + panel
-
-    built._handle_delete()
-    assert list(bag._subscriptions) == [foreign], "only the panel callback should be removed"
-
-    # The foreign subscriber still fires after panel teardown.
-    bag.example_string = "after-teardown"
-    assert foreign_calls == ["example_string"]
+def _released(ref: weakref.ref[Any]) -> bool:
+    gc.collect()
+    return ref() is None
 
 
-def test_external_write_after_redraw_updates_only_live_panel(client: Client):
-    """After redraw, an external write must not also drive the torn-down panel.
+async def test_a_write_from_elsewhere_shows_in_the_form(user, ctx):
+    bag = _Bag()
+    form = await draw_form(user, lambda: render_settings(ctx, bag, route=None))
 
-    A leaked subscription would invoke updaters closed over deleted elements,
-    raising inside the cell adapter (swallowed + logged) — so we assert the
-    model holds exactly one callback after a redraw and an external write fires
-    cleanly (no error logged by the dispatch loop).
-    """
-    bag = _make_bag()
+    bag.gain = 4.0
 
-    with client:
-        first = ui.column()
-        with first:
-            render_settings(make_render_ctx(), bag, route=None)
-    first.default_slot.children[0]._handle_delete()
+    assert _shown(form) == (4.0, True)
 
-    with client:
-        second = ui.column()
-        with second:
-            render_settings(make_render_ctx(), bag, route=None)
 
-    assert len(bag._subscriptions) == 1
+async def test_a_redrawn_form_follows_the_bag_and_the_old_one_is_released(user, ctx):
+    bag = _Bag()
+    form = await draw_form(user, lambda: render_settings(ctx, bag, route=None))
+    old: list[weakref.ref[Any]] = [weakref.ref(form.row("gain")), weakref.ref(_drag(form))]
 
-    # External write through the model dispatches to the single live panel.
-    # the adapter swallows per-callback errors, so a clean run means the
-    # one remaining updater applied without referencing dead elements.
-    bag.example_string = "EXTERNAL"
-    assert bag.example_string == "EXTERNAL"
+    form.redraw()
+    bag.gain = 4.0
+
+    assert _shown(form) == (4.0, True)
+    assert all(_released(ref) for ref in old), "the bag still holds the deleted form"
+
+
+async def test_a_deleted_form_is_released(user, ctx):
+    bag = _Bag()
+    form = await draw_form(user, lambda: render_settings(ctx, bag, route=None))
+    drawn: list[weakref.ref[Any]] = [weakref.ref(form.row("gain")), weakref.ref(_drag(form))]
+
+    form.remove()
+
+    assert all(_released(ref) for ref in drawn), "the bag still holds the deleted form"
+
+
+async def test_deleting_one_form_of_a_bag_leaves_another_live(user, ctx):
+    """Two windows show one bag: closing one must not unsubscribe the other."""
+    bag = _Bag()
+    closed, kept = await draw_forms(
+        user, lambda: render_settings(ctx, bag, route=None), lambda: render_settings(ctx, bag, route=None)
+    )
+
+    closed.remove()
+    bag.gain = 4.0
+
+    assert _shown(kept) == (4.0, True)

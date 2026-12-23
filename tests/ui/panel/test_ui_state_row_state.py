@@ -1,86 +1,30 @@
-# tests/ui/panel/test_ui_state_row_state.py
-"""Reactive panel UiState: a row rendered by _render_reactive_field_row
-must reflect Settings.effective_ui_state() — the imperative state (delivered
-over the dedicated UI-state channel, NOT a cell event) composed with the
-enabled_when / visible_when metadata conventions (declarative, same-bag,
-delivered over the controller field's cell channel) via severity max — all
-live, no full panel redraw required. DISABLED disables the widget and stamps
-data-ui-state="disabled"; HIDDEN additionally removes the row
-(set_visibility(False)).
+"""A settings row shows its field's ``UiState``, live, without a redraw of the form.
 
-The disabled check is mechanism-agnostic: depending on which widget class the
-field resolves to, disabling lands either as Quasar :disable on a
-DisableableElement root or as the §2.11 CSS on a container root / label
-fallback. _widget_is_disabled() accepts either signal.
+The expected behaviour is ``render_settings``'s docstring and the settings canon: ``DISABLED`` greys
+the widget so it takes no input, ``HIDDEN`` removes the row, ``HIDE_WIDGET`` keeps the label and
+hides the widget. The state is the field's effective one (``Settings._effective_ui_state``): the
+state set on the bag, combined with its ``enabled_when`` and ``visible_when`` gates. A section whose
+rows are all hidden hides with them. The combination itself is the bag's
+(``tests/core/test_settings/test_ui_state.py``).
+
+The form is drawn on a page for a real session; ``_set_ui_state`` is the bag's own API for a node
+or a library to set a field's state (``Settings``' docstring), not a private member.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Any, cast
 
 import pytest
-from nicegui import Client, ui
 
 from haywire.barn.builtin.types import BOOL, FLOAT
 from haywire.core.settings import Settings, UiState, setting
 from haywire.core.types.enums import StoreStrategy
 from haywire.ui.panel.render_utils import render_settings
-from tests.ui.panel.render_ctx import make_render_ctx
+from tests.ui.panel.on_form import Form, draw_form, label_of, takes_input, ui_state, widget_cells
+from tests.ui.widget.on_page import shown
 
-pytestmark = pytest.mark.integration
-
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
-
-
-def _walk(element):
-    """Depth-first walk over a NiceGUI element tree."""
-    yield element
-    for child in element.default_slot.children:
-        yield from _walk(child)
-
-
-def _find_field_row(root, attr_name: str):
-    """Find the ``ui.row`` element carrying ``data-field="<attr_name>"``."""
-    for el in _walk(root):
-        props = getattr(el, "_props", {})
-        if props.get("data-field") == attr_name:
-            return el
-    return None
-
-
-def _walk_skip_menus(element):
-    """Like ``_walk``, but prunes any ``ContextMenu`` subtree.
-
-    The Setting-row menu (Promote/Demote/Reset) nests inside the label cell,
-    so a plain ``_walk`` over a row would descend into it too. Its Reset
-    item's own enabled/disabled state (Q4/Q5) tracks dirtiness and UiState
-    independently of the row's *value-editing* chrome, which is what
-    ``_widget_is_disabled`` means to probe. A pristine NORMAL row's
-    permanently-listed, correctly-greyed Reset item must not read as "the
-    row is disabled".
-    """
-    yield element
-    if type(element).__name__ == "ContextMenu":
-        return
-    for child in element.default_slot.children:
-        yield from _walk_skip_menus(child)
-
-
-def _widget_is_disabled(row) -> bool:
-    """True if any element under *row* (outside its Setting-row menu) is
-    disabled by EITHER mechanism: Quasar ``disable`` prop (DisableableElement
-    root) or the §2.11 CSS (container root / label fallback).
-    """
-    for el in _walk_skip_menus(row):
-        if getattr(el, "_props", {}).get("disable") is True:
-            return True
-        style = getattr(el, "_style", {}) or {}
-        if style.get("opacity") == "0.5" and style.get("pointer-events") == "none":
-            return True
-    return False
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 class ImperativeSettings(Settings):
@@ -98,153 +42,6 @@ class GatedSettings(Settings):
     typo_gated = setting[FLOAT](1.0, label="Typo Gated", metadata={"enabled_when": ("does_not_exist", True)})
 
 
-def _render(bag) -> ui.column:
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_settings(make_render_ctx(), bag, route=None)
-    return anchor
-
-
-class TestImperativeUiState:
-    def test_plain_field_row_is_normal(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "plain")
-        assert row is not None
-        assert row._props.get("data-ui-state") == "normal"
-        assert row.visible is True
-        assert not _widget_is_disabled(row)
-
-    def test_seeded_disabled_row(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "starts_disabled")
-        assert row is not None
-        assert row._props.get("data-ui-state") == "disabled"
-        assert row.visible is True
-        assert _widget_is_disabled(row)
-
-    def test_seeded_hidden_row_is_invisible(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "starts_hidden")
-        assert row is not None  # rendered into the DOM, then visibility-toggled off
-        assert row._props.get("data-ui-state") == "hidden"
-        assert row.visible is False
-
-    def test_set_ui_state_live_walk_through_all_three_states(self):
-        bag = ImperativeSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "plain")
-
-        bag._set_ui_state("plain", UiState.DISABLED)
-        assert row._props.get("data-ui-state") == "disabled"
-        assert row.visible is True
-        assert _widget_is_disabled(row)
-
-        bag._set_ui_state("plain", UiState.HIDDEN)
-        assert row._props.get("data-ui-state") == "hidden"
-        assert row.visible is False
-
-        bag._set_ui_state("plain", UiState.NORMAL)
-        assert row._props.get("data-ui-state") == "normal"
-        assert row.visible is True
-        assert not _widget_is_disabled(row)
-
-    def test_live_toggle_fires_no_cell_event(self):
-        """Toggling UiState while a panel is live must not echo through the
-        value channel.
-        """
-        bag = ImperativeSettings()
-        _render(bag)
-        events: list[str] = []
-        bag._subscribe(lambda name, value, old: events.append(name))
-        bag._set_ui_state("plain", UiState.HIDDEN)
-        bag._set_ui_state("plain", UiState.NORMAL)
-        assert events == []
-
-
-class TestDeclarativeGates:
-    def test_enabled_when_false_renders_disabled(self):
-        bag = GatedSettings()
-        bag.enable_color = False
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "exposure")
-        assert row._props.get("data-ui-state") == "disabled"
-        assert _widget_is_disabled(row)
-
-    def test_visible_when_false_renders_hidden(self):
-        bag = GatedSettings()
-        bag.enable_color = False
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "manual_focus")
-        assert row._props.get("data-ui-state") == "hidden"
-        assert row.visible is False
-
-    def test_satisfied_gates_render_normal(self):
-        bag = GatedSettings()
-        assert bag.enable_color is True  # default
-        anchor = _render(bag)
-        for name in ("exposure", "manual_focus"):
-            row = _find_field_row(anchor, name)
-            assert row._props.get("data-ui-state") == "normal"
-            assert row.visible is True
-            assert not _widget_is_disabled(row)
-
-    def test_toggling_controller_live_updates_both_rows_no_redraw(self):
-        bag = GatedSettings()
-        anchor = _render(bag)
-        exposure = _find_field_row(anchor, "exposure")
-        manual_focus = _find_field_row(anchor, "manual_focus")
-
-        bag.enable_color = False
-        assert exposure._props.get("data-ui-state") == "disabled"
-        assert manual_focus.visible is False
-
-        bag.enable_color = True
-        assert exposure._props.get("data-ui-state") == "normal"
-        assert manual_focus.visible is True
-
-    def test_unresolvable_controller_name_fails_soft(self, caplog):
-        bag = GatedSettings()
-        with caplog.at_level(logging.WARNING):
-            anchor = _render(bag)
-        row = _find_field_row(anchor, "typo_gated")
-        assert row is not None
-        assert row._props.get("data-ui-state") == "normal"
-        assert not _widget_is_disabled(row)
-        assert any("does_not_exist" in rec.message for rec in caplog.records)
-
-
-class TestComposition:
-    def test_manual_disabled_composes_when_gates_satisfied(self):
-        bag = GatedSettings()
-        assert bag.enable_color is True  # gates say NORMAL
-        bag._set_ui_state("exposure", UiState.DISABLED)  # imperative says DISABLED
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "exposure")
-        assert row._props.get("data-ui-state") == "disabled", "severity max: imperative must win"
-
-    def test_declarative_hidden_beats_manual_disabled(self):
-        bag = GatedSettings()
-        bag.enable_color = False  # visible_when → HIDDEN
-        bag._set_ui_state("manual_focus", UiState.DISABLED)
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "manual_focus")
-        assert row._props.get("data-ui-state") == "hidden"
-        assert row.visible is False
-
-
-def _find_category_group(root, category: str):
-    """Find the wrapper div carrying ``data-category-group="<category>"``."""
-    for el in _walk(root):
-        if getattr(el, "_props", {}).get("data-category-group") == category:
-            return el
-    return None
-
-
 class CategorySettings(Settings):
     mode = setting[BOOL](True, label="Mode")
     adv_a = setting[FLOAT](
@@ -255,76 +52,176 @@ class CategorySettings(Settings):
     )
 
 
-class TestCategoryGroupHiding:
-    def test_group_visible_while_any_row_visible(self):
-        bag = CategorySettings()
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-        assert group is not None
-        assert group.visible is True
-
-    def test_group_hides_when_all_rows_hidden_and_returns(self):
-        bag = CategorySettings()
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-
-        bag.mode = False  # visible_when hides both advanced rows
-        assert group.visible is False
-
-        bag.mode = True
-        assert group.visible is True
-
-    def test_group_stays_while_one_row_remains_visible(self):
-        bag = CategorySettings()
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-        bag._set_ui_state("adv_a", UiState.HIDDEN)  # only one of the two rows
-        assert group.visible is True
-        bag._set_ui_state("adv_b", UiState.HIDDEN)  # now both
-        assert group.visible is False
-
-    def test_initially_all_hidden_group_starts_hidden(self):
-        bag = CategorySettings()
-        bag.mode = False  # before render
-        anchor = _render(bag)
-        group = _find_category_group(anchor, "advanced")
-        assert group is not None
-        assert group.visible is False
-
-
 class HideWidgetSettings(Settings):
     shown = setting[FLOAT](1.0, label="Shown")
     widgetless = setting[FLOAT](2.0, label="Widgetless", ui_state=UiState.HIDE_WIDGET)
 
 
-def _widget_cells(row) -> list:
-    """The value-column cells under *row* (outside its menu), whatever widget they hold."""
-    return [el for el in _walk_skip_menus(row) if "sf-widget" in getattr(el, "_classes", [])]
+async def _form(user, ctx, bag: Settings) -> Form:
+    return await draw_form(user, lambda: render_settings(ctx, bag, route=None))
 
 
-class TestHideWidget:
-    def test_seeded_row_keeps_its_label_but_hides_the_widget(self):
-        anchor = _render(HideWidgetSettings())
-        row = _find_field_row(anchor, "widgetless")
-        assert row is not None
-        assert row.visible is True
-        assert row._props.get("data-ui-state") == "hide_widget"
-        cells = _widget_cells(row)
-        assert cells
-        assert all(cell.visible is False for cell in cells)
+# =============================================================================
+# The state set on the bag
+# =============================================================================
 
-    def test_live_toggle_shows_and_hides_the_widget(self):
-        bag = HideWidgetSettings()
-        anchor = _render(bag)
-        row = _find_field_row(anchor, "shown")
-        assert all(cell.visible for cell in _widget_cells(row))
 
-        bag._set_ui_state("shown", UiState.HIDE_WIDGET)
-        assert row.visible is True
-        assert not any(cell.visible for cell in _widget_cells(row))
+async def test_a_plain_row_is_shown_and_takes_input(user, ctx):
+    form = await _form(user, ctx, ImperativeSettings())
+    row = form.row("plain")
 
-        bag._set_ui_state("shown", UiState.NORMAL)
-        assert all(cell.visible for cell in _widget_cells(row))
+    assert ui_state(row) == "normal"
+    assert shown(row)
+    assert takes_input(row)
+
+
+async def test_a_row_declared_disabled_is_shown_and_takes_no_input(user, ctx):
+    form = await _form(user, ctx, ImperativeSettings())
+    row = form.row("starts_disabled")
+
+    assert ui_state(row) == "disabled"
+    assert shown(row)
+    assert not takes_input(row)
+
+
+async def test_a_row_declared_hidden_is_not_shown(user, ctx):
+    form = await _form(user, ctx, ImperativeSettings())
+
+    assert not shown(form.row("starts_hidden"))
+
+
+async def test_a_state_set_while_the_form_is_drawn_shows_at_once(user, ctx):
+    bag = ImperativeSettings()
+    form = await _form(user, ctx, bag)
+    row = form.row("plain")
+
+    bag._set_ui_state("plain", UiState.DISABLED)
+    assert (shown(row), takes_input(row)) == (True, False)
+
+    bag._set_ui_state("plain", UiState.HIDDEN)
+    assert not shown(row)
+
+    bag._set_ui_state("plain", UiState.NORMAL)
+    assert (shown(row), takes_input(row)) == (True, True)
+
+
+# =============================================================================
+# The gates of the field's metadata
+# =============================================================================
+
+
+async def test_an_unmet_enabled_when_draws_the_row_disabled(user, ctx):
+    bag = GatedSettings()
+    bag.enable_color = False
+    form = await _form(user, ctx, bag)
+
+    assert ui_state(form.row("exposure")) == "disabled"
+    assert not takes_input(form.row("exposure"))
+
+
+async def test_an_unmet_visible_when_draws_the_row_hidden(user, ctx):
+    bag = GatedSettings()
+    bag.enable_color = False
+    form = await _form(user, ctx, bag)
+
+    assert not shown(form.row("manual_focus"))
+
+
+async def test_met_gates_draw_their_rows_normal(user, ctx):
+    form = await _form(user, ctx, GatedSettings())
+
+    assert takes_input(form.row("exposure"))
+    assert shown(form.row("manual_focus"))
+
+
+async def test_a_change_of_the_controller_moves_both_gated_rows_at_once(user, ctx):
+    bag = GatedSettings()
+    form = await _form(user, ctx, bag)
+
+    bag.enable_color = False
+    assert not takes_input(form.row("exposure"))
+    assert not shown(form.row("manual_focus"))
+
+    bag.enable_color = True
+    assert takes_input(form.row("exposure"))
+    assert shown(form.row("manual_focus"))
+
+
+async def test_a_gate_naming_no_field_is_ignored_with_a_warning(user, ctx, caplog):
+    with caplog.at_level(logging.WARNING):
+        form = await _form(user, ctx, GatedSettings())
+
+    assert takes_input(form.row("typo_gated"))
+    assert any("does_not_exist" in record.getMessage() for record in caplog.records)
+
+
+# =============================================================================
+# A section hides when all its rows do
+# =============================================================================
+
+
+async def test_a_section_is_shown_while_a_row_of_it_is(user, ctx):
+    bag = CategorySettings()
+    form = await _form(user, ctx, bag)
+    group = form.group("advanced")
+
+    bag._set_ui_state("adv_a", UiState.HIDDEN)
+    assert shown(group)
+
+    bag._set_ui_state("adv_b", UiState.HIDDEN)
+    assert not shown(group)
+
+
+async def test_a_section_hides_and_returns_with_its_rows(user, ctx):
+    bag = CategorySettings()
+    form = await _form(user, ctx, bag)
+    group = form.group("advanced")
+
+    bag.mode = False  # visible_when hides both advanced rows
+    assert not shown(group)
+
+    bag.mode = True
+    assert shown(group)
+
+
+async def test_a_section_whose_rows_are_hidden_at_the_draw_starts_hidden(user, ctx):
+    bag = CategorySettings()
+    bag.mode = False
+    form = await _form(user, ctx, bag)
+
+    assert not shown(form.group("advanced"))
+
+
+# =============================================================================
+# HIDE_WIDGET
+# =============================================================================
+
+
+async def test_a_row_declared_without_its_widget_keeps_its_label(user, ctx):
+    form = await _form(user, ctx, HideWidgetSettings())
+    row = form.row("widgetless")
+
+    assert shown(row)
+    assert widget_cells(row)
+    assert not any(shown(cell) for cell in widget_cells(row))
+
+
+async def test_hiding_the_widget_while_the_form_is_drawn_shows_at_once(user, ctx):
+    bag = HideWidgetSettings()
+    form = await _form(user, ctx, bag)
+    row = form.row("shown")
+
+    bag._set_ui_state("shown", UiState.HIDE_WIDGET)
+    assert shown(row)
+    assert not any(shown(cell) for cell in widget_cells(row))
+
+    bag._set_ui_state("shown", UiState.NORMAL)
+    assert takes_input(row)
+
+
+# =============================================================================
+# The label
+# =============================================================================
 
 
 class UnsavedSettings(Settings):
@@ -332,29 +229,28 @@ class UnsavedSettings(Settings):
     computed = setting[FLOAT](2.0, label="Computed", store=StoreStrategy.NEVER)
 
 
-def _has_override_marker(row) -> bool:
-    return any((getattr(el, "text", "") or "").startswith("•") for el in _walk_skip_menus(row))
-
-
-def test_an_unsaved_field_shows_no_override_marker():
+async def test_a_field_the_graph_does_not_save_shows_no_mark_of_a_value_of_its_own(user, ctx):
+    """``•`` says the field holds a value of its own, which a save records: a field never saved has none."""
     bag = UnsavedSettings()
     bag.kept = 5.0
     bag.computed = 7.0
-    anchor = _render(bag)
-    assert _has_override_marker(_find_field_row(anchor, "kept"))
-    assert not _has_override_marker(_find_field_row(anchor, "computed"))
+    form = await _form(user, ctx, bag)
+
+    assert label_of(form.row("kept")).startswith("•")
+    assert not label_of(form.row("computed")).startswith("•")
 
 
 class DescribedSettings(Settings):
     gain = setting[FLOAT](1.0, label="Gain", description="How loud\nin dB")
 
 
-def test_a_row_label_carries_the_pin_style_hover_tip():
+async def test_a_rows_label_carries_the_hover_tip_pins_use(user, ctx):
+    """The name, the type and the description the bag declares (``set_hover_tip``)."""
     from haywire.ui.hover_tip import TIP_ATTR, TIP_DESC_ATTR, TIP_TYPE_ATTR
 
-    anchor = _render(DescribedSettings())
-    row = _find_field_row(anchor, "gain")
-    (label,) = [el for el in _walk_skip_menus(row) if TIP_ATTR in getattr(el, "_props", {})]
-    assert label._props[TIP_ATTR] == "gain"
-    assert label._props[TIP_TYPE_ATTR] == "FLOAT"
-    assert label._props[TIP_DESC_ATTR] == "How loud\nin dB"
+    form = await _form(user, ctx, DescribedSettings())
+    (label,) = [el for el in form.row("gain").descendants() if TIP_ATTR in el.props]
+
+    assert label.props[TIP_ATTR] == "gain"
+    assert label.props[TIP_TYPE_ATTR] == "FLOAT"
+    assert label.props[TIP_DESC_ATTR] == "How loud\nin dB"
