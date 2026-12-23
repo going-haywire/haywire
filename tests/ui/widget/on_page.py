@@ -103,11 +103,13 @@ def type_text(user: User, element: ui.input, text: str) -> None:
     send(user, element, f"update:{element.VALUE_PROP}", text)
 
 
-async def draw_read_only(user: User, library_system: Any, widget_cls: Any, port: Any) -> Any:
-    """Draw ``widget_cls`` for ``port`` as a card does with no edit route: every write is refused.
+async def draw_by_factory(
+    user: User, library_system: Any, widget_cls: Any, port: Any, node_id: str = "n1", **route: Any
+) -> Any:
+    """Draw ``widget_cls`` for ``port`` as a node card does: through ``WidgetFactory.render_widget``.
 
-    ``WidgetFactory.render_widget`` with ``route=None`` gives the widget a model that refuses each
-    write, as a card at a level mode with no route draws it.
+    The factory builds the model the widget writes through from ``route`` (``route=``,
+    ``minimum=``); a port given no route is drawn read-only.
     """
     from haywire.ui.widget.factory import WidgetFactory
 
@@ -117,9 +119,14 @@ async def draw_read_only(user: User, library_system: Any, widget_cls: Any, port:
     @ui.page("/")
     def page() -> None:
         holder["widget"], _element = factory.render_widget(
-            widget_cls.class_identity.registry_key, port, "n1", route=None
+            widget_cls.class_identity.registry_key, port, node_id, **route
         )
 
     await user.open("/")
     assert holder["widget"] is not None, "the factory drew no widget"
     return holder["widget"]
+
+
+async def draw_read_only(user: User, library_system: Any, widget_cls: Any, port: Any) -> Any:
+    """Draw ``widget_cls`` for ``port`` as a card does with no edit route: every write is refused."""
+    return await draw_by_factory(user, library_system, widget_cls, port)

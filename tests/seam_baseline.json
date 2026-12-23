@@ -1374,9 +1374,7 @@
   "private": 1
  },
  "tests/ui/widget/test_routed_widgets.py": {
-  "call_asserts": 4,
-  "mocks": 3,
-  "private": 14
+  "private": 1
  },
  "tests/ui/widget/test_skin_render_profile.py": {
   "private": 1
