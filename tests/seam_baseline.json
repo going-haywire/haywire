@@ -1006,6 +1006,10 @@
   "new": 1,
   "private": 10
  },
+ "tests/studio/test_network/test_ip_allowlist_wiring.py": {
+  "call_asserts": 2,
+  "private": 2
+ },
  "tests/test_library_manager_dep_gating.py": {
   "mocks": 10
  },

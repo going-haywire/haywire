@@ -11,8 +11,10 @@ What stands outside the process is the server: ``real_app.serving`` records what
 asked for instead of listening on a port, and each request is a real ASGI call into NiceGUI's
 app from a peer address the test picks, through the middleware the studio installed.
 
-What startup does with an entry that is no CIDR range is left untested until the owner decides
-it (PR-585, the security finding): today ``sanitize`` drops it.
+An entry that is no CIDR range: the last two tests are master's, kept as they were by the owner's
+decision until the coming security fix replaces them. They call the startup check directly, since
+``sanitize`` drops such an entry before ``run`` reaches it. What ``sanitize`` does with it stays
+untested until that fix.
 
 One app serves the module, since building one boots every installed library. Each test starts
 it again with its own document; after the first, ``run`` no longer runs the app's shutdown, which
@@ -25,13 +27,16 @@ import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from haywire.core.access import AccessTier, access_provider, set_access_provider
+from haywire_studio.app import HaywireApp
 from haywire_studio.auth.operations import add_user, enable_auth
+from haywire_studio.security.document import NetworkPolicy
 from haywire_studio.security.operations import expose, set_farmhand_enabled, write_tls_paths
 from tests.conftest import _restore_ambient_di, _snapshot_ambient_di
 from tests.studio.real_app import haywire_app, serving
@@ -207,3 +212,47 @@ def test_an_exposed_studio_without_trusted_proxies_warns_that_forwarded_addresse
         r for r in caplog.records if r.levelno == logging.WARNING and "trusted_proxies" in r.getMessage()
     ]
     assert bool(warnings) is warned
+
+
+def _network(
+    *,
+    exposed: bool = True,
+    allowed_ranges: tuple[str, ...] = (),
+    trusted_proxies: tuple[str, ...] = (),
+    tls_certfile: str = "",
+    tls_keyfile: str = "",
+) -> NetworkPolicy:
+    return NetworkPolicy(
+        exposed=exposed,
+        allowed_ranges=allowed_ranges,
+        trusted_proxies=trusted_proxies,
+        tls_certfile=tls_certfile,
+        tls_keyfile=tls_keyfile,
+    )
+
+
+# From master until the coming security fix replaces it (an invalid trusted proxy turns exposure off).
+def test_invalid_cidr_in_allowed_ranges_raises_system_exit(capsys):
+    network = _network(allowed_ranges=("not-a-cidr",))
+
+    with patch("haywire_studio.app.app") as mock_app:
+        with pytest.raises(SystemExit) as exc_info:
+            HaywireApp._install_ip_allowlist(network)
+        # Must never install a middleware after a failed validation — that
+        # would be a fail-open bug even if the exception below made the
+        # error visible.
+        mock_app.add_middleware.assert_not_called()
+
+    assert exc_info.value.code == 1
+    captured = capsys.readouterr()
+    assert "ERROR" in captured.out
+
+
+# From master until the coming security fix replaces it (an invalid trusted proxy turns exposure off).
+def test_invalid_cidr_in_trusted_proxies_raises_system_exit():
+    network = _network(trusted_proxies=("also-not-a-cidr",))
+
+    with patch("haywire_studio.app.app") as mock_app:
+        with pytest.raises(SystemExit):
+            HaywireApp._install_ip_allowlist(network)
+        mock_app.add_middleware.assert_not_called()
