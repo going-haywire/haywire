@@ -3,10 +3,10 @@
 # Runs on every pull request and on master. CI runs every test (--maxfail=0 overrides
 # pyproject's 5) so one run shows every failure. The unit tier runs in three shards side by
 # side, under one check per OS (`shard`, then `tests` and `tests-macos`), and so does the
-# tier at the floors (`floors-shard`, then `floors`). Everything runs on Linux. The test tiers run on macOS too only on a pull request that is ready for review
-# and is a release PR (a release/v* branch), carries the `macos` label, or changes a path on
-# the list in the `platforms` job; never on a draft or on master, which macos-nightly.yml
-# tests every night.
+# tier at the floors (`floors-shard`, then `floors`). Everything runs on Linux. The test
+# tiers run on macOS too only on a pull request that is ready for review and is a release PR
+# (a release/v* branch), carries the `macos` label, or changes a path on the list in the
+# `platforms` job; never on a draft or on master, which macos-nightly.yml tests every night.
 # Adding a label to a pull request starts a run: in it macOS runs only when the `macos`
 # label is what selects it, so a run that already has macOS is not repeated. A newer push
 # cancels the run of an older one on the same branch; a label's run waits for the run
