@@ -248,6 +248,7 @@ def _update_macro(ctx: SessionContext, node_id: str) -> None:
         ui.notify(refusal or "Could not update the macro", type="warning", multi_line=True)
         return
 
+    # A document the macro's graph cannot load fails here, after the swap: the notice offers the undo.
     try:
         entry = hs.open_macro_with(template.path, document)
     except Exception as exc:

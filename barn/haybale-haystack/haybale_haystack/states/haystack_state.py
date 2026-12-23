@@ -233,29 +233,23 @@ class HaystackState(AppState):
             elif not was_unsaved or availability_changed:
                 self._broadcast_unsaved_changed()
 
-    @staticmethod
-    def _restart_after_reassembly(entry: GraphEntry) -> None:
+    def _restart_after_reassembly(self, entry: GraphEntry) -> None:
         """Stop the entry's run, start it again under autorestart, and tell every session's haystack UI.
 
         A restart happens only when the graph compiles again; otherwise the entry stays stopped.
 
-        Goes through ``entry.haystack`` as ``GraphEntry._stop_after_bail`` does, so the
-        haystack's dirty mark and every row follow the run's new state.
+        Goes through this haystack's ``stop_execution`` and ``start_execution``, as
+        ``GraphEntry._stop_after_bail`` does, so the haystack's dirty mark and every
+        row follow the run's new state.
         """
         if not entry.is_executing:
             return
         autorestart = entry.run_settings.autorestart
-        haystack = entry.haystack
-        if haystack is None:
-            entry.stop_execution()
-            result_compile = entry.start_execution() if autorestart else None
-        else:
-            haystack.stop_execution(entry)
-            result_compile = haystack.start_execution(entry) if autorestart else None
+        self.stop_execution(entry)
+        result_compile = self.start_execution(entry) if autorestart else None
         if result_compile is not None and not result_compile.ok:
             logger.info(f"Autorestart skipped for '{entry.display_name}': {result_compile.error}")
-        if haystack is not None:
-            haystack._broadcast_data_mutated()
+        self._broadcast_data_mutated()
 
     @staticmethod
     def _only_value_edits(result: ValidationResult) -> bool:
@@ -549,8 +543,7 @@ class HaystackState(AppState):
                 self._graph_app_state.unregister(entry.binding_id)
             # The history holds the nodes and edges deleted from the graph; graph.cleanup() never sees them.
             entry.editor.history_manager.clear()
-            if hasattr(entry.graph, "cleanup"):
-                entry.graph.cleanup()  # releases its nodes' factory and settings subscriptions
+            entry.graph.cleanup()  # releases its nodes' factory and settings subscriptions
             del self._entries[entry.binding_id]
             self._broadcast_data_mutated()
             if entry.kind.is_haystack_member():
@@ -725,14 +718,9 @@ class HaystackState(AppState):
     def _subscribe_validation(self, entry: GraphEntry) -> None:
         """Subscribe ``_on_entry_validation`` to this entry's graph.
 
-        Defensively skips if the graph has no subscribe_to_validation
-        method (e.g. test mocks). Does not store the callback for
-        unsubscribe — the entry's lifetime is bounded by
-        ``remove_entry``/``on_disable``.
+        Does not store the callback for unsubscribe — the entry's lifetime is
+        bounded by ``remove_entry``/``on_disable``.
         """
-        try:
-            entry.graph.subscribe_to_validation(
-                lambda result, _entry=entry: self._on_entry_validation(_entry, result)  # type: ignore[misc]
-            )
-        except AttributeError:
-            pass
+        entry.graph.subscribe_to_validation(
+            lambda result, _entry=entry: self._on_entry_validation(_entry, result)  # type: ignore[misc]
+        )
