@@ -14,13 +14,15 @@ or a library to set a field's state (``Settings``' docstring), not a private mem
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import pytest
 
 from haywire.barn.builtin.types import BOOL, FLOAT
-from haywire.core.settings import Settings, UiState, setting
+from haywire.core.settings import Settings, SettingsRegistry, UiState, setting
+from haywire.core.settings.settings_framework import FrameworkSettings
 from haywire.core.types.enums import StoreStrategy
-from haywire.ui.panel.render_utils import render_settings
+from haywire.ui.panel.render_utils import render_schema, render_settings
 from tests.ui.panel.on_form import Form, draw_form, label_of, takes_input, ui_state, widget_cells
 from tests.ui.widget.on_page import shown
 
@@ -197,8 +199,25 @@ async def test_a_section_whose_rows_are_hidden_at_the_draw_starts_hidden(user, c
 # =============================================================================
 
 
-async def test_a_row_declared_without_its_widget_keeps_its_label(user, ctx):
-    form = await _form(user, ctx, HideWidgetSettings())
+class HideWidgetSchema(FrameworkSettings, namespace="test.ui_state_row_state"):
+    """The same declaration as a registered schema, whose rows the registry path draws."""
+
+    widgetless = setting[FLOAT](2.0, label="Widgetless", ui_state=UiState.HIDE_WIDGET)
+
+
+def _bags_form(ctx: Any) -> None:
+    render_settings(ctx, HideWidgetSettings(), route=None)
+
+
+def _registry_rows(ctx: Any) -> None:
+    registry = SettingsRegistry()
+    registry.register_schema(HideWidgetSchema)
+    render_schema(ctx, HideWidgetSchema, registry)
+
+
+@pytest.mark.parametrize("draw", [_bags_form, _registry_rows], ids=["bag", "registry"])
+async def test_a_row_declared_without_its_widget_keeps_its_label(user, ctx, draw):
+    form = await draw_form(user, lambda: draw(ctx))
     row = form.row("widgetless")
 
     assert shown(row)
