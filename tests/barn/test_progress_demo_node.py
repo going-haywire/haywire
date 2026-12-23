@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -38,8 +39,12 @@ def test_a_run_reports_jobs_and_steps_then_returns_to_idle(graph_with_library_sy
 
     seen: list[tuple[str, str]] = []
     module = importlib.import_module("haybale_example.nodes.progress_demo")
+    # The module's own name for ``time``, not the ``time`` module: every other thread of the worker
+    # keeps its real sleep, and none of its sleeps is recorded as a step of the node's (#593).
     monkeypatch.setattr(
-        module.time, "sleep", lambda _s: seen.append((node.progress.main.label, node.progress.job.label))
+        module,
+        "time",
+        SimpleNamespace(sleep=lambda _s: seen.append((node.progress.main.label, node.progress.job.label))),
     )
 
     assert node.worker(MagicMock()) == "done"
