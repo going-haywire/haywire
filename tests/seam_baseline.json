@@ -1103,9 +1103,6 @@
  "tests/ui/panel/test_render_settings_echo.py": {
   "private": 2
  },
- "tests/ui/panel/test_render_settings_route.py": {
-  "private": 25
- },
  "tests/ui/panel/test_render_settings_subscription.py": {
   "private": 13
  },
