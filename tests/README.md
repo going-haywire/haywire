@@ -122,6 +122,32 @@ starts no watcher; a test that turns watching on stops its own watchers.
 The docs generator tests work on a copy under `tmp_path` and run `haywire docs`
 in a subprocess that imports the copy.
 
+## Home and network
+
+**The session has a home folder of its own.** `tests/conftest.py` calls
+`tests/session_home.py`'s `enter_session_home()` before it imports anything of Haywire's,
+since modules bind paths under the home when imported (`GLOBAL_CONFIG_DIR`,
+`GLOBAL_MARKETPLACE_DIR`). Each pytest process, the controller and every xdist worker, gets an
+empty folder of its own as `HOME`, removed when it exits; a subprocess a test starts inherits
+it. So `Path.home()`, `~/.haywire` and `library_storage_dir()` resolve under it, and a run reads
+nothing of the developer's settings, volumes or security document. Its marketplace file
+subscribes to nothing, so the marketplace state that every real shell enables fetches no feed.
+Playwright's browsers and uv's cache keep their place under the real home
+(`PLAYWRIGHT_BROWSERS_PATH`, `UV_CACHE_DIR`). A test that needs a home of its own still takes
+one on `tmp_path` (`monkeypatch.setenv("HOME", …)`, as `tests/models/conftest.py` does).
+
+A test that reloads a module with the home patched (`importlib.reload(haybale_marketplace.config)`)
+puts the module's paths back after it: the reloaded module keeps the folder it derived, and every
+later test of the worker reads that test's files (`_reload_under` in
+`tests/test_marketplace_config.py`).
+
+**No test reaches another machine.** `tests/outside_connections.py` refuses every TCP connection
+to an address that is not loopback (or `localhost`, or the unspecified address) and fails the
+test phase during which it was tried, naming the test and the address, even when the code under
+test caught the error. A test that needs a server serves one on loopback (`FakeServer` in
+`tests/models/conftest.py`). The guard covers the pytest process only: a subprocess connects
+unguarded. No test is exempt; a test that truly needs the network is a question for the owner.
+
 ## Nightly mutation testing
 
 A test can pass and protect nothing ([CS-V9](../docs/reference/coding-standards.md#cs-v9-a-test-can-fail)).

@@ -6,8 +6,6 @@ Provides fixtures for different test scopes and scenarios.
 from __future__ import annotations
 
 import importlib
-import inspect
-import sys
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,19 +13,26 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from injector import Injector
 
-from haywire.core.access import LevelMode
-from haywire.core.adapter.factory import AdapterFactory
-from haywire.core.adapter.registry import AdapterRegistry
-from haywire.core.di.test_config import create_test_injector, create_test_library_system
-from haywire.core.graph.edit_route import EditRoute
-from haywire.core.node.factory import NodeFactory
-from haywire.core.node.registry import NodeRegistry
-from haywire.core.state import LibraryStateContainer
-from haywire.core.types.registry import TypeRegistry
-from haywire.core.undo.config import UndoConfig
-from haywire.core.undo.history_manager import HistoryManager
-from haywire.core.undo.interfaces import IHistoryManager
-from tests.tiers_apart import TiersApart
+from tests.session_home import enter_session_home
+
+# The home folder moves before anything of Haywire's is imported, since modules bind paths under
+# it on import; the imports below come after it (E402).
+enter_session_home()
+
+from haywire.core.access import LevelMode  # noqa: E402
+from haywire.core.adapter.factory import AdapterFactory  # noqa: E402
+from haywire.core.adapter.registry import AdapterRegistry  # noqa: E402
+from haywire.core.di.test_config import create_test_injector, create_test_library_system  # noqa: E402
+from haywire.core.graph.edit_route import EditRoute  # noqa: E402
+from haywire.core.node.factory import NodeFactory  # noqa: E402
+from haywire.core.node.registry import NodeRegistry  # noqa: E402
+from haywire.core.state import LibraryStateContainer  # noqa: E402
+from haywire.core.types.registry import TypeRegistry  # noqa: E402
+from haywire.core.undo.config import UndoConfig  # noqa: E402
+from haywire.core.undo.history_manager import HistoryManager  # noqa: E402
+from haywire.core.undo.interfaces import IHistoryManager  # noqa: E402
+from tests.outside_connections import OutsideConnections  # noqa: E402
+from tests.tiers_apart import TiersApart  # noqa: E402
 
 if TYPE_CHECKING:
     from haywire.core.edge.edge_wrapper import EdgeWrapper
@@ -65,7 +70,7 @@ class _BrowserTestsLast:
 
 
 def pytest_configure(config):
-    """Register custom markers, the browser-last ordering plugin and the tiers-apart guard."""
+    """Register custom markers, the browser-last ordering plugin and the two guards of the run."""
     config.addinivalue_line("markers", "unit: Unit tests (fast, isolated)")
     config.addinivalue_line("markers", "integration: Integration tests (slower, full system)")
     config.addinivalue_line("markers", "slow: Slow running tests")
@@ -78,6 +83,8 @@ def pytest_configure(config):
     config.pluginmanager.register(_BrowserTestsLast(), "browser-tests-last")
     # The sort holds in a serial run and under --dist load, not under worksteal.
     config.pluginmanager.register(TiersApart(), "tiers-apart")
+    # Code under test may catch the refused connection, so the guard fails the test itself.
+    config.pluginmanager.register(OutsideConnections(), "outside-connections")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -391,36 +398,6 @@ def own_ambient_di(library_system):
     di_context.set_settings_registry(library_system.get_settings_registry())
     yield
     _restore_ambient_di(snap)
-
-
-@pytest.fixture(scope="session", autouse=True)
-def _isolated_library_storage(tmp_path_factory: pytest.TempPathFactory):
-    """Keep every library's ``library_storage_dir`` out of the real ``~/.haywire/db/``.
-
-    Any test that initialises a library system enables every library, and a library may
-    create folders there (haybale-models makes its default models folder). The name is
-    patched at its source and in every module that already bound it; modules imported
-    later bind the patched one.
-    """
-    import haywire.core.storage as storage
-
-    storage_root = tmp_path_factory.mktemp("library-storage")
-
-    original = storage.library_storage_dir
-
-    def _temp_library_storage_dir(caller_module: str) -> Path:
-        if not isinstance(inspect.getattr_static(Path, "home"), classmethod):
-            return original(caller_module)  # a test redirected the home directory itself
-        path = storage_root / caller_module.split(".")[0]
-        path.mkdir(parents=True, exist_ok=True)
-        return path
-
-    with pytest.MonkeyPatch.context() as patcher:
-        patcher.setattr(storage, "library_storage_dir", _temp_library_storage_dir)
-        for module in list(sys.modules.values()):
-            if getattr(module, "library_storage_dir", None) is original:
-                patcher.setattr(module, "library_storage_dir", _temp_library_storage_dir)
-        yield
 
 
 @pytest.fixture(scope="session")
