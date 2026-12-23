@@ -1064,15 +1064,8 @@
  "tests/ui/panel/test_delete_node_panel_example.py": {
   "mocks": 1
  },
- "tests/ui/panel/test_panel_access.py": {
-  "mocks": 5
- },
  "tests/ui/panel/test_panel_registry_class_keyed.py": {
   "private": 9
- },
- "tests/ui/panel/test_panel_rendering.py": {
-  "call_asserts": 1,
-  "mocks": 14
  },
  "tests/ui/panel/test_phase1_integration.py": {
   "mocks": 2,
