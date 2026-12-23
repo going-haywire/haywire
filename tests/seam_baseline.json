@@ -926,6 +926,9 @@
  "tests/marketplace/test_fetch_overview_cached.py": {
   "new": 1
  },
+ "tests/marketplace/test_first_refresh.py": {
+  "private": 1
+ },
  "tests/marketplace/test_library_browser_render.py": {
   "call_asserts": 3,
   "mocks": 4,

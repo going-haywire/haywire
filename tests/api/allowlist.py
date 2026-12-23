@@ -292,7 +292,6 @@ INTERNAL_IMPORTS: dict[str, list[str]] = {
         "haywire.core.marketstall:parse_project_marketplace",
         "haywire.core.marketstall:record_block_on_source",
         "haywire.core.marketstall:record_preference",
-        "haywire.core.marketstall:refresh",
         "haywire.core.marketstall:remove_block_on_source",
         "haywire.core.marketstall:remove_stale_haybale_from_project",
         "haywire.core.marketstall:resolve_block_target",
