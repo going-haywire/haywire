@@ -14,7 +14,10 @@ of a different kind, and it is rarely "a lot of work". Find them first
    host (`git@example.com:…`) does not fail fast: it blocks until the production timeout,
    then passes. **Tell:** a duration equal to a timeout constant (60 s, 30 s, 10 s). Grep
    the exercised path for `timeout=` and look for an offline fixture (a local
-   `git init --bare` remote such as `bare_remote` usually exists).
+   `git init --bare` remote such as `bare_remote` usually exists). In the pytest process
+   itself the guard of `tests/outside_connections.py` now fails such a test, naming the
+   address ([tests/README.md, *Home and network*](../tests/README.md#home-and-network)); a
+   subprocess is not guarded, so this tell still applies to one.
 2. **Serial subprocess spawns.** A loop around `subprocess.run` that proves isolation one
    interpreter at a time. The spawns usually need to be separate, not sequential: overlap
    them with a `ThreadPoolExecutor`.
