@@ -7,7 +7,7 @@ from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
 from tests.core.test_macro.test_detach_placement import macro_folder  # noqa: F401
-from tests.graph_editor.real_editor import Studio, studio_session
+from tests.graph_editor.real_editor import Studio, discard_pages, studio_session
 from tests.graph_editor.test_graph_editor_placement_levels import macros  # noqa: F401
 
 
@@ -24,6 +24,10 @@ def studio(library_system, tmp_path) -> Iterator[Studio]:
 
 @pytest.fixture
 async def studio_user() -> AsyncGenerator[User, None]:
-    """NiceGUI's simulated user, for ``real_editor.open_graph_editor``."""
+    """NiceGUI's simulated user, for ``real_editor.open_graph_editor``.
+
+    Its pages are deleted after the test, as NiceGUI deletes a page its browser left (``discard_pages``).
+    """
     async with user_simulation() as u:
         yield u
+        discard_pages()
