@@ -1,7 +1,8 @@
 # The gate for master: lint, types, the docs build, both test tiers and the tests at the
 # dependency floors, side by side.
 # Runs on every pull request and on master. CI runs every test (--maxfail=0 overrides
-# pyproject's 5) so one run shows every failure. Everything runs on Linux. The test tiers
+# pyproject's 5) so one run shows every failure. The unit tier runs in three shards side by
+# side, under one check per OS (`shard` and `tests`). Everything runs on Linux. The test tiers
 # run on macOS too only on a pull request that is ready for review and is a release PR
 # (a release/v* branch), carries the `macos` label, or changes a path on the list in the
 # `platforms` job; never on a draft or on master, which macos-nightly.yml tests every night.
@@ -236,13 +237,19 @@ jobs:
               >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  tests:
-    name: tests (${{ matrix.os }})
+  # The unit tier in three shards side by side, each about a third of the tests:
+  # scripts/pytest_shards.py keeps the tests whose id hashes to the shard, so every test runs
+  # in exactly one. The check that counts is `tests` below. Rerun a failed shard alone: its
+  # summary reruns with it. Three is written in the shard list, the job's name and command,
+  # and the count `tests` checks.
+  shard:
+    name: tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
     needs: platforms
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.platforms.outputs.os) }}
+        shard: [1, 2, 3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -256,16 +263,59 @@ jobs:
         # The suite starts more file watchers than Linux's default of 128 inotify instances allows.
         if: runner.os == 'Linux'
         run: sudo sysctl -w fs.inotify.max_user_instances=8192
-      - name: pytest (not browser, not perf)
+      # `python -m`, so the repository's root is on sys.path before `-p` imports the plugin;
+      # the tests have it either way (tests/ is a package).
+      - name: pytest (not browser, not perf), shard ${{ matrix.shard }} of 3
         run: >
-          uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
-          --junitxml=reports/tests-${{ matrix.os }}.xml
+          uv run python -m pytest -p scripts.pytest_shards --shard ${{ matrix.shard }}/3
+          -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
+          --junitxml=reports/tests-${{ matrix.os }}-${{ matrix.shard }}.xml
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tests-${{ matrix.os }}
+          name: tests-${{ matrix.os }}-${{ matrix.shard }}
           path: reports/
+
+  # The unit tier's check per OS, under the name the ruleset requires (`tests (ubuntu-24.04)`):
+  # it passes only when all three shards of its OS passed, and fails when one failed, was
+  # cancelled or did not run. `needs` waits for the whole matrix, macOS's shards too where
+  # they run, and gives one result for all of it; so the job reads the newest attempt of its
+  # own OS's shards from the API (read-only, no checkout). `!cancelled()`: a newer push
+  # cancels it with the run, and nothing else keeps it from deciding.
+  tests:
+    name: tests (${{ matrix.os }})
+    needs: [platforms, shard]
+    if: ${{ !cancelled() && needs.platforms.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Every shard passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          OS: ${{ matrix.os }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > jobs.json
+          jq -r --arg prefix "tests ($OS, " \
+            '.jobs[] | select(.name | startswith($prefix)) | "\(.conclusion // .status)\t\(.name)"' \
+            jobs.json | sort -t $'\t' -k2 > shards.tsv
+          { echo '| Shard | Result |'; echo '|---|---|'
+            awk -F '\t' '{ print "| " $2 " | " $1 " |" }' shards.tsv; } >> "$GITHUB_STEP_SUMMARY"
+          cat shards.tsv
+          passed=$(awk -F '\t' '$1 == "success"' shards.tsv | wc -l)
+          if [ "$(wc -l < shards.tsv)" -ne 3 ] || [ "$passed" -ne 3 ]; then
+            echo "::error::$passed of 3 shards of the unit tier passed on $OS."
+            exit 1
+          fi
 
   # Every direct requirement at its floor (ADR 0095): Linux and the non-browser tier, since a
   # resolution is the same on every platform. UV_RESOLUTION reaches every uv command (a plain

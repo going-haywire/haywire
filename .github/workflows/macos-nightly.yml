@@ -30,9 +30,10 @@ env:
   PYTHON_VERSION: '3.12'
 
 jobs:
-  # `tests` and `browser` run as ci.yml's macOS jobs of the same names do: same install, same
-  # commands, same limits, same reports. Keep them in step with ci.yml. The report finds the
-  # jobs and their JUnit files by name (JOBS in the script).
+  # `tests` and `browser` run as ci.yml's macOS jobs do: same install, same commands, same
+  # limits. Keep them in step with ci.yml. Only `tests` differs: it runs the unit tier in one
+  # job, where ci.yml runs it in three shards (`shard`) for speed, which a night does not
+  # need. The report finds the jobs and their JUnit files by name (JOBS in the script).
   tests:
     name: tests (macos-latest)
     runs-on: macos-latest

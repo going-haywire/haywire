@@ -51,7 +51,7 @@ jobs:
 
   gate:
     name: Test gate
-    runs-on: ubuntu-24.04   # as ci.yml's tests job
+    runs-on: ubuntu-24.04   # as ci.yml's unit tier
     timeout-minutes: 30
     needs: plan
     if: needs.plan.outputs.release == 'true'
@@ -67,12 +67,13 @@ jobs:
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         run: uv python install ${{ env.PYTHON_VERSION }}
 
-      # The gate runs the tests exactly as ci.yml's `tests` job does (same
-      # install, same markers, same `-n 4 --dist worksteal`), so a test that passes CI on the
-      # release PR passes the gate. A gate that ran differently (serially,
-      # without the integration tests) failed twice after the merge on a test
-      # that fails only in serial order, leaving master on an untagged version.
-      # Keep the steps below in step with that job.
+      # The gate runs the tests as ci.yml's unit tier does (same install, same
+      # markers, same `-n 4 --dist worksteal`), so a test that passes CI on the
+      # release PR passes the gate. It runs them in one job, as ci.yml's `floors`
+      # does; ci.yml's `shard` jobs split them in three. A gate that ran differently
+      # (serially, without the integration tests) failed twice after the merge on a
+      # test that fails only in serial order, leaving master on an untagged version.
+      # Keep the steps below in step with those jobs.
       - name: Install workspace
         run: uv sync --all-extras --dev
 

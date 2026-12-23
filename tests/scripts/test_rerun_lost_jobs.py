@@ -134,6 +134,32 @@ def test_a_lost_job_beside_a_failed_job_leaves_the_run_to_a_person() -> None:
     assert github.posts == []
 
 
+def test_a_lost_shard_is_rerun_with_the_check_that_failed_because_of_it() -> None:
+    """ci.yml's `tests (<os>)` fails when one of its shards did not run (#595)."""
+    jobs = [
+        *_passed_linux_jobs(),
+        _job(10, "tests (macos-latest, 1/3)", "success", os="macos-latest"),
+        _lost(11, "tests (macos-latest, 2/3)"),
+        _job(12, "tests (macos-latest)", "failure", steps=3),
+    ]
+    github = _github(jobs, annotations={11: LOST_ANNOTATION})
+    assert rerun_lost_jobs(github, REPO, RUN_ID) == ["tests (macos-latest, 2/3)"]
+    assert github.posts == [RERUN]
+
+
+def test_a_lost_shard_beside_a_failed_shard_leaves_the_run_to_a_person() -> None:
+    """The shards' check failed for the failed shard too, so it is no reason to rerun."""
+    jobs = [
+        *_passed_linux_jobs(),
+        _job(10, "tests (macos-latest, 1/3)", "failure", os="macos-latest"),
+        _lost(11, "tests (macos-latest, 2/3)"),
+        _job(12, "tests (macos-latest)", "failure", steps=3),
+    ]
+    github = _github(jobs, annotations={11: LOST_ANNOTATION})
+    assert rerun_lost_jobs(github, REPO, RUN_ID) == []
+    assert github.posts == []
+
+
 def test_a_lost_linux_job_is_not_rerun() -> None:
     github = _github(
         [_job(1, "lint", "success"), _job(2, "tests", "cancelled", steps=0)],

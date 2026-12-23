@@ -139,6 +139,25 @@ unset UV_RESOLUTION && git checkout uv.lock && uv sync --all-extras --dev
 
 `-n 4`, never more, and `--dist worksteal`, as CI runs the tiers. Tiers, parallelism and test traps are in [tests/README.md](https://github.com/going-haywire/haywire/blob/master/tests/README.md).
 
+### Tests in CI
+
+CI (`ci.yml`) runs the non-browser tier in three shards side by side, each about a third of
+the tests, so the tier takes about a third of the time. `scripts/pytest_shards.py` puts each
+test in one shard by a hash of its id: every test runs in exactly one, and stays in its shard
+while its id stays the same. Each OS gets four checks: `tests (<os>, 1/3)` to
+`tests (<os>, 3/3)`, one per shard, and `tests (<os>)`, which passes only when all three
+passed and is the check a merge waits for. Each shard uploads its own JUnit report, and the
+*Test Results* comment adds them up. To run one shard locally, as CI does:
+
+```sh
+uv run python -m pytest -p scripts.pytest_shards --shard 2/3 -m "not browser and not perf" -n 4 --dist worksteal -q
+```
+
+(`python -m`, so `-p` can import the plugin.) **A failed shard is rerun alone**: on the run's
+page, *Re-run failed jobs*, or `gh run rerun <id> --failed`, reruns it and the
+`tests (<os>)` check after it, not the shards that passed. The `floors` job and the release
+gate run the tier in one job, unsharded.
+
 ### Where macOS runs
 
 CI (`ci.yml`) runs everything on Linux. It runs both test tiers on macOS too only for a pull
