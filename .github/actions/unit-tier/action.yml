@@ -1,9 +1,12 @@
-# One shard of the unit tier (-m "not browser and not perf"), as ci.yml's `shard` jobs and
-# publish.yml's release gate run it: one piece, so the gate runs on every pull request the
-# command a release runs (#595). scripts/pytest_shards.py picks the shard's tests.
+# One shard of the unit tier (-m "not browser and not perf"), as ci.yml's `shard` and
+# `floors-shard` jobs and publish.yml's release gate run it: one piece, so the gate runs on
+# every pull request the command a release runs (#595), and the floors run the tier as CI
+# does (#605). scripts/pytest_shards.py picks the shard's tests.
 #
-# Comes after the checkout and `uv sync --all-extras --dev`. Run steps only, no `uses:`, so
-# every pinned Action stays in .github/workflows/, where Dependabot looks.
+# Comes after the checkout and the install: `uv sync --all-extras --dev`, or at the floors
+# `uv sync --upgrade --all-extras --dev` with UV_RESOLUTION in the job's env, which reaches
+# the `uv run` here too. Run steps only, no `uses:`, so every pinned Action stays in
+# .github/workflows/, where Dependabot looks.
 name: Unit tier, one shard
 description: Run one shard of the unit tier with xdist, as CI and the release gate do.
 inputs:
