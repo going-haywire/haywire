@@ -39,15 +39,21 @@ async def draw[W](user: User, make: Callable[[], W]) -> W:
     return holder["widget"]
 
 
-def inside[E: ui.element](widget: Any, kind: type[E] = ui.element, **props: Any) -> list[E]:  # type: ignore[assignment]
-    """The elements of ``kind`` the widget shows, its root included, in page order.
+def root(widget: Any) -> ui.element:
+    """The widget's root element, once it is drawn."""
+    element = widget.ui_element
+    assert element is not None, "the widget is not on the page"
+    return element
+
+
+def inside[E: ui.element](widget: Any, kind: type[E], **props: Any) -> list[E]:
+    """The elements of ``kind`` (``ui.element``: all) the widget shows, its root included, in page order.
 
     Each keyword names a prop the element must carry with that value, written with ``_`` for
     ``-`` (``data_array_add=True``); a value of ``...`` asks only that the prop is there.
     """
-    root = widget.ui_element
-    assert root is not None, "the widget is not on the page"
-    found = [root, *root.descendants()]
+    top = root(widget)
+    found = [top, *top.descendants()]
     return [
         el
         for el in found
@@ -59,7 +65,7 @@ def inside[E: ui.element](widget: Any, kind: type[E] = ui.element, **props: Any)
     ]
 
 
-def only[E: ui.element](widget: Any, kind: type[E] = ui.element, **props: Any) -> E:  # type: ignore[assignment]
+def only[E: ui.element](widget: Any, kind: type[E], **props: Any) -> E:
     """The one element of ``kind`` (and ``props``) the widget shows."""
     (element,) = inside(widget, kind, **props)
     return element

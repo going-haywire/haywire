@@ -17,7 +17,7 @@ from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
 from haywire.ui import elements as hui
 from haywire.ui.hover_tip import TIP_ATTR
-from tests.ui.widget.on_page import click, draw, inside, only
+from tests.ui.widget.on_page import click, draw, inside, only, root
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
@@ -60,7 +60,7 @@ async def test_a_click_writes_the_opposite_state_and_the_header_shows_it(
     port = _port(was_open)
     widget = await draw(user, lambda: FoldWidget(port))
 
-    click(user, widget.ui_element)
+    click(user, root(widget))
 
     assert port.get_value() is (not was_open)
     assert _icons(widget) == icons
@@ -70,6 +70,6 @@ async def test_only_the_triangle_carries_the_tooltip(user: User) -> None:
     """A tooltip trigger must be small (``add_pin_tooltip``): the whole header would cover the row."""
     widget = await draw(user, lambda: FoldWidget(_port(True)))
 
-    (tipped,) = [el for el in inside(widget) if TIP_ATTR in el.props]
+    (tipped,) = [el for el in inside(widget, ui.element) if TIP_ATTR in el.props]
     assert isinstance(tipped, ui.icon)
     assert tipped.props["name"] == hui.icon.fold_open

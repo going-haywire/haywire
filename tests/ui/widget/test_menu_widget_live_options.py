@@ -22,7 +22,7 @@ from haywire.core.access import LevelMode
 from haywire.core.settings import Settings, setting
 from haywire.ui.widget.factory import setting_widget_model
 from tests.ui.user_wait import eventually
-from tests.ui.widget.on_page import draw, only, send
+from tests.ui.widget.on_page import draw, only, root, send
 from tests.ui.widget.test_menu_widget_options import menu_port
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
@@ -135,13 +135,13 @@ async def test_a_callable_without_parameters_is_called_bare(user: User) -> None:
 
 
 def _refresh_button(widget: MenuWidget) -> ui.button:
-    (button,) = [el for el in widget.ui_element.descendants() if isinstance(el, ui.button)]
+    (button,) = [el for el in root(widget).descendants() if isinstance(el, ui.button)]
     return button
 
 
 async def test_refresh_shows_a_button_only_when_asked(user: User) -> None:
     plain, _select = await _menu(user, menu_port({"options": lambda: ["a"]}))
-    assert not [el for el in plain.ui_element.descendants() if isinstance(el, ui.button)]
+    assert not [el for el in root(plain).descendants() if isinstance(el, ui.button)]
 
     asked, _select = await _menu(user, menu_port({"options": lambda: ["a"], "refresh": True}))
     assert _refresh_button(asked).props["icon"] == "refresh"

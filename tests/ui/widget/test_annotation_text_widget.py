@@ -14,7 +14,7 @@ from haywire.barn.builtin.types import STRING
 from haywire.barn.builtin.widgets.annotation_text_widget import AnnotationTextWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
-from tests.ui.widget.on_page import draw, only, send, shown, type_text
+from tests.ui.widget.on_page import draw, only, root, send, shown, type_text
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
@@ -35,7 +35,7 @@ def _port(text: str) -> DataPort:
 async def _editing(user: User, port: DataPort) -> tuple[AnnotationTextWidget, ui.textarea]:
     """The widget on a page, its note double-clicked."""
     widget = await draw(user, lambda: AnnotationTextWidget(port))
-    send(user, widget.ui_element, "dblclick")
+    send(user, root(widget), "dblclick")
     return widget, only(widget, ui.textarea)
 
 
@@ -44,7 +44,7 @@ async def test_a_double_click_opens_the_editor_holding_the_text(user: User) -> N
     editor = only(widget, ui.textarea)
     assert not shown(editor)
 
-    send(user, widget.ui_element, "dblclick")
+    send(user, root(widget), "dblclick")
 
     assert shown(editor)
     assert editor.value == "Hello"
@@ -100,7 +100,7 @@ async def test_esc_discards_the_new_text(user: User) -> None:
     assert not shown(editor)
     assert port.get_value() == "Hello"
     assert only(widget, ui.label).text == "Hello"
-    send(user, widget.ui_element, "dblclick")
+    send(user, root(widget), "dblclick")
     assert editor.value == "Hello", "the next edit starts from the stored text"
 
 
@@ -150,4 +150,4 @@ async def test_a_press_on_the_shown_text_drags_the_card(user: User) -> None:
     widget = await draw(user, lambda: AnnotationTextWidget(_port("Hello")))
 
     assert "drag-handle" in only(widget, ui.label).classes
-    assert "widget-container" not in widget.ui_element.classes
+    assert "widget-container" not in root(widget).classes

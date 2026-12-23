@@ -14,7 +14,7 @@ from haywire.barn.builtin.types import STRING
 from haywire.barn.builtin.widgets.annotation_text_widget import AnnotationTextWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
-from tests.ui.widget.on_page import draw
+from tests.ui.widget.on_page import draw, root
 
 pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
@@ -33,10 +33,10 @@ def _port() -> DataPort:
 async def test_redrawing_widgets_adds_nothing_to_the_page(user: User) -> None:
     port = _port()
     first = await draw(user, lambda: AnnotationTextWidget(port))
-    client = first.ui_element.client
+    client = root(first).client
     before = len(client.delete_handlers)
 
-    with first.ui_element:
+    with root(first):
         for _ in range(5):  # a card redrawn five times
             redrawn = AnnotationTextWidget(port)
             redrawn.render()
@@ -52,8 +52,8 @@ async def test_removing_the_element_releases_the_widget(user: User) -> None:
     widget = await draw(user, lambda: AnnotationTextWidget(port))
     assert port.data.on_changed.handler_size == listening + 1
 
-    with widget.ui_element.client:
-        widget.ui_element.delete()
+    with root(widget).client:
+        root(widget).delete()
 
     assert port.data.on_changed.handler_size == listening
     assert widget.ui_element is None

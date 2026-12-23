@@ -31,7 +31,7 @@ def _port() -> DataPort:
 
 
 def _fill(widget: ProgressWidget) -> ui.element:
-    (fill,) = [el for el in inside(widget) if "hw-progress-fill" in el.classes]
+    (fill,) = [el for el in inside(widget, ui.element) if "hw-progress-fill" in el.classes]
     return fill
 
 
