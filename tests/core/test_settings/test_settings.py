@@ -316,6 +316,21 @@ class TestMirrorCallbackSuppression:
         assert bag.color == "#ffffff"  # back to the resolved global
 
 
+def test_a_shadow_of_a_setting_the_registry_does_not_define_reads_its_own_default():
+    """The resolution chain ends at the default (``Settings._resolve``): with no tier to ask, a shadow
+    of a key its registry never defined, such as a setting of a library that is not loaded, reads it.
+    """
+    from haywire.core.settings import SettingsRegistry, shadow
+
+    # shadow() takes a source's full key string (its docstring), though its signature names a field.
+    absent_source: Any = "absent.library.color"
+
+    class OrphanShadow(Settings):
+        color = shadow(absent_source, default="#123456", label="Color", type_=COLOR)
+
+    assert OrphanShadow(registry=SettingsRegistry()).color == "#123456"
+
+
 # ---------------------------------------------------------------------------
 # @node decorator + direct binding on node instances
 # ---------------------------------------------------------------------------
