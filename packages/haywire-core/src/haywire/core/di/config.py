@@ -36,6 +36,7 @@ from ..library.utils import (
     CATALOG,
     EDITOR,
     FARMHAND,
+    MACRO,
     NODE,
     PANEL,
     SETTING,
@@ -751,6 +752,7 @@ class LibrarySystemService:
     # onto the getter method that returns the owning registry.
     _REGISTRY_GETTERS: dict[str, str] = {
         NODE: "get_node_registry",
+        MACRO: "get_macro_registry",
         WIDGET: "get_widget_registry",
         TYPE: "get_type_registry",
         ADAPTER: "get_adapter_registry",
