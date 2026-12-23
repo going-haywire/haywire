@@ -235,12 +235,24 @@ def sanitize(doc: SecurityDocument) -> tuple[SecurityDocument, list[str]]:
     Only ever used on the startup path, for a document a human edited by hand.
     **It never refuses.** Refusing to start is a lockout whose fix requires the
     UI that just went away, so every violation resolves in the safe direction:
-    exposure off, TLS off, authentication off. The reasons are logged at
-    CRITICAL, and ``haywire security status`` reports the same list.
+    exposure off, TLS off, authentication off. An entry of
+    ``network.allowed_ranges`` that is not a CIDR range is dropped, which admits
+    fewer peers; one of ``network.trusted_proxies`` turns exposure off, since a
+    proxy left untrusted would make every client behind it look like the proxy.
+    The reasons are logged at CRITICAL, and ``haywire security status`` reports
+    the same list.
     """
     reasons = validate(doc)
     if not reasons:
         return doc, []
+
+    unreadable_proxies = [e for e in doc.network.trusted_proxies if not _is_cidr(e)]
+    if unreadable_proxies and doc.network.exposed:
+        reasons.append(
+            "The studio is not exposed for this start: a trusted proxy that is not a CIDR range "
+            "would make every client behind it look like the proxy. Correct it with "
+            "'haywire network expose --ranges <cidr> --trusted-proxies <cidr>'."
+        )
 
     network = NetworkPolicy(
         exposed=doc.network.exposed,
@@ -258,7 +270,7 @@ def sanitize(doc: SecurityDocument) -> tuple[SecurityDocument, list[str]]:
     if auth.enabled and not auth.user_admins():
         auth.enabled = False
 
-    if not auth.enabled or not network.tls_configured or not network.allowlist_open:
+    if unreadable_proxies or not auth.enabled or not network.tls_configured or not network.allowlist_open:
         network.exposed = False
 
     return SecurityDocument(auth=auth, network=network, farmhand=doc.farmhand), reasons

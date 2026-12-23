@@ -63,8 +63,8 @@ class IPAllowlistMiddleware:
         # Accept raw CIDR strings (same comma-separated-field format
         # NetworkSettings stores) and parse once here so every request is a
         # cheap membership check rather than a re-parse. Invalid entries
-        # raise ValueError — the caller (2b) is responsible for surfacing
-        # that to the user before this middleware is ever constructed.
+        # raise ValueError; the studio installs this only with a sanitized
+        # security document, which holds none.
         self.app = app
         self.allowed_ranges: list[_IPNetwork] = [
             ipaddress.ip_network(entry, strict=False) for entry in allowed_ranges

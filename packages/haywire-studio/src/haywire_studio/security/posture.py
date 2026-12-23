@@ -574,9 +574,9 @@ RULES: tuple[Callable[[Posture], list[Finding]], ...] = (
 def _is_broad(entry: str) -> bool:
     """True for a CIDR that admits an implausibly large address space.
 
-    An unparseable entry is **not** treated as broad — the studio refuses to
-    start on invalid CIDR (``app.py`` validates eagerly), so this cannot be a
-    live configuration and guessing at it would only add noise.
+    An unparseable entry is **not** treated as broad — the studio drops it at
+    startup (``sanitize``), so it is never in force, and the invariants finding
+    already names it.
     """
     try:
         network = ipaddress.ip_network(entry, strict=False)

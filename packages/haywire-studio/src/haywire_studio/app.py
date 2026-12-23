@@ -491,7 +491,8 @@ class HaywireApp:
         An unreadable document is fatal — it could equally be a disabled one,
         and guessing the benign reading is how a studio comes up unprotected.
         A *contradictory* document is not: it is repaired in the safe direction
-        and every reason is logged at CRITICAL. Refusing to start there would be
+        for this start (see ``sanitize``), every reason is logged at CRITICAL,
+        and the file on disk is left as it is. Refusing to start there would be
         a lockout whose fix needs the UI it just took away.
         """
         from haywire_studio.security.document import load_document, sanitize
@@ -532,20 +533,9 @@ class HaywireApp:
         for traffic through the mount, and a middleware-issued reject
         (websocket.close) took effect before the sub-app was ever reached.
 
-        Invalid CIDR entries in allowed_remote_ranges/trusted_proxies raise
-        ValueError from the constructor; that must never be swallowed into a
-        silently-unprotected startup, so it is surfaced here as a clear error
-        and a clean process exit rather than either a raw traceback or a
-        fail-open skip.
-
-        Note: Starlette's ``add_middleware`` only records ``(cls, args, kwargs)``
-        — it does NOT instantiate the class immediately, so a bad-CIDR
-        ValueError from the constructor would otherwise surface much later
-        (on first request, via ``build_middleware_stack()``) or not at all if
-        the server never received one before shutdown. We construct once here
-        purely to validate eagerly at startup, then let ``add_middleware``
-        install the (now known-good) class for Starlette to instantiate again
-        when it builds the real middleware stack.
+        Every entry of ``network`` is a CIDR range: ``sanitize`` drops the
+        allowlist entries that are not, and turns exposure off for a trusted
+        proxy that is not.
         """
         from haywire_studio.network.ip_filter import IPAllowlistMiddleware
 
@@ -559,19 +549,6 @@ class HaywireApp:
                 "a reverse proxy, add the proxy's own peer IP to allowed_remote_ranges "
                 "or configure trusted_proxies, or every client will appear to be the proxy."
             )
-
-        try:
-            # Validate eagerly (see docstring) — the throwaway instance's inner
-            # `app` (None) is never invoked; it exists only to run the same CIDR
-            # parsing the real, Starlette-owned instance will run later.
-            IPAllowlistMiddleware(None, allowed_ranges=allowed_ranges, trusted_proxies=trusted_proxies)
-        except ValueError as e:
-            print(  # noqa: T201
-                "ERROR: Haywire cannot start — invalid network settings.\n"
-                f"  {e}\n"
-                "Run 'haywire security status' to see the current configuration."
-            )
-            raise SystemExit(1) from e
 
         app.add_middleware(
             IPAllowlistMiddleware,
@@ -595,7 +572,7 @@ def _ssl_kwargs(certfile: str, keyfile: str) -> dict[str, str]:
 
     Exactly one of the pair is always a misconfiguration: silently serving plain
     HTTP when the operator believes TLS is on would leak every session cookie on
-    the wire. Fail loudly at startup instead, matching ``_install_ip_allowlist``.
+    the wire. Fail loudly at startup instead.
     """
     if not certfile and not keyfile:
         return {}
