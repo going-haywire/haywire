@@ -1,126 +1,73 @@
-"""watch() fields render as disabled (greyed) widgets, not label-only rows.
-ui_state=DISABLED is the general chrome mechanism, applied uniformly.
+"""A ``watch()`` field draws as its real widget, greyed, with a menu that promotes to an outlet only.
+
+The expected behaviour is ``watch()``'s docstring and the settings canon: a watched field mirrors a
+library setting, starts ``UiState.DISABLED`` (a non-interactive widget, not a bare label) and is
+``promotable=Promotable.OUTLET``. A disabled row shows no ``•`` and greys Reset, as any disabled row.
+
+The form is drawn on a page for a real ``SettingsProbeNode`` in a real graph, through a real
+``EditRoute``; ``intensity_ro`` watches ``TestingSettings.default_intensity``.
 """
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
 
+from haywire.core.graph.editor import Editor
+from haywire.core.types.enums import PortType
+from haywire.ui.components.number.drag import NumberDrag
 from haywire.ui.panel.render_utils import render_settings
-from tests.ui.panel.render_ctx import make_render_ctx, node_route
+from tests.conftest import edit_route, make_node
+from tests.ui.panel.on_form import draw_form, enabled, label_of, row_menu, takes_input
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _noop_page() -> None:
-    pass
-
-
-def _walk(element):
-    yield element
-    for child in element.default_slot.children:
-        yield from _walk(child)
+_WATCHED = "intensity_ro"
 
 
-def _find_field_row(root, attr_name: str):
-    for el in _walk(root):
-        if getattr(el, "_props", {}).get("data-field") == attr_name:
-            return el
-    return None
+@pytest.fixture
+def probe(graph_with_library_system: Any, library_system: Any) -> tuple[Any, Any]:
+    """A ``SettingsProbeNode`` in the graph, and the editor of its level."""
+    editor = Editor(graph_with_library_system, library_system.get_node_factory())
+    return make_node(graph_with_library_system, "haybale-testing:node:SettingsProbeNode").node, editor
 
 
-def _menu_item_text(item) -> str:
-    """A ``MenuItem`` carries no ``.text`` of its own — it holds an ``ItemSection``
-    child (``TextElement``) that does. Headless equivalent of what a browser
-    renders as the item's label.
-    """
-    for child in item.default_slot.children:
-        text = getattr(child, "text", None)
-        if text is not None:
-            return text
-    return ""
+async def _row(user: Any, ctx: Any, probe: tuple[Any, Any]) -> Any:
+    node, editor = probe
+    route = edit_route(editor)
+    form = await draw_form(user, lambda: render_settings(ctx, node.example, route=route))
+    return form.row(_WATCHED)
 
 
-def _menu_items(row) -> dict[str, Any]:
-    return {_menu_item_text(el): el for el in _walk(row) if type(el).__name__ == "MenuItem"}
+async def test_a_watched_field_draws_its_widget_greyed(user, ctx, probe):
+    row = await _row(user, ctx, probe)
+
+    assert [el for el in row.descendants() if isinstance(el, NumberDrag)], "a FLOAT draws its number field"
+    assert not takes_input(row)
 
 
-def _has_row_menu(row) -> bool:
-    return any(type(el).__name__ == "ContextMenu" for el in _walk(row))
+async def test_a_watched_rows_menu_promotes_to_an_outlet_only_and_greys_reset(user, ctx, probe):
+    menu = row_menu(await _row(user, ctx, probe))
+
+    assert menu.entries() == ["promote:outlet", "reset"]
+    assert not enabled(menu.reset)
 
 
-def _reset_enabled(row) -> bool:
-    item = _menu_items(row).get("Reset to default") or _menu_items(row).get("Reset to global default")
-    return item is not None and item.enabled
+async def test_a_watched_field_with_a_value_of_its_own_shows_no_mark_and_greys_reset(user, ctx, probe):
+    """A watched field may be written; its row stays disabled, so the chrome stays quiet."""
+    node, _editor = probe
+    node.example.intensity_ro = 0.9
+    row = await _row(user, ctx, probe)
+
+    assert "•" not in label_of(row)
+    assert not enabled(row_menu(row).reset)
 
 
-def _render(node, accessor="filter"):
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_settings(make_render_ctx(), getattr(node, accessor), route=node_route(node))
-    return anchor
+async def test_a_promoted_watched_rows_menu_offers_demote_and_reset(user, ctx, probe):
+    node, editor = probe
+    assert editor.promote_setting(node.node_id, "example", _WATCHED, PortType.OUTLET)
 
+    menu = row_menu(await _row(user, ctx, probe))
 
-def test_watch_field_renders_a_real_widget_not_a_label(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold", with_watch=True)
-    anchor = _render(node)
-    row = _find_field_row(anchor, "threshold_watched")
-    assert row is not None
-    # A real widget (NumberDrag for FLOAT) renders — not the plain-label fallback.
-    assert any(getattr(el, "_props", {}).get("data-number_drag") is not None for el in _walk(row))
-
-
-def test_watch_row_menu_offers_outlet_only(make_node_with_setting):
-    node = make_node_with_setting(accessor="filter", field="threshold", with_watch=True)
-    anchor = _render(node)
-    row = _find_field_row(anchor, "threshold_watched")
-    # One eligible direction still nests, so the entry keeps a fixed position
-    # and the menu's shape does not shift from field to field.
-    assert len(_menu_items(row)) == 3
-    assert not _reset_enabled(row), "clean row must grey reset"
-
-
-def test_watch_row_suppresses_dirty_glyph_while_disabled(make_node_with_setting):
-    """watch() fields are writable now — a local write marks them locally-set
-    like any other mirror field (Reset lights up) — but watch() also seeds
-    ui_state=DISABLED, and the • glyph is suppressed on any non-NORMAL row, so
-    a greyed watch() field never shows the dirty marker.
-    """
-    node = make_node_with_setting(accessor="filter", field="threshold", with_watch=True)
-    node.filter.threshold_watched = 0.9
-    anchor = _render(node)
-    row = _find_field_row(anchor, "threshold_watched")
-    texts = [getattr(el, "text", "") or "" for el in _walk(row)]
-    assert not any(t.startswith("•") for t in texts)
-    assert _reset_enabled(row) is False, "DISABLED row greys reset too, same UiState gate"
-
-
-def test_unpromotable_watch_row_menu_has_reset_only(make_node_with_setting):
-    """Reset is offered for every field regardless of promotability; an
-    unpromotable watch() row still gets a menu, just with no promote entries.
-    """
-    from haywire.core.settings.descriptor import Promotable
-
-    node = make_node_with_setting(accessor="filter", field="threshold", with_watch=True)
-    type(node.filter).__dict__["threshold_watched"]._promotable = Promotable.NONE
-
-    anchor = _render(node)
-    row = _find_field_row(anchor, "threshold_watched")
-    assert len(_menu_items(row)) == 1
-
-
-def test_promoted_watch_row_menu_swaps_to_demote(make_node_with_setting):
-    from haywire.core.node.promotion import promote_setting
-    from haywire.core.types.enums import PortType
-
-    node = make_node_with_setting(accessor="filter", field="threshold", with_watch=True)
-    promote_setting(node, "filter", "threshold_watched", direction=PortType.OUTLET)
-
-    anchor = _render(node)
-    row = _find_field_row(anchor, "threshold_watched")
-    assert len(_menu_items(row)) == 2
+    assert menu.entries() == ["demote", "reset"]

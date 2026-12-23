@@ -1064,10 +1064,6 @@
  "tests/ui/panel/test_delete_node_panel_example.py": {
   "mocks": 1
  },
- "tests/ui/panel/test_developer_row_menu.py": {
-  "call_asserts": 2,
-  "private": 9
- },
  "tests/ui/panel/test_panel_access.py": {
   "mocks": 5
  },
@@ -1089,9 +1085,6 @@
   "private": 9
  },
  "tests/ui/panel/test_promoted_row_state.py": {
-  "private": 13
- },
- "tests/ui/panel/test_readonly_row.py": {
   "private": 1
  },
  "tests/ui/panel/test_redraw_coordinator.py": {
@@ -1099,15 +1092,6 @@
  },
  "tests/ui/panel/test_registry_row_reset.py": {
   "private": 2
- },
- "tests/ui/panel/test_render_settings_echo.py": {
-  "private": 2
- },
- "tests/ui/panel/test_render_settings_route.py": {
-  "private": 25
- },
- "tests/ui/panel/test_render_settings_subscription.py": {
-  "private": 13
  },
  "tests/ui/panel/test_render_surface.py": {
   "mocks": 2,
@@ -1118,7 +1102,7 @@
   "private": 19
  },
  "tests/ui/panel/test_ui_state_row_state.py": {
-  "private": 30
+  "private": 7
  },
  "tests/ui/panels/test_selection_forms.py": {
   "call_asserts": 2,
