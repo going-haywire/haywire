@@ -163,3 +163,33 @@ async def test_a_websocket_drop_the_page_reconnects_from_keeps_its_session(studi
     await client.handle_handshake("socket-2", "tab", None, "document", None)
 
     assert studio.manager.get_session(opened.session_id) is opened
+
+
+async def test_a_closed_windows_graph_cards_are_released(studio, haystack, window):
+    """A card left subscribed to the skin factory redraws on each reload of its skin, for a window long gone.
+
+    The graph is the haystack's and outlives the window; its cards are the window's. The factory's
+    subscription is a strong reference, so a card it still held could not be collected (#601).
+    """
+    from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
+    from haybale_graph_editor.editors.graph_editor import GraphEditor
+    from haywire.core.signals import Reveal
+    from tests.haystack.real_haystack import ADD
+    from tests.ui.user_wait import eventually
+
+    user, _app = window
+    entry = haystack.create_new()
+    added = entry.editor.create_wrapper(ADD, position=(10.0, 10.0))
+    assert added is not None
+    opened = await _open_window(user, studio)
+    opened.publish(Reveal(editor=GraphEditor, binding_id=entry.binding_id))
+
+    def cards() -> list[UINode]:
+        gc.collect()
+        return [o for o in gc.get_objects() if isinstance(o, UINode) and o.wrapper.node_id == added.node_id]
+
+    assert await eventually(lambda: len(cards()) == 1), "the window's editor has drawn the card"
+    user.client.delete()
+
+    assert cards() == []
+    assert entry.graph.get_node_wrapper(added.node_id) is not None, "the graph outlives the window"
