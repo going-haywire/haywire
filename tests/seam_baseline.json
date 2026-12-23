@@ -1382,9 +1382,6 @@
  "tests/ui/widget/test_bind_nested.py": {
   "private": 1
  },
- "tests/ui/widget/test_button_widget.py": {
-  "private": 10
- },
  "tests/ui/widget/test_cleanup_after_field_swap.py": {
   "private": 3
  },
