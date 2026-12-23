@@ -10,7 +10,10 @@ type: feedback
 components render a `label.q-field` root. NiceGUI's wrapper (`select.js`) lets every prop
 fall through to the Quasar component, and Quasar's `useSplitAttrs` then keeps only
 `class` and `style` for the root: **every other attribute goes to the inner native
-element** (`div.q-field__native`, or the `<input>` with `use-input`).
+element** (`div.q-field__native`, or the `<input>` with `use-input`). Since Quasar 2.35
+(NiceGUI 4) a `q-select` without `use-input` puts them on a hidden
+`input.q-select__focus-target` inside the field instead; which inner element takes them
+is Quasar's to change, so look inside the field, never at one named child.
 
 So `element.props["data-x"] = "1"` on a select root ends up on `.q-field__native`.
 Nothing warns. Measured in Chromium on a chip select root (2026-11-25): the root

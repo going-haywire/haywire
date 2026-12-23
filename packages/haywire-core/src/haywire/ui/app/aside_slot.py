@@ -50,6 +50,10 @@ class AsideSlot(TabSlot):
         super().render(self._column)
         self._column.set_visibility(self._visible)
 
+    def _sized_box(self) -> tuple[ui.element | None, str]:
+        """The column, which the drag-resize sizes by its width: bar and area together."""
+        return self._column, "width"
+
     def _create_content_box(self) -> ui.element:
         """Create the area box under the tab bar; it fills the column."""
         return ui.column().classes("gap-0 w-full").style("flex: 1; min-height: 0; overflow: hidden;")

@@ -59,7 +59,7 @@ _REF_IS_LIVE = """
 () => {
     const canvas = document.querySelector('.graph-canvas');
     if (!canvas) return false;
-    const id = canvas.id.replace(/^c/, '');
+    const id = parseHtmlId(canvas.id);  // NiceGUI's own reading of its id prefix
     const app = typeof mounted_app !== 'undefined' ? mounted_app : null;
     const refs = app && app.$refs;
     if (!refs) return false;

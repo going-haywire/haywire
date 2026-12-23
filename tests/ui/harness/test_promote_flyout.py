@@ -27,8 +27,9 @@ _PATH = "/node-attached?class=haybale_testing.nodes.testbed.settings_probe.Setti
 
 
 #: The row menu's flyout anchor, told by the sideways arrow every flyout anchor carries
-#: (``hui.flyout_category``); the row menu's one flyout is Promote.
-_ANCHOR = '[data-row-menu] .q-item:has(.q-icon:text-is("keyboard_arrow_right"))'
+#: (``hui.flyout_category``); the row menu's one flyout is Promote. The text is matched on the
+#: icon's child: Quasar puts an icon's ligature in a span, so ``.q-icon:text-is()`` matches nothing.
+_ANCHOR = '[data-row-menu] .q-item:has(.q-icon > span:text-is("keyboard_arrow_right"))'
 #: The row menu's own entries; a flyout's leaves are teleported out of it.
 _ENTRIES = "[data-row-menu] .q-item"
 #: The promotion directions: PortType names, the facts a leaf carries.

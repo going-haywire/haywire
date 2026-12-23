@@ -15,6 +15,20 @@
 const WIDTH_VAR = '--hw-widget-min-width'  // the node's width floor, see haywire.ui.widget.sizing
 const DRAG_SLOP = 4  // px a press may move and still count as a click
 
+// Set the node's width floor on `host`, the widget root, or clear it with null. The skin
+// sets the floor through the server's style, and since NiceGUI 4.2 Vue writes every key of
+// that style again on each render, so a floor written into the DOM alone falls back to the
+// server's at the next render. It goes into NiceGUI's copy of the style too, raw so it
+// causes no render (.insights/feedback_nicegui42_style_reapplied.md).
+function setWidthFloor(host, value) {
+  if (value) host.style.setProperty(WIDTH_VAR, value)
+  else host.style.removeProperty(WIDTH_VAR)
+  if (!value || typeof mounted_app === 'undefined' || !mounted_app) return
+  const element = Vue.toRaw(mounted_app.elements)[parseHtmlId(host.id)]
+  const style = element && Vue.toRaw(element.style)
+  if (style && WIDTH_VAR in style) style[WIDTH_VAR] = value
+}
+
 export default {
   template: `
     <div
@@ -166,14 +180,13 @@ export default {
       const host = this.$el.closest('.widget-container') || this.$el
       this._floorHost = host
       this._savedFloor = host.style.getPropertyValue(WIDTH_VAR)
-      host.style.setProperty(WIDTH_VAR, `${px}px`)
+      setWidthFloor(host, `${px}px`)
     },
 
     _restoreWidthFloor() {
       const host = this._floorHost
       if (!host) return
-      if (this._savedFloor) host.style.setProperty(WIDTH_VAR, this._savedFloor)
-      else host.style.removeProperty(WIDTH_VAR)
+      setWidthFloor(host, this._savedFloor || null)
       this._floorHost = null
     },
 
@@ -319,7 +332,7 @@ export default {
 
   updated() {
     // A server update re-applies the element's style, and with it the declared width floor.
-    if (this.enlarged && this._floorHost) this._floorHost.style.setProperty(WIDTH_VAR, `${this.viewWidth}px`)
+    if (this.enlarged && this._floorHost) setWidthFloor(this._floorHost, `${this.viewWidth}px`)
   },
 
   beforeUnmount() {

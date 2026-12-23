@@ -12,7 +12,7 @@ dependencies = [
     # 2.4: the cache code reads huggingface_hub._tree_cache and utils._shared_blobs.
     "huggingface_hub>=2.4",
     "httpx>=0.28",
-    "nicegui>=3.18.0",
+    "nicegui>=4",
     "fastapi>=0.109.1",
     "starlette>=0.27",
 ]
