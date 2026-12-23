@@ -15,7 +15,8 @@ A test's studio ends as the studio's does when a window goes, and its graphs go 
 session library system outlives the test, and a card, an editor or a graph's node left subscribed
 to it would answer every later reload on the worker (#601). The ``studio_user`` fixtures delete
 each page as NiceGUI deletes one its browser left (``discard_pages``); ``studio_session`` cleans
-what the pages drew, as the shell does, removes the sessions, and releases the haystack's graphs.
+what the pages drew, as the shell does, removes the sessions, releases the haystack's graphs, and
+disables the states, which stops the threads they started (#610).
 
     async def test_x(studio_user, studio):
         opened = await open_graph_editor(studio_user, studio)
@@ -100,10 +101,14 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
 
     What the pages drew (``Studio.windows``) is cleaned up and the sessions are removed, in the
     order of ``HaywireApp.on_client_deleted``; each haystack graph is released with
-    ``HaystackState.remove_entry``, the haystack's Remove; then the states are disabled.
+    ``HaystackState.remove_entry``, the haystack's Remove; then the states are disabled as a
+    library's disable does it, a ``CLASS_REMOVED`` for each state class, which runs its
+    ``on_disable``: ``on_library_disabled`` alone only forgets the library, and a thread a state
+    started would outlive the test (#610).
     """
     from haybale_haystack.states.haystack_state import HaystackState
     from haywire.core.di.context import set_library_state_container, set_session_manager, set_workspace_root
+    from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventType
     from haywire.core.session.session_manager import SessionManager
     from haywire.core.session.workspace.manager import WorkspaceManager
     from haywire.core.signals import SignalDispatcher
@@ -146,7 +151,14 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
     if haystack is not None:
         for entry in haystack.all_entries():
             haystack.remove_entry(entry)
+    states = library_service.injector.get(StateRegistry)
     for library in reversed(loaded):
+        container.on_lifecycle_events(
+            [
+                LifeCycleEvent(key, LifeCycleEventType.CLASS_REMOVED, None, library.identity)
+                for key in states.get_classes_for_library(library.identity)
+            ]
+        )
         container.on_library_disabled(library)
 
 
