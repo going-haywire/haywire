@@ -364,9 +364,6 @@ jobs:
         with:
           shard: ${{ matrix.shard }}/3
       # No upload: test-results.yml would count these tests beside the tier's.
-      - name: 'Temporary (#605): fail shard 2 in the first attempt'
-        if: matrix.shard == 2 && github.run_attempt == 1
-        run: exit 1
 
   # The floors' check, as `tests` is the tier's: it passes only when all three floors shards
   # passed, read from the API by name (`floors (`), and fails when one failed, was cancelled
