@@ -8,50 +8,51 @@ carries the final value.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client
+from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import FLOAT, INT
 from haywire.barn.builtin.widgets import SliderWidget
-from haywire.ui.panel.setting_widget_model import SettingWidgetModel
+from haywire.core.types.enums import PortType
+from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import draw, only, send
 
-pytestmark = pytest.mark.integration
-
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def _rendered(item_type: Any, initial: Any):
-    cell = item_type.create_field(default_override={"value": initial})
-    model = SettingWidgetModel(
-        field_id="slider",
+def _port(type_cls: Any, value: Any) -> DataPort:
+    port = DataPort(
+        registry_id="slider",
+        registry_key=type_cls.class_identity.registry_key,
+        label="Slider",
+        id="slider",
+        type_cls=type_cls,
+        port_type=PortType.INLET,
         widget_config={"properties": {"min": 0, "max": 10, "step": 1}},
-        cell=cell,
-        on_edit=cell.set_value,
     )
-    widget = cast(Any, SliderWidget(model))
-    with Client(cast(Any, _noop_page), request=None):
-        widget.render()
-    return widget, cell
+    port.set_value(value)
+    return port
 
 
-def _fire(element: Any, event: str, args: Any) -> None:
-    listener = next(lst for lst in element._event_listeners.values() if lst.type == event)
-    element._handle_event({"listener_id": listener.id, "args": args})
+async def test_the_drag_end_value_reaches_the_port_while_the_slider_lags(user: User) -> None:
+    port = _port(FLOAT, 2.0)
+    widget = await draw(user, lambda: SliderWidget(port))
+    slider = only(widget, ui.slider)
+
+    send(user, slider, "change", 9.0)  # the throttled update has not reached the slider yet
+
+    assert slider.value == 9.0
+    assert port.get_value() == 9.0
 
 
-def test_the_drag_end_value_reaches_the_model_while_the_element_lags():
-    widget, cell = _rendered(FLOAT, 2.0)
-    # The throttled update has not reached the element yet: it still holds 2.0.
-    _fire(widget.ui_element, "change", 9.0)
-    assert cell.get_value() == 9.0
+async def test_an_int_slider_stores_an_int(user: User) -> None:
+    port = _port(INT, 2)
+    widget = await draw(user, lambda: SliderWidget(port))
 
+    send(user, only(widget, ui.slider), "change", 7.0)
 
-def test_an_int_slider_stores_an_int():
-    widget, cell = _rendered(INT, 2)
-    _fire(widget.ui_element, "change", 7.0)
-    assert cell.get_value() == 7
-    assert type(cell.get_value()) is int
+    assert port.get_value() == 7
+    assert type(port.get_value()) is int

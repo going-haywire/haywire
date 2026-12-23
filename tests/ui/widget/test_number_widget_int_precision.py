@@ -1,74 +1,62 @@
-"""NumberWidget bound to an INT port must render without a decimal point and step by one.
+"""NumberWidget on an INT port shows no decimal point and steps by one (its docstring).
 
-NumberDrag's own "auto" precision (-1) derives decimal places from `step`
-alone, so a bare INT port (default step 0.1) would otherwise still show one
-decimal digit (e.g. "5.0"). NumberWidget.build() special-cases INT-stored
-ports to default precision=0, unless the caller explicitly configured one.
+NumberDrag's own "auto" precision (-1) derives decimal places from ``step`` alone, so a bare
+INT port (default step 0.1) would show "5.0", and an arrow press would emit 14.1, which the INT
+field truncates back to 14. The drag itself runs in the browser; the server sends it these props.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
-from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import FLOAT, INT
 from haywire.barn.builtin.widgets.basic_widgets import NumberWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
+from haywire.ui.components.number.drag import NumberDrag
+from tests.ui.widget.on_page import draw, only, send
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def _make_port(type_cls, widget_config: dict | None = None) -> DataPort:
+def _port(type_cls: Any, properties: dict[str, Any] | None = None) -> DataPort:
     return DataPort(
         registry_id="n",
-        registry_key="haybale_core:type:n",
+        registry_key=type_cls.class_identity.registry_key,
         label="N",
         id="v",
         type_cls=type_cls,
         port_type=PortType.INLET,
-        widget_config=widget_config or {},
+        widget_config={"properties": properties} if properties else {},
     )
 
 
-def test_int_port_defaults_to_zero_precision(nicegui_slot_context):
-    with ui.card():
-        port = _make_port(INT)
-        w = NumberWidget(port)
-        el = w.render()
-    assert el._props["precision"] == 0
+@pytest.mark.parametrize(
+    ("type_cls", "properties", "precision", "step"),
+    [
+        (INT, None, 0, 1),  # whole numbers
+        (FLOAT, None, -1, 0.1),  # NumberDrag's own auto precision and step
+        (INT, {"precision": 2, "step": 5}, 2, 5),  # what the caller configured wins
+    ],
+)
+async def test_the_drag_shows_and_steps_as_the_port_type_and_config_say(
+    user: User, type_cls: Any, properties: dict[str, Any] | None, precision: int, step: float
+) -> None:
+    widget = await draw(user, lambda: NumberWidget(_port(type_cls, properties)))
+
+    drag = only(widget, NumberDrag)
+    assert drag.props["precision"] == precision
+    assert drag.props["step"] == step
 
 
-def test_float_port_keeps_auto_precision(nicegui_slot_context):
-    with ui.card():
-        port = _make_port(FLOAT)
-        w = NumberWidget(port)
-        el = w.render()
-    assert el._props["precision"] == -1
+async def test_a_dragged_value_on_an_int_port_is_stored_whole(user: User) -> None:
+    port = _port(INT)
+    widget = await draw(user, lambda: NumberWidget(port))
 
+    send(user, only(widget, NumberDrag), "update:modelValue", 15.0)
 
-def test_explicit_precision_overrides_int_default(nicegui_slot_context):
-    with ui.card():
-        port = _make_port(INT, widget_config={"properties": {"precision": 2}})
-        w = NumberWidget(port)
-        el = w.render()
-    assert el._props["precision"] == 2
-
-
-def test_int_port_steps_by_one(nicegui_slot_context):
-    """With NumberDrag's 0.1 step an arrow emits 14.1, which an INT field truncates back to 14."""
-    with ui.card():
-        el = NumberWidget(_make_port(INT)).render()
-    assert el._props["step"] == 1
-
-
-def test_float_port_keeps_the_default_step(nicegui_slot_context):
-    with ui.card():
-        el = NumberWidget(_make_port(FLOAT)).render()
-    assert "step" not in el._props or el._props["step"] == 0.1
-
-
-def test_explicit_step_overrides_int_default(nicegui_slot_context):
-    with ui.card():
-        el = NumberWidget(_make_port(INT, widget_config={"properties": {"step": 5}})).render()
-    assert el._props["step"] == 5
+    assert port.get_value() == 15
+    assert type(port.get_value()) is int
