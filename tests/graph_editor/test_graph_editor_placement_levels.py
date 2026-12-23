@@ -88,7 +88,9 @@ def _nest_document(library_system: Any) -> dict[str, Any]:
     card, refusal = editor.collapse_to_group([inner.node_id], _CARD, _INPUT, _OUTPUT, label="Inner")
     assert card is not None, refusal
     graph.force_validation()
-    return {**graph.to_dict(), "meta": {"description": ""}}
+    document = {**graph.to_dict(), "meta": {"description": ""}}
+    graph.cleanup()  # its nodes would hear every later reload of their class on the worker
+    return document
 
 
 class Macros:

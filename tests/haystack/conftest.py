@@ -17,7 +17,7 @@ from nicegui.testing.user_simulation import user_simulation
 
 from haywire.core.access import access_provider, set_access_provider
 from tests.access_stubs import TierStub
-from tests.graph_editor.real_editor import Studio, studio_session
+from tests.graph_editor.real_editor import Studio, discard_pages, studio_session
 from tests.haystack.real_haystack import Heard
 
 
@@ -43,9 +43,13 @@ def studio(library_system, tmp_path) -> Iterator[Studio]:
 
 @pytest.fixture
 async def studio_user() -> AsyncGenerator[User, None]:
-    """NiceGUI's simulated user: the browser, and the event loop the studio's validation runs on."""
+    """NiceGUI's simulated user: the browser, and the event loop the studio's validation runs on.
+
+    Its pages are deleted after the test, as NiceGUI deletes a page its browser left (``discard_pages``).
+    """
     async with user_simulation() as u:
         yield u
+        discard_pages()
 
 
 @pytest.fixture

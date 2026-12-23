@@ -11,6 +11,12 @@ another.
 The container is the test's own: the session library system's shared one enabled its states
 before any workspace root existed, and a haystack shared across tests would leak graphs.
 
+A test's studio ends as the studio's does when a window goes, and its graphs go with it: the
+session library system outlives the test, and a card, an editor or a graph's node left subscribed
+to it would answer every later reload on the worker (#601). The ``studio_user`` fixtures delete
+each page as NiceGUI deletes one its browser left (``discard_pages``); ``studio_session`` cleans
+what the pages drew, as the shell does, removes the sessions, and releases the haystack's graphs.
+
     async def test_x(studio_user, studio):
         opened = await open_graph_editor(studio_user, studio)
         opened.entry.editor.create_wrapper(registry_key, position=(10, 10))
@@ -28,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nicegui import ui
+from nicegui import Client, ui
 from nicegui.testing import User
 from nicegui.testing.user_interaction import UserInteraction
 
@@ -64,6 +70,7 @@ class Studio:
     manager: Any = None  # the SessionManager the sessions belong to
     dispatcher: Any = None  # the SignalDispatcher every session of the studio hears broadcasts on
     container: Any = None  # the studio's own LibraryStateContainer, its states enabled
+    windows: list[Any] = field(default_factory=list)  # the slots and editors the pages drew, as a shell's
 
 
 @dataclass
@@ -78,8 +85,24 @@ class OpenGraph:
     panel: Any = None  # the element the editor is drawn in (its tab, when not drawn)
 
 
+def discard_pages() -> None:
+    """Delete every page of the user simulation as NiceGUI deletes one its browser left.
+
+    Each page's delete handlers run, as after ``reconnect_timeout``; NiceGUI's own reset drops
+    them unrun. Call it before the simulation ends.
+    """
+    for client in list(Client.instances.values()):
+        client.delete()
+
+
 def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
-    """Yield a :class:`Studio` rooted at *root*; disable its states and remove its session after."""
+    """Yield a :class:`Studio` rooted at *root*; after the test, end it as the studio ends a window.
+
+    What the pages drew (``Studio.windows``) is cleaned up and the sessions are removed, in the
+    order of ``HaywireApp.on_client_deleted``; each haystack graph is released with
+    ``HaystackState.remove_entry``, the haystack's Remove; then the states are disabled.
+    """
+    from haybale_haystack.states.haystack_state import HaystackState
     from haywire.core.di.context import set_library_state_container, set_session_manager, set_workspace_root
     from haywire.core.session.session_manager import SessionManager
     from haywire.core.session.workspace.manager import WorkspaceManager
@@ -107,7 +130,7 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
             app_state=project, workspace_manager=WorkspaceManager(project_path=root)
         )
 
-    yield Studio(
+    studio = Studio(
         library_service=library_service,
         session=new_session(),
         new_session=new_session,
@@ -115,7 +138,14 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
         dispatcher=dispatcher,
         container=container,
     )
+    yield studio
+    for drawn in studio.windows:
+        drawn.cleanup()
     manager.cleanup_all()
+    haystack = container.get(HaystackState)
+    if haystack is not None:
+        for entry in haystack.all_entries():
+            haystack.remove_entry(entry)
     for library in reversed(loaded):
         container.on_library_disabled(library)
 
@@ -195,6 +225,7 @@ async def _draw_editors(
         )
         for session, entry, _ids in panes
     ]
+    studio.windows.extend(wrappers)
     drawn_in: list[Any] = []
 
     @ui.page("/")
@@ -324,6 +355,7 @@ async def _open_slots(
             for (name, _documents), entries, mine in zip(panes, made, wrappers, strict=True):
                 mine.clear()
                 slot = TabSlot(studio.session, name, registry)
+                studio.windows.append(slot)
                 for i, (entry, _ids) in enumerate(entries):
                     wrapper = slot.add_binding(
                         GraphEditor.class_identity.registry_key,
@@ -420,6 +452,7 @@ async def open_with_inspector(
         studio.session,
         binding_id=entry.binding_id,
     )
+    studio.windows.append(wrapper)
     drawn_in: dict[str, Any] = {}
 
     @ui.page("/")
@@ -429,6 +462,7 @@ async def open_with_inspector(
             with ui.element("div").classes("h-full flex-1") as panel:
                 wrapper.draw(panel)
             slot = TabSlot(studio.session, SlotName.CONTEXT, registry)
+            studio.windows.append(slot)
             editor_cls: Any = beside or PropertiesEditor
             added = slot.add_binding(editor_cls.class_identity.registry_key, editor_cls, activate=True)
             assert added is not None
