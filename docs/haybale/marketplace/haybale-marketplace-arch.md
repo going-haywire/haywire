@@ -43,8 +43,11 @@ registers is the [marketplace canon](marketplace-canon.md); the files it reads a
 Add Source fetches what the user pastes and subscribes to it by its shape: a body listing
 stalls is a market, a body of libraries only is a stall, anything else is refused. A pasted
 block is saved as a file and subscribed by its `file://` URL, so it takes the same path as a
-remote feed. A successful Add Source refreshes once; otherwise refresh runs only when the
-user asks.
+remote feed. A successful Add Source refreshes once. When the studio starts on a project
+that has no cached feeds while the global file subscribes to some, the marketplace refreshes
+once in the background: the studio does not wait for it, the Library Browser fills when it
+ends, and a source it could not fetch shows as unavailable, as after a refresh the user ran.
+Otherwise refresh runs only when the user asks.
 
 A refresh fetches every subscription, reads each market **one level deep** (its stalls and
 inline libraries, never its markets), then settles names offered twice, in order: a name a

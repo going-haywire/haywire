@@ -3,9 +3,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 from pathlib import Path
 
-from haywire.api.workbench import AppState, state
+from nicegui import core
+
+from haywire.api import report_failure
+from haywire.api.workbench import AppState, LibraryCatalogChanged, state
 from haywire.core.library.haybale import Haybale
 from haywire.core.marketstall import (
     FetchedSources,
@@ -25,9 +29,6 @@ from haywire.core.marketstall import (
 )
 from haywire.core.marketstall import (
     fetch_sources as runtime_fetch_sources,
-)
-from haywire.core.marketstall import (
-    refresh as runtime_refresh,
 )
 from haywire.core.marketstall import (
     resolve_catalog as runtime_resolve,
@@ -51,6 +52,14 @@ class MarketplaceState(AppState):
       - refresh(): RefreshReport, runs the refresh pipeline and caches the
         report on self.last_report for the UI to display.
 
+    First refresh (in on_enable): when the global file has subscriptions and
+    the project has no cached feeds, a refresh runs on a thread of its own, so
+    on_enable returns at once. When it has written the project file it
+    publishes ``LibraryCatalogChanged``, as a manual refresh does; a source it
+    could not fetch is in ``last_report.unavailable_urls``. A refresh that wrote
+    first, or ``on_disable``, makes it write nothing. Project writes take one
+    lock, so two never overlap.
+
     Path derivation (in on_enable):
       - workspace_root from haywire.core.di.context.get_workspace_root().
       - global_path = ~/.haywire/db/haybale_marketplace/marketplace.toml.
@@ -62,6 +71,10 @@ class MarketplaceState(AppState):
         self._workspace_root: Path | None = None
         self.last_report: RefreshReport | None = None
         self.global_marketplace_error: str | None = None
+        # Held for every write of the project file, and by on_disable, so the
+        # first refresh never writes alongside another refresh or after disable.
+        self._write_lock = threading.Lock()
+        self._disabled = False
 
     def on_enable(self) -> None:
         from haybale_marketplace.config import ensure_marketplace_config
@@ -69,14 +82,19 @@ class MarketplaceState(AppState):
 
         ensure_marketplace_config()
         self._workspace_root = get_workspace_root()
+        with self._write_lock:
+            self._disabled = False
         self._auto_refresh_if_empty()
 
     def on_disable(self) -> None:
-        self.last_report = None
+        # Waits for a write of the first refresh under way, never for its fetches.
+        with self._write_lock:
+            self._disabled = True
+            self.last_report = None
         self.global_marketplace_error = None
 
     def _auto_refresh_if_empty(self) -> None:
-        """Refresh on first enable when subscriptions exist but caches are empty.
+        """Start the first refresh in the background when subscriptions exist but caches are empty.
 
         Covers the fresh-init case: init pre-seeds the global [[markets]] entry
         but the project [[caches]] starts empty, so the library list would be
@@ -95,11 +113,40 @@ class MarketplaceState(AppState):
         pm = parse_project_marketplace(project_path)
         if pm.caches:
             return
+        threading.Thread(
+            target=self._first_refresh,
+            args=(self._global_path(), project_path),
+            name="marketplace-first-refresh",
+            daemon=True,
+        ).start()
+
+    def _first_refresh(self, global_path: Path, project_path: Path) -> None:
+        """Fetch, resolve and write the project file on this thread, then announce the change."""
         try:
-            self.refresh()
-        except Exception:
-            # The list stays empty until the user presses Refresh.
-            logger.warning("first marketplace refresh failed", exc_info=True)
+            fetched = runtime_fetch_sources(global_path=global_path, project_path=project_path)
+            resolved = runtime_resolve(fetched)
+            with self._write_lock:
+                # Disabled, or a refresh the user ran has written the file already.
+                if self._disabled or self.last_report is not None:
+                    return
+                self.last_report = runtime_apply(fetched, resolved, project_path=project_path)
+        except Exception as exc:
+            # The thread's boundary: without it the failure reaches no one.
+            report_failure(exc, operation="Refresh libraries", project=str(project_path))
+            return
+        self._announce_catalog_changed()
+
+    def _announce_catalog_changed(self) -> None:
+        """Publish ``LibraryCatalogChanged`` on the event loop; dropped while no loop runs or unbound.
+
+        Only schedules, so any thread may call it.
+        """
+        if not hasattr(self, "_dispatcher"):
+            return  # not bound to an app (a standalone instance): nobody to tell
+        loop = core.loop
+        if loop is None or not loop.is_running():
+            return
+        loop.call_soon_threadsafe(self._signal_emit, LibraryCatalogChanged())
 
     # ------------------------------------------------------------------
     # Path helpers
@@ -168,11 +215,10 @@ class MarketplaceState(AppState):
             self.last_report = RefreshReport()
             return self.last_report
 
-        report = runtime_refresh(
-            global_path=self._global_path(),
-            project_path=project_path,
-        )
-        self.last_report = report
+        fetched = runtime_fetch_sources(global_path=self._global_path(), project_path=project_path)
+        resolved = runtime_resolve(fetched)
+        with self._write_lock:
+            report = self.last_report = runtime_apply(fetched, resolved, project_path=project_path)
         return report
 
     # ------------------------------------------------------------------
@@ -214,8 +260,8 @@ class MarketplaceState(AppState):
         if project_path is None:
             self.last_report = RefreshReport()
             return self.last_report
-        report = runtime_apply(fetched, resolved, project_path=project_path)
-        self.last_report = report
+        with self._write_lock:
+            report = self.last_report = runtime_apply(fetched, resolved, project_path=project_path)
         return report
 
     def installed_row(self, name: str) -> Haybale | None:
