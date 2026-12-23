@@ -1080,9 +1080,6 @@
  "tests/ui/panel/test_promoted_row_state.py": {
   "private": 1
  },
- "tests/ui/panel/test_redraw_coordinator.py": {
-  "private": 12
- },
  "tests/ui/panel/test_registry_row_reset.py": {
   "private": 2
  },

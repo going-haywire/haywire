@@ -1,378 +1,333 @@
-"""Unit tests for PanelRedrawCoordinator.
+"""``PanelRedrawCoordinator``: a long-lived host redraws when a signal one of its panels names arrives.
 
-The coordinator owns an editor's panel-driven redraw subscriptions:
-per-signal bus subscriptions (one per redraw_on signal type declared by
-panels in the tree under the editor's surfaces) plus the panel registry's batch
-lifecycle channel used to reconcile that set on catalog change.
+A panel declares ``redraw_on=``; the host (the Properties editor) redraws its whole tree when one
+of those signals is published on its session, for any panel in its surfaces' ``hosts=`` tree. The
+set follows the panel catalog: a panel installed or removed changes it, and the host redraws.
+Requests in one turn of the event loop give one redraw, after them; with no loop running, each
+request redraws at once. Construction subscribes to nothing; cleanup drops everything, a pending
+redraw included. The expected values are the coordinator's docstrings, ``@panel``'s
+``redraw_on=`` and the panel canon (*Rules*).
 
-These tests exercise the coordinator directly with fakes — no
-EditorWrapper, no real Session — which is the whole point of the
-extraction.
+The registry is a real ``PanelRegistry`` filled from a library's folder by ``add_folder``;
+installing and removing a second library are its ``add_folder`` and ``remove_folder``. The
+session is a real studio session's, whose bus a panel's signal is published on. The async tests
+run on the event loop, as the studio does; the redraw they wait for is the host's ``on_redraw``.
 """
 
 from __future__ import annotations
 
+import asyncio
+import gc
+import threading
+import weakref
 from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from haywire.core.graph.scheduler import LoopScheduler
+from haywire.ui.panel import PanelRedrawCoordinator
+from tests.ui.panel.on_panels import LIBRARY_PRELUDE, PanelLibrary
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_HOST_LIBRARY = (
+    LIBRARY_PRELUDE
+    + """
 from dataclasses import dataclass
-from typing import Any, cast
-
-from haywire.core.signals import Signal
-from haywire.ui.panel.redraw_coordinator import PanelRedrawCoordinator
-
-# --- Fakes -----------------------------------------------------------------
 
 
 @dataclass(frozen=True)
-class _SigA(Signal):
+class SigA(Signal):
     pass
 
 
 @dataclass(frozen=True)
-class _SigB(Signal):
+class SigB(Signal):
     pass
 
 
-class _FakeSurface:
-    """Stand-in Surface class. The coordinator only uses identity / passes it
-    straight to registry.get_redraw_signals, so any object works.
+@dataclass(frozen=True)
+class SigNested(Signal):
+    pass
+
+
+@dataclass(frozen=True)
+class SigUnused(Signal):
+    pass
+
+
+class Props(Surface):
+    id = surface_id("props")
+
+
+class Flyout(Surface):
+    id = surface_id("flyout")
+
+
+@panel(surface=Props, hosts=(Flyout,), label="Host", redraw_on=(SigA,))
+class Host(BasePanel):
+    def draw(self, ctx, layout): ...
+
+
+@panel(surface=Flyout, label="Nested", redraw_on=(SigNested,))
+class Nested(BasePanel):
+    def draw(self, ctx, layout): ...
+"""
+)
+
+# A second library's panel on the host's surface, naming SigB.
+_WANTS_B = """
+from {package}.panels.host import Props, SigB
+from haywire.ui.panel import BasePanel, panel
+
+
+@panel(surface=Props, label="WantsB", redraw_on=(SigB,))
+class WantsB(BasePanel):
+    def draw(self, ctx, layout): ...
+"""
+
+
+@pytest.fixture
+def lib(panel_library: Callable[..., PanelLibrary]) -> PanelLibrary:
+    """The host's library: its signals and surfaces, a panel naming SigA, a nested one naming SigNested."""
+    return panel_library({"host": _HOST_LIBRARY})
+
+
+class _Host:
+    """What the Properties editor gives its coordinator: its surfaces, and a redraw, here counted."""
+
+    def __init__(self, ctx: Any, lib: PanelLibrary, surfaces: Callable[[], list[Any]] | None = None) -> None:
+        self.redraws = 0
+        self.threads: list[threading.Thread] = []
+        self._redrawn: asyncio.Event | None = None
+        self.module = lib.module("host")
+        self.session = ctx.session
+        props = self.module.Props
+        self.coordinator = PanelRedrawCoordinator(
+            registry=lib.registry,
+            session=ctx.session,
+            on_redraw=self._redraw,
+            surface_provider=surfaces or (lambda: [props]),
+        )
+
+    def publish(self, name: str) -> None:
+        """Publish the host library's signal ``name`` on the session, as a panel's code does."""
+        self.session.publish(getattr(self.module, name)())
+
+    def _redraw(self) -> None:
+        self.redraws += 1
+        self.threads.append(threading.current_thread())
+        if self._redrawn is not None:
+            self._redrawn.set()
+
+    def expect_redraw(self) -> None:
+        """Start listening for the next ``on_redraw``; ``redrawn`` waits for it."""
+        self._redrawn = asyncio.Event()
+
+    async def redrawn(self) -> None:
+        assert self._redrawn is not None
+        await asyncio.wait_for(self._redrawn.wait(), timeout=5)
+
+
+async def _settled() -> None:
+    """Return once every redraw scheduled before the call has run.
+
+    A sentinel is scheduled the way the coordinator schedules its redraw (``LoopScheduler``); its
+    timer is armed after theirs, and the test resumes only on a later turn of the loop.
     """
-
-    id = "fake-surface"
-
-
-class _FakeSession:
-    """Records subscribe() calls and lets tests fire a signal type."""
-
-    def __init__(self) -> None:
-        self.handlers: dict[type, list[Callable]] = {}
-        self.unsub_calls = 0
-
-    def subscribe(self, signal_type, handler):
-        self.handlers.setdefault(signal_type, []).append(handler)
-
-        def _unsub():
-            self.unsub_calls += 1
-            lst = self.handlers.get(signal_type, [])
-            lst.remove(handler)
-            if not lst:
-                self.handlers.pop(signal_type, None)
-
-        return _unsub
-
-    def fire(self, signal_type) -> None:
-        for h in list(self.handlers.get(signal_type, [])):
-            h(signal_type())
+    done = asyncio.Event()
+    LoopScheduler().schedule(0, done.set)
+    await asyncio.wait_for(done.wait(), timeout=5)
 
 
-class _FakeRegistry:
-    """Records batch-subscriber wiring and returns a fixed signal union."""
-
-    def __init__(self, signals_by_surface: dict | None = None) -> None:
-        self._signals_by_surface = signals_by_surface or {}
-        self.batch_subscribers: list[Callable] = []
-
-    def get_redraw_signals(self, surface):
-        return set(self._signals_by_surface.get(surface, set()))
-
-    def add_batch_event_subscriber(self, cb) -> None:
-        if cb not in self.batch_subscribers:
-            self.batch_subscribers.append(cb)
-
-    def remove_batch_event_subscriber(self, cb) -> None:
-        if cb in self.batch_subscribers:
-            self.batch_subscribers.remove(cb)
-
-    def notify(self) -> None:
-        for cb in list(self.batch_subscribers):
-            cb([])
+# =============================================================================
+# Which signals redraw
+# =============================================================================
 
 
-def _make_coordinator(registry, session):
-    redraws: list[int] = []
-    surface = _FakeSurface()
-    coord = PanelRedrawCoordinator(
-        registry=registry,
-        session=session,
-        on_redraw=lambda: redraws.append(1),
-        surface_provider=lambda: cast(Any, [surface]),
+def test_a_coordinator_not_started_redraws_on_nothing(ctx, lib):
+    host = _Host(ctx, lib)
+
+    host.publish("SigA")
+
+    assert host.redraws == 0
+
+
+@pytest.mark.parametrize(
+    ("signal", "redraws"),
+    [("SigA", 1), ("SigNested", 1), ("SigUnused", 0)],
+    ids=["a panel's", "a nested panel's", "no panel's"],
+)
+def test_a_signal_a_panel_in_the_tree_names_redraws_the_host(ctx, lib, signal, redraws):
+    """The union spans the ``hosts=`` tree: a panel deep in a flyout redraws the surface around it."""
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+
+    host.publish(signal)
+
+    assert host.redraws == redraws
+
+
+def test_a_host_whose_surface_list_fails_starts_with_no_redraws(ctx, lib):
+    """``start`` must not raise into the editor's draw: the failure is logged."""
+
+    def broken() -> list[Any]:
+        raise RuntimeError("the host's surfaces can't be computed")
+
+    host = _Host(ctx, lib, surfaces=broken)
+    host.coordinator.start()
+
+    host.publish("SigA")
+
+    assert host.redraws == 0
+
+
+# =============================================================================
+# The catalog changes
+# =============================================================================
+
+
+def test_installing_a_panel_redraws_once_and_its_signal_redraws_from_then_on(ctx, lib, panel_library):
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    host.publish("SigB")
+    assert host.redraws == 0
+
+    panel_library({"wants_b": _WANTS_B.format(package=lib.identity.module_name)}, registry=lib.registry)
+    assert host.redraws == 1
+
+    host.publish("SigB")
+    assert host.redraws == 2
+
+
+def test_removing_a_panel_stops_its_signal_redrawing(ctx, lib, panel_library):
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    other = panel_library(
+        {"wants_b": _WANTS_B.format(package=lib.identity.module_name)}, registry=lib.registry
     )
-    return coord, redraws, surface
+
+    lib.registry.remove_folder(str(other.folder), other.identity)
+    after_removal = host.redraws
+    host.publish("SigB")
+    host.publish("SigA")
+
+    assert host.redraws == after_removal + 1  # SigA's, not SigB's
 
 
-# --- Tests -----------------------------------------------------------------
+async def test_a_catalog_change_off_the_loop_is_reconciled_on_the_loop(user, ctx, lib, panel_library):
+    """The library file watcher reports from its own thread; the session bus is the loop's."""
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    host.expect_redraw()
+    package = lib.identity.module_name
+
+    await asyncio.to_thread(panel_library, {"wants_b": _WANTS_B.format(package=package)}, lib.registry)
+    await host.redrawn()
+
+    assert host.threads == [threading.main_thread()]
 
 
-def test_construction_is_inert():
-    """Constructing the coordinator must not subscribe to anything."""
-    registry = _FakeRegistry({})
-    session = _FakeSession()
-    coord, _redraws, _surface = _make_coordinator(registry, session)
-
-    assert session.handlers == {}
-    assert registry.batch_subscribers == []
-    del coord
+# =============================================================================
+# One redraw per turn of the loop
+# =============================================================================
 
 
-def test_start_subscribes_to_union_of_redraw_signals():
-    """start() subscribes one handler per signal type in the union."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA, _SigB}}
+async def test_signals_in_one_turn_redraw_once_after_them(user, ctx, lib):
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    host.expect_redraw()
 
-    coord.start()
+    host.publish("SigA")
+    host.publish("SigNested")
+    assert host.redraws == 0
+    await host.redrawn()
+    await _settled()
 
-    assert set(session.handlers.keys()) == {_SigA, _SigB}
-    # The coordinator attached exactly one bound-method callback to the
-    # registry lifecycle channel.
-    assert len(registry.batch_subscribers) == 1
-    assert getattr(registry.batch_subscribers[0], "__self__", None) is coord
+    assert host.redraws == 1
 
 
-def test_subscribed_signal_fires_on_redraw():
-    """Publishing a subscribed signal type invokes on_redraw."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA}}
+async def test_a_signal_after_the_redraw_redraws_again(user, ctx, lib):
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    host.expect_redraw()
+    host.publish("SigA")
+    await host.redrawn()
 
-    coord.start()
-    session.fire(_SigA)
+    host.expect_redraw()
+    host.publish("SigA")
+    await host.redrawn()
 
-    assert redraws == [1]
-
-
-def test_unsubscribed_signal_does_not_fire_redraw():
-    """A signal type nobody declared must not be subscribed."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA}}
-
-    coord.start()
-    session.fire(_SigB)
-
-    assert redraws == []
+    assert host.redraws == 2
 
 
-def test_start_with_empty_union_makes_no_subscriptions():
-    """No redraw_on signals → no per-signal subs (but still attaches the
-    lifecycle channel, so a later catalog change can add some).
-    """
-    registry = _FakeRegistry({})
-    session = _FakeSession()
-    coord, _redraws, _surface = _make_coordinator(registry, session)
+def test_with_no_loop_running_each_signal_redraws_at_once(ctx, lib):
+    host = _Host(ctx, lib)
+    host.coordinator.start()
 
-    coord.start()
+    host.publish("SigA")
+    host.publish("SigA")
 
-    assert session.handlers == {}
-    assert len(registry.batch_subscribers) == 1
+    assert host.redraws == 2
 
 
-def test_cleanup_drops_subs_and_detaches():
-    """cleanup() unsubscribes every per-signal handle and detaches the
-    lifecycle channel.
-    """
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, _redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA, _SigB}}
-
-    coord.start()
-    assert session.unsub_calls == 0
-
-    coord.cleanup()
-
-    assert session.unsub_calls == 2
-    assert session.handlers == {}
-    assert registry.batch_subscribers == []
+# =============================================================================
+# Cleanup
+# =============================================================================
 
 
-def test_cleanup_is_idempotent():
-    """Calling cleanup twice must not raise or double-unsubscribe."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, _redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA}}
+def test_after_cleanup_neither_a_signal_nor_a_catalog_change_redraws(ctx, lib, panel_library):
+    """Cleanup twice is safe: the editor cleans up on every teardown path."""
+    host = _Host(ctx, lib)
+    host.coordinator.start()
 
-    coord.start()
-    coord.cleanup()
-    coord.cleanup()  # must be a no-op
+    host.coordinator.cleanup()
+    host.coordinator.cleanup()
+    host.publish("SigA")
+    panel_library({"wants_b": _WANTS_B.format(package=lib.identity.module_name)}, registry=lib.registry)
 
-    assert session.unsub_calls == 1
-    assert registry.batch_subscribers == []
+    assert host.redraws == 0
 
 
-def test_catalog_change_rebuilds_subscriptions_and_redraws():
-    """Firing the registry lifecycle channel recomputes the union and
-    redraws once. Start with an empty union, then 'install' a panel that
-    declares _SigA.
-    """
-    registry = _FakeRegistry({})
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
+async def test_cleanup_drops_a_pending_redraw(user, ctx, lib):
+    host = _Host(ctx, lib)
+    host.coordinator.start()
 
-    coord.start()
-    assert session.handlers == {}
-    session.fire(_SigA)
-    assert redraws == []
+    host.publish("SigA")
+    host.coordinator.cleanup()
+    await _settled()
 
-    # 'Install': the union now includes _SigA. Fire the lifecycle channel.
-    registry._signals_by_surface = {surface: {_SigA}}
-    registry.notify()
-
-    assert redraws == [1]  # the reconciliation itself redrew once
-    redraws.clear()
-
-    # Now _SigA publishes reach the coordinator.
-    session.fire(_SigA)
-    assert redraws == [1]
+    assert host.redraws == 0
 
 
-def test_rebuild_drops_stale_subscriptions():
-    """A catalog change that removes a signal from the union must
-    unsubscribe the stale per-signal handle.
-    """
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, _redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA, _SigB}}
+def test_a_cleaned_up_coordinator_is_released(ctx, lib):
+    """The registry outlives every editor: holding a cleaned-up coordinator would leak each editor."""
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    host.coordinator.cleanup()
+    released = weakref.ref(host.coordinator)
 
-    coord.start()
-    assert set(session.handlers.keys()) == {_SigA, _SigB}
+    del host
+    gc.collect()
 
-    # 'Uninstall' the panel that declared _SigB.
-    registry._signals_by_surface = {surface: {_SigA}}
-    registry.notify()
-
-    assert set(session.handlers.keys()) == {_SigA}
+    assert released() is None
 
 
-def test_registry_query_raising_degrades_gracefully():
-    """If get_redraw_signals raises, the coordinator logs and
-    leaves zero subscriptions rather than propagating.
-    """
-
-    class _RaisingRegistry(_FakeRegistry):
-        def get_redraw_signals(self, surface):
-            raise RuntimeError("intentional bad query")
-
-    registry = _RaisingRegistry()
-    session = _FakeSession()
-    coord, _redraws, _surface = _make_coordinator(registry, session)
-
-    coord.start()  # must not raise
-
-    assert session.handlers == {}
-
-
-def test_coordinator_is_exported_from_panel_package():
-    """PanelRedrawCoordinator is importable from the package root, like
-    PanelRegistry and Focus.
-    """
-    from haywire.ui.panel import PanelRedrawCoordinator as Exported
-
-    assert Exported is PanelRedrawCoordinator
-
-
-class _HeldScheduler:
-    """Holds each scheduled call until the test runs it, as a turn of the event loop would."""
-
-    def __init__(self) -> None:
-        self.calls: list[Callable[[], object]] = []
-        self.cancelled = 0
-
-    def schedule(self, delay_seconds: float, fn: Callable[[], object]) -> Any:
-        self.calls.append(fn)
-        scheduler = self
-
-        class _Handle:
-            def cancel(self) -> None:
-                scheduler.cancelled += 1
-                if fn in scheduler.calls:
-                    scheduler.calls.remove(fn)
-
-        return _Handle()
-
-    def run(self) -> None:
-        calls, self.calls = self.calls, []
-        for fn in calls:
-            fn()
-
-
-def _make_held_coordinator(registry, session, scheduler):
-    redraws: list[int] = []
-    surface = _FakeSurface()
-    coord = PanelRedrawCoordinator(
-        registry=registry,
-        session=session,
-        on_redraw=lambda: redraws.append(1),
-        surface_provider=lambda: cast(Any, [surface]),
-        scheduler=cast(Any, scheduler),
+async def test_a_catalog_change_reported_before_cleanup_is_dropped_after_it(user, ctx, lib, panel_library):
+    """The watcher's change reaches the loop later; the editor may be gone by then, and must not redraw."""
+    host = _Host(ctx, lib)
+    host.coordinator.start()
+    package = lib.identity.module_name
+    # The watcher's thread reports the change; the loop is held (join) until cleanup has run.
+    watcher = threading.Thread(
+        target=panel_library, args=({"wants_b": _WANTS_B.format(package=package)}, lib.registry)
     )
-    return coord, redraws, surface
+    watcher.start()
+    watcher.join()
 
+    host.coordinator.cleanup()
+    await _settled()  # the reconcile the watcher scheduled has run
+    await _settled()  # and the redraw a reconcile would ask for
 
-def test_signals_in_one_turn_redraw_once():
-    """Two signals before the scheduled redraw runs give one redraw, after both."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    scheduler = _HeldScheduler()
-    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
-    registry._signals_by_surface = {surface: {_SigA, _SigB}}
-    coord.start()
-
-    session.fire(_SigA)
-    session.fire(_SigB)
-    assert redraws == []
-
-    scheduler.run()
-    assert redraws == [1]
-
-
-def test_a_signal_after_the_redraw_redraws_again():
-    """A signal that arrives after the coalesced redraw ran schedules another."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    scheduler = _HeldScheduler()
-    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
-    registry._signals_by_surface = {surface: {_SigA}}
-    coord.start()
-
-    session.fire(_SigA)
-    scheduler.run()
-    session.fire(_SigA)
-    scheduler.run()
-
-    assert redraws == [1, 1]
-
-
-def test_an_inline_scheduler_redraws_at_each_signal():
-    """With no event loop the redraw runs at once, and a later signal still redraws."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    coord, redraws, surface = _make_coordinator(registry, session)
-    registry._signals_by_surface = {surface: {_SigA}}
-    coord.start()
-
-    session.fire(_SigA)
-    session.fire(_SigA)
-
-    assert redraws == [1, 1]
-
-
-def test_cleanup_drops_a_pending_redraw():
-    """A redraw scheduled before cleanup never runs."""
-    registry = _FakeRegistry()
-    session = _FakeSession()
-    scheduler = _HeldScheduler()
-    coord, redraws, surface = _make_held_coordinator(registry, session, scheduler)
-    registry._signals_by_surface = {surface: {_SigA}}
-    coord.start()
-
-    session.fire(_SigA)
-    coord.cleanup()
-    scheduler.run()
-
-    assert redraws == []
-    assert scheduler.cancelled == 1
+    assert host.redraws == 0
