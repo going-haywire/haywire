@@ -473,8 +473,9 @@ gh run watch <id> --exit-status
 
 Expected jobs, in order: `plan` (finds the version differs from the latest tag), `gate`,
 `build`, `tag` (creates `v<NEW_VERSION>` on the merge commit), `publish`,
-`deploy-marketstall`, `release-notes`. The gate runs the tests exactly as CI's `tests`
-job does (same markers, `-n 4`), so a release PR whose CI passed passes it. A failed gate
+`deploy-marketstall`, `release-notes`. The gate runs the tests exactly as CI's unit tier
+does (same markers, `-n 4`, the same three shards: `Test gate (1/3)` to `(3/3)`, then
+`Test gate`), so a release PR whose CI passed passes it. A failed gate
 or build leaves no tag. The
 `CI` workflow runs on the same commit; check it too (the workflow, *Finishing as the maintainer*, step 4).
 

@@ -240,8 +240,9 @@ jobs:
   # The unit tier in three shards side by side, each about a third of the tests:
   # scripts/pytest_shards.py keeps the tests whose id hashes to the shard, so every test runs
   # in exactly one. The check that counts is `tests` below. Rerun a failed shard alone: its
-  # summary reruns with it. Three is written in the shard list, the job's name and command,
-  # and the count `tests` checks.
+  # summary reruns with it. The steps after the install are .github/actions/unit-tier, which
+  # publish.yml's release gate runs too. Three is written in the shard list, the job's name,
+  # the action's `shard` and the count `tests` checks; publish.yml's gate has its own three.
   shard:
     name: tests (${{ matrix.os }}, ${{ matrix.shard }}/3)
     needs: platforms
@@ -259,17 +260,11 @@ jobs:
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync --all-extras --dev
-      - name: Raise the file-watch limit
-        # The suite starts more file watchers than Linux's default of 128 inotify instances allows.
-        if: runner.os == 'Linux'
-        run: sudo sysctl -w fs.inotify.max_user_instances=8192
-      # `python -m`, so the repository's root is on sys.path before `-p` imports the plugin;
-      # the tests have it either way (tests/ is a package).
-      - name: pytest (not browser, not perf), shard ${{ matrix.shard }} of 3
-        run: >
-          uv run python -m pytest -p scripts.pytest_shards --shard ${{ matrix.shard }}/3
-          -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
-          --junitxml=reports/tests-${{ matrix.os }}-${{ matrix.shard }}.xml
+      # The file-watch limit and pytest: the piece publish.yml's release gate runs too.
+      - uses: ./.github/actions/unit-tier
+        with:
+          shard: ${{ matrix.shard }}/3
+          report: reports/tests-${{ matrix.os }}-${{ matrix.shard }}.xml
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

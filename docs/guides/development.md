@@ -155,8 +155,10 @@ uv run python -m pytest -p scripts.pytest_shards --shard 2/3 -m "not browser and
 
 (`python -m`, so `-p` can import the plugin.) **A failed shard is rerun alone**: on the run's
 page, *Re-run failed jobs*, or `gh run rerun <id> --failed`, reruns it and the
-`tests (<os>)` check after it, not the shards that passed. The `floors` job and the release
-gate run the tier in one job, unsharded.
+`tests (<os>)` check after it, not the shards that passed. The release gate
+([publish_releases.md, *Job gate*](../reference/publish_releases.md#job-gate)) runs the same
+three shards with the same steps (`.github/actions/unit-tier`); the `floors` job runs the tier
+in one job, unsharded.
 
 ### Where macOS runs
 

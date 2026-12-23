@@ -200,20 +200,25 @@ leaves no tag.
 
 #### Job gate
 
+Three jobs, `Test gate (1/3)` to `Test gate (3/3)`, run one shard each of the tests side by
+side; each runs, after the install:
+
 ```sh
 uv sync --all-extras --dev
-pytest -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
+python -m pytest -p scripts.pytest_shards --shard K/3 -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
 ```
 
-The gate runs the tests as CI's unit tier does on every pull request: the same
-install, runner, markers, four workers and scheduling. It runs them in one job, as CI's
-`floors` job does, where CI's `shard` jobs split them in three
-([development.md, *Tests in CI*](../guides/development.md#tests-in-ci)). A test that passed CI on the release PR passes
-the gate, and one that fails the gate fails CI as well. Until v0.6.9 the gate ran
-serially and without the `integration` tests, and twice a test that fails only in serial
-order passed every PR check and failed the gate after the release PR merged, leaving
-`master` on an untagged version. When `ci.yml`'s `shard` or `floors` job changes, change the gate
-with it.
+`Test gate` then passes only when all three passed; a shard that failed, was cancelled or did
+not run fails it, and `build` waits for it.
+
+The gate runs the tests as CI's unit tier does on every pull request: the same install,
+runner, markers, four workers and scheduling, and the same three shards, through the same
+steps (`.github/actions/unit-tier`, which CI's `shard` jobs run too;
+[development.md, *Tests in CI*](../guides/development.md#tests-in-ci)). A test that passed CI
+on the release PR passes the gate, and one that fails the gate fails CI as well. Until v0.6.9
+the gate ran serially and without the `integration` tests, and twice a test that fails only in
+serial order passed every PR check and failed the gate after the release PR merged, leaving
+`master` on an untagged version. When `ci.yml`'s `shard` job changes, change the gate with it.
 
 Failure stops the pipeline. Nothing is tagged or published.
 
