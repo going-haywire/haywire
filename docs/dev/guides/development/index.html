@@ -2705,6 +2705,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#tests-in-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests in CI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-macos-runs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5786,6 +5797,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#tests-in-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests in CI
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-macos-runs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5982,6 +6004,23 @@ run it locally (it rewrites <code>uv.lock</code> and <code>.venv</code>, so the 
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">unset</span><span class="w"> </span>UV_RESOLUTION<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </span>uv.lock<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>uv<span class="w"> </span>sync<span class="w"> </span>--all-extras<span class="w"> </span>--dev
 </span></code></pre></div>
 <p><code>-n 4</code>, never more, and <code>--dist worksteal</code>, as CI runs the tiers. Tiers, parallelism and test traps are in <a href="https://github.com/going-haywire/haywire/blob/master/tests/README.md">tests/README.md</a>.</p>
+<h3 id="tests-in-ci">Tests in CI<a class="headerlink" href="#tests-in-ci" title="Permanent link">&para;</a></h3>
+<p>CI (<code>ci.yml</code>) runs the non-browser tier in three shards side by side, each about a third of
+the tests, so the tier takes about a third of the time. <code>scripts/pytest_shards.py</code> puts each
+test in one shard by a hash of its id: every test runs in exactly one, and stays in its shard
+while its id stays the same. Each OS gets four checks: <code>tests (&lt;os&gt;, 1/3)</code> to
+<code>tests (&lt;os&gt;, 3/3)</code>, one per shard, and <code>tests (&lt;os&gt;)</code>, which passes only when all three
+passed and is the check a merge waits for. A run without macOS shows <code>tests (macos-latest)</code>
+as skipped; an earlier macOS result stands in its shards' checks. Each shard uploads its own JUnit report, and the
+<em>Test Results</em> comment adds them up. To run one shard locally, as CI does:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-p<span class="w"> </span>scripts.pytest_shards<span class="w"> </span>--shard<span class="w"> </span><span class="m">2</span>/3<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;not browser and not perf&quot;</span><span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>--dist<span class="w"> </span>worksteal<span class="w"> </span>-q
+</span></code></pre></div>
+<p>(<code>python -m</code>, so <code>-p</code> can import the plugin.) <strong>A failed shard is rerun alone</strong>: on the run's
+page, <em>Re-run failed jobs</em>, or <code>gh run rerun &lt;id&gt; --failed</code>, reruns it and the
+<code>tests (&lt;os&gt;)</code> check after it, not the shards that passed. The release gate
+(<a href="../../reference/publish_releases/#job-gate">publish_releases.md, <em>Job gate</em></a>) runs the same
+three shards with the same steps (<code>.github/actions/unit-tier</code>); the <code>floors</code> job runs the tier
+in one job, unsharded.</p>
 <h3 id="where-macos-runs">Where macOS runs<a class="headerlink" href="#where-macos-runs" title="Permanent link">&para;</a></h3>
 <p>CI (<code>ci.yml</code>) runs everything on Linux. It runs both test tiers on macOS too only for a pull
 request that is ready for review and</p>
@@ -6030,23 +6069,23 @@ shows in the job summary what it would write.</p>
    opens a new one.</li>
 </ol>
 <h2 id="build-packages-and-docs">Build packages and docs<a class="headerlink" href="#build-packages-and-docs" title="Permanent link">&para;</a></h2>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uv<span class="w"> </span>build<span class="w"> </span>--package<span class="w"> </span>haywire-core<span class="w">          </span><span class="c1"># build one package</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_reference.py<span class="w">  </span><span class="c1"># first: the API and CLI references and the ADR index (gitignored)</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_scenes.py<span class="w">     </span><span class="c1"># and the studio pictures (gitignored; needs `playwright install chromium`)</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>serve<span class="w">                      </span><span class="c1"># preview this site at http://127.0.0.1:8000</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">             </span><span class="c1"># what CI and the docs deploy check</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>docs<span class="w"> </span>barn/haybale-mylib<span class="w">   </span><span class="c1"># one library&#39;s generated docs (README/OVERVIEW/QUICKREF/docs/*.md)</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>docs<span class="w"> </span>--all<span class="w">                </span><span class="c1"># every in-repo library, one load</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uv<span class="w"> </span>build<span class="w"> </span>--package<span class="w"> </span>haywire-core<span class="w">          </span><span class="c1"># build one package</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_reference.py<span class="w">  </span><span class="c1"># first: the API and CLI references and the ADR index (gitignored)</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/generate_scenes.py<span class="w">     </span><span class="c1"># and the studio pictures (gitignored; needs `playwright install chromium`)</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>serve<span class="w">                      </span><span class="c1"># preview this site at http://127.0.0.1:8000</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">             </span><span class="c1"># what CI and the docs deploy check</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>docs<span class="w"> </span>barn/haybale-mylib<span class="w">   </span><span class="c1"># one library&#39;s generated docs (README/OVERVIEW/QUICKREF/docs/*.md)</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>uv<span class="w"> </span>run<span class="w"> </span>haywire<span class="w"> </span>docs<span class="w"> </span>--all<span class="w">                </span><span class="c1"># every in-repo library, one load</span>
 </span></code></pre></div>
 <p><code>mkdocs serve</code> shows one version, without the version picker. To preview the versions as the
 site has them (picker, outdated banner, the note on pages marked <code>version: dev</code>), deploy
 with mike into a local branch of your own and serve it; leave out <code>--push</code>, and never name
 <code>gh-pages</code>, which is the live site's:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>deploy<span class="w"> </span>--deploy-prefix<span class="w"> </span>docs<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w"> </span>--alias-type<span class="w"> </span>copy<span class="w"> </span>--title<span class="w"> </span><span class="m">0</span>.6.11<span class="w"> </span><span class="m">0</span>.6<span class="w"> </span>latest
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>deploy<span class="w"> </span>--deploy-prefix<span class="w"> </span>docs<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w"> </span>dev
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>set-default<span class="w"> </span>--deploy-prefix<span class="w"> </span>docs<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w"> </span>latest
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>serve<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w">  </span><span class="c1"># http://localhost:8000/docs/</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>git<span class="w"> </span>branch<span class="w"> </span>-D<span class="w"> </span>docs-preview<span class="w">               </span><span class="c1"># when done</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>deploy<span class="w"> </span>--deploy-prefix<span class="w"> </span>docs<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w"> </span>--alias-type<span class="w"> </span>copy<span class="w"> </span>--title<span class="w"> </span><span class="m">0</span>.6.11<span class="w"> </span><span class="m">0</span>.6<span class="w"> </span>latest
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>deploy<span class="w"> </span>--deploy-prefix<span class="w"> </span>docs<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w"> </span>dev
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>set-default<span class="w"> </span>--deploy-prefix<span class="w"> </span>docs<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w"> </span>latest
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>uv<span class="w"> </span>run<span class="w"> </span>mike<span class="w"> </span>serve<span class="w"> </span>--branch<span class="w"> </span>docs-preview<span class="w">  </span><span class="c1"># http://localhost:8000/docs/</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>git<span class="w"> </span>branch<span class="w"> </span>-D<span class="w"> </span>docs-preview<span class="w">               </span><span class="c1"># when done</span>
 </span></code></pre></div>
 <p>The published site is built from <code>docs/</code> with Material for MkDocs: on every push to <code>master</code> as the version <code>dev</code>, on every release as the version of its release line and <code>latest</code> (<a href="../../reference/docs-pipeline/#versions">the versions</a>). Its API reference (<code>docs/reference/api/</code>), CLI reference (<code>docs/reference/cli/</code>) and ADR index (<code>docs/adr/index.md</code>) are generated from the docstrings of <code>haywire.api</code> and <code>haywire.api.workbench</code>, from the parser of the <code>haywire</code> command and from the ADRs' front matter; they are never committed, so run the script before <code>mkdocs serve</code> or <code>mkdocs build</code>, and again after you change a docstring or a command. A checkout that has run it also serves them to agents over <code>farmhand://docs/reference/api/…</code> and <code>farmhand://docs/reference/cli/…</code>. See <a href="../../reference/doc-authoring/">Writing a doc page</a> for conventions. Releases are lockstep across all packages; see <a href="../../reference/publish_releases/">Publish releases</a>.</p>
 <h2 id="editor-tip">Editor tip<a class="headerlink" href="#editor-tip" title="Permanent link">&para;</a></h2>
