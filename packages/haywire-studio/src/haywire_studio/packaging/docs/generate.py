@@ -183,14 +183,19 @@ def _generate_one(
 
 
 def generate_docs(library_path: str | None, version: str | None = None) -> list[str]:
-    """Generate docs for a single library at ``library_path`` (default: cwd).
+    """Generate docs for the single library at or around ``library_path`` (default: cwd).
 
+    ``library_path`` is the library's package root, its module folder or any folder
+    inside it; the docs are written to the library's module folder in every case.
     ``version``, when given, is rendered into the docs instead of the
     library's own declared version — see :func:`_generate_one`.
     Returns the coverage-report lines followed by the naming-report lines.
+
+    Raises:
+        ValueError: No loaded library is at ``library_path``, or it is a folder holding
+            several libraries.
     """
     lib_root = Path(library_path).resolve() if library_path else Path.cwd()
-    module_dir = _module_dir(lib_root)
 
     service = create_library_system_service(
         workspace_root=str(lib_root),
@@ -198,6 +203,8 @@ def generate_docs(library_path: str | None, version: str | None = None) -> list[
         watch_settings=False,
     )
     library_id = _library_id_for_path(service, lib_root)
+    registry = service.injector.get(LibraryRegistry)
+    module_dir = _module_dir(Path(registry.get_library_identity(library_id).folder_path).resolve())
     coverage, naming = _generate_one(service, library_id, module_dir, version)
     return coverage + naming
 

@@ -225,8 +225,7 @@ def test_an_exempt_library_reports_its_naming_lines_but_no_coverage_gaps(tmp_pat
 def test_a_folder_holding_several_libraries_is_refused_and_nothing_is_written(tmp_path):
     """Picking whichever library came first would write the wrong one's docs (``_library_id_for_path``).
 
-    A repository root holds several libraries, and a package of its own (here ``tests``), which the
-    generator takes for the module it names.
+    A repository root holds several libraries, and a package of its own (here ``tests``).
     """
     repo = tmp_path / "repo"
     (repo / "tests").mkdir(parents=True)
@@ -248,6 +247,26 @@ def test_naming_the_module_folder_generates_the_librarys_docs(haybale_testing_co
 
     assert (module_dir / "QUICKREF.md").exists()
     assert (haybale_testing_copy / "README.md").exists()
+
+
+@pytest.mark.integration
+def test_naming_a_folder_inside_the_library_generates_the_librarys_docs_in_its_module_folder(
+    haybale_testing_copy,
+):
+    """A path inside a library stands for the library, not for the folder named (#587).
+
+    ``nodes/`` is a package of its own, which the generator once took for the library's module.
+    """
+    module_dir = haybale_testing_copy / "haybale_testing"
+    nested = module_dir / "nodes"
+
+    _haywire_docs(haybale_testing_copy, str(nested))
+
+    assert (module_dir / "OVERVIEW.md").exists()
+    assert (module_dir / "QUICKREF.md").exists()
+    assert any((module_dir / "docs").glob("*.md"))
+    assert (haybale_testing_copy / "README.md").exists()
+    assert not [p.name for p in nested.iterdir() if p.name in {"OVERVIEW.md", "QUICKREF.md", "docs"}]
 
 
 def test_coverage_exempt_reads_repo_pyproject(tmp_path):
