@@ -2,15 +2,15 @@
 """GraphRunSettingsPanel — renders run policy settings for the active graph.
 
 Appears on GraphInspector, showing the GraphRunSettings bag (autorestart, etc.)
-for whichever graph is currently active in the editor.
+for the haystack graph the active graph belongs to: inside a Group, at any depth, that is
+the document holding the Group.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from haybale_graph_editor.states.edit_state import EditState
-from haybale_graph_editor.states.graph_app_state import GraphAppState
+from haybale_graph_editor.editors.history_editor import file_container
 from haybale_haystack.graph_entry import GraphEntry
 from haywire.api.workbench import (
     ActiveGraphMoved,
@@ -37,25 +37,23 @@ if TYPE_CHECKING:
     redraw_on=(ActiveGraphMoved, GraphDataMutated),
 )
 class GraphRunSettingsPanel(BasePanel):
-    """Renders the GraphRunSettings for the currently active graph."""
+    """Renders the GraphRunSettings of the haystack graph the active graph belongs to.
+
+    A Group has no run settings of its own: inside one, at any depth, the panel shows
+    those of the graph holding it, under that graph's name.
+    """
 
     @classmethod
     def poll(cls, ctx: SessionContext) -> bool:
-        graph = ctx.data[EditState].active_graph
-        if graph is None:
-            return False
-        entry = ctx.app_data[GraphAppState].get_by_graph(graph)
-        return isinstance(entry, GraphEntry)
+        # Inside a Group the active graph is its interior; file_container resolves the document.
+        return isinstance(file_container(ctx), GraphEntry)
 
     def draw(
         self,
         ctx: SessionContext,
         layout: PanelLayout,
     ) -> None:
-        graph = ctx.data[EditState].active_graph
-        if graph is None:
-            return
-        entry = ctx.app_data[GraphAppState].get_by_graph(graph)
+        entry = file_container(ctx)
         if not isinstance(entry, GraphEntry):
             return
 
