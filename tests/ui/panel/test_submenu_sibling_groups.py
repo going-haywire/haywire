@@ -1,225 +1,122 @@
-# tests/ui/panel/test_submenu_sibling_groups.py
-"""Sibling-group mechanics (opening one row closes another), proven through
-real ``@panel``-decorated classes rendered via ``render_surface`` — not the
-bare ``hui.submenu_row`` primitive ``tests/ui/test_flyout_nesting.py`` uses.
+"""Opening one submenu row closes the other, when the rows are panels that never heard of each other.
 
-That file proves the *primitive* shares one sibling group per level
-regardless of which caller constructs a row (Task A, predates real panels).
-This file proves the same holds once real, mutually-blind panels are the
-callers: the group belongs to the container (a popup, or a hosting panel's
-render_surface() call), never to the panel authoring one row — a per-panel
-group is the bug a naive implementation reintroduces, and it needs panels
-that have genuinely never heard of each other to catch it.
+The sibling group belongs to the box the rows are drawn in (a popup, or a hosting panel's
+``render_surface``), never to the panel that draws a row: ``open_flyout_group``'s docstring and
+ADR 0029. A group per panel, or per surface, is the bug a naive change brings back, and only
+panels that are blind to each other catch it. ``tests/ui/test_flyout_nesting.py`` checks the
+same of the bare ``hui.submenu_row``.
+
+The panels are real ``@panel`` classes in a library's folder, scanned by
+``PanelRegistry.add_folder``, and drawn in one popup's group as a context menu draws them, for a
+real session's context. A row opens on the browser's ``mouseenter`` after a short delay
+(``FLYOUT_OPEN_DELAY_S``), so a test waits until the menu shows open.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from typing import Any
 
 import pytest
 from nicegui import ui
-from nicegui.testing import User
-from nicegui.testing.user_interaction import UserInteraction
-from nicegui.testing.user_simulation import user_simulation
 
-from haywire.core.library.identity import LibraryIdentity
-from haywire.ui import elements as hui
-from haywire.ui.elements.flyout import SubmenuRow, open_flyout_group
-from haywire.ui.panel import BasePanel, PanelRegistry, panel
+from haywire.ui.elements.flyout import FlyoutMenu, open_flyout_group
 from haywire.ui.panel.host_rendering import render_panel
 from haywire.ui.panel.layout import PanelLayout
-from haywire.ui.surface import Surface
+from tests.ui.panel.on_form import Form, draw_form
+from tests.ui.panel.on_panels import LIBRARY_PRELUDE, PanelLibrary
 from tests.ui.user_wait import eventually
+from tests.ui.widget.on_page import send
 
-_FAKE_LIBRARY_IDENTITY = LibraryIdentity(
-    label="fake",
-    version="0.1",
-    folder_path="/tmp/fake",
-    module_name="fake",
-    name="fake",
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+def _row(name: str) -> str:
+    """A panel class ``name`` that draws one submenu row of its own, on surface ``{surface}``."""
+    return f'''
+@panel(surface={{surface}}, label="{name}", order={{order}})
+class {name}(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            with hui.submenu_row("{name}"):
+                ui.label("{name} content")
+'''
+
+
+_ONE_SURFACE = (
+    LIBRARY_PRELUDE
+    + """
+class Menu(Surface):
+    id = surface_id("menu")
+"""
+    + _row("RowA").format(surface="Menu", order=10)
+    + _row("RowB").format(surface="Menu", order=20)
+)
+
+_TWO_SURFACES = (
+    LIBRARY_PRELUDE
+    + '''
+class Root(Surface):
+    id = surface_id("root")
+
+
+class RegionOne(Surface):
+    id = surface_id("region_one")
+
+
+class RegionTwo(Surface):
+    id = surface_id("region_two")
+
+
+@panel(surface=Root, hosts=(RegionOne, RegionTwo), label="RootLayout")
+class RootLayout(BasePanel):
+    """Draws two regions into one popup, as the graph's context menu draws its toolbar and body."""
+
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(RegionOne, ctx)
+            self.render_surface(RegionTwo, ctx)
+'''
+    + _row("RowA").format(surface="RegionOne", order=100)
+    + _row("RowB").format(surface="RegionTwo", order=100)
 )
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+async def _popup(user: Any, ctx: Any, lib: PanelLibrary, surface: type) -> Form:
+    """Draw ``surface``'s panels in one popup's sibling group, as a context menu draws its box."""
 
-
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
-
-
-def _hover(user: User, element: ui.element) -> None:
-    UserInteraction(user, {element}, None).trigger("mouseenter")
-
-
-def _is_open(row: SubmenuRow) -> bool:
-    return row._menu is not None and row._menu.value is True
-
-
-def _make_ctx():
-    from types import SimpleNamespace
-    from unittest.mock import MagicMock
-
-    return SimpleNamespace(
-        data=MagicMock(), app=MagicMock(), session_id="t", can_access=lambda required: True
-    )
-
-
-# ---------------------------------------------------------------------------
-# Two sibling rows, ONE surface — the per-panel-group bug
-# ---------------------------------------------------------------------------
-
-
-class _OneSurface(Surface):
-    id = "sibling_group_test_one_surface"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_two_sibling_rows_on_one_surface_opening_one_closes_the_other(user: User) -> None:
-    """Two panels on the SAME surface, each drawing its own submenu_row. They
-    are registered independently (neither imports or references the other) —
-    exactly the shape a per-panel sibling group would silently break, since
-    both rows land in the popup's one ambient group only because the HOST
-    pushed it, not because either panel coordinated with its neighbour.
-    """
-    captured: dict[str, SubmenuRow] = {}
-
-    @panel(surface=_OneSurface, label="RowA", order=10, registry_id="sibling_test_row_a")
-    class _RowAPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                with hui.submenu_row("Row A") as row:
-                    ui.label("A content")
-                captured["row_a"] = row
-
-    @panel(surface=_OneSurface, label="RowB", order=20, registry_id="sibling_test_row_b")
-    class _RowBPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                with hui.submenu_row("Row B") as row:
-                    ui.label("B content")
-                captured["row_b"] = row
-
-    registry = PanelRegistry()
-    registry._register_class(_RowAPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_RowBPanel, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
+    def draw() -> None:
         with open_flyout_group():
-            with ui.column() as container:
-                layout = PanelLayout(container)
-                for cls in registry.get_panels(_OneSurface):
-                    render_panel(cls, _make_ctx(), layout, registry=registry)
+            layout = PanelLayout(ui.column())
+            for cls in lib.registry.get_panels(surface):
+                render_panel(cls, ctx, layout, registry=lib.registry)
 
-    await user.open("/")
-
-    row_a = captured["row_a"]
-    row_b = captured["row_b"]
-    assert row_a._menu is not None
-    assert row_b._menu is not None
-
-    _hover(user, row_a._row)
-    await eventually(lambda: _is_open(row_a))
-    assert row_a._menu.value is True
-
-    _hover(user, row_b._row)
-    await eventually(lambda: _is_open(row_b))
-    assert row_b._menu.value is True
-    assert row_a._menu.value is False, (
-        "opening Row B must close Row A — both panels share one sibling group "
-        "even though neither references the other"
-    )
+    return await draw_form(user, draw)
 
 
-# ---------------------------------------------------------------------------
-# Two rows on DIFFERENT surfaces rendered into the same popup
-# ---------------------------------------------------------------------------
+def _rows(form: Form) -> list[tuple[ui.element, FlyoutMenu]]:
+    """Each submenu row the form drew, with the flyout it opens, in page order."""
+    rows = [el for el in form.box.descendants() if "hw-flyout-row" in el.classes]
+    return [(row, next(el for el in row.descendants() if isinstance(el, FlyoutMenu))) for row in rows]
 
 
-class _RegionOneSurface(Surface):
-    id = "sibling_group_test_region_one"
+async def _hover(user: Any, row: ui.element, menu: FlyoutMenu) -> None:
+    """Move the pointer onto ``row``, and wait until its flyout shows open."""
+    send(user, row, "mouseenter")
+    await eventually(lambda: menu.value is True)
+    assert menu.value is True, "the row's flyout did not open on hover"
 
 
-class _RegionTwoSurface(Surface):
-    id = "sibling_group_test_region_two"
+@pytest.mark.parametrize(
+    ("source", "surface"),
+    [(_ONE_SURFACE, "Menu"), (_TWO_SURFACES, "Root")],
+    ids=["two panels on one surface", "two surfaces in one popup"],
+)
+async def test_opening_one_panels_row_closes_the_other_panels_row(user, ctx, panel_library, source, surface):
+    lib = panel_library({"panels": source})
+    form = await _popup(user, ctx, lib, getattr(lib.module("panels"), surface))
+    (row_a, menu_a), (row_b, menu_b) = _rows(form)
 
+    await _hover(user, row_a, menu_a)
+    await _hover(user, row_b, menu_b)
 
-class _RootSurface(Surface):
-    id = "sibling_group_test_root"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_two_rows_on_different_surfaces_in_the_same_popup_are_siblings(user: User) -> None:
-    """The per-*surface* group case: RegionOne and RegionTwo are two DIFFERENT
-    surfaces (mirroring GraphToolBar / GraphContextBody, both hosted by
-    GraphContext into the one popup). A row on each must still share ONE
-    sibling group — the group belongs to the container (the popup), not to
-    either surface — or opening one region's row would leave the other's
-    open.
-    """
-    captured: dict[str, SubmenuRow] = {}
-
-    @panel(surface=_RegionOneSurface, label="RegionOneRow", registry_id="sibling_test_region_one_row")
-    class _RegionOneRowPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                with hui.submenu_row("Region One Row") as row:
-                    ui.label("region one content")
-                captured["region_one_row"] = row
-
-    @panel(surface=_RegionTwoSurface, label="RegionTwoRow", registry_id="sibling_test_region_two_row")
-    class _RegionTwoRowPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                with hui.submenu_row("Region Two Row") as row:
-                    ui.label("region two content")
-                captured["region_two_row"] = row
-
-    @panel(
-        surface=_RootSurface,
-        hosts=(_RegionOneSurface, _RegionTwoSurface),
-        label="RootLayout",
-        registry_id="sibling_test_root_layout",
-    )
-    class _RootLayoutPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                self.render_surface(_RegionOneSurface, ctx)
-                self.render_surface(_RegionTwoSurface, ctx)
-
-    registry = PanelRegistry()
-    for cls in (_RegionOneRowPanel, _RegionTwoRowPanel, _RootLayoutPanel):
-        registry._register_class(cls, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        with open_flyout_group():
-            with ui.column() as container:
-                layout = PanelLayout(container)
-                render_panel(_RootLayoutPanel, _make_ctx(), layout, registry=registry)
-
-    await user.open("/")
-
-    region_one_row = captured["region_one_row"]
-    region_two_row = captured["region_two_row"]
-    assert region_one_row._menu is not None
-    assert region_two_row._menu is not None
-
-    _hover(user, region_one_row._row)
-    await eventually(lambda: _is_open(region_one_row))
-    assert region_one_row._menu.value is True
-
-    _hover(user, region_two_row._row)
-    await eventually(lambda: _is_open(region_two_row))
-    assert region_two_row._menu.value is True
-    assert region_one_row._menu.value is False, (
-        "opening Region Two's row must close Region One's — the sibling "
-        "group belongs to the container (the popup GraphContextPanel builds "
-        "for both regions), not to either surface"
-    )
+    assert menu_a.value is False

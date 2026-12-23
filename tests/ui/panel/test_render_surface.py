@@ -1,538 +1,369 @@
-# tests/ui/panel/test_render_surface.py
-"""Direct tests for ``BasePanel.render_surface`` — the nesting call.
+"""``BasePanel.render_surface``, the nesting call: a panel draws a surface of its own (ADR 0029).
 
-No file exercised this method directly before: coverage of its guard clauses
-(declared-in-hosts, re-entry, surface gate, host-satisfies-provides, render)
-previously came only transitively, through higher-level hosts like
-``SessionContextMenuProvider`` and ``SelectionToolbarProvider``. Each guard is
-a decision that fails silently if it regresses (ADR-0029), so this file pins
-each one directly against a real ``PanelRegistry`` and real ``@panel``-
-decorated classes, mounted via the same ``render_panel`` a host uses and
-rendered on a real NiceGUI page — ``render_surface`` builds a real
-``PanelLayout``/``ui.element`` and calls ``hui.error_label``, so a
-MagicMock-only harness would not exercise the actual rendering path.
+Each guard is a decision that fails silently if it regresses, so each has a test. In the order
+``render_surface`` takes them, from its docstring and the panel canon (*Rules*):
+
+- a surface the panel does not declare in ``hosts=`` draws an inline error, not its panels;
+- a surface already on the render path draws an inline error: the cycle stops there;
+- a surface whose ``poll()`` is false draws nothing, and no error;
+- the host is piped down (``self.actions``), never inferred, and must satisfy the surface's
+  ``provides``, or an inline error draws instead;
+- in a menu only a leaf counts as content: a leaf two levels down opens the menu, and a submenu
+  row whose panels all draw greyed stays live.
+
+The panels are real ``@panel`` classes in a library's folder, scanned by
+``PanelRegistry.add_folder`` (the ``panel_library`` fixture), and drawn on a page through
+``render_panel`` as a host draws them, for a real session's context.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from types import SimpleNamespace
-from typing import Protocol, runtime_checkable
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 from nicegui import ui
-from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
-from haywire.core.library.identity import LibraryIdentity
-from haywire.ui.panel import BasePanel, PanelRegistry, panel
-from haywire.ui.panel.host_rendering import render_panel
+from haywire.ui.elements.flyout import open_flyout_group
+from haywire.ui.panel.host_rendering import counting_leaves, render_panel
 from haywire.ui.panel.layout import PanelLayout
-from haywire.ui.surface import Surface
+from tests.ui.panel.on_form import Form, draw_form
+from tests.ui.panel.on_panels import LIBRARY_PRELUDE, PanelLibrary, drawn
 
-_FAKE_LIBRARY_IDENTITY = LibraryIdentity(
-    label="fake",
-    version="0.1",
-    folder_path="/tmp/fake",
-    module_name="fake",
-    name="fake",
-)
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+def _errors(form: Form) -> list[ui.label]:
+    """The inline errors drawn in the form, by the class ``hui.error_label`` gives them."""
+    return [
+        el for el in form.box.descendants() if isinstance(el, ui.label) and "hw-text-danger" in el.classes
+    ]
 
 
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
-
-
-def _make_ctx():
-    """A stand-in SessionContext. None of these tests' surfaces/panels read
-    ctx.data, so a bare namespace with a MagicMock data bag is enough.
-    can_access always grants — access tiers are not what these tests probe.
-    """
-    return SimpleNamespace(
-        data=MagicMock(), app=MagicMock(), session_id="t", can_access=lambda required: True
+async def _mount(
+    user: Any, ctx: Any, lib: PanelLibrary, host: str, *, actions: object | None = None
+) -> Form:
+    """Draw the library's panel ``host`` (of module ``panels``) on a page, as a host draws a panel."""
+    host_cls = lib.panel("panels", host)
+    return await draw_form(
+        user,
+        lambda: render_panel(
+            host_cls, ctx, PanelLayout(ui.column()), actions_host=actions, registry=lib.registry
+        ),
     )
 
 
-def _error_labels(user: User) -> list:
-    """The inline error labels on the page, found by the class ``hui.error_label`` gives them."""
-    return [el for el in user.find(kind=ui.label).elements if "hw-text-danger" in el.classes]
-
-
-def _mount_hosting_panel(hosting_cls, registry: PanelRegistry) -> PanelLayout:
-    """Mount ``hosting_cls`` (a real @panel-decorated BasePanel with a
-    non-empty hosts=) through render_panel, exactly as a host does — this is
-    what puts a live ``_hw_registry`` on the instance so its own
-    render_surface() calls resolve against ``registry``.
-    """
-    layout = PanelLayout(ui.column())
-    render_panel(hosting_cls, _make_ctx(), layout, registry=registry)
-    return layout
-
-
-# ---------------------------------------------------------------------------
-# 1. Declared? — rendering a surface not named in hosts=
-# ---------------------------------------------------------------------------
-
-
-class _UndeclaredSurface(Surface):
-    id = "render_surface_test_undeclared_surface"
-
-
-class _NoHostsSurface(Surface):
-    id = "render_surface_test_no_hosts_surface"
-
-
-@panel(
-    surface=_NoHostsSurface,
-    label="Sneaky",
-    registry_id="rstest_sneaky_panel",
-)
-class _SneakyPanel(BasePanel):
-    """Declares no hosts= at all, but tries to render one anyway — an
-    authoring error render_surface must catch, not the registry.
-    """
-
-    def draw(self, ctx, layout):
-        with layout:
-            self.render_surface(_UndeclaredSurface, ctx)
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_render_surface_of_a_surface_not_in_hosts_renders_error_and_draws_nothing(
-    user: User,
-) -> None:
-    target_drew: list[bool] = []
-
-    @panel(surface=_UndeclaredSurface, label="Ghost", registry_id="rstest_ghost_panel")
-    class _GhostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            target_drew.append(True)
-
-    registry = PanelRegistry()
-    registry._register_class(_SneakyPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_GhostPanel, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        _mount_hosting_panel(_SneakyPanel, registry)
-
-    await user.open("/")
-
-    # The target surface's own panel never drew.
-    assert target_drew == []
-    # An inline error rendered instead.
-    assert len(_error_labels(user)) == 1
-
-
-# ---------------------------------------------------------------------------
-# 2. Re-entry guard — a surface rendering itself, one hop down
-# ---------------------------------------------------------------------------
-
-
-class _SelfHostingSurface(Surface):
-    id = "render_surface_test_self_hosting_surface"
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_render_surface_reentry_into_the_same_surface_renders_one_error_and_terminates(
-    user: User,
-) -> None:
-    """render_surface's re-entry guard is the cycle *enforcement* (registration
-    only logs — see test_panel_redraw_union.py for that half). A panel on
-    _SelfHostingSurface that hosts _SelfHostingSurface again must not recurse
-    unboundedly: the outermost mount (via render_panel, not render_surface)
-    pushes nothing onto _render_path, so the panel's own first
-    render_surface() call legitimately opens _SelfHostingSurface one level
-    down (this is "the same surface twice side by side", explicitly allowed
-    per host_rendering.py's _render_path docstring) — but that second
-    instance's OWN render_surface() call closes the loop and the guard stops
-    it there. Two draws happen, never a third.
-    """
-    draw_count: list[bool] = []
-
-    @panel(
-        surface=_SelfHostingSurface,
-        hosts=(_SelfHostingSurface,),
-        label="Recursive",
-        registry_id="rstest_recursive_panel",
-    )
-    class _RecursivePanel(BasePanel):
-        def draw(self, ctx, layout):
-            draw_count.append(True)
-            with layout:
-                self.render_surface(_SelfHostingSurface, ctx)
-
-    registry = PanelRegistry()
-    registry._register_class(_RecursivePanel, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        _mount_hosting_panel(_RecursivePanel, registry)
-
-    await user.open("/")
-
-    # Terminates rather than recursing forever: exactly two draws (the outer
-    # mount, then the one nested level the empty starting path permits), and
-    # the third attempt is refused with an inline error.
-    assert draw_count == [True, True]
-    assert len(_error_labels(user)) == 1
-
-
-# ---------------------------------------------------------------------------
-# 3. Host — piped, never inferred (member-less Protocol)
-# ---------------------------------------------------------------------------
+_GUARDS = (
+    LIBRARY_PRELUDE
+    + '''
+@runtime_checkable
+class Memberless(Protocol):
+    """No members: every object satisfies it, None included."""
 
 
 @runtime_checkable
-class _MemberlessProtocol(Protocol):
-    """No members at all — isinstance() against this is True for every
-    object, including None. This is the case the first draft broke on: a
-    structural check cannot distinguish 'implements this' from 'happens to
-    satisfy a Protocol with nothing to check'.
-    """
-
-
-class _PipedSurface(Surface):
-    id = "render_surface_test_piped_surface"
-    provides = _MemberlessProtocol
-
-
-class _PipedChildSurface(Surface):
-    id = "render_surface_test_piped_child_surface"
-    provides = _MemberlessProtocol
-
-
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_host_pipe_carries_self_actions_by_default(user: User) -> None:
-    """The pipe case: a layout-only panel's self.actions (received from ITS
-    OWN host) is what a nested surface's panels receive — never the piping
-    panel instance itself, even though it structurally satisfies a
-    member-less Protocol.
-    """
-    captured_actions: list[object] = []
-
-    @panel(surface=_PipedChildSurface, label="Reader", registry_id="rstest_piped_reader_panel")
-    class _ReaderPanel(BasePanel):
-        def draw(self, ctx, layout):
-            captured_actions.append(self.actions)
-
-    @panel(
-        surface=_PipedSurface,
-        hosts=(_PipedChildSurface,),
-        label="Piping2",
-        registry_id="rstest_piping_panel_2",
-    )
-    class _PipingPanel2(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                self.render_surface(_PipedChildSurface, ctx)
-
-    registry = PanelRegistry()
-    registry._register_class(_PipingPanel2, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_ReaderPanel, _FAKE_LIBRARY_IDENTITY)
-
-    outer_host = object()
-
-    @ui.page("/")
-    def page() -> None:
-        layout = PanelLayout(ui.column())
-        render_panel(_PipingPanel2, _make_ctx(), layout, actions_host=outer_host, registry=registry)
-
-    await user.open("/")
-
-    # self.actions piped down is the OUTER host, never the _PipingPanel2
-    # instance — proving the host is piped, not inferred from structural
-    # satisfaction of the (member-less, universally-satisfied) Protocol.
-    assert captured_actions == [outer_host]
-    assert captured_actions[0] is not None
-    assert not isinstance(captured_actions[0], _PipingPanel2)
-
-
-# ---------------------------------------------------------------------------
-# 4. Host — must satisfy the target surface's provides
-# ---------------------------------------------------------------------------
-
-
-@runtime_checkable
-class _RequiresVerbProtocol(Protocol):
+class NeedsVerb(Protocol):
     def required_verb(self) -> None: ...
 
 
-class _RequiresVerbSurface(Surface):
-    id = "render_surface_test_requires_verb_surface"
-    provides = _RequiresVerbProtocol
+class Outer(Surface):
+    id = surface_id("outer")
+    provides = Memberless
 
 
-@panel(surface=_RequiresVerbSurface, label="NeedsVerb", registry_id="rstest_needs_verb_panel")
-class _NeedsVerbPanel(BasePanel):
+class Undeclared(Surface):
+    id = surface_id("undeclared")
+
+
+class Piped(Surface):
+    id = surface_id("piped")
+    provides = Memberless
+
+
+class Verbs(Surface):
+    id = surface_id("verbs")
+    provides = NeedsVerb
+
+
+class NotNow(Surface):
+    id = surface_id("not_now")
+
+    @classmethod
+    def poll(cls, ctx):
+        return False
+
+
+class Broken(Surface):
+    id = surface_id("broken")
+
+    @classmethod
+    def poll(cls, ctx):
+        raise RuntimeError("the surface's poll fails")
+
+
+class Recursive(Surface):
+    id = surface_id("recursive")
+
+
+class GoodHost:
+    def required_verb(self) -> None: ...
+
+
+def _target(surface, name):
+    """A leaf on ``surface`` that marks ``name`` and the kind of host it received."""
+
+    @panel(surface=surface, label=name, registry_id=name)
+    class Target(BasePanel):
+        def draw(self, ctx, layout):
+            with layout:
+                mark(f"{name}:{type(self.actions).__name__}")
+
+    Target.__name__ = Target.__qualname__ = name
+    return Target
+
+
+Ghost = _target(Undeclared, "Ghost")
+Reader = _target(Piped, "Reader")
+VerbUser = _target(Verbs, "VerbUser")
+Unseen = _target(NotNow, "Unseen")
+Unreached = _target(Broken, "Unreached")
+
+
+@panel(surface=Outer, label="Sneaky")
+class Sneaky(BasePanel):
+    """Declares no hosts=, and renders one anyway."""
+
     def draw(self, ctx, layout):
-        pass
+        with layout:
+            self.render_surface(Undeclared, ctx)
 
 
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_render_surface_errors_when_the_chosen_host_does_not_satisfy_provides(
-    user: User,
-) -> None:
-    target_drew: list[bool] = []
-
-    @panel(
-        surface=_RequiresVerbSurface,
-        label="NeedsVerbSpy",
-        registry_id="rstest_needs_verb_spy_panel",
-    )
-    class _SpyPanel(BasePanel):
-        def draw(self, ctx, layout):
-            target_drew.append(True)
-
-    @panel(
-        surface=_PipedSurface,
-        hosts=(_RequiresVerbSurface,),
-        label="BadHostPanel",
-        registry_id="rstest_bad_host_panel",
-    )
-    class _BadHostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                # self.actions is None (no host injected) — does not satisfy
-                # _RequiresVerbProtocol.
-                self.render_surface(_RequiresVerbSurface, ctx)
-
-    registry = PanelRegistry()
-    registry._register_class(_BadHostPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_SpyPanel, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        _mount_hosting_panel(_BadHostPanel, registry)
-
-    await user.open("/")
-
-    assert target_drew == []
-    assert len(_error_labels(user)) == 1
+@panel(surface=Outer, hosts=(Piped,), label="Pipe")
+class Pipe(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(Piped, ctx)
 
 
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_render_surface_succeeds_when_the_chosen_host_satisfies_provides(user: User) -> None:
-    target_drew: list[bool] = []
-
-    class _GoodHost:
-        def required_verb(self) -> None: ...
-
-    @panel(
-        surface=_RequiresVerbSurface,
-        label="NeedsVerbSpy2",
-        registry_id="rstest_needs_verb_spy_panel_2",
-    )
-    class _SpyPanel2(BasePanel):
-        def draw(self, ctx, layout):
-            target_drew.append(True)
-
-    @panel(
-        surface=_PipedSurface,
-        hosts=(_RequiresVerbSurface,),
-        label="GoodHostPanel",
-        registry_id="rstest_good_host_panel",
-    )
-    class _GoodHostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                self.render_surface(_RequiresVerbSurface, ctx, actions=_GoodHost())
-
-    registry = PanelRegistry()
-    registry._register_class(_GoodHostPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_SpyPanel2, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
-        _mount_hosting_panel(_GoodHostPanel, registry)
-
-    await user.open("/")
-
-    assert target_drew == [True]
+@panel(surface=Outer, hosts=(Verbs,), label="NoVerbs")
+class NoVerbs(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(Verbs, ctx)
 
 
-# ---------------------------------------------------------------------------
-# Emptiness after nesting: the inverse — a leaf two levels down is enough
-# ---------------------------------------------------------------------------
+@panel(surface=Outer, hosts=(Verbs,), label="OwnVerbs")
+class OwnVerbs(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(Verbs, ctx, actions=GoodHost())
 
 
-class _InverseEmptinessLevelOne(Surface):
-    id = "render_surface_test_inverse_emptiness_level_one"
+@panel(surface=Outer, hosts=(NotNow,), label="Gated")
+class Gated(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(NotNow, ctx)
 
 
-class _InverseEmptinessLevelTwo(Surface):
-    id = "render_surface_test_inverse_emptiness_level_two"
+@panel(surface=Outer, hosts=(Broken,), label="BrokenGate")
+class BrokenGate(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(Broken, ctx)
 
 
-class _InverseEmptinessRoot(Surface):
-    id = "render_surface_test_inverse_emptiness_root"
+@panel(surface=Recursive, hosts=(Recursive,), label="Again")
+class Again(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            mark("Again")
+            self.render_surface(Recursive, ctx)
+'''
+)
 
 
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_leaf_two_levels_down_is_enough_to_open_the_menu(user: User) -> None:
-    """The counterpart to ``test_a_tree_that_draws_nothing_deletes_the_popup``
-    (tests/ui/test_canvas_handlers/test_session_context_menu_provider.py): a
-    root holding only a hosting panel, whose hosted surface holds only ANOTHER
-    hosting panel, whose hosted surface finally holds one real leaf that polls
-    true — is enough for the leaf counter to register non-zero. Two levels of
-    pure layout panels must not by themselves make the tree read as empty.
-    Uses ``counting_leaves()`` directly (the same counter the popup-emptiness
-    decision reads) rather than a host, since no host in-tree nests exactly
-    two hop levels of pure layout the way this needs to isolate the case.
+@pytest.fixture
+def guards(panel_library: Any) -> PanelLibrary:
+    """The library of the guard tests: one hosting panel per guard, and the leaves they host."""
+    return panel_library({"panels": _GUARDS})
+
+
+# =============================================================================
+# The guards
+# =============================================================================
+
+
+async def test_a_surface_the_panel_does_not_host_draws_an_error_not_its_panels(user, ctx, guards):
+    """The registry reads ``hosts=`` for the redraw union; drawing outside it would make that tree a lie."""
+    form = await _mount(user, ctx, guards, "Sneaky")
+
+    assert drawn(form.box) == []
+    assert len(_errors(form)) == 1
+
+
+async def test_a_surface_that_draws_itself_stops_one_level_down_with_an_error(user, ctx, guards):
+    """The outer mount opens the surface once; its own nested call closes the cycle and is refused."""
+    form = await _mount(user, ctx, guards, "Again")
+
+    assert drawn(form.box) == ["Again", "Again"]
+    assert len(_errors(form)) == 1
+
+
+@pytest.mark.parametrize("host", ["Gated", "BrokenGate"], ids=["polls false", "poll raises"])
+async def test_a_hosted_surface_that_does_not_apply_draws_nothing_and_no_error(user, ctx, guards, host):
+    """A surface's ``poll()`` that raises counts as false, as a panel's does."""
+    form = await _mount(user, ctx, guards, host)
+
+    assert drawn(form.box) == []
+    assert _errors(form) == []
+
+
+async def test_the_nested_panels_receive_the_host_the_hosting_panel_received(user, ctx, guards):
+    """Piped, never inferred: the pipe satisfies a member-less ``provides`` too, and is still not chosen."""
+    outer_host = guards.module("panels").GoodHost()
+
+    form = await _mount(user, ctx, guards, "Pipe", actions=outer_host)
+
+    assert drawn(form.box) == ["Reader:GoodHost"]
+
+
+async def test_a_host_that_does_not_provide_the_surfaces_verbs_draws_an_error_not_its_panels(
+    user, ctx, guards
+):
+    """``NoVerbs`` received no host, and ``None`` has no ``required_verb``."""
+    form = await _mount(user, ctx, guards, "NoVerbs")
+
+    assert drawn(form.box) == []
+    assert len(_errors(form)) == 1
+
+
+async def test_a_host_passed_as_actions_that_provides_the_verbs_draws_the_panels(user, ctx, guards):
+    form = await _mount(user, ctx, guards, "OwnVerbs")
+
+    assert drawn(form.box) == ["VerbUser:GoodHost"]
+    assert _errors(form) == []
+
+
+# =============================================================================
+# What counts as content in a menu
+# =============================================================================
+
+_TWO_LEVELS = (
+    LIBRARY_PRELUDE
+    + """
+class Root(Surface):
+    id = surface_id("root")
+
+
+class LevelOne(Surface):
+    id = surface_id("level_one")
+
+
+class LevelTwo(Surface):
+    id = surface_id("level_two")
+
+
+@panel(surface=Root, hosts=(LevelOne,), label="Level0Host")
+class Level0Host(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(LevelOne, ctx)
+
+
+@panel(surface=LevelOne, hosts=(LevelTwo,), label="Level1Host")
+class Level1Host(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            self.render_surface(LevelTwo, ctx)
+
+
+@panel(surface=LevelTwo, label="Leaf")
+class Leaf(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            mark("Leaf")
+"""
+)
+
+
+async def test_a_leaf_two_levels_down_counts_as_content(user, ctx, panel_library):
+    """A context menu opens when the leaf count of its box is above zero; layout panels count for nothing.
+
+    The counterpart of ``test_a_tree_that_draws_nothing_deletes_the_popup``
+    (``tests/ui/test_canvas_handlers/test_session_context_menu_provider.py``).
     """
-    from haywire.ui.panel.host_rendering import counting_leaves
+    lib = panel_library({"panels": _TWO_LEVELS})
+    counted: list[int] = []
 
-    leaf_drew: list[bool] = []
-
-    @panel(
-        surface=_InverseEmptinessLevelTwo,
-        label="Leaf",
-        registry_id="rstest_inverse_emptiness_leaf",
-    )
-    class _LeafPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                leaf_drew.append(True)
-
-    @panel(
-        surface=_InverseEmptinessLevelOne,
-        hosts=(_InverseEmptinessLevelTwo,),
-        label="Level1Host",
-        registry_id="rstest_inverse_emptiness_level1",
-    )
-    class _Level1HostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                self.render_surface(_InverseEmptinessLevelTwo, ctx)
-
-    @panel(
-        surface=_InverseEmptinessRoot,
-        hosts=(_InverseEmptinessLevelOne,),
-        label="Level0Host",
-        registry_id="rstest_inverse_emptiness_level0",
-    )
-    class _Level0HostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                self.render_surface(_InverseEmptinessLevelOne, ctx)
-
-    registry = PanelRegistry()
-    for cls in (_Level0HostPanel, _Level1HostPanel, _LeafPanel):
-        registry._register_class(cls, _FAKE_LIBRARY_IDENTITY)
-
-    captured: dict[str, int] = {}
-
-    @ui.page("/")
-    def page() -> None:
+    def draw() -> None:
         with counting_leaves() as leaves:
-            _mount_hosting_panel(_Level0HostPanel, registry)
-            captured["leaves"] = leaves()
+            render_panel(
+                lib.panel("panels", "Level0Host"), ctx, PanelLayout(ui.column()), registry=lib.registry
+            )
+            counted.append(leaves())
 
-    await user.open("/")
+    form = await draw_form(user, draw)
 
-    assert leaf_drew == [True]
-    assert captured["leaves"] == 1, "the one real leaf two levels down must count — enough to open a menu"
-
-
-# ---------------------------------------------------------------------------
-# A submenu row whose panels all poll false but implement draw_disabled()
-# stays live and shows the greyed rows — through real @panel classes
-# ---------------------------------------------------------------------------
+    assert drawn(form.box) == ["Leaf"]
+    assert counted == [1]
 
 
-class _AllDisabledSurface(Surface):
-    id = "render_surface_test_all_disabled_surface"
+_ALL_GREYED = (
+    LIBRARY_PRELUDE
+    + """
+class Menu(Surface):
+    id = surface_id("menu")
 
 
-@pytest.mark.unit
-@pytest.mark.anyio
-async def test_submenu_row_over_all_disabled_panels_stays_live_and_shows_greyed_rows(
-    user: User,
-) -> None:
-    """Task A's flyout tests prove this with a manual counter increment
-    standing in for 'a disabled draw'; this is the same case through a real
-    @panel with poll()=False and a real draw_disabled() override, rendered
-    via render_surface — the leaf counter a real host reads is the one
-    render_panel itself increments (host_rendering.py), not a hand-simulated
-    one. Catches a leaf counter wired to poll() instead of to what actually
-    drew.
+class Body(Surface):
+    id = surface_id("body")
+
+
+@panel(surface=Menu, hosts=(Body,), label="RowHost")
+class RowHost(BasePanel):
+    def draw(self, ctx, layout):
+        with layout:
+            with hui.submenu_row("Parent"):
+                self.render_surface(Body, ctx)
+
+
+@panel(surface=Body, label="Unavailable")
+class Unavailable(BasePanel):
+    @classmethod
+    def poll(cls, ctx):
+        return False
+
+    def draw(self, ctx, layout):
+        with layout:
+            mark("Unavailable")
+
+    def draw_disabled(self, ctx, layout):
+        with layout:
+            mark("Unavailable:disabled")
+            hui.menu_row("Unavailable", enabled=False)
+"""
+)
+
+
+async def test_a_submenu_row_whose_panels_all_draw_greyed_stays_live(user, ctx, panel_library):
+    """A greyed command still drew: the row reads the leaf counter ``render_panel`` bumps (ADR 0029).
+
+    A counter wired to ``poll()`` instead of to what drew would grey the parent, and hide that
+    the submenu holds an unavailable command.
     """
-    from haywire.ui import elements as hui
-    from haywire.ui.elements.flyout import SubmenuRow, open_flyout_group
+    lib = panel_library({"panels": _ALL_GREYED})
 
-    draw_calls: list[bool] = []
-    draw_disabled_calls: list[bool] = []
-    captured: dict[str, object] = {}
-
-    @panel(
-        surface=_AllDisabledSurface,
-        label="DisabledLeaf",
-        registry_id="rstest_all_disabled_leaf",
-    )
-    class _DisabledLeafPanel(BasePanel):
-        @classmethod
-        def poll(cls, ctx):
-            return False
-
-        def draw(self, ctx, layout):
-            draw_calls.append(True)
-
-        def draw_disabled(self, ctx, layout):
-            draw_disabled_calls.append(True)
-            with layout:
-                hui.submenu_row("Unavailable Item", enabled=False)
-
-    @panel(
-        surface=_PipedSurface,
-        hosts=(_AllDisabledSurface,),
-        label="RowHost",
-        registry_id="rstest_row_host_all_disabled",
-    )
-    class _RowHostPanel(BasePanel):
-        def draw(self, ctx, layout):
-            with layout:
-                with hui.submenu_row("Parent Row") as row:
-                    self.render_surface(_AllDisabledSurface, ctx)
-                captured["row"] = row
-
-    registry = PanelRegistry()
-    registry._register_class(_RowHostPanel, _FAKE_LIBRARY_IDENTITY)
-    registry._register_class(_DisabledLeafPanel, _FAKE_LIBRARY_IDENTITY)
-
-    @ui.page("/")
-    def page() -> None:
+    def draw() -> None:
         with open_flyout_group():
-            layout = PanelLayout(ui.column())
-            render_panel(_RowHostPanel, _make_ctx(), layout, registry=registry)
+            render_panel(
+                lib.panel("panels", "RowHost"), ctx, PanelLayout(ui.column()), registry=lib.registry
+            )
 
-    await user.open("/")
+    form = await draw_form(user, draw)
+    rows = [el for el in form.box.descendants() if "hw-menu-row" in el.classes]
 
-    # draw_disabled() ran, draw() never did — same guarantee host_rendering.py
-    # enforces at the render_panel level, now proven through the row.
-    assert draw_disabled_calls == [True]
-    assert draw_calls == []
-
-    # The row stays LIVE: render_panel's own leaf-increment (host_rendering.py)
-    # counted the disabled draw as "something drew" at the row's OWN body
-    # level (the SubmenuRow's __enter__ pushes a fresh counter scope for
-    # exactly that decision), so __exit__ does not grey the row.
-    parent_row: SubmenuRow = captured["row"]  # type: ignore[assignment]
-    assert "hw-disabled" not in parent_row._row._classes, (
-        "a row whose only content is a disabled child must stay live, not grey itself"
-    )
-    assert parent_row._row._style.get("opacity") is None
-    assert parent_row._row._style.get("pointer-events") is None
+    assert drawn(form.box) == ["Unavailable:disabled"]
+    assert len(rows) == 2  # the parent, then the greyed row inside its body
+    parent, inner = rows
+    assert "hw-disabled" in inner.classes  # the greyed look, the design guide's §8
+    assert "hw-disabled" not in parent.classes

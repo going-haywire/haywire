@@ -1086,14 +1086,6 @@
  "tests/ui/panel/test_registry_row_reset.py": {
   "private": 2
  },
- "tests/ui/panel/test_render_surface.py": {
-  "mocks": 2,
-  "private": 18
- },
- "tests/ui/panel/test_submenu_sibling_groups.py": {
-  "mocks": 2,
-  "private": 19
- },
  "tests/ui/panel/test_ui_state_row_state.py": {
   "private": 7
  },
