@@ -49,12 +49,25 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 scripts/release_plan.py
 
-  gate:
-    name: Test gate
-    runs-on: ubuntu-24.04   # as ci.yml's tests job
+  # The gate runs the tests as ci.yml's unit tier does on every pull request: same
+  # install, same markers, same `-n 4 --dist worksteal`, and the same three shards, through
+  # the same piece (.github/actions/unit-tier), so a test that passes CI on the release PR
+  # passes the gate. A gate that ran differently (serially, without the integration tests)
+  # failed twice after the merge on a test that fails only in serial order, leaving master
+  # on an untagged version. Keep the install steps in step with ci.yml's `shard` job.
+  # `browser` tests drive a real Playwright browser, not installed on this runner; ci.yml
+  # runs them in a job of their own and leaves them out of the unit tier. `perf` is left out
+  # as in ci.yml.
+  gate-shard:
+    name: Test gate (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04   # as ci.yml's unit tier
     timeout-minutes: 30
     needs: plan
     if: needs.plan.outputs.release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,25 +80,34 @@ jobs:
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         run: uv python install ${{ env.PYTHON_VERSION }}
 
-      # The gate runs the tests exactly as ci.yml's `tests` job does (same
-      # install, same markers, same `-n 4 --dist worksteal`), so a test that passes CI on the
-      # release PR passes the gate. A gate that ran differently (serially,
-      # without the integration tests) failed twice after the merge on a test
-      # that fails only in serial order, leaving master on an untagged version.
-      # Keep the steps below in step with that job.
       - name: Install workspace
         run: uv sync --all-extras --dev
 
-      - name: Raise the file-watch limit
-        # As in ci.yml: the suite starts more file watchers than Linux's
-        # default of 128 inotify instances allows.
-        run: sudo sysctl -w fs.inotify.max_user_instances=8192
-
       - name: Run the test suite as CI does (gate)
-        # `browser` tests drive a real Playwright browser, not installed on
-        # this runner; ci.yml runs them in a job of their own, and leaves them
-        # out of this one too. `perf` is left out as in ci.yml.
-        run: uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
+        uses: ./.github/actions/unit-tier
+        with:
+          shard: ${{ matrix.shard }}/3
+
+  # The gate `build` waits for: it passes only when all three shards passed. A shard that
+  # failed, was cancelled or was skipped fails it (`needs` gives one result for the matrix:
+  # success only when every shard succeeded). `!cancelled()`, so a failed shard reaches this
+  # job and fails it, instead of skipping it.
+  gate:
+    name: Test gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [plan, gate-shard]
+    if: ${{ !cancelled() && needs.plan.outputs.release == 'true' }}
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.gate-shard.result }}
+        run: |
+          echo "The gate's shards: $RESULT."
+          if [ "$RESULT" != success ]; then
+            echo "::error::The test gate's shards did not all pass ($RESULT); nothing is built, tagged or published."
+            exit 1
+          fi
 
   build:
     name: Build wheels

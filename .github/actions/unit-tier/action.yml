@@ -1,0 +1,35 @@
+# One shard of the unit tier (-m "not browser and not perf"), as ci.yml's `shard` jobs and
+# publish.yml's release gate run it: one piece, so the gate runs on every pull request the
+# command a release runs (#595). scripts/pytest_shards.py picks the shard's tests.
+#
+# Comes after the checkout and `uv sync --all-extras --dev`. Run steps only, no `uses:`, so
+# every pinned Action stays in .github/workflows/, where Dependabot looks.
+name: Unit tier, one shard
+description: Run one shard of the unit tier with xdist, as CI and the release gate do.
+inputs:
+  shard:
+    description: The shard as K/N, such as 2/3.
+    required: true
+  report:
+    description: Where pytest writes its JUnit report; none when empty.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Raise the file-watch limit
+      # The suite starts more file watchers than Linux's default of 128 inotify instances allows.
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo sysctl -w fs.inotify.max_user_instances=8192
+    # `python -m`, so the repository's root is on sys.path before `-p` imports the plugin; the
+    # tests have it either way (tests/ is a package).
+    - name: pytest (not browser, not perf), shard ${{ inputs.shard }}
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+        REPORT: ${{ inputs.report }}
+      run: >
+        uv run python -m pytest -p scripts.pytest_shards --shard "$SHARD"
+        -m "not browser and not perf" -n 4 --dist worksteal -q --maxfail=0
+        ${REPORT:+"--junitxml=$REPORT"}

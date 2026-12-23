@@ -11,9 +11,11 @@ failed jobs only when all of these hold:
 
 - the run is in its first attempt, so a job lost a second time is left for a person;
 - every job that did not pass is a lost macOS job: cancelled, without a step, carrying
-  the annotation above. A job that failed, or that a newer push cancelled (its annotation
-  names the concurrency group instead), leaves the run to a person, whose
-  ``gh run rerun --failed`` reruns the lost jobs with it;
+  the annotation above, or the check of lost shards, which fails because they did not run
+  (``tests (macos-latest)`` of ``tests (macos-latest, 2/3)``, ci.yml's ``tests``). A job
+  that failed, or that a newer push cancelled (its annotation names the concurrency group
+  instead), leaves the run to a person, whose ``gh run rerun --failed`` reruns the lost
+  jobs with it;
 - no newer CI run exists for the same branch: a rerun joins CI's concurrency group and
   would cancel that newer run.
 
@@ -95,6 +97,16 @@ def is_lost(api: Api, repo: str, job: dict[str, Any]) -> bool:
     return any(LOST_ANNOTATION in (note.get("message") or "") for note in annotations)
 
 
+def _checks_lost_shards(job: dict[str, Any], lost: list[dict[str, Any]]) -> bool:
+    """Whether ``job`` is the check of shards among ``lost``, which failed because they did not run.
+
+    ``tests (macos-latest)`` checks ``tests (macos-latest, 2/3)``; rerunning the failed jobs
+    reruns it with them.
+    """
+    name = job["name"]
+    return name.endswith(")") and any(other["name"].startswith(name[:-1] + ", ") for other in lost)
+
+
 def _head_repo(run: dict[str, Any]) -> str:
     return (run.get("head_repository") or {}).get("full_name") or ""
 
@@ -131,7 +143,7 @@ def rerun_lost_jobs(api: Api, repo: str, run_id: int, *, dry_run: bool = False) 
     if not lost:
         print(f"Run {run_id} lost no macOS job.")
         return []
-    others = [job["name"] for job in unpassed if job not in lost]
+    others = [job["name"] for job in unpassed if job not in lost and not _checks_lost_shards(job, lost)]
     if others:
         print(f"Run {run_id} also has jobs that did not pass ({', '.join(others)}); left for a person.")
         return []

@@ -18,6 +18,19 @@ those leave out.
   the matrix instead (no check at all), so an earlier macOS result stands. `labeled` fires
   for every label, a person's or Dependabot's, not only `macos`; a workflow's own token
   starts no run (below).
+- **The unit tier's check is a summary of its shards** (#595). `tests (<os>)` needs the
+  `shard` matrix, and `needs` waits for every entry and gives one result for all of them,
+  macOS's shards included; so the summary reads its own OS's shards from the API by name
+  (`tests (<os>, ` …), and a renamed shard job fails it. It runs under `!cancelled()`, not
+  `always()`, so a cancelled run does not run it. A lost macOS shard fails the summary too;
+  `rerun_lost_jobs.py` counts that failure as part of the loss.
+- **A matrix job cancelled before it starts keeps its unexpanded name.** Its matrix comes
+  from a job it needs, so until that job ends it is `tests (${{ matrix.os }})`; cancelled
+  then, it stays a cancelled check of that name on the commit, and no later run replaces it.
+  Marking a PR ready while the push's run is going does it (the ready run cancels the push
+  run of the same commit), and the merge guard refuses the merge. So a job that waits long
+  gets a fixed name: the summaries are `tests` and `tests-macos`, not a matrix (#595). The
+  shard and `browser` matrices wait only for `platforms`, a few seconds.
 - **Marking a PR that runs macOS ready right after opening it can lose the macOS run.**
   Opening and readying start two CI runs in the same second; the concurrency rule cancels one of
   them, and when it cancels the ready run, the macOS jobs show as cancelled (and the PR
