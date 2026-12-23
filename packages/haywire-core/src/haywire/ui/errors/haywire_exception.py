@@ -109,10 +109,8 @@ def render_error_details(
             with ui.column().classes("w-full p-2").style("border-left: 4px solid var(--hw-border-strong);"):
                 _create_detail_row("Message", error.message, hui.icon.message)
 
-        # Source code section
-        if error.has_source_location():
-            assert error.filename is not None  # invariant from has_source_location()
-            assert error.line_number is not None
+        # Source code section: the file's row whenever the error names a file, its source when known
+        if error.filename is not None and not error.filename.startswith("<"):
             with ui.column().classes("w-full p-2").style("border-left: 4px solid var(--hw-border-strong);"):
                 with ui.column().classes("gap-2"):
                     # Source code with context
@@ -170,30 +168,28 @@ def render_error_details(
                                     theme="vscodeDark",
                                 ).classes("w-full").props("readonly")
 
-                            # File path with "Open in Editor" button
-                            file_display = error.filename
-                            if error.library_identity and error.library_identity.folder_path:
-                                try:
-                                    rel_path = os.path.relpath(
-                                        error.filename, error.library_identity.folder_path
-                                    )
-                                    if not rel_path.startswith(".."):
-                                        file_display = f"./{rel_path}"
-                                except ValueError:
-                                    pass
+                    # File path with "Open in Editor" button
+                    file_display = error.filename
+                    if error.library_identity and error.library_identity.folder_path:
+                        try:
+                            rel_path = os.path.relpath(error.filename, error.library_identity.folder_path)
+                            if not rel_path.startswith(".."):
+                                file_display = f"./{rel_path}"
+                        except ValueError:
+                            pass
 
-                            _create_detail_row(
-                                "File",
-                                file_display,
-                                hui.icon.library_component,
-                                monospace=True,
-                                file_path=error.filename,
-                                line_number=error.line_number,
-                                on_open_in_studio=on_open_in_studio,
-                            )
+                    _create_detail_row(
+                        "File",
+                        file_display,
+                        hui.icon.library_component,
+                        monospace=True,
+                        file_path=error.filename,
+                        line_number=error.line_number,
+                        on_open_in_studio=on_open_in_studio,
+                    )
 
-                            if error.line_number:
-                                _create_detail_row("Line", str(error.line_number), hui.icon.line_number)
+                    if error.line_number:
+                        _create_detail_row("Line", str(error.line_number), hui.icon.line_number)
 
         # Suggestions section
         if error.has_suggestions():
