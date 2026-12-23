@@ -6432,7 +6432,14 @@ arguments to <code>haywire network expose</code> matter for this shape:</p>
   so the studio's allowlist honours <code>X-Forwarded-For</code> from it when
   deciding the real client IP. Leaving it unset while exposed means every
   request appears to originate from the proxy itself — <code>haywire security
-  status</code> flags this as a NOTE.</li>
+  status</code> flags this as a NOTE. The command refuses an entry that is not a
+  CIDR range. If one gets into <code>~/.haywire/security.json</code> anyway (edited by
+  hand), the studio starts <strong>unexposed</strong>, on loopback only, because a proxy
+  it cannot trust would make every client behind it look like the proxy. The
+  startup log has a <code>CRITICAL</code> line naming the entry, and <code>haywire security
+  status</code> reports it. To fix it, run <code>haywire network expose --ranges &lt;cidr&gt;
+  --trusted-proxies &lt;cidr&gt;</code> again with the corrected value, then restart the
+  studio.</li>
 <li><strong><code>--hostname</code></strong> — set to the hostname the proxy fronts, e.g.
   <code>haywire.example.com</code> or <code>haywire.example.com:443</code>. When
   <code>restrict_to_loopback</code> is on (the default), the studio adds this hostname to the MCP <code>allowed_hosts</code> and
@@ -6649,6 +6656,11 @@ combinations a single-axis view can't — authentication on with TLS off, for
 instance, which turns "enabling auth" into "putting a password on a wire
 that reads in cleartext," a finding that <code>auth status</code> and <code>ssl status</code>
 alone cannot each independently produce.</p>
+<p>An allowed range that is not a CIDR range is dropped, so fewer peers
+get in, and exposure goes off if none is left; a trusted proxy that is not a
+CIDR range turns exposure off (<a href="#reverse-proxy-with-auth-in-front">§7</a>). The
+repair holds for that start only: the file stays as you wrote it until a
+command rewrites it.</p>
 <h2 id="11-no-sandbox-no-multi-tenancy">11. No sandbox, no multi-tenancy<a class="headerlink" href="#11-no-sandbox-no-multi-tenancy" title="Permanent link">&para;</a></h2>
 <p>The studio is one process, one filesystem, with no sandbox between whoever
 reaches it and the host machine it runs on. Authentication adds <em>who</em> a

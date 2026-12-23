@@ -5627,6 +5627,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#amendment-2026-12-23-an-invalid-cidr-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amendment (2026-12-23, an invalid CIDR entry)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5926,6 +5937,16 @@ mechanism than the SDK it's layered onto provides.</p>
 <li><code>packages/haywire-studio/src/haywire_studio/app.py</code> — <code>HaywireApp.run()</code>, <code>_install_ip_allowlist</code></li>
 <li><code>packages/haywire-studio/src/haywire_studio/code_intelligence.py</code> — <code>_confined_path</code></li>
 </ul>
+<h2 id="amendment-2026-12-23-an-invalid-cidr-entry">Amendment (2026-12-23, an invalid CIDR entry)<a class="headerlink" href="#amendment-2026-12-23-an-invalid-cidr-entry" title="Permanent link">&para;</a></h2>
+<p>The consequence <em>An invalid CIDR entry refuses to start the process</em> no longer holds. Since
+ADR 0028 the studio reads the security document through <code>sanitize</code>, which never refuses to
+start, so the eager check and its <code>SystemExit(1)</code> in <code>_install_ip_allowlist</code> could not fire and
+are gone. An allowed range that is not a CIDR range is dropped, which admits fewer peers, and
+exposure goes off if none is left. A trusted proxy that is not a CIDR range turns exposure off
+for that start, logged at <code>CRITICAL</code> with the entry: left untrusted, the proxy would be taken
+for the client of every request it forwards, and inside the allowlist it would admit them all
+(<a href="https://github.com/going-haywire/haywire/issues/586">#586</a>). The rest of the decision stands:
+the allowlist never fails open.</p>
 
 
 
