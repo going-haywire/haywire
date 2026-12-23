@@ -290,3 +290,15 @@ mechanism than the SDK it's layered onto provides.
 - `packages/haywire-studio/src/haywire_studio/farmhand/host.py` — `FarmhandHost.mount()`
 - `packages/haywire-studio/src/haywire_studio/app.py` — `HaywireApp.run()`, `_install_ip_allowlist`
 - `packages/haywire-studio/src/haywire_studio/code_intelligence.py` — `_confined_path`
+
+## Amendment (2026-12-23, an invalid CIDR entry)
+
+The consequence *An invalid CIDR entry refuses to start the process* no longer holds. Since
+ADR 0028 the studio reads the security document through `sanitize`, which never refuses to
+start, so the eager check and its `SystemExit(1)` in `_install_ip_allowlist` could not fire and
+are gone. An allowed range that is not a CIDR range is dropped, which admits fewer peers, and
+exposure goes off if none is left. A trusted proxy that is not a CIDR range turns exposure off
+for that start, logged at `CRITICAL` with the entry: left untrusted, the proxy would be taken
+for the client of every request it forwards, and inside the allowlist it would admit them all
+([#586](https://github.com/going-haywire/haywire/issues/586)). The rest of the decision stands:
+the allowlist never fails open.

@@ -262,7 +262,14 @@ arguments to `haywire network expose` matter for this shape:
   so the studio's allowlist honours `X-Forwarded-For` from it when
   deciding the real client IP. Leaving it unset while exposed means every
   request appears to originate from the proxy itself — `haywire security
-  status` flags this as a NOTE.
+  status` flags this as a NOTE. The command refuses an entry that is not a
+  CIDR range. If one gets into `~/.haywire/security.json` anyway (edited by
+  hand), the studio starts **unexposed**, on loopback only, because a proxy
+  it cannot trust would make every client behind it look like the proxy. The
+  startup log has a `CRITICAL` line naming the entry, and `haywire security
+  status` reports it. To fix it, run `haywire network expose --ranges <cidr>
+  --trusted-proxies <cidr>` again with the corrected value, then restart the
+  studio.
 - **`--hostname`** — set to the hostname the proxy fronts, e.g.
   `haywire.example.com` or `haywire.example.com:443`. When
   `restrict_to_loopback` is on (the default), the studio adds this hostname to the MCP `allowed_hosts` and
@@ -538,6 +545,12 @@ combinations a single-axis view can't — authentication on with TLS off, for
 instance, which turns "enabling auth" into "putting a password on a wire
 that reads in cleartext," a finding that `auth status` and `ssl status`
 alone cannot each independently produce.
+
+An allowed range that is not a CIDR range is dropped, so fewer peers
+get in, and exposure goes off if none is left; a trusted proxy that is not a
+CIDR range turns exposure off ([§7](#reverse-proxy-with-auth-in-front)). The
+repair holds for that start only: the file stays as you wrote it until a
+command rewrites it.
 
 ## 11. No sandbox, no multi-tenancy
 
