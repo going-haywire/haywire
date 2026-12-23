@@ -1,22 +1,25 @@
-"""AnnotationTextWidget: a note's text, edited in place on a double-click and written once on commit."""
+"""AnnotationTextWidget: a note's text, edited in place on a double-click and written once on commit.
+
+The expected behaviour is the widget's docstring: a double-click edits; a click elsewhere or the
+save key keeps the new text; Esc discards it.
+"""
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import STRING
-from haywire.barn.builtin.widgets.annotation_text_widget import _HINT, AnnotationTextWidget
+from haywire.barn.builtin.widgets.annotation_text_widget import AnnotationTextWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
-from haywire.ui.panel.setting_widget_model import SettingWidgetModel
+from tests.ui.widget.on_page import draw, only, root, send, shown, type_text
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
-def _model(text: str, on_edit) -> SettingWidgetModel:
+def _port(text: str) -> DataPort:
     port = DataPort(
         registry_id="text",
         registry_key=STRING.class_identity.registry_key,
@@ -25,100 +28,126 @@ def _model(text: str, on_edit) -> SettingWidgetModel:
         type_cls=STRING,
         port_type=PortType.CONFIG,
     )
-    port.data.set_value(text)
-    return SettingWidgetModel(field_id="text", widget_config={}, cell=port.data, on_edit=on_edit)
+    port.set_value(text)
+    return port
 
 
-def _fire(element: ui.element, event_type: str) -> None:
-    listener = next(lis for lis in element._event_listeners.values() if lis.type == event_type)
-    assert listener.handler is not None
-    listener.handler(None)
+async def _editing(user: User, port: DataPort) -> tuple[AnnotationTextWidget, ui.textarea]:
+    """The widget on a page, its note double-clicked."""
+    widget = await draw(user, lambda: AnnotationTextWidget(port))
+    send(user, root(widget), "dblclick")
+    return widget, only(widget, ui.textarea)
 
 
-def _editor(root: ui.element) -> ui.textarea:
-    return next(e for e in root.descendants() if isinstance(e, ui.textarea))
+async def test_a_double_click_opens_the_editor_holding_the_text(user: User) -> None:
+    widget = await draw(user, lambda: AnnotationTextWidget(_port("Hello")))
+    editor = only(widget, ui.textarea)
+    assert not shown(editor)
 
+    send(user, root(widget), "dblclick")
 
-def _label(root: ui.element) -> ui.label:
-    return next(e for e in root.descendants() if isinstance(e, ui.label))
-
-
-def test_double_click_opens_the_editor_with_the_text(nicegui_slot_context) -> None:
-    root = AnnotationTextWidget(_model("Hello", lambda _v: None)).render()
-    editor = _editor(root)
-    assert editor.visible is False
-
-    _fire(root, "dblclick")
-
-    assert editor.visible is True
+    assert shown(editor)
     assert editor.value == "Hello"
 
 
-def test_commit_writes_the_new_text_once(nicegui_slot_context) -> None:
-    writes: list[Any] = []
-    root = AnnotationTextWidget(_model("Hello", writes.append)).render()
-    editor = _editor(root)
-    _fire(root, "dblclick")
-    editor.value = "Hello world"
+async def test_leaving_the_editor_writes_the_new_text_once_and_shows_it(user: User) -> None:
+    port = _port("Hello")
+    widget, editor = await _editing(user, port)
+    type_text(user, editor, "Hello world")
+    writes: list[object] = []
+    port.data.on_changed += writes.append
 
-    _fire(editor, "blur")
-    _fire(editor, "blur")
+    send(user, editor, "blur")
+    send(user, editor, "blur")
 
-    assert writes == ["Hello world"]
-    assert editor.visible is False
-
-
-def test_the_save_key_commits(nicegui_slot_context) -> None:
-    """The keymap listener sends ``hw-commit`` before Ctrl+S, where a Quasar blur never arrives."""
-    writes: list[Any] = []
-    root = AnnotationTextWidget(_model("Hello", writes.append)).render()
-    editor = _editor(root)
-    _fire(root, "dblclick")
-    editor.value = "Hello world"
-
-    _fire(editor, "hwCommit")  # NiceGUI stores ``.on("hw-commit")`` camel-cased
-
-    assert writes == ["Hello world"]
+    assert port.get_value() == "Hello world"
+    assert len(writes) == 1
+    assert not shown(editor)
+    assert only(widget, ui.label).text == "Hello world"
 
 
-def test_cancel_and_unchanged_commit_write_nothing(nicegui_slot_context) -> None:
-    writes: list[Any] = []
-    root = AnnotationTextWidget(_model("Hello", writes.append)).render()
-    editor = _editor(root)
+async def test_the_save_key_keeps_the_new_text(user: User) -> None:
+    """The keymap sends ``hw-commit`` before Ctrl+S, where a blur never arrives."""
+    port = _port("Hello")
+    _widget, editor = await _editing(user, port)
+    type_text(user, editor, "Hello world")
 
-    _fire(root, "dblclick")
-    editor.value = "Changed"
-    _fire(editor, "keydown.esc")
-    assert editor.visible is False
-    assert _label(root).text == "Hello"
+    send(user, editor, "hw-commit")
 
-    _fire(root, "dblclick")
-    assert editor.value == "Hello"
-    _fire(editor, "blur")
+    assert port.get_value() == "Hello world"
+
+
+async def test_a_blur_after_the_save_key_writes_nothing_again(user: User) -> None:
+    """The editor still blurs after the save key committed; by then the value may have moved on (an undo)."""
+    port = _port("Hello")
+    _widget, editor = await _editing(user, port)
+    type_text(user, editor, "Hello world")
+    send(user, editor, "hw-commit")
+    port.set_value("Undone")
+
+    send(user, editor, "blur")
+
+    assert port.get_value() == "Undone"
+
+
+async def test_esc_discards_the_new_text(user: User) -> None:
+    port = _port("Hello")
+    widget, editor = await _editing(user, port)
+    type_text(user, editor, "Changed")
+
+    send(user, editor, "keydown.esc")
+
+    assert not shown(editor)
+    assert port.get_value() == "Hello"
+    assert only(widget, ui.label).text == "Hello"
+    send(user, root(widget), "dblclick")
+    assert editor.value == "Hello", "the next edit starts from the stored text"
+
+
+async def test_leaving_the_editor_unchanged_writes_nothing(user: User) -> None:
+    port = _port("Hello")
+    _widget, editor = await _editing(user, port)
+    writes: list[object] = []
+    port.data.on_changed += writes.append
+
+    send(user, editor, "blur")
 
     assert writes == []
 
 
-def test_a_refused_commit_shows_the_stored_text(nicegui_slot_context) -> None:
-    root = AnnotationTextWidget(_model("Hello", lambda _v: False)).render()
-    editor = _editor(root)
-    _fire(root, "dblclick")
-    editor.value = "Refused"
+async def test_a_refused_commit_shows_the_stored_text(user: User) -> None:
+    """An edge's value stands in front of the own value, so the note's write is refused."""
+    port = _port("Hello")
+    port.set_value("Hello", edge_id="e1")  # an edge delivers its value
+    widget, editor = await _editing(user, port)
+    type_text(user, editor, "Refused")
 
-    _fire(editor, "blur")
+    send(user, editor, "blur")
 
-    assert _label(root).text == "Hello"
-
-
-def test_empty_text_shows_the_hint(nicegui_slot_context) -> None:
-    root = AnnotationTextWidget(_model("", lambda _v: None)).render()
-
-    label = _label(root)
-    assert label.text == _HINT
-    assert "italic" in label._style.get("font-style", "")
+    assert port.data.get_own_value() == "Hello"
+    assert only(widget, ui.label).text == "Hello"
 
 
-def test_the_shown_text_is_not_a_widget_container(nicegui_slot_context) -> None:
-    root = AnnotationTextWidget(_model("Hello", lambda _v: None)).render()
+async def test_an_empty_note_shows_a_dimmed_hint_until_it_has_text(user: User) -> None:
+    port = _port("Hello")
+    widget = await draw(user, lambda: AnnotationTextWidget(port))
+    label = only(widget, ui.label)
+    assert "font-style" not in label.style
 
-    assert all("widget-container" not in e._classes for e in [root, *root.descendants()])
+    port.set_value("")
+    assert label.text
+    assert label.style.get("font-style") == "italic"
+    assert label.style.get("opacity") == "0.5"
+
+    port.set_value("Back")
+    assert label.text == "Back"
+    assert "font-style" not in label.style
+    assert "opacity" not in label.style
+
+
+async def test_a_press_on_the_shown_text_drags_the_card(user: User) -> None:
+    """The canvas drags a node by ``.drag-handle`` and leaves a press inside ``.widget-container`` alone."""
+    widget = await draw(user, lambda: AnnotationTextWidget(_port("Hello")))
+
+    assert "drag-handle" in only(widget, ui.label).classes
+    assert "widget-container" not in root(widget).classes

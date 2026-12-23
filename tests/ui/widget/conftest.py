@@ -1,4 +1,6 @@
-"""Shared fixtures/helpers for the widget perf tests.
+"""Shared fixtures of the widget tests: a page under NiceGUI's user simulation, and the perf graph.
+
+``user`` opens pages a widget is drawn on (``on_page.draw``). The rest is for the perf tests.
 
 The render-profile and cost-attribution perf tests both need a wide, edge-free
 graph of identical widget-bearing nodes. They used to load a frozen
@@ -11,12 +13,28 @@ edges, 11 NumberWidgets each) without tracking stale keys.
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from typing import Any, cast
 
 import pytest
+from nicegui.testing import User
+from nicegui.testing.user_simulation import user_simulation
 
 from haywire.core.graph.base import BaseGraph
 from haywire.core.graph.scheduler import SyncScheduler
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+async def user() -> AsyncGenerator[User, None]:
+    """A simulated user, who opens the page a widget is drawn on."""
+    async with user_simulation() as u:
+        yield u
+
 
 # Lazily-captured persistent NiceGUI default client (see nicegui_slot_context).
 _CLIENT: list = []

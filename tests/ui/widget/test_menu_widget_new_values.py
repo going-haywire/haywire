@@ -1,87 +1,105 @@
-"""MenuWidget with ``new_value_mode``: typed values are kept, the declared options never change."""
+"""MenuWidget with ``new_value_mode``: typed values are kept, the declared options never change.
+
+The expected values are the widget's docstring: a value that is not an option, typed or loaded,
+is shown as an extra option of this widget only.
+"""
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client, events
+from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import STRING
 from haywire.barn.builtin.widgets.basic_widgets import MenuWidget
-from haywire.ui.panel.setting_widget_model import SettingWidgetModel
+from haywire.core.types.enums import PortType
+from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import draw, only, send
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 OPTIONS = ["auto", "cpu", "cu126"]
 
 
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+def _port(properties: dict[str, Any], value: str = "auto") -> DataPort:
+    port = DataPort(
+        registry_id="string",
+        registry_key=STRING.class_identity.registry_key,
+        label="Device",
+        id="device",
+        type_cls=STRING,
+        port_type=PortType.INLET,
+        widget_config={"properties": properties},
+    )
+    port.set_value(value)
+    return port
 
 
-def _rendered(properties: dict[str, Any], value: str = "auto"):
-    """A MenuWidget on a STRING cell whose edits land in the cell; returns widget, cell, config, client."""
-    cell = STRING.create_field(default_override={"value": value})
-
-    def on_edit(new: Any) -> None:
-        cell.set_value(new)
-
-    config = {"properties": properties}
-    model = SettingWidgetModel(field_id="choice", widget_config=config, cell=cell, on_edit=on_edit)
-    widget = MenuWidget(model)
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        widget.render()
-    return cast(Any, widget), cell, config, client
+async def _menu(user: User, port: DataPort) -> ui.select:
+    widget = await draw(user, lambda: MenuWidget(port))
+    return only(widget, ui.select)
 
 
-def _type_new_value(widget: Any, client: Client, text: str) -> None:
-    """Send what Quasar sends when the user types *text* and presses Enter: the bare string."""
-    element = widget.ui_element
-    with client:
-        for listener in list(element._event_listeners.values()):
-            if listener.type == "update:modelValue":
-                args = events.GenericEventArguments(sender=element, client=client, args=text)
-                events.handle_event(listener.handler, args)
+async def test_new_value_mode_lets_the_user_type(user: User) -> None:
+    select = await _menu(user, _port({"options": OPTIONS, "new_value_mode": "add-unique"}))
+
+    assert select.props["new-value-mode"] == "add-unique"
+    assert select.props["use-input"] is True
 
 
-def test_new_value_mode_reaches_the_select():
-    widget, _, _, _ = _rendered({"options": OPTIONS, "new_value_mode": "add-unique"})
-    assert widget.ui_element.props["new-value-mode"] == "add-unique"
-    assert widget.ui_element.props["use-input"] is True
+async def test_a_typed_value_is_stored_and_the_declared_options_stay_unchanged(user: User) -> None:
+    port = _port({"options": list(OPTIONS), "new_value_mode": "add-unique"})
+    select = await _menu(user, port)
+
+    send(user, select, "update:modelValue", "cu124")  # Quasar sends the bare text on Enter
+
+    assert port.get_value() == "cu124"
+    assert select.value == "cu124"
+    assert "cu124" in select.options
+    assert port.widget_config["properties"]["options"] == OPTIONS
 
 
-def test_a_typed_value_is_stored_and_the_declared_options_stay_unchanged():
-    widget, cell, config, client = _rendered({"options": list(OPTIONS), "new_value_mode": "add-unique"})
-    _type_new_value(widget, client, "cu124")
-    assert cell.get_value() == "cu124"
-    assert widget.ui_element.value == "cu124"
-    assert "cu124" in widget.ui_element.options
-    assert config["properties"]["options"] == OPTIONS
+async def test_a_stored_value_that_is_not_an_option_is_shown(user: User) -> None:
+    port = _port({"options": list(OPTIONS), "new_value_mode": "add-unique"}, "rocm6.4")
+    select = await _menu(user, port)
+
+    assert select.value == "rocm6.4"
+    assert select.options == [*OPTIONS, "rocm6.4"]
+    assert port.widget_config["properties"]["options"] == OPTIONS
 
 
-def test_a_stored_value_that_is_not_an_option_is_shown():
-    widget, _, config, _ = _rendered({"options": list(OPTIONS), "new_value_mode": "add-unique"}, "rocm6.4")
-    assert widget.ui_element.value == "rocm6.4"
-    assert widget.ui_element.options == [*OPTIONS, "rocm6.4"]
-    assert config["properties"]["options"] == OPTIONS
+async def test_a_change_to_a_value_that_is_not_an_option_is_shown(user: User) -> None:
+    port = _port({"options": list(OPTIONS), "new_value_mode": "add-unique"})
+    select = await _menu(user, port)
+
+    port.set_value("xpu")  # undo, paste, a write from elsewhere
+
+    assert select.value == "xpu"
+    assert "xpu" in select.options
+    assert port.widget_config["properties"]["options"] == OPTIONS
 
 
-def test_a_model_change_to_a_value_that_is_not_an_option_is_shown():
-    widget, cell, config, _ = _rendered({"options": list(OPTIONS), "new_value_mode": "add-unique"})
-    cell.set_value("xpu")  # undo, paste, a write from elsewhere
-    assert widget.ui_element.value == "xpu"
-    assert config["properties"]["options"] == OPTIONS
+async def test_a_value_that_is_an_option_is_listed_once(user: User) -> None:
+    port = _port({"options": list(OPTIONS), "new_value_mode": "add-unique"})
+    select = await _menu(user, port)
+
+    port.set_value("cpu")
+
+    assert select.options == OPTIONS
 
 
-def test_dict_options_get_the_value_as_its_own_label():
-    widget, _, config, _ = _rendered({"options": {"auto": "Auto"}, "new_value_mode": "add-unique"}, "cpu")
-    assert widget.ui_element.options == {"auto": "Auto", "cpu": "cpu"}
-    assert config["properties"]["options"] == {"auto": "Auto"}
+async def test_dict_options_get_the_value_as_its_own_label(user: User) -> None:
+    port = _port({"options": {"auto": "Auto"}, "new_value_mode": "add-unique"}, "cpu")
+    select = await _menu(user, port)
+
+    assert select.options == {"auto": "Auto", "cpu": "cpu"}
+    assert port.widget_config["properties"]["options"] == {"auto": "Auto"}
 
 
-def test_without_new_value_mode_the_options_are_left_alone():
-    widget, _, _, _ = _rendered({"options": list(OPTIONS)}, "other")
-    assert widget.ui_element.options == OPTIONS
-    assert "new-value-mode" not in widget.ui_element.props
+async def test_without_new_value_mode_the_options_are_left_alone(user: User) -> None:
+    select = await _menu(user, _port({"options": list(OPTIONS)}, "other"))
+
+    assert select.options == OPTIONS
+    assert "new-value-mode" not in select.props

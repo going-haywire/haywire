@@ -258,6 +258,18 @@ async def test_file_mode_hides_other_extensions(user: User, tmp_path: Path, volu
 
 @pytest.mark.unit
 @pytest.mark.anyio
+async def test_a_mode_it_does_not_know_browses_files(user: User, tmp_path: Path, volume_store) -> None:
+    """A characterization test: the docstring names ``file`` the default; ``__init__`` falls back to it."""
+    _scans(tmp_path, volume_store)
+    await _open(user, _port(VolumePath(SCANS, ""), {"mode": "files"}))
+
+    user.find(marker="path-browse").click()
+
+    assert _labels((await _tree(user)).props["nodes"]) == ["day1", "a.png", "notes.txt", "top.PNG"]
+
+
+@pytest.mark.unit
+@pytest.mark.anyio
 async def test_file_pick_sets_the_posix_relative(user: User, tmp_path: Path, volume_store) -> None:
     root = _scans(tmp_path, volume_store)
     port = _port(VolumePath(SCANS, ""), {"mode": "file"})
@@ -287,25 +299,50 @@ async def test_save_mode_joins_folder_and_name(user: User, tmp_path: Path, volum
     assert port.get_value() == VolumePath(SCANS, "day1/out.png")
 
 
-@pytest.mark.integration
-@pytest.mark.parametrize(("type_cls", "mode"), [(FILE_PATH, "file"), (FOLDER_PATH, "folder")])
-def test_a_typed_port_reaches_the_widget_with_its_mode(library_system, type_cls: Any, mode: str) -> None:
-    registry = library_system.get_type_registry()
-    for spec in (
-        type_cls.as_inlet("p"),
-        type_cls.as_inlet("p", widget_config={"properties": {"extensions": [".png"]}}),
-    ):
-        port = DataPort.from_spec(cast(Any, spec), registry, cast(Any, None), cast(Any, None))
-        assert PathWidget(port)._mode == mode
+def _typed_port(library_system: Any, spec: Any) -> DataPort:
+    """A port built from a node's declaration, as a node's ``init`` adds it."""
+    port = DataPort.from_spec(spec, library_system.get_type_registry(), cast(Any, None), cast(Any, None))
+    port.set_value(VolumePath(SCANS, ""))
+    return port
 
 
 @pytest.mark.integration
-def test_an_explicit_port_mode_wins(library_system) -> None:
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("type_cls", "labels"),
+    [(FILE_PATH, ["day1", "a.png", "notes.txt", "top.PNG"]), (FOLDER_PATH, ["day1"])],
+)
+@pytest.mark.parametrize("extensions", [None, [".txt", ".PNG", ".png"]], ids=["bare", "with-extensions"])
+async def test_a_typed_port_browses_in_its_types_mode(
+    user: User,
+    tmp_path: Path,
+    volume_store,
+    library_system,
+    type_cls: Any,
+    labels: list[str],
+    extensions: Any,
+) -> None:
+    """``FILE_PATH`` browses files and ``FOLDER_PATH`` folders, whatever widget config the port has."""
+    _scans(tmp_path, volume_store)
+    config = {"widget_config": {"properties": {"extensions": extensions}}} if extensions else {}
+    await _open(user, _typed_port(library_system, type_cls.as_inlet("p", **config)))
+
+    user.find(marker="path-browse").click()
+
+    assert _labels((await _tree(user)).props["nodes"]) == labels
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+async def test_an_explicit_port_mode_wins(user: User, tmp_path: Path, volume_store, library_system) -> None:
+    _scans(tmp_path, volume_store)
     spec = FILE_PATH.as_inlet("p", widget_config={"properties": {"mode": "save"}})
-    port = DataPort.from_spec(
-        cast(Any, spec), library_system.get_type_registry(), cast(Any, None), cast(Any, None)
-    )
-    assert PathWidget(port)._mode == "save"
+    await _open(user, _typed_port(library_system, spec))
+
+    user.find(marker="path-browse").click()
+    await _tree(user)
+
+    await user.should_see(marker="path-save-name")
 
 
 @pytest.mark.unit

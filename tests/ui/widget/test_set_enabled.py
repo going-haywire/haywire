@@ -1,94 +1,84 @@
-# tests/ui/widget/test_set_enabled.py
-"""BaseWidget.set_enabled(bool):
+"""BaseWidget.set_enabled(bool), as its docstring says, on a library author's widget:
 
-- root is a NiceGUI DisableableElement  -> Quasar :disable prop toggles
-- root is a plain container element     -> design-guide §2.11 CSS is
-  applied via style(add=) and — critically — REMOVED via style(remove=)
-  (style("") does NOT clear on NiceGUI 3.x, which is why the pair exists)
-- unrendered / cleaned-up widget        -> silent no-op
+- a root NiceGUI can disable (a ``DisableableElement``): Quasar's ``:disable`` prop toggles;
+- a plain container root: design-guide §2.11's style is added, and removed again on re-enable
+  (``style("")`` does not clear on NiceGUI 3.x, which is why the pair exists);
+- an unrendered or cleaned-up widget: a silent no-op.
 
-Real NiceGUI elements need a Client slot context, hence the integration
-marker (same pattern as tests/ui/panel/test_promoted_row_state.py).
+The panel calls it when a promoted row changes state (``render_utils._resolve_widget_instance``).
 """
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
+from nicegui import ui
+from nicegui.testing import User
 
 from haywire.ui.widget.base import BaseWidget
 from tests.ui.widget._sync_fixtures import make_float_port
+from tests.ui.widget.on_page import draw, root
 
-pytestmark = pytest.mark.integration
-
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+pytestmark = pytest.mark.unit
 
 
 class _NumberRootWidget(BaseWidget):
-    """Root is ui.number — a DisableableElement (Quasar :disable branch)."""
+    """Its root is a ``ui.number``, which NiceGUI can disable."""
 
     def build(self) -> Any:
         return ui.number(value=0.0)
 
 
 class _ContainerRootWidget(BaseWidget):
-    """Root is a plain div — NOT disableable (CSS-fallback branch)."""
+    """Its root is a plain div, which NiceGUI cannot disable."""
 
     def build(self) -> Any:
-        with ui.element("div") as root:
+        with ui.element("div") as box:
             ui.number(value=0.0)
-        return root
+        return box
 
 
-def _rendered(widget_cls) -> BaseWidget:
-    w = widget_cls(make_float_port())
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        w.render()
-    return w
+@pytest.mark.anyio
+async def test_a_disableable_root_is_disabled_and_enabled_again(user: User) -> None:
+    widget = await draw(user, lambda: _NumberRootWidget(make_float_port()))
+    top = root(widget)
+
+    widget.set_enabled(False)
+    assert top.props.get("disable") is True
+
+    widget.set_enabled(True)
+    assert top.props.get("disable") is False
 
 
-class TestQuasarBranch:
-    def test_disable_sets_quasar_disable_prop(self):
-        w = _rendered(_NumberRootWidget)
-        w.set_enabled(False)
-        assert cast(Any, w.ui_element)._props.get("disable") is True
+@pytest.mark.anyio
+async def test_a_container_root_is_dimmed_and_its_style_removed_again(user: User) -> None:
+    widget = await draw(user, lambda: _ContainerRootWidget(make_float_port()))
+    top = root(widget)
 
-    def test_reenable_clears_quasar_disable_prop(self):
-        w = _rendered(_NumberRootWidget)
-        w.set_enabled(False)
-        w.set_enabled(True)
-        assert cast(Any, w.ui_element)._props.get("disable") is False
+    widget.set_enabled(False)
+    assert top.style.get("opacity") == "0.5"
+    assert top.style.get("pointer-events") == "none"
 
-
-class TestCssFallbackBranch:
-    def test_disable_applies_211_style(self):
-        w = _rendered(_ContainerRootWidget)
-        w.set_enabled(False)
-        style = cast(Any, w.ui_element)._style
-        assert style.get("opacity") == "0.5"
-        assert style.get("pointer-events") == "none"
-
-    def test_reenable_removes_211_style(self):
-        w = _rendered(_ContainerRootWidget)
-        w.set_enabled(False)
-        w.set_enabled(True)
-        style = cast(Any, w.ui_element)._style
-        assert "opacity" not in style
-        assert "pointer-events" not in style
+    widget.set_enabled(True)
+    assert "opacity" not in top.style
+    assert "pointer-events" not in top.style
 
 
-class TestLifecycleGuards:
-    def test_set_enabled_before_render_is_a_noop(self):
-        w = _NumberRootWidget(make_float_port())
-        w.set_enabled(False)  # must not raise
-        assert w.ui_element is None
+def test_before_render_it_does_nothing() -> None:
+    widget = _NumberRootWidget(make_float_port())
 
-    def test_set_enabled_after_cleanup_is_a_noop(self):
-        w = _rendered(_NumberRootWidget)
-        w.cleanup()
-        w.set_enabled(False)  # must not raise
+    widget.set_enabled(False)
+
+    assert widget.ui_element is None
+
+
+@pytest.mark.anyio
+async def test_after_cleanup_it_does_nothing(user: User) -> None:
+    widget = await draw(user, lambda: _NumberRootWidget(make_float_port()))
+    top = root(widget)
+    widget.cleanup()
+
+    widget.set_enabled(False)
+
+    assert "disable" not in top.props

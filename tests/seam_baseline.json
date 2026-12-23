@@ -1370,86 +1370,17 @@
  "tests/ui/widget/_sync_fixtures.py": {
   "private": 1
  },
- "tests/ui/widget/test_annotation_text_widget.py": {
-  "private": 3
- },
- "tests/ui/widget/test_array_widget.py": {
-  "private": 55
- },
- "tests/ui/widget/test_arrow_head_widget.py": {
-  "private": 1
- },
- "tests/ui/widget/test_bind_nested.py": {
-  "private": 1
- },
- "tests/ui/widget/test_button_widget.py": {
-  "private": 10
- },
- "tests/ui/widget/test_cleanup_after_field_swap.py": {
-  "private": 3
- },
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
  },
- "tests/ui/widget/test_fold_widget.py": {
-  "private": 8
- },
- "tests/ui/widget/test_label_widget.py": {
-  "private": 2
- },
- "tests/ui/widget/test_linked_widget_writes.py": {
-  "private": 4
- },
- "tests/ui/widget/test_menu_widget_live_options.py": {
-  "private": 4
- },
- "tests/ui/widget/test_menu_widget_new_values.py": {
-  "private": 1
- },
- "tests/ui/widget/test_menu_widget_options.py": {
-  "call_asserts": 7,
-  "mocks": 6
- },
- "tests/ui/widget/test_number_widget_int_precision.py": {
-  "private": 7
- },
- "tests/ui/widget/test_optional_widget.py": {
-  "private": 22
- },
- "tests/ui/widget/test_path_widget.py": {
-  "private": 2
- },
- "tests/ui/widget/test_progress_widget.py": {
-  "private": 14
- },
  "tests/ui/widget/test_routed_widgets.py": {
-  "call_asserts": 4,
-  "mocks": 3,
-  "private": 14
- },
- "tests/ui/widget/test_set_enabled.py": {
-  "private": 4
- },
- "tests/ui/widget/test_single_activation.py": {
-  "private": 6
+  "private": 1
  },
  "tests/ui/widget/test_skin_render_profile.py": {
   "private": 1
  },
- "tests/ui/widget/test_slider_widget_drag_end.py": {
-  "private": 2
- },
- "tests/ui/widget/test_text_widget_commit.py": {
-  "private": 6
- },
- "tests/ui/widget/test_widget_cleanup_anchor.py": {
-  "private": 1
- },
  "tests/ui/widget/test_widget_cost_attribution.py": {
   "private": 1
- },
- "tests/ui/widget/test_widget_without_own_value.py": {
-  "private": 2
  },
  "tests/update/test_update_confirmed.py": {
   "private": 1

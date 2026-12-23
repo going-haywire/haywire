@@ -14,6 +14,7 @@ from haywire.barn.builtin.widgets.arrow_head_widget import ArrowHeadWidget, prev
 from haywire.core.edge.arrow_heads import get_arrow_head
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import root
 
 
 @pytest.fixture
@@ -96,4 +97,6 @@ async def test_the_button_previews_the_stored_head(user: User) -> None:
 
     head = get_arrow_head("diamond")
     assert head is not None
-    assert captured["widget"]._preview.content == preview_svg(head)
+    button = root(captured["widget"])
+    shown = [el for el in button.default_slot.children if isinstance(el, ui.html)]
+    assert [el.content for el in shown] == [preview_svg(head)]

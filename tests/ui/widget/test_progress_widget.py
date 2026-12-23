@@ -1,16 +1,22 @@
-"""ProgressWidget: an empty bar while idle, a sweep while busy without a fraction, a fill with one."""
+"""ProgressWidget: an empty bar while idle, a sweep while busy without a fraction, a fill with one.
+
+The expected states are the widget's docstring: the text above the bar names what the node is
+doing, and only while it is busy.
+"""
 
 from __future__ import annotations
 
 import pytest
 from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import PROGRESS
 from haywire.barn.builtin.widgets.progress_widget import ProgressWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import draw, inside, only
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
 def _port() -> DataPort:
@@ -24,46 +30,51 @@ def _port() -> DataPort:
     )
 
 
-def _render(port: DataPort) -> tuple[ProgressWidget, ui.element]:
-    widget = ProgressWidget(port)
-    return widget, widget.render()
+def _fill(widget: ProgressWidget) -> ui.element:
+    (fill,) = [el for el in inside(widget, ui.element) if "hw-progress-fill" in el.classes]
+    return fill
 
 
-def test_idle_shows_an_empty_bar(nicegui_slot_context) -> None:
-    widget, root = _render(_port())
-
-    assert root._props["data-hw-progress"] == "idle"
-    assert widget._fill._style["width"] == "0%"
-    assert widget._label.text == " "
+def _text(widget: ProgressWidget) -> str:
+    return only(widget, ui.label).text.strip()
 
 
-def test_busy_without_fraction_sweeps(nicegui_slot_context) -> None:
+async def test_idle_shows_an_empty_bar_and_no_text(user: User) -> None:
+    widget = await draw(user, lambda: ProgressWidget(_port()))
+
+    assert _fill(widget).style["width"] == "0%"
+    assert "hw-progress-sweep" not in _fill(widget).classes
+    assert _text(widget) == ""
+
+
+async def test_busy_without_a_fraction_sweeps_and_names_the_work(user: User) -> None:
     port = _port()
-    widget, root = _render(port)
+    widget = await draw(user, lambda: ProgressWidget(port))
 
     port.set_value(PROGRESS(active=True, label="inferring"))
 
-    assert root._props["data-hw-progress"] == "busy"
-    assert "hw-progress-sweep" in widget._fill._classes
-    assert widget._label.text == "inferring"
+    assert "hw-progress-sweep" in _fill(widget).classes
+    assert _text(widget) == "inferring"
 
 
-def test_fraction_fills_the_bar(nicegui_slot_context) -> None:
+async def test_a_fraction_fills_the_bar_that_far(user: User) -> None:
     port = _port()
-    widget, _root = _render(port)
+    widget = await draw(user, lambda: ProgressWidget(port))
+    port.set_value(PROGRESS(active=True, label="tiles"))
 
     port.set_value(PROGRESS(active=True, fraction=0.4, label="tiles"))
 
-    assert widget._fill._style["width"] == "40.0%"
-    assert "hw-progress-sweep" not in widget._fill._classes
+    assert _fill(widget).style["width"] == "40.0%"
+    assert "hw-progress-sweep" not in _fill(widget).classes
 
 
-def test_back_to_idle_clears_the_label(nicegui_slot_context) -> None:
+async def test_back_to_idle_empties_the_bar_and_clears_the_text(user: User) -> None:
     port = _port()
-    widget, root = _render(port)
-    port.set_value(PROGRESS(active=True, fraction=0.4, label="tiles"))
+    widget = await draw(user, lambda: ProgressWidget(port))
+    port.set_value(PROGRESS(active=True, label="inferring"))
 
-    port.set_value(PROGRESS())
+    port.set_value(PROGRESS(label="stale"))
 
-    assert root._props["data-hw-progress"] == "idle"
-    assert widget._label.text == " "
+    assert _fill(widget).style["width"] == "0%"
+    assert "hw-progress-sweep" not in _fill(widget).classes
+    assert _text(widget) == ""

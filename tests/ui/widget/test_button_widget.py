@@ -1,17 +1,18 @@
-"""ButtonWidget: a click writes true; the button shows pending while the value is true."""
+"""ButtonWidget: a click writes true; the button shows pending while the value is true (its docstring)."""
 
 from __future__ import annotations
 
 import pytest
 from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import BOOL
-from haywire.barn.builtin.widget_keys import BUTTON_WIDGET
 from haywire.barn.builtin.widgets import ButtonWidget
 from haywire.core.types.enums import PortType
 from haywire.core.types.port import DataPort
+from tests.ui.widget.on_page import click, draw, only
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 
 
 def _port() -> DataPort:
@@ -26,42 +27,36 @@ def _port() -> DataPort:
     )
 
 
-def _render(port: DataPort) -> tuple[ButtonWidget, ui.element]:
-    widget = ButtonWidget(port)
-    return widget, widget.render()
-
-
-def test_button_widget_key_matches_class() -> None:
-    assert ButtonWidget.class_identity.registry_key == BUTTON_WIDGET
-
-
-def test_click_writes_true(nicegui_slot_context) -> None:
+async def test_a_click_writes_true(user: User) -> None:
     port = _port()
-    widget, _root = _render(port)
+    widget = await draw(user, lambda: ButtonWidget(port))
 
-    widget._on_click()
+    click(user, only(widget, ui.button))
 
     assert port.get_value() is True
 
 
-def test_pending_follows_model(nicegui_slot_context) -> None:
+async def test_the_button_shows_pending_while_the_value_is_true(user: User) -> None:
     port = _port()
-    widget, _root = _render(port)
-    assert not widget._button._props.get("loading")
+    widget = await draw(user, lambda: ButtonWidget(port))
+    button = only(widget, ui.button)
+    assert "loading" not in button.props
 
     port.set_value(True)
-    assert widget._button._props.get("loading")
+    assert button.props.get("loading") is True
 
     port.set_value(False)
-    assert not widget._button._props.get("loading")
+    assert "loading" not in button.props
 
 
-def test_refused_write_shows_model_value(nicegui_slot_context, monkeypatch) -> None:
+async def test_a_click_the_port_refuses_changes_nothing(user: User) -> None:
+    """An edge's value stands in front of the own value, so the click's write is refused."""
     port = _port()
-    widget, _root = _render(port)
-    monkeypatch.setattr(port, "set_value", lambda value: False)
+    port.set_value(False, edge_id="e1")  # an edge delivers its value
+    widget = await draw(user, lambda: ButtonWidget(port))
+    button = only(widget, ui.button)
 
-    widget._on_click()
+    click(user, button)
 
-    assert port.get_value() is False
-    assert not widget._button._props.get("loading")
+    assert port.data.get_own_value() is False
+    assert "loading" not in button.props
