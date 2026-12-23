@@ -322,7 +322,7 @@ async def test_a_typed_port_browses_in_its_types_mode(
     labels: list[str],
     extensions: Any,
 ) -> None:
-    """``FILE_PATH`` browses files and ``FOLDER_PATH`` folders, with or without a widget config of its own."""
+    """``FILE_PATH`` browses files and ``FOLDER_PATH`` folders, whatever widget config the port has."""
     _scans(tmp_path, volume_store)
     config = {"widget_config": {"properties": {"extensions": extensions}}} if extensions else {}
     await _open(user, _typed_port(library_system, type_cls.as_inlet("p", **config)))
