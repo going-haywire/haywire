@@ -125,9 +125,11 @@ uv run pytest -m "not browser and not perf" -n 4 --dist worksteal -q --cov=haywi
 uv run pytest -m browser -n 4 --dist worksteal -q --cov=haywire --cov-append --cov-report=term
 ```
 
-The `floors` CI job runs the non-browser tier with every direct requirement at its floor
-([ADR 0095](../adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md)). To
-run it locally (it rewrites `uv.lock` and `.venv`, so the last line puts both back):
+The `floors` CI check runs the non-browser tier with every direct requirement at its floor
+([ADR 0095](../adr/0095-a-dependency-floor-is-the-oldest-version-known-to-work.md)), in
+three shards as the tier runs ([*Tests in CI*](#tests-in-ci)); each shard's job summary lists
+the versions it installed. To run it locally, unsharded (it rewrites `uv.lock` and `.venv`,
+so the last line puts both back):
 
 ```sh
 export UV_RESOLUTION=lowest-direct   # every uv command, or a plain one relocks at highest
@@ -158,8 +160,10 @@ uv run python -m pytest -p scripts.pytest_shards --shard 2/3 -m "not browser and
 page, *Re-run failed jobs*, or `gh run rerun <id> --failed`, reruns it and the
 `tests (<os>)` check after it, not the shards that passed. The release gate
 ([publish_releases.md, *Job gate*](../reference/publish_releases.md#job-gate)) runs the same
-three shards with the same steps (`.github/actions/unit-tier`); the `floors` job runs the tier
-in one job, unsharded.
+three shards with the same steps (`.github/actions/unit-tier`). So does the tier at the
+dependency floors: `floors (1/3)` to `floors (3/3)`, then `floors`, which passes only when all
+three passed. A failed floors shard is rerun alone the same way, and `floors` with it. The
+floors shards upload no report, so the *Test Results* comment counts the tier once.
 
 ### Where macOS runs
 
