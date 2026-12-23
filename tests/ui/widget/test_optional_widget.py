@@ -1,201 +1,234 @@
-# tests/ui/widget/test_optional_widget.py
-"""OptionalWidget — renders an ``OPTIONAL[T]`` field in two states.
+"""OptionalWidget: an ``OPTIONAL[T]`` field, shown as T's own widget or as an absence cell.
 
-The delegation is the whole design: this widget never names an element type. It
-reads the element off the cell, looks up THAT type's declared widget key, and
-builds it. So the tests that matter are the ones proving it works for element
-types it was never written against — a number, a switch, a select, and a vector
-whose widget cannot render without ``vec_meta`` inherited through the wrapper's
-identity.
+The expected behaviour is the widget's docstring. The delegation is the whole design: the widget
+never names an element type, it draws the one the element type declares. So the cases that
+matter are element types it was never written against: a number, a switch, a select, and a
+vector whose widget draws its length only from the ``vec_meta`` the wrapper's identity carries.
 
-Real NiceGUI elements need a Client slot context, hence the integration marker
-(same pattern as test_set_enabled.py).
+The widgets are the ones the loaded libraries register (``library_system``), as in the studio.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
-from nicegui import Client
+from nicegui import ui
+from nicegui.testing import User
 
-from haywire.barn.builtin import widgets as builtin_widgets
-from haywire.barn.builtin.types import BOOL, CHOICES, FLOAT, INT, OPTIONAL, VEC3F
+from haybale_testing.types.test_types import TEST_INT
+from haywire.barn.builtin.types import BOOL, CHOICES, FLOAT, INT, OPTIONAL, VEC2I
 from haywire.barn.builtin.widgets.optional_widget import OptionalWidget
-from haywire.ui.panel.setting_widget_model import SettingWidgetModel
-from haywire.ui.widget.globals import WIDGET_REGISTRY
+from haywire.core.types.port import DataPort
+from haywire.ui.components.number.drag import NumberDrag
+from haywire.ui.widget.factory import WidgetFactory
+from tests.ui.widget.on_page import click, draw, inside, only, root, send, shown
 
-pytestmark = pytest.mark.integration
-
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-@pytest.fixture(autouse=True)
-def registered_builtin_widgets():
-    """Populate the global widget registry the way a library load would.
+@pytest.fixture
+def optional(library_system: Any) -> Callable[..., DataPort]:
+    """``optional(element_cls, value, properties)``: an ``OPTIONAL[element_cls]`` inlet.
 
-    ``@widget`` only stamps an identity; ``WidgetRegistry`` is what publishes a
-    class into ``WIDGET_REGISTRY``, and no library is loaded here. Restores the
-    previous contents so the registry can't leak between tests.
+    Built from its declaration, as a node's ``init`` adds it: the declaration merges the wrapper
+    identity's widget config (the element's ``vec_meta`` among it) with the port's own
+    ``properties``. The loaded libraries register every element type's widget.
     """
-    before = dict(WIDGET_REGISTRY)
-    for name in builtin_widgets.__all__:
-        cls = getattr(builtin_widgets, name)
-        WIDGET_REGISTRY[cls.class_identity.registry_key] = cls
-    yield
-    WIDGET_REGISTRY.clear()
-    WIDGET_REGISTRY.update(before)
+
+    def make(element_cls: Any, value: Any = None, properties: dict[str, Any] | None = None) -> DataPort:
+        wrapper: Any = OPTIONAL  # element_cls is a runtime value, not a type expression
+        config = {"widget_config": {"properties": properties}} if properties else {}
+        spec = wrapper[element_cls].as_inlet("opt", **config)
+        port = DataPort.from_spec(spec, library_system.get_type_registry(), cast(Any, None), cast(Any, None))
+        port.set_value(value)
+        return port
+
+    return make
 
 
-def _rendered(element_cls, initial=None, widget_config=None):
-    """An OptionalWidget bound to a real OPTIONAL[element] cell.
+def _none_cell(widget: OptionalWidget) -> ui.element:
+    (cell,) = [el for el in inside(widget, ui.element) if "hw-optional-none" in el.classes]
+    return cell
 
-    Returns ``(widget, cell, edits)``. ``on_edit`` collects writes rather than
-    applying them — the panel's write policy is not under test here, only what
-    the widget asks for.
+
+@pytest.mark.parametrize(
+    ("element_cls", "value", "kind", "count"),
+    [
+        (INT, 3, NumberDrag, 1),
+        (FLOAT, 0.5, NumberDrag, 1),
+        (BOOL, True, ui.switch, 1),
+        (CHOICES, "a", ui.select, 1),
+        (VEC2I, [4, 8], NumberDrag, 2),  # two components: the length VEC2I's vec_meta declares
+    ],
+    ids=["int", "float", "bool", "choices", "vec2i"],
+)
+async def test_a_present_value_is_shown_by_the_element_types_own_widget(
+    user: User,
+    optional: Callable[..., DataPort],
+    element_cls: Any,
+    value: Any,
+    kind: type[ui.element],
+    count: int,
+) -> None:
+    widget = await draw(user, lambda: OptionalWidget(optional(element_cls, value)))
+
+    drawn = [el for el in inside(widget, kind) if shown(el)]
+    assert len(drawn) == count
+    assert not shown(_none_cell(widget))
+
+
+async def test_an_element_type_without_a_widget_shows_the_value_as_text(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    """A missing widget never leaves a blank cell, as the panel's own fallback does."""
+    widget = await draw(user, lambda: OptionalWidget(optional(TEST_INT, 3)))
+
+    assert [el.text for el in inside(widget, ui.label) if shown(el)] == ["3"]
+
+
+async def test_an_absent_value_hides_the_element_widget_behind_a_none_cell(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    """A cleared cell holds ``None``, which a number widget would show as a lying ``0``."""
+    widget = await draw(user, lambda: OptionalWidget(optional(INT, None)))
+
+    assert shown(_none_cell(widget))
+    assert not shown(only(widget, NumberDrag))
+
+
+async def test_the_shown_state_follows_the_value(user: User, optional: Callable[..., DataPort]) -> None:
+    port = optional(INT, 5)
+    widget = await draw(user, lambda: OptionalWidget(port))
+    drag = only(widget, NumberDrag)
+
+    port.set_value(None)
+    assert shown(_none_cell(widget))
+    assert not shown(drag)
+
+    port.set_value(7)
+    assert not shown(_none_cell(widget))
+    assert shown(drag)
+    assert drag.value == 7
+
+
+async def test_the_none_cell_is_framed_and_carries_a_visible_action_icon(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    """Framed like a value widget, so the column does not jump; the icon makes it read as a control."""
+    widget = await draw(user, lambda: OptionalWidget(optional(INT, None)))
+
+    icons = [el for el in _none_cell(widget).descendants() if isinstance(el, ui.icon)]
+    assert [el for el in icons if "hw-optional-none__action" in el.classes and shown(el)]
+
+
+async def test_the_widget_offers_no_clear_of_its_own(user: User, optional: Callable[..., DataPort]) -> None:
+    """Entering absence is the row menu's ("Reset to default", "Set to none"), not the widget's."""
+    widget = await draw(user, lambda: OptionalWidget(optional(INT, 5)))
+
+    assert inside(widget, ui.button) == []
+
+
+@pytest.mark.parametrize(
+    ("properties", "restored"),
+    [(None, 0), ({"restore": 42}, 42)],
+    ids=["element-default", "declared-restore"],
+)
+async def test_clicking_the_none_cell_enters_the_restore_value(
+    user: User, optional: Callable[..., DataPort], properties: dict[str, Any] | None, restored: int
+) -> None:
+    port = optional(INT, None, properties)
+    widget = await draw(user, lambda: OptionalWidget(port))
+
+    click(user, _none_cell(widget))
+
+    assert port.get_value() == restored
+    assert shown(only(widget, NumberDrag))
+    assert only(widget, NumberDrag).value == restored
+
+
+async def test_the_restore_value_is_the_same_every_time(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    """Not the last value: a remembered value dies on every panel redraw."""
+    port = optional(INT, None, {"restore": 42})
+    widget = await draw(user, lambda: OptionalWidget(port))
+    port.set_value(9)
+    port.set_value(None)
+
+    click(user, _none_cell(widget))
+
+    assert port.get_value() == 42
+
+
+async def test_the_hidden_element_widget_holds_the_restore_value_not_none(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    widget = await draw(user, lambda: OptionalWidget(optional(INT, None, {"restore": 42})))
+
+    assert only(widget, NumberDrag).value == 42
+
+
+async def test_an_edit_in_the_element_widget_writes_the_field(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    port = optional(INT, 5)
+    widget = await draw(user, lambda: OptionalWidget(port))
+
+    send(user, only(widget, NumberDrag), "update:modelValue", 8)
+
+    assert port.get_value() == 8
+
+
+async def test_a_refused_edit_in_the_element_widget_shows_the_value_again(
+    user: User, optional: Callable[..., DataPort], library_system: Any
+) -> None:
+    """The element widget writes through the outer model, so the host's refusal reaches it.
+
+    The factory draws a port with no edit route read-only, as a card does at a level with no
+    route (``WidgetFactory.render_widget``).
     """
-    edits: list = []
-    # Bridge through Any: element_cls is a runtime value, so mypy reads the
-    # subscript as a type expression (same reason registry.resolve_type_from_spec
-    # does this).
-    wrapper: Any = OPTIONAL
-    cell = wrapper[element_cls].create_field(default_override={"value": initial})
-    model = SettingWidgetModel(
-        field_id="opt",
-        widget_config=widget_config or {"properties": {}},
-        cell=cell,
-        on_edit=edits.append,
-    )
-    widget = OptionalWidget(model)
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        widget.render()
-    return widget, cell, edits
+    port = optional(INT, 5)
+    factory = library_system.injector.get(WidgetFactory)
+    holder: dict[str, Any] = {}
+
+    @ui.page("/")
+    def page() -> None:
+        holder["widget"], _element = factory.render_widget(
+            OptionalWidget.class_identity.registry_key, port, "n1", route=None
+        )
+
+    await user.open("/")
+    drag = only(holder["widget"], NumberDrag)
+
+    send(user, drag, "update:modelValue", 7)
+
+    assert port.get_value() == 5
+    assert drag.value == 5
 
 
-class TestDelegation:
-    @pytest.mark.parametrize(
-        ("element_cls", "expected_inner"),
-        [
-            (INT, "NumberWidget"),
-            (FLOAT, "NumberWidget"),
-            (BOOL, "ToggleWidget"),
-            (CHOICES, "MenuWidget"),
-            (VEC3F, "VectorWidget"),
-        ],
-    )
-    def test_builds_the_element_types_own_widget(self, element_cls, expected_inner):
-        widget, _, _ = _rendered(element_cls, initial=None)
-        assert type(cast(Any, widget)._inner).__name__ == expected_inner
+async def test_removing_the_widget_releases_the_element_widget_too(
+    user: User, optional: Callable[..., DataPort]
+) -> None:
+    port = optional(INT, 5)
+    listening = port.data.on_changed.handler_size
+    widget = await draw(user, lambda: OptionalWidget(port))
+    assert port.data.on_changed.handler_size > listening
 
-    def test_vector_element_receives_the_vec_meta_it_cannot_render_without(self):
-        # VEC3F declares vec_meta on its IDENTITY, not per-declaration. It reaches
-        # the inner widget only because the wrapper's parameterized identity
-        # merges the element's widget properties in (_wrapped_identity).
-        props = OPTIONAL[VEC3F].class_identity.widget_config["properties"]
-        assert props["vec_meta"]["length"] == 3
+    top = root(widget)
+    with top.client:
+        top.delete()
 
-    def test_unknown_element_widget_falls_back_to_a_label(self):
-        # A missing widget must never render a silent blank cell — same rule the
-        # panel applies for an unknown widget_key.
-        del WIDGET_REGISTRY[builtin_widgets.NumberWidget.class_identity.registry_key]
-        widget, _, _ = _rendered(INT, initial=3)
-        assert cast(Any, widget)._inner is None
-        assert cast(Any, widget)._inner_label.text == "3"
+    assert port.data.on_changed.handler_size == listening
 
 
-class TestAbsenceState:
-    def test_absent_hides_the_element_widget(self):
-        # A cleared cell holds None, which PrimitiveUnwrappingConverter renders
-        # as 0 — a number that lies about the value. So the element widget is
-        # hidden rather than shown holding a stand-in.
-        widget, _, _ = _rendered(INT, initial=None)
-        assert cast(Any, widget)._none_cell.visible
-        assert not cast(Any, widget)._value_cell.visible
+async def test_cleanup_releases_the_element_widget(user: User, optional: Callable[..., DataPort]) -> None:
+    """A host may clean a widget up before, or without, removing its element (``BaseWidget.cleanup``)."""
+    port = optional(INT, 5)
+    listening = port.data.on_changed.handler_size
+    widget = await draw(user, lambda: OptionalWidget(port))
 
-    def test_present_hides_the_none_affordance(self):
-        widget, _, _ = _rendered(INT, initial=5)
-        assert not cast(Any, widget)._none_cell.visible
-        assert cast(Any, widget)._value_cell.visible
+    widget.cleanup()
 
-    def test_state_follows_the_cell(self):
-        widget, cell, _ = _rendered(INT, initial=5)
-        cell.set_value(None)
-        assert cast(Any, widget)._none_cell.visible
-        cell.set_value(7)
-        assert not cast(Any, widget)._none_cell.visible
-
-    def test_the_absence_cell_is_framed_like_a_value_widget(self):
-        # Same height and framing as NumberDrag's own rule, so the value column
-        # doesn't jump when a field is cleared.
-        widget, _, _ = _rendered(INT, initial=None)
-        assert "hw-optional-none" in cast(Any, widget)._none_cell._classes
-
-    def test_the_absence_cell_carries_a_visible_action_icon(self):
-        # It must read as a control, not as inert text. Hover-revealing the
-        # icon would hide the only signal that the cell does anything.
-        widget, _, _ = _rendered(INT, initial=None)
-        children = cast(Any, widget)._none_cell.default_slot.children
-        assert any("hw-optional-none__action" in c._classes for c in children)
-
-
-class TestRestore:
-    def test_the_widget_offers_no_clear_of_its_own(self):
-        # Leaving absence is the widget's job; entering it is the row menu's.
-        # A clear button here would duplicate "Reset to default" (for a field
-        # defaulting to absence) or "Set to none" (for one defaulting to a
-        # value) — a third control the user must distinguish for no benefit.
-        widget, _, _ = _rendered(INT, initial=5)
-        assert not hasattr(widget, "_clear_button")
-
-    def test_restore_uses_the_element_default_when_nothing_is_declared(self):
-        widget, _, edits = _rendered(INT, initial=None)
-        cast(Any, widget)._on_restore()
-        assert edits == [cast(dict, INT.class_identity.default)["value"]]
-
-    def test_restore_prefers_a_declared_restore_value(self):
-        # The per-use knob (widget_config={"restore": ...}); the field's own
-        # non-absent default arrives through the same channel, stamped by
-        # setting._stamp_widget.
-        widget, _, edits = _rendered(INT, initial=None, widget_config={"properties": {"restore": 42}})
-        cast(Any, widget)._on_restore()
-        assert edits == [42]
-
-    def test_restore_is_stateless(self):
-        # Deliberately NOT "the last value you had". A remembered value dies on
-        # every panel redraw, so the same gesture would give different answers
-        # depending on invisible state — the path-dependence this whole design
-        # exists to eliminate.
-        widget, cell, edits = _rendered(INT, initial=None, widget_config={"properties": {"restore": 42}})
-        cell.set_value(9)
-        cell.set_value(None)
-        cast(Any, widget)._on_restore()
-        assert edits == [42]
-
-
-class TestInnerModel:
-    def test_inner_widget_shares_the_outer_cell(self):
-        # Not a copy: the inner widget's own on_changed subscription and any
-        # binding it registers must stay live against the real cell.
-        widget, cell, _ = _rendered(INT, initial=5)
-        assert cast(Any, widget)._inner.port.data is cell
-
-    def test_inner_widget_never_sees_none(self):
-        widget, _, _ = _rendered(INT, initial=None, widget_config={"properties": {"restore": 42}})
-        assert cast(Any, widget)._inner.port.get_value() == 42
-
-    def test_inner_widget_writes_forward_to_the_outer_model(self):
-        widget, _, edits = _rendered(INT, initial=5)
-        cast(Any, widget)._inner.port.set_value(8)
-        assert edits == [8]
-
-
-class TestCleanup:
-    def test_cleanup_releases_the_inner_widget(self):
-        widget, _, _ = _rendered(INT, initial=5)
-        inner = cast(Any, widget)._inner
-        widget.cleanup()
-        assert cast(Any, inner)._cleaned_up
-        assert cast(Any, widget)._inner is None
+    assert port.data.on_changed.handler_size == listening

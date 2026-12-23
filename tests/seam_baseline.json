@@ -1376,9 +1376,6 @@
  "tests/ui/widget/test_expects_arguments_cache.py": {
   "private": 1
  },
- "tests/ui/widget/test_optional_widget.py": {
-  "private": 22
- },
  "tests/ui/widget/test_routed_widgets.py": {
   "call_asserts": 4,
   "mocks": 3,
