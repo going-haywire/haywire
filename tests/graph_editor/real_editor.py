@@ -127,9 +127,6 @@ def studio_session(library_service: Any, root: Path) -> Iterator[Studio]:
     manager = SessionManager(dispatcher=dispatcher, container=container)
     set_session_manager(manager)
     for library in loaded:
-        # Measurement for #613 only, reverted before the PR: the states of three libraries.
-        if library.identity.name not in ("haybale-graph-editor", "haybale-haystack", "haybale-studio"):
-            continue
         container.on_library_enabled(library)
     project = _Project(library_service, root, container)
 
