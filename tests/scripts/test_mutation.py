@@ -401,6 +401,38 @@ def test_a_file_changed_since_the_plan_is_refused(project):
         (root / "age.py").write_text(AGE)
 
 
+def test_the_callers_coverage_file_reaches_neither_the_map_nor_its_data(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+):
+    """``COVERAGE_FILE`` overrode the map's data file: no mutant got a test, and ``age.py`` went
+    into the caller's data, which then failed its report with *No source for code* (#653).
+    """
+    caller = tmp_path_factory.mktemp("caller") / ".coverage"
+    monkeypatch.setenv("COVERAGE_FILE", str(caller))
+    _commit(repo, {"age.py": AGE, "test_age.py": TESTS})
+
+    the_plan = plan({"age.py": {2}}, ["test_age.py"], repo)
+
+    assert the_plan["mutants"]
+    assert all(m["tests"] == ["test_age.py::test_ages"] for m in the_plan["mutants"])
+    assert not caller.exists()
+
+
+def test_the_callers_coverage_does_not_measure_a_mutants_tests(
+    project, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+):
+    """Coverage starts in every Python process that inherits ``COVERAGE_PROCESS_START`` (#653)."""
+    root, the_plan = project
+    caller = tmp_path_factory.mktemp("caller")
+    (caller / "coveragerc").write_text(f"[run]\ndata_file = {caller / '.coverage'}\n")
+    monkeypatch.setenv("COVERAGE_PROCESS_START", str(caller / "coveragerc"))
+
+    (result,) = run({**the_plan, "mutants": the_plan["mutants"][:1]}, root=root)
+
+    assert result["outcome"] in ("killed", "survived")
+    assert not list(caller.glob(".coverage*"))
+
+
 # --- the results on disk -----------------------------------------------------------------------
 
 
