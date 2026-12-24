@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft; round 1 answered 2026-12-17: decided 1 c, 2 b, 3 a, 4 a, 5 a, 6 a, 7 a, 8 a, 10 b, 12 a, 13 a, 14 b; 9 and 11 asked again (round 1b), with agents ◆ lead's input |
+| Status | draft; round 1 decided 2026-12-17 (1 c, 2 b, 3 a, 4 a, 5 a, 6 a, 7 a, 8 a, 10 b, 12 a, 13 a, 14 b); round 1b decided 2026-12-24 (9 b, 9.1 a, 9.2 a, 9.3 a, 11 c, 15 a); round 2 asked 2026-12-24 |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -165,7 +165,8 @@ its answer; the options are kept as asked.
    b) As a, plus an edit tool (replace these lines of this page), so an agent without file
    tools (haybale-agents' *sandboxed* agent) can edit too.
    **Asked again** (owner 2026-12-17: leans to b, "we might want to work with agents that
-   are sandboxed"): round 1b below.
+   are sandboxed"): round 1b below. **Decided 2026-12-24: b**, shaped by 9.1 a, 9.2 a and
+   9.3 a (round 1b).
 10. **How an agent learns of a new comment.**
     a) It polls: the person tells the agent the comments are in, and it calls the list tool,
     as with a Questionnaire. Works with every agent today. b) Pushed through haybale-agents'
@@ -209,7 +210,8 @@ its answer; the options are kept as asked.
     signal, not an import.
     **Asked again** (owner 2026-12-17: leans to c, read as a signal with no tight coupling,
     plus a Farmhand tool that edits files, close to how agents edit files now, unless an
-    *open* agent works better): round 1b below.
+    *open* agent works better): round 1b below. **Decided 2026-12-24: c**, as round 1b
+    words it.
 12. **Rearranging the menu.**
     a) A tree of `nav:` with drag and drop, written through ruamel.yaml in round-trip mode
     (new dependency), with a rule that keeps an entry's own comment lines with it and leaves
@@ -234,7 +236,7 @@ its answer; the options are kept as asked.
 
 ### Round 1b: 9 and 11 again
 
-Asked 2026-12-17. What the closer look found:
+Asked 2026-12-17, decided 2026-12-24 as recommended. What the closer look found:
 
 - **How agents edit files now.** The Chat offers the agent no file or terminal capability
   ([`session.py`](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/chat/session.py)
@@ -345,9 +347,107 @@ on haybale-agents' public signal.
     haybale-agents issue and design round, not #548.
 
 Recommended: 9 b with 9.1 a · 9.2 a · 9.3 a · 11 c · 15 a.
+Answered by the owner 2026-12-24: **9 b · 9.1 a · 9.2 a · 9.3 a · 11 c · 15 a**.
 
-Round 2, after these: the editor and state classes, their slots, the library's name and
-the Farmhand tools' names, the file watch, and the slice plans.
+### Round 2: names, classes, the file watch, slices
+
+Asked 2026-12-24. What the code gives:
+
+- **Editors.** Five slots: ACTION (left icon slot, navigation), CONTEXT (right icon slot),
+  EDIT (centre tabs), INFO (bottom), ASIDE (beside EDIT, where the Chat sits). Tabs open
+  `REQUIRED`, `ON_CONTEXT` (one tab mirroring session context) or `ON_PAYLOAD` (one tab
+  per binding id)
+  ([`identity.py`](../../packages/haywire-core/src/haywire/ui/editor/identity.py)
+  L23–28, L43–56). The Code Editor is `ON_PAYLOAD` in EDIT
+  ([`code_editor.py`](../../barn/haybale-studio/haybale_studio/editors/code_editor.py)
+  L66–78); Files sits in ACTION
+  ([`file_browser.py`](../../barn/haybale-studio/haybale_studio/editors/file_browser.py)
+  L40–51). An editor without `requires=` is hidden below `edit`
+  ([editor canon](../../docs/components/editors/editor-canon.md), *Rules*).
+- **States.** `QuestionnaireState` is an `AppState` that publishes a cross-session
+  `QuestionnaireChanged`
+  ([`questionnaire_state.py`](../../barn/haybale-studio/haybale_studio/states/questionnaire_state.py)
+  L89–93); a Farmhand tool reaches a state with `ctx.state(Cls)`
+  ([`farmhands/questionnaire.py`](../../barn/haybale-studio/haybale_studio/farmhands/questionnaire.py)
+  L61). haybale-agents finds the checkout with `get_workspace_root()`
+  ([`chat_state.py`](https://github.com/going-haywire/haybale-agents/blob/master/barn/haybale-agents/haybale_agents/states/chat_state.py)
+  L492–496).
+- **Watching files.** No library watches files: core's `FileWatcher` (watchdog) is
+  internal and routes library folders to registries
+  ([`file_watcher.py`](../../packages/haywire-core/src/haywire/core/library/file_watcher.py)
+  L298–330); haybale-audio compares a stamp (mtime, size) when it reads
+  ([`devices_state.py`](../../barn/haybale-audio/haybale_audio/states/devices_state.py)
+  L192–201). Several editors poll with `ui.timer` (Log, Devices, Haystack).
+- **Names.** An MCP tool's name is `{library}_{registry_id}`
+  ([`decorator.py`](../../packages/haywire-core/src/haywire/core/farmhand/decorator.py)
+  L45). `mkdocs.yml` names the Material theme and the `search` plugin.
+- **Slices of an org library.** haybale-agents was designed in core's `workbench/plans/`,
+  its Status table tracking slices S0–S8, each landing as a pull request in
+  going-haywire/haybale-agents, S0 making the repository
+  ([research plan](2026-11-28-haybale-agents-research.md) L5–6).
+
+16. **The library's and repository's name.** Every tool name starts with it.
+    a) `haybale-docs-review`: says what it is (`haybale-docs-review_edit_page`).
+    b) `haybale-review`: shorter, but "review" already means a pull request's review in the
+    workflow. c) `haybale-docs`: shortest, but `haywire docs` already names the generator of
+    every library's docs, and every library has a `docs/` folder.
+17. **Editors and their slots.** All at tier `edit`, the default: comments and edits write
+    files.
+    17.1 *The page.* a) `DocsPageEditor` in EDIT, `ON_PAYLOAD`: one tab per page, the
+    page's path its binding id, one buffer per tab, like the Code Editor; a reveal opens or
+    brings forward the tab at a line, through a `@reveal_on` hook. b) One tab that turns
+    pages (`ON_CONTEXT`), like Component Detail and the agents' Guide: one page at a time,
+    and turning away from unsaved changes asks first.
+    17.2 *The menu.* a) `DocsMenuEditor` in ACTION, where Files sits: the `nav:` tree as
+    the page picker (S1), drag and drop later (S5). b) A column inside every page tab: no
+    editor of its own, repeated in each tab. c) In CONTEXT, the right icon slot, which holds
+    context for the selection.
+    17.3 *The comments.* a) Inside the page tab, beside the blocks they anchor to, the
+    outdated ones at the top (7 a); no editor of their own. b) A CONTEXT editor listing the
+    active page's threads.
+18. **States and signals.**
+    18.1 a) Two app states. `DocsSiteState`: reads `mkdocs.yml`; holds the pages, their block
+    maps and stamps; makes every write to a page, the person's and the edit tool's; knows
+    which pages have unsaved changes in any session (9.2 a needs it, and a buffer lives in
+    one session's editor). `DocsCommentsState`: threads, anchors, re-anchoring, the JSON file
+    in `.haywire/`; it reads pages through `DocsSiteState`. b) One app state for both, as
+    `QuestionnaireState` and `ChatState` are one each. Either way `AppState`: one checkout,
+    and every session sees the same pages and comments.
+    18.2 *Signals*, public names: `DocsPageChanged(path)`, `DocsCommentsChanged(path)` and
+    `DocsNavChanged`, cross-session like `QuestionnaireChanged`; `RevealDocsPage(path,
+    line)`, a `RevealSignal` the page editor claims. a) These. b) The owner's names.
+19. **Farmhand tools**, each `haybale-docs-review_…` under 16 a: `list_comments` (view; page,
+    anchor, quote, status), `get_comment` (view; one thread in full), `reply_to_comment`
+    (edit), `resolve_comment` (edit), `read_page` (view; numbered lines, windowed like
+    `read_component_source`), `edit_page` (edit; 9.1 a), `reveal_page` (view; shows a page at
+    a line in the person's studio). a) These. b) The owner's names or tiers.
+20. **The file watch** (a page or `mkdocs.yml` changed by an open agent, git or a second
+    editor). a) The page editor compares its page's stamp, and `mkdocs.yml`'s, on a
+    `ui.timer` once a second while its tab is shown, and on focus; a change redraws the
+    page, or, over unsaved changes, marks the tab *changed on disk* and leaves the choice to
+    the person. The edit tool's own writes go through `DocsSiteState` and signal at once. No
+    dependency, no core change. b) A watchdog observer of the docs root in `DocsSiteState`:
+    immediate, but a thread of its own and a dependency only core's internals use. c) A
+    public file-watch hook in core: a core change, the owner's word, and nothing else needs
+    it today.
+21. **Reading `mkdocs.yml`.** a) ruamel.yaml, 12 a's dependency, with a constructor that
+    imports what a `!!python/name:` tag names; the library turns the extension list into
+    Python-Markdown's names and settings itself (the spike had mkdocs do it). One YAML
+    library reads and writes. b) mkdocs' own `load_config`, as the spike did: exact, but
+    the library depends on mkdocs, and the theme (Material) and plugins must be installed
+    where the studio runs. c) PyYAML with a loader of our own: a second YAML library beside
+    12 a's.
+22. **Slices and their plans.**
+    22.1 a) As haybale-agents: this design stays here and its Status table tracks the
+    slices; each slice gets a dated plan in core's `workbench/plans/` and lands as a pull
+    request in the new repository. A new slice S0 makes the repository (scaffold, the org's
+    CI, the umbrella's entry); creating a repository in the org is the owner's act or needs
+    the owner's approval. b) Plans in the new repository: no org repository keeps plans
+    today.
+    22.2 *When haybale-agents becomes a dependency.* a) With S7, the first slice that
+    imports it. b) From S0, as 1 c says, though nothing uses it before S7.
+
+Recommended: 16 a · 17.1 a · 17.2 a · 17.3 a · 18.1 a · 18.2 a · 19 a · 20 a · 21 a · 22.1 a · 22.2 a.
 
 ## Slices
 
@@ -356,10 +456,11 @@ What a slice holds follows round 1b.
 
 | Slice | What | State |
 |---|---|---|
-| S1 Read | the repository, the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | open |
+| S0 Repository | the org repository, its scaffold and CI, the umbrella's entry (round 2, 22.1) | open |
+| S1 Read | the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | open |
 | S2 Comment | anchors, threads, storage, re-anchoring, the outdated list | open |
 | S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | open |
-| S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws; the agent's edit tool if 9 b | open |
+| S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws, blocks changed since the last commit marked; the agent's edit tool (9 b) | open |
 | S5 Menu | rearranging `nav:` | open |
 | S6 Single pages | other markdown of the checkout; generated pages read-only | open |
 | S7 Send to agent | the review library's button and haybale-agents' signal and claim (10 b, agents ◆ lead) | open |
