@@ -320,13 +320,14 @@ def test_a_shadow_of_a_setting_the_registry_does_not_define_reads_its_own_defaul
     """The resolution chain ends at the default (``Settings._resolve``): with no tier to ask, a shadow
     of a key its registry never defined, such as a setting of a library that is not loaded, reads it.
     """
-    from haywire.core.settings import SettingsRegistry, shadow
+    from haywire.core.settings import LibrarySettings, SettingsRegistry, shadow
 
-    # shadow() takes a source's full key string (its docstring), though its signature names a field.
-    absent_source: Any = "absent.library.color"
+    # Namespaced, so its field has a key, but never registered: the registry does not define it.
+    class AbsentLibrarySettings(LibrarySettings, namespace="absent.library"):
+        color = setting[COLOR]("#ffffff", label="Color")
 
     class OrphanShadow(Settings):
-        color = shadow(absent_source, default="#123456", label="Color", type_=COLOR)
+        color = shadow(AbsentLibrarySettings.color, default="#123456")
 
     assert OrphanShadow(registry=SettingsRegistry()).color == "#123456"
 
