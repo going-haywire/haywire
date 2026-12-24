@@ -260,26 +260,6 @@ class ValidationResult:
             reasons.append(self.graph)
         return reasons
 
-    def get_nodes_by_reason(self, reason: ChangeReason) -> list[str]:
-        """Get all node IDs that changed for a specific reason"""
-        return [node_id for node_id, r in self.nodes.items() if r == reason]
-
-    def get_edges_by_reason(self, reason: ChangeReason) -> list[str]:
-        """Get all edge UUIDs that changed for a specific reason"""
-        return [edge_id for edge_id, r in self.edges.items() if r == reason]
-
-    def get_edges_requiring_redraw(self) -> list[str]:
-        """Get all edge UUIDs that need UI redraw"""
-        return [edge_id for edge_id, reason in self.edges.items() if reason.requires_redraw()]
-
-    def get_removed_nodes(self) -> list[str]:
-        """Get all node IDs that were removed"""
-        return self.get_nodes_by_reason(ChangeReason.NODE_REMOVED)
-
-    def get_removed_edges(self) -> list[str]:
-        """Get all edge UUIDs that were removed"""
-        return self.get_edges_by_reason(ChangeReason.EDGE_REMOVED)
-
 
 _NON_STRUCTURAL_REASONS = frozenset(
     {
