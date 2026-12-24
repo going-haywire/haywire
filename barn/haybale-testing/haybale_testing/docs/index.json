@@ -193,6 +193,44 @@
         ]
       }
     },
+    "on_stage.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing",
+        "haywire-core"
+      ],
+      "uses": {
+        "haybale-testing:node:FoldProbeNode": [
+          "a",
+          "b"
+        ],
+        "haybale-testing:node:PerformanceProbeNode": [
+          "float_inlet_0",
+          "float_inlet_1",
+          "float_outlet_0",
+          "float_outlet_1"
+        ],
+        "haybale-testing:node:ReorderProbeNode": [
+          "a",
+          "dyn_c"
+        ],
+        "haybale-testing:node:SettingsProbeNode": [
+          "example.validated_string"
+        ],
+        "haywire-core:node:AnnotationNode": [
+          "bottom_0",
+          "done",
+          "exec",
+          "left_0",
+          "right_0",
+          "top_0"
+        ],
+        "haywire-core:node:GraphNode": [],
+        "haywire-core:node:SubgraphInputNode": [],
+        "haywire-core:node:SubgraphOutputNode": []
+      }
+    },
     "settings.haywire": {
       "description": "",
       "label": "",
@@ -228,6 +266,10 @@
     {
       "path": "10x64n_sub.haywire",
       "size": 914507
+    },
+    {
+      "path": "on_stage.haywire",
+      "size": 45685
     },
     {
       "path": "settings.haywire",
@@ -1452,6 +1494,9 @@
       ]
     },
     "haybale-testing:node:FoldProbeNode": {
+      "examples": [
+        "on_stage.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1666,7 +1711,8 @@
         "10x256n_5x224e.haywire",
         "10x512n_5x448e.haywire",
         "10x64n_56x5e.haywire",
-        "10x64n_sub.haywire"
+        "10x64n_sub.haywire",
+        "on_stage.haywire"
       ],
       "ports": [
         {
@@ -1829,6 +1875,9 @@
       ]
     },
     "haybale-testing:node:ReorderProbeNode": {
+      "examples": [
+        "on_stage.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1946,6 +1995,7 @@
     },
     "haybale-testing:node:SettingsProbeNode": {
       "examples": [
+        "on_stage.haywire",
         "settings.haywire"
       ],
       "ports": [
