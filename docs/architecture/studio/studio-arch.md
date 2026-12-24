@@ -56,13 +56,13 @@ looks to a person: the [studio tour](../../use/studio-tour.md).
 - A bus matches by exact class: a handler subscribed to a class does not receive its
   subclasses ([ADR 0108](../../adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions.md)). A library that subscribes to another library's signal class lists that
   library as a dependency, so a hot reload reloads both and the class still matches.
-- A handler that raises does not stop the others. One subscribed on the bus directly is
-  recorded in the error ledger
-  ([ADR 0061](../../adr/0061-errors-reach-the-ledger-at-named-boundaries.md)). An editor's
+- A handler that raises does not stop the others, and is recorded in the error ledger
+  ([ADR 0061](../../adr/0061-errors-reach-the-ledger-at-named-boundaries.md)): one
+  subscribed on the bus directly, and an editor's
   [`@redraw_on`](../../reference/api/redraw_on.md) or
-  [`@react_on`](../../reference/api/react_on.md) handler is not: its error is kept on the
-  tab's [`EditorWrapper`](../../reference/api/EditorWrapper.md), where nothing shows it
-  yet, and no redraw follows.
+  [`@react_on`](../../reference/api/react_on.md) handler alike. The editor's error is also
+  kept on the tab's [`EditorWrapper`](../../reference/api/EditorWrapper.md), and no redraw
+  follows. So is a failure in an editor's draw, focus, blur or close request.
 - All session work runs on the server's event loop. Neither the bus nor the dispatcher is
   thread-safe: code on another thread (a file watcher, a runner) hands the signal to the
   loop first.

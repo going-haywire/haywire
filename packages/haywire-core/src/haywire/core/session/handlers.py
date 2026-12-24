@@ -113,9 +113,9 @@ def redraw_on(*signal_types: Any) -> Callable[[Callable[..., None]], Callable[..
     signals publish, the framework calls the handler, then triggers
     ``self.wrapper.redraw()``. Each handler that runs redraws once, so several
     ``@redraw_on`` handlers on this editor matching the same signal redraw it
-    once each. A handler that raises gets no redraw; its error is kept on the
-    wrapper (``EditorWrapper.state.error_runtime``), where nothing shows it, and
-    is not recorded in the error ledger, until #406 is fixed.
+    once each. A handler that raises gets no redraw; its error is recorded in
+    the error ledger, as a failing bus subscriber's is, and kept on the wrapper
+    (``EditorWrapper.state.error_runtime``).
 
     Both kinds fire regardless of active state — backgrounded editors stay
     current via the same dispatch path.

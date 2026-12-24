@@ -55,8 +55,10 @@ anything else.
 
 A worker's exception is not a boundary's: the VM records it and bails by the graph's run
 policy ([worker exceptions](../execution/failures/exceptions-arch.md)). Node builds, edges,
-assembly, library scans and widget and editor construction record their own failures with
-richer context; a boundary that catches one of those adds nothing twice.
+assembly, library scans, widget and editor construction, and an editor's draw, focus, blur
+and close request record their own failures with richer context, a `Refusal` included; a
+boundary that catches one of those adds nothing twice. An editor's `@redraw_on` and
+`@react_on` handlers are signal subscribers; the graph canvas's events are UI handlers.
 
 ## Invariants
 

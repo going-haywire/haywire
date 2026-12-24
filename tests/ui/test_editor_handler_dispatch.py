@@ -19,11 +19,16 @@ Covers:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
+import pytest
+
+from haywire.core.errors import Refusal
+from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger
 from haywire.core.library.identity import LibraryIdentity
 from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventType
 from haywire.core.session.handlers import (
@@ -385,6 +390,50 @@ def test_wrapper_handler_exception_captures_error_runtime_and_suppresses_redraw(
 
     assert wrapper.state.error_runtime is not None
     assert redraw_calls == []  # do not redraw on failure
+
+
+@pytest.fixture
+def ledger() -> Iterator[ErrorLedger]:
+    """A ledger of the test's own, so the entries it reads are the test's."""
+    previous = get_error_ledger()
+    fresh = ErrorLedger(max_entries=5)
+    set_error_ledger(fresh)
+    yield fresh
+    set_error_ledger(previous)
+
+
+def test_a_raising_editor_handler_is_recorded_once_in_the_error_ledger(ledger):
+    """The wrapper's catch keeps the error from the bus, so it records it as the bus would (#406)."""
+    session = _make_session()
+    wrapper = _make_wrapper(_RaisingEditor, session)
+    wrapper.on_focus()  # builds the editor, which subscribes its handlers
+
+    session.publish(_SignalA())
+
+    (entry,) = ledger.query().entries
+    assert entry.operation == "Signal handler"
+    assert entry.registry_key == "test:editor:raise"
+    assert entry.details["signal"] == "_SignalA"
+    assert entry.details["session_id"] == session.session_id
+
+
+class _RefusingEditor(_StubEditorBase):
+    class_identity = _identity("test:editor:refuse")
+
+    @react_on(_SignalA)
+    def on_a(self, ctx, event):
+        raise Refusal("nope")
+
+
+def test_a_refusal_in_an_editor_handler_is_recorded(ledger):
+    """A subscriber has no user to refuse: ADR 0061 records a refusal on the bus as a failure."""
+    session = _make_session()
+    wrapper = _make_wrapper(_RefusingEditor, session)
+    wrapper.on_focus()  # builds the editor, which subscribes its handlers
+
+    session.publish(_SignalA())
+
+    assert [e.operation for e in ledger.query().entries] == ["Signal handler"]
 
 
 class _IndependentEditor(_StubEditorBase):
