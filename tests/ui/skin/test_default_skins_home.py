@@ -1,41 +1,64 @@
-"""The default skins, their settings and the Skin panel ship in haybale-graph-editor (ADR 0057)."""
+"""The default skins, their settings and the Skin panel ship in haybale-graph-editor (ADR 0057).
+
+ADR 0057 moved the default skins (Stacked, Split, Error), ``NodeSkinSettings`` (namespace
+``ui.node.skin`` unchanged, so a user's stored geometry still applies) and the Skin panel from
+haybale-studio to haybale-graph-editor, which gains no dependency on the studio. A node that
+still names an old ``haybale-studio:skin:*`` key draws the error card.
+
+The skins read their settings bag, so a library's settings are scanned before its skins
+(``BaseLibrary._attach_to_registries``, the canonical scan order). The order shows when a
+library is disabled and enabled again, as the Library Overview does: each folder is scanned
+anew, and a skin folder scanned first redraws the open cards before their settings exist. A
+library of the test's own, a settings class and a skin that reads it, is written under
+``tmp_path`` and reloaded so, with one of its nodes' cards open.
+
+Cards are drawn as the canvas draws them (``on_card.py``).
+"""
 
 from __future__ import annotations
 
+import importlib
 import re
+import sys
+import uuid
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
+from haybale_graph_editor.settings.node_skin_settings import NodeSkinSettings
+from haywire.barn.builtin.surfaces import CanvasSettingsSurface
+from haywire.core.settings.registry import SettingsRegistry
 from haywire.ui.panel.registry import PanelRegistry
-from haywire.ui.skin.factory import SkinFactory
+from haywire.ui.skin.registry import SkinRegistry
+from tests.conftest import make_node
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 GE = "haybale-graph-editor"
 _GE_ROOT = Path(__file__).resolve().parents[3] / "barn/haybale-graph-editor"
 
 
-def test_default_and_error_skins_live_in_graph_editor(library_system) -> None:
-    registry = library_system.injector.get(SkinFactory)._skin_registry
+def test_the_default_and_error_skins_live_in_graph_editor(library_system) -> None:
+    registry = library_system.injector.get(SkinRegistry)
     assert registry.get_default_skin_registry_key() == f"{GE}:skin:StackedNodeSkin"
     assert registry.get_error_skin_registry_key() == f"{GE}:skin:ErrorNodeSkin"
     assert registry.has(f"{GE}:skin:SplitNodeSkin")
     assert not [key for key in registry.list_names() if key.startswith("haybale-studio:skin:")]
 
 
-def test_node_skin_settings_keep_their_namespace() -> None:
-    from haybale_graph_editor.settings.node_skin_settings import NodeSkinSettings
+def test_a_stored_node_skin_setting_still_applies(library_system) -> None:
+    """A user's ``ui.node.skin.pin_gutter``, stored before the move, is the skins' value."""
+    registry = library_system.get_settings_registry()
+    registry.set_global("ui.node.skin.pin_gutter", 31)
+    try:
+        assert NodeSkinSettings().pin_gutter == 31
+    finally:
+        registry.reset_global("ui.node.skin.pin_gutter")
 
-    assert NodeSkinSettings._namespace == "ui.node.skin"
-    assert NodeSkinSettings._settings_descriptors()["pin_gutter"]._setting_key == "ui.node.skin.pin_gutter"
 
-
-def test_skin_settings_panel_lives_in_graph_editor(library_system) -> None:
-    from haywire.barn.builtin.surfaces import CanvasSettingsSurface
-
+def test_the_skin_settings_panel_lives_in_graph_editor(library_system) -> None:
     panels = library_system.injector.get(PanelRegistry)
     assert panels.has(f"{GE}:panel:NodeSkinSettingsPanel")
     assert not panels.has("haybale-studio:panel:NodeSkinSettingsPanel")
@@ -45,6 +68,7 @@ def test_skin_settings_panel_lives_in_graph_editor(library_system) -> None:
 
 
 def test_graph_editor_never_imports_haybale_studio() -> None:
+    """A scan of the library's modules for an import (CS-V2): the dependency is one-way."""
     offenders = [
         path
         for path in (_GE_ROOT / "haybale_graph_editor").rglob("*.py")
@@ -54,50 +78,113 @@ def test_graph_editor_never_imports_haybale_studio() -> None:
     assert "haybale-studio" not in (_GE_ROOT / "pyproject.toml").read_text()
 
 
-def test_graph_editor_scans_settings_before_skins(monkeypatch) -> None:
-    from haybale_graph_editor import Library
-
-    order: list[str] = []
-    library = Library.__new__(Library)
-    library._registry_folders = {}
-
-    def declare(self, folder_path: str, registry_cls: type, exclude_patterns=None) -> None:
-        self._registry_folders[registry_cls] = (folder_path, exclude_patterns)
-
-    def scan(self, folder_path: str, registry_cls: type, exclude_patterns=None) -> None:
-        order.append(Path(folder_path).name)
-
-    monkeypatch.setattr(Library, "add_folder_to_registry", declare)
-    monkeypatch.setattr(Library, "_register_folder", scan)
-    monkeypatch.setattr(Library, "is_watched", property(lambda self: False))
-    library.register_components()
-    library._attach_to_registries()
-
-    assert "settings" in order
-    assert order.index("settings") < order.index("skins")
-    assert order.index("settings") < order.index("panels")
-
-
-def test_an_old_studio_skin_key_renders_the_error_card(
-    library_system, nicegui_slot_context, monkeypatch
-) -> None:
+async def test_an_old_studio_skin_key_draws_the_error_card(cards, graph) -> None:
     from haybale_testing.nodes.testbed.display_probe import DisplayProbeNode
 
-    factory = library_system.injector.get(SkinFactory)
-    error_skin = factory.get_skin_instance(factory._skin_registry.get_error_skin_registry_key())
-    calls: list[str] = []
-    real_render = type(error_skin).render
+    wrapper = make_node(graph, DisplayProbeNode.class_identity.registry_key)
+    wrapper.node.props.skin = "haybale-studio:skin:StackedNodeSkin"
 
-    def spy(self, main_card, wrapper, *, on_stage):
-        calls.append(wrapper.node_id)
-        return real_render(self, main_card, wrapper, on_stage=on_stage)
+    card = await cards.draw(wrapper)
 
-    monkeypatch.setattr(type(error_skin), "render", spy)
-    graph = BaseGraph(filestem="old skin key", validation_scheduler=SyncScheduler())
-    wrapper = graph.create_node_wrapper(DisplayProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
+    assert "error-node-card" in card.frame().classes
 
-    card = factory.render("haybale-studio:skin:StackedNodeSkin", wrapper, on_stage=False)
 
-    assert card is not None
-    assert calls == [wrapper.node_id]
+# =============================================================================
+# Settings before skins: a library disabled and enabled again
+# =============================================================================
+
+# The skins folder is declared first: the scan order is the framework's, not the declaration's.
+_INIT = """\
+from pathlib import Path
+
+from haywire.api import BaseLibrary, SettingsRegistry, SkinRegistry, library
+
+
+@library()
+class Library(BaseLibrary):
+    def register_components(self):
+        base = Path(__file__).parent
+        self.add_folder_to_registry(str(base / "skins"), SkinRegistry)
+        self.add_folder_to_registry(str(base / "settings"), SettingsRegistry)
+
+    def validate(self):
+        return True
+"""
+
+_SETTINGS = """\
+from haywire.api import INT, LibrarySettings, setting, settings
+
+
+@settings(namespace="{namespace}", label="Probe")
+class ProbeSettings(LibrarySettings):
+    size = setting[INT](3, label="Size")
+"""
+
+_SKIN = """\
+from nicegui import ui
+
+from haywire.api import BaseSkin, skin
+from {package}.settings.probe_settings import ProbeSettings
+
+
+@skin(label="Probe")
+class ProbeSkin(BaseSkin):
+    def __init__(self, widget_factory):
+        super().__init__(widget_factory)
+        self.settings = ProbeSettings()
+
+    def render(self, main_card, wrapper, *, on_stage):
+        with main_card.classes("node-card drag-handle zoom-pan-lod0"):
+            ui.label(f"size={{self.settings.size}}")
+"""
+
+
+@pytest.fixture
+def probe_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, library_system: Any) -> Iterator[Any]:
+    """A library with a settings class and a skin that reads it, enabled in the studio's registries.
+
+    Built as ``LibraryRegistry`` builds a folder library: its ``Library`` class, given the
+    studio's registries, then enabled. Disabled and forgotten after the test.
+    """
+    package = f"haybale_scanorder_{uuid.uuid4().hex[:12]}"
+    root = tmp_path / package
+    (root / "settings").mkdir(parents=True)
+    (root / "skins").mkdir()
+    (root / "haybale.toml").write_text(f'name = "{package}"\nversion = "0.0.1"\nlabel = "{package}"\n')
+    (root / "__init__.py").write_text(_INIT)
+    (root / "settings" / "__init__.py").write_text("")
+    (root / "skins" / "__init__.py").write_text("")
+    (root / "settings" / "probe_settings.py").write_text(_SETTINGS.format(namespace=f"{package}.probe"))
+    (root / "skins" / "probe_skin.py").write_text(_SKIN.format(package=package))
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    module = importlib.import_module(package)
+    library = module.Library(str(root / "__init__.py"))
+    for registry_cls in (SettingsRegistry, SkinRegistry):
+        library.add_registry(registry_cls, library_system.injector.get(registry_cls))
+    library.enable()
+    try:
+        yield library
+    finally:
+        library.disable()
+        for name in [m for m in sys.modules if m == package or m.startswith(f"{package}.")]:
+            del sys.modules[name]
+
+
+async def test_a_library_enabled_again_redraws_its_open_cards_with_their_settings(
+    cards, graph, probe_library
+):
+    """Disable and Enable rescan every folder: the skins, scanned first, would redraw the open
+    cards before the settings they read are defined, and leave them on the error card.
+    """
+    wrapper = make_node(graph, "haybale-testing:node:AddFloatProbeNode")
+    wrapper.node.props.skin = f"{probe_library.identity.name}:skin:ProbeSkin"
+    card = await cards.draw(wrapper)
+    assert card.labels() == ["size=3"], "the card was not drawn with the library's skin"
+
+    probe_library.disable()
+    assert "error-node-card" in card.frame().classes, "a disabled library's skin still draws"
+    probe_library.enable()
+
+    assert "error-node-card" not in card.frame().classes
+    assert card.labels() == ["size=3"]

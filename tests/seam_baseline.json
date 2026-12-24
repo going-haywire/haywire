@@ -1071,10 +1071,6 @@
  "tests/ui/properties_editor/test_toolbar_discovery.py": {
   "private": 11
  },
- "tests/ui/skin/test_default_skins_home.py": {
-  "new": 1,
-  "private": 7
- },
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
