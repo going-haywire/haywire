@@ -95,6 +95,10 @@ class Card:
         drawn = self.ui_node.current_ui_card
         return dict(drawn.widget_instances) if drawn is not None else {}
 
+    def widget(self, port_id: str) -> Any:
+        """The widget the card drew for port ``port_id``, or ``None``, through the ``UINode``'s accessor."""
+        return self.ui_node.get_widget_instance(port_id)
+
     def redraw(self) -> None:
         """Redraw the card in place, as the canvas does on a change to one of its node's redraw fields."""
         self.ui_node.refresh(ChangeReason.NODE_REDRAW_REQUESTED)

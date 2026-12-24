@@ -134,7 +134,7 @@ async def test_on_stage_only_the_pins_of_on_stage_wires_are_drawn(cards, graph):
 async def test_the_stage_card_draws_the_widget_of_a_port_without_a_pin_there(cards, graph):
     _patch, stage = await cards.draw_views(_probe(graph, _stacked()))
 
-    assert "x" in stage.widgets()
+    assert stage.widget("x") is not None
 
 
 async def test_a_pin_of_an_on_stage_wire_is_marked_in_the_patch(cards, graph):
