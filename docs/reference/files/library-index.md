@@ -112,6 +112,13 @@ paths (`haybale-example/assets/swatch.png`), and they resolve wherever the folde
 For a library of the open project, `<haybale-name>/` resolves into its `examples_path`,
 wherever the volume is.
 
+What an example writes (an upscaled image, a saved file) goes to the library's `outputs/`
+folder, `haybale-example/outputs/result.png` in the Examples volume. The folder is made on
+the machine that runs the graph: save nodes create the folders they write to, the
+`.gitignore` of this repository and of a project `haywire init` makes holds
+`examples/*/outputs/`, and `haywire docs`, share preflight and the download leave it out
+(`files` never lists it).
+
 An example may:
 
 - place nodes of its library, of the libraries its `pyproject.toml` depends on, and of the
@@ -120,7 +127,9 @@ An example may:
 
 The project volume and a user's volumes do not exist where the library is installed. A path
 into the library's own folder must also name a file that is there, or it would be missing
-from every download. `haywire docs` reports an example that breaks a rule as a coverage gap,
+from every download; a path into its `outputs/` need not, since the graph writes it. Only
+the paths a graph sets count (an inlet, a setting): a path a run left on an outlet (List
+Files' `files`, Loop Array's `item`) is not checked. `haywire docs` reports an example that breaks a rule as a coverage gap,
 and share preflight refuses to publish it.
 
 **Save as Example**, in a haystack graph's ⋮ menu below *Save as…*, saves the graph into the

@@ -28,8 +28,16 @@ PRINT = "haybale-core:node:PrintNode"
 LIST_FILES = "haybale-core:node:ListFilesNode"
 
 
-def _saved_example(path: Path, library_system: Any, folder_value: VolumePath | None = None) -> Path:
-    """Save a real graph: Begin Play wired to Print, and List Files inside a group."""
+def _saved_example(
+    path: Path,
+    library_system: Any,
+    folder_value: VolumePath | None = None,
+    listed: list[VolumePath] | None = None,
+) -> Path:
+    """Save a real graph: Begin Play wired to Print, and List Files inside a group.
+
+    *listed* is left on List Files' ``files`` outlet, as a run would.
+    """
     graph = BaseGraph("Example", validation_scheduler=SyncScheduler())
     begin: Any = graph.create_node_wrapper(BEGIN, position=(0.0, 0.0))
     printer: Any = graph.create_node_wrapper(PRINT, position=(200.0, 0.0))
@@ -37,6 +45,8 @@ def _saved_example(path: Path, library_system: Any, folder_value: VolumePath | N
     lister: Any = graph.create_node_wrapper(LIST_FILES, position=(400.0, 0.0))
     if folder_value is not None:
         lister.node.ports["folder"].set_value(folder_value)
+    if listed is not None:
+        lister.node.ports["files"].set_value(listed)
     from haywire.barn.builtin.nodes.graph_node import GraphNode
     from haywire.barn.builtin.nodes.subgraph_io import SubgraphInputNode, SubgraphOutputNode
 
@@ -78,6 +88,19 @@ def test_an_example_records_the_locations_its_nodes_store(tmp_path, library_syst
     assert example.volume_paths == [(EXAMPLES_KEY, "haybale-x/assets/clips")]
 
 
+@pytest.mark.integration
+def test_a_path_a_run_left_on_an_outlet_is_not_a_location_the_example_refers_to(tmp_path, library_system):
+    """A graph whose last run listed other files failed the check until run again (#635)."""
+    folder = tmp_path / "examples" / "haybale-x"
+    stored = VolumePath(EXAMPLES_KEY, "haybale-x/assets/clips")
+    stale = [VolumePath(PROJECT_KEY, "media/old.png")]
+    file = _saved_example(folder / "blur.haywire", library_system, folder_value=stored, listed=stale)
+
+    example = read_example(file, folder)
+
+    assert example.volume_paths == [(EXAMPLES_KEY, "haybale-x/assets/clips")]
+
+
 def test_an_example_takes_its_label_and_description_from_the_graph_metadata(tmp_path):
     folder = tmp_path / "ex"
     folder.mkdir()
@@ -96,12 +119,17 @@ def test_scanning_lists_every_file_and_reports_a_graph_it_cannot_read(tmp_path):
     (folder / "broken.haywire").write_text("{not json")
     (folder / "assets" / "clip.mp4").write_bytes(b"12345")
     (folder / ".gitignore").write_text("*\n")
+    (folder / "outputs").mkdir()
+    (folder / "outputs" / "result.png").write_bytes(b"png")
+    (folder / "outputs" / "copy.haywire").write_text('{"nodes": {}}')
 
     graphs, files, problems = scan_examples(folder)
 
     assert [g.path for g in graphs] == ["good.haywire"]
     assert {f.path: f.size for f in files}["assets/clip.mp4"] == 5
     assert ".gitignore" not in {f.path for f in files}
+    # What a graph wrote travels with no index, share or download (#635).
+    assert not any(f.path.startswith("outputs/") for f in files)
     assert len(problems) == 1
     assert "broken.haywire" in problems[0]
 
@@ -184,6 +212,25 @@ def test_a_path_into_the_library_folder_must_name_a_file_that_is_there(tmp_path,
     problems = example_problems(example, "haybale-x", {"haybale_x"}, folder)
 
     assert (problems == []) is travels
+
+
+@pytest.mark.parametrize("relative", ["haybale-x/outputs/upscaled.png", "haybale-x/outputs/run/a.png"])
+def test_a_path_into_the_outputs_folder_need_not_exist(tmp_path, relative):
+    """A graph writes its outputs there; nothing ships them (#635)."""
+    folder = tmp_path / "examples" / "haybale-x"
+    folder.mkdir(parents=True)
+    example = ExampleGraph("a.haywire", "", "", volume_paths=[(EXAMPLES_KEY, relative)])
+
+    assert example_problems(example, "haybale-x", {"haybale_x"}, folder) == []
+
+
+def test_only_the_libraries_own_outputs_folder_is_accepted(tmp_path):
+    """Another library's outputs folder does not exist where this library is installed."""
+    folder = tmp_path / "examples" / "haybale-x"
+    folder.mkdir(parents=True)
+    example = ExampleGraph("a.haywire", "", "", volume_paths=[(EXAMPLES_KEY, "haybale-y/outputs/a.png")])
+
+    assert example_problems(example, "haybale-x", {"haybale_x"}, folder) != []
 
 
 @pytest.mark.integration

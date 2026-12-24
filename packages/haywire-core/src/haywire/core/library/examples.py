@@ -3,8 +3,10 @@
 A library keeps its examples in its project at ``examples/<haybale-name>/``: ``.haywire``
 graphs anywhere below it, and the files they use (under ``assets/`` by convention). A graph
 refers to those files through the Examples volume (``EXAMPLES_KEY``), so the folder works
-wherever it is copied to. ``haywire docs`` lists the examples in the library's index, and the
-share preflight refuses an example that would not work for someone who installs the library
+wherever it is copied to. What a graph writes goes to ``outputs/`` (:data:`OUTPUTS_FOLDER`),
+which travels with no download, share or index: it is made on the machine that runs the
+graph. ``haywire docs`` lists the examples in the library's index, and the share preflight
+refuses an example that would not work for someone who installs the library
 (see :func:`example_problems`).
 """
 
@@ -20,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 from haywire.core.library.dep_edit import norm_dep, read_dependencies
 from haywire.core.library.haybale_toml import read_raw
 from haywire.core.marketstall.requirement import dependency_name
+from haywire.core.types.enums import PortType
 from haywire.core.volumes.keys import EXAMPLES_KEY, volume_owner
 
 if TYPE_CHECKING:
@@ -30,6 +33,7 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "EXAMPLES_FOLDER",
     "EXAMPLE_SUFFIX",
+    "OUTPUTS_FOLDER",
     "ExampleFile",
     "ExampleGraph",
     "ExampleShelf",
@@ -52,6 +56,9 @@ EXAMPLES_FOLDER = "examples"
 
 EXAMPLE_SUFFIX = ".haywire"
 
+OUTPUTS_FOLDER = "outputs"
+"""The folder of a library's examples that its graphs write to: never listed, shared or downloaded."""
+
 #: The library every graph may use: the framework's builtin nodes.
 _BUILTIN_LIBRARY = "haywire-core"
 
@@ -65,8 +72,8 @@ class ExampleGraph:
             (``"blur.haywire"``, ``"audio/mixer.haywire"``).
         uses: Every registry key the graph places, with the ids of its ports that an edge
             connects, sorted. Subgraphs are included.
-        volume_paths: Every ``(volume key, relative)`` location a node of the graph stores,
-            leaving out empty paths.
+        volume_paths: Every ``(volume key, relative)`` location a node of the graph sets (an
+            inlet, a setting), leaving out empty paths and the values a run left on an outlet.
         author: Who wrote the graph, from its metadata; empty when not set.
         version: The graph's own version, from its metadata (not the library's); empty when
             not set.
@@ -152,7 +159,8 @@ def read_example(file: Path, folder: Path) -> ExampleGraph:
 def scan_examples(folder: Path) -> tuple[list[ExampleGraph], list[ExampleFile], list[str]]:
     """Read every example graph and list every file below *folder*.
 
-    Hidden files and folders (a leading ``.``) are skipped.
+    Hidden files and folders (a leading ``.``) are skipped, and so is :data:`OUTPUTS_FOLDER`,
+    what the graphs wrote.
 
     Returns:
         The example graphs sorted by path, every file with its size sorted by path, and one
@@ -163,7 +171,7 @@ def scan_examples(folder: Path) -> tuple[list[ExampleGraph], list[ExampleFile], 
     problems: list[str] = []
     for path in sorted(folder.rglob("*")):
         relative = path.relative_to(folder)
-        if not path.is_file() or any(part.startswith(".") for part in relative.parts):
+        if not path.is_file() or _skipped(relative):
             continue
         files.append(ExampleFile(relative.as_posix(), path.stat().st_size))
         if path.suffix != EXAMPLE_SUFFIX:
@@ -202,7 +210,8 @@ def example_problems(
     volume (``<haybale_name>/…``) or to a library's volume. The project volume and a user's
     volumes do not exist on another machine. With *folder*, the library's example folder, a
     path into that folder must also name a file or folder that is there, or it would not
-    travel with the download.
+    travel with the download; a path into its :data:`OUTPUTS_FOLDER` need not, since the graph
+    writes it.
     """
     problems = [
         f"example {example.path} uses {library}, which the library does not depend on"
@@ -217,7 +226,7 @@ def example_problems(
             )
         elif volume == EXAMPLES_KEY and folder is not None:
             inside = relative.removeprefix(f"{haybale_name}/")
-            if not (folder / inside).exists():
+            if not _is_output(inside) and not (folder / inside).exists():
                 problems.append(f"example {example.path} refers to {relative!r}, which is not in {folder}")
     return problems
 
@@ -289,15 +298,25 @@ class ExampleShelf:
 
 
 def _signature(folder: Path) -> tuple[tuple[str, int, int], ...]:
-    """Every visible file below *folder* with its modification time and size."""
+    """Every file :func:`scan_examples` lists below *folder*, with its modification time and size."""
     entries: list[tuple[str, int, int]] = []
     for path in folder.rglob("*"):
         relative = path.relative_to(folder)
-        if any(part.startswith(".") for part in relative.parts) or not path.is_file():
+        if _skipped(relative) or not path.is_file():
             continue
         stat = path.stat()
         entries.append((relative.as_posix(), stat.st_mtime_ns, stat.st_size))
     return tuple(sorted(entries))
+
+
+def _skipped(relative: Path) -> bool:
+    """Whether *relative*, below an example folder, is hidden or in :data:`OUTPUTS_FOLDER`."""
+    return any(part.startswith(".") for part in relative.parts) or _is_output(relative.as_posix())
+
+
+def _is_output(inside: str) -> bool:
+    """Whether the POSIX path *inside*, below an example folder, is :data:`OUTPUTS_FOLDER` or in it."""
+    return inside.strip("/").split("/", 1)[0] == OUTPUTS_FOLDER
 
 
 def _travels(volume: str, relative: str, haybale_name: str) -> bool:
@@ -354,12 +373,18 @@ def _collect_wired_ports(graph: dict[str, Any], keys: dict[str, str], uses: dict
 
 
 def _volume_paths(value: Any) -> Iterator[tuple[str, str]]:
-    """Every non-empty ``{"volume", "relative"}`` value below *value*, skipping port declarations."""
+    """Every non-empty ``{"volume", "relative"}`` value below *value*, skipping port declarations.
+
+    An outlet's value is skipped too: a run left it there (List Files' ``files``), the graph
+    does not set it.
+    """
     if isinstance(value, dict):
         volume, relative = value.get("volume"), value.get("relative")
         if isinstance(volume, str) and isinstance(relative, str):
             if relative:
                 yield volume, relative
+            return
+        if _is_outlet(value):
             return
         for name, child in value.items():
             # A port's ``kwargs`` is its declaration (the type's default), not a value the graph stores.
@@ -368,6 +393,12 @@ def _volume_paths(value: Any) -> Iterator[tuple[str, str]]:
     elif isinstance(value, list):
         for child in value:
             yield from _volume_paths(child)
+
+
+def _is_outlet(value: dict[str, Any]) -> bool:
+    """Whether *value* is a saved port whose declaration makes it an outlet."""
+    kwargs = value.get("kwargs")
+    return isinstance(kwargs, dict) and kwargs.get("port_type") == PortType.OUTLET.value
 
 
 @dataclass(frozen=True)

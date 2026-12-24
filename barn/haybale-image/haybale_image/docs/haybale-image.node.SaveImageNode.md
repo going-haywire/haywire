@@ -31,9 +31,10 @@ fields travel with the file wherever it is shared, so the setting starts off.
 
 The Saving bar shows while the file is encoded and written.
 
-The folder must already exist; add Create Folder before Save Image to make it.
-An empty image, an unknown extension and a volume that is not defined on this
-machine are reported as errors.
+Missing folders of `Path` are created. The volume's own location must already
+exist: a volume whose drive is not mounted is reported as an error and nothing is
+created. An empty image, an unknown extension and a volume that is not defined on
+this machine are reported as errors too.
 
 ```text
 For Each File → Load Image → … → Save Image (Path = Output Path)
