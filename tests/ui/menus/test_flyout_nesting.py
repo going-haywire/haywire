@@ -200,6 +200,20 @@ async def test_a_disabled_row_keeps_its_pointer_events(user):
     assert "pointer-events" not in row.style
 
 
+async def test_a_disabled_row_refuses_a_body(user):
+    """A disabled row has no flyout, so it is called bare (its docstring).
+
+    A body written for it would draw nowhere the user can reach; entering it is refused instead.
+    """
+
+    def draw() -> None:
+        with hui.submenu_row("Export", enabled=False):
+            pass
+
+    with pytest.raises(RuntimeError):
+        await in_popup(user, draw)
+
+
 # =============================================================================
 # An empty body greys its anchor
 # =============================================================================
