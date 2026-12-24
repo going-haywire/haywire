@@ -193,6 +193,97 @@
         ]
       }
     },
+    "any_and_nonde.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-core",
+        "haybale-testing",
+        "haywire-core"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:FloatSliderNode": [
+          "in",
+          "value"
+        ],
+        "haybale-core:node:MenuNode": [
+          "value"
+        ],
+        "haybale-core:node:PrintNode": [
+          "exec",
+          "message"
+        ],
+        "haybale-core:node:TextNode": [
+          "value"
+        ],
+        "haybale-core:node:TickEmitNode": [
+          "callback_names",
+          "start"
+        ],
+        "haybale-core:node:TickEventNode": [
+          "exec",
+          "listen_callback"
+        ],
+        "haybale-core:node:ToggleNode": [
+          "value"
+        ],
+        "haybale-testing:node:AddPortProbeNode": [
+          "add_in_2",
+          "add_in_3",
+          "str_in_0"
+        ],
+        "haybale-testing:node:EdgeLinkProbeNode": [
+          "array_bool_outlet",
+          "bool_outlet"
+        ],
+        "haybale-testing:node:FoldProbeNode": [
+          "a",
+          "b"
+        ],
+        "haybale-testing:node:PerformanceProbeNode": [
+          "float_inlet_0",
+          "float_inlet_1",
+          "float_outlet_0",
+          "float_outlet_1"
+        ],
+        "haybale-testing:node:ReorderProbeNode": [
+          "a",
+          "dyn_c"
+        ],
+        "haybale-testing:node:SettingsProbeNode": [
+          "settings"
+        ],
+        "haywire-core:node:AnnotationNode": [
+          "bottom_0",
+          "left_0",
+          "right_0",
+          "top_0"
+        ],
+        "haywire-core:node:GraphNode": [
+          "in_slot_0",
+          "in_slot_1",
+          "out_slot_0",
+          "out_value",
+          "props.on_stage"
+        ],
+        "haywire-core:node:RerouteNode": [
+          "in",
+          "out"
+        ],
+        "haywire-core:node:SubgraphInputNode": [
+          "slot_0",
+          "slot_1"
+        ],
+        "haywire-core:node:SubgraphOutputNode": [
+          "slot_0",
+          "slot_1",
+          "value"
+        ]
+      }
+    },
     "on_stage.haywire": {
       "description": "",
       "label": "",
@@ -268,6 +359,10 @@
       "size": 914507
     },
     {
+      "path": "any_and_nonde.haywire",
+      "size": 123497
+    },
+    {
       "path": "on_stage.haywire",
       "size": 45685
     },
@@ -320,7 +415,8 @@
     },
     "haybale-testing:node:AddPortProbeNode": {
       "examples": [
-        "10x64n_sub.haywire"
+        "10x64n_sub.haywire",
+        "any_and_nonde.haywire"
       ],
       "ports": [
         {
@@ -1144,6 +1240,9 @@
       ]
     },
     "haybale-testing:node:EdgeLinkProbeNode": {
+      "examples": [
+        "any_and_nonde.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1495,6 +1594,7 @@
     },
     "haybale-testing:node:FoldProbeNode": {
       "examples": [
+        "any_and_nonde.haywire",
         "on_stage.haywire"
       ],
       "ports": [
@@ -1712,6 +1812,7 @@
         "10x512n_5x448e.haywire",
         "10x64n_56x5e.haywire",
         "10x64n_sub.haywire",
+        "any_and_nonde.haywire",
         "on_stage.haywire"
       ],
       "ports": [
@@ -1876,6 +1977,7 @@
     },
     "haybale-testing:node:ReorderProbeNode": {
       "examples": [
+        "any_and_nonde.haywire",
         "on_stage.haywire"
       ],
       "ports": [
@@ -1995,6 +2097,7 @@
     },
     "haybale-testing:node:SettingsProbeNode": {
       "examples": [
+        "any_and_nonde.haywire",
         "on_stage.haywire",
         "settings.haywire"
       ],
