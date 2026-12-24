@@ -177,7 +177,8 @@ def write_panel_library(
     return PanelLibrary(registry=registry, identity=identity, folder=folder)
 
 
-def drop_panel_libraries() -> None:
-    """Forget the modules of every library ``write_panel_library`` wrote."""
-    for name in [m for m in sys.modules if m.startswith("haybale_paneltest_")]:
+def drop_panel_libraries(*libraries: PanelLibrary) -> None:
+    """Forget the modules of ``libraries``, or of every library ``write_panel_library`` wrote."""
+    prefixes = tuple(lib.identity.module_name for lib in libraries) or ("haybale_paneltest_",)
+    for name in [m for m in sys.modules if m.startswith(prefixes)]:
         del sys.modules[name]

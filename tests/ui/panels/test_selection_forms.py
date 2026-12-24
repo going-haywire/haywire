@@ -1,281 +1,414 @@
-"""What a selection-wide form edits: hidden across kinds, greyed if non-uniform, own bag or neutral form."""
+"""What the selection toolbar's Appearance and Style forms edit: one element's own bag, or all at once.
+
+The expected behaviour is the docstring of ``haybale_graph_editor.panels._selection_forms`` and of
+the toolbar panels that use it (``AppearanceToolbarPanel``, ``EdgeStyleToolbarPanel``):
+
+- one element: the form edits that element's own bag, and shows its values;
+- several of one kind: the form is a neutral one, opened with defaults (for nodes, the graph's
+  values, which a reset returns each node to); each change is set on every selected element and
+  each reset resets every one, as one undo step, marking each node changed for the save; a change
+  of the graph's own value reaching the form leaves the nodes' own values alone;
+- a selection that cannot be styled together (an edge without a style among styled ones, a reroute
+  among nodes) greys the form's icon, with a reason;
+- every write goes through the edit route of the level on screen, so a lock refuses it.
+
+A real graph editor (``tests/graph_editor/real_editor.py``) receives the selection and its bounds as
+the canvas's Vue component sends them, and draws its toolbar; a test edits a field of the dropdown
+as the browser sends a new value, and reads the bags. What a bag holds of its own is read where a
+save reads it: an edge's ``style_values()``, a node's saved ``props``.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import pytest
+from nicegui import ui
+from nicegui.testing import User
 
-from haybale_graph_editor.panels._selection_forms import (
-    edge_style_subject,
-    fan_out_to,
-    node_appearance_subject,
-)
-from haybale_graph_editor.states.edit_state import EditState
-from haywire.core.access import LevelMode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.edit_route import EditRoute
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import SyncScheduler
+from haywire.api.workbench import hui
+from haywire.core.graph.setting_owner import setting_owner
 from haywire.core.graph.types import ChangeReason
-from haywire.core.node.properties import NodeProperties
+from haywire.core.signals import ToggleLock
 from haywire.core.types.enums import NodeDetail
-from haywire.core.undo.config import UndoConfig
-from tests.conftest import edit_route, make_edge, make_node
+from haywire.ui.components.graph.event_definitions import SelectionBoundsEvent, SelectionChangedEvent
+from haywire.ui.components.number.drag import NumberDrag
+from haywire.ui.components.popup.popup import Popup
+from tests.graph_editor.real_editor import OpenGraph, Studio, browser_sends, open_graph_editor
+from tests.ui.panel.on_form import choose, row_menu
+from tests.ui.user_wait import eventually
+from tests.ui.widget.on_page import send
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-_ADD = "haybale-testing:node:AddFloatProbeNode"
+_VISUAL = "haybale-testing:node:VisualProbeNode"  # its note wire is styled (TestVisualStyle)
+_ADD = "haybale-testing:node:AddFloatProbeNode"  # its float wire has no style
+_REROUTE = "haywire-core:node:RerouteNode"
+_ANNOTATION = "haywire-core:node:AnnotationNode"  # its arrows have a style of their own (AnnotationStyle)
+_BOUNDS = SelectionBoundsEvent(left=10.0, top=200.0, right=110.0, bottom=260.0)
 
+_PINS_ALL = NodeDetail.PINS_ALL.value
+_LABELS = NodeDetail.LABELS.value
+_WIDGETS = NodeDetail.WIDGETS.value
 
-@pytest.fixture
-def graph(library_system) -> BaseGraph:
-    return BaseGraph(filestem="Selection Forms", validation_scheduler=SyncScheduler())
-
-
-def _probe_key() -> str:
-    from haybale_testing.nodes.testbed.visual_probe import VisualProbeNode
-
-    return VisualProbeNode.class_identity.registry_key
-
-
-def _styled_edge(graph):
-    source = make_node(graph, _probe_key(), position=(0, 0))
-    sink = make_node(graph, _probe_key(), position=(300, 0))
-    edge = make_edge(graph, source.node_id, "note_out", sink.node_id, "note_in")
-    graph.force_validation()
-    return edge
+Link = tuple[int, str, int, str]  # (from node, outlet, to node, inlet), by place in the graph's nodes
+_NOTES: Link = (0, "note_out", 1, "note_in")
+_MORE_NOTES: Link = (1, "note_out", 2, "note_in")
 
 
-def _computed_edge(graph):
-    a = make_node(graph, _ADD, position=(0, 0))
-    b = make_node(graph, _ADD, position=(300, 0))
-    edge = make_edge(graph, a.node_id, "result", b.node_id, "value_a")
-    graph.force_validation()
-    return edge
+async def _graph(
+    user: User,
+    studio: Studio,
+    nodes: Sequence[str],
+    links: Sequence[Link] = (),
+    prepare: Callable[[Any], None] | None = None,
+) -> OpenGraph:
+    """A graph of ``nodes`` joined by ``links``, in an editor on screen; ``prepare`` runs before the draw."""
+
+    def wire(entry: Any) -> None:
+        ids = list(entry.graph.node_wrappers)
+        for a, out, b, into in links:
+            assert entry.editor.create_edge(ids[a], out, ids[b], into)
+        entry.graph.force_validation()  # an edge takes its wire's style bag once the graph validates
+        if prepare is not None:
+            prepare(entry)
+
+    opened = await open_graph_editor(user, studio, nodes=nodes, prepare=wire)
+    opened.entry.graph.force_validation()  # the studio's tick has run since the graph was made
+    opened.entry.editor.history_manager.clear()  # as opened from its file
+    return opened
 
 
-def _ctx(graph, nodes=(), edges=(), routed=True):
-    state = SimpleNamespace(
-        active_graph=graph,
-        active_route=edit_route(None) if routed else None,
-        selected_nodes={n.node_id for n in nodes},
-        selected_edges={e.edge_id for e in edges},
+def _nodes(opened: OpenGraph) -> list[Any]:
+    return [opened.entry.graph.get_node_wrapper(n) for n in opened.nodes]
+
+
+def _edges(opened: OpenGraph) -> list[Any]:
+    return list(opened.entry.graph.edge_wrappers.values())
+
+
+async def _toolbar(user: User, nodes: Sequence[Any] = (), edges: Sequence[Any] = ()) -> Popup:
+    """Select ``nodes`` and ``edges`` as the canvas reports a click; the toolbar over them."""
+    node_ids = [n.node_id for n in nodes]
+    edge_ids = [e.edge_id for e in edges]
+    browser_sends(
+        user,
+        SelectionChangedEvent(
+            selectedNodes=node_ids,
+            selectedEdges=edge_ids,
+            activeNodeId=node_ids[0] if node_ids else "",
+            activeEdgeId=edge_ids[0] if edge_ids and not node_ids else "",
+        ),
     )
-    return SimpleNamespace(data={EditState: state})
+    browser_sends(user, _BOUNDS)
+    client = user.client
+    assert client is not None
+
+    def popups() -> list[Popup]:
+        return [el for el in client.elements.values() if isinstance(el, Popup) and el.is_open]
+
+    assert await eventually(lambda: len(popups()) == 1)
+    (toolbar,) = popups()
+    return toolbar
 
 
-# ---------------------------------------------------------------------------
+def _form_icon(toolbar: Popup) -> ui.button | None:
+    """The icon that drops the form (Appearance or Style, whichever applies), live or greyed."""
+    found = [
+        el
+        for el in toolbar.descendants()
+        if isinstance(el, ui.button) and el.props.get("icon") == hui.icon.theme
+    ]
+    return found[0] if found else None
+
+
+def _greyed(toolbar: Popup, icon: ui.button) -> bool:
+    """Whether the icon is drawn greyed, with a reason (the design guide, §8).
+
+    Greyed: under the ``hw-disabled`` wrapper and taking no pointer; the reason is the wrapper's tooltip.
+    """
+    assert icon.parent_slot is not None
+    wrapper = icon.parent_slot.parent
+    tips = [
+        el
+        for el in toolbar.descendants()
+        if isinstance(el, ui.tooltip) and el.props.get("target") == f"#{wrapper.html_id}" and el.text
+    ]
+    return "hw-disabled" in wrapper.classes and icon.style.get("pointer-events") == "none" and bool(tips)
+
+
+def _row(toolbar: Popup, field: str) -> ui.element:
+    """The row of ``field`` in the form the icon drops."""
+    icon = _form_icon(toolbar)
+    assert icon is not None, "the toolbar offers the form"
+    (row,) = [el for el in icon.descendants() if el.props.get("data-field") == field]
+    return row
+
+
+def _width(toolbar: Popup) -> NumberDrag:
+    (drag,) = [el for el in _row(toolbar, "width").descendants() if isinstance(el, NumberDrag)]
+    return drag
+
+
+def _set_width(user: User, toolbar: Popup, value: float) -> None:
+    """Set the Style form's width as the browser does once the user typed or dragged it."""
+    send(user, _width(toolbar), "update:modelValue", value)
+
+
+def _detail(toolbar: Popup) -> ui.select:
+    (select,) = [el for el in _row(toolbar, "detail").descendants() if isinstance(el, ui.select)]
+    return select
+
+
+def _pick_detail(user: User, toolbar: Popup, value: str) -> None:
+    """Pick ``value`` in the Appearance form's Detail, as the browser sends the option's place."""
+    select = _detail(toolbar)
+    send(user, select, "update:modelValue", {"value": list(select.options).index(value)})
+
+
+def _saved_props(wrapper: Any) -> dict[str, Any]:
+    """The node's props as a save writes them: only the values the node holds of its own."""
+    return wrapper.serialize()["node_data"]["props"]["values"]
+
+
+def _style_width(edge: Any) -> float:
+    return float(edge.style.width)
+
+
+def _set_edge_width(width: float, edge: int = 0) -> Callable[[Any], None]:
+    """A ``prepare`` giving the graph's ``edge``-th edge a width of its own, as a file that saved one."""
+
+    def prepare(entry: Any) -> None:
+        target = list(entry.graph.edge_wrappers.values())[edge]
+        owner = setting_owner(entry.graph, target.style)
+        assert owner is not None
+        assert entry.editor.set_settings([owner], "width", width)
+
+    return prepare
+
+
+def _set_node_detail(detail: str, node: int = 0) -> Callable[[Any], None]:
+    """A ``prepare`` giving the graph's ``node``-th node a Detail of its own."""
+
+    def prepare(entry: Any) -> None:
+        target = list(entry.graph.node_wrappers.values())[node]
+        owner = setting_owner(entry.graph, target.node.props)
+        assert owner is not None
+        assert entry.editor.set_settings([owner], "detail", detail)
+
+    return prepare
+
+
+def _set_graph_detail(detail: str) -> Callable[[Any], None]:
+    def prepare(entry: Any) -> None:
+        entry.graph.props.detail = detail
+
+    return prepare
+
+
+def _both(*prepares: Callable[[Any], None]) -> Callable[[Any], None]:
+    def prepare(entry: Any) -> None:
+        for each in prepares:
+            each(entry)
+
+    return prepare
+
+
+# =============================================================================
 # Edge Style
-# ---------------------------------------------------------------------------
+# =============================================================================
 
 
-def test_one_styled_edge_edits_its_own_bag(graph):
-    edge = _styled_edge(graph)
-    subject = edge_style_subject(_ctx(graph, edges=[edge]))
-    assert subject.status == "own"
-    assert subject.bags == [edge.style]
+async def test_one_styled_edge_edits_its_own_style(user, studio):
+    """The form shows the edge's own width, not a default, and writes the edge."""
+    opened = await _graph(user, studio, [_VISUAL, _VISUAL], [_NOTES], prepare=_set_edge_width(4.0))
+    (edge,) = _edges(opened)
+    toolbar = await _toolbar(user, edges=[edge])
+    assert _width(toolbar).value == 4.0
+
+    _set_width(user, toolbar, 6.0)
+
+    assert _style_width(edge) == 6.0
 
 
-def test_several_styled_edges_get_a_neutral_form(graph):
-    first, second = _styled_edge(graph), _styled_edge(graph)
-    subject = edge_style_subject(_ctx(graph, edges=[first, second]))
-    assert subject.status == "neutral"
-    assert subject.bag_class is type(first.style)
-    assert {id(b) for b in subject.bags} == {id(first.style), id(second.style)}
+async def test_several_styled_edges_share_a_form_of_defaults_whose_change_sets_every_edge(user, studio):
+    opened = await _graph(user, studio, [_VISUAL] * 3, [_NOTES, _MORE_NOTES], prepare=_set_edge_width(4.0))
+    edges = _edges(opened)
+    toolbar = await _toolbar(user, edges=edges)
+    assert _width(toolbar).value == type(edges[0].style)().width, "the style's default, not one edge's"
+
+    _set_width(user, toolbar, 6.0)
+
+    assert [_style_width(e) for e in edges] == [6.0, 6.0]
 
 
-def test_an_unstyled_edge_among_styled_ones_greys_with_a_reason(graph):
-    subject = edge_style_subject(_ctx(graph, edges=[_styled_edge(graph), _computed_edge(graph)]))
-    assert subject.status == "greyed"
-    assert subject.reason
+async def test_a_reset_on_the_shared_form_resets_every_edge(user, studio):
+    opened = await _graph(user, studio, [_VISUAL] * 3, [_NOTES, _MORE_NOTES])
+    edges = _edges(opened)
+    toolbar = await _toolbar(user, edges=edges)
+    _set_width(user, toolbar, 6.0)
+    assert all("width" in e.style_values() for e in edges)
+
+    choose(user, row_menu(_row(toolbar, "width")).reset)
+
+    assert [e.style_values().get("width") for e in edges] == [None, None]
 
 
-def test_only_unstyled_edges_hide_it(graph):
-    assert edge_style_subject(_ctx(graph, edges=[_computed_edge(graph)])).status == "hidden"
+async def test_an_unstyled_edge_among_styled_ones_greys_the_style_with_a_reason(user, studio):
+    opened = await _graph(
+        user, studio, [_VISUAL, _VISUAL, _ADD, _ADD], [_NOTES, (2, "result", 3, "value_a")]
+    )
+    toolbar = await _toolbar(user, edges=_edges(opened))
+
+    icon = _form_icon(toolbar)
+
+    assert icon is not None
+    assert _greyed(toolbar, icon)
+    assert not [el for el in icon.descendants() if el.props.get("data-field")], "no form to edit"
 
 
-def test_nodes_and_edges_together_hide_style(graph):
-    edge = _styled_edge(graph)
-    node = make_node(graph, _ADD, position=(0, 300))
-    assert edge_style_subject(_ctx(graph, nodes=[node], edges=[edge])).status == "hidden"
+async def test_edges_of_two_style_types_grey_the_style_with_a_reason(user, studio):
+    opened = await _graph(
+        user, studio, [_VISUAL, _VISUAL, _ANNOTATION, _ANNOTATION], [_NOTES, (2, "right_0", 3, "left_0")]
+    )
+    edges = _edges(opened)
+    assert len({type(e.style) for e in edges}) == 2
+    toolbar = await _toolbar(user, edges=edges)
+
+    icon = _form_icon(toolbar)
+
+    assert icon is not None
+    assert _greyed(toolbar, icon)
 
 
-# ---------------------------------------------------------------------------
+async def test_nodes_with_a_styled_edge_offer_neither_form(user, studio):
+    """Nodes and edges share no bag to style: neither form, not even greyed."""
+    opened = await _graph(user, studio, [_VISUAL, _VISUAL], [_NOTES])
+
+    toolbar = await _toolbar(user, nodes=_nodes(opened), edges=_edges(opened))
+
+    assert _form_icon(toolbar) is None
+
+
+async def test_a_shared_change_after_the_lock_reaches_no_edge(user, studio):
+    """The route reads the level's mode at the write: a lock refuses even an admin."""
+    opened = await _graph(user, studio, [_VISUAL] * 3, [_NOTES, _MORE_NOTES])
+    edges = _edges(opened)
+    toolbar = await _toolbar(user, edges=edges)
+    with user:
+        opened.session.publish(ToggleLock(binding_id=opened.wrapper.editor_binding_id))
+
+    _set_width(user, toolbar, 6.0)
+
+    assert [e.style_values() for e in edges] == [{}, {}]
+
+
+# =============================================================================
 # Node Appearance
-# ---------------------------------------------------------------------------
+# =============================================================================
 
 
-def test_one_node_edits_its_own_props(graph):
-    node = make_node(graph, _ADD, position=(0, 0))
-    subject = node_appearance_subject(_ctx(graph, nodes=[node]))
-    assert subject.status == "own"
-    assert subject.bags == [node.node.props]
+async def test_one_node_edits_its_own_props(user, studio):
+    """The form shows the node's own Detail, not the graph's, and writes the node."""
+    opened = await _graph(user, studio, [_ADD], prepare=_set_node_detail(_WIDGETS))
+    (node,) = _nodes(opened)
+    toolbar = await _toolbar(user, nodes=[node])
+    assert _detail(toolbar).value == _WIDGETS
+
+    _pick_detail(user, toolbar, _PINS_ALL)
+
+    assert node.node.props.detail == _PINS_ALL
 
 
-def test_several_nodes_get_a_neutral_form(graph):
-    nodes = [make_node(graph, _ADD, position=(0, 0)), make_node(graph, _ADD, position=(300, 0))]
-    subject = node_appearance_subject(_ctx(graph, nodes=nodes))
-    assert subject.status == "neutral"
-    assert subject.bag_class is not None
-    assert issubclass(subject.bag_class, NodeProperties)
+async def test_several_nodes_share_a_form_whose_change_sets_every_node(user, studio):
+    opened = await _graph(user, studio, [_ADD, _ADD], prepare=_set_node_detail(_WIDGETS))
+    nodes = _nodes(opened)
+    toolbar = await _toolbar(user, nodes=nodes)
+
+    _pick_detail(user, toolbar, _PINS_ALL)
+
+    assert [n.node.props.detail for n in nodes] == [_PINS_ALL, _PINS_ALL]
 
 
-def test_a_reroute_among_the_nodes_greys_with_a_reason(graph):
-    from haywire.barn.builtin.nodes.reroute import RerouteNode
+async def test_the_shared_node_form_shows_the_graphs_value(user, studio):
+    """What a reset returns each node to."""
+    opened = await _graph(
+        user,
+        studio,
+        [_ADD, _ADD],
+        prepare=_both(_set_graph_detail(_PINS_ALL), _set_node_detail(_WIDGETS)),
+    )
+    toolbar = await _toolbar(user, nodes=_nodes(opened))
 
-    node = make_node(graph, _ADD, position=(0, 0))
-    reroute = make_node(graph, RerouteNode.class_identity.registry_key, position=(300, 0))
-    subject = node_appearance_subject(_ctx(graph, nodes=[node, reroute]))
-    assert subject.status == "greyed"
-    assert subject.reason
-
-
-def test_nodes_and_edges_together_hide_appearance(graph):
-    edge = _styled_edge(graph)
-    node = make_node(graph, _ADD, position=(0, 300))
-    assert node_appearance_subject(_ctx(graph, nodes=[node], edges=[edge])).status == "hidden"
+    assert _detail(toolbar).value == _PINS_ALL
 
 
-# ---------------------------------------------------------------------------
-# The neutral form's fan-out
-# ---------------------------------------------------------------------------
+async def test_a_reroute_among_the_nodes_greys_the_appearance_with_a_reason(user, studio):
+    opened = await _graph(user, studio, [_ADD, _REROUTE])
+    toolbar = await _toolbar(user, nodes=_nodes(opened))
+
+    icon = _form_icon(toolbar)
+
+    assert icon is not None
+    assert _greyed(toolbar, icon)
 
 
-@pytest.fixture
-def route(graph, library_system) -> EditRoute:
-    return edit_route(Editor(graph, library_system.get_node_factory()))
+def _lock_node(entry: Any) -> None:
+    (wrapper,) = entry.graph.node_wrappers.values()
+    owner = setting_owner(entry.graph, wrapper.node.props)
+    assert owner is not None
+    assert entry.editor.set_settings([owner], "locked", True)
 
 
-def _neutral(bag_class, bags, route, graph=None):
-    from haywire.core.di.context import get_settings_registry
+@pytest.mark.parametrize(
+    ("node", "prepare"), [(_REROUTE, None), (_ADD, _lock_node)], ids=["a reroute", "a locked node"]
+)
+async def test_a_lone_reroute_or_locked_node_offers_no_appearance(user, studio, node, prepare):
+    """Neither has an appearance to edit here: not even a greyed icon."""
+    opened = await _graph(user, studio, [node], prepare=prepare)
 
-    neutral = bag_class(registry=get_settings_registry())
-    if graph is not None:
-        neutral._graph = graph
-    neutral._subscribe_settings()
-    neutral._subscribe(fan_out_to(neutral, bags, route))
-    return neutral
+    toolbar = await _toolbar(user, nodes=_nodes(opened))
 
-
-def test_a_change_on_the_neutral_form_is_set_on_every_edge(graph, route):
-    first, second = _styled_edge(graph), _styled_edge(graph)
-    neutral = _neutral(type(first.style), [first.style, second.style], route)
-    neutral.color = "#ff0000"
-    assert first.style.color == "#ff0000"
-    assert second.style.color == "#ff0000"
+    assert _form_icon(toolbar) is None
 
 
-def test_a_reset_on_the_neutral_form_resets_every_edge(graph, route):
-    first, second = _styled_edge(graph), _styled_edge(graph)
-    neutral = _neutral(type(first.style), [first.style, second.style], route)
-    neutral.color = "#ff0000"
-    neutral._reset("color")
-    assert not first.style._is_locally_set("color")
-    assert not second.style._is_locally_set("color")
+async def test_a_graph_change_reaching_the_shared_form_leaves_the_nodes_own_values(user, studio):
+    """The neutral form follows the graph's value; it must not write that to the nodes."""
+    opened = await _graph(user, studio, [_ADD, _ADD], prepare=_set_node_detail(_PINS_ALL))
+    nodes = _nodes(opened)
+    await _toolbar(user, nodes=nodes)
+
+    opened.entry.graph.props.detail = _LABELS  # the graph's Detail, changed in its Graph Settings
+
+    assert _saved_props(nodes[0]).get("detail") == _PINS_ALL
+    assert "detail" not in _saved_props(nodes[1])
 
 
-def test_the_neutral_node_form_shows_the_graphs_value(graph, route):
-    graph.props.detail = NodeDetail.PINS_ALL.value
-    nodes = [make_node(graph, _ADD, position=(0, 0)), make_node(graph, _ADD, position=(300, 0))]
-    neutral = _neutral(NodeProperties, [n.node.props for n in nodes], route, graph=graph)
-    assert neutral.detail == NodeDetail.PINS_ALL.value
+async def test_a_shared_change_marks_every_node_changed(user, studio):
+    opened = await _graph(user, studio, [_ADD, _ADD])
+    nodes = _nodes(opened)
+    toolbar = await _toolbar(user, nodes=nodes)
+    reported: dict[str, ChangeReason] = {}
+    opened.entry.graph.subscribe_to_validation(lambda result: reported.update(result.nodes))
+
+    _pick_detail(user, toolbar, _PINS_ALL)
+    opened.entry.graph.force_validation()  # the studio's tick, which reports what changed
+
+    assert reported == {n.node_id: ChangeReason.NODE_VALUE_CHANGED for n in nodes}
 
 
-def test_a_graph_change_reaching_the_neutral_form_leaves_the_nodes_alone(graph, route):
-    nodes = [make_node(graph, _ADD, position=(0, 0)), make_node(graph, _ADD, position=(300, 0))]
-    nodes[0].node.props.detail = NodeDetail.PINS_ALL.value  # a local override the graph must not clear
-    _neutral(NodeProperties, [n.node.props for n in nodes], route, graph=graph)
-    graph.props.detail = NodeDetail.LABELS.value
-    assert nodes[0].node.props._is_locally_set("detail")
-    assert nodes[0].node.props.detail == NodeDetail.PINS_ALL.value
+async def test_a_shared_change_is_one_undo_step_for_every_node(user, studio):
+    opened = await _graph(user, studio, [_ADD] * 3, prepare=_set_node_detail(_WIDGETS, node=1))
+    nodes = _nodes(opened)
+    toolbar = await _toolbar(user, nodes=nodes)
+    editor = opened.entry.editor
 
+    _pick_detail(user, toolbar, _PINS_ALL)
 
-def test_a_neutral_change_marks_every_node(graph, route):
-    nodes = [make_node(graph, _ADD, position=(0, 0)), make_node(graph, _ADD, position=(300, 0))]
-    graph.force_validation()
-    neutral = _neutral(NodeProperties, [n.node.props for n in nodes], route, graph=graph)
-    seen: list = []
-    graph.subscribe_to_validation(seen.append)
-
-    neutral.detail = NodeDetail.PINS_ALL.value
-
-    marked = {node_id: reason for result in seen for node_id, reason in result.nodes.items()}
-    assert marked == {n.node_id: ChangeReason.NODE_VALUE_CHANGED for n in nodes}
-    assert all(n.node.props.detail == NodeDetail.PINS_ALL.value for n in nodes)
-
-
-def test_a_form_edit_is_one_undo_step(graph, library_system):
-    config = UndoConfig(enable_auto_grouping=False, enable_action_merging=True)
-    editor = Editor(graph, library_system.get_node_factory(), undo_config=config)
-    route = edit_route(editor)
-    nodes = [make_node(graph, _ADD, position=(i * 300, 0)) for i in range(3)]
-    graph.force_validation()
-    bags = [n.node.props for n in nodes]
-    bags[1].detail = NodeDetail.WIDGETS.value  # one bag starts with its own value
-    neutral = _neutral(NodeProperties, bags, route, graph=graph)
-
-    neutral.detail = NodeDetail.PINS_ALL.value
-    neutral.detail = NodeDetail.LABELS.value  # same field, within 3 s: amends
-
-    assert all(b.detail == NodeDetail.LABELS.value for b in bags)
-    assert editor.undo() is True
-    # one undo restores every bag to its own first old value
-    assert bags[1].detail == NodeDetail.WIDGETS.value
-    assert not bags[0]._is_locally_set("detail")
-    assert not bags[2]._is_locally_set("detail")
-    assert editor.can_undo() is False
-    # redo replays the amended (latest) value on every bag
-    assert editor.redo() is True
-    assert all(b.detail == NodeDetail.LABELS.value for b in bags)
-
-
-def test_a_refused_neutral_change_reaches_no_bag(graph, library_system):
-    route = edit_route(Editor(graph, library_system.get_node_factory()), LevelMode.OPERATE)
-    first, second = _styled_edge(graph), _styled_edge(graph)
-    neutral = _neutral(type(first.style), [first.style, second.style], route)
-
-    assert route.set_setting(neutral, "color", "#ff0000", minimum=LevelMode.EDIT) is False
-    neutral.color = "#00ff00"  # a neutral write that skipped the route still reaches no bag
-
-    assert not first.style._is_locally_set("color")
-    assert not second.style._is_locally_set("color")
-
-
-# ---------------------------------------------------------------------------
-# No route: a graph-document bag is never drawn writable
-# ---------------------------------------------------------------------------
-
-
-def test_without_a_route_both_forms_are_hidden(graph):
-    edge = _styled_edge(graph)
-    node = make_node(graph, _ADD, position=(0, 300))
-    assert edge_style_subject(_ctx(graph, edges=[edge], routed=False)).status == "hidden"
-    assert node_appearance_subject(_ctx(graph, nodes=[node], routed=False)).status == "hidden"
-
-
-def test_an_own_form_without_a_route_draws_no_row(graph, monkeypatch):
-    from unittest.mock import MagicMock
-
-    from haybale_graph_editor.panels import _selection_forms as forms
-
-    drawn = MagicMock()
-    monkeypatch.setattr(forms, "render_settings", drawn)
-    edge = _styled_edge(graph)
-    subject = edge_style_subject(_ctx(graph, edges=[edge]))
-    assert subject.status == "own"
-    forms.render_form(_ctx(graph, edges=[edge], routed=False), subject)
-    drawn.assert_not_called()
-
-
-def test_a_graph_panel_without_a_route_draws_no_row(graph, monkeypatch):
-    from unittest.mock import MagicMock
-
-    from haybale_graph_editor.panels.properties.setting import graph as graph_panel
-
-    drawn = MagicMock()
-    monkeypatch.setattr(graph_panel, "route_for", lambda ctx: None)
-    monkeypatch.setattr(graph_panel, "render_settings", drawn)
-    ctx = SimpleNamespace(data={EditState: SimpleNamespace(active_graph=graph)})
-    graph_panel.GraphSettingsPanel.draw(MagicMock(), ctx, MagicMock())  # type: ignore[arg-type]
-    drawn.assert_not_called()
+    assert [n.node.props.detail for n in nodes] == [_PINS_ALL] * 3
+    assert editor.undo()
+    assert [_saved_props(n).get("detail") for n in nodes] == [None, _WIDGETS, None]
+    assert not editor.can_undo()
+    assert editor.redo()
+    assert [n.node.props.detail for n in nodes] == [_PINS_ALL] * 3
