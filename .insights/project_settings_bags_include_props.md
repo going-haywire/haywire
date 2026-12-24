@@ -1,6 +1,6 @@
 ---
 name: _settings_bags contains props, and settings writes fail silently
-description: NodeProperties extends NodeSettings so every node's _settings_bags includes 13 framework fields under 'props' — generic bag-walks must filter it explicitly. Also, a validator-rejected PROGRAMMATIC settings write is dropped with no exception (the settings panel DOES show inline error chrome); min/max are UI-only hints, not enforced.
+description: NodeProperties extends NodeSettings so every node's _settings_bags includes 13 framework fields under 'props' — generic bag-walks must filter it explicitly. Also, a validator-rejected PROGRAMMATIC settings write is dropped with no exception (the settings panel DOES show inline error chrome); a write outside min/max is dropped the same way, but a loaded value is never checked.
 type: project
 ---
 
@@ -41,8 +41,8 @@ affected** — see "The UI path does surface rejections" below before building a
 workaround.
 
 `setting.__set__` starts with `if not self.validate(value): return` — a value
-failing the field's `validator` is discarded with **no exception, no log, no
-return value**. The write path above it (`SetPropertyAction`, `Editor.set_property`)
+failing the field's `validator`, or outside its `min`/`max`, is discarded with
+**no exception, no log, no return value**. The write path above it (`SetPropertyAction`, `Editor.set_property`)
 therefore reports success:
 
 ```python
@@ -51,17 +51,19 @@ bag.even_int = 7      # silently ignored
 bag.even_int          # 4          <- still 4, and nothing raised
 ```
 
-Separately, **`min`/`max` are NOT enforced on writes** — the descriptor
-docstring says so, and it is easy to misread as validation:
+`validate()` checks `min`/`max` (inclusive, numbers only, so `None` passes) before the
+validator, so a range refusal is just as silent (#638):
 
 ```python
 bag.example_int = 9999   # field declares min=0, max=100
-bag.example_int          # 9999    <- accepted
+bag.example_int          # 3       <- dropped, still the default
 ```
 
-`min`/`max` are UI hints only (folded into `widget_config["properties"]` at
-`__set_name__` time, consumed by the number widget). Use `validator=` for
-runtime enforcement.
+**Loads are not checked.** A saved graph (`Settings._from_dict`) and a settings file
+(`SettingsRegistry._process_entry`) put their values in unchecked, validator and range
+alike, so a hand-edited `settings.json` can still hold an out-of-range value until the
+next write. Code that breaks on such a value clamps it itself
+(`ConsoleBridge.max_history`, `LogEditor._scrollback_lines`).
 
 **Consequence for agent-facing tools:** the only reliable way to know a write
 landed is to read the value back and compare. `haybale-graph-editor_set_property` does
@@ -101,7 +103,7 @@ Both ports and settings keep their UI constraints in the **same** place —
 
 | Key | Appears on | Note |
 |---|---|---|
-| `min` / `max` | numeric settings/ports | folded in at `__set_name__`; UI-only |
+| `min` / `max` | numeric settings/ports | folded in at `__set_name__`; a setting's are also checked on write, a port's are UI-only |
 | `options` | `CHOICES` fields | list, `{value: label}` dict, **or a zero-arg callable** |
 | `vec_meta` | `VEC*` fields | `{length, labels}` |
 

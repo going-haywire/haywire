@@ -52,12 +52,12 @@ class SettingDescriptor:
     _order: int = 0
     """Sort order within a category — lower values appear first."""
 
-    # Widget inference hints (used by properties panel)
+    # The range of a number field: the widget's bounds, and checked on every write.
     _min: Any = None
-    """Minimum allowed value — used as the lower bound for numeric widgets."""
+    """Lowest value a number field accepts, inclusive."""
 
     _max: Any = None
-    """Maximum allowed value — used as the upper bound for numeric widgets."""
+    """Highest value a number field accepts, inclusive."""
 
     _setting_key: str = ""
     """Fully-qualified registry key — set by persistent_setting subclasses at registration."""
