@@ -487,9 +487,9 @@ def shadow[T: IType](src: setting[T], **kwargs: Any) -> setting[T]:
     to tracking. The panel marks a locally set field and offers its reset.
 
     Args:
-        src: The source field, as ``LibrarySettings.field`` or its full key string.
-            It must belong to another class; a sibling raises ``ValueError``. For a
-            graph's field use ``graph()``.
+        src: The source field, as ``LibrarySettings.field``. It must belong to
+            another class; a sibling raises ``ValueError``. For a graph's field use
+            ``graph()``.
         **kwargs: Any other ``setting()`` argument, replacing what the source gives.
 
     Example::
