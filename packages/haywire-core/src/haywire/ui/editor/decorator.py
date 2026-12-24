@@ -40,9 +40,9 @@ def editor(**kwargs: Any):
             any default_slot — choosing a UX-sensible pairing is up to the
             editor author.
         requires: Minimum AccessTier needed to see this editor — an
-            :class:`AccessTier` or its string value ('view', 'edit', 'admin').
-            Defaults to 'edit', so an editor that does not declare is hidden
-            below edit. An unknown value raises ``ValueError`` at
+            :class:`AccessTier` or its string value ('view', 'operate', 'edit',
+            'admin'). Defaults to 'edit', so an editor that does not declare is
+            hidden below edit. An unknown value raises ``ValueError`` at
             class-definition time.
         order: Sort priority within a slot (lower = earlier in the bar).
             Defaults to 100. Editors with equal order fall back to
