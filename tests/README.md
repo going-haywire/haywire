@@ -122,6 +122,20 @@ starts no watcher; a test that turns watching on stops its own watchers.
 The docs generator tests work on a copy under `tmp_path` and run `haywire docs`
 in a subprocess that imports the copy.
 
+### A frozen library system
+
+The `library_system` fixture ends its setup with `gc.collect()` and `gc.freeze()`: everything
+alive then, the session library system first of all, moves to the collector's permanent
+generation, so the full collections NiceGUI's `user` fixture runs before and after each test
+skip it (#620). A frozen object is still freed when its last reference goes, but never by a
+collection, so one in a reference cycle stays for the rest of the worker, and `gc.get_objects()`
+does not list it. A test that checks an object is released (a weak reference that dies, no
+`UINode` left in `gc.get_objects()`) therefore checks objects it built itself, after the freeze,
+and plants the leak once to see the check fail (CS-V9). A graph that runs freezes the heap too,
+until the last graph stops (`haywire.core.execution.gc_freeze`): stop the test's graphs before
+the check. When that last graph stops, `gc.unfreeze()` hands the library system back to the
+collector, and the worker's later tests run slower, not differently.
+
 ## Home and network
 
 **The session has a home folder of its own.** `tests/conftest.py` calls

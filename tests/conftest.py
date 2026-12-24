@@ -5,6 +5,7 @@ Provides fixtures for different test scopes and scenarios.
 
 from __future__ import annotations
 
+import gc
 import importlib
 from collections.abc import Callable, Generator
 from pathlib import Path
@@ -422,8 +423,16 @@ def library_system(project_root: Path, test_library_path: Path):
     set_library_system(service)
     set_global_injector(service.injector)
 
+    # NiceGUI's ``user`` fixture runs a full collection before and after each test, and each one
+    # walked the whole library system: most of a page test's time (#620). Frozen, its objects sit in
+    # the collector's permanent generation, which collections skip (tests/README.md, *A frozen
+    # library system*).
+    gc.collect()
+    gc.freeze()
+
     yield service
 
+    gc.unfreeze()
     # Clear global references
     set_library_system(None)
     set_global_injector(None)
