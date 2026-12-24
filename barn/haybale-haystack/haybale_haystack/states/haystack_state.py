@@ -431,6 +431,9 @@ class HaystackState(AppState):
             - ``None`` on save-with-no-rename (success, identity unchanged)
             - ``str`` (new binding_id) on save-as that renamed the entry
 
+        The graph's queued validation runs first, so an edit made just before
+        the save leaves the saved graph clean.
+
         Side effects on success:
             - writes the graph TOML to disk
             - clears ``entry.unsaved``
@@ -455,6 +458,8 @@ class HaystackState(AppState):
         if target is None:
             return False  # untitled with no explicit path
 
+        # A batch still queued here would run after the save and mark the saved graph unsaved.
+        entry.graph.force_validation()
         success = entry.graph.save_to_file(str(target))
         if not success:
             return False

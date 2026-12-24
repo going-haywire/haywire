@@ -54,6 +54,11 @@ far a run gives up when a worker raises, [worker exceptions](../execution/failur
 
 - Node ids are unique across a graph and every Subgraph beneath it, at any depth, so a node
   is found by id alone and a collapse or expand never remaps one.
+- A validation batch that changes what a save records marks the graph unsaved; a batch of
+  repaints alone does not. A save runs the graph's queued batch before it writes, so an edit
+  made just before the save leaves the saved graph clean. On a running graph a structural
+  batch first waits for the frames in progress, at most 2 s, whether a save or its debounce
+  runs it.
 - A Subgraph definition holds its nodes live: the objects the canvas draws are the ones the
   VM executes, inside a closed Group too.
 - A Subgraph is a graph, with its own settings, Variables and validation; an inner node's

@@ -15,6 +15,7 @@ what the server sent the browser, and the graph.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -34,6 +35,7 @@ from haywire.ui.components.graph.event_definitions import (
     SyncEdgeRemovalEvent,
     SyncNodePositionEvent,
     SyncNodeRemovalEvent,
+    UserResizeEndEvent,
 )
 from tests.graph_editor.real_editor import (
     BrowserLog,
@@ -252,6 +254,83 @@ async def test_a_size_the_stage_measures_is_the_stage_cards_size_only(studio_use
 
     assert (getattr(props, STAGE.width), getattr(props, STAGE.height)) == (321.0, 123.0)
     assert (getattr(props, PATCH.width), getattr(props, PATCH.height)) == patch_size
+
+
+async def _saved_graph(user: Any, studio: Any, path: Path) -> OpenGraph:
+    """One adder in a graph saved to ``path``, then drawn, as a saved graph opens."""
+    from haybale_haystack.states.haystack_state import HaystackState
+
+    def save(entry: Any) -> None:
+        entry.graph.force_validation()
+        assert studio.session.context.app_data[HaystackState].save_graph(entry, save_as=path)
+
+    opened = await open_graph_editor(user, studio, nodes=[_ADD], prepare=save)
+    assert opened.entry.unsaved is False
+    return opened
+
+
+def _measured(user: Any, opened: OpenGraph, width: float, height: float) -> Any:
+    """The browser measures the graph's card at ``width`` by ``height``; return the node's props."""
+    (node,) = opened.nodes
+    measurement = {"nodeId": node, "width": width, "height": height}
+    browser_sends(user, NodesMeasuredEvent(measurements=[measurement]))
+    _ticked(opened)
+    props = opened.entry.graph.get_node_wrapper(node).node.props
+    assert (getattr(props, PATCH.width), getattr(props, PATCH.height)) == (width, height), "the size arrived"
+    return props
+
+
+async def test_a_size_the_browser_measures_leaves_a_saved_graph_saved(studio_user, studio, tmp_path):
+    """The first draw of a saved graph measures every card; the user changed nothing (#418)."""
+    opened = await _saved_graph(studio_user, studio, tmp_path / "g.haywire")
+
+    _measured(studio_user, opened, 256.0, 158.0)
+
+    assert opened.entry.unsaved is False
+
+
+async def test_a_size_the_browser_measures_is_no_undo_step(studio_user, studio, tmp_path):
+    opened = await _saved_graph(studio_user, studio, tmp_path / "g.haywire")
+
+    _measured(studio_user, opened, 256.0, 158.0)
+
+    assert opened.entry.editor.can_undo() is False
+
+
+async def test_the_next_save_writes_the_measured_size(studio_user, studio, tmp_path):
+    from haybale_haystack.states.haystack_state import HaystackState
+    from haywire.core.graph.base import BaseGraph
+    from haywire.core.graph.scheduler import SyncScheduler
+
+    path = tmp_path / "g.haywire"
+    opened = await _saved_graph(studio_user, studio, path)
+    _measured(studio_user, opened, 256.0, 158.0)
+
+    assert studio.session.context.app_data[HaystackState].save_graph(opened.entry)
+
+    reloaded = BaseGraph(validation_scheduler=SyncScheduler())
+    assert reloaded.load_from_file(str(path))
+    wrapper = reloaded.get_node_wrapper(opened.nodes[0])
+    assert wrapper is not None
+    props = wrapper.node.props
+    assert (getattr(props, PATCH.width), getattr(props, PATCH.height)) == (256, 158)
+    reloaded.cleanup()
+
+
+async def test_a_resize_by_the_user_after_the_measurement_marks_the_graph_unsaved(
+    studio_user, studio, tmp_path
+):
+    """A measured size counts for nothing; the same fields set by the resize gadget are an edit."""
+    opened = await _saved_graph(studio_user, studio, tmp_path / "g.haywire")
+    _measured(studio_user, opened, 256.0, 158.0)
+
+    browser_sends(
+        studio_user,
+        UserResizeEndEvent(nodeId=opened.nodes[0], width=300.0, height=180.0, size_adapt="manual"),
+    )
+    _ticked(opened)
+
+    assert opened.entry.unsaved is True
 
 
 # ---------------------------------------------------------------------------

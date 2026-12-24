@@ -17,7 +17,6 @@ the picture shows the numbers, the page's text says what each one is.
 from __future__ import annotations
 
 import json
-import time
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -44,8 +43,6 @@ GRAPH_EDITOR = "haybale-graph-editor:editor:GraphEditor"
 #: The first graph of ``docs/use/first-graph.md``, as its steps leave it.
 HELLO_PATH = "graphs/hello.haywire"
 HELLO_TEXT = "Hello from my first graph"
-#: How long a first drawing may take to send its node sizes.
-SIZES_TIMEOUT_S = 10.0
 
 #: A callout's radius and the least gap between it and its target's edge, in CSS pixels.
 CALLOUT_RADIUS = 14
@@ -142,17 +139,6 @@ class Studio:
     def errors_since(self, cursor: int) -> list[dict[str, Any]]:
         """Return the error ledger's entries logged after ``cursor``."""
         return list(self.call("haybale-studio_get_errors", since_seq=cursor).get("errors", []))
-
-    def graph_entry(self, binding_id: str) -> dict[str, Any]:
-        """Return the Haystack's entry of an open graph (``unsaved``, ``is_executing``, ...).
-
-        Raises:
-            SceneError: no graph of that binding id is open.
-        """
-        for entry in self.call("haybale-haystack_list_graphs").get("open", []):
-            if entry["binding_id"] == binding_id:
-                return dict(entry)
-        raise SceneError(f"no open graph {binding_id}")
 
     def close_all_graphs(self) -> None:
         """Close every open graph, so a scene's Haystack shows only what the scene opens."""
@@ -297,33 +283,9 @@ def hello_graph(studio: Studio) -> str:
         "haybale-graph-editor_operate", binding_id=binding, node_id=text, port_id="value", value=HELLO_TEXT
     )
     studio.call("haybale-graph-editor_arrange", binding_id=binding)
-    binding = str(
+    return str(
         studio.call("haybale-haystack_save_graph", binding_id=binding, save_as=HELLO_PATH)["binding_id"]
     )
-    record_node_sizes(studio, binding)
-    return binding
-
-
-def record_node_sizes(studio: Studio, binding_id: str) -> None:
-    """Show a saved graph once and save it again, so a later picture shows it saved.
-
-    Until #418 is fixed, the first time a browser draws a node the studio stores the node's
-    measured size in the graph, which marks the graph unsaved. Once the sizes are saved,
-    drawing it again changes nothing.
-
-    Raises:
-        SceneError: the sizes did not arrive.
-    """
-    page = studio.open_page()
-    show_graph(page, binding_id)
-    settle(page)
-    deadline = time.monotonic() + SIZES_TIMEOUT_S
-    while not studio.graph_entry(binding_id)["unsaved"]:
-        if time.monotonic() > deadline:
-            raise SceneError(f"no node size of {binding_id} arrived within {SIZES_TIMEOUT_S} s")
-        time.sleep(0.05)
-    studio.call("haybale-haystack_save_graph", binding_id=binding_id)
-    page.context.close()
 
 
 def first_graph(studio: Studio) -> Shot:
