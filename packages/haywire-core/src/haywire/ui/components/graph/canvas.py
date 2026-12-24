@@ -16,6 +16,7 @@ from nicegui import ui
 
 from haywire.core.access import LevelMode
 from haywire.core.edge.settings import EdgeDefaultSettings
+from haywire.core.errors import report_failure
 from haywire.ui.components.graph.event_definitions import GRAPH_EVENT_REGISTRY, BaseGraphEvent
 from haywire.ui.components.graph.settings import CanvasSettings
 from haywire.ui.components.zoom.settings import EditorPanZoomSettings
@@ -182,22 +183,31 @@ class GraphCanvasVue(ui.element, component="canvas.vue", dependencies=[_GRAPH_EV
         return False if self._stage and name == "hover_scale_enabled" else value
 
     def _handle_canvas_event(self, event_data):
-        """Unified canvas event handler - routes to GraphCanvasManager"""
+        """Decode an event the browser's canvas sent and hand it to ``on_canvas_event``.
+
+        An event of a known type that does not decode is recorded in the error
+        ledger as a ``UI handler`` failure and dropped; an unknown type is
+        logged and dropped.
+        """
         if self._on_canvas_event and hasattr(event_data, "args"):
             event = event_data.args
             event_type = event.get("event_type")
 
-            # Log for debugging
             logger.debug(f"🔄 Vue→Python Event: {event_type} | Data: {event.get('data', {})}")
 
-            # Create event instance from registry
             if event_type in GRAPH_EVENT_REGISTRY:
                 event_class = GRAPH_EVENT_REGISTRY[event_type]
                 try:
                     event_instance = event_class.from_dict(event)
-                    self._on_canvas_event(event_instance)
                 except Exception as e:
-                    logger.error(f"Error creating event instance for {event_type}: {e}")
+                    report_failure(
+                        e,
+                        operation="UI handler",
+                        message=f"Could not decode canvas event {event_type}",
+                        event=event_type,
+                    )
+                    return
+                self._on_canvas_event(event_instance)
             else:
                 logger.warning(f"Unknown event type: {event_type}")
 

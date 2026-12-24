@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import traceback
 from collections.abc import Callable
 
 from nicegui import background_tasks, ui
@@ -34,6 +33,7 @@ from haybale_graph_editor.editors.graph_canvas.handlers.selection_toolbar import
 )
 from haybale_graph_editor.editors.graph_canvas.handlers.visual_layer import VisualLayerHandlers
 from haybale_graph_editor.states.edit_state import EditState
+from haywire.api import report_failure
 from haywire.api.workbench import LevelMode, SelectionMoved
 from haywire.core.graph.edit_route import EditRoute
 from haywire.core.graph.types import ValidationResult
@@ -390,6 +390,9 @@ class GraphCanvasManager:
         moves its nodes on screen back to their model positions, and a refused
         resize end its node back to its model position and size. An event in
         ``POINTER_GESTURE_EVENTS`` calls ``on_user_event`` first, refused or not.
+
+        A handler that raises is toasted; a failure is also recorded in the
+        error ledger as a ``UI handler`` failure, a ``Refusal`` is not.
         """
         if self._on_user_event is not None and type(event) in POINTER_GESTURE_EVENTS:
             self._on_user_event()
@@ -411,9 +414,17 @@ class GraphCanvasManager:
             try:
                 handler(event)
             except Exception as e:
-                logger.error(f"❌ Error calling handler for {event_type}: {e}")
+                report_failure(
+                    e,
+                    operation="UI handler",
+                    message=f"Handler for canvas event {event_type} failed",
+                    graph_id=self.route.graph.graph_id,
+                    event=event_type,
+                    handler=handler_name,
+                    session_id=self._session.session_id,
+                    principal=self._session.context.principal,
+                )
                 ui.notify(f"Error while processing {event.description}: {e}", type="negative")
-                traceback.print_exc()
         else:
             logger.warning(f"No handler found for event type: {event_type}")
 

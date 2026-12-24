@@ -1156,3 +1156,82 @@ def test_render_tab_into_vertical_fallback_draws_icon(monkeypatch):
 
     # Vertical fallback draws an icon (default 'extension' — identity has no icon).
     assert any(kind == "icon" for kind, _ in created)
+
+
+# ---------------------------------------------------------------------------
+# A failing lifecycle call reaches the error ledger (#406)
+# ---------------------------------------------------------------------------
+
+import pytest  # noqa: E402
+
+from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger  # noqa: E402
+
+
+@pytest.fixture
+def ledger():
+    """A ledger of the test's own, so the entries it reads are the test's."""
+    previous = get_error_ledger()
+    fresh = ErrorLedger(max_entries=5)
+    set_error_ledger(fresh)
+    yield fresh
+    set_error_ledger(previous)
+
+
+class _RaisesInOneCallCls:
+    """An editor whose ``raising`` call raises; the others succeed."""
+
+    class_identity = SimpleNamespace(
+        registry_key="every:editor:1",
+        label="Every",
+        default_slot=SlotName.EDIT,
+        opens=None,
+    )
+    raising = ""
+
+    def __init__(self, wrapper):
+        self.wrapper = wrapper
+
+    def _maybe_raise(self, call: str) -> None:
+        if call == self.raising:
+            raise RuntimeError(f"{call} boom")
+
+    def draw(self, context, container):
+        self._maybe_raise("draw")
+
+    def on_focus(self, context):
+        self._maybe_raise("on_focus")
+
+    def on_blur(self, context):
+        self._maybe_raise("on_blur")
+
+    async def handle_close_request(self):
+        self._maybe_raise("request_close")
+        return True
+
+
+_LIFECYCLE_CALLS = {
+    "draw": lambda w: w.draw(cast(Any, _FakePanel())),
+    "on_focus": lambda w: w.on_focus(),
+    "on_blur": lambda w: w.on_blur(),
+    "request_close": lambda w: _run_async(w.request_close()),
+}
+
+
+@pytest.mark.parametrize("call", list(_LIFECYCLE_CALLS))
+def test_a_lifecycle_call_that_raises_is_recorded_once_in_the_error_ledger(call, ledger):
+    """The tab keeps the error as ``error_runtime``, the same entry the Errors editor shows (#406)."""
+    editor_cls = type("_Raises", (_RaisesInOneCallCls,), {"raising": call})
+    w = _wrapper(
+        editor_key="every:editor:1",
+        editor_cls=editor_cls,
+        registry=EditorRegistry(),
+        session=_make_session(),
+    )
+    if call != "on_focus":
+        w.on_focus()  # builds the editor, as activating its tab does
+
+    _LIFECYCLE_CALLS[call](w)
+
+    (entry,) = ledger.query().entries
+    assert entry.registry_key == "every:editor:1"
+    assert w.state.error_runtime is entry

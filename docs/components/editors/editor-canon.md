@@ -72,9 +72,10 @@ its registration.
   redraw (the open panels above) is set in `__init__`.
 - **Redraw with `@redraw_on`, act with `@react_on`.** A `@redraw_on` handler may be empty;
   the editor redraws after each one that matches, so two handlers on one signal draw it
-  twice: give a signal one `@redraw_on` handler. A handler that raises redraws nothing. A
-  `@react_on` handler redraws nothing unless it calls `self.wrapper.redraw()`. Handlers
-  run on every matching signal, also for a tab in the background, so keep them cheap.
+  twice: give a signal one `@redraw_on` handler. A handler that raises redraws nothing; its
+  error is in the Errors editor. A `@react_on` handler redraws nothing unless it calls
+  `self.wrapper.redraw()`. Handlers run on every matching signal, also for a tab in the
+  background, so keep them cheap.
 - **Change the UI on the event loop only.** `draw()`, the handlers and a hot reload of
   the editor's class reach the editor there, whatever thread the reload came from. Work of
   yours on another thread (a download, a device watch, a registry's lifecycle batch you

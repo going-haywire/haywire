@@ -1,9 +1,9 @@
 """EditorWrapper — complete lifecycle management for Haywire editors.
 
 Mirrors NodeWrapper's philosophy: the wrapper owns the editor instance,
-captures errors per phase into EditorWrapperState, self-subscribes to the
-editor registry for hot-reload events, and is the source of truth for
-"is this editor healthy?".
+captures errors per phase into EditorWrapperState and records them in the
+error ledger, self-subscribes to the editor registry for hot-reload events,
+and is the source of truth for "is this editor healthy?".
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from nicegui import ui
 
+from haywire.core.errors import report_failure
 from haywire.core.errors.haywire_exception import HaywireException
 from haywire.core.registry.lifecycle_event import LifeCycleEvent
 from haywire.core.session.handlers import discover_handlers
@@ -399,9 +400,10 @@ class EditorWrapper:
         The closure resolves the method by name on ``self._instance`` so
         subclass overrides hit; calls it with ``(ctx, event)``; and — if
         the binding's kind is ``"redraw_on"`` — calls ``self.redraw()``
-        after the handler returns. A handler exception is captured into
-        ``state.error_runtime`` and goes no further: it is not recorded in the
-        error ledger and nothing displays it. The next handler still fires.
+        after the handler returns. A handler that raises, a ``Refusal`` included,
+        is recorded in the error ledger as a ``Signal handler`` failure and kept
+        as ``state.error_runtime``; no redraw follows, and the next handler
+        still fires.
 
         Idempotent in the sense that callers may call it after a successful
         ``_instantiate``; not idempotent if called twice without a matching
@@ -464,20 +466,44 @@ class EditorWrapper:
             try:
                 method(ctx, event)
             except Exception as exc:
-                self._state.error_runtime = HaywireException.from_exception(
-                    exception=exc,
-                    operation=f"Editor {kind}",
-                    message=(f"{kind} handler '{method_name}' raised in editor '{self.editor_key}'"),
-                ).enrich(registry_key=self.editor_key)
-                # Do not redraw on failure: the redraw would re-run draw()
-                # with stale or invalid state. The error stays on the state:
-                # nothing displays error_runtime and it is not recorded in
-                # the error ledger.
+                # Recorded as the bus records a failing subscriber: this catch keeps it from the bus.
+                self._report_runtime_error(
+                    exc,
+                    operation="Signal handler",
+                    message=f"{kind} handler '{method_name}' raised in editor '{self.editor_key}'",
+                    signal=type(event).__name__,
+                    handler=f"{type(instance).__qualname__}.{method_name}",
+                )
+                # No redraw on failure: it would re-run draw() with stale or invalid state.
                 return
             if kind == "redraw_on":
                 self.redraw()
 
         return _dispatch
+
+    def _report_runtime_error(self, exc: Exception, *, operation: str, message: str, **context: Any) -> None:
+        """Record ``exc`` in the error ledger with this tab's context and keep it as ``state.error_runtime``.
+
+        A ``Refusal`` is recorded too: the wrapper has no one to show it to.
+        """
+        # getattr: a detached wrapper's session may lack these, and this runs inside an except.
+        error = report_failure(
+            exc,
+            operation=operation,
+            message=message,
+            refusals_fail=True,
+            registry_key=self.editor_key,
+            binding=self.editor_binding_id,
+            session_id=getattr(self._session, "session_id", None),
+            principal=getattr(getattr(self._session, "context", None), "principal", None),
+            **context,
+        )
+        if error is None:
+            # report_failure failed to record; the tab still keeps the error.
+            error = HaywireException.from_exception(
+                exception=exc, operation=operation, message=message
+            ).enrich(registry_key=self.editor_key)
+        self._state.error_runtime = error
 
     def _unsubscribe_event_handlers(self) -> None:
         """Drop every decorator-derived bus subscription this wrapper owns.
@@ -504,11 +530,10 @@ class EditorWrapper:
 
         Lazy-instantiates the editor if needed. If instantiation fails (or
         editor_cls is None), renders a minimal placeholder pointing the
-        user to the error log; the rich error info is published via
-        HaywireException's error queue.
+        user to the error log, where the failure is recorded.
 
-        Runtime exceptions in the editor's draw() are captured into
-        state.error_runtime; nothing is rendered after the exception.
+        An exception in the editor's draw() is recorded in the error ledger
+        and kept as state.error_runtime; nothing is rendered after it.
         """
         try:
             panel.clear()
@@ -525,13 +550,9 @@ class EditorWrapper:
         try:
             self._instance.draw(self._session.context, panel)
         except Exception as exc:
-            error = HaywireException.from_exception(
-                exception=exc,
-                operation="Editor Draw",
-                message=f"draw() raised in editor '{self.editor_key}'",
-            ).enrich(registry_key=self.editor_key)
-            error.log(logger)
-            self._state.error_runtime = error
+            self._report_runtime_error(
+                exc, operation="Editor Draw", message=f"draw() raised in editor '{self.editor_key}'"
+            )
 
     def render_tab_into(self, *, orientation: Literal["horizontal", "vertical"]) -> None:
         """Render the editor's tab interior into the current NiceGUI slot.
@@ -547,9 +568,9 @@ class EditorWrapper:
         When the wrapper has no usable instance — ``editor_cls`` failed to
         load, or instantiation raised — a minimal class-derived fallback is
         rendered (icon for vertical / icon and label for horizontal) so a broken tab
-        stays visible and closeable. Exceptions from the editor's
-        ``draw_tab`` are captured into ``state.error_runtime`` (mirroring
-        :meth:`draw`) and the same fallback is drawn.
+        stays visible and closeable. An exception from the editor's
+        ``draw_tab`` is recorded as :meth:`draw`'s is, and the same fallback
+        is drawn.
 
         The slot draws the dirty marker and close button *around* this call;
         they are never this method's concern.
@@ -562,13 +583,9 @@ class EditorWrapper:
         try:
             self._instance.draw_tab(self._session.context, orientation=orientation)
         except Exception as exc:
-            error = HaywireException.from_exception(
-                exception=exc,
-                operation="Editor Draw Tab",
-                message=f"draw_tab() raised in editor '{self.editor_key}'",
-            ).enrich(registry_key=self.editor_key)
-            error.log(logger)
-            self._state.error_runtime = error
+            self._report_runtime_error(
+                exc, operation="Editor Draw Tab", message=f"draw_tab() raised in editor '{self.editor_key}'"
+            )
             self._draw_tab_fallback(orientation)
 
     def _draw_tab_fallback(self, orientation: Literal["horizontal", "vertical"]) -> None:
@@ -595,7 +612,8 @@ class EditorWrapper:
         fires on_focus before draw — editors rely on this ordering to set
         up session context (e.g., a graph editor updates its
         library-supplied SessionState). No-op if instantiation fails
-        (placeholder will render on draw).
+        (placeholder will render on draw). An exception from the editor's
+        ``on_focus`` is recorded as :meth:`draw`'s is.
         """
         if not self._instantiate():
             return
@@ -603,24 +621,23 @@ class EditorWrapper:
         try:
             self._instance.on_focus(self._session.context)
         except Exception as exc:
-            self._state.error_runtime = HaywireException.from_exception(
-                exception=exc,
-                operation="Editor Focus",
-                message=f"on_focus() raised in editor '{self.editor_key}'",
-            ).enrich(registry_key=self.editor_key)
+            self._report_runtime_error(
+                exc, operation="Editor Focus", message=f"on_focus() raised in editor '{self.editor_key}'"
+            )
 
     def on_blur(self) -> None:
-        """Notify the editor that it lost active status in its slot."""
+        """Notify the editor that it lost active status in its slot.
+
+        An exception from the editor's ``on_blur`` is recorded as :meth:`draw`'s is.
+        """
         if self._instance is None:
             return
         try:
             self._instance.on_blur(self._session.context)
         except Exception as exc:
-            self._state.error_runtime = HaywireException.from_exception(
-                exception=exc,
-                operation="Editor Blur",
-                message=f"on_blur() raised in editor '{self.editor_key}'",
-            ).enrich(registry_key=self.editor_key)
+            self._report_runtime_error(
+                exc, operation="Editor Blur", message=f"on_blur() raised in editor '{self.editor_key}'"
+            )
 
     async def request_close(self) -> bool:
         """Ask the editor whether it allows closing.
@@ -630,20 +647,20 @@ class EditorWrapper:
 
         No-op-allows when there's no instance — a broken or unloaded
         wrapper has nothing to ask. If ``handle_close_request`` raises,
-        the error is captured into ``state.error_runtime`` (consistent
-        with draw / on_focus) and the close is allowed — better to lose
-        veto than strand the user with an unclosable tab.
+        the error is recorded as :meth:`draw`'s is and the close is
+        allowed — better to lose veto than strand the user with an
+        unclosable tab.
         """
         if self._instance is None:
             return True
         try:
             return bool(await self._instance.handle_close_request())
         except Exception as exc:
-            self._state.error_runtime = HaywireException.from_exception(
-                exception=exc,
+            self._report_runtime_error(
+                exc,
                 operation="Editor Close Request",
                 message=f"handle_close_request() raised in editor '{self.editor_key}'",
-            ).enrich(registry_key=self.editor_key)
+            )
             return True
 
     async def close(self) -> bool:
