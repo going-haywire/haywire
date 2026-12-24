@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from tests.ui.harness.nav import goto_ready
 
@@ -47,8 +47,9 @@ def test_the_header_path_crops_when_narrow_and_shows_in_full_when_wide(page: Pag
     assert host_box
     assert line_box["x"] + line_box["width"] <= host_box["x"] + host_box["width"] + 0.5
 
-    page.evaluate(
-        "() => { document.querySelector('[data-testid=\"header-host\"]').style.width = '1400px'; }"
-    )
-    _fit_is(page, "fit === 'full'")
-    assert _shown(page) == full
+    # Widened on the server: the page renders again once ready, and a width written in the
+    # browser would go back to 300 px (.insights/feedback_nicegui42_style_reapplied.md).
+    page.get_by_test_id("widen").click()
+    line = page.locator(_LINE)
+    expect(line).to_have_attribute("data-hw-fit", "full")
+    expect(line).to_have_text(full)
