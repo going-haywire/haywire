@@ -1,27 +1,24 @@
 [[graphs]]
-path = "graphs/webcam.haywire"
+volume = "haywire-core:volume:examples"
+path = "haybale-example/loop.haywire"
 execute = false
 
 [[graphs]]
-path = "graphs/oakNwebCam.haywire"
+volume = "haywire-core:volume:examples"
+path = "haybale-testing/10x256n_5x224e.haywire"
 execute = false
 
 [[graphs]]
-path = "graphs/loop.haywire"
+volume = "haywire-core:volume:examples"
+path = "haybale-testing/10x512n_5x448e.haywire"
 execute = false
 
 [[graphs]]
-path = "graphs/10x256n_5x224e.haywire"
-execute = false
-
-[[graphs]]
-path = "graphs/10x512n_5x448e.haywire"
-execute = false
-
-[[graphs]]
-path = "graphs/any_and_nonde.haywire"
+volume = "haywire-core:volume:examples"
+path = "haybale-testing/any_and_nonde.haywire"
 execute = false
 
 [haystack]
 name = "haystack"
-active_graph = "graphs/any_and_nonde.haywire"
+active_volume = "haywire-core:volume:examples"
+active_graph = "haybale-testing/any_and_nonde.haywire"

@@ -1,19 +1,9 @@
 [[graphs]]
-path = "graphs/webcam.haywire"
-execute = false
-
-[[graphs]]
-path = "graphs/loop.haywire"
-execute = false
-
-[[graphs]]
-path = "graphs/empty.haywire"
-execute = false
-
-[[graphs]]
-path = "graphs/oakNwebCam.haywire"
+volume = "haywire-core:volume:examples"
+path = "haybale-example/loop.haywire"
 execute = false
 
 [haystack]
 name = "Master"
-active_graph = "graphs/oakNwebCam.haywire"
+active_volume = "haywire-core:volume:examples"
+active_graph = "haybale-example/loop.haywire"

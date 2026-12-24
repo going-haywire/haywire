@@ -13,8 +13,157 @@
       "haybale-image:type:RGB_IMAGE"
     ]
   ],
-  "examples": {},
-  "files": [],
+  "examples": {
+    "images.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-core",
+        "haybale-image"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:ListFilesNode": [
+          "execute",
+          "files",
+          "next"
+        ],
+        "haybale-core:node:PrintNode": [
+          "exec",
+          "message"
+        ],
+        "haybale-core:node:ShutdownEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:StepArrayNode": [
+          "array",
+          "item",
+          "next",
+          "start",
+          "step"
+        ],
+        "haybale-core:node:TickEmitNode": [
+          "callback_names",
+          "start",
+          "stop"
+        ],
+        "haybale-core:node:TickEventNode": [
+          "exec",
+          "listen_callback"
+        ],
+        "haybale-image:node:ImageInfoNode": [
+          "image",
+          "width"
+        ],
+        "haybale-image:node:LoadImageNode": [
+          "image",
+          "path"
+        ],
+        "haybale-image:node:ViewImageNode": [
+          "exec",
+          "image",
+          "image_out",
+          "next"
+        ]
+      }
+    },
+    "test_metadata_save.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-core",
+        "haybale-image",
+        "haywire-core"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:OutputPathNode": [
+          "path"
+        ],
+        "haybale-core:node:PrintNode": [
+          "exec",
+          "message"
+        ],
+        "haybale-image:node:LoadImageNode": [
+          "image",
+          "path"
+        ],
+        "haybale-image:node:SaveImageNode": [
+          "exec",
+          "image",
+          "next",
+          "path"
+        ],
+        "haywire-core:node:MetadataNode": [
+          "carrier_inlet",
+          "carrier_outlet",
+          "secret_out"
+        ]
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "CREDITS.md",
+      "size": 865
+    },
+    {
+      "path": "assets/format-avif.avif",
+      "size": 4156
+    },
+    {
+      "path": "assets/format-bmp.bmp",
+      "size": 768054
+    },
+    {
+      "path": "assets/format-gif.gif",
+      "size": 25711
+    },
+    {
+      "path": "assets/format-jpg.jpg",
+      "size": 21548
+    },
+    {
+      "path": "assets/format-png.png",
+      "size": 110446
+    },
+    {
+      "path": "assets/format-tga.tga",
+      "size": 390016
+    },
+    {
+      "path": "assets/format-tif.tif",
+      "size": 258650
+    },
+    {
+      "path": "assets/format-webp.webp",
+      "size": 11624
+    },
+    {
+      "path": "assets/painting-wheat-field.jpg",
+      "size": 565865
+    },
+    {
+      "path": "assets/photo-fusine-lake.jpg",
+      "size": 456865
+    },
+    {
+      "path": "assets/test/metadata/meta_image.png",
+      "size": 20336
+    },
+    {
+      "path": "images.haywire",
+      "size": 37188
+    },
+    {
+      "path": "test_metadata_save.haywire",
+      "size": 28336
+    }
+  ],
   "library": "haybale-image",
   "nodes": {
     "haybale-image:node:ImageEventNode": {
@@ -82,6 +231,9 @@
       ]
     },
     "haybale-image:node:ImageInfoNode": {
+      "examples": [
+        "images.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -146,6 +298,10 @@
       ]
     },
     "haybale-image:node:LoadImageNode": {
+      "examples": [
+        "images.haywire",
+        "test_metadata_save.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -186,6 +342,9 @@
       ]
     },
     "haybale-image:node:SaveImageNode": {
+      "examples": [
+        "test_metadata_save.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -286,6 +445,9 @@
       ]
     },
     "haybale-image:node:ViewImageNode": {
+      "examples": [
+        "images.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -372,7 +534,7 @@
   },
   "schema": 1,
   "source": {
-    "examples": "",
+    "examples": "examples/haybale-image/",
     "origin": "https://github.com/going-haywire/haywire",
     "path": "barn/haybale-image",
     "ref": "v0.6.11"
