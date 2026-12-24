@@ -1075,9 +1075,6 @@
   "new": 1,
   "private": 7
  },
- "tests/ui/skin/test_detail_render.py": {
-  "private": 6
- },
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
