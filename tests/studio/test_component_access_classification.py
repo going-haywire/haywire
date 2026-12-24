@@ -36,20 +36,19 @@ VIEW_EDITORS = {
     "AudioDevicesEditor",
     "ComponentDocsEditor",
     "ErrorsEditor",
-    "FileViewerEditor",
     "GraphEditor",
     "HaystackEditor",
-    "LazyFileBrowserEditor",
     "LogEditor",
     "ModelsEditor",
     "PropertiesEditor",
     "QuestionnaireEditor",
     "ShortcutsEditor",
 }
-ADMIN_EDITORS = {"RosterEditor", "VolumesEditor"}
+#: The file editors need admin as well (#657): edit changes graphs, not the project's code.
+ADMIN_EDITORS = {"CodeEditor", "FileViewerEditor", "LazyFileBrowserEditor", "RosterEditor", "VolumesEditor"}
 
-#: Panels a principal below edit reaches: the account menu, the file browser's viewer entry, and
-#: the Properties editor's inspector tabs, read-only below edit (ADR 0060).
+#: Panels a principal below edit reaches: the account menu, and the Properties editor's inspector
+#: tabs, read-only below edit (ADR 0060).
 INSPECTOR_PANELS = {
     "EdgeAdapterChainPanel",
     "EdgeErrorsPanel",
@@ -71,15 +70,16 @@ INSPECTOR_PANELS = {
 }
 VIEW_PANELS = {
     "DeveloperModePanel",
-    "GraphFileSectionPanel",
     "LogoutPanel",
     "OpenActivityPanel",
-    "OpenInFileViewerMenuPanel",
 } | INSPECTOR_PANELS
 ADMIN_PANELS = {
     "CloneToLibraryMenuPanel",
     "EditMacroMenuPanel",
+    "GraphFileSectionPanel",
     "NewNodeToolbarPanel",
+    "OpenInCodeEditorMenuPanel",
+    "OpenInFileViewerMenuPanel",
     "OpenRosterPanel",
     "RotateSecretPanel",
     "SaveNewMacroMenuPanel",
@@ -90,7 +90,6 @@ ADMIN_PANELS = {
 
 #: Editors and panels at the edit default, listed so that a new one has to be looked at.
 EDIT_EDITORS = {
-    "CodeEditor",
     "ComponentSourceEditor",
     "HistoryEditor",
     "LibraryBrowserEditor",
@@ -169,7 +168,6 @@ EDIT_PANELS = {
     "NodeSkinSettingsPanel",
     "NodeSourceMenuPanel",
     "NodeThemeMenuPanel",
-    "OpenInCodeEditorMenuPanel",
     "OpenInHaystackMenuPanel",
     "PastePanel",
     "PinEditMenuPanel",
@@ -270,13 +268,6 @@ def test_the_tables_name_only_registered_components(editors, panels) -> None:
     assert (VIEW_PANELS | EDIT_PANELS | ADMIN_PANELS) - set(panels) == set()
 
 
-@pytest.mark.integration
-def test_the_file_menu_offers_only_the_viewer_below_edit(panels) -> None:
-    assert required_tier(panels["OpenInFileViewerMenuPanel"]) is AccessTier.VIEW
-    assert required_tier(panels["OpenInCodeEditorMenuPanel"]) is AccessTier.EDIT
-    assert required_tier(panels["OpenInHaystackMenuPanel"]) is AccessTier.EDIT
-
-
 #: The Properties tabs of the app's own settings: unstamped global settings, edited from edit up.
 APP_SETTINGS_TABS = (AppSettingsSurface, ExecutionInspectorSurface, CanvasSettingsSurface, DebugSurface)
 
@@ -355,6 +346,35 @@ async def test_a_viewer_is_not_shown_an_edit_editor(
 
     assert (binding(share) in tabs_in(studio_user, share.class_identity.default_slot)) is shown
     assert binding(properties) in tabs_in(studio_user, properties.class_identity.default_slot)
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+@pytest.mark.parametrize(("tier_held", "shown"), [(AccessTier.EDIT, False), (AccessTier.ADMIN, True)])
+@pytest.mark.parametrize("name", ["LazyFileBrowserEditor", "FileViewerEditor", "CodeEditor"])
+async def test_the_file_editors_are_shown_from_admin_on(
+    studio_user, studio, open_shell, tier, editors, tmp_path, name: str, tier_held: AccessTier, shown: bool
+) -> None:
+    """The file editors need admin (#657): edit changes graphs, not the project's code (security.md §9).
+
+    Files is in the action bar from the shell's first draw; the File Viewer and the Code Editor
+    open on a file, as the Files menu's rows reveal them.
+    """
+    from haywire.ui.editor.identity import OpenBehavior
+
+    editor = editors[name]
+    script = tmp_path / "script.py"
+    script.write_text("print('hi')\n")
+    tier(tier_held)
+    await open_shell()
+
+    document = None
+    if editor.class_identity.opens is OpenBehavior.ON_PAYLOAD:
+        document = str(script)
+        with studio_user:
+            studio.session.publish(Reveal(editor=editor, binding_id=document, label=script.name))
+
+    assert (binding(editor, document) in tabs_in(studio_user, editor.class_identity.default_slot)) is shown
 
 
 @pytest.mark.integration

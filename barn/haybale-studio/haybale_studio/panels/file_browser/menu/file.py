@@ -18,6 +18,9 @@ What can be done with a graph lives on ``GraphFileMenu``, not here: other lists 
 graphs (Component Detail's examples) open that menu on its own, without the file's
 editors. haybale-haystack's OpenInHaystackMenuPanel is one of its panels, kept in
 that library because it depends on HaystackState.
+
+Each panel here needs ``admin``, as the Files editor and the editors they open do: the
+file editors are for whoever changes the project's code (docs/guides/security.md §9).
 """
 
 from __future__ import annotations
@@ -40,14 +43,14 @@ if TYPE_CHECKING:
     description="For a graph file, what can be done with the graph (Load into Haystack, …), on top.",
     icon=hui.icon.graph,
     order=10,
-    requires=AccessTier.VIEW,
+    requires=AccessTier.ADMIN,
 )
 class GraphFileSectionPanel(BasePanel):
     """For a graph file, what can be done with the graph (Load into Haystack, …), on top.
 
     A hosting panel: it draws ``GraphFileMenu``'s panels in place and nothing of its own,
-    and that surface decides whether the file is a graph. Open to every tier: each of
-    its panels names its own.
+    and that surface decides whether the file is a graph. It needs ``admin``, as the
+    Files editor it is drawn in does; each of its panels names its own tier as well.
     """
 
     actions: FileActions
@@ -63,6 +66,7 @@ class GraphFileSectionPanel(BasePanel):
     description="Open an editable text file in the CodeEditor.",
     icon=hui.icon.edit,
     order=20,
+    requires=AccessTier.ADMIN,
 )
 class OpenInCodeEditorMenuPanel(BasePanel):
     """Open an editable text file in the CodeEditor."""
@@ -109,7 +113,7 @@ class OpenInCodeEditorMenuPanel(BasePanel):
     description="Open any file in the read-only FileViewerEditor (catch-all fallback).",
     icon=hui.icon.library_component,
     order=30,
-    requires=AccessTier.VIEW,
+    requires=AccessTier.ADMIN,
 )
 class OpenInFileViewerMenuPanel(BasePanel):
     """Open any file in the read-only FileViewerEditor (catch-all fallback)."""

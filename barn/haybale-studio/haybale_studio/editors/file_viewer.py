@@ -46,7 +46,7 @@ _LANGUAGE_MAP: dict = {
     default_slot=SlotName.EDIT,
     opens=OpenBehavior.ON_PAYLOAD,
     description="Displays the contents of a file selected in the Files browser.",
-    requires=AccessTier.VIEW,
+    requires=AccessTier.ADMIN,
 )
 class FileViewerEditor(BaseEditor):
     """Renders file contents in the middle area.
