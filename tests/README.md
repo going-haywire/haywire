@@ -62,6 +62,10 @@ loop is running`. `tests/tiers_apart.py` stops a `worksteal` run whose selection
 before its first test, and names the two commands. A serial run of both is safe, and so is one
 under `--dist load`, which hands out tests in collection order. One coverage report over both
 tiers: the second call takes `--cov-append` (*Tests* in `docs/guides/development.md`).
+A coverage run that `addopts`' `--maxfail=5` stops still prints a whole report, over a part of the
+tier that differs from run to run under `-n 4`. A run meant for a comparison takes `--maxfail=0`,
+and is compared only with one whose pass count matches
+([.insights/project_coverage_run_stopped_at_maxfail.md](../.insights/project_coverage_run_stopped_at_maxfail.md)).
 
 ### A parallel hang is a real bug, not flakiness
 

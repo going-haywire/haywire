@@ -349,6 +349,18 @@ class LineMap:
     failed: set[str]  # tests that failed without a mutant: never used to judge one
 
 
+def _own_env(**extra: str) -> dict[str, str]:
+    """The environment of a pytest this script starts: the caller's, without its coverage run's.
+
+    Under a caller's coverage, ``COVERAGE_FILE`` overrides the ``data_file`` of the mapping run's
+    config: that run wrote into the caller's data, read back nothing, and planned no mutant
+    (#653). ``COVERAGE_PROCESS_START`` or ``COVERAGE_PROCESS_CONFIG`` would measure a mutant's
+    tests into it too.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("COVERAGE_", "COV_CORE_"))}
+    return env | extra
+
+
 def map_tests(paths: Iterable[str], test_args: Sequence[str], root: Path = ROOT) -> LineMap:
     """Run the tests once with coverage per test, over ``paths`` only."""
     paths = list(paths)
@@ -359,7 +371,7 @@ def map_tests(paths: Iterable[str], test_args: Sequence[str], root: Path = ROOT)
         cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
                "--cov", f"--cov-config={rc}", "--cov-context=test", "--cov-report=",
                f"--junitxml={xml}", *test_args]  # fmt: skip
-        code = subprocess.run(cmd, cwd=root, stdout=subprocess.DEVNULL).returncode
+        code = subprocess.run(cmd, cwd=root, env=_own_env(), stdout=subprocess.DEVNULL).returncode
         if code not in (0, 1):
             raise SystemExit(f"the instrumented test run exited {code}: {' '.join(cmd)}")
         cov = CoverageData(str(data))
@@ -448,7 +460,7 @@ def _run_tests(tests: Sequence[str], root: Path, timeout: float) -> tuple[str, s
     """Run ``tests`` in a process group of their own: ``(outcome, the output's tail)``."""
     with tempfile.NamedTemporaryFile("w", suffix=".args", delete=False) as args:
         args.write("\n".join(tests))
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    env = _own_env(PYTHONDONTWRITEBYTECODE="1")
     cmd = [
         sys.executable,
         "-m",
