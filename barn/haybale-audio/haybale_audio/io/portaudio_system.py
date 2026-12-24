@@ -7,7 +7,8 @@ per host API. ``catalogue`` keeps the entries that work and works out what each 
 from what PortAudio reports.
 
 PortAudio reads its device list once, when it starts; ``refresh`` restarts it, which it can only
-while no stream of the process is open.
+while no stream of the process is open. Every call that reads the device list holds ``_PORTAUDIO``,
+as the restart does: a query while another thread restarts PortAudio crashes the process.
 """
 
 from __future__ import annotations
@@ -59,9 +60,11 @@ FALLBACK_CHUNK = 256
 #: Seconds the blocking fallback's threads sleep while the device has no room, or no input.
 FALLBACK_WAIT_S = 0.002
 
-#: Held while a stream opens and while PortAudio restarts, so a refresh cannot pull the device list
-#: from under a stream being opened.
-_PORTAUDIO = threading.Lock()
+#: Held while PortAudio restarts, while a stream opens, and while anything reads the device list: a
+#: query during a restart crashes the process (a segmentation fault, #641). Reentrant: a stream opens
+#: and its device is looked up in one hold, so a restart cannot renumber the devices in between.
+#: Taken last: nothing holding it takes another lock of haybale-audio.
+_PORTAUDIO = threading.RLock()
 
 
 class PortAudioSystem:
@@ -71,13 +74,14 @@ class PortAudioSystem:
         try:
             import sounddevice as sd  # optional: needs the PortAudio library
 
-            host_apis = list(sd.query_hostapis())
-            devices = list(sd.query_devices())
-            index = default_index(kind, host_apis, sys.platform)
-            if index is None:
-                index = int(sd.default.device[0 if kind == "input" else 1])
-                if index < 0:
-                    index = int(sd.query_devices(kind=kind)["index"])
+            with _PORTAUDIO:
+                host_apis = list(sd.query_hostapis())
+                devices = list(sd.query_devices())
+                index = default_index(kind, host_apis, sys.platform)
+                if index is None:
+                    index = int(sd.default.device[0 if kind == "input" else 1])
+                    if index < 0:
+                        index = int(sd.query_devices(kind=kind)["index"])
         except Exception:
             # Optional feature: without PortAudio the list is empty and the default device is used.
             logger.debug("no %s devices listed", kind, exc_info=True)
@@ -208,7 +212,8 @@ class PortAudioOutputBackend:
         import sounddevice as sd  # optional: needs the PortAudio library
 
         try:
-            info = sd.query_devices(_index(device, "output"), "output")
+            with _PORTAUDIO:
+                info = sd.query_devices(_index(device, "output"), "output")
         except ValueError as exc:  # no device of that name
             raise _open_refusal("output", device, exc) from exc.with_traceback(None)
         return int(info["default_samplerate"]), int(info["max_output_channels"])
@@ -218,9 +223,9 @@ class PortAudioOutputBackend:
     ) -> OutputStream:
         import sounddevice as sd  # optional: needs the PortAudio library
 
-        index = _index(device, "output")
         rt = rt_library()
         with _PORTAUDIO:
+            index = _index(device, "output")
             try:
                 if rt is not None:
                     return RtOutput(
@@ -339,10 +344,12 @@ class PortAudioInputBackend:
         import sounddevice as sd  # optional: needs the PortAudio library
 
         try:
-            info = sd.query_devices(_index(device, "input"), "input")
+            with _PORTAUDIO:
+                info = sd.query_devices(_index(device, "input"), "input")
+                channels = _capture_channels(sd, info)
         except ValueError as exc:  # no device of that name
             raise _open_refusal("input", device, exc) from exc.with_traceback(None)
-        return int(info["default_samplerate"]), _capture_channels(sd, info)
+        return int(info["default_samplerate"]), channels
 
     def open(
         self,
@@ -355,8 +362,8 @@ class PortAudioInputBackend:
         import sounddevice as sd  # optional: needs the PortAudio library
 
         rt = rt_library()
-        index = _index(device, "input")
         with _PORTAUDIO:
+            index = _index(device, "input")
             try:
                 if rt is not None:
                     return RtInput(
@@ -461,7 +468,9 @@ def _a_stream_is_open(sd: Any) -> bool:
 
 
 def _entries(sd: Any, kind: Kind) -> list[DeviceEntry]:
-    return catalogue(kind, sd.query_devices(), list(sd.query_hostapis()), sys.platform, sound_server())
+    with _PORTAUDIO:
+        devices, host_apis = list(sd.query_devices()), list(sd.query_hostapis())
+    return catalogue(kind, devices, host_apis, sys.platform, sound_server())
 
 
 def _index(device: str | int | None, kind: Kind) -> str | int | None:
@@ -473,7 +482,9 @@ def _index(device: str | int | None, kind: Kind) -> str | int | None:
     import sounddevice as sd  # optional: needs the PortAudio library
 
     if device is None:
-        return default_index(kind, list(sd.query_hostapis()), sys.platform)
+        with _PORTAUDIO:
+            host_apis = list(sd.query_hostapis())
+        return default_index(kind, host_apis, sys.platform)
     if not isinstance(device, str):
         return device
     entry = find(device, _entries(sd, kind))
@@ -492,6 +503,7 @@ def _extra_settings(sd: Any, index: str | int | None, kind: Kind) -> Any:
     """Return the host API settings the stream needs: WASAPI converts the sample rate."""
     if not isinstance(index, int):
         return None
-    api = sd.query_hostapis(sd.query_devices(index, kind)["hostapi"])["name"]
+    with _PORTAUDIO:
+        api = sd.query_hostapis(sd.query_devices(index, kind)["hostapi"])["name"]
     # WASAPI's shared mode refuses any rate but the device's own unless it converts.
     return sd.WasapiSettings(auto_convert=True) if api == WASAPI else None

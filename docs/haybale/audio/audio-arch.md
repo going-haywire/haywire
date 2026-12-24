@@ -232,6 +232,12 @@ format and the dropouts once there are any.
   no setting. A dry Audio Mixer input ramps to silence, and a cut one cross-fades; a dry Device
   Out ring plays silence at once, since the device's callback only reads it.
 - **A revive names the device it suspends**, or fails with the reason: never a guess.
+- **PortAudio is never read while it restarts.** Every query of its device list, every stream
+  open and the restart hold one lock (`_PORTAUDIO`, `haybale_audio/io/portaudio_system.py`); a
+  query during a restart crashes the process with a segmentation fault, not an exception (#641).
+- **A disabled Audio devices state leaves no thread of its own running**: `on_disable` returns
+  once its watch and its revive threads have ended, waiting for them outside the state's lock,
+  which they take on their way out (#644).
 
 ## What differs per operating system
 

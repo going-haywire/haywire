@@ -302,6 +302,23 @@ def test_a_revive_stops_trying_once_its_users_left(state, system, recording) -> 
     assert state.health("Headset", "input").state == "closed"
 
 
+def test_disabling_the_state_waits_for_its_revives_to_end(state, system, recording) -> None:
+    """A revive thread left running after ``on_disable`` shares the process with whatever runs next,
+    as leftover audio threads did in #593, #610 and #614 (#644).
+    """
+    reviving = threading.Event()
+
+    def slow_revive(kind: str, device: str) -> None:
+        reviving.set()
+        threading.Event().wait(0.1)  # the sound system's call takes a moment: pactl suspends, resumes
+
+    system.revive_result = True
+    system.on_revive = slow_revive
+    assert reviving.wait(10.0), "the silent device is being revived"
+    state.on_disable()
+    assert not any(t.name == STATE_MODULE.REVIVE_THREAD for t in threading.enumerate())
+
+
 def test_under_portaudio_the_revive_opens_the_stream_again(state, system, recording, monkeypatch) -> None:
     monkeypatch.setattr(STATE_MODULE, "REVIVE_RETRY_S", 60.0)  # one try here; the next test tries again
     state.reads_again = True  # macOS and Windows: the devices are read again while no Line is open
