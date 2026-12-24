@@ -11,15 +11,18 @@ libraries' load anyway, for the widgets it draws, so the session costs a few mil
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from typing import Any
 
 import pytest
 from nicegui.testing import User
 from nicegui.testing.user_simulation import user_simulation
 
+from haywire.core.access import AccessTier, access_provider, set_access_provider
 from haywire.core.session.context import SessionContext
+from tests.access_stubs import TierStub
 from tests.graph_editor.real_editor import Studio, discard_pages, studio_session
+from tests.ui.panel.on_panels import PanelLibrary, drop_panel_libraries, write_panel_library
 from tests.ui.panel.render_ctx import make_render_ctx
 
 
@@ -46,6 +49,28 @@ def studio(own_ambient_di: Any, library_system: Any, tmp_path: Any) -> Iterator[
 def ctx(studio: Studio) -> SessionContext:
     """The context of the studio's session, as a panel of its Properties editor receives it."""
     return studio.session.context
+
+
+@pytest.fixture
+def tier() -> Iterator[Callable[[AccessTier], None]]:
+    """Set the tier every principal holds for the rest of the test: ``tier(AccessTier.VIEW)``.
+
+    The studio reads a principal's tier from its roster, a file under ``~/.haywire``; the stub
+    answers in its place. The provider before the test is restored after it.
+    """
+    previous = access_provider()
+    yield lambda held: set_access_provider(TierStub(lambda _name: held))
+    set_access_provider(previous)
+
+
+@pytest.fixture
+def panel_library(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., PanelLibrary]]:
+    """Write a library's panel modules under ``tmp_path`` and scan them: ``panel_library({stem: source})``.
+
+    See ``on_panels.write_panel_library``; the modules are forgotten after the test.
+    """
+    yield lambda modules, registry=None: write_panel_library(tmp_path, monkeypatch, modules, registry)
+    drop_panel_libraries()
 
 
 @pytest.fixture
