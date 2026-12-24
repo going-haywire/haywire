@@ -152,8 +152,8 @@ def test_is_subscribed_to_matches_any_curated_channel(
 
 
 @pytest.mark.unit
-def test_refresh_invokes_runtime_refresh(state_with_workspace, fake_home, monkeypatch) -> None:
-    """refresh() delegates to marketstall.refresh and caches the report."""
+def test_refresh_writes_the_catalog_and_the_report(state_with_workspace, fake_home, monkeypatch) -> None:
+    """refresh() fetches the subscribed stall, writes its library to the project file, keeps the report."""
     state, workspace = state_with_workspace
 
     # Set up a stall subscription in the global marketplace.

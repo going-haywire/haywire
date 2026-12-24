@@ -124,7 +124,7 @@ class MarketplaceState(AppState):
         """Fetch, resolve and write the project file on this thread, then announce the change."""
         try:
             fetched = runtime_fetch_sources(global_path=global_path, project_path=project_path)
-            resolved = runtime_resolve(fetched)
+            resolved = self.resolve(fetched)
             with self._write_lock:
                 # Disabled, or a refresh the user ran has written the file already.
                 if self._disabled or self.last_report is not None:
@@ -209,14 +209,18 @@ class MarketplaceState(AppState):
     # ------------------------------------------------------------------
 
     def refresh(self) -> RefreshReport:
-        """Run the refresh pipeline. Caches the result on self.last_report."""
+        """Run the refresh pipeline. Caches the result on self.last_report.
+
+        Resolves through :meth:`resolve`, as the Refresh flow and the first
+        refresh do, so every path applies the same identity policy.
+        """
         project_path = self._project_path()
         if project_path is None:
             self.last_report = RefreshReport()
             return self.last_report
 
         fetched = runtime_fetch_sources(global_path=self._global_path(), project_path=project_path)
-        resolved = runtime_resolve(fetched)
+        resolved = self.resolve(fetched)
         with self._write_lock:
             report = self.last_report = runtime_apply(fetched, resolved, project_path=project_path)
         return report

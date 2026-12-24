@@ -31,7 +31,11 @@ def _ambient(library_system, tmp_path):
 
 
 def test_installed_component_doc_read_from_wheel():
-    """A component doc for an installed library is read from its module dir."""
+    """A component doc for an installed library is read from its module dir.
+
+    The doc is one haybale-testing ships: a test never writes into ``barn/``, where another worker
+    may be copying the library (tests/README.md, *Shared mutable state*).
+    """
     from pathlib import Path
 
     from haybale_marketplace.farmhands.catalog_tools import MarketplaceGetLibraryDocsTool
@@ -40,17 +44,15 @@ def test_installed_component_doc_read_from_wheel():
     ctx = FarmhandContext()
     registry = ctx.registry(LibraryRegistry)
     folder = registry.get_library_identity("haybale-testing").folder_path
-    docs_dir = Path(folder) / "docs"
-    docs_dir.mkdir(parents=True, exist_ok=True)
-    key = "haybale-testing:node:drilldown_probe"
-    doc_path = docs_dir / doc_filename(key)
-    doc_path.write_text("# Resize\n\nports...", encoding="utf-8")
-    try:
-        result = run_tool(MarketplaceGetLibraryDocsTool, library="haybale-testing", component=key)
-        assert "Resize" in result["text"]
-        assert result["source"] == "installed"
-    finally:
-        doc_path.unlink()
+    key = "haybale-testing:adapter:BoolToIntAdapter"
+    shipped = (Path(folder) / "docs" / doc_filename(key)).read_text(encoding="utf-8")
+
+    assert shipped, "the library ships the doc"
+
+    result = run_tool(MarketplaceGetLibraryDocsTool, library="haybale-testing", component=key)
+
+    assert shipped in result["text"]
+    assert result["source"] == "installed"
 
 
 @pytest.mark.anyio
