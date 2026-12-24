@@ -290,6 +290,11 @@ class MenuWidget(BaseWidget):
       option (committed with Enter). A value that is not an option, typed or
       loaded, is shown as an extra option of this widget only; the declared
       options never change.
+    - ``show_value`` (bool): If ``True``, a value that is not an option is shown
+      as an extra option of this widget only, for as long as it is the value:
+      once the value changes, the extra option leaves the list. Suits a menu
+      that is fed values it may not list. Ignored with ``multiple`` or
+      ``new_value_mode``.
 
     Example::
 
@@ -302,10 +307,14 @@ class MenuWidget(BaseWidget):
         MenuWidget.config(properties={'options': known_sources, 'refresh': find_sources})
         # Suggestions, plus any typed value:
         MenuWidget.config(properties={'options': ['auto', 'cpu'], 'new_value_mode': 'add-unique'})
+        # A fed value that is not an option is shown while it is the value:
+        MenuWidget.config(properties={'options': ['One', 'Two'], 'show_value': True})
     """
 
     def build(self) -> Any:
         props = self._config.get("properties", {})
+        # The value this widget lists beyond its options, or None.
+        self._listed_value: Any = None
         kwargs: dict[str, Any] = {"options": self._resolve_options(), "value": None}
 
         for prop in ["clearable", "multiple", "new_value_mode"]:
@@ -363,6 +372,7 @@ class MenuWidget(BaseWidget):
             return
         # NiceGUI shows a value its new options lack as empty, though the model still holds it.
         current = element.value if isinstance(element.value, list) else [element.value]
+        self._listed_value = None
         for value in current:
             if value is None or value == "" or value in options:
                 continue
@@ -370,11 +380,42 @@ class MenuWidget(BaseWidget):
                 options[value] = value
             else:
                 options.append(value)
+            self._listed_value = value
         element.set_options(options)
 
     def on_model_changed(self, value: Any) -> None:
-        self._show_custom_value(PrimitiveUnwrappingConverter().to_view(value))
+        view = PrimitiveUnwrappingConverter().to_view(value)
+        self._show_custom_value(view)
+        self._show_current_value(view)
         super().on_model_changed(value)
+
+    def _show_current_value(self, value: Any) -> None:
+        """With ``show_value``, list *value* when it is not an option, and drop the value listed before."""
+        element = self.ui_element
+        props = self._config.get("properties", {})
+        if element is None or not props.get("show_value"):
+            return
+        if props.get("multiple") or props.get("new_value_mode"):
+            return
+        options = element.options
+        listed = self._listed_value
+        if listed == value:
+            return
+        if listed is not None:
+            if isinstance(options, dict):
+                options.pop(listed, None)
+            else:
+                options.remove(listed)
+            self._listed_value = None
+        if value is not None and value != "" and value not in options:
+            if isinstance(options, dict):
+                options[value] = value
+            else:
+                options.append(value)
+            self._listed_value = value
+        elif listed is None:
+            return
+        element.update()
 
     def _show_custom_value(self, value: Any) -> None:
         """Add *value* to this widget's options when it accepts typed values and *value* is not one."""

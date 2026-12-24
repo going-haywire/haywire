@@ -176,8 +176,7 @@ async def test_a_menu_lists_a_fed_value_only_while_it_is_the_value(cards, graph,
         port.set_value("Four")
     assert _menu(card).options == ["One", "Two", "Three", "Four"]
 
-    select = _menu(card)
-    send(user, select, "update:modelValue", {"value": select.options.index("Two"), "label": "Two"})
+    send(user, _menu(card), "update:modelValue", {"value": 1, "label": "Two"})  # the second item listed
     assert port.get_value() == "Two"
     assert _menu(card).options == ["One", "Two", "Three"]
 

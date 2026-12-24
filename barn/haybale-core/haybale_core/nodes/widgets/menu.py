@@ -21,9 +21,10 @@ class MenuNode(BaseWidgetNode):
     """A drop-down that sends the text of the item picked.
 
     Edit the items in *Options*; they can also be promoted to an inlet. A text
-    arriving at *In* is shown and sent on, even one that is not among the options.
-    Last write wins, so a fed menu is a display. When the feeding edge goes, the
-    menu keeps its last item.
+    arriving at *In* is shown and sent on, even one that is not among the options:
+    the menu lists such a text while it shows it, and drops it from the list once
+    another item is picked or arrives. Last write wins, so a fed menu is a display.
+    When the feeding edge goes, the menu keeps its last item.
     """
 
     value_type = CHOICES
@@ -41,4 +42,4 @@ class MenuNode(BaseWidgetNode):
         )
 
     def _widget_properties(self) -> dict[str, Any]:
-        return {"options": list(cast("list[str]", self.menu.options))}
+        return {"options": list(cast("list[str]", self.menu.options)), "show_value": True}

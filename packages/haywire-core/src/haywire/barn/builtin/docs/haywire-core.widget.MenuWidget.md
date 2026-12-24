@@ -27,6 +27,11 @@ Config options (via ``MenuWidget.config(properties={...})``):
   option (committed with Enter). A value that is not an option, typed or
   loaded, is shown as an extra option of this widget only; the declared
   options never change.
+- ``show_value`` (bool): If ``True``, a value that is not an option is shown
+  as an extra option of this widget only, for as long as it is the value:
+  once the value changes, the extra option leaves the list. Suits a menu
+  that is fed values it may not list. Ignored with ``multiple`` or
+  ``new_value_mode``.
 
 Example::
 
@@ -39,3 +44,5 @@ Example::
     MenuWidget.config(properties={'options': known_sources, 'refresh': find_sources})
     # Suggestions, plus any typed value:
     MenuWidget.config(properties={'options': ['auto', 'cpu'], 'new_value_mode': 'add-unique'})
+    # A fed value that is not an option is shown while it is the value:
+    MenuWidget.config(properties={'options': ['One', 'Two'], 'show_value': True})
