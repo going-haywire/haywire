@@ -5562,11 +5562,9 @@
 <li><strong>A class in no library</strong> gets the builtin library inside the <code>haywire</code> package, and the
   synthetic <code>__system__</code> library anywhere else.</li>
 <li><strong>The <code>Library</code> class comes first.</strong> A package's components must be decorated after its
-  <code>Library</code> class is defined; one keyed <code>__system__</code> before it is refused with an
-  <code>ImportError</code> when the <code>Library</code> is defined. Until
-  <a href="https://github.com/going-haywire/haywire/issues/460">#460</a> is fixed, a component in a
-  library inside the <code>haywire</code> package that is decorated early silently gets the builtin
-  key instead.</li>
+  <code>Library</code> class is defined; one keyed before it (<code>__system__</code>, or the builtin library
+  inside the <code>haywire</code> package) is refused with an <code>ImportError</code> when the <code>Library</code> is
+  defined (<a href="https://github.com/going-haywire/haywire/issues/460">#460</a>).</li>
 </ul>
 <p><strong>Considered.</strong></p>
 <ul>

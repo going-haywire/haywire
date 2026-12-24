@@ -5835,9 +5835,8 @@ never watched.</p>
   and its library part is the library whose package holds the component's module: moving a
   file into another library moves its key, with no code changed (<a href="../../../adr/0107-a-components-key-names-the-library-that-holds-its-module/">ADR 0107</a>). A class in no library gets
   the builtin library inside the <code>haywire</code> package, and <code>__system__</code> anywhere else. A
-  component decorated before its <code>Library</code> class is refused with an <code>ImportError</code>; until
-  <a href="https://github.com/going-haywire/haywire/issues/460">#460</a> is fixed, one in a library
-  inside the <code>haywire</code> package silently gets the builtin key instead.</li>
+  component decorated before its <code>Library</code> class is refused with an <code>ImportError</code>, inside
+  the <code>haywire</code> package as anywhere else.</li>
 <li>The builtin library is always loaded before any other, so a library uses its types
   without declaring it. A folder library, the builtin one included, cannot be disabled
   until <a href="https://github.com/going-haywire/haywire/issues/404">#404</a> is fixed.</li>
