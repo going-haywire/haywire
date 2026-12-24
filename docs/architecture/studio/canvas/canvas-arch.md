@@ -40,6 +40,9 @@ talk through one protocol of typed events.
   drag or resize snaps back to the model.
 - Every edit a canvas makes goes through the session's edit route for its level
   ([ADR 0055](../../../adr/0055-every-user-edit-takes-the-edit-route.md)).
+- The size the browser measures on a card's auto axis is no edit: it is written to the
+  node's props without the edit route, so it is no undo step and leaves the graph saved, and
+  the next save writes it. A resize with the gadget is an edit like any other.
 - Each handler declares the lowest level mode it runs in. The browser starts only the
   gestures the current mode allows, from the same table, and Python checks it again on
   arrival ([ADR 0060](../../../adr/0060-the-browser-projects-the-route.md),

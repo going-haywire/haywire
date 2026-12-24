@@ -190,6 +190,18 @@ def test_a_saved_graph_with_no_edits_has_nothing_to_save(haystack, tmp_path):
     assert haystack.unsaved_entries() == []
 
 
+async def test_a_save_right_after_an_edit_leaves_the_graph_saved(studio_user, haystack, tmp_path):
+    """An edit's validation still queued at the save, run after it, marked the saved graph unsaved (#418)."""
+    entry = saved(haystack, tmp_path / "graphs" / "g.haywire", [ADD])
+    entry.editor.create_wrapper(ADD, position=(400.0, 0.0))
+    assert entry.unsaved is False, "the edit's validation waits for its debounce"
+
+    assert haystack.save_graph(entry)
+    entry.graph.force_validation()  # what the debounce runs a moment later
+
+    assert entry.unsaved is False
+
+
 def test_an_untitled_graph_is_not_saved_without_a_path(haystack):
     entry = haystack.create_new()
 

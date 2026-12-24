@@ -978,9 +978,9 @@ class VisualLayerHandlers:
         made 200+ node graphs unusable.
 
         Each write goes straight to ``props`` (NOT through the editor) so it is
-        not undoable and does not trigger a card redraw — it lands on the size
-        subscriber (UINode._on_size_field_change), which only restyles the
-        slot. Epsilon-gated ~1px so sub-pixel jitter doesn't churn props; the
+        not undoable, leaves the graph saved, and does not trigger a card
+        redraw — it lands on the size subscriber (UINode._on_size_field_change),
+        which only restyles the slot. Epsilon-gated ~1px so sub-pixel jitter doesn't churn props; the
         client applies the same epsilon so unchanged sizes never reach here.
         """
         for measurement in event.measurements:
