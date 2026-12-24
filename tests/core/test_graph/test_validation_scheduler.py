@@ -54,14 +54,15 @@ def test_scheduler_protocol_is_runtime_checkable():
 
 
 def test_reschedule_cancels_previous_handle():
-    """A second schedule cancels the first — the debounce contract.
+    """A second mark cancels the first mark's debounced run and leaves the window's cap pending (#309).
 
-    Uses a recording scheduler that captures handles so we can assert the
-    earlier one was cancelled when a new mark arrives before it fired.
+    Uses a recording scheduler that captures each handle with its delay, so the
+    debounce's runs (50 ms) and the cap (250 ms) can be told apart.
     """
 
     class _RecordingHandle:
-        def __init__(self) -> None:
+        def __init__(self, delay_seconds: float) -> None:
+            self.delay_seconds = delay_seconds
             self.cancelled = False
 
         def cancel(self) -> None:
@@ -70,13 +71,11 @@ def test_reschedule_cancels_previous_handle():
     class _RecordingScheduler:
         def __init__(self) -> None:
             self.handles: list[_RecordingHandle] = []
-            self.fns: list[Callable[[], object]] = []
 
         def schedule(self, delay_seconds: float, fn: Callable[[], object]) -> _RecordingHandle:
-            # Capture but do NOT run fn — we want a "pending" run to cancel.
-            handle = _RecordingHandle()
+            # Captures without running fn, so each run stays pending to be cancelled.
+            handle = _RecordingHandle(delay_seconds)
             self.handles.append(handle)
-            self.fns.append(fn)
             return handle
 
     sched = _RecordingScheduler()
@@ -85,9 +84,10 @@ def test_reschedule_cancels_previous_handle():
     graph._validation.mark_node_dirty("n1", ChangeReason.NODE_REDRAW_REQUESTED)
     graph._validation.mark_node_dirty("n2", ChangeReason.NODE_REDRAW_REQUESTED)
 
-    assert len(sched.handles) == 2
-    assert sched.handles[0].cancelled is True, "first pending run must be cancelled on reschedule"
-    assert sched.handles[1].cancelled is False
+    debounces = [h for h in sched.handles if round(h.delay_seconds, 6) == 0.05]
+    caps = [h for h in sched.handles if round(h.delay_seconds, 6) == 0.25]
+    assert [h.cancelled for h in debounces] == [True, False], "the first pending run is cancelled"
+    assert [h.cancelled for h in caps] == [False], "one cap per window, kept by a later mark"
 
 
 def test_a_subgraph_adopts_its_host_s_scheduler():
