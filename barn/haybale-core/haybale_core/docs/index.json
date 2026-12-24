@@ -5,11 +5,82 @@
       "haybale-core:type:ARRAY"
     ]
   ],
-  "examples": {},
-  "files": [],
+  "examples": {
+    "execution_groups_live.haywire": {
+      "description": "ADR 0064 + multiple event nodes per type. Expect 8 flows in 5 execution groups.",
+      "label": "Execution groups live check",
+      "libraries": [
+        "haybale-core"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:LoggerNode": [
+          "done",
+          "exec",
+          "message"
+        ],
+        "haybale-core:node:ShutdownEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:TextNode": [
+          "value"
+        ],
+        "haybale-core:node:TickEmitNode": [
+          "callback_names",
+          "start",
+          "stop"
+        ],
+        "haybale-core:node:TickEventNode": [
+          "exec",
+          "listen_callback"
+        ]
+      }
+    },
+    "loop_break.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-core"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:ForLoopNode": [
+          "break_loop",
+          "completed",
+          "execute",
+          "index",
+          "loop_body",
+          "stopped"
+        ],
+        "haybale-core:node:PrintNode": [
+          "done",
+          "exec",
+          "message"
+        ]
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "execution_groups_live.haywire",
+      "size": 41341
+    },
+    {
+      "path": "loop_break.haywire",
+      "size": 14019
+    }
+  ],
   "library": "haybale-core",
   "nodes": {
     "haybale-core:node:BeginPlayEventNode": {
+      "examples": [
+        "execution_groups_live.haywire",
+        "loop_break.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -420,6 +491,9 @@
       ]
     },
     "haybale-core:node:ForLoopNode": {
+      "examples": [
+        "loop_break.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -654,6 +728,9 @@
       ]
     },
     "haybale-core:node:LoggerNode": {
+      "examples": [
+        "execution_groups_live.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1023,6 +1100,9 @@
       ]
     },
     "haybale-core:node:PrintNode": {
+      "examples": [
+        "loop_break.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1168,6 +1248,9 @@
       ]
     },
     "haybale-core:node:ShutdownEventNode": {
+      "examples": [
+        "execution_groups_live.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1481,6 +1564,9 @@
       ]
     },
     "haybale-core:node:TextNode": {
+      "examples": [
+        "execution_groups_live.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1509,6 +1595,9 @@
       ]
     },
     "haybale-core:node:TickEmitNode": {
+      "examples": [
+        "execution_groups_live.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1586,6 +1675,9 @@
       ]
     },
     "haybale-core:node:TickEventNode": {
+      "examples": [
+        "execution_groups_live.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1657,7 +1749,7 @@
   "parents": {},
   "schema": 1,
   "source": {
-    "examples": "",
+    "examples": "examples/haybale-core/",
     "origin": "https://github.com/going-haywire/haywire",
     "path": "barn/haybale-core",
     "ref": "v0.6.11"

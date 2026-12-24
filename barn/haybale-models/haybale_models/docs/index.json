@@ -1,10 +1,39 @@
 {
   "adapters": [],
-  "examples": {},
-  "files": [],
+  "examples": {
+    "models.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-core",
+        "haybale-models"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:PrintNode": [
+          "exec",
+          "message"
+        ],
+        "haybale-models:node:ResolveModelNode": [
+          "path"
+        ]
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "models.haywire",
+      "size": 7987
+    }
+  ],
   "library": "haybale-models",
   "nodes": {
     "haybale-models:node:ResolveModelNode": {
+      "examples": [
+        "models.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -60,7 +89,7 @@
   "parents": {},
   "schema": 1,
   "source": {
-    "examples": "",
+    "examples": "examples/haybale-models/",
     "origin": "https://github.com/going-haywire/haywire",
     "path": "barn/haybale-models",
     "ref": "v0.6.11"

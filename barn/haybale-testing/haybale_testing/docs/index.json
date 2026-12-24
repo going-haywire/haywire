@@ -13,8 +13,227 @@
       "haybale-testing:type:TEST_FLOAT"
     ]
   ],
-  "examples": {},
-  "files": [],
+  "examples": {
+    "10x128n_5x112e.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing"
+      ],
+      "uses": {
+        "haybale-testing:node:PerformanceProbeNode": [
+          "exec",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "trigger"
+        ]
+      }
+    },
+    "10x192n_5x168e.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing"
+      ],
+      "uses": {
+        "haybale-testing:node:PerformanceProbeNode": [
+          "exec",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "trigger"
+        ]
+      }
+    },
+    "10x256n_5x224e.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing"
+      ],
+      "uses": {
+        "haybale-testing:node:PerformanceProbeNode": [
+          "exec",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "trigger"
+        ]
+      }
+    },
+    "10x512n_5x448e.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing"
+      ],
+      "uses": {
+        "haybale-testing:node:PerformanceProbeNode": [
+          "exec",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "trigger"
+        ]
+      }
+    },
+    "10x64n_56x5e.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing"
+      ],
+      "uses": {
+        "haybale-testing:node:PerformanceProbeNode": [
+          "exec",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "trigger"
+        ]
+      }
+    },
+    "10x64n_sub.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing",
+        "haywire-core"
+      ],
+      "uses": {
+        "haybale-testing:node:AddPortProbeNode": [],
+        "haybale-testing:node:PerformanceProbeNode": [
+          "exec",
+          "float_inlet_2",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "float_outlet_7",
+          "float_outlet_9",
+          "trigger"
+        ],
+        "haywire-core:node:GraphNode": [
+          "in_exec",
+          "in_float_inlet_2",
+          "in_float_inlet_5",
+          "in_float_inlet_6",
+          "in_float_inlet_7",
+          "in_float_inlet_8",
+          "in_float_inlet_9",
+          "in_slot_0",
+          "out_float_outlet_0",
+          "out_float_outlet_1",
+          "out_float_outlet_2",
+          "out_float_outlet_3",
+          "out_float_outlet_4",
+          "out_slot_0",
+          "out_trigger"
+        ],
+        "haywire-core:node:SubgraphInputNode": [
+          "exec",
+          "float_inlet_2",
+          "float_inlet_5",
+          "float_inlet_6",
+          "float_inlet_7",
+          "float_inlet_8",
+          "float_inlet_9",
+          "slot_0"
+        ],
+        "haywire-core:node:SubgraphOutputNode": [
+          "float_outlet_0",
+          "float_outlet_1",
+          "float_outlet_2",
+          "float_outlet_3",
+          "float_outlet_4",
+          "slot_0",
+          "trigger"
+        ]
+      }
+    },
+    "settings.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-testing"
+      ],
+      "uses": {
+        "haybale-testing:node:SettingsProbeNode": []
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "10x128n_5x112e.haywire",
+      "size": 1703935
+    },
+    {
+      "path": "10x192n_5x168e.haywire",
+      "size": 2555191
+    },
+    {
+      "path": "10x256n_5x224e.haywire",
+      "size": 3406447
+    },
+    {
+      "path": "10x512n_5x448e.haywire",
+      "size": 6811951
+    },
+    {
+      "path": "10x64n_56x5e.haywire",
+      "size": 852709
+    },
+    {
+      "path": "10x64n_sub.haywire",
+      "size": 914507
+    },
+    {
+      "path": "settings.haywire",
+      "size": 1912
+    }
+  ],
   "library": "haybale-testing",
   "nodes": {
     "haybale-testing:node:AddFloatProbeNode": {
@@ -58,6 +277,9 @@
       ]
     },
     "haybale-testing:node:AddPortProbeNode": {
+      "examples": [
+        "10x64n_sub.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1438,6 +1660,14 @@
       ]
     },
     "haybale-testing:node:PerformanceProbeNode": {
+      "examples": [
+        "10x128n_5x112e.haywire",
+        "10x192n_5x168e.haywire",
+        "10x256n_5x224e.haywire",
+        "10x512n_5x448e.haywire",
+        "10x64n_56x5e.haywire",
+        "10x64n_sub.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1715,6 +1945,9 @@
       ]
     },
     "haybale-testing:node:SettingsProbeNode": {
+      "examples": [
+        "settings.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1988,7 +2221,7 @@
   },
   "schema": 1,
   "source": {
-    "examples": "",
+    "examples": "examples/haybale-testing/",
     "origin": "",
     "path": "barn/haybale-testing",
     "ref": "v0.6.11"
