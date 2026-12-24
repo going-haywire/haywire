@@ -132,14 +132,24 @@ in a subprocess that imports the copy.
 The `library_system` fixture ends its setup with `gc.collect()` and `gc.freeze()`: everything
 alive then, the session library system first of all, moves to the collector's permanent
 generation, so the full collections NiceGUI's `user` fixture runs before and after each test
-skip it (#620). A frozen object is still freed when its last reference goes, but never by a
-collection, so one in a reference cycle stays for the rest of the worker, and `gc.get_objects()`
-does not list it. A test that checks an object is released (a weak reference that dies, no
-`UINode` left in `gc.get_objects()`) therefore checks objects it built itself, after the freeze,
-and plants the leak once to see the check fail (CS-V9). A graph that runs freezes the heap too,
-until the last graph stops (`haywire.core.execution.gc_freeze`): stop the test's graphs before
-the check. When that last graph stops, `gc.unfreeze()` hands the library system back to the
-collector, and the worker's later tests run slower, not differently.
+skip it (#620). A graph that runs freezes the heap too (`haywire.core.execution.gc_freeze`), and
+when the last graph stops it unfreezes all of it, the library system's objects included. So
+after a test in which that happened, the autouse `_library_system_stays_frozen` collects and
+freezes again, once the test's fixtures are torn down: everything alive at that moment is
+frozen, whichever test built it.
+
+A frozen object is still freed when its last reference goes, but never by a collection: one
+in a reference cycle stays until the next unfreeze, and `gc.get_objects()` does not list it.
+So a test that checks an object is released (a weak reference that dies, no `UINode` left in
+`gc.get_objects()`):
+
+- checks an object it built itself: anything built before the test, in a fixture of wider
+  scope or by an earlier test, may be frozen;
+- stops its graphs before the check, since a running graph keeps everything built until then
+  frozen;
+- plants the leak once to see the check fail (CS-V9).
+
+A check after the test, in a fixture's teardown, comes before the re-freeze.
 
 ## Home and network
 
