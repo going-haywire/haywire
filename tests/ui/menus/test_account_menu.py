@@ -24,7 +24,8 @@ Which panels each tier reaches is classified in ``tests/studio/test_component_ac
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -36,7 +37,6 @@ from haywire.core.access import AccessTier
 from haywire.core.signals import Reveal
 from haywire.ui.components.popup import Popup
 from tests.studio.real_shell import binding, open_studio, shown_in
-from tests.ui.user_wait import eventually
 from tests.ui.widget.on_page import click, send
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -84,46 +84,60 @@ def _entries(menu: Popup) -> list[ui.element]:
     return [el for el in menu.descendants() if "hw-menu-row" in el.classes]
 
 
-async def _browser_ran_what_was_sent(user: Any) -> None:
-    """Wait until the browser has been sent every script so far: a marker sent now arrives after them."""
-    arrived: list[str] = []
-    marker = f"/* hw-test-marker {id(arrived)} */"
-    user.javascript_rules[re.compile(re.escape(marker))] = arrived.append
-    with user.client:
-        ui.run_javascript(marker)
-    await eventually(lambda: arrived)
-    assert arrived, "the browser was sent nothing"
+@contextmanager
+def _scripts_sent(user: Any) -> Iterator[list[str]]:
+    """Record each script the server sends the browser to run, while the block runs.
 
-
-async def _click_each_entry(user: Any, studio: Any) -> list[Entry]:
-    """Click each entry of the account menu in turn, opening it again for each; return what each did."""
-    revealed: list[Reveal] = []
+    The browser is outside the process (CS-V3), so the record is taken where the server hands a
+    script to it: the client's ``run_javascript``, which ``ui.run_javascript`` goes through, as
+    ``tests/graph_editor/real_editor.record_browser`` does. ``user.javascript_rules`` would see a
+    script only once it is emitted, and at NiceGUI 4.1, the floor, not one sent without awaiting.
+    """
+    client = user.client
     scripts: list[str] = []
+    send_to_browser = client.run_javascript
+
+    def run_javascript(code: str, *, timeout: float = 1.0) -> Any:
+        scripts.append(code)
+        return send_to_browser(code, timeout=timeout)
+
+    client.run_javascript = run_javascript
+    try:
+        yield scripts
+    finally:
+        del client.run_javascript
+
+
+def _click_each_entry(user: Any, studio: Any) -> list[Entry]:
+    """Click each entry of the account menu in turn, opening it again for each; return what each did.
+
+    Every entry's command is synchronous, so what it did is done when its click returns.
+    """
+    revealed: list[Reveal] = []
     studio.session.subscribe(Reveal, revealed.append)
-    user.javascript_rules[_LOGOUT] = lambda match: scripts.append(match.group(0))
 
     entries: list[Entry] = []
     count = len(_entries(_open_account_menu(user)))
     assert count, "the account menu has no entries"
     (menu,) = _open_menus(user)
-    for index in range(count):
-        if not menu.is_open:
-            menu = _open_account_menu(user)
-        revealed.clear()
-        scripts.clear()
+    with _scripts_sent(user) as sent:
+        for index in range(count):
+            if not menu.is_open:
+                menu = _open_account_menu(user)
+            revealed.clear()
+            sent.clear()
 
-        click(user, _entries(menu)[index])
-        await _browser_ran_what_was_sent(user)
+            click(user, _entries(menu)[index])
 
-        entries.append(
-            Entry(
-                revealed=[signal.editor for signal in revealed],
-                signed_out=bool(scripts),
-                closed_the_menu=not menu.is_open,
+            entries.append(
+                Entry(
+                    revealed=[signal.editor for signal in revealed],
+                    signed_out=any(_LOGOUT.match(script) for script in sent),
+                    closed_the_menu=not menu.is_open,
+                )
             )
-        )
-        if menu.is_open:
-            send(user, menu, "popup-close")  # the browser closes it on a click beside it
+            if menu.is_open:
+                send(user, menu, "popup-close")  # the browser closes it on a click beside it
     return entries
 
 
@@ -141,7 +155,7 @@ async def test_an_admin_is_offered_the_roster_and_its_entry_opens_it_and_closes_
     tier(AccessTier.ADMIN)
     await shell()
 
-    (entry,) = [entry for entry in await _click_each_entry(user, studio) if RosterEditor in entry.revealed]
+    (entry,) = [entry for entry in _click_each_entry(user, studio) if RosterEditor in entry.revealed]
 
     assert entry.closed_the_menu
     assert shown_in(user, RosterEditor.class_identity.default_slot) == binding(RosterEditor)
@@ -151,7 +165,7 @@ async def test_a_view_principal_is_offered_no_entry_that_opens_the_roster(user, 
     tier(AccessTier.VIEW)
     await shell()
 
-    entries = await _click_each_entry(user, studio)
+    entries = _click_each_entry(user, studio)
 
     assert [entry for entry in entries if RosterEditor in entry.revealed] == []
 
@@ -162,7 +176,7 @@ async def test_a_signed_in_principal_signs_out_through_the_logout_route(user, st
     studio.session.context.principal = "alice"  # as the studio's page handler sets it from the cookie
     await shell()
 
-    (entry,) = [entry for entry in await _click_each_entry(user, studio) if entry.signed_out]
+    (entry,) = [entry for entry in _click_each_entry(user, studio) if entry.signed_out]
 
     assert entry.closed_the_menu
 
@@ -171,6 +185,6 @@ async def test_with_authentication_off_no_entry_signs_out(user, studio, shell):
     """With no principal (authentication off) there is no session to end."""
     await shell()
 
-    entries = await _click_each_entry(user, studio)
+    entries = _click_each_entry(user, studio)
 
     assert [entry for entry in entries if entry.signed_out] == []
