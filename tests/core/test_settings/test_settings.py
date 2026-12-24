@@ -510,10 +510,11 @@ class TestValidatorSetting:
         bag.positive = -1.0  # invalid — no callback
         assert calls == []
 
-    def test_no_validator_allows_any_value(self):
+    def test_no_validator_allows_any_value_in_range(self):
+        """Without a validator only the declared range (0 to 1) constrains a write."""
         bag = SimpleSettings()
-        bag.strength = -999.0  # no validator — accepted
-        assert bag.strength == -999.0
+        bag.strength = 0.25
+        assert bag.strength == 0.25
 
     def test_invalid_default_raises_at_definition_time(self):
         with pytest.raises(ValueError, match=r"\b3\b"):

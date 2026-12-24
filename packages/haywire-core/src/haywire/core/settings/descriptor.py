@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from enum import Flag, IntEnum, auto
+from numbers import Real
 from typing import TYPE_CHECKING, Any, TypeVar, overload
 
 from haywire.core.types.base import WrapperType
@@ -109,10 +110,10 @@ class setting[T: IType](SettingDescriptor):
             category cluster under one section header. Defaults to ``"root"``
             (no nesting).
         order: Sort key within a category; lower renders first.
-        min: Lower bound for numeric widgets, folded into
-            ``widget_config["properties"]`` at ``__set_name__`` time. Not
-            enforced on writes — use ``validator`` for that.
-        max: Upper bound, same rules as ``min``.
+        min: Lowest value of a number field, inclusive. The widget offers
+            no lower value, and every write below it is dropped, as one the
+            ``validator`` rejects. An absent value (``None``) is never below it.
+        max: Highest value, inclusive, same rules as ``min``.
         widget: Explicit widget contract built via ``WidgetCls.config(...)``
             (see ``IWidget.config``), e.g.
             ``widget=MenuWidget.config(properties={"options": [...]})``. It
@@ -138,7 +139,8 @@ class setting[T: IType](SettingDescriptor):
             ``default``.
         validator: Callable ``(value) -> bool`` returning True if the value is
             valid. ``__set__`` silently drops an invalid write; an invalid
-            default raises ``ValueError`` at construction.
+            default raises ``ValueError`` at construction. It sees only values
+            within ``min`` and ``max``.
         metadata: Free-form dict for application-specific metadata; the
             framework does not consult it. Defaults to ``{}``. The panel reads
             the ``enabled_when`` / ``visible_when`` conventions from it — see
@@ -237,7 +239,8 @@ class setting[T: IType](SettingDescriptor):
         self._mirror_descriptor: SettingDescriptor | None = None  # set when mirrors= is a descriptor
         self._graph_mirror: bool = False  # set True by the graph() factory
 
-        if self._validator is not None and default is not None and not self.validate(default):
+        # Checks the validator alone: a default may lie outside min and max.
+        if self._validator is not None and default is not None and not self._validator(default):
             raise ValueError(f"Default value {default!r} fails validation for field '{label or '?'}'")
 
         if mirrors is not None:
@@ -363,10 +366,28 @@ class setting[T: IType](SettingDescriptor):
         return self._graph_mirror
 
     def validate(self, value: Any) -> bool:
-        """Return True if *value* passes the validator (or if no validator is set)."""
+        """Return True if *value* lies within ``min`` and ``max`` and passes the validator.
+
+        Both bounds are inclusive. The range applies to a number only, so an
+        absent value (``None``) passes it; a field with no range and no
+        validator accepts every value.
+        """
+        if not self._in_range(value):
+            return False
         if self._validator is None:
             return True
         return bool(self._validator(value))
+
+    def _in_range(self, value: Any) -> bool:
+        """True unless *value* is a number outside a numeric ``min`` or ``max``; NaN is outside."""
+        # bool is an int subclass, but a range never describes one.
+        if isinstance(value, bool) or not isinstance(value, Real):
+            return True
+        if isinstance(self._min, Real) and not self._min <= value:
+            return False
+        if isinstance(self._max, Real) and not value <= self._max:
+            return False
+        return True
 
     def _stamp_widget(self) -> None:
         """Compute the field's widget contract.

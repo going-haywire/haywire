@@ -76,7 +76,7 @@ class SettingsProbeNode(BaseNode):
             category="type",
         )
         example_float = setting[FLOAT](
-            5,
+            0.5,
             min=0.0,
             max=1.0,
             label="Example Float",
