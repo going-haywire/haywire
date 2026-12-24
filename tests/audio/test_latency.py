@@ -6,6 +6,7 @@ import importlib
 import logging
 import re
 import sys
+import threading
 import time
 
 import pytest
@@ -120,6 +121,17 @@ def test_the_hold_watch_runs_while_it_has_a_user():
     assert watch.running
     watch.release()
     assert not watch.running
+
+
+def test_the_last_release_ends_the_hold_watchs_thread():
+    """A ticker still running after its last user wakes 200 times a second in whatever runs next (#614)."""
+    before = set(threading.enumerate())
+    watch = HoldWatch()
+    watch.acquire()
+    started = [t for t in threading.enumerate() if t not in before and t.name == "audio-hold-watch"]
+    assert started, "the first user starts the ticker"
+    watch.release()
+    assert not any(t.is_alive() for t in started)
 
 
 @linux_only

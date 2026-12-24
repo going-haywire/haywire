@@ -308,6 +308,7 @@ def test_a_look_that_came_late_after_a_hold_does_not_steer_the_drift(no_watch, m
     _look(out)
     assert out.depth == held - 256, "shown as it is"
     assert out._steer_fill == held, "but not steered on"
+    out.close()
 
 
 def test_a_ring_that_ran_dry_while_it_played_is_late(no_watch):
