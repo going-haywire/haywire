@@ -95,6 +95,11 @@ providers repoint the ambient DI globals on first use, and the fixtures snapshot
 restore them; without that, a later test that reads the ambient context fails depending
 on the order the tests ran in.
 
+A session-scoped fixture can hold the ambient context for the rest of the worker: the farmhand
+server (`tests/farmhand/conftest.py`) leaves its own library system there. A graph builds its
+nodes through the ambient factories, so a fixture whose graph must use the session library system
+takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do.
+
 ## Validation in tests
 
 Use `force_immediate_validation()` only when the test needs the `ValidationResult`
@@ -121,6 +126,30 @@ A library system built with `enable_file_watching=False`, the fixtures' default,
 starts no watcher; a test that turns watching on stops its own watchers.
 The docs generator tests work on a copy under `tmp_path` and run `haywire docs`
 in a subprocess that imports the copy.
+
+### A frozen library system
+
+The `library_system` fixture ends its setup with `gc.collect()` and `gc.freeze()`: everything
+alive then, the session library system first of all, moves to the collector's permanent
+generation, so the full collections NiceGUI's `user` fixture runs before and after each test
+skip it (#620). A graph that runs freezes the heap too (`haywire.core.execution.gc_freeze`), and
+when the last graph stops it unfreezes all of it, the library system's objects included. So
+after a test in which that happened, the autouse `_library_system_stays_frozen` collects and
+freezes again, once the test's fixtures are torn down: everything alive at that moment is
+frozen, whichever test built it.
+
+A frozen object is still freed when its last reference goes, but never by a collection: one
+in a reference cycle stays until the next unfreeze, and `gc.get_objects()` does not list it.
+So a test that checks an object is released (a weak reference that dies, no `UINode` left in
+`gc.get_objects()`):
+
+- checks an object it built itself: anything built before the test, in a fixture of wider
+  scope or by an earlier test, may be frozen;
+- stops its graphs before the check, since a running graph keeps everything built until then
+  frozen;
+- plants the leak once to see the check fail (CS-V9).
+
+A check after the test, in a fixture's teardown, comes before the re-freeze.
 
 ## Home and network
 
