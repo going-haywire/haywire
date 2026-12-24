@@ -25,19 +25,29 @@ _gc_time = [0.0, 0.0]  # all collections, full (gen 2) collections
 _gc_start = [0.0]
 
 _orig_unfreeze = gc.unfreeze
-
+_orig_freeze = gc.freeze
 
 _released: list[tuple[str | None, int]] = []
+# The frozen count after the last freeze, 0 after an unfreeze: gc.get_freeze_count() walks the whole
+# permanent generation, too slow to call for each test.
+_frozen = [0]
 
 
 def _unfreeze() -> None:
     _unfreezes.append(_current[0])
     _orig_unfreeze()
+    _frozen[0] = 0
     # What the freeze kept: objects dropped while frozen that only a collection frees.
     _released.append((_current[0], gc.collect()))
 
 
+def _freeze() -> None:
+    _orig_freeze()
+    _frozen[0] = gc.get_freeze_count()
+
+
 gc.unfreeze = _unfreeze
+gc.freeze = _freeze
 
 
 def _cb(phase: str, info: dict) -> None:
@@ -65,7 +75,7 @@ _out: list = []
 def pytest_runtest_protocol(item: pytest.Item, nextitem):
     _current[0] = item.nodeid
     n_unfreeze = len(_unfreezes)
-    frozen_before = gc.get_freeze_count()
+    frozen_before = _frozen[0]
     gc0, gc2 = _gc_time
     t = time.perf_counter()
     yield
@@ -85,7 +95,7 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem):
         "studio": "studio" in fixtures,
         "user": "user" in fixtures or "studio_user" in fixtures,
         "frozen_before": frozen_before,
-        "frozen_after": gc.get_freeze_count(),
+        "frozen_after": _frozen[0],
         "unfreezes": len(_unfreezes) - n_unfreeze,
         "released": sum(n for _, n in _released[n_unfreeze:]),
         "running": running,
