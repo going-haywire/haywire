@@ -429,13 +429,37 @@ def library_system(project_root: Path, test_library_path: Path):
     # library system*).
     gc.collect()
     gc.freeze()
+    _frozen[0] = gc.get_freeze_count()
 
     yield service
 
+    _frozen[0] = 0
     gc.unfreeze()
     # Clear global references
     set_library_system(None)
     set_global_injector(None)
+
+
+# How many objects the library system's freeze moved; 0 before it and after the session.
+_frozen = [0]
+
+
+@pytest.fixture(autouse=True)
+def _library_system_stays_frozen() -> Generator[None, None, None]:
+    """Freeze the heap again after a test in which the last running graph stopped.
+
+    The studio's own freeze around a run (``haywire.core.execution.gc_freeze``) ends with
+    ``gc.unfreeze()``, which hands every frozen object back to the collector, the library
+    system's too. Only that drops the frozen count below half of what the fixture froze:
+    objects freed one by one take little from it. A collection after an unfreeze leaves
+    CPython's few hundred immortal objects there, so the count is never 0.
+    """
+    yield
+    from haywire.core.execution import gc_freeze
+
+    if gc.get_freeze_count() < _frozen[0] // 2 and gc_freeze.running_graphs() == 0:
+        gc.collect()
+        gc.freeze()
 
 
 @pytest.fixture
