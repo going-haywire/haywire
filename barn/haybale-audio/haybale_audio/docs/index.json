@@ -1,10 +1,77 @@
 {
   "adapters": [],
-  "examples": {},
-  "files": [],
+  "examples": {
+    "audio.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-audio",
+        "haybale-core"
+      ],
+      "uses": {
+        "haybale-audio:node:AudioClockNode": [
+          "callbacks",
+          "start"
+        ],
+        "haybale-audio:node:AudioEventNode": [
+          "audio",
+          "block_ready",
+          "listen_callback"
+        ],
+        "haybale-audio:node:AudioMixerNode": [
+          "in_0",
+          "in_1",
+          "mixed",
+          "next",
+          "tick"
+        ],
+        "haybale-audio:node:DeviceOutNode": [
+          "audio",
+          "write"
+        ],
+        "haybale-audio:node:FilePlayerNode": [
+          "callbacks",
+          "start",
+          "started"
+        ],
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ]
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "assets/sample.aiff",
+      "size": 529254
+    },
+    {
+      "path": "assets/sample.flac",
+      "size": 88279
+    },
+    {
+      "path": "assets/sample.mp3",
+      "size": 31462
+    },
+    {
+      "path": "assets/sample.ogg",
+      "size": 18222
+    },
+    {
+      "path": "assets/sample.wav",
+      "size": 529244
+    },
+    {
+      "path": "audio.haywire",
+      "size": 35699
+    }
+  ],
   "library": "haybale-audio",
   "nodes": {
     "haybale-audio:node:AudioClockNode": {
+      "examples": [
+        "audio.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -82,6 +149,9 @@
       ]
     },
     "haybale-audio:node:AudioEventNode": {
+      "examples": [
+        "audio.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -146,6 +216,9 @@
       ]
     },
     "haybale-audio:node:AudioMixerNode": {
+      "examples": [
+        "audio.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -779,6 +852,9 @@
       ]
     },
     "haybale-audio:node:DeviceOutNode": {
+      "examples": [
+        "audio.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -855,6 +931,9 @@
       ]
     },
     "haybale-audio:node:FilePlayerNode": {
+      "examples": [
+        "audio.haywire"
+      ],
       "ports": [
         {
           "data_type": [
@@ -1295,7 +1374,7 @@
   },
   "schema": 1,
   "source": {
-    "examples": "",
+    "examples": "examples/haybale-audio/",
     "origin": "https://github.com/going-haywire/haywire",
     "path": "barn/haybale-audio",
     "ref": "v0.6.11"
