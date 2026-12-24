@@ -45,7 +45,8 @@ def type(**kwargs) -> Callable[[builtins.type[T]], builtins.type[T]]:
         color: The pin colour, as hex. Defaults to ``#757575``.
         icon: The pin icon of every direction that names none of its own.
         icon_in: The inlet pin icon; ``icon`` if omitted.
-        icon_in_multi: The icon of an inlet with several edges; ``icon_in`` if omitted.
+        icon_in_multi: The icon of an inlet with several edges: a control inlet of this
+            type, or a pooled inlet of it (``POOLED[T]``); ``icon_in`` if omitted.
         icon_out: The outlet pin icon; ``icon`` if omitted.
         icon_out_multi: The icon of an outlet with several edges; ``icon_out`` if omitted.
         widget_key: The widget of every port of this type that names none. Prefer

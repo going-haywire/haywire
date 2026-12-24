@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from haywire.core.types import CompoundType, DataPort
+from haywire.core.types import CompoundType, DataPort, IType
 
 from ..themes.icons import ICONS
 
@@ -36,6 +36,15 @@ class PinIconResolver:
     and takes the inlet's ``icon_in`` declarations). A pin accepting several links looks for a ``_multi``
     suffix first, so ``data_in_multi`` styles a pooled inlet without touching
     single-link ones.
+
+    A pooled inlet (``POOLED[T]``) draws as a pin of its element ``T``, the type each
+    edge delivers: a glyph the port declares wins, then ``T``'s ``icon_in_multi``, then
+    the map by ``T``'s kind. So ``POOLED[FLOAT]`` draws ``data_in_multi``,
+    ``POOLED[CALLBACK]`` ``callback_in_multi``, and a pooled container,
+    ``POOLED[ARRAY[STRING]]``, ``compound_in_multi``. A pooled inlet narrowed with
+    ``single_link`` draws ``T``'s single-edge inlet. The port is known as pooled by its
+    field, which keeps one value per edge (``DataField.keeps_value_per_source``), and its
+    element is the type that field stores (``DataPort.stored_type``).
 
     Override :meth:`resolve` only to change the tier order itself; override
     :meth:`role_of` to key the map differently.
@@ -72,7 +81,8 @@ class PinIconResolver:
 
         The port answers first: ``icon_in``/``icon_out`` and their ``_multi``
         variants carry what the type declared, already resolved through
-        ``DataTypeIdentity.__post_init__``, plus any per-port override.
+        ``DataTypeIdentity.__post_init__``, plus any per-port override. A pooled
+        inlet's element answers next, then the map.
         """
         if not pin.has_pin():
             return None
@@ -86,12 +96,21 @@ class PinIconResolver:
     # Internals
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _pooled_element(pin: DataPort) -> type[IType] | None:
+        """The type each edge delivers to *pin* when its field keeps one value per edge, else ``None``."""
+        data = pin.data
+        if data is None or not data.keeps_value_per_source():
+            return None
+        return pin.stored_type
+
     def _kind_of(self, pin: DataPort) -> str | None:
         """The map's *kind* segment for *pin*, or ``None`` for a pin without a wire type."""
         wire = pin.wire_type
         if wire is None:
             return None
-        if wire.pin_kind == "data" and pin.type_cls is not None and issubclass(pin.type_cls, CompoundType):
+        shown = self._pooled_element(pin) or pin.type_cls
+        if wire.pin_kind == "data" and shown is not None and issubclass(shown, CompoundType):
             return "compound"
         return wire.pin_kind
 
@@ -108,10 +127,17 @@ class PinIconResolver:
         return f"{kind}_{direction}{suffix}"
 
     def _declared(self, pin: DataPort) -> str | None:
-        """The glyph the port or its type declared for this direction."""
-        if pin.is_inlet():
-            return (pin.icon_in_multi if pin.takes_many_links else pin.icon_in) or None
-        return (pin.icon_out_multi if pin.takes_many_links else pin.icon_out) or None
+        """The glyph the port or its type declared for this direction, else a pooled inlet's element's."""
+        many = pin.takes_many_links
+        if not pin.is_inlet():
+            return (pin.icon_out_multi if many else pin.icon_out) or None
+        own = pin.icon_in_multi if many else pin.icon_in
+        if own:
+            return own
+        identity = getattr(self._pooled_element(pin), "class_identity", None)
+        if identity is None:
+            return None
+        return (identity.icon_in_multi if many else identity.icon_in) or None
 
     def _from_map(self, kind: str | None, pin: DataPort) -> str:
         """This resolver's glyph for *kind*, narrowest key first."""
