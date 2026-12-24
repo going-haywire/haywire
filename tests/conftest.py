@@ -387,17 +387,27 @@ def own_ambient_di(library_system):
     ambient (library system, factories), so a placement built in a later test would look its
     macro up in a registry the test's own fixtures never touched. Request this from an
     autouse fixture in a directory whose tests build placements.
+
+    The same server's library system re-registered every library settings class, so each
+    class's registry back-reference names the server's registry too: a skin built in a later
+    test would read ``NodeSkinSettings()`` there and never see a write to the session's
+    (#651). The back-references move with the ambient settings registry.
     """
     from haywire.core.di import context as di_context
     from haywire.core.di.config import set_global_injector, set_library_system
 
     snap = _snapshot_ambient_di()
+    registry = library_system.get_settings_registry()
     set_library_system(library_system)
     set_global_injector(library_system.injector)
     di_context.set_node_factory(library_system.get_node_factory())
     di_context.set_adapter_factory(library_system.get_adapter_factory())
     di_context.set_type_registry(library_system.get_type_registry())
-    di_context.set_settings_registry(library_system.get_settings_registry())
+    di_context.set_settings_registry(registry)
+    for cls in _library_settings_classes():
+        identity = getattr(cls, "class_identity", None)
+        if identity is not None and registry.get(identity.registry_key) is cls:
+            cls._registry = registry
     yield
     _restore_ambient_di(snap)
 
