@@ -29,11 +29,9 @@ see-also: ADR-0025, ADR-0091
 - **A class in no library** gets the builtin library inside the `haywire` package, and the
   synthetic `__system__` library anywhere else.
 - **The `Library` class comes first.** A package's components must be decorated after its
-  `Library` class is defined; one keyed `__system__` before it is refused with an
-  `ImportError` when the `Library` is defined. Until
-  [#460](https://github.com/going-haywire/haywire/issues/460) is fixed, a component in a
-  library inside the `haywire` package that is decorated early silently gets the builtin
-  key instead.
+  `Library` class is defined; one keyed before it (`__system__`, or the builtin library
+  inside the `haywire` package) is refused with an `ImportError` when the `Library` is
+  defined ([#460](https://github.com/going-haywire/haywire/issues/460)).
 
 **Considered.**
 
