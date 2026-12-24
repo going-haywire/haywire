@@ -14,7 +14,8 @@ authors = [
 keywords = ["haywire", "node-editor", "visual-programming", "framework"]
 
 dependencies = [
-    "nicegui>=4",
+    # 4.1: its shutdown no longer waits forever on a task of another event loop (zauberzeug/nicegui#6509, #599).
+    "nicegui>=4.1",
     "watchdog>=4.0",
     "injector>=0.22.0",
     # Only `cattrs.preconf.json` (unstructure, dumps); 23.2 is the first for Python 3.12.
