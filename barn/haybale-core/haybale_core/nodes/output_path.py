@@ -43,12 +43,7 @@ class OutputPathNode(BaseNode):
     For Each File.Extension → Extension
     ```
 
-    `Folder` is the folder the file goes in. Save Image does not create folders, so
-    create it first:
-
-    ```
-    Output Path.Parent → Create Folder → Save Image
-    ```
+    `Folder` is the folder the file goes in; Save Image creates it when it is missing.
 
     The node reports an error naming the part when the stem is empty or contains
     `/` or `\\`, or when the subfolder is absolute or contains `..`.

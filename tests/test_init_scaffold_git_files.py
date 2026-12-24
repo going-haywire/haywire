@@ -73,6 +73,21 @@ def test_anchored_patterns_do_not_ignore_barn_content(tmp_path: Path) -> None:
     assert ignored.returncode != 0, "barn library content must not be gitignored"
 
 
+def test_what_example_graphs_write_is_ignored_and_their_assets_are_not(tmp_path: Path) -> None:
+    """examples/<library>/outputs/ is made by running a graph, never committed (#635)."""
+    repo = tmp_path / "repo3"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    (repo / ".gitignore").write_text(_generate_gitignore())
+
+    def ignored(relative: str) -> bool:
+        result = subprocess.run(["git", "check-ignore", "-q", relative], cwd=repo, capture_output=True)
+        return result.returncode == 0
+
+    assert ignored("examples/haybale-alpha/outputs/result.png")
+    assert not ignored("examples/haybale-alpha/assets/swatch.png")
+
+
 def test_root_build_dir_is_still_ignored(tmp_path: Path) -> None:
     repo = tmp_path / "repo2"
     repo.mkdir()

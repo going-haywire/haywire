@@ -9,7 +9,6 @@ from typing import Any, TypeVar
 from .base import BaseLibrary
 from .haybale_toml import read_haybale_toml
 from .identity import LibraryIdentity
-from .utils import SYSTEM_LIBRARY_NAME
 
 # ============================================================================
 #    Decorator
@@ -54,8 +53,9 @@ def library(*, file_watcher: bool = False) -> Callable[[type[T]], type[T]]:
             ``LibraryRegistry`` wraps each load, so the studio still starts and
             the failure names the file.
         ImportError: a component in the library's package was decorated before
-            the ``Library`` class was defined, so its registry key names no
-            library. Import such components below the ``Library`` class.
+            the ``Library`` class was defined, so its registry key names another
+            library (``__system__``, or the builtin library inside the ``haywire``
+            package). Import such components below the ``Library`` class.
         TypeError: the decorated class is not a ``BaseLibrary`` subclass, or an
             unrecognized kwarg was passed — including any descriptive field
             (``name``, ``label``, ``description``, ``tags``, ``author``,
@@ -97,10 +97,16 @@ def library(*, file_watcher: bool = False) -> Callable[[type[T]], type[T]]:
     return decorator
 
 
-def _refuse_components_decorated_early(library_cls: type) -> None:
-    """Raise ``ImportError`` if a class in ``library_cls``'s package was keyed before the library existed."""
+def _refuse_components_decorated_early(library_cls: type[BaseLibrary]) -> None:
+    """Raise ``ImportError`` if a class in ``library_cls``'s package was keyed before the library existed.
+
+    Such a class was keyed by the fallback for a class in no library: ``__system__``
+    outside the ``haywire`` package, the builtin library inside it. Either way its key
+    names a library other than ``library_cls``, which is what is checked, so the builtin
+    library's own components, keyed to it, pass.
+    """
     package = library_cls.__module__
-    system_prefix = f"{SYSTEM_LIBRARY_NAME}:"
+    own_prefix = f"{library_cls.class_identity.name}:"
     early = []
     for module_name, module in list(sys.modules.items()):
         if module is None or not (module_name == package or module_name.startswith(f"{package}.")):
@@ -109,10 +115,11 @@ def _refuse_components_decorated_early(library_cls: type) -> None:
             if not inspect.isclass(obj) or obj.__module__ != module_name:
                 continue
             identity = obj.__dict__.get("class_identity")
-            if str(getattr(identity, "registry_key", "")).startswith(system_prefix):
+            key = str(getattr(identity, "registry_key", ""))
+            if key and not key.startswith(own_prefix):
                 early.append(f"{module_name}.{obj.__name__}")
     if early:
         raise ImportError(
             f"{', '.join(sorted(early))} was decorated before {package}.Library was defined, "
-            f"so its registry key names no library; import it below the Library class."
+            f"so its registry key names another library; import it below the Library class."
         )

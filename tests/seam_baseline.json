@@ -1068,41 +1068,6 @@
  "tests/ui/properties_editor/test_toolbar_discovery.py": {
   "private": 11
  },
- "tests/ui/skin/test_annotation_skin.py": {
-  "private": 2
- },
- "tests/ui/skin/test_default_skins_home.py": {
-  "new": 1,
-  "private": 7
- },
- "tests/ui/skin/test_detail_render.py": {
-  "private": 6
- },
- "tests/ui/skin/test_fold_header.py": {
-  "private": 5
- },
- "tests/ui/skin/test_fold_lane_rendering.py": {
-  "private": 7
- },
- "tests/ui/skin/test_node_skin_settings.py": {
-  "private": 1
- },
- "tests/ui/skin/test_pin_icon_resolution.py": {
-  "private": 1
- },
- "tests/ui/skin/test_pin_icon_resolver.py": {
-  "private": 1
- },
- "tests/ui/skin/test_pin_wire_attribute.py": {
-  "private": 4
- },
- "tests/ui/skin/test_skin_markers.py": {
-  "mocks": 1,
-  "private": 1
- },
- "tests/ui/skin/test_title_skin.py": {
-  "private": 6
- },
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },

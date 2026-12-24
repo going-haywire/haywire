@@ -1,58 +1,79 @@
-"""A fold's header on a stacked card is its FoldWidget, drawn through the skin's widget funnel."""
+"""A fold's header on a stacked card is its FoldWidget, drawn through the skin's widget funnel.
+
+The skin canon: a skin writes nothing; its controls are widgets drawn with ``render_widget``,
+whose writes check the level mode, and an operable widget requires ``operate`` (ADR 0060).
+``FoldWidget``'s docstring: a click on the header opens or closes the fold. So the header is
+the fold's widget, stamped ``operate``, and the click that toggles the fold is the widget's:
+the skin's row around it writes nothing.
+
+``FoldProbeNode`` has three folds: ``solver`` (configs), ``inputs`` (inlets) and ``advanced``,
+closed. Its default card is drawn as the canvas draws it (``on_card.py``); a click comes from
+the browser (``on_page.click``).
+"""
 
 from __future__ import annotations
+
+from typing import Any
 
 import pytest
 from nicegui import ui
 
+from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
+from haywire.barn.builtin.widgets.fold_widget import FoldWidget
 from haywire.core.access import LevelMode
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.edit_route import EditRoute
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import SyncScheduler
 from haywire.ui.access_stamp import stamped_mode
-from haywire.ui.skin.factory import SkinFactory
+from tests.conftest import make_node
+from tests.ui.widget.on_page import click
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+FOLDS = {"solver", "inputs", "advanced"}
 
 
 @pytest.fixture
-def card(library_system, nicegui_slot_context):
-    from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
-
-    factory = library_system.injector.get(SkinFactory)
-    graph = BaseGraph(filestem="fold header", validation_scheduler=SyncScheduler())
-    wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-    editor = Editor(graph, library_system.get_node_factory())
-    route = EditRoute(lambda: editor, lambda: LevelMode.EDIT)
-    key = factory._skin_registry.get_default_skin_registry_key()
-    assert key
-    with ui.element("div") as container:
-        factory.render(key, wrapper, route=route)
-    yield container
-    graph.cleanup()
+async def card(cards: Any, graph: Any) -> Any:
+    return await cards.draw(make_node(graph, FoldProbeNode.class_identity.registry_key))
 
 
-def _headers(container: ui.element) -> list[ui.element]:
-    return [e for e in container.descendants() if "data-hw-fold-id" in e._props]
+def _headers(card: Any) -> dict[str, ui.element]:
+    return {str(el.props["data-hw-fold-id"]): el for el in card.with_prop("data-hw-fold-id")}
 
 
-def test_the_header_is_the_fold_widget(card) -> None:
-    from haywire.barn.builtin.widgets.fold_widget import FoldWidget
-
+async def test_each_header_is_its_folds_widget(card):
     headers = _headers(card)
-    assert {h._props["data-hw-fold-id"] for h in headers} == {"solver", "inputs", "advanced"}
-    for header in headers:
+
+    assert headers.keys() == FOLDS
+    for fold_id, header in headers.items():
+        widget = card.widget(fold_id)
+        assert isinstance(widget, FoldWidget), fold_id
+        assert widget.ui_element is header
+
+
+async def test_each_header_requires_operate(card):
+    """A fold opens in operate mode, as any operable widget does."""
+    headers = _headers(card)
+
+    assert headers.keys() == FOLDS
+    for header in headers.values():
         assert stamped_mode(header) is LevelMode.OPERATE
-        assert any(isinstance(e, ui.icon) for e in header.descendants())
-    assert FoldWidget.__name__ == "FoldWidget"
 
 
-def test_the_header_has_no_click_handler_of_its_own(card) -> None:
-    """Only the widget root listens for clicks: the skin's row around it writes nothing."""
-    for header in _headers(card):
-        row = header.parent_slot.parent if header.parent_slot is not None else None
-        assert row is not None
-        assert not any(lis.type == "click" for lis in row._event_listeners.values())
-        assert any(lis.type == "click" for lis in header._event_listeners.values())
+async def test_a_click_on_the_header_opens_a_closed_fold(card, user):
+    fold = card.wrapper.node.ports["advanced"]
+    assert fold.get_value() is False
+
+    click(user, _headers(card)["advanced"])
+
+    assert fold.get_value() is True
+
+
+async def test_a_click_on_the_row_around_the_header_writes_nothing(card, user):
+    """Only the widget root listens for clicks: the skin's row writes nothing."""
+    fold = card.wrapper.node.ports["advanced"]
+    header = _headers(card)["advanced"]
+    assert header.parent_slot is not None
+    row = header.parent_slot.parent
+
+    click(user, row)
+
+    assert fold.get_value() is False

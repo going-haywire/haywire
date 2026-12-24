@@ -4,7 +4,8 @@ A library's index (``docs/index.json``) lists every file of its example folder a
 the library was published from. :func:`example_download` turns that into one raw URL per file,
 at the release's tag, so any host with a provider works and no tree API is needed. The files
 land in ``<Examples>/<haybale-name>/``, where the examples' own volume paths
-(``haywire-core:volume:examples`` + ``<haybale-name>/assets/…``) find them unchanged.
+(``haywire-core:volume:examples`` + ``<haybale-name>/assets/…``) find them unchanged. Files
+under ``outputs/``, what a graph wrote, are never downloaded.
 
 The download writes a stamp (:data:`STAMP_FILE`) and a ``.gitignore`` into the folder. The
 stamp names the version, so an older release never overwrites a newer one; a folder without a
@@ -27,7 +28,7 @@ from urllib.parse import urlparse
 from packaging.version import InvalidVersion, Version
 
 from haywire.core.errors import Refusal
-from haywire.core.library.examples import ExampleFile
+from haywire.core.library.examples import OUTPUTS_FOLDER, ExampleFile
 from haywire.core.library.index import IndexFile, IndexSource, read_index
 from haywire.core.marketstall.host_providers import resolve_host
 from haywire.core.volumes import EXAMPLES_KEY, VolumeError, volume_location
@@ -274,15 +275,15 @@ def _plan(index: IndexFile, examples_root: Path) -> ExampleDownload | None:
         return None
     owner, repo = parsed
     prefix = source.examples.rstrip("/")
+    # An index written before outputs/ was left out may still list what a graph wrote there.
+    files = tuple(file for file in index.files if PurePosixPath(file.path).parts[:1] != (OUTPUTS_FOLDER,))
     return ExampleDownload(
         library=index.library,
         version=index.version,
         source=source,
         folder=examples_root / PurePosixPath(prefix).name,
-        files=tuple(index.files),
-        urls=tuple(
-            provider.raw_url(owner, repo, source.ref, f"{prefix}/{file.path}") for file in index.files
-        ),
+        files=files,
+        urls=tuple(provider.raw_url(owner, repo, source.ref, f"{prefix}/{file.path}") for file in files),
     )
 
 

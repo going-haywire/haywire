@@ -32,6 +32,8 @@ from haywire.api import (
     resolve_volume_path,
     setting,
     shadow,
+    volume_location,
+    volume_name,
 )
 
 DEPTH_CHOICES = ("source", "8", "16", "32")
@@ -128,9 +130,10 @@ class SaveImageNode(BaseNode):
 
     The Saving bar shows while the file is encoded and written.
 
-    The folder must already exist; add Create Folder before Save Image to make it.
-    An empty image, an unknown extension and a volume that is not defined on this
-    machine are reported as errors.
+    Missing folders of `Path` are created. The volume's own location must already
+    exist: a volume whose drive is not mounted is reported as an error and nothing is
+    created. An empty image, an unknown extension and a volume that is not defined on
+    this machine are reported as errors too.
 
     ```text
     For Each File → Load Image → … → Save Image (Path = Output Path)
@@ -219,6 +222,7 @@ class SaveImageNode(BaseNode):
         fmt = format_for(target)
         fields_text = self._fields_text(image, fmt)
         policy = IfExists(if_exists)
+        _make_folder(path, target)
         claimed = claim_target(target, policy)
         if claimed is None:
             self.out("saved", path)
@@ -252,6 +256,19 @@ class SaveImageNode(BaseNode):
             tiff_compression=self.tiff.compression,
             avif_quality=self.avif.quality,
         )
+
+
+def _make_folder(path: VolumePath, target: Path) -> None:
+    """Create the missing folders of ``target``, the file ``path`` resolves to.
+
+    Raises:
+        FileNotFoundError: The volume's own location does not exist (a drive not mounted);
+            nothing is created.
+    """
+    root = volume_location(path.volume)
+    if not root.exists():
+        raise FileNotFoundError(f"volume '{volume_name(path.volume)}' location {root} does not exist")
+    target.parent.mkdir(parents=True, exist_ok=True)
 
 
 def _format_or_none(path: VolumePath | None) -> Format | None:
