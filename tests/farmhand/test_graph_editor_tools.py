@@ -1396,7 +1396,7 @@ def test_a_farmhand_call_ends_before_the_users_next_edit(farmhand_call):
         assert result.isError is not True
         owner = setting_owner(editor.graph, user_bag)
         assert owner is not None
-        assert editor.set_setting(owner, "example_float", user_before + 1.5, merge_owner=object()) is True
+        assert editor.set_setting(owner, "example_float", 0.25, merge_owner=object()) is True
 
         assert editor.undo() is True
         assert user_bag.example_float == user_before

@@ -107,9 +107,9 @@ class StdoutTee:
     def max_history(self, value: int) -> None:
         """Set the backlog cap, trimming immediately when it shrinks.
 
-        Clamped to at least 1: the settings ``min`` is UI-only and not enforced
-        on write, so a hand-edited settings file could otherwise park a 0 or
-        negative cap here and silently discard every line.
+        Clamped to at least 1: a settings file loads without its ``min``
+        checked, so a hand-edited one could otherwise park a 0 or negative cap
+        here and silently discard every line.
         """
         with self._lock:
             self._max_history = max(1, int(value))

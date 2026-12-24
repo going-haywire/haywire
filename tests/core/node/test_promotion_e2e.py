@@ -17,9 +17,8 @@ def test_full_promote_drive_demote_cycle(graph_with_library_system, library_syst
 
     graph = graph_with_library_system
 
-    # SettingsProbeNode.example.example_float is a plain setting[FLOAT] (default 5 → clamped
-    # to its 0..1 range is irrelevant here; we read the resolved default and the driven
-    # value). MathOperationNode.result is a FLOAT outlet we can drive.
+    # SettingsProbeNode.example.example_float is a plain setting[FLOAT]; we read the resolved
+    # default and the driven value. MathOperationNode.result is a FLOAT outlet we can drive.
     settings_wrapper = graph.create_node_wrapper("haybale-testing:node:SettingsProbeNode", position=(0, 0))
     math_wrapper = graph.create_node_wrapper("haybale-example:node:MathOperationNode", position=(200, 0))
 
