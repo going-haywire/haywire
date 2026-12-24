@@ -78,9 +78,9 @@ def panel(**kwargs: Any):
                       subscribes to them; a context menu or a flyout is
                       built anew each time it opens and subscribes to none.
         requires:     Minimum AccessTier needed to see this panel — an
-            :class:`AccessTier` or its string value ('view', 'edit', 'admin').
-            Defaults to 'edit', so a panel that does not declare is hidden
-            below edit. An unknown value raises ``ValueError`` at
+            :class:`AccessTier` or its string value ('view', 'operate', 'edit',
+            'admin'). Defaults to 'edit', so a panel that does not declare is
+            hidden below edit. An unknown value raises ``ValueError`` at
             class-definition time.
         deprecation_warning: Optional human-readable message shown when this
             panel is listed anywhere. Empty string means not deprecated.
