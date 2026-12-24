@@ -1,86 +1,58 @@
-"""The skin canon's example, the title skin: the card contract, the title, and a pin per port on its side."""
+"""The skin canon's example, the title skin: the card contract, the title, and a pin per port on its side.
+
+``docs/components/skins/skin-canon.md`` is the contract: ``TitleSkin`` (registry key
+``haybale-testing:skin:TitleSkin``, hidden from the studio's pickers) draws a node as its title,
+with its pins on the card's edges, always left to right; the card keeps ``node-card``,
+``zoom-pan-lod0`` and ``drag-handle``. ``EdgeLinkProbeNode`` has inlets and outlets of every
+wire, so each side is drawn. The card is drawn as the canvas draws it (``on_card.py``).
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
 
-from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
 from haybale_testing.nodes.testbed.edge_link_probe import EdgeLinkProbeNode
 from haybale_testing.skins.title_skin import TitleSkin
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.editor import Editor
-from haywire.core.graph.scheduler import ThreadingTimerScheduler
-from haywire.core.graph.types import ChangeReason
-from haywire.core.node.layout import PATCH
-from haywire.ui.skin.factory import SkinFactory
-from tests.conftest import edit_route, make_node
+from haywire.ui.skin.registry import SkinRegistry
+from tests.conftest import make_node
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _noop_page() -> None:
-    pass
+KEY = "haybale-testing:skin:TitleSkin"
 
 
 @pytest.fixture
-def held_graph(library_system) -> Iterator[BaseGraph]:
-    graph = BaseGraph(
-        filestem="g", validation_scheduler=ThreadingTimerScheduler(), validation_delay_ms=60_000
-    )
-    yield graph
-    graph._validation.clear()
-    graph.cleanup()
+async def card(cards: Any, graph: Any) -> Any:
+    wrapper = make_node(graph, EdgeLinkProbeNode.class_identity.registry_key)
+    wrapper.node.props.skin = KEY
+    return await cards.draw(wrapper)
 
 
-@pytest.fixture
-def card(library_system, held_graph) -> Iterator[UINode]:
-    wrapper = make_node(held_graph, EdgeLinkProbeNode.class_identity.registry_key)
-    wrapper.node.props.skin = TitleSkin.class_identity.registry_key
-    with Client(cast(Any, _noop_page), request=None):
-        ui_node = UINode(
-            ui.element("div"),
-            wrapper,
-            library_system.injector.get(SkinFactory),
-            edit_route(Editor(held_graph, library_system.get_node_factory())),
-            channel=PATCH,
-        )
-        ui_node.refresh(ChangeReason.NODE_ADDED)
-    yield ui_node
-    ui_node.teardown_subscriptions()
+def test_the_skin_is_registered_and_hidden_from_the_pickers(library_system):
+    registry = library_system.injector.get(SkinRegistry)
+    assert registry.get(KEY) is TitleSkin
+    assert KEY not in registry.list_visible_names()
 
 
-def test_the_skin_is_registered_and_hidden(library_system) -> None:
-    identity = TitleSkin.class_identity
-    assert identity.registry_key == "haybale-testing:skin:TitleSkin"
-    assert identity.hidden
+async def test_the_card_keeps_the_canvas_contract(card):
+    assert {"drag-handle", "zoom-pan-lod0"} <= set(card.frame().classes)
 
 
-def test_the_card_keeps_the_canvas_contract(card: UINode) -> None:
-    assert card._skin_key() == TitleSkin.class_identity.registry_key
-    cards = [e for e in card.container.descendants() if "node-card" in e.classes]
-    assert len(cards) == 1
-    assert {"drag-handle", "zoom-pan-lod0"} <= set(cards[0].classes)
+async def test_the_card_shows_the_node_title_alone(card):
+    """A title skin's card is its title: no port label, which the default card would draw."""
+    assert card.labels() == [card.wrapper.node.display_label]
 
 
-def test_the_card_shows_the_node_title(card: UINode) -> None:
-    texts = [e.text for e in card.container.descendants() if isinstance(e, ui.label)]
-    assert card.wrapper.node.display_label in texts
-
-
-def test_every_pinned_port_gets_a_pin_on_its_side(card: UINode) -> None:
+async def test_every_pinned_port_gets_a_pin_on_its_side(card):
+    """Left to right: an inlet's edge leaves to the left, an outlet's to the right."""
     expected = {
         port.id: "-1" if port.is_inlet() else "1"
         for port in card.wrapper.node.get_visible_ports()
         if port.has_pin()
     }
-    drawn = {
-        e._props["data-pin-id"]: e._props["data-pin-dir-x"]
-        for e in card.container.descendants()
-        if "data-pin-id" in e._props and "data-pin-ghost" not in e._props
-    }
-    assert expected
+    drawn = {str(pin.props["data-pin-id"]): str(pin.props["data-pin-dir-x"]) for pin in card.pins()}
+
+    assert set(expected.values()) == {"-1", "1"}
     assert drawn == expected
