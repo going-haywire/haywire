@@ -5836,8 +5836,10 @@ anything else.</p>
 </table>
 <p>A worker's exception is not a boundary's: the VM records it and bails by the graph's run
 policy (<a href="../../execution/failures/exceptions-arch/">worker exceptions</a>). Node builds, edges,
-assembly, library scans and widget and editor construction record their own failures with
-richer context; a boundary that catches one of those adds nothing twice.</p>
+assembly, library scans, widget and editor construction, and an editor's draw, focus, blur
+and close request record their own failures with richer context, a <code>Refusal</code> included; a
+boundary that catches one of those adds nothing twice. An editor's <code>@redraw_on</code> and
+<code>@react_on</code> handlers are signal subscribers; the graph canvas's events are UI handlers.</p>
 <h2 id="invariants">Invariants<a class="headerlink" href="#invariants" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A refusal never reaches the ledger unless a boundary decides it is a failure there

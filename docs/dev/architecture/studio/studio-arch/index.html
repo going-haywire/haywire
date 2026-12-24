@@ -5765,13 +5765,13 @@ looks to a person: the <a href="../../../use/studio-tour/">studio tour</a>.</p>
 <li>A bus matches by exact class: a handler subscribed to a class does not receive its
   subclasses (<a href="../../../adr/0108-each-peer-has-a-typed-bus-and-a-class-flag-crosses-sessions/">ADR 0108</a>). A library that subscribes to another library's signal class lists that
   library as a dependency, so a hot reload reloads both and the class still matches.</li>
-<li>A handler that raises does not stop the others. One subscribed on the bus directly is
-  recorded in the error ledger
-  (<a href="../../../adr/0061-errors-reach-the-ledger-at-named-boundaries/">ADR 0061</a>). An editor's
+<li>A handler that raises does not stop the others, and is recorded in the error ledger
+  (<a href="../../../adr/0061-errors-reach-the-ledger-at-named-boundaries/">ADR 0061</a>): one
+  subscribed on the bus directly, and an editor's
   <a href="../../../reference/api/redraw_on/"><code>@redraw_on</code></a> or
-  <a href="../../../reference/api/react_on/"><code>@react_on</code></a> handler is not: its error is kept on the
-  tab's <a href="../../../reference/api/EditorWrapper/"><code>EditorWrapper</code></a>, where nothing shows it
-  yet, and no redraw follows.</li>
+  <a href="../../../reference/api/react_on/"><code>@react_on</code></a> handler alike. The editor's error is also
+  kept on the tab's <a href="../../../reference/api/EditorWrapper/"><code>EditorWrapper</code></a>, and no redraw
+  follows. So is a failure in an editor's draw, focus, blur or close request.</li>
 <li>All session work runs on the server's event loop. Neither the bus nor the dispatcher is
   thread-safe: code on another thread (a file watcher, a runner) hands the signal to the
   loop first.</li>

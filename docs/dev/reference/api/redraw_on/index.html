@@ -5553,9 +5553,9 @@ owning editor's per-session bus at editor instantiation. When any of those
 signals publish, the framework calls the handler, then triggers
 <code>self.wrapper.redraw()</code>. Each handler that runs redraws once, so several
 <code>@redraw_on</code> handlers on this editor matching the same signal redraw it
-once each. A handler that raises gets no redraw; its error is kept on the
-wrapper (<code>EditorWrapper.state.error_runtime</code>), where nothing shows it, and
-is not recorded in the error ledger, until #406 is fixed.</p>
+once each. A handler that raises gets no redraw; its error is recorded in
+the error ledger, as a failing bus subscriber's is, and kept on the wrapper
+(<code>EditorWrapper.state.error_runtime</code>).</p>
 <p>Both kinds fire regardless of active state — backgrounded editors stay
 current via the same dispatch path.</p>
 <p>The handler is a method taking <code>(self, ctx, signal)</code>; the method name is
