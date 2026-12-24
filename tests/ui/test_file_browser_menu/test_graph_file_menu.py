@@ -1,108 +1,119 @@
 """The graph-file menu: a graph's actions, in the file browser's menu and on its own (#506).
 
-The file browser's menu shows them on top of the file's own entries; a list of graphs
-elsewhere (Component Detail's and the Library Detail's examples) opens them alone, without
-the file's entries. Rendered through the real provider and the panels the barn's libraries
-register, since which rows a menu holds is decided by the whole tree: the surface gates,
-the hosting panel, the panels' polls.
+The file browser's menu shows them on top of the file's own entries; a list of graphs elsewhere
+(Component Detail's and the Library Detail's examples) opens them alone, without the file's
+entries. The expected behaviour is ``GraphFileMenu``'s docstring and ``GraphFileSectionPanel``'s,
+and haybale-haystack's ``OpenInHaystackMenuPanel`` (its row loads the graph into the haystack and
+reveals no editor).
+
+The menus are built from the panels the barn's libraries register, since which rows a menu holds
+is decided by the whole tree: the surface gates, the hosting panel, the panels' polls and tiers.
+The graph is a real ``.haywire`` file under ``tmp_path``, in a real session. The file browser's
+menu is the Files editor's (``on_files.py``); a list elsewhere opens its menu as Component Detail
+does, through the session's ``SessionFileMenuProvider.on_graph_context``.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from nicegui import ui
 from nicegui.testing import User
-from nicegui.testing.user_simulation import user_simulation
 
-from haywire.ui.panel.base import BasePanel
-from haywire.ui.panel.registry import PanelRegistry
-from tests.conftest import attach_stub_session
+from haybale_haystack.states.haystack_state import HaystackState
+from haybale_studio.states.file_browser_state import FileBrowserState
+from haywire.core.signals import Reveal
+from tests.graph_editor.real_editor import Studio
+from tests.haystack.real_haystack import graph_file
+from tests.ui.test_file_browser_menu.on_files import Menu, open_files, right_click, the_open_menu
+from tests.ui.widget.on_page import click
 
-
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture
-async def user() -> AsyncGenerator[User, None]:
-    async with user_simulation() as u:
-        yield u
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def _context(file: Path | None):  # untyped: a SessionContext stand-in
-    """A session's context as the menus read it: the file the menu is open on, full access."""
-    from haybale_studio.states.file_browser_state import FileBrowserState
-
-    state = attach_stub_session(FileBrowserState())
-    state.right_clicked_file = file
-    return SimpleNamespace(data={FileBrowserState: state}, can_access=lambda required: True)
+def _in_the_haystack(studio: Studio) -> list[Path]:
+    """The files of the graphs the session's haystack holds."""
+    return [entry.path for entry in studio.session.context.app_data[HaystackState].all_entries()]
 
 
-@pytest.mark.parametrize(("name", "applies"), [("demo.haywire", True), ("notes.txt", False), (None, False)])
-def test_the_graph_file_menu_applies_to_a_graph_only(name: str | None, applies: bool) -> None:
-    from haybale_studio.surfaces import GraphFileMenu
-
-    assert GraphFileMenu.poll(_context(Path("/tmp") / name if name else None)) is applies
-
-
-def _label(panel: type[BasePanel]) -> str:
-    """The row *panel* draws: its label (wording is the panel's, not this test's)."""
-    return panel.class_identity.label
+def _reveals(studio: Studio) -> list[Any]:
+    heard: list[Any] = []
+    studio.session.subscribe(Reveal, heard.append)
+    return heard
 
 
-async def _menu_rows(user: User, registry: PanelRegistry, graph: Path, *, graph_menu: bool) -> list[str]:
-    """The rows of the menu the provider opens on *graph*, top to bottom."""
+async def _open_elsewhere(user: User, studio: Studio, graph: Path) -> Menu | None:
+    """Open the graph-file menu on ``graph`` as a list of graphs outside the file browser does."""
     from haybale_studio.editors.file_browser_menu.provider import SessionFileMenuProvider
 
+    context = studio.session.context
+
     @ui.page("/")
-    def page() -> None:
-        # The session is reached only by a row's click, which these tests don't make.
+    def _page() -> None:
         provider = SessionFileMenuProvider(
-            context=_context(None), session=cast(Any, SimpleNamespace()), panel_registry=registry
+            context=context, session=context.session, panel_registry=context.app.panel_registry
         )
-        open_menu = provider.on_graph_context if graph_menu else provider.on_file_context
-        open_menu(pos=(0, 0), path=graph)
+        ui.button("examples").on("click", lambda: provider.on_graph_context(pos=(40, 60), path=graph))
 
     await user.open("/")
-    assert user.client is not None  # the page is open
-    return [element.text for element in user.client.layout.descendants() if isinstance(element, ui.label)]
+    await user.should_see("examples")
+    user.find("examples").click()
+    return the_open_menu(user)
 
 
-@pytest.mark.integration
-@pytest.mark.anyio
+@pytest.mark.parametrize("name", ["demo.haywire", "DEMO.HAYWIRE"])
 async def test_a_graph_in_the_file_browser_offers_its_actions_above_the_files(
-    user: User, library_system, tmp_path: Path
+    user: User, studio: Studio, tmp_path: Path, name: str
 ) -> None:
-    from haybale_haystack.panels.file_browser.menu.file import OpenInHaystackMenuPanel
-    from haybale_studio.panels.file_browser.menu.file import OpenInFileViewerMenuPanel
+    """The top row loads the graph into the haystack; the file's own rows (the File Viewer) follow."""
+    from haybale_studio.editors.file_viewer import FileViewerEditor
 
-    graph = tmp_path / "demo.haywire"
-    graph.write_text("{}")
+    graph = graph_file(tmp_path / name)
+    tree = await open_files(user, studio)
+    heard = _reveals(studio)
 
-    rows = await _menu_rows(user, library_system.injector.get(PanelRegistry), graph, graph_menu=False)
+    top = right_click(user, tree, graph)
+    assert top is not None
+    click(user, top.rows[0])
+    assert _in_the_haystack(studio) == [graph]
+    assert heard == []
 
-    assert rows.index(_label(OpenInHaystackMenuPanel)) < rows.index(_label(OpenInFileViewerMenuPanel))
+    bottom = right_click(user, tree, graph)
+    assert bottom is not None
+    click(user, bottom.rows[-1])
+    assert [reveal.editor for reveal in heard] == [FileViewerEditor]
 
 
-@pytest.mark.integration
-@pytest.mark.anyio
 async def test_a_graph_listed_elsewhere_offers_its_actions_only(
-    user: User, library_system, tmp_path: Path
+    user: User, studio: Studio, tmp_path: Path
 ) -> None:
     """An example's raw file means nothing to a user: no file viewer, no editor."""
-    from haybale_haystack.panels.file_browser.menu.file import OpenInHaystackMenuPanel
-    from haybale_studio.panels.file_browser.menu.file import OpenInFileViewerMenuPanel
+    graph = graph_file(tmp_path / "demo.haywire")
+    heard = _reveals(studio)
 
-    graph = tmp_path / "demo.haywire"
-    graph.write_text("{}")
+    menu = await _open_elsewhere(user, studio, graph)
+    assert menu is not None
+    assert studio.session.context.data[FileBrowserState].right_clicked_file == graph
+    for index in range(len(menu.rows)):  # a row's click closes the menu, so each is opened again
+        if index:
+            menu = await _open_elsewhere(user, studio, graph)
+            assert menu is not None
+        click(user, menu.rows[index])
 
-    rows = await _menu_rows(user, library_system.injector.get(PanelRegistry), graph, graph_menu=True)
+    assert _in_the_haystack(studio) == [graph]
+    assert heard == []  # no row opens an editor on the file
 
-    assert _label(OpenInHaystackMenuPanel) in rows
-    assert _label(OpenInFileViewerMenuPanel) not in rows
+
+async def test_a_viewers_graph_menu_opens_nothing_and_holds_nothing(
+    user: User, studio: Studio, tmp_path: Path, tier
+) -> None:
+    """Loading into the haystack needs the edit tier; with no row left, no menu opens, and the file goes."""
+    from haywire.core.access import AccessTier
+
+    graph = graph_file(tmp_path / "demo.haywire")
+    tier(AccessTier.VIEW)
+
+    assert await _open_elsewhere(user, studio, graph) is None
+    assert studio.session.context.data[FileBrowserState].right_clicked_file is None

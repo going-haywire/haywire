@@ -1156,19 +1156,6 @@
   "new": 4,
   "private": 13
  },
- "tests/ui/test_file_browser_menu/test_file_surface.py": {
-  "mocks": 2
- },
- "tests/ui/test_file_browser_menu/test_open_in_panel_smoke.py": {
-  "call_asserts": 4,
-  "mocks": 10,
-  "private": 2
- },
- "tests/ui/test_file_browser_menu/test_session_file_menu_provider.py": {
-  "call_asserts": 7,
-  "mocks": 10,
-  "private": 1
- },
  "tests/ui/test_flyout_nesting.py": {
   "private": 86
  },
