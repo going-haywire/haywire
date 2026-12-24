@@ -1,0 +1,1078 @@
+{
+  "format_version": 6,
+  "filestem": "test_metadata_save",
+  "created_at": "2026-11-07T09:29:50.528093",
+  "modified_at": "2026-12-24T14:26:31.225526",
+  "requires": {
+    "haybale-core": "0.6.11",
+    "haybale-image": "0.6.11",
+    "haywire-core": "0.6.11"
+  },
+  "declarations": {
+    "haybale-core:node:BeginPlayEventNode": {
+      "exec": {
+        "kwargs": {
+          "label": "Execute",
+          "id": "exec",
+          "port_type": "outlet",
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "timestamp": {
+        "kwargs": {
+          "label": "Start Time",
+          "store_strategy": 4,
+          "id": "timestamp",
+          "port_type": "outlet",
+          "order": 1,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FLOAT"
+        }
+      }
+    },
+    "haybale-core:node:OutputPathNode": {
+      "folder": {
+        "kwargs": {
+          "label": "Folder",
+          "description": "Folder the file goes in",
+          "store_strategy": 2,
+          "id": "folder",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FOLDER_PATH"
+        }
+      },
+      "subdir": {
+        "kwargs": {
+          "label": "Subfolder",
+          "description": "Subfolders below Folder, such as a/b; may be empty",
+          "store_strategy": 2,
+          "id": "subdir",
+          "port_type": "inlet",
+          "order": 1
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "stem": {
+        "kwargs": {
+          "label": "Stem",
+          "description": "File name without extension",
+          "store_strategy": 2,
+          "id": "stem",
+          "port_type": "inlet",
+          "order": 2
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "suffix": {
+        "kwargs": {
+          "label": "Suffix",
+          "description": "Added after the stem, such as _x4",
+          "store_strategy": 2,
+          "id": "suffix",
+          "port_type": "inlet",
+          "order": 3
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "extension": {
+        "kwargs": {
+          "label": "Extension",
+          "description": "File extension, png or .png; empty for none",
+          "store_strategy": 2,
+          "id": "extension",
+          "port_type": "inlet",
+          "order": 4
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "path": {
+        "kwargs": {
+          "label": "Path",
+          "description": "The composed file path",
+          "store_strategy": 4,
+          "id": "path",
+          "port_type": "outlet",
+          "order": 5,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FILE_PATH"
+        }
+      },
+      "out_folder": {
+        "kwargs": {
+          "label": "Parent",
+          "description": "The folder the file goes in, subfolders included",
+          "store_strategy": 4,
+          "id": "out_folder",
+          "port_type": "outlet",
+          "order": 6,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FOLDER_PATH"
+        }
+      }
+    },
+    "haybale-core:node:PrintNode": {
+      "exec": {
+        "kwargs": {
+          "id": "exec",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "done": {
+        "kwargs": {
+          "id": "done",
+          "port_type": "outlet",
+          "order": 1,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "message": {
+        "kwargs": {
+          "default": {
+            "value": "Hello, World!"
+          },
+          "store_strategy": 2,
+          "id": "message",
+          "port_type": "inlet",
+          "order": 2
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      }
+    },
+    "haybale-image:node:LoadImageNode": {
+      "path": {
+        "kwargs": {
+          "label": "Path",
+          "description": "Image file to read",
+          "store_strategy": 2,
+          "id": "path",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FILE_PATH"
+        }
+      },
+      "image": {
+        "kwargs": {
+          "description": "The decoded image",
+          "id": "image",
+          "port_type": "outlet",
+          "order": 1,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-image:type:IMAGE"
+        }
+      }
+    },
+    "haybale-image:node:SaveImageNode": {
+      "exec": {
+        "kwargs": {
+          "label": "Execute",
+          "description": "Saves the image",
+          "id": "exec",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "image": {
+        "kwargs": {
+          "description": "Image to save",
+          "id": "image",
+          "port_type": "inlet",
+          "order": 1
+        },
+        "recipe": {
+          "registry_key": "haybale-image:type:IMAGE"
+        }
+      },
+      "path": {
+        "kwargs": {
+          "label": "Path",
+          "description": "File to write; its extension picks the format",
+          "store_strategy": 2,
+          "widget_config": {
+            "properties": {
+              "mode": "save",
+              "extensions": [
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".jpe",
+                ".webp",
+                ".tif",
+                ".tiff",
+                ".bmp",
+                ".gif",
+                ".tga",
+                ".avif"
+              ]
+            }
+          },
+          "id": "path",
+          "port_type": "inlet",
+          "order": 2,
+          "on_change": "hb_on_path_changed"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FILE_PATH"
+        }
+      },
+      "if_exists": {
+        "kwargs": {
+          "label": "If Exists",
+          "description": "When the file exists: overwrite, skip, or unique-suffix (adds a number)",
+          "default": {
+            "value": "overwrite"
+          },
+          "store_strategy": 4,
+          "widget_key": "haywire-core:widget:MenuWidget",
+          "widget_config": {
+            "properties": {
+              "options": [
+                "overwrite",
+                "skip",
+                "unique-suffix"
+              ]
+            }
+          },
+          "id": "if_exists",
+          "port_type": "config",
+          "order": 3,
+          "show_widget": "always"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "depth": {
+        "kwargs": {
+          "label": "Depth",
+          "description": "Bits per channel: source keeps the image's own, or 8, 16, 32",
+          "default": {
+            "value": "source"
+          },
+          "store_strategy": 4,
+          "widget_key": "haywire-core:widget:MenuWidget",
+          "widget_config": {
+            "properties": {
+              "options": [
+                "source",
+                "8",
+                "16",
+                "32"
+              ]
+            }
+          },
+          "id": "depth",
+          "port_type": "config",
+          "order": 4,
+          "show_widget": "always"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "next": {
+        "kwargs": {
+          "label": "Next",
+          "description": "Runs after saving",
+          "id": "next",
+          "port_type": "outlet",
+          "order": 5,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "saved": {
+        "kwargs": {
+          "label": "Saved",
+          "description": "The file written, or the one skipped",
+          "store_strategy": 4,
+          "id": "saved",
+          "port_type": "outlet",
+          "order": 6,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FILE_PATH"
+        }
+      }
+    },
+    "haywire-core:node:MetadataNode": {
+      "carrier_inlet": {
+        "kwargs": {
+          "description": "The value to stamp and read",
+          "id": "carrier_inlet",
+          "port_type": "inlet",
+          "on_connect": "hb_carrier_connected"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:CARRIER"
+        }
+      },
+      "carrier_outlet": {
+        "kwargs": {
+          "description": "The value with its stamps",
+          "id": "carrier_outlet",
+          "port_type": "outlet",
+          "order": 1,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:CARRIER"
+        }
+      }
+    }
+  },
+  "meta": {
+    "values": {},
+    "promoted": {}
+  },
+  "nodes": {
+    "MetadataNode_319944f7": {
+      "node_id": "MetadataNode_319944f7",
+      "registry_key": "haywire-core:node:MetadataNode",
+      "node_data": {
+        "ports": {
+          "carrier_inlet": {
+            "kwargs": {
+              "id": "carrier_inlet",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:CARRIER"
+            }
+          },
+          "carrier_outlet": {
+            "kwargs": {
+              "label": "Carrier",
+              "description": "The value with its stamps",
+              "id": "carrier_outlet",
+              "port_type": "outlet",
+              "order": 1,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haybale-image:type:IMAGE"
+            }
+          },
+          "translation_in": {
+            "kwargs": {
+              "label": "translation",
+              "store_strategy": 2,
+              "id": "translation_in",
+              "port_type": "inlet",
+              "order": 37
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:MAT4"
+            },
+            "field_data": {
+              "value": [
+                [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ]
+            }
+          },
+          "secret_in": {
+            "kwargs": {
+              "label": "secret",
+              "store_strategy": 2,
+              "id": "secret_in",
+              "port_type": "inlet",
+              "order": 39
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "secret text"
+            }
+          }
+        },
+        "settings": {
+          "metadata_fields": {
+            "values": {
+              "stamp": {
+                "entries": [
+                  {
+                    "key": "translation",
+                    "recipe": {
+                      "registry_key": "haywire-core:type:MAT4"
+                    }
+                  },
+                  {
+                    "key": "secret",
+                    "recipe": {
+                      "registry_key": "haywire-core:type:STRING"
+                    }
+                  }
+                ]
+              }
+            },
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 4000.0,
+            "posY": 3680.0,
+            "width": 266,
+            "height": 322
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "BeginPlayNode_ccc09de5": {
+      "node_id": "BeginPlayNode_ccc09de5",
+      "registry_key": "haybale-core:node:BeginPlayEventNode",
+      "node_data": {
+        "ports": {
+          "exec": {
+            "kwargs": {
+              "id": "exec",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "timestamp": {
+            "kwargs": {
+              "id": "timestamp",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 1794041348.9443479
+            }
+          }
+        },
+        "settings": {},
+        "props": {
+          "values": {
+            "posX": 3720.0,
+            "posY": 3460.0,
+            "width": 256,
+            "height": 138,
+            "z": 5
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "LoadImageNode_de86342e": {
+      "node_id": "LoadImageNode_de86342e",
+      "registry_key": "haybale-image:node:LoadImageNode",
+      "node_data": {
+        "ports": {
+          "path": {
+            "kwargs": {
+              "id": "path",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-image/assets/format-png.png"
+              }
+            }
+          },
+          "image": {
+            "kwargs": {
+              "id": "image",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-image:type:IMAGE"
+            }
+          }
+        },
+        "settings": {
+          "progress": {
+            "values": {},
+            "promoted": {
+              "progress.main": {
+                "direction": "config"
+              }
+            }
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3400.0,
+            "posY": 3700.0,
+            "width": 503,
+            "height": 213,
+            "size_adapt": "manual_width",
+            "z": 6
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "SaveImageNode_6476e453": {
+      "node_id": "SaveImageNode_6476e453",
+      "registry_key": "haybale-image:node:SaveImageNode",
+      "node_data": {
+        "ports": {
+          "exec": {
+            "kwargs": {
+              "id": "exec",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "image": {
+            "kwargs": {
+              "id": "image",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-image:type:IMAGE"
+            }
+          },
+          "path": {
+            "kwargs": {
+              "id": "path",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:project",
+                "relative": ""
+              }
+            }
+          },
+          "if_exists": {
+            "kwargs": {
+              "id": "if_exists",
+              "port_type": "config"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "overwrite"
+            }
+          },
+          "depth": {
+            "kwargs": {
+              "id": "depth",
+              "port_type": "config"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "source"
+            }
+          },
+          "next": {
+            "kwargs": {
+              "id": "next",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "saved": {
+            "kwargs": {
+              "id": "saved",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-image/assets/test/metadata/meta_image.png"
+              }
+            }
+          }
+        },
+        "settings": {
+          "png": {
+            "values": {
+              "write_fields": true
+            },
+            "promoted": {
+              "png.write_fields": {
+                "direction": "config"
+              }
+            }
+          },
+          "jpeg": {
+            "values": {},
+            "promoted": {}
+          },
+          "webp": {
+            "values": {},
+            "promoted": {}
+          },
+          "tiff": {
+            "values": {},
+            "promoted": {}
+          },
+          "avif": {
+            "values": {},
+            "promoted": {}
+          },
+          "progress": {
+            "values": {},
+            "promoted": {
+              "progress.main": {
+                "direction": "config"
+              }
+            }
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 4780.0,
+            "posY": 3540.0,
+            "width": 256,
+            "height": 413,
+            "z": 7
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "OutputPathNode_4c2115c8": {
+      "node_id": "OutputPathNode_4c2115c8",
+      "registry_key": "haybale-core:node:OutputPathNode",
+      "node_data": {
+        "ports": {
+          "folder": {
+            "kwargs": {
+              "id": "folder",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FOLDER_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-image/assets"
+              }
+            }
+          },
+          "subdir": {
+            "kwargs": {
+              "id": "subdir",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "test/metadata"
+            }
+          },
+          "stem": {
+            "kwargs": {
+              "id": "stem",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "meta_image"
+            }
+          },
+          "suffix": {
+            "kwargs": {
+              "id": "suffix",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": ""
+            }
+          },
+          "extension": {
+            "kwargs": {
+              "id": "extension",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "png"
+            }
+          },
+          "path": {
+            "kwargs": {
+              "id": "path",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-image/assets/test/metadata/meta_image.png"
+              }
+            }
+          },
+          "out_folder": {
+            "kwargs": {
+              "id": "out_folder",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FOLDER_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-image/assets/test/metadata"
+              }
+            }
+          }
+        },
+        "settings": {},
+        "props": {
+          "values": {
+            "posX": 4360.0,
+            "posY": 3920.0,
+            "width": 266,
+            "height": 394,
+            "z": 8
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "PrintNode_e1f174cd": {
+      "node_id": "PrintNode_e1f174cd",
+      "registry_key": "haybale-core:node:PrintNode",
+      "node_data": {
+        "ports": {
+          "exec": {
+            "kwargs": {
+              "id": "exec",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "done": {
+            "kwargs": {
+              "id": "done",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "message": {
+            "kwargs": {
+              "id": "message",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "Hello, World!"
+            }
+          }
+        },
+        "settings": {},
+        "props": {
+          "values": {
+            "posX": 5540.0,
+            "posY": 3840.0,
+            "width": 256,
+            "height": 166,
+            "z": 9
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "MetadataNode_d03f3236": {
+      "node_id": "MetadataNode_d03f3236",
+      "registry_key": "haywire-core:node:MetadataNode",
+      "node_data": {
+        "ports": {
+          "carrier_inlet": {
+            "kwargs": {
+              "id": "carrier_inlet",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:CARRIER"
+            }
+          },
+          "carrier_outlet": {
+            "kwargs": {
+              "label": "Carrier",
+              "description": "The value with its stamps",
+              "id": "carrier_outlet",
+              "port_type": "outlet",
+              "order": 1,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haybale-image:type:IMAGE"
+            }
+          },
+          "secret_out": {
+            "kwargs": {
+              "label": "secret",
+              "store_strategy": 4,
+              "id": "secret_out",
+              "port_type": "outlet",
+              "order": 39,
+              "show_widget": "never"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "secret text"
+            }
+          }
+        },
+        "settings": {
+          "metadata_fields": {
+            "values": {
+              "stamp": {
+                "entries": []
+              },
+              "read": {
+                "entries": [
+                  {
+                    "key": "secret",
+                    "recipe": {
+                      "registry_key": "haywire-core:type:STRING"
+                    }
+                  }
+                ]
+              }
+            },
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 5160.0,
+            "posY": 4000.0,
+            "width": 256,
+            "height": 166,
+            "z": 11
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "LoadImageNode_7d2a54a5": {
+      "node_id": "LoadImageNode_7d2a54a5",
+      "registry_key": "haybale-image:node:LoadImageNode",
+      "node_data": {
+        "ports": {
+          "path": {
+            "kwargs": {
+              "id": "path",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-image/assets/test/metadata/meta_image.png"
+              }
+            }
+          },
+          "image": {
+            "kwargs": {
+              "id": "image",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-image:type:IMAGE"
+            }
+          }
+        },
+        "settings": {
+          "progress": {
+            "values": {},
+            "promoted": {
+              "progress.main": {
+                "direction": "config"
+              }
+            }
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 4780.0,
+            "posY": 4000.0,
+            "width": 256,
+            "height": 177,
+            "z": 12
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    }
+  },
+  "edges": {
+    "LoadImageNode_de86342e[image]->MetadataNode_319944f7[carrier_inlet]": {
+      "source_node_id": "LoadImageNode_de86342e",
+      "outlet_port_id": "image",
+      "sink_node_id": "MetadataNode_319944f7",
+      "inlet_port_id": "carrier_inlet",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "OutputPathNode_4c2115c8[path]->SaveImageNode_6476e453[path]": {
+      "source_node_id": "OutputPathNode_4c2115c8",
+      "outlet_port_id": "path",
+      "sink_node_id": "SaveImageNode_6476e453",
+      "inlet_port_id": "path",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "MetadataNode_319944f7[carrier_outlet]->SaveImageNode_6476e453[image]": {
+      "source_node_id": "MetadataNode_319944f7",
+      "outlet_port_id": "carrier_outlet",
+      "sink_node_id": "SaveImageNode_6476e453",
+      "inlet_port_id": "image",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "LoadImageNode_7d2a54a5[image]->MetadataNode_d03f3236[carrier_inlet]": {
+      "source_node_id": "LoadImageNode_7d2a54a5",
+      "outlet_port_id": "image",
+      "sink_node_id": "MetadataNode_d03f3236",
+      "inlet_port_id": "carrier_inlet",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "MetadataNode_d03f3236[secret_out]->PrintNode_e1f174cd[message]": {
+      "source_node_id": "MetadataNode_d03f3236",
+      "outlet_port_id": "secret_out",
+      "sink_node_id": "PrintNode_e1f174cd",
+      "inlet_port_id": "message",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "OutputPathNode_4c2115c8[path]->LoadImageNode_7d2a54a5[path]": {
+      "source_node_id": "OutputPathNode_4c2115c8",
+      "outlet_port_id": "path",
+      "sink_node_id": "LoadImageNode_7d2a54a5",
+      "inlet_port_id": "path",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "SaveImageNode_6476e453[next]->PrintNode_e1f174cd[exec]": {
+      "source_node_id": "SaveImageNode_6476e453",
+      "outlet_port_id": "next",
+      "sink_node_id": "PrintNode_e1f174cd",
+      "inlet_port_id": "exec",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "BeginPlayNode_ccc09de5[exec]->SaveImageNode_6476e453[exec]": {
+      "source_node_id": "BeginPlayNode_ccc09de5",
+      "outlet_port_id": "exec",
+      "sink_node_id": "SaveImageNode_6476e453",
+      "inlet_port_id": "exec",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    }
+  },
+  "variables": {},
+  "props": {
+    "values": {},
+    "promoted": {}
+  },
+  "subgraphs": {}
+}

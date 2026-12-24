@@ -1,0 +1,1359 @@
+{
+  "format_version": 6,
+  "filestem": "audio",
+  "created_at": "2026-11-09T17:57:32.852059",
+  "modified_at": "2026-12-24T14:26:31.152620",
+  "requires": {
+    "haybale-audio": "0.6.11",
+    "haybale-core": "0.6.11"
+  },
+  "declarations": {
+    "haybale-audio:node:AudioClockNode": {
+      "start": {
+        "kwargs": {
+          "label": "Start",
+          "id": "start",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "stop": {
+        "kwargs": {
+          "label": "Stop",
+          "id": "stop",
+          "port_type": "inlet",
+          "order": 1
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "callbacks": {
+        "kwargs": {
+          "label": "Subscribers",
+          "description": "Connect to an Audio Event node.",
+          "store_strategy": 2,
+          "color": "#4ab0d9",
+          "id": "callbacks",
+          "port_type": "inlet",
+          "order": 2
+        },
+        "recipe": {
+          "registry_key": "haybale-core:type:POOLED",
+          "element_type": {
+            "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+          }
+        }
+      },
+      "status": {
+        "kwargs": {
+          "label": "Status",
+          "default": {
+            "value": "Idle"
+          },
+          "store_strategy": 4,
+          "widget_key": "haywire-core:widget:LabelWidget",
+          "id": "status",
+          "port_type": "config",
+          "order": 3,
+          "show_widget": "always"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "started": {
+        "kwargs": {
+          "label": "Started",
+          "id": "started",
+          "port_type": "outlet",
+          "order": 4,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "stopped": {
+        "kwargs": {
+          "label": "Stopped",
+          "id": "stopped",
+          "port_type": "outlet",
+          "order": 5,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      }
+    },
+    "haybale-audio:node:AudioEventNode": {
+      "listen_callback": {
+        "kwargs": {
+          "label": "Listen",
+          "store_strategy": 4,
+          "id": "listen_callback",
+          "port_type": "outlet",
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+        }
+      },
+      "block_ready": {
+        "kwargs": {
+          "label": "Block Ready",
+          "id": "block_ready",
+          "port_type": "outlet",
+          "order": 1,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO_EXEC"
+        }
+      },
+      "audio": {
+        "kwargs": {
+          "id": "audio",
+          "port_type": "outlet",
+          "order": 2,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO"
+        }
+      },
+      "timestamp": {
+        "kwargs": {
+          "label": "Timestamp (s)",
+          "store_strategy": 4,
+          "id": "timestamp",
+          "port_type": "outlet",
+          "order": 3,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FLOAT"
+        }
+      },
+      "block_number": {
+        "kwargs": {
+          "label": "Block Number",
+          "store_strategy": 4,
+          "id": "block_number",
+          "port_type": "outlet",
+          "order": 4,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:INT"
+        }
+      }
+    },
+    "haybale-audio:node:AudioMixerNode": {
+      "tick": {
+        "kwargs": {
+          "label": "Tick",
+          "id": "tick",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO_EXEC"
+        }
+      },
+      "in_0": {
+        "kwargs": {
+          "label": "In 0",
+          "id": "in_0",
+          "port_type": "inlet",
+          "order": 1,
+          "on_connect": "hb_resolve"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:ADD",
+          "element_type": {
+            "registry_key": "haybale-audio:type:AUDIO"
+          }
+        }
+      },
+      "status": {
+        "kwargs": {
+          "label": "Status",
+          "default": {
+            "value": "Idle"
+          },
+          "store_strategy": 4,
+          "widget_key": "haywire-core:widget:LabelWidget",
+          "id": "status",
+          "port_type": "config",
+          "order": 2,
+          "show_widget": "always"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "next": {
+        "kwargs": {
+          "label": "Next",
+          "id": "next",
+          "port_type": "outlet",
+          "order": 3,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO_EXEC"
+        }
+      },
+      "mixed": {
+        "kwargs": {
+          "label": "Mixed",
+          "id": "mixed",
+          "port_type": "outlet",
+          "order": 4,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO"
+        }
+      }
+    },
+    "haybale-audio:node:DeviceOutNode": {
+      "write": {
+        "kwargs": {
+          "label": "Write",
+          "id": "write",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO_EXEC"
+        }
+      },
+      "stop": {
+        "kwargs": {
+          "label": "Stop",
+          "id": "stop",
+          "port_type": "inlet",
+          "order": 1
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "audio": {
+        "kwargs": {
+          "description": "Block to play",
+          "id": "audio",
+          "port_type": "inlet",
+          "order": 2
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO"
+        }
+      },
+      "next": {
+        "kwargs": {
+          "label": "Next",
+          "id": "next",
+          "port_type": "outlet",
+          "order": 3,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haybale-audio:type:AUDIO_EXEC"
+        }
+      },
+      "depth": {
+        "kwargs": {
+          "label": "Depth",
+          "store_strategy": 4,
+          "id": "depth",
+          "port_type": "outlet",
+          "order": 4,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:INT"
+        }
+      }
+    },
+    "haybale-audio:node:FilePlayerNode": {
+      "start": {
+        "kwargs": {
+          "label": "Start",
+          "id": "start",
+          "port_type": "inlet"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "stop": {
+        "kwargs": {
+          "label": "Stop",
+          "id": "stop",
+          "port_type": "inlet",
+          "order": 1
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "path": {
+        "kwargs": {
+          "label": "Path",
+          "description": "Audio file to play",
+          "store_strategy": 2,
+          "widget_config": {
+            "properties": {
+              "mode": "open",
+              "extensions": [
+                ".wav",
+                ".flac",
+                ".ogg",
+                ".aiff",
+                ".mp3"
+              ]
+            }
+          },
+          "id": "path",
+          "port_type": "inlet",
+          "order": 2
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FILE_PATH"
+        }
+      },
+      "callbacks": {
+        "kwargs": {
+          "label": "Subscribers",
+          "description": "Connect to an Audio Event node.",
+          "store_strategy": 2,
+          "color": "#4ab0d9",
+          "id": "callbacks",
+          "port_type": "inlet",
+          "order": 3
+        },
+        "recipe": {
+          "registry_key": "haybale-core:type:POOLED",
+          "element_type": {
+            "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+          }
+        }
+      },
+      "status": {
+        "kwargs": {
+          "label": "Status",
+          "default": {
+            "value": "Idle"
+          },
+          "store_strategy": 4,
+          "widget_key": "haywire-core:widget:LabelWidget",
+          "id": "status",
+          "port_type": "config",
+          "order": 4,
+          "show_widget": "always"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:STRING"
+        }
+      },
+      "started": {
+        "kwargs": {
+          "label": "Started",
+          "id": "started",
+          "port_type": "outlet",
+          "order": 5,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "stopped": {
+        "kwargs": {
+          "label": "Stopped",
+          "id": "stopped",
+          "port_type": "outlet",
+          "order": 6,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      }
+    },
+    "haybale-core:node:BeginPlayEventNode": {
+      "exec": {
+        "kwargs": {
+          "label": "Execute",
+          "id": "exec",
+          "port_type": "outlet",
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:EXEC"
+        }
+      },
+      "timestamp": {
+        "kwargs": {
+          "label": "Start Time",
+          "store_strategy": 4,
+          "id": "timestamp",
+          "port_type": "outlet",
+          "order": 1,
+          "show_widget": "never"
+        },
+        "recipe": {
+          "registry_key": "haywire-core:type:FLOAT"
+        }
+      }
+    }
+  },
+  "meta": {
+    "values": {},
+    "promoted": {}
+  },
+  "nodes": {
+    "BeginPlayNode_ea80758b": {
+      "node_id": "BeginPlayNode_ea80758b",
+      "registry_key": "haybale-core:node:BeginPlayEventNode",
+      "node_data": {
+        "ports": {
+          "exec": {
+            "kwargs": {
+              "id": "exec",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "timestamp": {
+            "kwargs": {
+              "id": "timestamp",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 1794298429.126695
+            }
+          }
+        },
+        "settings": {},
+        "props": {
+          "values": {
+            "posX": 3419.222222222222,
+            "posY": 3578.777777777778,
+            "width": 256,
+            "height": 138
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "FilePlayerNode_b89da1b7": {
+      "node_id": "FilePlayerNode_b89da1b7",
+      "registry_key": "haybale-audio:node:FilePlayerNode",
+      "node_data": {
+        "ports": {
+          "start": {
+            "kwargs": {
+              "id": "start",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "stop": {
+            "kwargs": {
+              "id": "stop",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "path": {
+            "kwargs": {
+              "id": "path",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-audio/assets/sample.mp3"
+              }
+            }
+          },
+          "callbacks": {
+            "kwargs": {
+              "id": "callbacks",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-core:type:POOLED",
+              "element_type": {
+                "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+              }
+            }
+          },
+          "status": {
+            "kwargs": {
+              "id": "status",
+              "port_type": "config"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "Playing 2 ch at 44100 Hz"
+            }
+          },
+          "started": {
+            "kwargs": {
+              "id": "started",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "stopped": {
+            "kwargs": {
+              "id": "stopped",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          }
+        },
+        "settings": {
+          "playback": {
+            "values": {
+              "loop": true
+            },
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3875.222222222222,
+            "posY": 3628.777777777778,
+            "width": 263,
+            "height": 322,
+            "z": 1
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "AudioEventNode_f5917691": {
+      "node_id": "AudioEventNode_f5917691",
+      "registry_key": "haybale-audio:node:AudioEventNode",
+      "node_data": {
+        "ports": {
+          "listen_callback": {
+            "kwargs": {
+              "id": "listen_callback",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+            },
+            "field_data": {
+              "name": "AudioEventNode_f5917691"
+            }
+          },
+          "block_ready": {
+            "kwargs": {
+              "id": "block_ready",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "audio": {
+            "kwargs": {
+              "id": "audio",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO"
+            }
+          },
+          "timestamp": {
+            "kwargs": {
+              "id": "timestamp",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 3.5140286670066416
+            }
+          },
+          "block_number": {
+            "kwargs": {
+              "id": "block_number",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:INT"
+            },
+            "field_data": {
+              "value": 605
+            }
+          }
+        },
+        "settings": {
+          "dispatch": {
+            "values": {},
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3419.222222222222,
+            "posY": 3816.777777777778,
+            "z": 2
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "DeviceOutNode_203350fc": {
+      "node_id": "DeviceOutNode_203350fc",
+      "registry_key": "haybale-audio:node:DeviceOutNode",
+      "node_data": {
+        "ports": {
+          "write": {
+            "kwargs": {
+              "id": "write",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "stop": {
+            "kwargs": {
+              "id": "stop",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "audio": {
+            "kwargs": {
+              "id": "audio",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO"
+            }
+          },
+          "status": {
+            "kwargs": {
+              "label": "Status",
+              "default": {
+                "value": "Idle"
+              },
+              "store_strategy": 4,
+              "widget_key": "haywire-core:widget:LabelWidget",
+              "id": "status",
+              "port_type": "config",
+              "order": 3,
+              "show_widget": "always"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "Playing 2 ch at 48000 Hz, stalls 0, late 0, dropped 0"
+            }
+          },
+          "next": {
+            "kwargs": {
+              "id": "next",
+              "port_type": "outlet",
+              "order": 4
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "depth": {
+            "kwargs": {
+              "id": "depth",
+              "port_type": "outlet",
+              "order": 5
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:INT"
+            },
+            "field_data": {
+              "value": 19325
+            }
+          }
+        },
+        "settings": {
+          "output": {
+            "values": {},
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 4480.0,
+            "posY": 4620.0,
+            "width": 318,
+            "height": 258,
+            "z": 3
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "FilePlayerNode_f6d47448": {
+      "node_id": "FilePlayerNode_f6d47448",
+      "registry_key": "haybale-audio:node:FilePlayerNode",
+      "node_data": {
+        "ports": {
+          "start": {
+            "kwargs": {
+              "id": "start",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "stop": {
+            "kwargs": {
+              "id": "stop",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "path": {
+            "kwargs": {
+              "id": "path",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FILE_PATH"
+            },
+            "field_data": {
+              "value": {
+                "volume": "haywire-core:volume:examples",
+                "relative": "haybale-audio/assets/sample.ogg"
+              }
+            }
+          },
+          "callbacks": {
+            "kwargs": {
+              "id": "callbacks",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-core:type:POOLED",
+              "element_type": {
+                "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+              }
+            }
+          },
+          "status": {
+            "kwargs": {
+              "id": "status",
+              "port_type": "config"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "Playing 2 ch at 48000 Hz"
+            }
+          },
+          "started": {
+            "kwargs": {
+              "id": "started",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "stopped": {
+            "kwargs": {
+              "id": "stopped",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          }
+        },
+        "settings": {
+          "playback": {
+            "values": {
+              "loop": true
+            },
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3880.0,
+            "posY": 4000.0,
+            "width": 263,
+            "height": 322,
+            "z": 4
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "AudioEventNode_1017a6a1": {
+      "node_id": "AudioEventNode_1017a6a1",
+      "registry_key": "haybale-audio:node:AudioEventNode",
+      "node_data": {
+        "ports": {
+          "listen_callback": {
+            "kwargs": {
+              "id": "listen_callback",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+            },
+            "field_data": {
+              "name": "AudioEventNode_1017a6a1"
+            }
+          },
+          "block_ready": {
+            "kwargs": {
+              "id": "block_ready",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "audio": {
+            "kwargs": {
+              "id": "audio",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO"
+            }
+          },
+          "timestamp": {
+            "kwargs": {
+              "id": "timestamp",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 3.50479020900093
+            }
+          },
+          "block_number": {
+            "kwargs": {
+              "id": "block_number",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:INT"
+            },
+            "field_data": {
+              "value": 657
+            }
+          }
+        },
+        "settings": {
+          "dispatch": {
+            "values": {},
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3419.222222222222,
+            "posY": 4138.777777777777,
+            "z": 5
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "AudioClockNode_1a91326d": {
+      "node_id": "AudioClockNode_1a91326d",
+      "registry_key": "haybale-audio:node:AudioClockNode",
+      "node_data": {
+        "ports": {
+          "start": {
+            "kwargs": {
+              "id": "start",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "stop": {
+            "kwargs": {
+              "id": "stop",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "callbacks": {
+            "kwargs": {
+              "id": "callbacks",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-core:type:POOLED",
+              "element_type": {
+                "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+              }
+            }
+          },
+          "status": {
+            "kwargs": {
+              "id": "status",
+              "port_type": "config"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "Running 5.3 ms blocks"
+            }
+          },
+          "started": {
+            "kwargs": {
+              "id": "started",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          },
+          "stopped": {
+            "kwargs": {
+              "id": "stopped",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:EXEC"
+            }
+          }
+        },
+        "settings": {
+          "clock": {
+            "values": {},
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3880.0,
+            "posY": 4400.0,
+            "z": 6
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "AudioEventNode_f2d97224": {
+      "node_id": "AudioEventNode_f2d97224",
+      "registry_key": "haybale-audio:node:AudioEventNode",
+      "node_data": {
+        "ports": {
+          "listen_callback": {
+            "kwargs": {
+              "id": "listen_callback",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_CALLBACK"
+            },
+            "field_data": {
+              "name": "AudioEventNode_f2d97224"
+            }
+          },
+          "block_ready": {
+            "kwargs": {
+              "id": "block_ready",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "audio": {
+            "kwargs": {
+              "id": "audio",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO"
+            }
+          },
+          "timestamp": {
+            "kwargs": {
+              "id": "timestamp",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 3.504640000173822
+            }
+          },
+          "block_number": {
+            "kwargs": {
+              "id": "block_number",
+              "port_type": "outlet"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:INT"
+            },
+            "field_data": {
+              "value": 657
+            }
+          }
+        },
+        "settings": {
+          "dispatch": {
+            "values": {},
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3400.0,
+            "posY": 4700.0,
+            "z": 7
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    },
+    "AudioMixerNode_3f850d51": {
+      "node_id": "AudioMixerNode_3f850d51",
+      "registry_key": "haybale-audio:node:AudioMixerNode",
+      "node_data": {
+        "ports": {
+          "tick": {
+            "kwargs": {
+              "id": "tick",
+              "port_type": "inlet"
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "in_0": {
+            "kwargs": {
+              "label": "In 0",
+              "default": {
+                "max_len": 192
+              },
+              "color": "#4ab0d9",
+              "id": "in_0",
+              "port_type": "inlet",
+              "order": 2,
+              "origin": "resolved"
+            },
+            "recipe": {
+              "registry_key": "haybale-core:type:DRAIN",
+              "element_type": {
+                "registry_key": "haybale-audio:type:AUDIO"
+              }
+            }
+          },
+          "status": {
+            "kwargs": {
+              "id": "status",
+              "port_type": "config",
+              "order": 3
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:STRING"
+            },
+            "field_data": {
+              "value": "2 of 2 inputs playing, stalls 0"
+            }
+          },
+          "next": {
+            "kwargs": {
+              "id": "next",
+              "port_type": "outlet",
+              "order": 4
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO_EXEC"
+            }
+          },
+          "mixed": {
+            "kwargs": {
+              "id": "mixed",
+              "port_type": "outlet",
+              "order": 5
+            },
+            "recipe": {
+              "registry_key": "haybale-audio:type:AUDIO"
+            }
+          },
+          "gain_0": {
+            "kwargs": {
+              "label": "Gain 0",
+              "default": {
+                "value": 1.0
+              },
+              "store_strategy": 2,
+              "id": "gain_0",
+              "port_type": "inlet",
+              "order": 8,
+              "owner": "in_0",
+              "origin": "resolved"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 1.0
+            }
+          },
+          "mute_0": {
+            "kwargs": {
+              "label": "Mute 0",
+              "store_strategy": 2,
+              "id": "mute_0",
+              "port_type": "inlet",
+              "order": 9,
+              "owner": "in_0",
+              "origin": "resolved"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:BOOL"
+            },
+            "field_data": {
+              "value": false
+            }
+          },
+          "in_1": {
+            "kwargs": {
+              "label": "In 1",
+              "default": {
+                "max_len": 192
+              },
+              "color": "#4ab0d9",
+              "id": "in_1",
+              "port_type": "inlet",
+              "order": 10,
+              "origin": "resolved"
+            },
+            "recipe": {
+              "registry_key": "haybale-core:type:DRAIN",
+              "element_type": {
+                "registry_key": "haybale-audio:type:AUDIO"
+              }
+            }
+          },
+          "gain_1": {
+            "kwargs": {
+              "label": "Gain 1",
+              "default": {
+                "value": 1.0
+              },
+              "store_strategy": 2,
+              "id": "gain_1",
+              "port_type": "inlet",
+              "order": 13,
+              "owner": "in_1",
+              "origin": "resolved"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:FLOAT"
+            },
+            "field_data": {
+              "value": 1.0
+            }
+          },
+          "mute_1": {
+            "kwargs": {
+              "label": "Mute 1",
+              "store_strategy": 2,
+              "id": "mute_1",
+              "port_type": "inlet",
+              "order": 14,
+              "owner": "in_1",
+              "origin": "resolved"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:BOOL"
+            },
+            "field_data": {
+              "value": false
+            }
+          },
+          "in_2": {
+            "kwargs": {
+              "label": "In 2",
+              "id": "in_2",
+              "port_type": "inlet",
+              "order": 15,
+              "on_connect": "hb_resolve"
+            },
+            "recipe": {
+              "registry_key": "haywire-core:type:ADD",
+              "element_type": {
+                "registry_key": "haybale-audio:type:AUDIO"
+              }
+            }
+          }
+        },
+        "settings": {
+          "mixer": {
+            "values": {},
+            "promoted": {}
+          }
+        },
+        "props": {
+          "values": {
+            "posX": 3880.0,
+            "posY": 4700.0,
+            "z": 8
+          },
+          "promoted": {}
+        },
+        "store": {}
+      }
+    }
+  },
+  "edges": {
+    "BeginPlayNode_ea80758b[exec]->FilePlayerNode_b89da1b7[start]": {
+      "source_node_id": "BeginPlayNode_ea80758b",
+      "outlet_port_id": "exec",
+      "sink_node_id": "FilePlayerNode_b89da1b7",
+      "inlet_port_id": "start",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "AudioEventNode_f5917691[listen_callback]->FilePlayerNode_b89da1b7[callbacks]": {
+      "source_node_id": "AudioEventNode_f5917691",
+      "outlet_port_id": "listen_callback",
+      "sink_node_id": "FilePlayerNode_b89da1b7",
+      "inlet_port_id": "callbacks",
+      "chain_adapter_keys": []
+    },
+    "AudioEventNode_1017a6a1[listen_callback]->FilePlayerNode_f6d47448[callbacks]": {
+      "source_node_id": "AudioEventNode_1017a6a1",
+      "outlet_port_id": "listen_callback",
+      "sink_node_id": "FilePlayerNode_f6d47448",
+      "inlet_port_id": "callbacks",
+      "chain_adapter_keys": []
+    },
+    "AudioEventNode_f2d97224[listen_callback]->AudioClockNode_1a91326d[callbacks]": {
+      "source_node_id": "AudioEventNode_f2d97224",
+      "outlet_port_id": "listen_callback",
+      "sink_node_id": "AudioClockNode_1a91326d",
+      "inlet_port_id": "callbacks",
+      "chain_adapter_keys": []
+    },
+    "FilePlayerNode_b89da1b7[started]->FilePlayerNode_f6d47448[start]": {
+      "source_node_id": "FilePlayerNode_b89da1b7",
+      "outlet_port_id": "started",
+      "sink_node_id": "FilePlayerNode_f6d47448",
+      "inlet_port_id": "start",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "FilePlayerNode_f6d47448[started]->AudioClockNode_1a91326d[start]": {
+      "source_node_id": "FilePlayerNode_f6d47448",
+      "outlet_port_id": "started",
+      "sink_node_id": "AudioClockNode_1a91326d",
+      "inlet_port_id": "start",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "AudioEventNode_f5917691[audio]->AudioMixerNode_3f850d51[in_0]": {
+      "source_node_id": "AudioEventNode_f5917691",
+      "outlet_port_id": "audio",
+      "sink_node_id": "AudioMixerNode_3f850d51",
+      "inlet_port_id": "in_0",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "AudioEventNode_1017a6a1[audio]->AudioMixerNode_3f850d51[in_1]": {
+      "source_node_id": "AudioEventNode_1017a6a1",
+      "outlet_port_id": "audio",
+      "sink_node_id": "AudioMixerNode_3f850d51",
+      "inlet_port_id": "in_1",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "AudioEventNode_f2d97224[block_ready]->AudioMixerNode_3f850d51[tick]": {
+      "source_node_id": "AudioEventNode_f2d97224",
+      "outlet_port_id": "block_ready",
+      "sink_node_id": "AudioMixerNode_3f850d51",
+      "inlet_port_id": "tick",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "AudioMixerNode_3f850d51[next]->DeviceOutNode_203350fc[write]": {
+      "source_node_id": "AudioMixerNode_3f850d51",
+      "outlet_port_id": "next",
+      "sink_node_id": "DeviceOutNode_203350fc",
+      "inlet_port_id": "write",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    },
+    "AudioMixerNode_3f850d51[mixed]->DeviceOutNode_203350fc[audio]": {
+      "source_node_id": "AudioMixerNode_3f850d51",
+      "outlet_port_id": "mixed",
+      "sink_node_id": "DeviceOutNode_203350fc",
+      "inlet_port_id": "audio",
+      "chain_adapter_keys": [],
+      "propagation": "eager"
+    }
+  },
+  "variables": {},
+  "props": {
+    "values": {},
+    "promoted": {}
+  },
+  "subgraphs": {}
+}

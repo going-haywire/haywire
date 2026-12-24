@@ -66,6 +66,12 @@ override one port ([ADR 0003](../adr/0003-show-widget-strategy.md)).
 the port. Pointing it at a reconfigure method lets a config port rebuild the node's other
 ports: [changing ports at runtime](../components/nodes/node-canon.md#changing-ports-at-runtime).
 
+**What makes a data node run again.** An edge's write to an inlet, or a write by the
+inlet's widget or [`post_value()`](../reference/api/BaseNode.md#post_value) when the
+inlet has no `on_change`. A write to a config port, and an own write to an inlet with
+`on_change` (the handler runs instead), leave the node's last result as it is
+([the rule](../components/nodes/node-canon.md#rules)).
+
 ## In the worker
 
 ```python

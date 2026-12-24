@@ -203,6 +203,7 @@ def test_a_line_stays_open_for_the_grace_period_after_its_last_user():
     out.write(_block(0.1))
     assert backend.stream is not stream, "a closed Line never opens again: a new one does"
     out.close()
+    lines.close_all()  # the new Line would keep its watch thread through the grace period
 
 
 def test_a_graph_restarted_within_the_grace_period_keeps_the_device_open(
@@ -292,6 +293,7 @@ def test_a_stream_that_does_not_start_again_closes_its_line_for_a_new_one():
     assert out.line is not first, "the user took a new Line"
     assert backend.stream is not stream
     out.close()
+    lines.close_all()  # the new Line would keep its watch thread through the 30 s grace period
 
 
 # -- health ---------------------------------------------------------------------------------

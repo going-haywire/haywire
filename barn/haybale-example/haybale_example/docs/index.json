@@ -6,6 +6,50 @@
     ]
   ],
   "examples": {
+    "loop.haywire": {
+      "description": "",
+      "label": "",
+      "libraries": [
+        "haybale-core",
+        "haybale-example"
+      ],
+      "uses": {
+        "haybale-core:node:BeginPlayEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:ControlSwitchNode": [
+          "exec",
+          "true",
+          "with"
+        ],
+        "haybale-core:node:ForLoopNode": [
+          "execute",
+          "index",
+          "loop_body"
+        ],
+        "haybale-core:node:LoggerNode": [
+          "exec",
+          "message"
+        ],
+        "haybale-core:node:ShutdownEventNode": [
+          "exec"
+        ],
+        "haybale-core:node:TickEmitNode": [
+          "callback_names",
+          "start",
+          "stop"
+        ],
+        "haybale-core:node:TickEventNode": [
+          "exec",
+          "listen_callback"
+        ],
+        "haybale-example:node:MathOperationNode": [
+          "result",
+          "value_a",
+          "value_b"
+        ]
+      }
+    },
     "path_demo.haywire": {
       "description": "Path Demo resolves a picture kept beside this example in the Examples volume, and Print shows where it lies on this machine when the graph starts.",
       "label": "Resolve an example's file",
@@ -31,6 +75,10 @@
     {
       "path": "assets/swatch.png",
       "size": 79
+    },
+    {
+      "path": "loop.haywire",
+      "size": 31122
     },
     {
       "path": "path_demo.haywire",
@@ -417,6 +465,9 @@
       ]
     },
     "haybale-example:node:MathOperationNode": {
+      "examples": [
+        "loop.haywire"
+      ],
       "ports": [
         {
           "data_type": [

@@ -59,7 +59,9 @@ keeps its outlets ([ADR 0070](../../adr/0070-a-data-node-runs-at-least-once-per-
 A lazy edge only marks its inlet dirty and the value is pulled when the node runs; an eager
 edge pushes it at once. Either way the inlet's `on_change` runs once, just before the node
 validates and its worker runs
-([edges](edges/edges-arch.md)).
+([edges](edges/edges-arch.md)). A settings write dirties no port; which writes do, and how
+a node that reads a setting runs again: the
+[node canon](../../components/nodes/node-canon.md#rules).
 
 ## Invariants
 

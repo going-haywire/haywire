@@ -42,6 +42,14 @@ class SettingsExampleNode(BaseNode):
         self.add(FLOAT.as_inlet("value", default=1.0))
         self.add(FLOAT.as_outlet("result"))
 
+    def post_init(self):
+        # A settings write dirties no port: without this the node keeps its last result.
+        for field in ("factor", "mode", "enabled"):
+            self.scale._subscribe_field(field, self.hb_on_scale_changed)
+
+    def hb_on_scale_changed(self, _value: object, _old: object) -> None:
+        self.run_again()
+
     def worker(self, context: ExecutionContext, value: float) -> None:
         if not self.scale.enabled:
             self.out("result", value)

@@ -120,6 +120,15 @@ template.
   ([ADR 0070](../../adr/0070-a-data-node-runs-at-least-once-per-instance.md)). A node
   whose outlet hands out something it releases calls
   [`run_again()`](../../reference/api/BaseNode.md#run_again).
+- **A data node runs again only for a dirty port.** An edge's write to an inlet makes the
+  port dirty, and so does an own write to an inlet with no `on_change` (its widget,
+  [`post_value()`](../../reference/api/BaseNode.md#post_value)) while no edge feeds it.
+  Nothing else does: not a write to a setting (its panel row, the widget of an inlet
+  promoted from it, a reset, code), not a write to a config port, and not an own write to
+  an inlet with `on_change`, whose handler runs at once instead. Until a port is dirty the
+  node keeps its last result, so one whose worker reads such a value calls
+  [`run_again()`](../../reference/api/BaseNode.md#run_again) when the value changes, as
+  the [settings example](../settings/setting-canon.md#a-nodes-settings) does.
 - **Never change a value on an outlet in place.** It crosses to other execution groups as
   it is; write a new one. State a handler or an owned thread shares with `worker()`
   takes the node's own lock, and an owned thread writes ports only with
