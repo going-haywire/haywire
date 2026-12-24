@@ -1,266 +1,235 @@
-"""Tests for the PropertiesEditor event-bus integration.
+"""The Properties editor redraws its panels when a signal one of them names arrives, for as long as it lives.
 
-Verifies that:
+A panel declares ``redraw_on=``; the Properties editor, a long-lived host, redraws its panels when
+one of those signals is published on its session (``PropertiesEditor.draw``, the panel canon's
+*Rules*). Once the editor is gone (its window closed, or its class reloaded) the signal redraws
+nothing of it. The subscription mechanics (the signal union over a ``hosts=`` tree, the catalog's
+changes, coalescing) are ``tests/ui/panel/test_redraw_coordinator.py``'s.
 
-- ``cast(Any, PropertiesEditor)._panel_registry`` returns the registry from
-  ``context.app.library_service.get_panel_registry()``.
-- The migrated editor no longer carries the legacy ``_RELEVANT_SIGNALS``,
-  ``redraw_on_signal`` / ``on_signal``, or framework-side
-  ``get_panel_registry`` surface.
-- After first-draw wiring, publishing a signal a registered panel cares
-  about redraws the wrapper (end-to-end through the editor seam).
-- ``cleanup()`` drops all subscriptions and clears the coordinator.
-- Hot-reload of PropertiesEditor cleans up the old instance's subscriptions.
-- The editor handles absent / raising panel-registry chains gracefully.
-
-Pure subscription-mechanics tests (signal union, catalog reconciliation,
-resilience) are in ``tests/ui/panel/test_redraw_coordinator.py``.
+The editor is the studio's, drawn in the context slot of a real session beside a graph editor
+(``real_editor.open_with_inspector``). Its panel is a library of the test's own in the app's panel
+registry (``conftest.panels_in_the_app``); the signal is that library's, published on the
+session's own bus, as a panel's code publishes it. What the panel shows is its mark
+(``on_panels.mark``): the value of the library's ``SHOWN``, read at each draw.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import Any, cast
-from unittest.mock import MagicMock
+import asyncio
+import sys
+import textwrap
+import time
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
-from haybale_graph_editor.panels.properties.setting.node import NodeSettingsPanel
-from haybale_studio.editors.properties_editor import PropertiesEditor
+import pytest
+from nicegui.testing import User
+
+from haywire.core.graph.scheduler import LoopScheduler
 from haywire.core.library.identity import LibraryIdentity
-from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventType
-from haywire.core.session.session import Session
-from haywire.core.signals import SelectionMoved
+from haywire.core.registry.events import FileChangeEvent, FileEventType
+from haywire.ui.app.tab_slot import TabSlot
 from haywire.ui.editor.registry import EditorRegistry
-from haywire.ui.editor.wrapper import EditorWrapper
-from haywire.ui.panel import PanelRegistry
+from tests.graph_editor.real_editor import Inspector, Studio, open_with_inspector
+from tests.ui.panel.on_panels import LIBRARY_PRELUDE, PanelLibrary, drawn
+from tests.ui.properties_editor.conftest import panels_in_the_app
+from tests.ui.user_wait import eventually
 
-_FAKE_LIBRARY_IDENTITY = LibraryIdentity(
-    label="fake",
-    version="0.1",
-    folder_path="/tmp/fake",
-    module_name="fake",
-    name="fake",
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ICON = "hw_test_redraw_tab"
+
+_PANELS = (
+    LIBRARY_PRELUDE
+    + f"""
+from dataclasses import dataclass
+
+from haywire.ui.surface import Presentation
+
+SHOWN = ["first"]  # what the panel shows, read at each draw
+DRAWS = []  # one entry per draw
+
+
+@dataclass(frozen=True)
+class ValueChanged(Signal):
+    pass
+
+
+@dataclass(frozen=True)
+class Unrelated(Signal):
+    pass
+
+
+class RedrawTab(Surface):
+    id = surface_id("redraw")
+    presentation = Presentation(label="Redraw", icon="{_ICON}")
+
+
+@panel(surface=RedrawTab, label="Shows Value", redraw_on=(ValueChanged,), requires=AccessTier.VIEW)
+class ShowsValue(BasePanel):
+    def draw(self, ctx, layout):
+        DRAWS.append(SHOWN[0])
+        with layout:
+            mark(SHOWN[0])
+"""
 )
 
-
-# ----------------------------------------------------------------------
-# Fixtures
-# ----------------------------------------------------------------------
-
-
-def _make_session_with_panel_registry(
-    panel_registry: PanelRegistry | None,
-) -> Session:
-    """..."""
-    library_service = MagicMock()
-    library_service.get_panel_registry.return_value = panel_registry
-    app = MagicMock()
-    app.library_service = library_service
-
-    session = Session(
-        app_state=app,
-        workspace_manager=MagicMock(),
-        dispatcher=MagicMock(),
-    )
-    session.context.app = app
-    return session
+# A Properties editor of a library of its own, so that the test can reload its class.
+_PROBE_EDITOR = """\
+from haybale_studio.editors.properties_editor import PropertiesEditor
+from haywire.api.workbench import AccessTier, SlotName, editor
 
 
-def _make_properties_editor_wrapper(session: Session) -> EditorWrapper:
-    """Build a real ``EditorWrapper`` around ``PropertiesEditor`` and
-    instantiate it (without calling ``draw``).
-
-    Returns the wrapper; callers can read ``wrapper.instance`` for the
-    editor, set the redraw callback, and trigger the panel-subscription
-    path via ``_wire_coordinator(editor, context)``.
-    """
-    wrapper = EditorWrapper(
-        editor_key=PropertiesEditor.class_identity.registry_key,
-        editor_cls=PropertiesEditor,
-        registry=EditorRegistry(),
-        session=session,
-    )
-    assert wrapper._instantiate() is True
-    return wrapper
+@editor(label="Probe Properties", default_slot=SlotName.CONTEXT, requires=AccessTier.VIEW, hidden=True)
+class ProbeProperties(PropertiesEditor):
+    pass
+"""
 
 
-def _wire_coordinator(editor, context) -> None:
-    """Drive the editor's first-draw subscription wiring without a full
-    NiceGUI render.
+@pytest.fixture(scope="module")
+def lib(library_system: Any, tmp_path_factory: pytest.TempPathFactory) -> Iterator[PanelLibrary]:
+    """The test's panel, its surface and its signals, in the app's panel registry for the file."""
+    with panels_in_the_app(library_system, tmp_path_factory, {"values": _PANELS}) as written:
+        yield written
 
-    ``PropertiesEditor.draw()`` resolves the panel registry and, on
-    success, constructs + starts a PanelRedrawCoordinator. We replicate
-    exactly that gate here so tests can exercise subscription behaviour
-    without building the two-column layout.
-    """
-    editor._context = context
-    registry = editor._resolve_panel_registry(context)
-    if registry is not None and cast(Any, editor)._coordinator is None:
-        from haywire.ui.panel import PanelRedrawCoordinator
 
-        cast(Any, editor)._coordinator = PanelRedrawCoordinator(
-            registry=registry,
-            session=context.session,
-            on_redraw=editor._redraw_panels,
-            surface_provider=lambda: editor._compute_toolbar_surfaces(registry),
+@pytest.fixture
+def values(lib: PanelLibrary) -> Iterator[Any]:
+    """The library's module, its ``SHOWN`` set back to ``first`` and its draws forgotten after each test."""
+    module = lib.module("values")
+    yield module
+    module.SHOWN[:] = ["first"]
+    module.DRAWS.clear()
+
+
+class _ProbeEditor:
+    """``ProbeProperties``'s library in the app's editor registry; ``reload`` is its file saved again."""
+
+    def __init__(self, registry: EditorRegistry, root: Path) -> None:
+        self.registry = registry
+        self.package = f"haybale_propstest_{uuid.uuid4().hex[:12]}"
+        self.folder = root / self.package / "editors"
+        self.folder.mkdir(parents=True)
+        (root / self.package / "__init__.py").write_text("")
+        (self.folder / "__init__.py").write_text("")
+        self.file = self.folder / "probe.py"
+        self.file.write_text(textwrap.dedent(_PROBE_EDITOR))
+        self.identity = LibraryIdentity(
+            name=self.package,
+            label=self.package,
+            folder_path=str(root / self.package),
+            module_name=self.package,
         )
-        cast(Any, editor)._coordinator.start()
+        registry.add_folder(str(self.folder), self.identity)
+
+    @property
+    def cls(self) -> Any:
+        return sys.modules[f"{self.package}.editors.probe"].ProbeProperties
+
+    def reload(self) -> None:
+        """Save the file again and hand the registry its change, as the library's file watcher does."""
+        self.file.write_text(self.file.read_text() + "\n# saved again\n")
+        self.registry.event_dispatcher(
+            FileChangeEvent(str(self.file), FileEventType.MODIFIED, self.identity, time.time())
+        )
+
+    def remove(self) -> None:
+        self.registry.remove_folder(str(self.folder), self.identity)
+        for module in [m for m in sys.modules if m.startswith(self.package)]:
+            del sys.modules[module]
 
 
-# ----------------------------------------------------------------------
-# Editor surface
-# ----------------------------------------------------------------------
+@pytest.fixture
+def probe_editor(library_system: Any, tmp_path_factory: pytest.TempPathFactory) -> Iterator[_ProbeEditor]:
+    """``ProbeProperties``, a Properties editor in a library of its own, in the app's editor registry.
 
-
-def test_properties_editor_panel_registry_helper_returns_app_registry():
-    panel_registry = PanelRegistry()
-    session = _make_session_with_panel_registry(panel_registry)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-    assert cast(Any, editor)._panel_registry(session.context) is panel_registry
-
-
-def test_properties_editor_no_longer_carries_legacy_signal_surface():
-    assert not hasattr(PropertiesEditor, "_RELEVANT_SIGNALS")
-    assert "redraw_on_signal" not in PropertiesEditor.__dict__
-    assert "on_signal" not in PropertiesEditor.__dict__
-    assert "get_panel_registry" not in PropertiesEditor.__dict__
-
-
-# ----------------------------------------------------------------------
-# Panel-driven redraw subscriptions (via coordinator seam)
-# ----------------------------------------------------------------------
-
-
-def test_editor_redraws_on_panel_signal_after_first_draw():
-    """End-to-end through the editor seam: after wiring, publishing a
-    signal a registered panel cares about redraws the wrapper, since no
-    layout has been drawn to rebuild in place.
+    Taken first by its test, so it outlives the studio: the editors are cleaned up before their
+    class leaves the registry.
     """
-    panel_registry = PanelRegistry()
-    panel_registry._register_class(NodeSettingsPanel, _FAKE_LIBRARY_IDENTITY)
-    session = _make_session_with_panel_registry(panel_registry)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    redraws: list = []
-    wrapper.set_redraw_callback(lambda w: redraws.append(w))
-
-    _wire_coordinator(editor, session.context)
-    session.publish(SelectionMoved())
-
-    assert redraws == [wrapper]
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        root = tmp_path_factory.mktemp("editors")
+        monkeypatch.syspath_prepend(str(root))
+        probe = _ProbeEditor(library_system.injector.get(EditorRegistry), root)
+        try:
+            yield probe
+        finally:
+            probe.remove()
 
 
-def test_cleanup_stops_redraws_and_clears_coordinator():
-    """After cleanup, a previously-subscribed signal no longer redraws,
-    and the coordinator reference is cleared.
+async def _shown(user: User, studio: Studio, beside: Any = None) -> Inspector:
+    """Open the Properties editor (or ``beside``) and show the test's tab; check what it shows first."""
+    _opened, inspector = await open_with_inspector(user, studio, beside=beside)
+    await inspector.show(user, _ICON)
+    assert drawn(inspector.panel) == ["first"]
+    return inspector
+
+
+async def _a_turn_of_the_loop() -> None:
+    """Wait until every redraw asked for so far has run: the redraw runs on the same scheduler, earlier."""
+    done = asyncio.Event()
+    LoopScheduler().schedule(0, done.set)
+    await asyncio.wait_for(done.wait(), timeout=5)
+
+
+def _context_slot(studio: Studio) -> TabSlot:
+    (slot,) = [drawn_in for drawn_in in studio.windows if isinstance(drawn_in, TabSlot)]
+    return slot
+
+
+async def test_a_signal_a_panel_names_redraws_it_with_what_it_now_shows(values, user, studio) -> None:
+    inspector = await _shown(user, studio)
+
+    values.SHOWN[0] = "second"
+    studio.session.publish(values.ValueChanged())
+
+    assert await eventually(lambda: drawn(inspector.panel) == ["second"]), drawn(inspector.panel)
+
+
+async def test_a_signal_no_panel_names_redraws_nothing(values, user, studio) -> None:
+    inspector = await _shown(user, studio)
+
+    values.SHOWN[0] = "second"
+    studio.session.publish(values.Unrelated())
+    await _a_turn_of_the_loop()
+
+    assert drawn(inspector.panel) == ["first"]
+
+
+async def test_once_its_window_is_closed_the_editor_redraws_nothing(values, user, studio) -> None:
+    """The shell cleans a closed window's slots up; the editor's subscriptions go with it."""
+    await _shown(user, studio)
+    _context_slot(studio).cleanup()
+    draws = len(values.DRAWS)
+
+    values.SHOWN[0] = "second"
+    studio.session.publish(values.ValueChanged())
+    await _a_turn_of_the_loop()
+
+    assert len(values.DRAWS) == draws
+
+
+async def test_a_reloaded_editor_class_leaves_one_editor_redrawing(
+    probe_editor, values, user, studio
+) -> None:
+    """After a reload the new instance redraws on the signal, and the old one, cleaned up, does not.
+
+    An old instance left subscribed would answer the signal too: its panels are gone from the
+    page, so it asks its wrapper to redraw, a second draw for one signal.
     """
-    panel_registry = PanelRegistry()
-    panel_registry._register_class(NodeSettingsPanel, _FAKE_LIBRARY_IDENTITY)
-    session = _make_session_with_panel_registry(panel_registry)
+    inspector = await _shown(user, studio, beside=probe_editor.cls)
+    before = probe_editor.cls
 
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
+    probe_editor.reload()
+    assert probe_editor.cls is not before
+    await inspector.show(user, _ICON)  # the new instance opens on the default tab
+    assert drawn(inspector.panel) == ["first"]
+    draws = len(values.DRAWS)
 
-    redraws: list = []
-    wrapper.set_redraw_callback(lambda w: redraws.append(w))
+    values.SHOWN[0] = "second"
+    studio.session.publish(values.ValueChanged())
+    assert await eventually(lambda: drawn(inspector.panel) == ["second"]), drawn(inspector.panel)
+    await _a_turn_of_the_loop()
 
-    _wire_coordinator(editor, session.context)
-    assert cast(Any, editor)._coordinator is not None
-
-    editor.cleanup()
-    assert cast(Any, editor)._coordinator is None
-
-    session.publish(SelectionMoved())
-    assert redraws == []
-
-
-def test_hot_reload_triggers_cleanup_and_stops_redraws():
-    """A CLASS_RELOADED event on the wrapper calls instance.cleanup() on
-    the old instance, after which its subscriptions no longer redraw.
-    """
-    panel_registry = PanelRegistry()
-    panel_registry._register_class(NodeSettingsPanel, _FAKE_LIBRARY_IDENTITY)
-    session = _make_session_with_panel_registry(panel_registry)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    redraws: list = []
-    wrapper.set_redraw_callback(lambda w: redraws.append(w))
-
-    _wire_coordinator(editor, session.context)
-    assert cast(Any, editor)._coordinator is not None
-
-    class _ReloadedPropertiesEditor(PropertiesEditor):
-        pass
-
-    reload_event = LifeCycleEvent(
-        event_type=LifeCycleEventType.CLASS_RELOADED,
-        registry_key=PropertiesEditor.class_identity.registry_key,
-        affected_class=_ReloadedPropertiesEditor,
-        library_identity=_FAKE_LIBRARY_IDENTITY,
-    )
-    wrapper._on_lifecycle_event(reload_event)
-
-    assert cast(Any, editor)._coordinator is None
-    redraws.clear()
-    session.publish(SelectionMoved())
-    assert redraws == []
-
-
-def test_no_coordinator_when_chain_returns_none():
-    """get_panel_registry() returning None → no coordinator, no crash."""
-    session = _make_session_with_panel_registry(None)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    _wire_coordinator(editor, session.context)
-    assert cast(Any, editor)._coordinator is None
-
-
-def test_no_coordinator_when_chain_is_missing():
-    """A context whose app lacks library_service → no coordinator."""
-    session = Session(
-        app_state=MagicMock(),
-        workspace_manager=MagicMock(),
-        dispatcher=MagicMock(),
-    )
-    session.context.app = SimpleNamespace()
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    _wire_coordinator(editor, session.context)
-    assert cast(Any, editor)._coordinator is None
-
-
-def test_no_coordinator_when_get_panel_registry_raises():
-    """get_panel_registry() raising is treated as 'absent' — logged, no
-    coordinator, no propagation.
-    """
-    library_service = SimpleNamespace(
-        get_panel_registry=MagicMock(side_effect=RuntimeError("intentional bad lookup"))
-    )
-    session = Session(
-        app_state=MagicMock(),
-        workspace_manager=MagicMock(),
-        dispatcher=MagicMock(),
-    )
-    session.context.app = SimpleNamespace(library_service=library_service)
-
-    wrapper = _make_properties_editor_wrapper(session)
-    editor = wrapper.instance
-    assert editor is not None
-
-    _wire_coordinator(editor, session.context)  # must not raise
-    assert cast(Any, editor)._coordinator is None
+    assert values.DRAWS[draws:] == ["second"]

@@ -1,187 +1,149 @@
-"""SessionFileMenuProvider — tests for the file context menu provider.
+"""The Files editor's right-click menu: what it offers for a file, and what it holds while it is open.
 
-Mirrors the test pattern in tests/ui/test_canvas_handlers/test_session_context_menu_provider.py.
+The expected behaviour is the docstring of ``FileBrowserState`` (the right-clicked file is held
+while the menu is open, and cleared on any dismissal), of ``FileMenu`` and of the studio's
+file-menu panels (``haybale_studio.panels.file_browser.menu.file``: a text file offers the Code
+Editor, any file the File Viewer; a row sets the session's active file and reveals its editor on
+the file), and ``hui.menu_row``'s (a row's click closes the menu it was drawn in).
+
+The Files editor lists a project folder of real files under ``tmp_path`` in a real session, and
+its menu is built from the panels the barn's libraries register (``on_files.py``). A reveal is the
+``Reveal`` the session's bus carries, where the shell picks it up.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from typing import Any
+
+import pytest
+from nicegui.testing import User
+
+from haybale_studio.states.file_browser_state import FileBrowserState
+from haywire.core.signals import Reveal
+from tests.graph_editor.real_editor import Studio
+from tests.ui.test_file_browser_menu.on_files import dismiss, open_files, right_click, the_open_menu
+from tests.ui.widget.on_page import click
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def _make_provider_under_test(panels=None):
-    """Build a provider with mocked dependencies."""
-    from haybale_studio.editors.file_browser_menu.provider import SessionFileMenuProvider
-    from haybale_studio.states.file_browser_state import FileBrowserState
-    from tests.conftest import attach_stub_session
-
-    ctx = MagicMock()
-    state_inst = attach_stub_session(FileBrowserState())
-    ctx.data = {FileBrowserState: state_inst}
-    session = MagicMock()
-    panel_registry = MagicMock()
-    panel_registry.get_panels.return_value = panels or []
-
-    provider = SessionFileMenuProvider(context=ctx, session=session, panel_registry=panel_registry)
-    return provider, ctx, session, panel_registry, state_inst
+def _held(studio: Studio) -> Path | None:
+    """The file the session's menu state holds."""
+    return studio.session.context.data[FileBrowserState].right_clicked_file
 
 
-def _visible_panel():
-    """A MagicMock panel class that polls visible, so the popup actually opens.
-
-    ``class_identity.hosts`` must be an empty tuple: the host counts *leaf*
-    panels to decide whether to keep the popup, and a bare MagicMock attribute
-    would be truthy — reading as a hosting panel and swallowing the menu.
-    """
-    return _panel_double(polls=True)
+def _reveals(studio: Studio) -> list[Any]:
+    """The reveals published on the session from now on, in order."""
+    heard: list[Any] = []
+    studio.session.subscribe(Reveal, heard.append)
+    return heard
 
 
-def _panel_double(*, polls: bool):
-    """A MagicMock panel class with the real attributes the host reads.
-
-    Three of them, all of which a bare MagicMock gets wrong: ``hosts`` (would
-    be truthy, so the panel reads as a host rather than a leaf), ``order``
-    (would be unsortable), and ``draw_disabled`` (would look overridden, so
-    the disabled path would render a no-op and count it as content).
-    """
-    from haywire.ui.panel.base import BasePanel
-
-    panel_cls = MagicMock()
-    panel_cls.poll.return_value = polls
-    panel_cls.class_identity.hosts = ()
-    panel_cls.class_identity.order = 100
-    panel_cls.draw_disabled = BasePanel.draw_disabled
-    return panel_cls
+@pytest.fixture
+def notes(tmp_path: Path) -> Path:
+    """A file in the project that no editor of the studio edits as text."""
+    path = tmp_path / "notes.bin"
+    path.write_bytes(b"\x00\x01")
+    return path
 
 
-def _patched_popup():
-    """A Popup double whose ``content`` works as a context manager.
-
-    The host renders the whole tree into the popup before deciding whether to
-    open it, so ``content`` has to be enterable even on the discard path.
-    """
-    content = MagicMock()
-    content.__enter__ = MagicMock(return_value=content)
-    content.__exit__ = MagicMock(return_value=False)
-    popup = MagicMock()
-    popup.content = content
-    return popup
+@pytest.fixture
+def script(tmp_path: Path) -> Path:
+    """A Python file in the project, which the Code Editor edits."""
+    path = tmp_path / "script.py"
+    path.write_text("print('hi')\n")
+    return path
 
 
-def test_on_file_context_sets_right_clicked_file():
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[_visible_panel()])
-    p = Path("/tmp/foo.haywire")
-    with patch.object(provider, "_build_popup", return_value=_patched_popup()):
-        provider.on_file_context(pos=(10, 20), path=p)
+async def test_a_right_clicked_file_is_held_while_its_menu_is_open(
+    user: User, studio: Studio, notes: Path
+) -> None:
+    tree = await open_files(user, studio)
 
-    assert state.right_clicked_file == p
+    menu = right_click(user, tree, notes)
 
-
-def test_on_close_clears_right_clicked_file():
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[_visible_panel()])
-    p = Path("/tmp/foo.haywire")
-
-    captured_on_close = {}
-
-    def _capture(cb):
-        captured_on_close["cb"] = cb
-
-    popup = _patched_popup()
-    popup.on_close = _capture
-
-    with patch.object(provider, "_build_popup", return_value=popup):
-        provider.on_file_context(pos=(0, 0), path=p)
-
-    assert state.right_clicked_file == p
-    captured_on_close["cb"]()  # Simulate menu close
-    assert state.right_clicked_file is None
+    assert menu is not None
+    assert menu.rows
+    assert _held(studio) == notes
 
 
-def test_on_close_runs_immediately_when_no_panels_visible():
-    """With no visible panel the gesture ends at once — cleanup runs without a popup."""
-    provider, ctx, session, panel_registry, state = _make_provider_under_test()
-    p = Path("/tmp/foo.haywire")
+async def test_dismissing_the_menu_lets_the_file_go(user: User, studio: Studio, notes: Path) -> None:
+    tree = await open_files(user, studio)
+    menu = right_click(user, tree, notes)
+    assert menu is not None
 
-    popup = _patched_popup()
-    with patch.object(provider, "_build_popup", return_value=popup):
-        provider.on_file_context(pos=(0, 0), path=p)
+    dismiss(user, menu)
 
-    # No popup opened, but the close cleanup still ran: state was reset.
-    popup.open.assert_not_called()
-    assert state.right_clicked_file is None
+    assert the_open_menu(user) is None
+    assert _held(studio) is None
 
 
-def test_reveal_issues_lifecycle_and_leaves_closing_to_the_row():
-    provider, ctx, session, panel_registry, state = _make_provider_under_test()
-    popup = MagicMock()
-    provider._open_popup = popup
+async def test_any_file_offers_the_file_viewer_on_it(user: User, studio: Studio, notes: Path) -> None:
+    """The row reveals the File Viewer on the file, makes the file the session's active one, and closes."""
+    from haybale_studio.editors.file_viewer import FileViewerEditor
 
-    editor_cls = MagicMock()
-    provider.reveal(editor_cls, binding_id="payload-x", label="My Editor")
+    tree = await open_files(user, studio)
+    heard = _reveals(studio)
+    menu = right_click(user, tree, notes)
+    assert menu is not None
+    (row,) = menu.rows  # a file no editor edits as text has the File Viewer only
 
-    # session.publish was called with a Reveal command
-    session.publish.assert_called_once()
-    call = session.publish.call_args[0][0]
-    assert call.editor is editor_cls
-    assert call.binding_id == "payload-x"
-    assert call.label == "My Editor"
-    # Closing is the row's job (hui.menu_row closes=), not the verb's.
-    popup.close.assert_not_called()
+    click(user, row)
 
-
-def test_panels_filtered_by_poll():
-    """Only panels whose poll() returns True are drawn."""
-    visible_panel_cls = _visible_panel()
-    hidden_panel_cls = _panel_double(polls=False)
-
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(
-        panels=[visible_panel_cls, hidden_panel_cls]
-    )
-
-    popup = _patched_popup()
-    with patch.object(provider, "_build_popup", return_value=popup):
-        provider.on_file_context(pos=(0, 0), path=Path("/tmp/foo"))
-
-    visible_panel_cls.assert_called_once()  # instantiated
-    # Never instantiated: it polls false and inherits the no-op draw_disabled,
-    # so the disabled path skips it entirely.
-    hidden_panel_cls.assert_not_called()
+    (reveal,) = heard
+    assert (reveal.editor, reveal.binding_id, reveal.label) == (FileViewerEditor, str(notes), notes.name)
+    assert studio.session.context.active_file == notes
+    assert the_open_menu(user) is None
+    assert _held(studio) is None
 
 
-def test_no_panels_no_popup_open():
-    """If no panel polls True, the popup is not opened."""
-    panel_cls = _panel_double(polls=False)
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[panel_cls])
-    popup = _patched_popup()
+async def test_a_text_file_offers_the_code_editor_first(user: User, studio: Studio, script: Path) -> None:
+    from haybale_studio.editors.code_editor import CodeEditor
+    from haybale_studio.editors.file_viewer import FileViewerEditor
 
-    with patch.object(provider, "_build_popup", return_value=popup):
-        provider.on_file_context(pos=(0, 0), path=Path("/tmp/foo"))
+    tree = await open_files(user, studio)
+    heard = _reveals(studio)
 
-    popup.open.assert_not_called()
+    rows = []
+    for index in range(2):  # a row's click closes the menu, so each is opened again
+        menu = right_click(user, tree, script)
+        assert menu is not None
+        rows.append(len(menu.rows))
+        click(user, menu.rows[index])
+
+    assert rows == [2, 2]
+    assert [(reveal.editor, reveal.binding_id) for reveal in heard] == [
+        (CodeEditor, str(script)),
+        (FileViewerEditor, str(script)),
+    ]
 
 
-def test_the_popup_is_the_menu_root_its_rows_dismiss():
-    """A row drawn into the popup reads the popup's close as its dismiss.
+async def test_a_viewer_is_offered_the_file_viewer_only(
+    user: User, studio: Studio, script: Path, tier
+) -> None:
+    """The Code Editor's row needs the edit tier; the File Viewer's, view."""
+    from haybale_studio.editors.file_viewer import FileViewerEditor
+    from haywire.core.access import AccessTier
 
-    The host owns closing the popup only through this wiring; its verbs no
-    longer close it themselves.
-    """
-    from haywire.ui import elements as hui
+    tier(AccessTier.VIEW)
+    tree = await open_files(user, studio)
+    heard = _reveals(studio)
+    menu = right_click(user, tree, script)
+    assert menu is not None
+    (row,) = menu.rows
 
-    provider, ctx, session, panel_registry, state = _make_provider_under_test(panels=[_visible_panel()])
-    popup = _patched_popup()
-    seen = []
+    click(user, row)
 
-    def _render_panel(*_a, **_kw):
-        seen.append(hui.menu_dismiss())
-        return True
+    assert [reveal.editor for reveal in heard] == [FileViewerEditor]
 
-    with (
-        patch.object(provider, "_build_popup", return_value=popup),
-        patch("haywire.ui.panel.host_rendering.render_panel", _render_panel),
-        patch("haywire.ui.panel.context_menu_base.counting_leaves") as leaves,
-    ):
-        leaves.return_value.__enter__.return_value = lambda: 1
-        provider.on_file_context(pos=(0, 0), path=Path("/tmp/foo.haywire"))
 
-    assert seen == [popup.close]
+async def test_a_folder_opens_no_menu(user: User, studio: Studio, tmp_path: Path, notes: Path) -> None:
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "folder" / "inside.bin").write_bytes(b"\x00")
+    tree = await open_files(user, studio)
+
+    assert right_click(user, tree, notes) is not None  # a file's right-click opens one
+    dismiss(user, the_open_menu(user))  # type: ignore[arg-type]
+    assert right_click(user, tree, tmp_path / "folder") is None
+    assert _held(studio) is None
