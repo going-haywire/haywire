@@ -1,9 +1,9 @@
-"""A graph's batch runs while marks keep arriving faster than its debounce.
+"""A graph's batch waits for its marks to pause, but never longer than five debounce periods.
 
-Each mark restarts the debounce and nothing caps the wait, so a node that asks for
-a redraw every frame (a warning whose text carries a counter) postpones every
-batch of its graph, other nodes' edits included, until it stops. Driven on a
-simulated clock, so the test depends on order, not on the machine's speed.
+Each mark restarts the 50 ms debounce; the first mark of a window also arms a cap 250 ms
+later, so a node that asks for a redraw every frame (a warning whose text carries a counter)
+no longer postpones every batch of its graph until it stops (#309). Driven on a simulated
+clock, so the tests depend on order, not on the machine's speed.
 """
 
 from __future__ import annotations
@@ -21,6 +21,10 @@ pytestmark = pytest.mark.unit
 _FRAME_S = 0.03
 """A mark every 30 ms, faster than the default 50 ms debounce."""
 
+_DEBOUNCE_S = 0.05
+_CAP_S = 0.25
+"""The owner's cap for #309: five debounce periods after the first mark of a window."""
+
 
 class _Call:
     """One scheduled call: when it is due, and whether it was cancelled."""
@@ -35,7 +39,7 @@ class _Call:
 
 
 class _ClockScheduler:
-    """Runs each scheduled call once the simulated clock passes its time; a cancel drops it."""
+    """Runs each scheduled call at its due time on a simulated clock; a cancel drops it."""
 
     def __init__(self) -> None:
         self.now = 0.0
@@ -46,41 +50,118 @@ class _ClockScheduler:
         self._calls.append(call)
         return call
 
-    def advance(self, seconds: float) -> None:
-        self.now += seconds
-        due = [call for call in self._calls if call.at <= self.now]
-        self._calls = [call for call in self._calls if call.at > self.now]
-        for call in due:
-            if not call.cancelled:
-                call.fn()
+    def advance_to(self, time_s: float) -> None:
+        """Run every call due by ``time_s`` in order of its due time, the clock at that time."""
+        while True:
+            due = [call for call in self._calls if not call.cancelled and call.at <= time_s]
+            if not due:
+                break
+            call = min(due, key=lambda c: c.at)
+            self._calls.remove(call)
+            self.now = call.at
+            call.fn()
+        self.now = time_s
 
 
-@pytest.mark.xfail(strict=True, reason="#309: each mark restarts the debounce and nothing caps the wait")
+class _Recorder:
+    """Subscribes to a graph's batches and keeps each one with the simulated time it ran at."""
+
+    def __init__(self, graph: BaseGraph, clock: _ClockScheduler) -> None:
+        self.batches: list[tuple[float, ValidationResult]] = []
+        graph.subscribe_to_validation(lambda result: self.batches.append((clock.now, result)))
+
+    @property
+    def times(self) -> list[float]:
+        return [at for at, _ in self.batches]
+
+
+def _mark(graph: BaseGraph, node_id: str, reason: ChangeReason = ChangeReason.NODE_REDRAW_REQUESTED) -> None:
+    graph._validation.mark_node_dirty(node_id, reason)
+
+
+def _frames(start_s: float, end_s: float) -> list[float]:
+    """The times of a mark every frame from ``start_s`` up to ``end_s``, both included."""
+    count = round((end_s - start_s) / _FRAME_S)
+    return [start_s + i * _FRAME_S for i in range(count + 1)]
+
+
 def test_a_stream_of_marks_does_not_postpone_the_batch_forever():
-    scheduler = _ClockScheduler()
-    graph = BaseGraph("G", validation_scheduler=scheduler)
-    seen: list[ValidationResult] = []
-    graph.subscribe_to_validation(seen.append)
+    """An edit followed by a redraw every frame validates at the cap, 250 ms after the edit (#309)."""
+    clock = _ClockScheduler()
+    graph = BaseGraph("G", validation_scheduler=clock)
+    recorder = _Recorder(graph, clock)
 
-    graph._validation.mark_node_dirty("edited", ChangeReason.NODE_VALUE_CHANGED)
-    for _frame in range(30):  # 0.9 s of a node redrawing every frame
-        graph._validation.mark_node_dirty("flapping", ChangeReason.NODE_REDRAW_REQUESTED)
-        scheduler.advance(_FRAME_S)
+    _mark(graph, "edited", ChangeReason.NODE_VALUE_CHANGED)
+    for at in _frames(0.0, 0.24):
+        clock.advance_to(at)
+        _mark(graph, "flapping")
+    clock.advance_to(_CAP_S - 0.001)
+    assert recorder.batches == [], "ran before the cap"
 
-    assert any("edited" in result.nodes for result in seen), "the edit waited for the stream to stop"
+    clock.advance_to(_CAP_S)
+
+    assert recorder.times == pytest.approx([_CAP_S])
+    assert set(recorder.batches[0][1].nodes) == {"edited", "flapping"}
 
 
-def test_the_batch_runs_once_the_stream_stops():
-    scheduler = _ClockScheduler()
-    graph = BaseGraph("G", validation_scheduler=scheduler)
-    seen: list[ValidationResult] = []
-    graph.subscribe_to_validation(seen.append)
+def test_a_short_burst_still_waits_for_quiet():
+    """A burst shorter than the cap runs once, 50 ms after its last mark: the debounce isn't a fixed tick."""
+    clock = _ClockScheduler()
+    graph = BaseGraph("G", validation_scheduler=clock)
+    recorder = _Recorder(graph, clock)
 
-    graph._validation.mark_node_dirty("edited", ChangeReason.NODE_VALUE_CHANGED)
-    for _frame in range(30):
-        graph._validation.mark_node_dirty("flapping", ChangeReason.NODE_REDRAW_REQUESTED)
-        scheduler.advance(_FRAME_S)
-    scheduler.advance(0.1)
+    burst = _frames(0.0, 0.09)
+    for i, at in enumerate(burst):
+        clock.advance_to(at)
+        _mark(graph, f"n{i}")
+    last = burst[-1]
+    clock.advance_to(last + _DEBOUNCE_S - 0.001)
+    assert recorder.batches == [], "ran before the marks paused"
 
-    assert len(seen) == 1
-    assert set(seen[0].nodes) == {"edited", "flapping"}
+    clock.advance_to(1.0)
+
+    assert recorder.times == pytest.approx([last + _DEBOUNCE_S])
+    assert len(recorder.batches[0][1].nodes) == len(burst)
+
+
+def test_a_mark_after_a_capped_batch_opens_a_new_window():
+    """A 0.9 s stream runs a batch at each window's cap, and its last marks 50 ms after it stops.
+
+    The first window opens at 0 s and caps at 0.25 s; the next mark, at 0.27 s, opens one that
+    caps at 0.52 s, then 0.54 s caps at 0.79 s; the window opened at 0.81 s is still under its cap
+    when the last mark, at 0.87 s, pauses, so it runs at 0.92 s.
+    """
+    clock = _ClockScheduler()
+    graph = BaseGraph("G", validation_scheduler=clock)
+    recorder = _Recorder(graph, clock)
+
+    for at in _frames(0.0, 0.87):
+        clock.advance_to(at)
+        _mark(graph, "flapping")
+    clock.advance_to(2.0)
+
+    assert recorder.times == pytest.approx([0.25, 0.52, 0.79, 0.92])
+    assert all(set(result.nodes) == {"flapping"} for _, result in recorder.batches)
+
+
+def test_each_graph_keeps_its_own_window():
+    """A stream on one graph neither postpones nor hurries another graph's batch on the same scheduler.
+
+    A streams from 0 s and caps at 0.25 s although B is still marking; B streams from 0.15 s and
+    caps at 0.40 s although A's batch ran earlier.
+    """
+    clock = _ClockScheduler()
+    a = BaseGraph("A", validation_scheduler=clock)
+    b = BaseGraph("B", validation_scheduler=clock)
+    a_batches = _Recorder(a, clock)
+    b_batches = _Recorder(b, clock)
+
+    for i, at in enumerate(_frames(0.0, 0.39)):
+        clock.advance_to(at)
+        _mark(a, "a")
+        if i >= 5:  # from 0.15 s
+            _mark(b, "b")
+    clock.advance_to(0.41)
+
+    assert a_batches.times == pytest.approx([0.25])
+    assert b_batches.times == pytest.approx([0.40])

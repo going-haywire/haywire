@@ -106,7 +106,8 @@ class BaseGraph:
                 the real path. Pass the ``"Untitled N"`` placeholder for a
                 graph that has no file yet.
             validation_delay_ms: Debounce window before a batch of dirty marks
-                is validated.
+                is validated. Marks that never pause for it still validate five
+                times that after the first of them (250 ms at the default).
             validation_scheduler: Strategy that runs the debounced validation
                 pass. Defaults to a background ``threading.Timer``. See
                 ``haywire.core.graph.scheduler``.
