@@ -64,6 +64,9 @@ REVIVE_POLL_S = 0.05
 REVIVE_RETRY_S = 1.0
 #: The longest wait between two tries of a revive.
 REVIVE_RETRY_MAX_S = 30.0
+#: Seconds ``on_disable`` waits for each revive thread to end: one look (``REVIVE_POLL_S``), unless
+#: a call to the sound system holds it.
+REVIVE_STOP_WAIT_S = 2.0
 
 #: Seconds the test tone may hold its device's Line at most.
 TONE_WAIT_S = 5.0
@@ -163,6 +166,8 @@ class AudioDevicesState(AppState):
         """The Lines revived since they last worked: a revive under way tries them again itself."""
         self._revive_wakes: dict[LineKey, threading.Event] = {}
         """A revive's wake-up while it waits to try again, by Line: set, it tries at once."""
+        self._revive_threads: set[threading.Thread] = set()
+        """The revive threads started (ended ones until the next starts); ``on_disable`` waits for them."""
         self._revive_stop = threading.Event()
         self.lines = Lines(
             lambda: self.system().output_backend(),
@@ -173,14 +178,23 @@ class AudioDevicesState(AppState):
         """The open Lines, one per device and direction, shared by every node using the device."""
 
     def on_disable(self) -> None:
-        self._disabled = True
+        """Stop the watch and every revive, and close every Line; returns once their threads ended.
+
+        Each thread is waited for up to 2 s (``REVIVE_STOP_WAIT_S`` for a revive).
+        """
         self._revive_stop.set()
         with self._lock:
+            self._disabled = True  # under the lock: no revive thread starts after this
             wakes = list(self._revive_wakes.values())
+            revives = list(self._revive_threads)
         for wake in wakes:
             wake.set()  # a revive waiting to try again ends
         self._stop_watch()
         self.lines.close_all()
+        # Outside the lock: a revive thread takes it on its way out.
+        for thread in revives:
+            if thread is not threading.current_thread():
+                thread.join(timeout=REVIVE_STOP_WAIT_S)
 
     # -- the device list -----------------------------------------------------------------
 
@@ -391,10 +405,12 @@ class AudioDevicesState(AppState):
                 return
             wake = self._revive_wakes[line.key] = threading.Event()
             self._revives[line.key] = Revive()
-        thread = threading.Thread(
-            target=self._revive_until_running, args=(line, wake), name=REVIVE_THREAD, daemon=True
-        )
-        thread.start()
+            thread = threading.Thread(
+                target=self._revive_until_running, args=(line, wake), name=REVIVE_THREAD, daemon=True
+            )
+            # Started under the lock, as on_disable collects the threads to wait for under it.
+            self._revive_threads = {t for t in self._revive_threads if t.is_alive()} | {thread}
+            thread.start()
         self._schedule_changed()
 
     def _revive_until_running(self, line: Line, wake: threading.Event) -> None:
