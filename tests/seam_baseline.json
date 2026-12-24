@@ -1078,12 +1078,6 @@
  "tests/ui/skin/test_detail_render.py": {
   "private": 6
  },
- "tests/ui/skin/test_fold_header.py": {
-  "private": 5
- },
- "tests/ui/skin/test_fold_lane_rendering.py": {
-  "private": 7
- },
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
