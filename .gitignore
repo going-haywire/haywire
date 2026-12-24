@@ -235,6 +235,9 @@ packages/haywire-core/src/haywire/_baked_docs/*
 
 assets/*
 
+# What example graphs write (examples/<library>/outputs/), never committed
+examples/*/outputs/
+
 # Claude Code personal settings and instructions; .claude/settings.json and CLAUDE.md are shared
 .claude/settings.local.json
 CLAUDE.local.md

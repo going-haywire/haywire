@@ -94,6 +94,13 @@ def test_the_download_reads_each_file_from_its_raw_url_at_the_release_tag(tmp_pa
     assert download.total_size == 23
 
 
+def test_a_file_an_index_lists_under_outputs_is_not_downloaded(tmp_path):
+    """An index written before #635 may list what a graph wrote; it was never committed."""
+    download = _download(tmp_path, files={**FILES, "outputs/result.png": b"png"})
+
+    assert {file.path for file in download.files} == set(FILES)
+
+
 def test_a_host_without_a_provider_has_no_download(tmp_path):
     module = _library(tmp_path, origin="https://git.example.org/acme/repo")
 

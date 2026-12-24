@@ -11,11 +11,8 @@ The volume's own location must already exist: a volume whose drive is not
 mounted is reported as an error and nothing is created. An error is also
 reported when the path leads outside its volume or a file is in the way.
 
-Save Image does not create folders; create the output folder first:
-
-```
-Output Path.Parent → Create Folder → Save Image
-```
+Save Image creates the folders it writes to; Create Folder is for a folder that
+must exist before anything is written into it.
 
 ## Inlets
 

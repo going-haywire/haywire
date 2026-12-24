@@ -107,10 +107,21 @@ def test_unique_suffix_reports_suffixed_path(graph_with_library_system, scans):
     assert node.ports["saved"].get_value() == VolumePath(SCANS, "sub/out_1.png")
 
 
-def test_missing_folder_raises(graph_with_library_system, scans):
+def test_missing_folders_are_created(graph_with_library_system, scans):
+    """An example graph writes to its library's outputs/, which no download brings (#635)."""
     node = _save(graph_with_library_system)
-    with pytest.raises(FileNotFoundError, match="nowhere"):
-        _run(node, "nowhere/out.png")
+    assert _run(node, "outputs/run/out.png") == "next"
+    assert _read(scans / "outputs" / "run" / "out.png").width == 32
+
+
+def test_a_volume_whose_location_is_missing_creates_nothing(graph_with_library_system, tmp_path):
+    """An unmounted drive must not become an empty folder at its mount point."""
+    location = tmp_path / "unmounted"
+    get_volume_store().add(SCANS, label="Scans", description="", location=location)
+    node = _save(graph_with_library_system)
+    with pytest.raises(FileNotFoundError, match="unmounted"):
+        _run(node, "a/out.png")
+    assert not location.exists()
 
 
 def test_empty_image_raises(graph_with_library_system, scans):

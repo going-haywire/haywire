@@ -488,6 +488,9 @@ htmlcov/
 .idea/
 .vscode/
 
+# What example graphs write (examples/<library>/outputs/), never committed
+examples/*/outputs/
+
 # ── Before you add a pattern ────────────────────────────────────────────────
 # Anything ignored inside barn/<your-library>/ will be MISSING for everyone who
 # installs your library — haywire share publishes by git URL, so consumers get

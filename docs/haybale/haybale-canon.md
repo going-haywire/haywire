@@ -146,7 +146,10 @@ which concerns installed libraries, not saved graphs.
   `[project]` fields of `pyproject.toml` that `haybale.toml` describes are generated, and
   publishing overwrites an edit to them.
 - **Examples** live in the project at `examples/<haybale-name>/`, with the files they use
-  under `assets/`, referred to through the Examples volume. `haywire docs` lists them in
+  under `assets/`, referred to through the Examples volume. What an example writes goes to
+  `examples/<haybale-name>/outputs/`, which the project's `.gitignore` leaves out
+  (`examples/*/outputs/`) and no index, share or download carries; save nodes create its
+  folders. `haywire docs` lists them in
   the library's index, Component Detail shows them under each node they place, and
   preflight refuses one that places nodes of a library you do not depend on or refers to a
   file that would not travel with it. *Save as Example* in a haystack graph's menu saves a
