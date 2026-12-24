@@ -69,14 +69,20 @@ async def test_a_schema_form_follows_the_declaration_and_an_interrupted_category
     ]
 
 
+class _PartlyKnownBag(FrameworkSettings, namespace="test.partly_known"):
+    known = setting[STRING]("k", label="Known", category="shared")
+    unknown = setting[STRING]("u", label="Unknown", category="other")
+
+
 async def test_a_schema_form_leaves_out_a_field_the_registry_does_not_know(user, ctx):
+    """And its section with it: no header over nothing."""
     reg = SettingsRegistry()
-    reg.register_schema(_KeysBag)
-    reg.undefine("test.keys_order.z_field")
+    reg.register_schema(_PartlyKnownBag)
+    reg.undefine("test.partly_known.unknown")
 
-    form = await draw_form(user, lambda: render_schema(ctx, _KeysBag, reg))
+    form = await draw_form(user, lambda: render_schema(ctx, _PartlyKnownBag, reg))
 
-    assert [name for kind, name in form.layout() if kind == "field"] == ["a_field"]
+    assert form.layout() == [("group", "shared"), ("field", "known")]
 
 
 async def test_a_form_of_keys_sorts_them_by_order_not_by_declaration(user, ctx, registry):

@@ -9,7 +9,9 @@ reload on its own, handing out a new class object with the same id. So:
 - ``get_root_surfaces()`` gives each surface some panel sits on once, leaving out a surface some
   panel hosts; a menu surface, which declares no ``presentation``, is a root too;
 - a library's folder scan registers each class decorated with ``@panel``, and no other class the
-  module holds: ``BasePanel`` itself, imported, and a plain class.
+  module defines: a subclass of ``BasePanel`` left undecorated, another kind of component (a node),
+  and a plain class. (The scan never looks at a class the module imports, ``BasePanel`` among
+  them.)
 
 The library is written to ``tmp_path`` and scanned by ``PanelRegistry.add_folder``, as a library's
 ``panels`` folder is (``on_panels.write_panel_library``). It is built once for the file, since its
@@ -60,6 +62,7 @@ class Unused(Surface):
 )
 
 _PANELS = """
+from haywire.api import BaseNode, NodeType, node
 from haywire.ui.panel import BasePanel, panel
 
 from .surfaces import Hosted, Menu, One, Two
@@ -103,6 +106,11 @@ class Undecorated(BasePanel):
 
 class NotAPanel:
     pass
+
+
+@node(label="Stray", node_type=NodeType.DATA)
+class StrayNode(BaseNode):  # another kind of component, defined beside the panels
+    def init(self): ...
 """
 
 

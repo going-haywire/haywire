@@ -113,9 +113,10 @@ async def test_reset_clears_the_mark_on_the_row_drawn(user, ctx, registry):
     assert not _reset_enabled(form)
 
 
-async def test_reset_of_a_workspace_value_equal_to_the_default_clears_the_mark(user, ctx, registry):
-    """The value does not move, so the key's cell sends no change: only the reset clears the mark."""
-    registry.set_global(KEY, "vanilla", tier="workspace")
+async def test_reset_of_a_workspace_value_equal_to_the_global_one_clears_the_mark(user, ctx, registry):
+    """The resolved value does not move, so the registry sends no change: only the reset clears the mark."""
+    registry.set_global(KEY, "strawberry", tier="global")
+    registry.set_global(KEY, "strawberry", tier="workspace")
     form = await _form(user, ctx, registry)
     assert _marked(form)
 
