@@ -476,14 +476,17 @@ def _library_system_stays_frozen() -> Generator[None, None, None]:
 
 
 @pytest.fixture
-def graph_with_library_system(library_system) -> BaseGraph:
+def graph_with_library_system(own_ambient_di, library_system) -> BaseGraph:
     """Provide a graph with full library system loaded.
 
     Use this for integration tests that need to create nodes/edges
     using NodeFactory and AdapterFactory.
 
     It depends on the session-scoped ``library_system``; mark tests using it
-    with ``@pytest.mark.integration``.
+    with ``@pytest.mark.integration``. The graph builds its nodes through the
+    ambient factories, so ``own_ambient_di`` points them at that library system:
+    the farmhand server's session fixture leaves its own ambient, and a node built
+    after it listened to another factory than ``library_system``'s.
 
     Uses ``SyncScheduler`` for inline validation (see ``empty_graph``).
     """

@@ -95,6 +95,11 @@ providers repoint the ambient DI globals on first use, and the fixtures snapshot
 restore them; without that, a later test that reads the ambient context fails depending
 on the order the tests ran in.
 
+A session-scoped fixture can hold the ambient context for the rest of the worker: the farmhand
+server (`tests/farmhand/conftest.py`) leaves its own library system there. A graph builds its
+nodes through the ambient factories, so a fixture whose graph must use the session library system
+takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do.
+
 ## Validation in tests
 
 Use `force_immediate_validation()` only when the test needs the `ValidationResult`
