@@ -23,7 +23,7 @@ from haybale_graph_editor.panels.properties.introspect.edge import (
 )
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.surfaces import EdgeActions, EdgeEditMenu, EdgeMenu, EdgeStyle
-from haywire.api.workbench import BasePanel, PanelLayout, hui, panel
+from haywire.api.workbench import AccessTier, BasePanel, PanelLayout, hui, panel
 from haywire.core.types.enums import Propagation
 
 if TYPE_CHECKING:
@@ -182,6 +182,7 @@ class InsertRerouteMenuPanel(BasePanel):
     description='The "Edit Source" row — a submenu over the adapters behind this edge.',
     icon=hui.icon.adapter,
     order=300,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class EditEdgeMenuPanel(BasePanel):
     """The "Edit Source" row — a submenu over the adapters behind this edge.
@@ -216,6 +217,7 @@ class EditEdgeMenuPanel(BasePanel):
     description="One row per adapter in the edge's chain, each opening its source.",
     icon=hui.icon.adapter,
     order=10,
+    requires=AccessTier.ADMIN,  # it opens the Component Source editor, admin's (security.md §9)
 )
 class EdgeAdapterEditMenuPanel(BasePanel):
     """One row per adapter in the edge's chain, each opening its source.

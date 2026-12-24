@@ -746,7 +746,10 @@ class LibraryOverviewEditor(BaseEditor):
                             t_notes,
                             render_installed_notes,
                             Path(installed_lib.identity.folder_path) / row.notes,
-                            partial(self._open_in_code_editor, context=context),
+                            # The Code Editor needs admin (security.md §9): below it, no action.
+                            partial(self._open_in_code_editor, context=context)
+                            if context.can_admin()
+                            else None,
                         )
                     _tab_configs = [
                         (t_nodes, node_registry, _CFG_NODES),
@@ -851,12 +854,13 @@ class LibraryOverviewEditor(BaseEditor):
                     on_click=lambda k=key, ctx=context: open_component_docs(k, ctx),
                     stop=True,
                 )
-                hui.icon_action(
-                    hui.icon.node_source,
-                    tooltip="Open source",
-                    on_click=lambda k=key, ctx=context: open_component_source(k, ctx),
-                    stop=True,
-                )
+                if context.can_admin():  # the Component Source editor needs admin (security.md §9)
+                    hui.icon_action(
+                        hui.icon.node_source,
+                        tooltip="Open source",
+                        on_click=lambda k=key, ctx=context: open_component_source(k, ctx),
+                        stop=True,
+                    )
 
     def _render_overview(self, lib: LibraryInfo):
         """Render OVERVIEW.md from lib.identity.folder_path or show a fallback."""

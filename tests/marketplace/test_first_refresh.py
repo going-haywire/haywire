@@ -209,7 +209,12 @@ async def test_a_feed_the_first_refresh_cannot_fetch_is_shown_as_unavailable(use
     assert [row.name for row in state.get_project_haybales()] == ["haybale-alpha"]
 
     editor = LibraryBrowserEditor(cast(Any, SimpleNamespace(label=None)))  # drawn outside a shell
-    context = SimpleNamespace(app_data={MarketplaceState: state}, session=None, active_library=None)
+    context = SimpleNamespace(
+        app_data={MarketplaceState: state},
+        session=None,
+        active_library=None,
+        can_admin=lambda: True,  # authentication off: every principal is admin
+    )
     holder: dict[str, ui.column] = {}
 
     @ui.page("/")

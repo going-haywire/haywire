@@ -44,8 +44,15 @@ VIEW_EDITORS = {
     "QuestionnaireEditor",
     "ShortcutsEditor",
 }
-#: The file editors need admin as well (#657): edit changes graphs, not the project's code.
-ADMIN_EDITORS = {"CodeEditor", "FileViewerEditor", "LazyFileBrowserEditor", "RosterEditor", "VolumesEditor"}
+#: The editors of the project's code need admin as well (#657): edit changes graphs, not code.
+ADMIN_EDITORS = {
+    "CodeEditor",
+    "ComponentSourceEditor",
+    "FileViewerEditor",
+    "LazyFileBrowserEditor",
+    "RosterEditor",
+    "VolumesEditor",
+}
 
 #: Panels a principal below edit reaches: the account menu, and the Properties editor's inspector
 #: tabs, read-only below edit (ADR 0060).
@@ -75,12 +82,21 @@ VIEW_PANELS = {
 } | INSPECTOR_PANELS
 ADMIN_PANELS = {
     "CloneToLibraryMenuPanel",
+    "EdgeAdapterEditMenuPanel",
+    "EditEdgeMenuPanel",
     "EditMacroMenuPanel",
+    "EditSelectionMenuPanel",
     "GraphFileSectionPanel",
     "NewNodeToolbarPanel",
+    "NodeSkinMenuPanel",
+    "NodeSourceMenuPanel",
+    "NodeThemeMenuPanel",
     "OpenInCodeEditorMenuPanel",
     "OpenInFileViewerMenuPanel",
     "OpenRosterPanel",
+    "PinEditMenuPanel",
+    "PortTypeMenuPanel",
+    "PortWidgetMenuPanel",
     "RotateSecretPanel",
     "SaveNewMacroMenuPanel",
     "SecurityPanel",
@@ -90,7 +106,6 @@ ADMIN_PANELS = {
 
 #: Editors and panels at the edit default, listed so that a new one has to be looked at.
 EDIT_EDITORS = {
-    "ComponentSourceEditor",
     "HistoryEditor",
     "LibraryBrowserEditor",
     "LibraryOverviewEditor",
@@ -130,7 +145,6 @@ EDIT_PANELS = {
     "DetailSelectionMenuPanel",
     "DevelopSelectionMenuPanel",
     "DissolveRerouteMenuPanel",
-    "EdgeAdapterEditMenuPanel",
     "EdgeDefaultSettingsPanel",
     "EdgeErrorsMenuPanel",
     "EdgePropagationMenuPanel",
@@ -138,9 +152,7 @@ EDIT_PANELS = {
     "EdgeStyleMenuPanel",
     "EdgeStyleToolbarPanel",
     "EdgeWarningsMenuPanel",
-    "EditEdgeMenuPanel",
     "EditInstanceMenuPanel",
-    "EditSelectionMenuPanel",
     "EditingSettingsPanel",
     "EditorZoomPanSettingsPanel",
     "EnterMenuPanel",
@@ -164,17 +176,11 @@ EDIT_PANELS = {
     "NodeSearchPanel",
     "PreviousSetupSelectionMenuPanel",
     "NodeSkinDefaultPanel",
-    "NodeSkinMenuPanel",
     "NodeSkinSettingsPanel",
-    "NodeSourceMenuPanel",
-    "NodeThemeMenuPanel",
     "OpenInHaystackMenuPanel",
     "PastePanel",
-    "PinEditMenuPanel",
     "PinShowWidgetMenuPanel",
     "PortShowWidgetStrategyPanel",
-    "PortTypeMenuPanel",
-    "PortWidgetMenuPanel",
     "RebuildSelectionMenuPanel",
     "ReconnectEdgeMenuPanel",
     "RedrawSelectionMenuPanel",
@@ -351,14 +357,16 @@ async def test_a_viewer_is_not_shown_an_edit_editor(
 @pytest.mark.integration
 @pytest.mark.anyio
 @pytest.mark.parametrize(("tier_held", "shown"), [(AccessTier.EDIT, False), (AccessTier.ADMIN, True)])
-@pytest.mark.parametrize("name", ["LazyFileBrowserEditor", "FileViewerEditor", "CodeEditor"])
+@pytest.mark.parametrize(
+    "name", ["LazyFileBrowserEditor", "FileViewerEditor", "CodeEditor", "ComponentSourceEditor"]
+)
 async def test_the_file_editors_are_shown_from_admin_on(
     studio_user, studio, open_shell, tier, editors, tmp_path, name: str, tier_held: AccessTier, shown: bool
 ) -> None:
-    """The file editors need admin (#657): edit changes graphs, not the project's code (security.md §9).
+    """The editors of the project's code need admin (#657): edit changes graphs, not code (security.md §9).
 
-    Files is in the action bar from the shell's first draw; the File Viewer and the Code Editor
-    open on a file, as the Files menu's rows reveal them.
+    Files and the Component Source editor are in their bars from the shell's first draw; the File
+    Viewer and the Code Editor open on a file, as the Files menu's rows reveal them.
     """
     from haywire.ui.editor.identity import OpenBehavior
 

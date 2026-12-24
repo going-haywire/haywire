@@ -175,11 +175,12 @@ class LibraryBrowserEditor(BaseEditor):
                     tooltip="Add source…",
                     on_click=lambda c=context: self._on_add_source_click(c),
                 )
-                hui.icon_action(
-                    hui.icon.edit_document,
-                    tooltip="Edit marketplace file…",
-                    on_click=lambda c=context: self._on_edit_file_click(c),
-                )
+                if context.can_admin():  # it opens the Code Editor, which needs admin (security.md §9)
+                    hui.icon_action(
+                        hui.icon.edit_document,
+                        tooltip="Edit marketplace file…",
+                        on_click=lambda c=context: self._on_edit_file_click(c),
+                    )
 
             self._callout_container = ui.column().classes("w-full gap-0 flex-shrink-0")
             self._render_curated_callout(context)
@@ -343,7 +344,7 @@ class LibraryBrowserEditor(BaseEditor):
         show_refresh_flow(
             context.app_data[MarketplaceState],
             on_done=lambda: self._after_refresh_flow(context),
-            on_edit_global=lambda: self._on_edit_file_click(context),
+            on_edit_global=(lambda: self._on_edit_file_click(context)) if context.can_admin() else None,
         )
 
     def _after_refresh_flow(self, context: SessionContext) -> None:
