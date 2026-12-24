@@ -1,114 +1,90 @@
-"""A folded card observes its LayoutDirection, and reserves room for its pins.
+"""A folded card keeps its node's layout direction, and grows to seat its pins.
 
-Two invariants, both previously unpinned and both silent when broken.
+The expected behaviour is ``NodeSkin._render_collapsed``'s docstring and the skin canon's rule
+*Let render_pin decide the side*:
 
-**Folding must not re-side a pin.** A folded T2B node keeps its inlets on the
-card's TOP edge. An earlier `_fold_layout` mapped both vertical directions onto
-a horizontal one, so folding a T2B node silently moved every pin to the sides
-and re-routed its wires — legible only by eye, on a graph the user had already
-laid out vertically.
+- **folding never re-sides a pin**: a top-to-bottom node folds with its inlets still on the top
+  edge and its outlets on the bottom, so its wires keep running the way the graph was laid out.
+  An earlier fold mapped both vertical directions onto a horizontal one: every pin moved to the
+  sides, legible only by eye;
+- every folded pin carries the node's direction (``data-hw-layout``), which the edge layer reads;
+- **the card reserves the axis its pins stack on**, since the pin containers are out of flow: a
+  horizontal fold's row is at least as tall as its taller pin column (a pin per *Pin Gutter*), a
+  vertical fold's card as wide as its widest strip, ghost pin included (a pin per *Pin Column
+  Width*, plus the *Card Padding* on each side). A pin that spills past the border takes its
+  wires with it: the edge layer anchors on the pin's rect.
 
-**A folded card must reserve the axis its pins stack on.** Both pin containers
-are absolutely positioned and so contribute nothing to flow size; without an
-explicit reservation a node with several linked ports spills its pins past the
-card border. That is not cosmetic — the edge layer anchors on each pin's
-``getBoundingClientRect()``, so a spilled pin's wires terminate outside the
-card too.
-
-The whole suite renders real cards through ``SkinFactory`` and reads the
-emitted ``data-hw-layout`` / ``side`` styling, so it breaks on a skin that
-stops observing the direction, not on a restyle.
+A fold draws only linked ports (``get_folded_ports``), so the node under test is wired both ways:
+an unwired node folds to no pins, and every check here would pass on nothing. Its card is drawn
+on a page as a canvas draws it (``on_card.py``), with the node's settings (``NodeSkinSettings``)
+at their declared defaults.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
-from nicegui import ui
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.types import LayoutDirection
-from haywire.ui.skin.factory import SkinFactory
+from tests.conftest import make_edge, make_node
+from tests.ui.skin.on_card import Card
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _PORT_COUNT = 4
+_OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 
 
-def _node(graph):
-    """The node under test, with real edges on both its inlets and outlets.
-
-    The edges are the whole fixture. ``get_folded_ports()`` returns only LINKED
-    ports, so an unwired node folds to zero pins and every assertion here
-    passes vacuously — which is exactly how the first draft of this file
-    "passed" against a skin that re-sided everything.
-    """
+def _wired(graph: Any) -> Any:
+    """The node under test, folded, with edges on its inlets and its outlets."""
     from haybale_testing.nodes.testbed.performance_probe import PerformanceProbeNode
 
     key = PerformanceProbeNode.class_identity.registry_key
-    wrapper = graph.create_node_wrapper(key, position=(0, 0))
-    peer = graph.create_node_wrapper(key, position=(400, 0))
-    assert wrapper is not None
-    assert peer is not None
+    wrapper = make_node(graph, key, position=(0, 0))
+    peer = make_node(graph, key, position=(400, 0))
     for w in (wrapper, peer):
         w.node.ports["port_count"].set_value(_PORT_COUNT)
     graph.force_validation()
 
-    # Wire peer -> wrapper (fills wrapper's inlets) and wrapper -> peer (its
-    # outlets), so the folded card carries pins in BOTH directions.
-    inlets = [p for p in wrapper.node.get_visible_ports() if p.is_inlet()]
-    outlets = [p for p in wrapper.node.get_visible_ports() if p.is_outlet()]
-    peer_inlets = [p for p in peer.node.get_visible_ports() if p.is_inlet()]
-    peer_outlets = [p for p in peer.node.get_visible_ports() if p.is_outlet()]
+    def ports(w: Any, inlet: bool) -> list[Any]:
+        return [p for p in w.node.get_visible_ports() if p.is_inlet() is inlet and not p.is_config()]
 
-    # strict=False deliberately: a node's inlet and outlet counts differ, and
-    # pairing only as far as the shorter list is the intent — every edge made
-    # is a real one, and the fixture asserts below that both directions landed.
-    for inlet, peer_outlet in zip(inlets, peer_outlets, strict=False):
-        graph.create_edge_wrapper(peer.node_id, peer_outlet.id, wrapper.node_id, inlet.id)
-    for outlet, peer_inlet in zip(outlets, peer_inlets, strict=False):
-        graph.create_edge_wrapper(wrapper.node_id, outlet.id, peer.node_id, peer_inlet.id)
+    # Inlet and outlet counts differ: pair only as far as the shorter list.
+    for inlet, peer_outlet in zip(ports(wrapper, True), ports(peer, False), strict=False):
+        make_edge(graph, peer.node_id, peer_outlet.id, wrapper.node_id, inlet.id)
+    for outlet, peer_inlet in zip(ports(wrapper, False), ports(peer, True), strict=False):
+        make_edge(graph, wrapper.node_id, outlet.id, peer.node_id, peer_inlet.id)
     graph.force_validation()
-
-    # Both guards matter: a fold with pins in only ONE direction still exercises
-    # a side assertion, but never the opposite edge — which is half the point.
-    folded = wrapper.node.get_folded_ports()
-    vacuous = (
-        "fixture wired no edges — a folded card would draw no pins and every "
-        f"assertion in this file would pass vacuously (folded={folded})"
-    )
-    assert any(p.is_inlet() for p in folded), vacuous
-    assert any(not p.is_inlet() for p in folded), vacuous
+    wrapper.node.props.collapsed = True
     return wrapper
 
 
-@pytest.fixture
-def ctx(library_system, nicegui_slot_context):
-    skin_factory = library_system.injector.get(SkinFactory)
-    graph = BaseGraph(filestem="collapsed layout", validation_scheduler=SyncScheduler())
-    wrapper = _node(graph)
-    skin_key = skin_factory._skin_registry.get_default_skin_registry_key()
-    assert skin_key, "no default skin registered"
-    return skin_factory, graph, wrapper, skin_key
-
-
-def _render_folded(ctx, direction: LayoutDirection) -> ui.element:
-    skin_factory, _graph, wrapper, skin_key = ctx
+async def _folded(cards: Any, graph: Any, direction: LayoutDirection) -> Card:
+    wrapper = _wired(graph)
     wrapper.node.props.layout_direction = direction.value
-    wrapper.node.props.collapsed = True
-    container = ui.element("div")
-    with container:
-        skin_factory.render(skin_registry_key=skin_key, wrapper=wrapper)
-    return container
+    card = await cards.draw(wrapper)
+    directions = {el.props["data-pin-dir"] for el in card.pins()}
+    assert {"inlet", "outlet"} <= directions, "the folded card draws pins in both directions"
+    return card
 
 
-def _pins(container: ui.element) -> list:
-    """Every real pin on the card — the ghosts carry no `data-pin-data-type`."""
-    return [
-        el
-        for el in container.descendants()
-        if "data-pin-id" in el._props and "data-pin-data-type" in el._props
-    ]
+def _by_direction(card: Card) -> tuple[list[Any], list[Any]]:
+    pins = card.pins()
+    return (
+        [p for p in pins if p.props["data-pin-dir"] == "inlet"],
+        [p for p in pins if p.props["data-pin-dir"] == "outlet"],
+    )
+
+
+def _px(value: str) -> int:
+    return int(value.removesuffix("px"))
+
+
+def _defaults() -> Any:
+    from haybale_graph_editor.settings.node_skin_settings import NodeSkinSettings
+
+    return NodeSkinSettings()
 
 
 @pytest.mark.parametrize(
@@ -120,84 +96,44 @@ def _pins(container: ui.element) -> list:
         (LayoutDirection.BOTTOM_TO_TOP, "bottom", "top"),
     ],
 )
-class TestFoldingPreservesLayoutDirection:
-    def test_folded_pins_sit_on_the_direction_s_own_edges(self, ctx, direction, inlet_side, outlet_side):
-        """The regression this file exists for: a folded vertical node must NOT
-        be re-sided onto the horizontal axis.
-        """
-        pins = _pins(_render_folded(ctx, direction))
-        assert pins, "a folded card drew no pins at all"
+async def test_a_folded_pin_sits_on_its_directions_edge(cards, graph, direction, inlet_side, outlet_side):
+    """A pin is seated by a style key, ``{side}: -Npx``; one on the wrong axis carries the cross key."""
+    card = await _folded(cards, graph, direction)
 
-        # The seating edge is a STYLE KEY (`render_pin` writes `{side}: -Npx`),
-        # so assert on the key set. A substring check over the whole style
-        # string passes on the very regression this test exists to catch —
-        # "top" also occurs in `top: 50%` on the wrong-axis path.
-        opposite = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
-        for pin in pins:
-            expected = inlet_side if pin._props["data-pin-dir"] == "inlet" else outlet_side
-            assert expected in pin._style, (
-                f"{direction.value}: a {pin._props['data-pin-dir']} pin is not seated "
-                f"on the {expected} edge — folding re-sided it. Style: {pin._style}"
-            )
-            assert opposite[expected] not in pin._style, (
-                f"{direction.value}: a {pin._props['data-pin-dir']} pin is seated on BOTH "
-                f"{expected} and {opposite[expected]}. Style: {pin._style}"
-            )
-            # The perpendicular axis must carry no seating offset at all: that
-            # is precisely what re-siding a vertical fold onto the horizontal
-            # axis produces.
-            for cross in {"left", "right"} if expected in ("top", "bottom") else {"top", "bottom"}:
-                assert cross not in pin._style, (
-                    f"{direction.value}: a {expected}-sided pin also carries a `{cross}` "
-                    f"offset — it was seated on the wrong axis. Style: {pin._style}"
-                )
-
-    def test_folded_pins_advertise_the_node_s_layout(self, ctx, direction, inlet_side, outlet_side):
-        """`data-hw-layout` is what the edge layer reads; a fold that rewrites it
-        re-routes every wire on the node.
-        """
-        for pin in _pins(_render_folded(ctx, direction)):
-            assert pin._props["data-hw-layout"] == direction.value
+    for pin in card.pins():
+        side = inlet_side if pin.props["data-pin-dir"] == "inlet" else outlet_side
+        cross = {"left", "right"} if side in ("top", "bottom") else {"top", "bottom"}
+        assert side in pin.style, f"a {pin.props['data-pin-dir']} pin is not on the {side} edge: {pin.style}"
+        assert _OPPOSITE[side] not in pin.style
+        assert cross.isdisjoint(pin.style), f"a {side} pin is also offset on the cross axis: {pin.style}"
 
 
-class TestFoldedCardReservesPinSpace:
-    """The card grows rather than letting the stack escape it."""
+@pytest.mark.parametrize("direction", list(LayoutDirection))
+async def test_a_folded_pin_carries_the_nodes_direction(cards, graph, direction):
+    card = await _folded(cards, graph, direction)
 
-    @pytest.mark.parametrize("direction", [LayoutDirection.LEFT_TO_RIGHT, LayoutDirection.RIGHT_TO_LEFT])
-    def test_horizontal_fold_reserves_height_for_the_taller_column(self, ctx, direction):
-        container = _render_folded(ctx, direction)
-        rows = [el for el in container.descendants() if "min-height" in el._style]
-        assert rows, "no element reserves height — the pin columns will spill"
+    assert {pin.props["data-hw-layout"] for pin in card.pins()} == {direction.value}
 
-        pins = _pins(container)
-        inlets = [p for p in pins if p._props["data-pin-dir"] == "inlet"]
-        outlets = [p for p in pins if p._props["data-pin-dir"] == "outlet"]
-        tallest = max(len(inlets), len(outlets))
-        reserved = max(int(el._style["min-height"].removesuffix("px")) for el in rows)
-        assert reserved >= tallest * 20, (
-            f"reserved {reserved}px for {tallest} stacked pins — the taller column spills"
-        )
 
-    @pytest.mark.parametrize("direction", [LayoutDirection.TOP_TO_BOTTOM, LayoutDirection.BOTTOM_TO_TOP])
-    def test_vertical_fold_reserves_width_for_the_widest_strip(self, ctx, direction):
-        """Vertically the pins lay out in a ROW, so it is WIDTH that must grow.
+@pytest.mark.parametrize("direction", [LayoutDirection.LEFT_TO_RIGHT, LayoutDirection.RIGHT_TO_LEFT])
+async def test_a_horizontal_fold_is_as_tall_as_its_taller_pin_column(cards, graph, direction):
+    card = await _folded(cards, graph, direction)
+    inlets, outlets = _by_direction(card)
 
-        Measured against the strip's own cell width and the card's padding, not
-        a literal: the pin glyph is narrower than the cell it sits in, so a
-        reservation in glyph units passes this while the strip overflows.
-        """
-        container = _render_folded(ctx, direction)
-        cards = [el for el in container.descendants() if "min-width" in el._style]
-        assert cards, "no element reserves width — the pin strips will spill sideways"
+    reserved = [_px(el.style["min-height"]) for el in card.elements() if "min-height" in el.style]
 
-        pins = _pins(container)
-        inlets = [p for p in pins if p._props["data-pin-dir"] == "inlet"]
-        outlets = [p for p in pins if p._props["data-pin-dir"] == "outlet"]
-        widest = max(len(inlets), len(outlets))
-        skin_factory, _graph, _wrapper, skin_key = ctx
-        skin = skin_factory.get_skin_instance(skin_key)
-        needed = widest * skin.PIN_COLUMN_WIDTH + 2 * skin.CARD_H_PADDING
-        reserved = max(int(el._style["min-width"].removesuffix("px")) for el in cards)
-        assert reserved >= needed, (
-            f"reserved {reserved}px for {widest} pins in a row, needing {needed}px — the widest strip spills"
-        )
+    assert reserved, "no element reserves height: the pin columns spill"
+    assert max(reserved) >= max(len(inlets), len(outlets)) * _defaults().pin_gutter
+
+
+@pytest.mark.parametrize("direction", [LayoutDirection.TOP_TO_BOTTOM, LayoutDirection.BOTTOM_TO_TOP])
+async def test_a_vertical_fold_is_as_wide_as_its_widest_strip(cards, graph, direction):
+    card = await _folded(cards, graph, direction)
+    inlets, outlets = _by_direction(card)
+    settings = _defaults()
+    widest = max(len(inlets), len(outlets)) + 1  # the strip's ghost pin is a cell too
+
+    reserved = [_px(el.style["min-width"]) for el in card.elements() if "min-width" in el.style]
+
+    assert reserved, "no element reserves width: the pin strips spill sideways"
+    assert max(reserved) >= widest * settings.pin_column_width + 2 * settings.card_padding

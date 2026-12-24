@@ -1,113 +1,158 @@
-"""Depth indents a port row's CONTENT column, never its pin column.
+"""A port inside a fold indents its row's content, never its pin; the step is the user's *Fold Indent*.
 
-The load-bearing property: a pin is placed by a negative offset computed from
-`card_padding`, which assumes its row begins at the card edge. Indenting the
-whole row falsifies that and insets the pin from the border once per nesting
-level, silently. Indentation therefore belongs on the content column, whose
-geometry no pin offset reads.
+The expected behaviour is ``NodeSkin``'s docstrings (``_content_inset``, ``_config_indent``,
+``_render_port_horizontal``) and ``NodeSkinSettings``:
+
+- a pin is placed by an offset computed from the card padding, which assumes its row starts at
+  the card edge; indenting the whole row would move the pin off the border once per level. So a
+  nested inlet's row keeps its pin column (*Pin Gutter* wide), and only its content column steps
+  in: *Content Gap* plus one *Fold Indent* per level;
+- a config row has no pin, so its whole row indents: *Pin Gutter* plus *Content Gap* (never
+  below 0), plus one *Fold Indent* per level;
+- *Fold Indent* is a setting of the node skin (``ui.node.skin.fold_indent``); a card
+  drawn after the user changes it uses the new value, and 0 draws a flat card.
+
+The node's card is drawn on a page as a canvas draws it (``on_card.py``). A test that changes a
+setting writes it to the studio's settings registry, as the settings panel does, and resets it.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
 
-if TYPE_CHECKING:
-    from haybale_graph_editor.settings.node_skin_settings import NodeSkinSettings
+from haywire.barn.builtin.types import FLOAT
+from tests.conftest import make_node
+from tests.ui.skin.on_card import Card
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_NAMESPACE = "ui.node.skin"
 
 
 @pytest.fixture
-def skin():
-    """A skin with stubbed geometry settings.
+def skin_setting(library_system: Any) -> Iterator[Callable[[str, int], None]]:
+    """Set a node-skin setting for the rest of the test, as the settings panel does."""
+    registry = library_system.get_settings_registry()
+    written: list[str] = []
 
-    Built with ``__new__`` — the pattern in ``test_node_skin_is_collapsed.py`` —
-    because ``__init__`` needs a widget factory and constructs a real
-    ``NodeSkinSettings``. The geometry accessors are ``@property`` reads off
-    ``_ui_settings``, so stubbing that bag is what makes them answer.
-    """
-    from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
+    def write(name: str, value: int) -> None:
+        key = f"{_NAMESPACE}.{name}"
+        registry.set_global(key, value)
+        written.append(key)
 
-    instance = StackedNodeSkin.__new__(StackedNodeSkin)
-    instance._ui_settings = cast(
-        "NodeSkinSettings",
-        SimpleNamespace(
-            card_padding=16,
-            pin_gutter=20,
-            pin_protrusion=0,
-            # The real default is negative — it overlaps into the empty half of the
-            # gutter — so the stub uses it rather than a tidier positive number.
-            content_gap=-15,
-            pin_row_height=24,
-            pin_column_width=24,
-            card_padding_block=8,
-            fold_indent=12,
-        ),
-    )
-    return instance
+    yield write
+    for key in written:
+        registry.reset_global(key)
 
 
-def test_fold_indent_is_a_declared_setting() -> None:
-    """Node geometry is user-tunable; the fold indent is geometry like the rest."""
+def _settings() -> Any:
     from haybale_graph_editor.settings.node_skin_settings import NodeSkinSettings
 
-    assert "fold_indent" in NodeSkinSettings._settings_descriptors()
+    return NodeSkinSettings()
 
 
-def test_geometry_accessors_are_properties() -> None:
-    """Guards the trap this plan was corrected for: these are NOT class constants.
-
-    Reading them off the class yields the descriptor, and arithmetic on that
-    raises TypeError.
-    """
-    from haybale_graph_editor.skins.node_skin import NodeSkin
-
-    assert isinstance(NodeSkin.CONTENT_GAP, property)
-    assert isinstance(NodeSkin.PIN_GUTTER, property)
-    assert isinstance(NodeSkin.FOLD_INDENT, property)
-
-
-def test_content_inset_grows_with_depth(skin) -> None:
-    """The content column's inset is CONTENT_GAP + depth * FOLD_INDENT."""
-    gap = skin.CONTENT_GAP
-    step = skin.FOLD_INDENT
-
-    assert skin._content_inset(0) == gap
-    assert skin._content_inset(1) == gap + step
-    assert skin._content_inset(3) == gap + 3 * step
+def _node(graph: Any) -> Any:
+    """A node with an inlet and a config at the top level, and one of each inside a fold."""
+    wrapper = make_node(graph, "haybale-testing:node:AddFloatProbeNode")
+    node = wrapper.node
+    node.add(FLOAT.as_inlet("top_in", label="Top In"))
+    node.add(FLOAT.as_config("top_cfg", label="Top Cfg"))
+    with node.fold("Inlets"):
+        node.add(FLOAT.as_inlet("deep_in", label="Deep In"))
+    with node.fold("Configs"):
+        node.add(FLOAT.as_config("deep_cfg", label="Deep Cfg"))
+    return wrapper
 
 
-def test_content_inset_follows_the_live_settings(skin) -> None:
-    """Both values are user-editable, so the inset must re-read them, not cache."""
-    skin._ui_settings.content_gap = 9
-    skin._ui_settings.fold_indent = 20
-    assert skin._content_inset(1) == 29
+def _row(card: Card, label: str) -> Any:
+    """The element a port's label sits in: an inlet's content column, a config's row."""
+    (el,) = [el for el in card.elements() if getattr(el, "text", None) == label]
+    assert el.parent_slot is not None
+    return el.parent_slot.parent
 
 
-def test_a_zero_fold_indent_flattens_the_card(skin) -> None:
-    """0 is a legitimate choice, which is half the reason this is a setting."""
-    skin._ui_settings.fold_indent = 0
-    assert skin._content_inset(0) == skin._content_inset(4)
+def _px(value: str) -> int:
+    return int(value.removesuffix("px"))
 
 
-def test_negative_depth_is_clamped(skin) -> None:
-    assert skin._content_inset(-1) == skin.CONTENT_GAP
+def _content_inset(card: Card, label: str) -> int:
+    return _px(_row(card, label).style["margin-left"])
 
 
-def test_config_indent_grows_with_depth(skin) -> None:
-    """A config row is pinless, so depth adds to its existing symmetric indent."""
-    base = max(0, skin.PIN_GUTTER + skin.CONTENT_GAP)
-    step = skin.FOLD_INDENT
-
-    assert skin._config_indent(0) == base
-    assert skin._config_indent(2) == base + 2 * step
+def _pin_column(card: Card, label: str) -> str:
+    """The grid columns of an inlet's row: its pin column first."""
+    content = _row(card, label)
+    assert content.parent_slot is not None
+    return str(content.parent_slot.parent.style["grid-template-columns"])
 
 
-def test_config_indent_follows_the_live_settings(skin) -> None:
-    """Both PIN_GUTTER and CONTENT_GAP are user-editable; neither may be cached."""
-    skin._ui_settings.pin_gutter = 30
-    skin._ui_settings.content_gap = 6
-    assert skin._config_indent(0) == 36
+def _config_indent(card: Card, label: str) -> int:
+    return _px(_row(card, label).style["padding-left"])
+
+
+async def test_a_nested_inlet_steps_its_content_in_by_the_fold_indent(cards, graph):
+    settings = _settings()
+
+    card = await cards.draw(_node(graph))
+
+    assert _content_inset(card, "Top In") == settings.content_gap
+    assert _content_inset(card, "Deep In") == settings.content_gap + settings.fold_indent
+
+
+async def test_a_nested_inlet_keeps_its_pin_column(cards, graph):
+    card = await cards.draw(_node(graph))
+
+    gutter = f"{_settings().pin_gutter}px 1fr"
+    assert _pin_column(card, "Deep In") == _pin_column(card, "Top In") == gutter
+
+
+async def test_a_nested_config_indents_its_row_by_the_fold_indent(cards, graph):
+    settings = _settings()
+    base = max(0, settings.pin_gutter + settings.content_gap)
+
+    card = await cards.draw(_node(graph))
+
+    assert _config_indent(card, "Top Cfg") == base
+    assert _config_indent(card, "Deep Cfg") == base + settings.fold_indent
+
+
+async def test_a_card_drawn_after_the_settings_change_uses_them(cards, graph, skin_setting):
+    skin_setting("fold_indent", 20)
+    skin_setting("content_gap", 9)
+    skin_setting("pin_gutter", 30)
+
+    card = await cards.draw(_node(graph))
+
+    assert _content_inset(card, "Deep In") == 29
+    assert _config_indent(card, "Top Cfg") == 39
+    assert _config_indent(card, "Deep Cfg") == 59
+
+
+async def test_a_zero_fold_indent_draws_a_flat_card(cards, graph, skin_setting):
+    skin_setting("fold_indent", 0)
+
+    card = await cards.draw(_node(graph))
+
+    assert _content_inset(card, "Deep In") == _content_inset(card, "Top In")
+    assert _config_indent(card, "Deep Cfg") == _config_indent(card, "Top Cfg")
+
+
+def test_the_fold_indent_is_a_setting_of_the_node_skin(library_system):
+    """The user tunes it in the node skin's settings, as every other geometry value."""
+    registry = library_system.get_settings_registry()
+
+    assert registry.has_definition(f"{_NAMESPACE}.fold_indent")
+
+
+async def test_a_config_row_never_indents_left_of_the_card_padding(cards, graph, skin_setting):
+    """A *Content Gap* deeper than the *Pin Gutter* would pull a pinless row past the padding."""
+    skin_setting("pin_gutter", 12)
+    skin_setting("content_gap", -20)
+
+    card = await cards.draw(_node(graph))
+
+    assert _config_indent(card, "Top Cfg") == 0
+    assert _config_indent(card, "Deep Cfg") == _settings().fold_indent

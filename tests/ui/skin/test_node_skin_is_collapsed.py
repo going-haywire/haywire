@@ -2,95 +2,69 @@
 consults once, up front, to pick its fold-vs-unfold branch.
 
 Replaces the deleted NodeVisibility/resolve_node_visibility (see ADR 0032's
-"Superseded" section, 2026-09): once NodeDetail stopped needing a resolved
-value to hand skins, a value OBJECT for one boolean had no purpose left —
-every real caller already branches on the fold state before it would ever
-touch a second field on it. What survives is this one method: an overridable
-hook (see ErrorNodeSkin, which used to override show_of() the same way) that
-degrades to unfolded rather than raising on a broken props bag.
+"Superseded" section, 2026-09). Collapse is node-only: the node's own
+``props.collapsed`` decides, and a card is unfolded by default. ErrorNodeSkin
+never folds: a broken node's card must not hide that anything is wrong.
+
+A card is drawn on a page as the canvas draws it, through the studio's
+``SkinFactory`` and a real ``UINode`` (``on_card.py``), with the default skin.
 """
 
 from __future__ import annotations
 
 import pathlib
-from typing import cast
 
 import pytest
 
-pytestmark = pytest.mark.unit
+from tests.conftest import make_node
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_PRINT = "haybale-testing:node:PrintProbeNode"
 
 
-class _FakeProps:
-    def __init__(self, collapsed):
-        self.collapsed = collapsed
+def _port_labels(wrapper) -> set[str]:
+    return {port.label for port in wrapper.node.ports.values() if not port.is_fold and port.label}
 
 
-class _FakeNode:
-    def __init__(self, props):
-        self.props = props
+async def test_a_card_is_unfolded_by_default(cards, graph):
+    wrapper = make_node(graph, _PRINT)
+
+    card = await cards.draw(wrapper)
+
+    assert _port_labels(wrapper) <= set(card.labels())
 
 
-class _FakeWrapper:
-    def __init__(self, props):
-        self.node = _FakeNode(props)
+async def test_a_collapsed_node_draws_a_folded_card(cards, graph):
+    """Collapse is node-only: the write that must reach the card is the node's own.
 
-
-def _wrapper(collapsed):
-    return cast("object", _FakeWrapper(_FakeProps(collapsed)))
-
-
-@pytest.fixture
-def skin():
-    from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-    # is_collapsed reads nothing off self — a bare instance is fine, and
-    # avoids pulling in a real widget factory just to read one prop.
-    return StackedNodeSkin.__new__(StackedNodeSkin)
-
-
-class TestIsCollapsed:
-    def test_reads_the_prop(self, skin):
-        assert skin.is_collapsed(_wrapper(True)) is True
-        assert skin.is_collapsed(_wrapper(False)) is False
-
-    def test_unreadable_props_degrades_to_unfolded_rather_than_raising(self, skin):
-        """A stale or exploding props bag must not take a node card down.
-        Render path: degrade toward MORE drawing, never less.
-        """
-
-        class Exploding:
-            @property
-            def collapsed(self):
-                raise RuntimeError("boom")
-
-        wrapper = _FakeWrapper(Exploding())
-        assert skin.is_collapsed(cast("object", wrapper)) is False
-
-    def test_missing_node_degrades_rather_than_raising(self, skin):
-        class NoNode:
-            @property
-            def node(self):
-                raise AttributeError("detached")
-
-        assert skin.is_collapsed(cast("object", NoNode())) is False
-
-
-class TestErrorSkinNeverFolds:
-    """ErrorNodeSkin does NOT override is_collapsed (it inherits the base
-    resolver verbatim) — its "never folds" guarantee lives entirely in its
-    own render(), which never calls is_collapsed or branches on collapse at
-    all. This pins that absence: a future edit that makes render() consult
-    is_collapsed would need to also override it, or a broken node's card
-    could fold and hide the fact that anything is wrong.
+    The canvas redraws a card on a change to one of its node's redraw fields, ``collapsed`` one.
     """
+    wrapper = make_node(graph, _PRINT)
+    card = await cards.draw(wrapper)
+
+    wrapper.node.props.collapsed = True
+    card.redraw()
+
+    assert not _port_labels(wrapper) & set(card.labels())
+
+
+async def test_the_error_card_never_folds(cards, graph):
+    wrapper = make_node(graph, _PRINT)
+    wrapper.node.props.skin = "no-library:skin:Missing"
+    wrapper.node.props.collapsed = True
+
+    card = await cards.draw(wrapper)
+
+    assert "error-node-card" in card.frame().classes
+    assert _port_labels(wrapper) <= set(card.labels())
 
 
 class TestSkinsHonourNodeCollapse:
     """ADR 0032 decision 7: skins honour Node collapse, the framework does not
-    enforce it. Nothing can cover a third-party skin, so this covers ours —
-    the same source-inspection approach ``test_node_skin_settings.py`` uses,
-    and for the same reason: "does this skin consult the axis" is not
-    observable from a rendered card.
+    enforce it. Nothing can cover a third-party skin, so this covers ours: a
+    scan of the skin folders for an invariant (CS-V2), since "does this skin
+    consult the axis" is not observable from one rendered card.
 
     A skin that ignores it renders every port unfolded — slower, never broken.
     """
@@ -110,7 +84,7 @@ class TestSkinsHonourNodeCollapse:
     # full-size when the user folds every node in the graph.
     #
     # The error skin is NOT here. It ignores collapse, but explicitly — see
-    # TestErrorSkinNeverFolds above — and it still calls get_visible_ports(),
+    # test_the_error_card_never_folds above — and it still calls get_visible_ports(),
     # a symbol this sweep also accepts as "consults the port-list contract".
     _EXEMPT = {
         # Already a bare dot on a wire — a folded card would be BIGGER, and it
@@ -151,39 +125,3 @@ class TestSkinsHonourNodeCollapse:
         present = {p.name for d in self._SKIN_DIRS for p in d.glob("*_skin.py")}
         missing = self._EXEMPT - present
         assert not missing, f"{sorted(missing)} no longer exist — update _EXEMPT"
-
-
-@pytest.fixture
-def graph(library_system):
-    from haywire.core.graph.base import BaseGraph
-    from haywire.core.graph.scheduler import SyncScheduler
-
-    return BaseGraph(filestem="is_collapsed test", validation_scheduler=SyncScheduler())
-
-
-@pytest.mark.integration
-class TestAgainstRealNodes:
-    def _add_node(self, graph_obj):
-        from haybale_testing.nodes.testbed.print_probe import PrintProbeNode
-
-        return graph_obj.create_node_wrapper(PrintProbeNode.class_identity.registry_key, position=(100, 100))
-
-    def test_resolves_a_real_wrapper_at_the_default(self, graph):
-        from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-        wrapper = self._add_node(graph)
-        skin_instance = StackedNodeSkin.__new__(StackedNodeSkin)
-
-        assert skin_instance.is_collapsed(wrapper) is False
-
-    def test_node_writes_reach_it(self, graph):
-        """Collapse is node-only now (no graph tier to mirror through), so
-        the write that must reach the skin is the node's own.
-        """
-        from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
-
-        wrapper = self._add_node(graph)
-        skin_instance = StackedNodeSkin.__new__(StackedNodeSkin)
-
-        wrapper.node.props.collapsed = True
-        assert skin_instance.is_collapsed(wrapper) is True

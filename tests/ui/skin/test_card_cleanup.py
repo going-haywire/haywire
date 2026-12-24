@@ -1,78 +1,135 @@
-"""A skin can own resources that a card's cleanup releases (``BaseSkin.on_card_cleanup``)."""
+"""A skin can own resources that a card's cleanup releases (``BaseSkin.on_card_cleanup``).
+
+The expected behaviour is ``on_card_cleanup``'s docstring: a callback registered from ``render``
+runs when the card is redrawn or torn down, once, after the card's widgets; if the render fails,
+it runs at once.
+
+The skins are a library's, written under ``tmp_path`` and scanned into the studio's skin registry
+(``on_card.write_skin_library``); each draw registers a callback that writes ``skin <n>``, ``n``
+counting the skin's draws, to the module's ``LOG``. A card is drawn on a page as the canvas draws
+it, through a real ``UINode`` (``on_card.py``), and goes as the canvas lets it go
+(``UINode.teardown_subscriptions``).
+"""
 
 from __future__ import annotations
 
-from typing import Any, cast
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
-from nicegui import Client
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
-from haywire.ui.skin.base import BaseSkin
+from haywire.barn.builtin.types import FLOAT
 from tests.conftest import make_node
+from tests.ui.skin.on_card import SKIN_PRELUDE, WIDGET_PRELUDE, SkinLibrary
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _noop_page() -> None:
-    pass
+def _owning_skin(*, log: str = "[]", draws_widget: bool = False, fails: bool = False) -> str:
+    """A skin module that registers one cleanup per draw; ``log`` is the expression of its ``LOG``."""
+    widget = (
+        '        self.render_widget(wrapper.node.ports["probe"], wrapper.node_id)\n' if draws_widget else ""
+    )
+    fail = '        raise RuntimeError("the render fails")\n' if fails else ""
+    return (
+        SKIN_PRELUDE
+        + f"""
+import importlib
+
+LOG = {log}
+DRAWS = []
 
 
-class _OwningSkin(BaseSkin):
-    """Registers a fresh spy per render."""
-
-    def __init__(self) -> None:
-        super().__init__(widget_factory=MagicMock())
-        self.spies: list[MagicMock] = []
-
+@skin(label="OwningSkin")
+class OwningSkin(BaseSkin):
     def render(self, main_card, wrapper, *, on_stage):
-        spy = MagicMock()
-        self.spies.append(spy)
-        self.on_card_cleanup(wrapper.node_id, spy)
+        main_card.classes("node-card drag-handle zoom-pan-lod0")
+        n = len(DRAWS)
+        DRAWS.append(n)
+        self.on_card_cleanup(wrapper.node_id, lambda: LOG.append(f"skin {{n}}"))
+{widget}{fail}"""
+    )
 
 
-@pytest.fixture
-def drawn(library_system):
-    graph = BaseGraph(filestem="cleanup", validation_scheduler=SyncScheduler())
-    wrapper = make_node(graph, "haybale-testing:node:AddFloatProbeNode")
-    skin = _OwningSkin()
-    client = Client(cast(Any, _noop_page), request=None)
-
-    def draw():
-        with client:
-            return skin._render(wrapper)
-
-    return skin, draw
+def _node(graph: Any, library: SkinLibrary) -> Any:
+    wrapper = make_node(graph, _ADD)
+    wrapper.node.props.skin = library.key("owning_skin", "OwningSkin")
+    return wrapper
 
 
-def test_a_skin_cleanup_runs_when_the_card_is_cleaned_up(drawn) -> None:
-    skin, draw = drawn
-    card = draw()
-    skin.spies[0].assert_not_called()
+async def test_a_skin_cleanup_waits_for_the_card_to_go(cards, graph, skin_library):
+    library = skin_library({"owning_skin": _owning_skin()})
+    card = await cards.draw(_node(graph, library))
+    log = library.module("owning_skin").LOG
+    assert log == []
 
-    card.cleanup()
+    card.ui_node.teardown_subscriptions()
 
-    skin.spies[0].assert_called_once()
-
-
-def test_a_skin_cleanup_runs_once(drawn) -> None:
-    skin, draw = drawn
-    card = draw()
-
-    card.cleanup()
-    card.cleanup()
-
-    skin.spies[0].assert_called_once()
+    assert log == ["skin 0"]
 
 
-def test_a_skin_cleanup_belongs_to_one_render(drawn) -> None:
-    skin, draw = drawn
-    first = draw()
-    draw()
+async def test_a_skin_cleanup_runs_once(cards, graph, skin_library):
+    library = skin_library({"owning_skin": _owning_skin()})
+    card = await cards.draw(_node(graph, library))
+    drawn = card.ui_node.current_ui_card
+    assert drawn is not None
 
-    first.cleanup()
+    drawn.cleanup()
+    drawn.cleanup()
 
-    skin.spies[0].assert_called_once()
-    skin.spies[1].assert_not_called()
+    assert library.module("owning_skin").LOG == ["skin 0"]
+
+
+async def test_a_redraw_releases_the_draw_it_replaces_alone(cards, graph, skin_library):
+    library = skin_library({"owning_skin": _owning_skin()})
+    card = await cards.draw(_node(graph, library))
+    log = library.module("owning_skin").LOG
+
+    card.redraw()
+    assert log == ["skin 0"]
+    card.ui_node.teardown_subscriptions()
+    assert log == ["skin 0", "skin 1"]
+
+
+async def test_a_failed_render_releases_what_it_registered_at_once(cards, graph, skin_library):
+    library = skin_library({"owning_skin": _owning_skin(fails=True)})
+
+    await cards.draw(_node(graph, library))
+
+    assert library.module("owning_skin").LOG == ["skin 0"]
+
+
+def _logging_widget() -> str:
+    """A widget module that writes ``widget`` to its ``LOG`` when it is released."""
+    return (
+        WIDGET_PRELUDE
+        + """
+LOG = []
+
+
+@widget(description="A probe that logs its release")
+class ProbeWidget(BaseWidget):
+    def build(self):
+        return ui.label("probe")
+
+    def _on_cleanup(self):
+        LOG.append("widget")
+"""
+    )
+
+
+async def test_a_skin_cleanup_runs_after_the_cards_widgets(cards, graph, skin_library, widget_library):
+    widgets = widget_library({"probe": _logging_widget()})
+    log_module = widgets.module("probe").__name__
+    library = skin_library(
+        {"owning_skin": _owning_skin(log=f"importlib.import_module({log_module!r}).LOG", draws_widget=True)}
+    )
+    wrapper = _node(graph, library)
+    wrapper.node.add(FLOAT.as_inlet("probe", label="Probe", widget_key=widgets.key("probe", "ProbeWidget")))
+    card = await cards.draw(wrapper)
+    assert "probe" in card.labels()
+
+    card.ui_node.teardown_subscriptions()
+
+    assert widgets.module("probe").LOG == ["widget", "skin 0"]

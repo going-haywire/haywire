@@ -1,96 +1,152 @@
-"""SkinFactory tells every card of a node about a reload of the skin that card draws with."""
+"""A reload of a skin, or of a widget, redraws each card drawn with it, and no card that let go of it.
+
+The expected behaviour is ``SkinFactory``'s docstrings (``add_factory_lifecycle_subscriber``,
+``remove_factory_lifecycle_subscriber``, ``_listen_on_skin_lifecycle_event``) and
+``UINode.teardown_subscriptions``':
+
+- a node's patch card and its stage card may draw with different skins; a reload of either skin
+  redraws the card drawn with it (the node's other card redraws too: reported, not pinned);
+- a card redrawn with another skin no longer hears its old one;
+- releasing one card (``teardown_subscriptions``, as the canvas does when the card goes) stops its
+  redraws; the node's other card still hears its skin, and its widgets' reloads, since the node's
+  widget tracking ends only with its last card.
+
+The skins and the widget are a library's, written under ``tmp_path`` and scanned into the studio's
+registries (``on_card.write_skin_library``); a reload is the file's change as the library's file
+watcher reports it, which the registry answers with its own lifecycle event. A card is drawn on a
+page as the canvas draws it, through a real ``UINode`` (``on_card.py``). A redraw replaces the card
+(its frame is a new element) and shows what the reloaded module draws.
+"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock
+from typing import Any
 
 import pytest
 
-from haywire.ui.skin.factory import SkinFactory
+from haywire.barn.builtin.types import FLOAT
+from tests.conftest import make_node
+from tests.ui.skin.on_card import SKIN_PRELUDE, WIDGET_PRELUDE, Card, SkinLibrary
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+_ADD = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _factory() -> SkinFactory:
-    return SkinFactory(skin_registry=MagicMock(), widget_factory=MagicMock())
-
-
-def _reloaded(factory: SkinFactory, key: str) -> None:
-    event = SimpleNamespace(
-        registry_key=key,
-        event_type=SimpleNamespace(value="reloaded"),
-        library_identity=SimpleNamespace(label="lib"),
+def _skin(name: str, mark: str) -> str:
+    """A skin module whose card shows ``mark``."""
+    return (
+        SKIN_PRELUDE
+        + f'''
+@skin(label="{name}")
+class {name}(BaseSkin):
+    def render(self, main_card, wrapper, *, on_stage):
+        main_card.classes("node-card drag-handle zoom-pan-lod0")
+        with main_card:
+            ui.label("{mark}")
+'''
     )
-    factory._listen_on_skin_lifecycle_event([event])  # type: ignore[list-item]
 
 
-def test_a_node_drawn_with_two_skins_hears_a_reload_of_either() -> None:
-    factory = _factory()
-    patch_card, stage_card = MagicMock(), MagicMock()
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:Split", patch_card)
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:StackedStage", stage_card)
-
-    _reloaded(factory, "lib:skin:Split")
-
-    patch_card.assert_called()
+def _skins(skin_library: Any) -> SkinLibrary:
+    return skin_library(
+        {"patch_skin": _skin("PatchSkin", "patch 1"), "stage_skin": _skin("StageSkin", "stage 1")}
+    )
 
 
-def test_a_card_that_changes_skin_stops_hearing_its_old_skin() -> None:
-    factory = _factory()
-    card = MagicMock()
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:Old", card)
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:New", card)
-
-    _reloaded(factory, "lib:skin:Old")
-    card.assert_not_called()
-
-    _reloaded(factory, "lib:skin:New")
-    card.assert_called_once()
+def _node(graph: Any, library: SkinLibrary, *, patch: str = "PatchSkin", stage: str = "StageSkin") -> Any:
+    wrapper = make_node(graph, _ADD)
+    wrapper.node.props.skin = library.key(_module(patch), patch)
+    wrapper.node.props.stage_skin = library.key(_module(stage), stage)
+    return wrapper
 
 
-def test_a_removed_card_hears_nothing_while_the_other_card_still_does() -> None:
-    factory = _factory()
-    patch_card, stage_card = MagicMock(), MagicMock()
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:Split", patch_card)
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:StackedStage", stage_card)
-
-    factory.remove_factory_lifecycle_subscriber("n1", patch_card)
-    _reloaded(factory, "lib:skin:Split")
-    _reloaded(factory, "lib:skin:StackedStage")
-
-    patch_card.assert_not_called()
-    stage_card.assert_called()
+def _module(name: str) -> str:
+    return {"PatchSkin": "patch_skin", "StageSkin": "stage_skin"}[name]
 
 
-def test_widget_tracking_ends_with_the_last_card() -> None:
-    factory = _factory()
-    patch_card, stage_card = MagicMock(), MagicMock()
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:Split", patch_card)
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:StackedStage", stage_card)
+class _Drawn:
+    """Whether a card was redrawn since it was first seen: its frame is then another element."""
 
-    factory.remove_factory_lifecycle_subscriber("n1", patch_card)
-    factory._widget_factory.unregister_widget_for_node.assert_not_called()  # type: ignore[attr-defined]
+    def __init__(self, card: Card) -> None:
+        self.card = card
+        self.first = card.frame().id
 
-    factory.remove_factory_lifecycle_subscriber("n1", stage_card)
-    factory._widget_factory.unregister_widget_for_node.assert_called_once_with("n1")  # type: ignore[attr-defined]
+    def redrawn(self) -> bool:
+        return self.card.frame().id != self.first
 
 
-def test_tearing_down_one_card_keeps_the_other_cards_reloads(monkeypatch) -> None:
-    from haybale_graph_editor.editors.graph_canvas.ui_node import UINode
+@pytest.mark.parametrize(
+    ("view", "module", "name"), [(0, "patch_skin", "PatchSkin"), (1, "stage_skin", "StageSkin")]
+)
+async def test_a_reload_of_either_skin_of_a_node_redraws_the_card_drawn_with_it(
+    cards, graph, skin_library, view, module, name
+):
+    """Whether the node's other card redraws too is left open: it does, which the PR reports."""
+    library = _skins(skin_library)
+    drawn = await cards.draw_views(_node(graph, library))
 
-    factory = _factory()
-    ui_node = UINode.__new__(UINode)
-    ui_node.factory = factory
-    ui_node._node_id = "n1"
-    ui_node.current_ui_card = None
-    monkeypatch.setattr(ui_node, "_unsubscribe_slot_fields", lambda: None)
-    other_card = MagicMock()
-    own_card = ui_node._listen_on_factory_lifecycle_event
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:Split", own_card)
-    factory.add_factory_lifecycle_subscriber("n1", "lib:skin:StackedStage", other_card)
+    library.change(module, _skin(name, "reloaded"))
 
-    ui_node.teardown_subscriptions()
-    _reloaded(factory, "lib:skin:StackedStage")
+    assert drawn[view].labels() == ["reloaded"]
 
-    other_card.assert_called()
+
+async def test_a_card_redrawn_with_another_skin_no_longer_hears_its_old_one(cards, graph, skin_library):
+    library = _skins(skin_library)
+    wrapper = _node(graph, library)
+    card = await cards.draw(wrapper)
+    wrapper.node.props.skin = library.key("stage_skin", "StageSkin")
+    card.redraw()
+    seen = _Drawn(card)
+
+    library.change("patch_skin", _skin("PatchSkin", "patch 2"))
+
+    assert not seen.redrawn()
+    library.change("stage_skin", _skin("StageSkin", "stage 2"))
+    assert card.labels() == ["stage 2"]
+
+
+async def test_a_released_card_hears_no_reload_and_the_nodes_other_card_still_does(
+    cards, graph, skin_library
+):
+    library = _skins(skin_library)
+    patch, stage = await cards.draw_views(_node(graph, library))
+    patch_seen = _Drawn(patch)
+
+    patch.ui_node.teardown_subscriptions()
+    library.change("patch_skin", _skin("PatchSkin", "patch 2"))
+    library.change("stage_skin", _skin("StageSkin", "stage 2"))
+
+    assert not patch_seen.redrawn()
+    assert patch.labels() == ["patch 1"]
+    assert stage.labels() == ["stage 2"]
+
+
+def _widget(mark: str) -> str:
+    """A widget module whose control shows ``mark``."""
+    return (
+        WIDGET_PRELUDE
+        + f'''
+@widget(description="A probe that shows a fixed text")
+class ProbeWidget(BaseWidget):
+    def build(self):
+        return ui.label("{mark}")
+'''
+    )
+
+
+async def test_a_widget_reload_still_redraws_the_card_left_after_the_other_goes(
+    cards, graph, widget_library
+):
+    library = widget_library({"probe": _widget("widget 1")})
+    wrapper = make_node(graph, _ADD)
+    wrapper.node.add(FLOAT.as_inlet("probe", label="Probe", widget_key=library.key("probe", "ProbeWidget")))
+    patch, stage = await cards.draw_views(wrapper)
+    assert "widget 1" in stage.labels()
+    patch_seen = _Drawn(patch)
+
+    patch.ui_node.teardown_subscriptions()
+    library.change("probe", _widget("widget 2"))
+
+    assert "widget 2" in stage.labels()
+    assert not patch_seen.redrawn()
