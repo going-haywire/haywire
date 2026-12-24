@@ -43,7 +43,8 @@ class DataTypeIdentity(BaseIdentity):
         color: UI pin color (hex)
         icon: UI pin icon, used by any direction that declares none of its own
         icon_in: Icon for inlet pins, defaulting to ``icon``
-        icon_in_multi: Icon for multi-link inlet pins, defaulting to ``icon_in``
+        icon_in_multi: Icon for multi-link inlet pins, defaulting to ``icon_in``; a
+            ``POOLED[T]`` inlet draws ``T``'s
         icon_out: Icon for outlet pins, defaulting to ``icon``
         icon_out_multi: Icon for multi-link outlet pins, defaulting to ``icon_out``
         widget: Widget for editing values

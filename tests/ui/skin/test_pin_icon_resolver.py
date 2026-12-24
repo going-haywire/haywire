@@ -21,9 +21,9 @@ from typing import Any, ClassVar
 
 import pytest
 
-from haybale_core.types import ARRAY
+from haybale_core.types import ARRAY, POOLED
 from haywire.barn.builtin import types
-from haywire.barn.builtin.types import ANNOTATION, EXEC, FLOAT
+from haywire.barn.builtin.types import ANNOTATION, EXEC, FLOAT, STRING
 from haywire.core.types import PortSpec
 from haywire.ui.skin.pin_icons import DEFAULT_PIN_ICONS, PinIconResolver
 from tests.conftest import make_node
@@ -112,6 +112,28 @@ def test_a_compound_type_takes_the_compound_kind(graph):
     port = _port(graph, ARRAY[FLOAT].as_inlet("p"))
     assert DEFAULT_PIN_ICONS.role_of(port) == "compound_in"
     assert DEFAULT_PIN_ICONS.resolve(port) == "view_day"
+
+
+def test_a_pooled_inlet_takes_its_elements_multi_role(graph):
+    """``POOLED[FLOAT]`` is a FLOAT pin taking many edges, not a container (#652).
+
+    It drew ``compound_in_multi``, so the map's ``data_in_multi`` reached no pin.
+    """
+    port = _port(graph, POOLED[FLOAT].as_inlet("p"))
+    assert DEFAULT_PIN_ICONS.role_of(port) == "data_in_multi"
+    assert DEFAULT_PIN_ICONS.resolve(port) == "fiber_smart_record"
+
+
+def test_a_pooled_container_keeps_the_compound_multi_role(graph):
+    """The element decides the kind: each edge of ``POOLED[ARRAY[STRING]]`` delivers a container (#652)."""
+    port = _port(graph, POOLED[ARRAY[STRING]].as_inlet("p"))
+    assert DEFAULT_PIN_ICONS.role_of(port) == "compound_in_multi"
+    assert DEFAULT_PIN_ICONS.resolve(port) == "web_stories"
+
+
+def test_a_single_link_pooled_inlet_takes_its_elements_inlet_role(graph):
+    port = _port(graph, POOLED[FLOAT].as_inlet("p", single_link=True))
+    assert DEFAULT_PIN_ICONS.role_of(port) == "data_in"
 
 
 # =============================================================================

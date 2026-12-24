@@ -12,9 +12,9 @@ folder and scanned into the studio's type registry once for the file. Each port 
 real node, and its pin drawn on a page by ``render_pin`` (``on_card.on_page``): the glyph is
 the pin's text, as the browser draws it.
 
-A many-link inlet is a control one: an ``EXEC`` inlet takes every edge (``takes_many_links``).
-A data inlet takes many only as ``POOLED[T]``, which draws ``POOLED``'s glyph (finding F5 in
-the PR). A data outlet takes many unless ``single_link``.
+A many-link inlet is a control one, an ``EXEC`` inlet, which takes every edge
+(``takes_many_links``), or a data one as ``POOLED[T]``, which draws ``T``'s glyphs (#652). A data
+outlet takes many unless ``single_link``.
 
 The glyphs a type declares are this file's own values. The framework's glyphs (``my_location``,
 ``circle``) are ``PinIconResolver.ICONS``, and ``ADD``'s are its declaration (``add.py``).
@@ -27,6 +27,7 @@ from typing import Any
 
 import pytest
 
+from haybale_core.types import POOLED
 from haywire.barn.builtin.types import ADD, FLOAT, INT, OPTIONAL, STRING
 from haywire.core.types import PortSpec
 from haywire.core.types.registry import TypeRegistry
@@ -37,6 +38,7 @@ from tests.ui.skin.on_card import SkinLibrary, drop_skin_libraries, on_page, wri
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 TYPES = """\
+from haybale_core.types import POOLED
 from haywire.api import type
 from haywire.barn.builtin.types import EXEC, FLOAT
 
@@ -44,6 +46,14 @@ from haywire.barn.builtin.types import EXEC, FLOAT
 @type(hidden=True, icon_in="my_inlet")
 class ICON_IN(FLOAT):
     pass
+
+
+@type(hidden=True, icon_in="my_inlet", icon_in_multi="my_inlets")
+class ICON_IN_MULTI(FLOAT):
+    pass
+
+
+POOLED_ICON_IN_MULTI = POOLED[ICON_IN_MULTI]
 
 
 @type(hidden=True, icon_out="my_outlet")
@@ -123,6 +133,21 @@ async def test_a_many_link_inlet_draws_icon_in_multi(user, graph, types):
 async def test_a_many_link_inlet_falls_back_to_icon_in(user, graph, types):
     """Each step falls through to the next-widest one that is declared."""
     assert await _glyph(user, graph, types.TRIGGER_IN.as_inlet("p")) == "my_trigger"
+
+
+async def test_a_pooled_inlet_draws_its_elements_icon_in_multi(user, graph, types):
+    """A data type's ``icon_in_multi`` reached no pin: a pooled inlet drew ``POOLED``'s glyph (#652)."""
+    assert await _glyph(user, graph, types.POOLED_ICON_IN_MULTI.as_inlet("p")) == "my_inlets"
+
+
+async def test_a_pooled_inlet_of_a_type_declaring_no_icon_draws_data_in_multi(user, graph):
+    """``FLOAT`` declares none: the map's many-edge data glyph, not the container's (#652)."""
+    assert await _glyph(user, graph, POOLED[FLOAT].as_inlet("p")) == "fiber_smart_record"
+
+
+async def test_a_per_port_override_beats_a_pooled_inlets_element(user, graph, types):
+    spec = types.POOLED_ICON_IN_MULTI.as_inlet("p", icon_in_multi="from_port")
+    assert await _glyph(user, graph, spec) == "from_port"
 
 
 async def test_a_data_outlet_draws_icon_out(user, graph, types):
