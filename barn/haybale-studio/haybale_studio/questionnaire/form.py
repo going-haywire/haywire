@@ -14,9 +14,6 @@ from typing import Any
 
 from nicegui import ui
 
-# make_sortable imports Sortable lazily, after the page's importmap was written.
-from nicegui.elements.sortable.sortable import Sortable as _Sortable  # noqa: F401
-
 from haybale_studio.questionnaire.definition import (
     NOTE_VERDICTS,
     VERDICTS,

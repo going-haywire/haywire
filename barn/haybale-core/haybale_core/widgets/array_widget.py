@@ -12,11 +12,6 @@ from uuid import uuid4
 
 from nicegui import ui
 
-# Importing the class registers "nicegui-sortable" as an ESM module. A page's
-# importmap is written when the page is served, and `make_sortable` imports the
-# class only at render time, too late for a page already in the browser.
-from nicegui.elements.sortable.sortable import Sortable as _Sortable  # noqa: F401
-
 from haywire.api import BaseWidget, Event, IType, get_widget_class, widget
 from haywire.api.workbench import hui
 
