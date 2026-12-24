@@ -3,7 +3,9 @@
 
 Tracks which nodes and edges are dirty and why, coalesces a burst of marks
 into one batch, rebuilds whatever the batch requires, and notifies
-subscribers with a ``ValidationResult``.
+subscribers with a ``ValidationResult``. A batch runs once marks pause for the
+debounce, or at the latest ``_MAX_WAIT_PERIODS`` debounces after the first mark
+of its window.
 """
 
 from __future__ import annotations
@@ -29,6 +31,12 @@ logger = logging.getLogger(__name__)
 # Type alias for validation callbacks
 ValidationCallback = Callable[[ValidationResult], None]
 
+_MAX_WAIT_PERIODS = 5
+"""Debounce periods after the first mark of a window by which its batch runs, however many marks follow.
+
+250 ms at the default 50 ms debounce.
+"""
+
 
 class ExecutionHold(Protocol):
     """Parks a running graph at its frame barrier while a structural batch runs.
@@ -51,6 +59,11 @@ class ExecutionHold(Protocol):
 
 class ValidationManager:
     """Runs a graph's validation pipeline: dirty tracking, debounce, batch, notify.
+
+    The first mark after a batch opens a window. Its batch runs ``debounce_ms``
+    after the last mark, or ``_MAX_WAIT_PERIODS`` times ``debounce_ms`` after the
+    first one, whichever comes first, so marks that never pause still validate.
+    Each graph's manager keeps its own window.
 
     Internal to ``BaseGraph``; external code goes through its public API
     (``subscribe_to_validation`` and the ``request_*`` methods).
@@ -83,6 +96,8 @@ class ValidationManager:
         # The lock guards every dirty-tracking mutation and is re-entrant, so a
         # synchronous scheduler can validate inside a mark_*_dirty call.
         self._pending_handle: ScheduleHandle | None = None
+        self._deadline_handle: ScheduleHandle | None = None
+        """The window's cap: runs the batch however many marks follow; ``None`` while no window is open."""
         self._validation_lock = threading.RLock()
 
         # Lets _schedule_validation detect a batch that a synchronous scheduler
@@ -111,7 +126,7 @@ class ValidationManager:
         store[id] = reason
 
     def mark_graph_dirty(self, reason: ChangeReason) -> None:
-        """Mark the whole graph as needing validation and restart the debounce.
+        """Mark the whole graph as needing validation and restart the debounce, within the window's cap.
 
         A lower-priority reason does not replace one already recorded for the
         graph, so a ``GRAPH_CONTENT_CHANGED`` cannot cancel a pending
@@ -125,7 +140,7 @@ class ValidationManager:
             logger.info(f"Marked graph dirty (reason: {reason.value})")
 
     def mark_node_dirty(self, node_id: str, reason: ChangeReason) -> None:
-        """Mark a node as needing validation and restart the debounce.
+        """Mark a node as needing validation and restart the debounce, within the window's cap.
 
         A lower-priority reason does not replace one already recorded for it. A
         ``NODE_VALUE_CHANGED`` mark still lists the node in the batch's
@@ -150,7 +165,7 @@ class ValidationManager:
             edge_wrapper.unlink()
 
     def mark_edge_dirty(self, edge_id: str, reason: ChangeReason) -> None:
-        """Mark an edge as needing validation and restart the debounce.
+        """Mark an edge as needing validation and restart the debounce, within the window's cap.
 
         A lower-priority reason does not replace one already recorded for it.
         """
@@ -221,9 +236,7 @@ class ValidationManager:
             a graph-only dirty mark on its own runs no batch.
         """
         with self._validation_lock:
-            if self._pending_handle is not None:
-                self._pending_handle.cancel()
-                self._pending_handle = None
+            self._cancel_scheduled()
 
             if not self._dirty_nodes and not self._dirty_edges:
                 return None
@@ -255,9 +268,7 @@ class ValidationManager:
         if scheduler is None:
             return
         with self._validation_lock:
-            if self._pending_handle is not None:
-                self._pending_handle.cancel()
-                self._pending_handle = None
+            self._cancel_scheduled()
             self._scheduler = scheduler
 
     def share_lock(self, lock: threading.RLock) -> None:
@@ -273,9 +284,7 @@ class ValidationManager:
     def clear(self) -> None:
         """Drop all dirty tracking and cancel any pending validation, without notifying subscribers."""
         with self._validation_lock:
-            if self._pending_handle is not None:
-                self._pending_handle.cancel()
-                self._pending_handle = None
+            self._cancel_scheduled()
 
             self._dirty_nodes.clear()
             self._dirty_edges.clear()
@@ -287,8 +296,16 @@ class ValidationManager:
     # INTERNAL VALIDATION LOGIC
     # =========================================================================
 
+    def _cancel_scheduled(self) -> None:
+        """Cancel the pending debounced run and the window's cap; the caller holds the validation lock."""
+        for handle in (self._pending_handle, self._deadline_handle):
+            if handle is not None:
+                handle.cancel()
+        self._pending_handle = None
+        self._deadline_handle = None
+
     def _schedule_validation(self) -> None:
-        """Schedule the batch, replacing any pending one, so marks inside the window validate once."""
+        """Restart the debounce, and open a window with its cap if none is open; a window validates once."""
         with self._validation_lock:
             # Cancelling the pending run first is what coalesces a burst of
             # marks into one batch.
@@ -297,13 +314,20 @@ class ValidationManager:
             self._pending_handle = None
 
             # A synchronous scheduler runs _validate_batch inside schedule(),
-            # which bumps the generation and clears _pending_handle; adopting
+            # which bumps the generation and clears both handles; adopting
             # the inert handle it returns would make pending_validation lie.
             scheduled_generation = self._batch_generation
             delay_seconds = self._debounce_ms / 1000.0
             handle = self._scheduler.schedule(delay_seconds, self._validate_batch)
-            if self._batch_generation == scheduled_generation:
-                self._pending_handle = handle
+            if self._batch_generation != scheduled_generation:
+                return
+            self._pending_handle = handle
+
+            # The cap is armed once per window and never restarted by a later mark.
+            if self._deadline_handle is None:
+                deadline = self._scheduler.schedule(delay_seconds * _MAX_WAIT_PERIODS, self._validate_batch)
+                if self._batch_generation == scheduled_generation:
+                    self._deadline_handle = deadline
 
             logger.debug(
                 f"Scheduled validation in {self._debounce_ms}ms "
@@ -362,10 +386,11 @@ class ValidationManager:
         start_time = time.perf_counter()
 
         with self._validation_lock:
-            # This run consumes the pending schedule, so a mark made during the
-            # batch schedules a new one. The generation bump tells
-            # _schedule_validation that a synchronous batch ran inside schedule().
-            self._pending_handle = None
+            # This run closes the window: whichever of the debounce and the cap
+            # fired, the other is cancelled, and a mark made during the batch
+            # opens a new window. The generation bump tells _schedule_validation
+            # that a synchronous batch ran inside schedule().
+            self._cancel_scheduled()
             self._batch_generation += 1
 
             dirty_nodes = dict(self._dirty_nodes)
