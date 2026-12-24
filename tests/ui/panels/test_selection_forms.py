@@ -102,10 +102,11 @@ async def _toolbar(user: User, nodes: Sequence[Any] = (), edges: Sequence[Any] =
         ),
     )
     browser_sends(user, _BOUNDS)
-    assert user.client is not None
+    client = user.client
+    assert client is not None
 
     def popups() -> list[Popup]:
-        return [el for el in user.client.elements.values() if isinstance(el, Popup) and el.is_open]
+        return [el for el in client.elements.values() if isinstance(el, Popup) and el.is_open]
 
     assert await eventually(lambda: len(popups()) == 1)
     (toolbar,) = popups()
@@ -127,6 +128,7 @@ def _greyed(toolbar: Popup, icon: ui.button) -> bool:
 
     Greyed: under the ``hw-disabled`` wrapper and taking no pointer; the reason is the wrapper's tooltip.
     """
+    assert icon.parent_slot is not None
     wrapper = icon.parent_slot.parent
     tips = [
         el
@@ -201,6 +203,14 @@ def _set_node_detail(detail: str, node: int = 0) -> Callable[[Any], None]:
 def _set_graph_detail(detail: str) -> Callable[[Any], None]:
     def prepare(entry: Any) -> None:
         entry.graph.props.detail = detail
+
+    return prepare
+
+
+def _both(*prepares: Callable[[Any], None]) -> Callable[[Any], None]:
+    def prepare(entry: Any) -> None:
+        for each in prepares:
+            each(entry)
 
     return prepare
 
@@ -327,7 +337,7 @@ async def test_the_shared_node_form_shows_the_graphs_value(user, studio):
         user,
         studio,
         [_ADD, _ADD],
-        prepare=lambda entry: (_set_graph_detail(_PINS_ALL)(entry), _set_node_detail(_WIDGETS)(entry)),
+        prepare=_both(_set_graph_detail(_PINS_ALL), _set_node_detail(_WIDGETS)),
     )
     toolbar = await _toolbar(user, nodes=_nodes(opened))
 

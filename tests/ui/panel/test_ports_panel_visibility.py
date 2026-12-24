@@ -41,7 +41,9 @@ def _name(tab: PortsTab, port_id: str) -> ui.element:
 
 def _eyes(tab: PortsTab, port_id: str) -> list[ui.element]:
     """The eyes on ``port_id``'s row, live (a button) or greyed (an icon)."""
-    header = _name(tab, port_id).parent_slot.parent
+    slot = _name(tab, port_id).parent_slot
+    assert slot is not None
+    header = slot.parent
     eye_icons = (hui.icon.shown, hui.icon.hidden)
     return [
         el

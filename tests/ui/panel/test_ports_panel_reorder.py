@@ -23,7 +23,7 @@ sortable is the ``Sortable`` element's props (``element-id``, ``options``).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from nicegui import ui
@@ -270,7 +270,7 @@ async def test_a_row_leads_with_the_ports_label_not_its_id(user, studio):
     tab = await ports_tab(user, studio, ADD)
     (name,) = [el for el in tab.section.descendants() if el.props.get(TIP_ATTR) == "value_a"]
 
-    assert name.text == "Value A"
+    assert cast(ui.label, name).text == "Value A"
     assert "value_a" not in [el.text for el in tab.section.descendants() if isinstance(el, ui.label)]
 
 
