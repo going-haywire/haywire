@@ -31,15 +31,15 @@ async def user() -> AsyncGenerator[User, None]:
 
 
 @pytest.fixture
-def project(tmp_path: Path, project_root: Path) -> Iterator[Path]:
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """An open project: its Examples volume is ``<it>/examples``."""
     set_volume_store(VolumeStore(tmp_path / "volumes.toml"))
     root = tmp_path / "project"
     root.mkdir()
-    di_context.set_workspace_root(root)
+    # monkeypatch puts the worker's root back after the test, whatever it was (#410).
+    monkeypatch.setattr(di_context, "_workspace_root", root)
     yield root
     set_volume_store(None)
-    di_context.set_workspace_root(project_root)
 
 
 def _library(tmp_path: Path, files: list[dict] | None = None) -> Path:

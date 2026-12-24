@@ -53,7 +53,18 @@ async def user() -> AsyncGenerator[User, None]:
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> Iterator[VolumeStore]:
+def no_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No project is open, whatever the worker holds; ``project`` opens one (#410).
+
+    The project volume's location is the ambient workspace root, which a fixture of wider scope
+    (the farmhand server) or an earlier test of the worker can leave set. The module global has no
+    public reset; monkeypatch puts the previous value back after the test.
+    """
+    monkeypatch.setattr(di_context, "_workspace_root", None)
+
+
+@pytest.fixture
+def store(tmp_path: Path, no_project: None) -> Iterator[VolumeStore]:
     s = VolumeStore(tmp_path / "volumes.toml")
     set_volume_store(s)
     yield s
@@ -160,6 +171,23 @@ async def test_a_row_is_the_label_over_a_fitted_location_line(
     assert "hw-path-fit" in line.classes
     await user.should_see(marker="volume-missing-models")
     await user.should_not_see(MODELS)  # the key is a detail, not a row line
+
+
+@pytest.fixture
+def left_open(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A project an earlier test of the worker left open: set before ``store``, put back after."""
+    monkeypatch.setattr(di_context, "_workspace_root", tmp_path / "earlier")
+
+
+@pytest.mark.anyio
+async def test_with_no_project_open_the_project_row_is_undefined_whatever_ran_before(
+    left_open: None, user: User, store: VolumeStore
+) -> None:
+    """The row shows *undefined* even after an earlier test left a workspace root set (#410).
+
+    ``left_open`` comes first, so its root is the one ``store`` finds.
+    """
+    await _open(user)
     await user.should_see(marker="volume-undefined-project")
 
 
