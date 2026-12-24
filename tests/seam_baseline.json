@@ -1060,11 +1060,6 @@
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
- "tests/ui/test_account_menu.py": {
-  "call_asserts": 2,
-  "mocks": 15,
-  "private": 5
- },
  "tests/ui/test_active_slot_css.py": {
   "private": 1
  },
@@ -1087,16 +1082,10 @@
  "tests/ui/test_canvas_edge_props.py": {
   "private": 2
  },
- "tests/ui/test_count_badge.py": {
-  "private": 2
- },
  "tests/ui/test_developer_mode_panel.py": {
   "mocks": 3,
   "new": 1,
   "private": 3
- },
- "tests/ui/test_dropdown.py": {
-  "private": 27
  },
  "tests/ui/test_editor_base_render_tab.py": {
   "private": 7
@@ -1121,15 +1110,6 @@
   "new": 4,
   "private": 13
  },
- "tests/ui/test_flyout_nesting.py": {
-  "private": 86
- },
- "tests/ui/test_key_hint.py": {
-  "private": 3
- },
- "tests/ui/test_menu_row.py": {
-  "private": 18
- },
  "tests/ui/test_nested_render_mechanics.py": {
   "private": 7
  },
@@ -1142,17 +1122,11 @@
  "tests/ui/test_panel_registry.py": {
   "private": 20
  },
- "tests/ui/test_popup_discard_lifecycle.py": {
-  "private": 3
- },
  "tests/ui/test_reveal_on_context.py": {
   "private": 6
  },
  "tests/ui/test_reveal_on_dispatch.py": {
   "private": 3
- },
- "tests/ui/test_select_field_popup_z.py": {
-  "private": 5
  },
  "tests/ui/test_session_manager.py": {
   "mocks": 8,
