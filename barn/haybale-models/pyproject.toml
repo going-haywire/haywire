@@ -12,7 +12,8 @@ dependencies = [
     # 2.4: the cache code reads huggingface_hub._tree_cache and utils._shared_blobs.
     "huggingface_hub>=2.4",
     "httpx>=0.28",
-    "nicegui>=4",
+    # 4.1: its shutdown no longer waits forever on a task of another event loop (zauberzeug/nicegui#6509, #599).
+    "nicegui>=4.1",
     "fastapi>=0.109.1",
     "starlette>=0.27",
 ]
