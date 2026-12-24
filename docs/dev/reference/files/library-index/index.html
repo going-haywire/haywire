@@ -5926,6 +5926,12 @@ points it elsewhere for the project, so an example refers to its files as Exampl
 paths (<code>haybale-example/assets/swatch.png</code>), and they resolve wherever the folder is copied to.
 For a library of the open project, <code>&lt;haybale-name&gt;/</code> resolves into its <code>examples_path</code>,
 wherever the volume is.</p>
+<p>What an example writes (an upscaled image, a saved file) goes to the library's <code>outputs/</code>
+folder, <code>haybale-example/outputs/result.png</code> in the Examples volume. The folder is made on
+the machine that runs the graph: save nodes create the folders they write to, the
+<code>.gitignore</code> of this repository and of a project <code>haywire init</code> makes holds
+<code>examples/*/outputs/</code>, and <code>haywire docs</code>, share preflight and the download leave it out
+(<code>files</code> never lists it).</p>
 <p>An example may:</p>
 <ul>
 <li>place nodes of its library, of the libraries its <code>pyproject.toml</code> depends on, and of the
@@ -5934,7 +5940,9 @@ wherever the volume is.</p>
 </ul>
 <p>The project volume and a user's volumes do not exist where the library is installed. A path
 into the library's own folder must also name a file that is there, or it would be missing
-from every download. <code>haywire docs</code> reports an example that breaks a rule as a coverage gap,
+from every download; a path into its <code>outputs/</code> need not, since the graph writes it. Only
+the paths a graph sets count (an inlet, a setting): a path a run left on an outlet (List
+Files' <code>files</code>, Loop Array's <code>item</code>) is not checked. <code>haywire docs</code> reports an example that breaks a rule as a coverage gap,
 and share preflight refuses to publish it.</p>
 <p><strong>Save as Example</strong>, in a haystack graph's ⋮ menu below <em>Save as…</em>, saves the graph into the
 example folder (<code>examples_path</code>) of one of the project's own libraries (picked in the dialog,
