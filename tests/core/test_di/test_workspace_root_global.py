@@ -6,12 +6,19 @@ from pathlib import Path
 
 import pytest
 
+import haywire.core.di.context as ctx_mod
+
+
+@pytest.fixture(autouse=True)
+def no_workspace_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start each test with no root set, and put the worker's back after it (#410).
+
+    A root left set makes a later test of the worker see an open project.
+    """
+    monkeypatch.setattr(ctx_mod, "_workspace_root", None)
+
 
 def test_get_raises_before_set():
-    import haywire.core.di.context as ctx_mod
-
-    ctx_mod._workspace_root = None
-
     from haywire.core.di.context import get_workspace_root
 
     with pytest.raises(RuntimeError, match="workspace_root"):

@@ -33,16 +33,26 @@ def _stop_watchers(registry: Any) -> None:
 
 @contextmanager
 def haywire_app(workspace_root: Path) -> Iterator[Any]:
-    """The studio's ``HaywireApp`` at ``workspace_root``; its watchers stopped, and checked, after."""
+    """The studio's ``HaywireApp`` at ``workspace_root``; its watchers stopped, and checked, after.
+
+    The app sets the ambient DI context as the studio's startup does, its workspace root among
+    it; the previous context is put back after, or a later test of the worker would see this
+    app's project open (#410; tests/README.md, *Ambient DI in tests*).
+    """
     from haywire_studio.app import HaywireApp
+    from tests.conftest import _restore_ambient_di, _snapshot_ambient_di
 
     before = watchdog_threads()
-    app = HaywireApp(workspace_root=str(workspace_root))
-    registry = app.library_service.get_library_registry()  # kept: a test may replace the service
+    snap = _snapshot_ambient_di()
     try:
-        yield app
+        app = HaywireApp(workspace_root=str(workspace_root))
+        registry = app.library_service.get_library_registry()  # kept: a test may replace the service
+        try:
+            yield app
+        finally:
+            _stop_watchers(registry)
     finally:
-        _stop_watchers(registry)
+        _restore_ambient_di(snap)
     left = watchdog_threads() - before
     assert not left, f"{len(left)} watchdog threads left running"
 

@@ -238,9 +238,6 @@
  "tests/core/test_di/test_settings_path_isolation.py": {
   "private": 9
  },
- "tests/core/test_di/test_workspace_root_global.py": {
-  "private": 1
- },
  "tests/core/test_edge/test_disconnect_semantics.py": {
   "private": 3
  },

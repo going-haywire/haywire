@@ -19,22 +19,23 @@ PRINT = "haybale-core:node:PrintNode"
 
 
 @pytest.fixture
-def elsewhere(tmp_path: Path, project_root: Path) -> Iterator[Path]:
+def elsewhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Another open project, whose libraries are all installed: its Examples volume is ``<it>/examples``."""
     set_volume_store(VolumeStore(tmp_path / "volumes.toml"))
     root = tmp_path / "project"
     root.mkdir()
-    di_context.set_workspace_root(root)
+    # monkeypatch puts the worker's root back after the test, whatever it was (#410).
+    monkeypatch.setattr(di_context, "_workspace_root", root)
     yield root
     set_volume_store(None)
-    di_context.set_workspace_root(project_root)
 
 
 @pytest.fixture
-def here(tmp_path: Path, project_root: Path) -> Iterator[Path]:
+def here(tmp_path: Path, project_root: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """This repository open as the project: every barn library is the project's own."""
     set_volume_store(VolumeStore(tmp_path / "volumes.toml"))
-    di_context.set_workspace_root(project_root)
+    # monkeypatch puts the worker's root back after the test, whatever it was (#410).
+    monkeypatch.setattr(di_context, "_workspace_root", project_root)
     yield project_root
     set_volume_store(None)
 
