@@ -1,15 +1,25 @@
-"""``@library`` refuses a package whose components were decorated before its ``Library`` class."""
+"""``@library`` refuses a package whose components were decorated before its ``Library`` class.
+
+The promise is the library system's (``docs/architecture/library-system/library-system-arch.md``,
+*Invariants*): a component decorated before its ``Library`` class is refused with an
+``ImportError``, wherever the library's package lives. Each test runs once for a top-level
+package and once for a package inside ``haywire``, where a class in no library falls back to
+the builtin key instead of ``__system__`` (#460).
+"""
 
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-_PACKAGE = "haybale_early_probe"
+import haywire
+
+_NAME = "haybale_early_probe"
 
 _TOML = 'name = "haybale-early-probe"\nversion = "0.0.1"\n'
 
@@ -37,36 +47,44 @@ class Library(BaseLibrary):
         return True
 """
 
-_IMPORT_STATE = f"from {_PACKAGE}.probe_state import ProbeState  # noqa: E402\n"
+
+@pytest.fixture(params=["top_level", "inside_haywire"])
+def package(
+    request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[str]:
+    """The probe package's dotted name, importable from ``tmp_path``; dropped from ``sys.modules`` after."""
+    if request.param == "top_level":
+        name = _NAME
+        monkeypatch.syspath_prepend(str(tmp_path))
+    else:
+        name = f"haywire.{_NAME}"
+        monkeypatch.setattr(haywire, "__path__", [*haywire.__path__, str(tmp_path)])
+    yield name
+    for module in [n for n in sys.modules if n == name or n.startswith(f"{name}.")]:
+        del sys.modules[module]
 
 
-@pytest.fixture
-def make_package(tmp_path: Path) -> Iterator:
-    """Write the probe package with ``__init__`` body ``init``; drop it from ``sys.modules`` after."""
+def _write(tmp_path: Path, init: str) -> None:
+    package_dir = tmp_path / _NAME
+    package_dir.mkdir()
+    (package_dir / "haybale.toml").write_text(_TOML)
+    (package_dir / "probe_state.py").write_text(_STATE)
+    (package_dir / "__init__.py").write_text(init)
 
-    def make(init: str) -> None:
-        package_dir = tmp_path / _PACKAGE
-        package_dir.mkdir()
-        (package_dir / "haybale.toml").write_text(_TOML)
-        (package_dir / "probe_state.py").write_text(_STATE)
-        (package_dir / "__init__.py").write_text(init)
 
-    sys.path.insert(0, str(tmp_path))
-    yield make
-    sys.path.remove(str(tmp_path))
-    for name in [n for n in sys.modules if n == _PACKAGE or n.startswith(f"{_PACKAGE}.")]:
-        del sys.modules[name]
+def _import_state(package: str) -> str:
+    return f"from {package}.probe_state import ProbeState  # noqa: E402\n"
 
 
 @pytest.mark.unit
-def test_component_imported_above_library_raises(make_package) -> None:
-    make_package(_IMPORT_STATE + _LIBRARY)
-    with pytest.raises(ImportError, match=rf"{_PACKAGE}\.probe_state\.ProbeState"):
-        importlib.import_module(_PACKAGE)
+def test_component_imported_above_library_raises(tmp_path: Path, package: str) -> None:
+    _write(tmp_path, _import_state(package) + _LIBRARY)
+    with pytest.raises(ImportError, match=re.escape(f"{package}.probe_state.ProbeState")):
+        importlib.import_module(package)
 
 
 @pytest.mark.unit
-def test_component_imported_below_library_is_keyed_to_it(make_package) -> None:
-    make_package(_LIBRARY + _IMPORT_STATE)
-    package = importlib.import_module(_PACKAGE)
-    assert package.ProbeState.class_identity.registry_key == "haybale-early-probe:state:ProbeState"
+def test_component_imported_below_library_is_keyed_to_it(tmp_path: Path, package: str) -> None:
+    _write(tmp_path, _LIBRARY + _import_state(package))
+    module = importlib.import_module(package)
+    assert module.ProbeState.class_identity.registry_key == "haybale-early-probe:state:ProbeState"

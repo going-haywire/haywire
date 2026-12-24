@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from haybale_graph_editor.settings.node_skin_settings import NodeSkinSettings
+from haywire.api import settings_fields
 
 pytestmark = pytest.mark.unit
 
@@ -29,7 +30,7 @@ _SKIN_DIR = Path(__file__).resolve().parents[3] / "barn/haybale-graph-editor/hay
 
 
 def _declared_fields() -> set[str]:
-    return set(NodeSkinSettings._settings_descriptors())
+    return set(settings_fields(NodeSkinSettings))
 
 
 def _fields_read_by_skins() -> set[str]:

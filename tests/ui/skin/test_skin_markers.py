@@ -1,99 +1,144 @@
-"""Every skin's card shows the diagnostics and comment markers: ``BaseSkin`` draws them after ``render``."""
+"""Every skin's card shows the diagnostics and comment markers: ``BaseSkin`` draws them after ``render``.
+
+``BaseSkin.render_markers``' docstring is the contract: it runs after ``render`` for every card,
+so a skin that knows nothing of markers still shows them; the diagnostics badge stands for a
+warning, an error or a deprecated node, the comment badge for a comment; the stage, a
+performance view, shows neither; a skin that overrides the hook draws what it says. The
+``@node`` docstring adds that a node's ``deprecation_warning`` is shown on its card.
+
+The skins are a library of their own (``on_card.write_skin_library``), and so is the deprecated
+node, a node library scanned into the studio's node registry. Each card is drawn as the canvas
+draws it (``on_card.py``). A marker is a button carrying the node's id, which is how the
+canvas finds the node a badge belongs to.
+"""
 
 from __future__ import annotations
 
-from typing import Any, cast
-from unittest.mock import MagicMock
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
-from nicegui import Client, ui
+from nicegui import ui
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
 from haywire.core.node.node_warning import NodeWarning
-from haywire.ui.skin.base import BaseSkin
+from haywire.core.node.registry import NodeRegistry
 from tests.conftest import make_node
+from tests.ui.skin.on_card import SKIN_PRELUDE, Card, SkinLibrary, drop_skin_libraries, write_skin_library
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
+SKINS = (
+    SKIN_PRELUDE
+    + """
 
-def _noop_page() -> None:
-    pass
-
-
-class _PlainSkin(BaseSkin):
-    """A skin that knows nothing about markers."""
-
-    def __init__(self) -> None:
-        super().__init__(widget_factory=MagicMock())
+@skin(label="Plain")
+class PlainSkin(BaseSkin):
+    \"\"\"A skin that knows nothing about markers.\"\"\"
 
     def render(self, main_card, wrapper, *, on_stage):
-        with main_card:
+        with main_card.classes("node-card drag-handle zoom-pan-lod0"):
             ui.label("body")
 
 
-class _QuietSkin(_PlainSkin):
+@skin(label="Quiet")
+class QuietSkin(PlainSkin):
     def render_markers(self, card, wrapper, *, on_stage):
         pass
+"""
+)
+
+NODES = """\
+from haywire.api import FLOAT, BaseNode, ExecutionContext, node
 
 
-def _markers(card: Any) -> list[str]:
+@node(label="Going", deprecation_warning="Going away.")
+class GoingNode(BaseNode):
+    def init(self):
+        self.add(FLOAT.as_inlet(id="value", label="Value"))
+
+    def worker(self, context: ExecutionContext, value: float) -> str | None:
+        return None
+"""
+
+
+@pytest.fixture(scope="module")
+def libraries(tmp_path_factory: pytest.TempPathFactory, library_system: Any) -> Iterator[dict[str, str]]:
+    """The two skins and the deprecated node, each a library of its own, registered once for the file."""
+    from haywire.ui.skin.registry import SkinRegistry
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        root = tmp_path_factory.mktemp("markers")
+        skins: SkinLibrary = write_skin_library(
+            root, monkeypatch, {"marker_skins": SKINS}, library_system.injector.get(SkinRegistry)
+        )
+        nodes: SkinLibrary = write_skin_library(
+            root, monkeypatch, {"going": NODES}, library_system.injector.get(NodeRegistry), "nodes"
+        )
+        yield {
+            "plain": skins.key("marker_skins", "PlainSkin"),
+            "quiet": skins.key("marker_skins", "QuietSkin"),
+            "going": nodes.key("going", "GoingNode"),
+        }
+        drop_skin_libraries(skins, nodes)
+
+
+def _markers(card: Card) -> list[str]:
     """The node ids the card's marker buttons carry, one per marker."""
-    found = []
-    for element in card.get_card().descendants():
-        node_id = element.props.get("data-node-id")
-        if isinstance(element, ui.button) and node_id:
-            found.append(node_id)
-    return found
+    return [
+        str(el.props["data-node-id"]) for el in card.with_prop("data-node-id") if isinstance(el, ui.button)
+    ]
+
+
+def _warn(wrapper: Any) -> None:
+    wrapper.state.add_warning(NodeWarning(message="careful", source_version=None, kind="compatibility"))
+
+
+async def _draw(cards: Any, wrapper: Any, skin_key: str, *, stage: bool = False) -> Card:
+    if stage:
+        wrapper.node.props.stage_skin = skin_key
+    else:
+        wrapper.node.props.skin = skin_key
+    card = await cards.draw(wrapper, stage=stage)
+    assert "body" in card.labels(), "the card was not drawn with the test's skin"
+    return card
 
 
 @pytest.fixture
-def wrapper(library_system):
-    graph = BaseGraph(filestem="markers", validation_scheduler=SyncScheduler())
+def wrapper(graph: Any) -> Any:
     return make_node(graph, "haybale-testing:node:AddFloatProbeNode")
 
 
-def _draw(skin: BaseSkin, wrapper: Any, *, on_stage: bool = False) -> Any:
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        return skin._render(wrapper, on_stage=on_stage)
+async def test_a_plain_skin_shows_the_warning_badge(cards, wrapper, libraries):
+    _warn(wrapper)
+
+    assert _markers(await _draw(cards, wrapper, libraries["plain"])) == [wrapper.node_id]
 
 
-def test_a_plain_skin_shows_the_warning_badge(wrapper) -> None:
-    wrapper.state.add_warning(NodeWarning(message="careful", source_version=None, kind="compatibility"))
-
-    assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
-
-
-def test_a_deprecated_node_shows_the_warning_badge(wrapper, monkeypatch) -> None:
+async def test_a_deprecated_node_shows_the_warning_badge(cards, graph, libraries):
     """The badge is where a card says its node is deprecated; nothing else on the card does."""
-    import dataclasses
+    going = make_node(graph, libraries["going"])
 
-    node_cls = type(wrapper.node)
-    deprecated = dataclasses.replace(node_cls.class_identity, deprecation_warning="Going away.")
-    monkeypatch.setattr(node_cls, "class_identity", deprecated)
-
-    assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
+    assert _markers(await _draw(cards, going, libraries["plain"])) == [going.node_id]
 
 
-def test_a_plain_skin_shows_the_comment_badge(wrapper) -> None:
+async def test_a_plain_skin_shows_the_comment_badge(cards, wrapper, libraries):
     wrapper.node.props.comment = "a note"
 
-    assert _markers(_draw(_PlainSkin(), wrapper)) == [wrapper.node_id]
+    assert _markers(await _draw(cards, wrapper, libraries["plain"])) == [wrapper.node_id]
 
 
-def test_a_node_with_nothing_to_mark_has_no_marker(wrapper) -> None:
-    assert _markers(_draw(_PlainSkin(), wrapper)) == []
+async def test_a_node_with_nothing_to_mark_has_no_marker(cards, wrapper, libraries):
+    assert _markers(await _draw(cards, wrapper, libraries["plain"])) == []
 
 
-def test_the_stage_shows_no_marker(wrapper) -> None:
-    wrapper.state.add_warning(NodeWarning(message="careful", source_version=None, kind="compatibility"))
+async def test_the_stage_shows_no_marker(cards, wrapper, libraries):
+    _warn(wrapper)
     wrapper.node.props.comment = "a note"
 
-    assert _markers(_draw(_PlainSkin(), wrapper, on_stage=True)) == []
+    assert _markers(await _draw(cards, wrapper, libraries["plain"], stage=True)) == []
 
 
-def test_a_skin_overriding_the_hook_draws_none(wrapper) -> None:
-    wrapper.state.add_warning(NodeWarning(message="careful", source_version=None, kind="compatibility"))
+async def test_a_skin_overriding_the_hook_draws_none(cards, wrapper, libraries):
+    _warn(wrapper)
 
-    assert _markers(_draw(_QuietSkin(), wrapper)) == []
+    assert _markers(await _draw(cards, wrapper, libraries["quiet"])) == []

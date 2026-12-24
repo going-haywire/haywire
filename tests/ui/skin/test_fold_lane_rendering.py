@@ -1,125 +1,59 @@
-"""A fold's own port is always CONFIG-typed; its children can be any direction.
+"""A fold's children are drawn in their own lane, whatever direction they have.
 
-``fold()`` mints its control port via ``BOOL.as_config(...)``, so
-``group_port.port_type`` is always CONFIG regardless of what direction the
-fold's children are. ``_render_port_hierarchy`` iterates the three lanes
-(OUTLET, CONFIG, INLET) and used to match a fold by its OWN port_type — so
-an inlet-only or outlet-only fold was only ever visited during the CONFIG
-pass, and its non-CONFIG children were filtered out there and never
-rendered. A config-only fold worked by coincidence.
+A fold is minted as a config (``FOLD.as_config``), and takes the direction of the ports inside
+it, so that it renders in their lane (``fold()``'s docstring). The stacked skin draws the
+outlet, config and inlet lanes in turn, a fold in its lane. A fold that kept its config type
+was visited only in the config lane, where its inlets were filtered out and never drawn; a
+config-only fold worked by coincidence. A fold header has no pin, so it indents like a config
+row: by the clamped gutter plus gap, never left of the card padding (``NodeSkin``'s
+``_config_indent`` docstring).
+
+``FoldProbeNode`` (its docstring) has an inlet fold (``Inputs``: ``a``, ``b``), a config fold
+(``Solver``: ``substeps``) and a closed one (``Advanced``). Its default card is drawn as the
+canvas draws it (``on_card.py``), at detail ``PINS_ALL``: freshly added unlinked pins are
+hidden below it by the detail class alone, which is not what this file checks.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
-from nicegui import ui
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
+from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
 from haywire.core.types import NodeDetail
-from haywire.ui.skin.factory import SkinFactory
+from tests.conftest import make_node
 
-pytestmark = [pytest.mark.integration]
-
-
-def _graph():
-    return BaseGraph(filestem="fold lane rendering", validation_scheduler=SyncScheduler())
-
-
-def _pins(container: ui.element) -> list:
-    """Every real pin on the card — ghosts carry no `data-pin-data-type`."""
-    return [
-        el
-        for el in container.descendants()
-        if "data-pin-id" in el._props and "data-pin-data-type" in el._props
-    ]
-
-
-def _labels(container: ui.element) -> list[str]:
-    return [el.text for el in container.descendants() if isinstance(el, ui.label)]
-
-
-def _fold_headers(container: ui.element) -> dict[str, int]:
-    """Each fold header row's left padding in px, by fold id: the row around the fold's widget."""
-    headers = {}
-    for el in container.descendants():
-        if "data-hw-fold-id" in el._props:
-            assert el.parent_slot is not None
-            row = el.parent_slot.parent
-            headers[el._props["data-hw-fold-id"]] = int(row._style["padding-left"].removesuffix("px"))
-    return headers
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 @pytest.fixture
-def ctx(library_system, nicegui_slot_context):
-    skin_factory = library_system.injector.get(SkinFactory)
-    graph = _graph()
-    skin_key = skin_factory._skin_registry.get_default_skin_registry_key()
-    assert skin_key, "no default skin registered"
-    return skin_factory, graph, skin_key
-
-
-def _render(ctx, wrapper) -> ui.element:
-    skin_factory, _graph_obj, skin_key = ctx
-    # PINS_ALL: these ports are freshly added and unlinked, so the default
-    # PINS rank would hide them behind .hw-detail-pins_all regardless of
-    # whether the fold-lane bug is present — orthogonal to what this test
-    # checks.
+async def card(cards: Any, graph: Any) -> Any:
+    wrapper = make_node(graph, FoldProbeNode.class_identity.registry_key)
     wrapper.node.props.detail = NodeDetail.PINS_ALL.value
-    container = ui.element("div")
-    with container:
-        skin_factory.render(skin_registry_key=skin_key, wrapper=wrapper)
-    return container
+    return await cards.draw(wrapper)
 
 
-def test_an_inlet_fold_s_children_render_their_pins(ctx) -> None:
-    """FoldProbeNode's 'Inputs' fold holds inlets 'a' and 'b'."""
-    from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
-
-    _skin_factory, graph, _skin_key = ctx
-    wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-
-    container = _render(ctx, wrapper)
-
-    pin_ids = {el._props["data-pin-id"] for el in _pins(container)}
-    assert "a" in pin_ids, "inlet 'a' inside the 'Inputs' fold has no pin"
-    assert "b" in pin_ids, "inlet 'b' inside the 'Inputs' fold has no pin"
-
-    assert "Inputs" in _labels(container), "the fold header itself must still render"
+async def test_an_inlet_folds_children_draw_their_pins(card):
+    assert {"a", "b"} <= set(card.pin_ids()), "the inlets inside the 'Inputs' fold have no pin"
+    assert "Inputs" in card.labels(), "the fold header itself must still render"
 
 
-def test_a_config_fold_s_children_still_render(ctx) -> None:
-    """The config-only fold path (which worked before this fix) must not regress."""
-    from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
-    from haywire.barn.builtin.types import FLOAT
-
-    _skin_factory, graph, _skin_key = ctx
-    wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-
-    container = _render(ctx, wrapper)
-
-    labels = _labels(container)
-    assert "Solver" in labels, "the fold header itself must still render"
-    # 'substeps' has no explicit label=, so it falls back to its type's
-    # label ("Float") — this is the fold's config child rendering.
-    assert FLOAT.class_identity.label in labels, "the fold's config child ('substeps') must render"
+async def test_a_config_folds_children_still_draw(card):
+    """The config-only fold path, which worked before the fix, must not regress."""
+    assert "Solver" in card.labels(), "the fold header itself must still render"
+    assert card.widget("substeps") is not None, "the fold's config child ('substeps') must render"
 
 
-def test_a_fold_header_sits_at_or_past_the_card_padding(ctx) -> None:
-    """A fold header is pinless, so it indents like a config row. Measured
-    against CONTENT_GAP (negative, to overlap the pin gutter) a header is
-    pulled left of the card padding.
+async def test_a_fold_header_sits_at_or_past_the_card_padding(card):
+    """Measured against the content gap alone (negative, to overlap the pin gutter), a header
+    would be pulled left of the card padding.
     """
-    from haybale_testing.nodes.testbed.fold_probe import FoldProbeNode
+    rows = {}
+    for header in card.with_prop("data-hw-fold-id"):
+        assert header.parent_slot is not None
+        rows[str(header.props["data-hw-fold-id"])] = header.parent_slot.parent
 
-    _skin_factory, graph, _skin_key = ctx
-    wrapper = graph.create_node_wrapper(FoldProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-
-    headers = _fold_headers(_render(ctx, wrapper))
-
-    assert headers.keys() == {"solver", "inputs", "advanced"}
-    for fold_id, indent in headers.items():
-        assert indent >= 0, f"{fold_id} header sits left of the card padding"
+    assert rows.keys() == {"solver", "inputs", "advanced"}
+    for fold_id, row in rows.items():
+        assert int(row.style["padding-left"].removesuffix("px")) >= 0, f"{fold_id} sits left of the padding"
