@@ -5552,9 +5552,9 @@ value; a local write wins and is saved with the graph, and a reset returns it
 to tracking. The panel marks a locally set field and offers its reset.</p>
 <p><strong>Parameters</strong></p>
 <ul>
-<li><strong><code>src</code></strong> (<a href="../setting/"><code>setting</code></a><code>[T]</code>): The source field, as <a href="../LibrarySettings/"><code>LibrarySettings.field</code></a> or its full key string.
-    It must belong to another class; a sibling raises <code>ValueError</code>. For a
-    graph's field use <code>graph()</code>.</li>
+<li><strong><code>src</code></strong> (<a href="../setting/"><code>setting</code></a><code>[T]</code>): The source field, as <a href="../LibrarySettings/"><code>LibrarySettings.field</code></a>. It must belong to
+    another class; a sibling raises <code>ValueError</code>. For a graph's field use
+    <code>graph()</code>.</li>
 <li><strong><code>**kwargs</code></strong> (<code>Any</code>): Any other <code>setting()</code> argument, replacing what the source gives.</li>
 </ul>
 <p>Example:</p>
