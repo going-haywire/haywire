@@ -42,4 +42,4 @@ class MenuNode(BaseWidgetNode):
         )
 
     def _widget_properties(self) -> dict[str, Any]:
-        return {"options": list(cast("list[str]", self.menu.options)), "show_value": True}
+        return {"options": list(cast("list[str]", self.menu.options)), "list_value": True}

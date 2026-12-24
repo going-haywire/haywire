@@ -290,7 +290,7 @@ class MenuWidget(BaseWidget):
       option (committed with Enter). A value that is not an option, typed or
       loaded, is shown as an extra option of this widget only; the declared
       options never change.
-    - ``show_value`` (bool): If ``True``, a value that is not an option is shown
+    - ``list_value`` (bool): If ``True``, a value that is not an option is shown
       as an extra option of this widget only, for as long as it is the value:
       once the value changes, the extra option leaves the list. Suits a menu
       that is fed values it may not list. Ignored with ``multiple`` or
@@ -308,7 +308,7 @@ class MenuWidget(BaseWidget):
         # Suggestions, plus any typed value:
         MenuWidget.config(properties={'options': ['auto', 'cpu'], 'new_value_mode': 'add-unique'})
         # A fed value that is not an option is shown while it is the value:
-        MenuWidget.config(properties={'options': ['One', 'Two'], 'show_value': True})
+        MenuWidget.config(properties={'options': ['One', 'Two'], 'list_value': True})
     """
 
     def build(self) -> Any:
@@ -386,14 +386,14 @@ class MenuWidget(BaseWidget):
     def on_model_changed(self, value: Any) -> None:
         view = PrimitiveUnwrappingConverter().to_view(value)
         self._show_custom_value(view)
-        self._show_current_value(view)
+        self._list_current_value(view)
         super().on_model_changed(value)
 
-    def _show_current_value(self, value: Any) -> None:
-        """With ``show_value``, list *value* when it is not an option, and drop the value listed before."""
+    def _list_current_value(self, value: Any) -> None:
+        """With ``list_value``, list *value* when it is not an option, and drop the value listed before."""
         element = self.ui_element
         props = self._config.get("properties", {})
-        if element is None or not props.get("show_value"):
+        if element is None or not props.get("list_value"):
             return
         if props.get("multiple") or props.get("new_value_mode"):
             return
