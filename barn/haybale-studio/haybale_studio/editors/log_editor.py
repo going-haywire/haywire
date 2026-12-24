@@ -94,9 +94,8 @@ class LogEditor(BaseEditor):
     def _scrollback_lines(self) -> int:
         """The configured retention, clamped to a usable floor.
 
-        The settings ``min`` is UI-only and not enforced on write, so a
-        hand-edited settings file could otherwise park a 0 here and leave the
-        panel permanently blank.
+        A settings file loads without its ``min`` checked, so a hand-edited
+        one could otherwise park a 0 here and leave the panel permanently blank.
         """
         return max(1, int(getattr(self._settings, LOG_SCROLLBACK_LINES_KEY)))
 

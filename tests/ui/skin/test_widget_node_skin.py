@@ -11,8 +11,8 @@ The expected behaviour is ``WidgetNodeSkin``'s docstring and ``BaseWidgetNode``'
   the card's background and border, and where the label sits: left of the control (half the
   row, up to *Max Label Width*), above it, or nowhere. A node without the bag draws the default
   face;
-- a fed control is a display: last write wins (``BaseWidgetNode``), so a menu keeps a value its
-  options do not list.
+- a fed control is a display: last write wins (``BaseWidgetNode``), so a menu keeps and shows a
+  text its options do not list (``MenuNode``), and lists it only while it is the menu's value.
 
 Each card is drawn on a page as a canvas draws it, through the studio's ``SkinFactory`` and a
 ``UINode`` (``on_card.py``); a widget node on stage is drawn by a stage view.
@@ -35,6 +35,7 @@ from haywire.core.types.enums import PortType, ShowWidgetStrategy
 from haywire.ui.access_stamp import stamped_mode
 from tests.conftest import make_node
 from tests.ui.skin.on_card import Card
+from tests.ui.widget.on_page import send
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -65,6 +66,17 @@ def _label(card: Card) -> Any:
 def _face(card: Card) -> Any:
     (face,) = card.with_prop(_FACE)
     return face
+
+
+def _menu(card: Card) -> ui.select:
+    (select,) = [el for el in card.elements() if isinstance(el, ui.select)]
+    return select
+
+
+def _shown(select: ui.select) -> str | None:
+    """The item the browser shows in ``select``: the label of its model value, ``None`` when empty."""
+    model = select.props["model-value"]
+    return None if model is None else model["label"]
 
 
 def _promote_max(wrapper: Any) -> str:
@@ -131,10 +143,7 @@ async def test_the_card_ignores_the_nodes_detail_in_either_view(cards, graph):
 
 
 async def test_a_menu_fed_a_value_it_does_not_list_keeps_it(cards, graph):
-    """``MenuNode``: a text it is fed is sent on, even one its options do not list.
-
-    Its docstring says the text is also shown; the drawn menu shows none, which the PR reports.
-    """
+    """``MenuNode``: a text it is fed is sent on, even one its options do not list."""
     wrapper = _on_stage(graph, MenuNode)
     card = await cards.draw(wrapper, stage=True)
     port = wrapper.node.ports["value"]
@@ -144,6 +153,36 @@ async def test_a_menu_fed_a_value_it_does_not_list_keeps_it(cards, graph):
         port.set_value("Four")
 
     assert port.get_value() == "Four"
+
+
+async def test_a_menu_shows_a_fed_value_it_does_not_list(cards, graph):
+    """#639: ``MenuNode`` shows a text it is fed, even one its options do not list."""
+    wrapper = _on_stage(graph, MenuNode)
+    card = await cards.draw(wrapper, stage=True)
+
+    with card.container.client:
+        wrapper.node.ports["value"].set_value("Four")
+
+    assert _shown(_menu(card)) == "Four"
+
+
+async def test_a_menu_lists_a_fed_value_only_while_it_is_the_value(cards, graph, user):
+    """#639: a fed text the options lack is listed while it is shown, so the user can't pick it later."""
+    wrapper = _on_stage(graph, MenuNode)
+    card = await cards.draw(wrapper, stage=True)
+    port = wrapper.node.ports["value"]
+
+    with card.container.client:
+        port.set_value("Four")
+    assert _menu(card).options == ["One", "Two", "Three", "Four"]
+
+    send(user, _menu(card), "update:modelValue", {"value": 1, "label": "Two"})  # the second item listed
+    assert port.get_value() == "Two"
+    assert _menu(card).options == ["One", "Two", "Three"]
+
+    with card.container.client:
+        port.set_value("Five")
+    assert _menu(card).options == ["One", "Two", "Three", "Five"]
 
 
 # =============================================================================

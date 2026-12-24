@@ -101,6 +101,13 @@ the Barns surface of the Properties editor with
 - **`enabled_when` and `visible_when` name a sibling field.** A name that is not a field
   of the same bag logs a warning when the row is built and leaves the field ungated.
   Presentation never guards a write: a disabled or hidden field stays writable from code.
+- **A field's `min` and `max` hold on every write.** Not only the widget keeps a number
+  field in range: a write outside it, from the panel, a script or an agent, is refused as
+  one the field's `validator` rejects. The panel shows the value as invalid, the
+  registry raises `ValueError`, and an assignment in code changes nothing. Both bounds are
+  inclusive and apply to numbers only, so clearing an `OPTIONAL` field always works. A
+  value loaded from a saved graph or a settings file is not checked; it stays until the
+  next write.
 - **A value that may be absent is `OPTIONAL[T]`.** Give the parameter's real range and
   let `None` mean "leave the default of the wrapped library alone"; a sentinel such as
   `-1` corrupts the range, and whether a field is set locally cannot stand for absence

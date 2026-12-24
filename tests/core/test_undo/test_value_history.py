@@ -97,7 +97,7 @@ def test_another_field_starts_a_new_step(setup):
     graph, owner, bag, history, token = setup
     _write(history, graph, owner, 5.0, token)
     history._flush_pending_actions()
-    _write(history, graph, owner, 6.0, token, field="intensity")
+    _write(history, graph, owner, 0.6, token, field="intensity")  # within the 0..1 it mirrors
 
     assert _steps(history) == 2
 

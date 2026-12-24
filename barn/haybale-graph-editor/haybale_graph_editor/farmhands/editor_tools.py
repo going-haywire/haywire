@@ -332,11 +332,10 @@ def _inspect_setting_row(
         if ui_state.name != "NORMAL":
             row["ui_state"] = ui_state.name.lower()
         row.update(_constraints(descriptor.widget_config, bag))
-        # The only constraint that actually REJECTS a write. min/max above are
-        # UI hints and are not enforced, so without this the agent sees the
-        # decorative constraint and not the real one. The predicate is an opaque
-        # Callable[[Any], bool] — presence, __name__ and first docstring line are
-        # all that is recoverable; the agent cannot evaluate it locally.
+        # The validator also rejects writes, and unlike min/max above the agent
+        # cannot see it otherwise. The predicate is an opaque Callable[[Any], bool]:
+        # presence, __name__ and first docstring line are all that is recoverable,
+        # so the agent cannot evaluate it locally.
         validator = getattr(descriptor, "_validator", None)
         if validator is not None:
             vrow: dict = {"name": getattr(validator, "__name__", None)}
@@ -674,8 +673,8 @@ _DIRECTIONS = ("inlet", "swinglet", "outlet", "config")
     "of value. A field hidden by its node's own gating (e.g. a disabled feature flag) is NOT "
     "shown to the user either, so it collapses to {name, ui_state:'hidden'} — name it in "
     "by_name to expand it. is_set=false means the field INHERITS its value — writing the "
-    "same value back is a silent no-op. min/max are UI hints and are NOT enforced on writes. The "
-    "validator IS enforced: at data='all' a field carrying one reports validator {name, doc} — "
+    "same value back is a silent no-op. A settings field's min/max (both inclusive) are enforced "
+    "on writes, and so is its validator: at data='all' a field carrying one reports validator {name, doc} — "
     "the predicate is opaque, so you cannot pre-check a value, and a rejected write is dropped "
     "silently by the framework; set_property verifies the write and reports the rejection.",
     registry_id="inspect_node",
@@ -1089,9 +1088,9 @@ def _requested(node, name: str, value: Any) -> Any:
     instructions="Set a node property (port value or settings field) by name. Undo-recorded. "
     "'name' resolves to a port id first, then a settings field — use the exact 'name' from a "
     "haybale-graph-editor_inspect_node row. The write is verified by reading the value back: a value "
-    "rejected by the field's validator raises set_rejected rather than reporting a success that "
-    "did not happen. Note min/max are UI hints only and are NOT enforced — an out-of-range write "
-    "succeeds, so respect the bounds inspect_node reports. A port that holds no own value "
+    "outside a settings field's min/max or rejected by its validator raises set_rejected rather "
+    "than reporting a success that did not happen. A port's own min/max are hints for its widget: "
+    "respect the bounds inspect_node reports. A port that holds no own value "
     "(a pooled inlet or an ADD slot) raises no_own_value: wire an edge to feed it instead.",
     registry_id="set_property",
     annotations=_MUTATING,

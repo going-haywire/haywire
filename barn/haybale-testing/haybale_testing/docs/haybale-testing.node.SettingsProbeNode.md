@@ -12,7 +12,7 @@ Node that exercises all setting() — suppress spurious delete test.
 
 - **Example String** (example) · default `'default string'` — An example string setting
 - **Example Int** (example) · default `3` — An example integer setting
-- **Example Float** (example) · default `5` — A float setting with explicit type_ override
+- **Example Float** (example) · default `0.5` — A float setting with explicit type_ override
 - **Example Bool** (example) · default `False` — An example boolean setting
 - **Example Choices** (example) · default `'fast'` — An example choices setting
 - **Example Source** (example) · default `''` — A slow list behind a refresh button; it follows Example Choices
