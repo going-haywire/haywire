@@ -5852,6 +5852,14 @@ two session states but one app state.</p>
   <a href="../../../reference/api/SessionState/#session_id"><code>self.session_id</code></a> is set by then. Keep
   <code>__init__</code> cheap. Neither hook may call NiceGUI: no <code>ui.notify()</code>, no element, no
   <code>ui.timer()</code>.</li>
+<li><strong>Stopping the studio runs <code>on_disable</code>.</strong> Every session is gone first, so every
+  session state is already disabled; then the app states are disabled, a library's
+  before those of the libraries loaded before it (a library disabled and enabled again
+  while the studio ran keeps its place in that order). The event loop is stopping, and
+  the hook runs on it: besides no NiceGUI, it waits for nothing the loop has to run (a
+  <code>run_coroutine_threadsafe(...).result()</code> never returns), and what it schedules on the
+  loop may never run. Keep it short: the studio's stop waits for whatever it waits for.
+  One that raises is recorded in the error ledger, and the next state is still disabled.</li>
 <li><strong>A reload starts over.</strong> Reloading the class disables the old instance and enables a
   new one: nothing carries over, and an expensive <code>on_enable</code> runs again.</li>
 <li><strong>Look a state up where you use it.</strong> <code>ctx.app_data[Cls]</code> returns the current instance;
