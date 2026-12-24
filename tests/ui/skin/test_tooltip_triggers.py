@@ -17,6 +17,10 @@ These tests pin the SHAPE:
   * triggers still exist (a card that lost its tooltips passes every
     "is it fast" check ever written)
   * a trigger carries its port's text, and no card element listens for hovers
+  * every pin is a trigger, of its port's label
+
+A card is drawn on a page as the canvas draws it, through the studio's ``SkinFactory`` and a real
+``UINode`` (``on_card.py``), with the default skin.
 """
 
 from __future__ import annotations
@@ -24,20 +28,14 @@ from __future__ import annotations
 import pytest
 from nicegui import ui
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
 from haywire.ui.hover_tip import TIP_ATTR
-from haywire.ui.skin.factory import SkinFactory
+from tests.ui.skin.on_card import PIN, Card, is_inside
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 #: Classes that mark a LAYOUT container — something that wraps a label and a
 #: widget. A tooltip trigger must never be one of these.
 _CONTAINER_CLASSES = ("compact-fields", "node-card", "nicegui-row", "nicegui-column")
-
-
-def _graph():
-    return BaseGraph(filestem="tooltip triggers", validation_scheduler=SyncScheduler())
 
 
 def _node(graph):
@@ -76,72 +74,63 @@ def _label_node(graph):
 
 
 @pytest.fixture(params=[_node, _fold_node, _label_node], ids=["widgets_and_configs", "folds", "label"])
-def rendered(request, library_system, nicegui_slot_context):
-    skin_factory = library_system.injector.get(SkinFactory)
-    graph = _graph()
-    wrapper = request.param(graph)
-    skin_key = skin_factory._skin_registry.get_default_skin_registry_key()
-    assert skin_key, "no default skin registered"
-    container = ui.element("div")
-    with container:
-        skin_factory.render(skin_registry_key=skin_key, wrapper=wrapper)
-    return container
+async def rendered(request, cards, graph) -> Card:
+    return await cards.draw(request.param(graph))
 
 
-def _triggers(container: ui.element) -> list[ui.element]:
+def _triggers(card: Card) -> list[ui.element]:
     """Every tooltip trigger: every element carrying the tip's text."""
-    return [el for el in container.descendants() if TIP_ATTR in el._props]
+    return card.with_prop(TIP_ATTR)
 
 
-def _is_ancestor(candidate: ui.element, element: ui.element) -> bool:
-    parent = element.parent_slot.parent if element.parent_slot else None
-    while parent is not None:
-        if parent is candidate:
-            return True
-        parent = parent.parent_slot.parent if parent.parent_slot else None
-    return False
-
-
-def test_a_card_still_has_tooltip_triggers(rendered) -> None:
+async def test_a_card_still_has_tooltip_triggers(rendered) -> None:
     """Guard the guards: deleting every tooltip would satisfy the two tests
     below trivially, and would look like a performance win.
     """
     assert _triggers(rendered), "the card carries no tooltip triggers at all"
 
 
-def test_no_tooltip_trigger_contains_another(rendered) -> None:
+async def test_every_pin_is_a_trigger_of_its_ports_label(rendered) -> None:
+    """``add_pin_tooltip``: a pin shows its port's label while the pointer is over it."""
+    ports = rendered.wrapper.node.ports
+    assert rendered.pins()
+    assert all(pin.props.get(TIP_ATTR) == ports[pin.props[PIN]].label for pin in rendered.pins())
+
+
+async def test_no_tooltip_trigger_contains_another(rendered) -> None:
     triggers = _triggers(rendered)
     nested = [
         (outer, inner)
         for outer in triggers
         for inner in triggers
-        if outer is not inner and _is_ancestor(outer, inner)
+        if outer is not inner and is_inside(outer, inner)
     ]
     assert not nested, (
         "a tooltip trigger contains another, so one pointer movement fires "
         "several hover round trips: "
-        + ", ".join(f"{sorted(outer._classes)} contains {sorted(inner._classes)}" for outer, inner in nested)
+        + ", ".join(f"{sorted(outer.classes)} contains {sorted(inner.classes)}" for outer, inner in nested)
     )
 
 
-def test_no_tooltip_trigger_is_a_layout_container(rendered) -> None:
-    offenders = [el for el in _triggers(rendered) if any(cls in el._classes for cls in _CONTAINER_CLASSES)]
+async def test_no_tooltip_trigger_is_a_layout_container(rendered) -> None:
+    offenders = [el for el in _triggers(rendered) if any(cls in el.classes for cls in _CONTAINER_CLASSES)]
     assert not offenders, (
         "a tooltip trigger is a layout container spanning a label and a widget, "
         "so it fires wherever the pointer crosses the card body: "
-        + ", ".join(sorted(str(sorted(el._classes)) for el in offenders))
+        + ", ".join(sorted(str(sorted(el.classes)) for el in offenders))
     )
 
 
-def test_a_trigger_carries_its_text_and_nothing_listens_for_hovers(rendered) -> None:
+async def test_a_trigger_carries_its_text_and_nothing_listens_for_hovers(rendered) -> None:
     triggers = _triggers(rendered)
-    assert all(str(el._props[TIP_ATTR]).strip() for el in triggers), "a trigger carries an empty tip"
+    assert all(str(el.props[TIP_ATTR]).strip() for el in triggers), "a trigger carries an empty tip"
     hover_listeners = [
         el
-        for el in rendered.descendants()
+        for el in rendered.elements()
+        # NiceGUI has no public view of an element's listeners: they are what the browser is sent.
         if any(listener.type in ("mouseenter", "mouseleave") for listener in el._event_listeners.values())
     ]
     assert not hover_listeners, (
         "a card element listens for hovers on the server, so each crossing costs a round trip: "
-        + ", ".join(sorted(str(sorted(el._classes)) for el in hover_listeners))
+        + ", ".join(sorted(str(sorted(el.classes)) for el in hover_listeners))
     )

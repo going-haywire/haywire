@@ -20,6 +20,7 @@ from haywire.core.graph.editor import Editor
 from haywire.core.graph.scheduler import SyncScheduler
 from haywire.ui.skin.factory import SkinFactory
 from haywire.ui.skin.registry import SkinRegistry
+from haywire.ui.widget.registry import WidgetRegistry
 from tests.conftest import edit_route
 from tests.ui.panel.conftest import anyio_backend, studio, user  # noqa: F401
 from tests.ui.skin.on_card import CardPage, SkinLibrary, drop_skin_libraries, write_skin_library
@@ -100,6 +101,25 @@ def skin_library(
 
     def write(modules: dict[str, str]) -> SkinLibrary:
         written.append(write_skin_library(tmp_path, monkeypatch, modules, registry))
+        return written[-1]
+
+    yield write
+    drop_skin_libraries(*written)
+
+
+@pytest.fixture
+def widget_library(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, library_system: Any
+) -> Iterator[Callable[[dict[str, str]], SkinLibrary]]:
+    """Write a library's widget modules under ``tmp_path`` and scan them into the studio's widget registry.
+
+    ``widget_library({stem: WIDGET_PRELUDE + source})``, as ``skin_library`` does for skins.
+    """
+    registry = library_system.injector.get(WidgetRegistry)
+    written: list[SkinLibrary] = []
+
+    def write(modules: dict[str, str]) -> SkinLibrary:
+        written.append(write_skin_library(tmp_path / "widgets", monkeypatch, modules, registry, "widgets"))
         return written[-1]
 
     yield write

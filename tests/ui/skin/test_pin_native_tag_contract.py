@@ -27,8 +27,9 @@ import pytest
 from haywire.barn.builtin.types import FLOAT
 from haywire.core.types import DataPort, LayoutDirection, PortType
 from haywire.ui.skin.pin_render import render_pin
+from tests.ui.skin.on_card import on_page
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 _PIN_GUTTER = 20
 _CARD_PADDING = 16
@@ -47,6 +48,11 @@ def _make_port(color: str = "#50b0ff") -> DataPort:
     )
 
 
+async def _pin(user, color: str = "#50b0ff"):
+    """An inlet's pin, drawn on a page."""
+    return await on_page(user, lambda: _render(_make_port(color)))
+
+
 def _render(port):
     return render_pin(
         port,
@@ -59,37 +65,37 @@ def _render(port):
     )
 
 
-def test_pin_is_a_native_tag(nicegui_slot_context):
+async def test_pin_is_a_native_tag(user):
     """`i`, not `q-icon` — the whole point. See this module's docstring."""
-    assert _render(_make_port()).tag == "i"
+    assert (await _pin(user)).tag == "i"
 
 
-def test_pin_keeps_the_q_icon_markup(nicegui_slot_context):
+async def test_pin_keeps_the_q_icon_markup(user):
     """Same classes, glyph and aria as the q-icon it replaced."""
-    el = _render(_make_port())
-    classes = set(el._classes)
+    el = await _pin(user)
+    classes = set(el.classes)
     assert {"q-icon", "notranslate", "material-icons"} <= classes, (
         "Quasar's .q-icon supplies the pin's box and .material-icons its font; "
         f"missing from {sorted(classes)}"
     )
     assert {"port", "connection-pin", "zoom-pan-lod0"} <= classes
     # the glyph is a Material ligature carried as the element's text
-    assert el._text
-    assert el._props["aria-hidden"] == "true"
+    assert el.text
+    assert el.props["aria-hidden"] == "true"
 
 
-def test_size_and_hex_colour_become_inline_style(nicegui_slot_context):
+async def test_size_and_hex_colour_become_inline_style(user):
     """`q-icon`'s size/color props mean nothing on a native tag."""
-    el = _render(_make_port())
-    assert el._style["font-size"] == f"{_PIN_GUTTER}px"
-    assert el._style["color"] == "#50b0ff"
+    el = await _pin(user)
+    assert el.style["font-size"] == f"{_PIN_GUTTER}px"
+    assert el.style["color"] == "#50b0ff"
     # a leftover Quasar prop would be inert but misleading
-    assert "size" not in el._props
-    assert "color" not in el._props
+    assert "size" not in el.props
+    assert "color" not in el.props
 
 
-def test_palette_colour_becomes_a_text_class(nicegui_slot_context):
+async def test_palette_colour_becomes_a_text_class(user):
     """Mirrors NiceGUI's TextColorElement: a palette name is a class, not a style."""
-    el = _render(_make_port(color="primary"))
-    assert "text-primary" in el._classes
-    assert "color" not in el._style
+    el = await _pin(user, color="primary")
+    assert "text-primary" in el.classes
+    assert "color" not in el.style

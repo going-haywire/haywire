@@ -14,8 +14,9 @@ import pytest
 from haywire.barn.builtin.types import FLOAT
 from haywire.core.types import DataPort, LayoutDirection, PortType
 from haywire.ui.skin.pin_render import render_pin
+from tests.ui.skin.on_card import on_page
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 L2R = LayoutDirection.LEFT_TO_RIGHT
 R2L = LayoutDirection.RIGHT_TO_LEFT
@@ -40,10 +41,13 @@ def _make_port(port_type: PortType) -> DataPort:
     )
 
 
-@pytest.fixture
-def simple_ports(nicegui_slot_context) -> tuple[DataPort, DataPort]:
-    """(inlet, outlet) — rendering needs a live NiceGUI slot."""
-    return _make_port(PortType.INLET), _make_port(PortType.OUTLET)
+async def _pins(user, layout, *port_types: PortType):
+    """A pin for a port of each of ``port_types``, drawn on a page with ``layout``."""
+    return await on_page(user, lambda: [_render(_make_port(t), layout) for t in port_types])
+
+
+async def _inlet_and_outlet(user, layout):
+    return await _pins(user, layout, PortType.INLET, PortType.OUTLET)
 
 
 def _render(port, layout):
@@ -72,15 +76,15 @@ def _render_default(port):
 
 def _offset_side(element) -> str:
     """The single CSS side this pin is offset on, e.g. 'left'."""
-    sides = [s for s in ("left", "right", "top", "bottom") if s in element._style]
+    sides = [s for s in ("left", "right", "top", "bottom") if s in element.style]
     assert len(sides) == 1, f"expected exactly one offset side, got {sides}"
     return sides[0]
 
 
 def _vector(element) -> tuple[float, float]:
     return (
-        float(element._props["data-pin-dir-x"]),
-        float(element._props["data-pin-dir-y"]),
+        float(element.props["data-pin-dir-x"]),
+        float(element.props["data-pin-dir-y"]),
     )
 
 
@@ -93,21 +97,19 @@ def _vector(element) -> tuple[float, float]:
         (B2T, "bottom", "top"),
     ],
 )
-def test_pin_offsets_on_the_layouts_side(simple_ports, layout, inlet_side, outlet_side):
-    inlet, outlet = simple_ports
-    inlet_el, outlet_el = _render(inlet, layout), _render(outlet, layout)
+async def test_pin_offsets_on_the_layouts_side(user, layout, inlet_side, outlet_side):
+    inlet_el, outlet_el = await _inlet_and_outlet(user, layout)
     assert _offset_side(inlet_el) == inlet_side
     assert _offset_side(outlet_el) == outlet_side
-    assert inlet_el._style[inlet_side] == f"-{_OFFSET_PX}px"
-    assert outlet_el._style[outlet_side] == f"-{_OFFSET_PX}px"
+    assert inlet_el.style[inlet_side] == f"-{_OFFSET_PX}px"
+    assert outlet_el.style[outlet_side] == f"-{_OFFSET_PX}px"
 
 
 @pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_side_and_vector_never_disagree(simple_ports, layout):
+async def test_side_and_vector_never_disagree(user, layout):
     """The invariant this whole design exists to protect."""
     horizontal_sides = {"left", "right"}
-    for port in simple_ports:
-        element = _render(port, layout)
+    for element in await _inlet_and_outlet(user, layout):
         side = _offset_side(element)
         dir_x, dir_y = _vector(element)
 
@@ -116,28 +118,29 @@ def test_side_and_vector_never_disagree(simple_ports, layout):
 
 
 @pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_edge_ends_carry_opposed_vectors(simple_ports, layout):
-    inlet, outlet = simple_ports
-    ix, iy = _vector(_render(inlet, layout))
-    ox, oy = _vector(_render(outlet, layout))
+async def test_edge_ends_carry_opposed_vectors(user, layout):
+    inlet, outlet = await _inlet_and_outlet(user, layout)
+    ix, iy = _vector(inlet)
+    ox, oy = _vector(outlet)
     assert (ix, iy) == (-ox, -oy)
 
 
-def test_default_layout_reproduces_pre_feature_output(simple_ports):
+async def test_default_layout_reproduces_pre_feature_output(user):
     """A skin that passes no layout must render exactly what it used to."""
-    inlet, outlet = simple_ports
-    explicit = _render(inlet, L2R)
-    implicit = _render_default(inlet)
-    assert implicit._style == explicit._style
+    inlet, outlet = _make_port(PortType.INLET), _make_port(PortType.OUTLET)
+    explicit, implicit, implicit_outlet = await on_page(
+        user, lambda: (_render(inlet, L2R), _render_default(inlet), _render_default(outlet))
+    )
+    assert dict(implicit.style) == dict(explicit.style)
     assert _vector(implicit) == (-1.0, 0.0)
-    assert _vector(_render_default(outlet)) == (1.0, 0.0)
+    assert _vector(implicit_outlet) == (1.0, 0.0)
 
 
 @pytest.mark.parametrize(
     ("layout", "expected"),
     [(L2R, None), (R2L, "scaleX(-1)"), (T2B, "rotate(90deg)"), (B2T, "rotate(-90deg)")],
 )
-def test_non_default_layouts_reaim_the_glyph(simple_ports, layout, expected):
+async def test_non_default_layouts_reaim_the_glyph(user, layout, expected):
     """L/R-pointing icons are re-aimed by a transform, not by new icon constants.
 
     EVERY non-L2R direction needs one, not just the vertical pair: R2L puts
@@ -150,24 +153,23 @@ def test_non_default_layouts_reaim_the_glyph(simple_ports, layout, expected):
     whole ``transform`` property, which would replace a raw transform and snap
     the pin back to its unaimed orientation. Those rules compose the variable.
     """
-    for port in simple_ports:
-        style = _render(port, layout)._style
+    for element in await _inlet_and_outlet(user, layout):
+        style = element.style
         assert style.get("--hw-pin-rotate") == expected
         assert "transform" not in style, "the transform must not be written as `transform`"
 
 
 @pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_layout_is_advertised_on_the_element(simple_ports, layout):
-    for port in simple_ports:
-        assert _render(port, layout)._props["data-hw-layout"] == layout.value
+async def test_layout_is_advertised_on_the_element(user, layout):
+    for element in await _inlet_and_outlet(user, layout):
+        assert element.props["data-hw-layout"] == layout.value
 
 
 @pytest.mark.parametrize("layout", list(LayoutDirection))
-def test_a_swinglet_pin_says_so(nicegui_slot_context, layout):
+async def test_a_swinglet_pin_says_so(user, layout):
     """`data-pin-dir` names the swinglet; its side and vector are the inlet's."""
-    inlet = _render(_make_port(PortType.INLET), layout)
-    swinglet = _render(_make_port(PortType.SWINGLET), layout)
-    assert swinglet._props["data-pin-dir"] == "swinglet"
-    assert inlet._props["data-pin-dir"] == "inlet"
+    inlet, swinglet = await _pins(user, layout, PortType.INLET, PortType.SWINGLET)
+    assert swinglet.props["data-pin-dir"] == "swinglet"
+    assert inlet.props["data-pin-dir"] == "inlet"
     assert _offset_side(swinglet) == _offset_side(inlet)
     assert _vector(swinglet) == _vector(inlet)

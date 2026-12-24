@@ -1074,14 +1074,6 @@
  "tests/ui/skin/test_annotation_skin.py": {
   "private": 2
  },
- "tests/ui/skin/test_card_cleanup.py": {
-  "call_asserts": 5,
-  "mocks": 2,
-  "private": 1
- },
- "tests/ui/skin/test_collapsed_layout_direction.py": {
-  "private": 21
- },
  "tests/ui/skin/test_default_skins_home.py": {
   "new": 1,
   "private": 7
@@ -1095,9 +1087,6 @@
  "tests/ui/skin/test_fold_lane_rendering.py": {
   "private": 7
  },
- "tests/ui/skin/test_node_skin_is_collapsed.py": {
-  "new": 3
- },
  "tests/ui/skin/test_node_skin_settings.py": {
   "private": 1
  },
@@ -1107,32 +1096,8 @@
  "tests/ui/skin/test_pin_icon_resolver.py": {
   "private": 1
  },
- "tests/ui/skin/test_pin_native_tag_contract.py": {
-  "private": 9
- },
- "tests/ui/skin/test_pin_render_layout.py": {
-  "private": 11
- },
  "tests/ui/skin/test_pin_wire_attribute.py": {
   "private": 4
- },
- "tests/ui/skin/test_port_row_depth_indent.py": {
-  "new": 1,
-  "private": 17
- },
- "tests/ui/skin/test_render_setting_widget.py": {
-  "call_asserts": 8,
-  "mocks": 7,
-  "private": 4
- },
- "tests/ui/skin/test_requires_stamp.py": {
-  "private": 9
- },
- "tests/ui/skin/test_skin_factory_subscribers.py": {
-  "call_asserts": 8,
-  "mocks": 10,
-  "new": 1,
-  "private": 5
  },
  "tests/ui/skin/test_skin_markers.py": {
   "mocks": 1,
@@ -1142,11 +1107,7 @@
   "private": 6
  },
  "tests/ui/skin/test_tooltip_triggers.py": {
-  "private": 9
- },
- "tests/ui/skin/test_widget_node_skin.py": {
-  "new": 1,
-  "private": 23
+  "private": 1
  },
  "tests/ui/test_account_menu.py": {
   "call_asserts": 2,

@@ -19,11 +19,12 @@ canvas does when a graph closes, so no card stays subscribed to the session's fa
 
 from __future__ import annotations
 
+import shutil
 import sys
 import textwrap
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import EllipsisType, ModuleType
@@ -181,6 +182,21 @@ class CardPage:
         self.drawn.clear()
 
 
+async def on_page[T](user: User, make: Callable[[], T]) -> T:
+    """Run ``make`` inside a page the user opens, as ``render`` runs inside a card; return its result.
+
+    For what a skin draws without a card around it: a pin (``render_pin``), a stamped element.
+    """
+    made: list[T] = []
+
+    @ui.page("/")
+    def _page() -> None:
+        made.append(make())
+
+    await user.open("/")
+    return made[-1]
+
+
 def is_inside(outer: ui.element, element: ui.element) -> bool:
     """Whether ``element`` sits somewhere inside ``outer``."""
     parent = element.parent_slot.parent if element.parent_slot is not None else None
@@ -192,7 +208,7 @@ def is_inside(outer: ui.element, element: ui.element) -> bool:
 
 
 # =============================================================================
-# A library of skins, scanned from its folder
+# A library of skins (or widgets), scanned from its folder
 # =============================================================================
 
 SKIN_PRELUDE = """\
@@ -201,10 +217,16 @@ from nicegui import ui
 from haywire.api import BaseSkin, render_pin, skin
 """
 
+WIDGET_PRELUDE = """\
+from nicegui import ui
+
+from haywire.api import BaseWidget, widget
+"""
+
 
 @dataclass
 class SkinLibrary:
-    """A library's skins in the studio's ``SkinRegistry``, scanned from the modules of its ``skins``."""
+    """A library's components in a studio registry, scanned from the modules of one folder (``skins``)."""
 
     registry: Any  # haywire.ui.skin.registry.SkinRegistry
     identity: Any  # haywire.core.library.identity.LibraryIdentity
@@ -213,10 +235,10 @@ class SkinLibrary:
 
     def module(self, name: str) -> ModuleType:
         """The imported module of the folder's file ``<name>.py``."""
-        return sys.modules[f"{self.identity.module_name}.skins.{name}"]
+        return sys.modules[f"{self.identity.module_name}.{self.folder.name}.{name}"]
 
     def key(self, module: str, name: str) -> str:
-        """The registry key of the registered skin class ``name`` of the folder's module ``module``."""
+        """The registry key of the registered class ``name`` of the folder's module ``module``."""
         cls = getattr(self.module(module), name)
         key = str(cls.class_identity.registry_key)
         assert self.registry.get(key) is cls, f"{name} is not registered"
@@ -228,6 +250,9 @@ class SkinLibrary:
 
         path = self.folder / f"{stem}.py"
         path.write_text(textwrap.dedent(source))
+        # A rewrite of the same size in the same second would pass for the cached bytecode; an
+        # editor's save seconds later never meets it.
+        shutil.rmtree(self.folder / "__pycache__", ignore_errors=True)
         self.registry.event_dispatcher(
             FileChangeEvent(
                 file_path=str(path),
@@ -245,19 +270,31 @@ class SkinLibrary:
 
 
 def write_skin_library(
-    root: Path, monkeypatch: pytest.MonkeyPatch, modules: dict[str, str], registry: Any
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    modules: dict[str, str],
+    registry: Any,
+    folder_name: str = "skins",
 ) -> SkinLibrary:
     """Write ``modules`` (file stem to source) as a library's ``skins`` folder under ``root``; scan it.
 
     The package has a name of its own, so its modules never meet another test's in ``sys.modules``,
-    and its skins' registry keys never meet another library's in the registry.
+    and its registry keys never meet another library's. ``folder_name`` and ``registry`` name
+    another component's folder and registry (``widgets``, the ``WidgetRegistry``).
     """
     from haywire.core.library.identity import LibraryIdentity
 
     package = f"haybale_skintest_{uuid.uuid4().hex[:12]}"
-    folder = root / package / "skins"
+    folder = root / package / folder_name
     folder.mkdir(parents=True)
-    (root / package / "__init__.py").write_text("")
+    # A ``Library`` with an identity makes the package a library: its classes take its name in their
+    # registry keys (``derive_library_identity``), not the shared ``__system__``.
+    (root / package / "__init__.py").write_text(
+        "from haywire.core.library.identity import LibraryIdentity\n\n\n"
+        "class Library:\n"
+        f"    class_identity = LibraryIdentity(name={package!r}, label={package!r}, "
+        f"folder_path={str(root / package)!r}, module_name={package!r})\n"
+    )
     (folder / "__init__.py").write_text("")
     for stem, source in modules.items():
         (folder / f"{stem}.py").write_text(textwrap.dedent(source))
