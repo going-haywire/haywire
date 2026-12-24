@@ -207,6 +207,12 @@ behind it are §2b of `workbench/plans/2026-12-09-test-signal-and-pass-3.md`.
   the tests that execute it. A line that only runs when its module is imported (a constant, a
   decorator, a default) maps to every test of that file. A test that already failed in that run
   is left out, so it cannot kill a mutant.
+- **A hang.** The map and the mutants' tests run with pytest-timeout's `thread` method: a test
+  that outlives the suite's 120 s timeout, its teardown included, prints every thread's stack and
+  ends its process. Under `-n` xdist reports it failed, starts another worker and goes on; the
+  coverage of the run's workers can go with it, so that night's map misses tests. The suite's
+  own `signal` method raises once, in whatever the main thread runs at that moment: another task
+  of the test's event loop keeps the exception, and the run waits until the job's limit (#565).
 - **What is dropped.** A mutant in a type annotation or an `if TYPE_CHECKING:` block (never
   evaluated), a docstring, a log call, the bare `*` or `/` of a signature, and one that does not
   compile.
