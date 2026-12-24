@@ -65,6 +65,15 @@ class Flyout(Surface):
     id = surface_id("flyout")
 
 
+class Quiet(Surface):
+    id = surface_id("quiet")
+
+
+@panel(surface=Quiet, label="QuietPanel")
+class QuietPanel(BasePanel):
+    def draw(self, ctx, layout): ...
+
+
 @panel(surface=Props, hosts=(Flyout,), label="Host", redraw_on=(SigA,))
 class Host(BasePanel):
     def draw(self, ctx, layout): ...
@@ -76,13 +85,13 @@ class Nested(BasePanel):
 """
 )
 
-# A second library's panel on the host's surface, naming SigB.
+# A second library's panel on one of the host's surfaces (Props unless named), naming SigB.
 _WANTS_B = """
-from {package}.panels.host import Props, SigB
+from {package}.panels.host import {surface} as On, SigB
 from haywire.ui.panel import BasePanel, panel
 
 
-@panel(surface=Props, label="WantsB", redraw_on=(SigB,))
+@panel(surface=On, label="WantsB", redraw_on=(SigB,))
 class WantsB(BasePanel):
     def draw(self, ctx, layout): ...
 """
@@ -194,7 +203,10 @@ def test_installing_a_panel_redraws_once_and_its_signal_redraws_from_then_on(ctx
     host.publish("SigB")
     assert host.redraws == 0
 
-    panel_library({"wants_b": _WANTS_B.format(package=lib.identity.module_name)}, registry=lib.registry)
+    panel_library(
+        {"wants_b": _WANTS_B.format(package=lib.identity.module_name, surface="Props")},
+        registry=lib.registry,
+    )
     assert host.redraws == 1
 
     host.publish("SigB")
@@ -205,7 +217,8 @@ def test_removing_a_panel_stops_its_signal_redrawing(ctx, lib, panel_library):
     host = _Host(ctx, lib)
     host.coordinator.start()
     other = panel_library(
-        {"wants_b": _WANTS_B.format(package=lib.identity.module_name)}, registry=lib.registry
+        {"wants_b": _WANTS_B.format(package=lib.identity.module_name, surface="Props")},
+        registry=lib.registry,
     )
 
     lib.registry.remove_folder(str(other.folder), other.identity)
@@ -223,10 +236,29 @@ async def test_a_catalog_change_off_the_loop_is_reconciled_on_the_loop(user, ctx
     host.expect_redraw()
     package = lib.identity.module_name
 
-    await asyncio.to_thread(panel_library, {"wants_b": _WANTS_B.format(package=package)}, lib.registry)
+    await asyncio.to_thread(
+        panel_library, {"wants_b": _WANTS_B.format(package=package, surface="Props")}, lib.registry
+    )
     await host.redrawn()
 
     assert host.threads == [threading.main_thread()]
+
+
+def test_a_host_whose_panels_name_no_signal_still_follows_the_catalog(ctx, lib, panel_library):
+    """With nothing to subscribe to, the host still hears the catalog, so a panel installed later counts."""
+    quiet = lib.module("host").Quiet
+    host = _Host(ctx, lib, surfaces=lambda: [quiet])
+    host.coordinator.start()
+    host.publish("SigA")
+    assert host.redraws == 0
+
+    panel_library(
+        {"wants_b": _WANTS_B.format(package=lib.identity.module_name, surface="Quiet")},
+        registry=lib.registry,
+    )
+    host.publish("SigB")
+
+    assert host.redraws == 2  # the install's, then SigB's
 
 
 # =============================================================================
@@ -285,7 +317,10 @@ def test_after_cleanup_neither_a_signal_nor_a_catalog_change_redraws(ctx, lib, p
     host.coordinator.cleanup()
     host.coordinator.cleanup()
     host.publish("SigA")
-    panel_library({"wants_b": _WANTS_B.format(package=lib.identity.module_name)}, registry=lib.registry)
+    panel_library(
+        {"wants_b": _WANTS_B.format(package=lib.identity.module_name, surface="Props")},
+        registry=lib.registry,
+    )
 
     assert host.redraws == 0
 
@@ -321,7 +356,8 @@ async def test_a_catalog_change_reported_before_cleanup_is_dropped_after_it(user
     package = lib.identity.module_name
     # The watcher's thread reports the change; the loop is held (join) until cleanup has run.
     watcher = threading.Thread(
-        target=panel_library, args=({"wants_b": _WANTS_B.format(package=package)}, lib.registry)
+        target=panel_library,
+        args=({"wants_b": _WANTS_B.format(package=package, surface="Props")}, lib.registry),
     )
     watcher.start()
     watcher.join()
