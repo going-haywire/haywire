@@ -84,8 +84,9 @@ that one distribution, never what it pulled in.
 - **Conflicts are settled where the user is asked.** Add Source asks when the new source
   claims a name already offered; the Refresh flow stops at its conflicts step when several
   libraries claim one name, and shows a choice made before so it can be changed. A refresh
-  run without a user never asks: it takes the `preference` and otherwise the first source,
-  and reports the collision.
+  run without a user (after Add Source or a block, and the first after startup) never asks:
+  it takes the `preference` and otherwise the first source. It finds the collision with the
+  same identity policy, but only the Refresh flow shows it.
 - **Soft signals inform; they do not act.** Unavailable feeds, stale rows and drift are
   shown, never resolved automatically.
 - **An install never moves the framework.** A library that needs another framework version
