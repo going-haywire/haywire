@@ -1,151 +1,192 @@
-"""Every icon field a data type declares must reach the pin that renders it.
+"""Every icon field a data type declares reaches the pin that draws it.
 
-``DataTypeIdentity`` carries four — ``icon_in``, ``icon_in_multi``,
-``icon_out``, ``icon_out_multi`` — each falling back to the widest value it
-inherits (``icon_out_multi < icon_out < icon``). A field nothing reads fails
-silently: the pin draws the framework default and the declaration looks
-honoured.
+``@type`` takes five (``DataTypeIdentity`` and the decorator's docstring): ``icon``, the pin of
+every direction that names none of its own; ``icon_in`` and ``icon_out``; and ``icon_in_multi``
+and ``icon_out_multi``, for a pin that takes several edges, each ``icon_in`` or ``icon_out`` when
+omitted. A port may override them (``as_inlet(icon_in=...)``). A declared glyph wins over the
+skin's map (``PinIconResolver``). A field nothing reads fails silently: the pin draws the
+framework default and the declaration looks honoured.
+
+The types are declared with ``@type`` in a library of their own, written under a temporary
+folder and scanned into the studio's type registry once for the file. Each port is added to a
+real node, and its pin drawn on a page by ``render_pin`` (``on_card.on_page``): the glyph is
+the pin's text, as the browser draws it.
+
+A many-link inlet is a control one: an ``EXEC`` inlet takes every edge (``takes_many_links``).
+A data inlet takes many only as ``POOLED[T]``, which draws ``POOLED``'s glyph (finding F5 in
+the PR). A data outlet takes many unless ``single_link``.
+
+The glyphs a type declares are this file's own values. The framework's glyphs (``my_location``,
+``circle``) are ``PinIconResolver.ICONS``, and ``ADD``'s are its declaration (``add.py``).
 """
 
 from __future__ import annotations
 
-import dataclasses
-from typing import Any, cast
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
-from haywire.barn.builtin.types import FLOAT
-from haywire.core.types import DataPort, PortType
-from haywire.core.types.enums import ShowWidgetStrategy, StoreStrategy
-from haywire.ui.skin.pin_render import _resolve_pin_icon
+from haywire.barn.builtin.types import ADD, FLOAT, INT, OPTIONAL, STRING
+from haywire.core.types import PortSpec
+from haywire.core.types.registry import TypeRegistry
+from haywire.ui.skin.pin_render import PinGlyph, render_pin
+from tests.conftest import make_node
+from tests.ui.skin.on_card import SkinLibrary, drop_skin_libraries, on_page, write_skin_library
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-def _typed(**icons: str | None) -> type:
-    """A FLOAT-like type whose class_identity carries *icons*."""
-    # replace() is typed per-field, which a kwargs bag cannot satisfy.
-    identity = dataclasses.replace(FLOAT.class_identity, **cast(Any, icons))
-    return type("IconType", (FLOAT,), {"class_identity": identity})
-
-
-def _port(type_cls: type, port_type: PortType, **kwargs) -> DataPort:
-    """A port built the way the app builds one, through the type's own factory.
-
-    ``as_inlet``/``as_outlet`` merge the type's identity into the spec, which is
-    where a port gets its icons; constructing ``DataPort`` directly leaves all
-    four unset and the pin draws the framework default.
-    """
-    factory = type_cls.as_inlet if port_type is PortType.INLET else type_cls.as_outlet  # type: ignore[attr-defined]
-    spec = dict(factory(f"p_{port_type.value}")["kwargs"])
-    spec.pop("promoted", None)
-    spec.pop("port_type", None)
-    for field, enum in (("show_widget", ShowWidgetStrategy), ("store_strategy", StoreStrategy)):
-        if field in spec and not isinstance(spec[field], enum):
-            spec[field] = enum(spec[field])
-    # A many-link inlet is one whose field keeps a value per source, as a pooled field does.
-    pooled = kwargs.pop("pooled", False)
-    spec.update(type_cls=type_cls, **kwargs)
-    port = DataPort(port_type=port_type, **spec)
-    if pooled:
-        port._data.keeps_value_per_source = lambda: True  # type: ignore[method-assign]
-    return port
+TYPES = """\
+from haywire.api import type
+from haywire.barn.builtin.types import EXEC, FLOAT
 
 
-def test_a_data_inlet_uses_icon_in():
-    port = _port(_typed(icon_in="my_inlet"), PortType.INLET)
-    assert _resolve_pin_icon(port) == "my_inlet"
+@type(hidden=True, icon_in="my_inlet")
+class ICON_IN(FLOAT):
+    pass
 
 
-def test_a_multi_link_data_inlet_uses_icon_in_multi():
-    port = _port(_typed(icon_in_multi="my_multi"), PortType.INLET, pooled=True)
-    assert _resolve_pin_icon(port) == "my_multi"
+@type(hidden=True, icon_out="my_outlet")
+class ICON_OUT(FLOAT):
+    pass
 
 
-def test_a_multi_link_inlet_falls_back_to_icon_in():
+@type(hidden=True, icon_out="general", icon_out_multi="specific")
+class ICON_OUT_MULTI(FLOAT):
+    pass
+
+
+@type(hidden=True, icon="one_icon")
+class ICON_SHARED(FLOAT):
+    pass
+
+
+@type(hidden=True, icon="wide", icon_out="narrow")
+class ICON_WIDE_NARROW(FLOAT):
+    pass
+
+
+@type(hidden=True, icon_in="my_trigger", icon_in_multi="my_triggers")
+class TRIGGER_MULTI(EXEC):
+    pass
+
+
+@type(hidden=True, icon_in="my_trigger")
+class TRIGGER_IN(EXEC):
+    pass
+
+
+@type(hidden=True, icon="wide_trigger")
+class TRIGGER_SHARED(EXEC):
+    pass
+"""
+
+
+@pytest.fixture(scope="module")
+def types(tmp_path_factory: pytest.TempPathFactory, library_system: Any) -> Iterator[Any]:
+    """The file's types, declared in a library of their own and registered once for the file."""
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        library: SkinLibrary = write_skin_library(
+            tmp_path_factory.mktemp("icon_types"),
+            monkeypatch,
+            {"icon_types": TYPES},
+            library_system.injector.get(TypeRegistry),
+            "types",
+        )
+        yield library.module("icon_types")
+        drop_skin_libraries(library)
+
+
+async def _glyph(user: Any, graph: Any, spec: PortSpec) -> str:
+    """The glyph the pin of the port ``spec`` declares draws, the port added to a real node."""
+    wrapper = make_node(graph, "haybale-testing:node:AddFloatProbeNode")
+    wrapper.node.add(spec)
+    port = wrapper.node.ports[spec["kwargs"]["id"]]
+    pin = await on_page(
+        user,
+        lambda: render_pin(
+            port, wrapper.node_id, pin_gutter=20, card_padding=16, pin_protrusion=0, on_stage=False
+        ),
+    )
+    assert isinstance(pin, PinGlyph), "the port draws no pin"
+    return pin.text
+
+
+async def test_a_data_inlet_draws_icon_in(user, graph, types):
+    assert await _glyph(user, graph, types.ICON_IN.as_inlet("p")) == "my_inlet"
+
+
+async def test_a_many_link_inlet_draws_icon_in_multi(user, graph, types):
+    assert await _glyph(user, graph, types.TRIGGER_MULTI.as_inlet("p")) == "my_triggers"
+
+
+async def test_a_many_link_inlet_falls_back_to_icon_in(user, graph, types):
     """Each step falls through to the next-widest one that is declared."""
-    port = _port(_typed(icon_in="my_inlet"), PortType.INLET, pooled=True)
-    assert _resolve_pin_icon(port) == "my_inlet"
+    assert await _glyph(user, graph, types.TRIGGER_IN.as_inlet("p")) == "my_trigger"
 
 
-def test_a_data_outlet_uses_icon_out():
+async def test_a_data_outlet_draws_icon_out(user, graph, types):
     """The regression: outlets read icon_out_multi only, so icon_out was dead."""
-    port = _port(_typed(icon_out="my_outlet"), PortType.OUTLET)
-    assert _resolve_pin_icon(port) == "my_outlet"
+    assert await _glyph(user, graph, types.ICON_OUT.as_outlet("p")) == "my_outlet"
 
 
-def test_icon_out_multi_wins_on_a_multi_link_outlet():
-    port = _port(_typed(icon_out="general", icon_out_multi="specific"), PortType.OUTLET)
-    assert port.takes_many_links is True
-    assert _resolve_pin_icon(port) == "specific"
+async def test_icon_out_multi_wins_on_a_many_link_outlet(user, graph, types):
+    assert await _glyph(user, graph, types.ICON_OUT_MULTI.as_outlet("p")) == "specific"
 
 
-def test_icon_out_multi_is_ignored_on_a_single_link_outlet():
+async def test_icon_out_multi_is_ignored_on_a_single_link_outlet(user, graph, types):
     """The _multi step applies only while the pin accepts several links."""
-    port = _port(_typed(icon_out="general", icon_out_multi="specific"), PortType.OUTLET, single_link=True)
-    assert _resolve_pin_icon(port) == "general"
+    spec = types.ICON_OUT_MULTI.as_outlet("p", single_link=True)
+    assert await _glyph(user, graph, spec) == "general"
 
 
-def test_the_icon_shorthand_reaches_both_directions():
+@pytest.mark.parametrize("direction", ["as_inlet", "as_outlet"])
+async def test_the_icon_shorthand_reaches_both_directions(user, graph, types, direction):
     """``icon=`` is the widest step, used when nothing narrower is declared."""
-    shared = _typed(icon="one_icon")
-    assert _resolve_pin_icon(_port(shared, PortType.INLET)) == "one_icon"
-    assert _resolve_pin_icon(_port(shared, PortType.OUTLET)) == "one_icon"
+    assert await _glyph(user, graph, getattr(types.ICON_SHARED, direction)("p")) == "one_icon"
 
 
-def test_every_icon_field_is_defined_after_construction():
-    """Each field resolves to the widest value it inherits, never to None."""
-    identity = cast(Any, _typed(icon="wide", icon_out="narrow")).class_identity
-    assert identity.icon_in == "wide"
-    assert identity.icon_in_multi == "wide"
-    assert identity.icon_out == "narrow"
-    # _multi inherits its own direction, so icon_out reaches it rather than icon.
-    assert identity.icon_out_multi == "narrow"
+async def test_the_icon_shorthand_reaches_a_many_link_inlet(user, graph, types):
+    """``icon_in_multi`` inherits ``icon_in``, which inherits ``icon``."""
+    assert await _glyph(user, graph, types.TRIGGER_SHARED.as_inlet("p")) == "wide_trigger"
 
 
-def test_a_narrower_field_is_not_shadowed_by_the_icon_shorthand():
+async def test_a_narrower_field_is_not_shadowed_by_the_icon_shorthand(user, graph, types):
     """``icon=`` reaches a _multi field only through its own direction.
 
-    Inheriting it directly would let the widest value win on the narrowest
-    pin: a type declaring icon= plus icon_out= would lose icon_out on its
-    multi-link outlets, which is every DATA outlet.
+    Inheriting it directly would let the widest value win on the narrowest pin: a type declaring
+    icon= plus icon_out= would lose icon_out on its many-link outlets, which is every data outlet.
     """
-    both = _typed(icon="wide", icon_out="narrow")
-    assert _resolve_pin_icon(_port(both, PortType.OUTLET)) == "narrow"
+    assert await _glyph(user, graph, types.ICON_WIDE_NARROW.as_outlet("p")) == "narrow"
     # The shorthand still covers the direction that declared nothing.
-    assert _resolve_pin_icon(_port(both, PortType.INLET)) == "wide"
+    assert await _glyph(user, graph, types.ICON_WIDE_NARROW.as_inlet("q")) == "wide"
 
 
-def test_a_type_declaring_no_icon_falls_back_to_the_defaults():
-    bare = _typed(icon=None, icon_in=None, icon_in_multi=None, icon_out=None, icon_out_multi=None)
-    assert _resolve_pin_icon(_port(bare, PortType.INLET)) == "my_location"
-    assert _resolve_pin_icon(_port(bare, PortType.OUTLET)) == "circle"
+@pytest.mark.parametrize(("direction", "glyph"), [("as_inlet", "my_location"), ("as_outlet", "circle")])
+async def test_a_type_declaring_no_icon_draws_the_framework_glyph(user, graph, direction, glyph):
+    """``FLOAT`` declares none; the skin's map answers (``PinIconResolver.ICONS``)."""
+    assert await _glyph(user, graph, getattr(FLOAT, direction)("p")) == glyph
 
 
-def test_a_per_port_override_reaches_the_glyph():
+async def test_a_per_port_override_beats_the_type(user, graph, types):
     """``as_inlet(icon_in=...)`` overrides the type, like ``color=`` already does."""
-    port = _port(_typed(icon_in="from_type"), PortType.INLET, icon_in="from_port")
-    assert _resolve_pin_icon(port) == "from_port"
+    assert await _glyph(user, graph, types.ICON_IN.as_inlet("p", icon_in="from_port")) == "from_port"
 
 
-def test_a_parameterized_type_keeps_its_own_glyph():
+@pytest.mark.parametrize(
+    ("direction", "glyph"), [("as_inlet", "add_circle_outline"), ("as_outlet", "add_circle")]
+)
+async def test_a_parameterized_type_keeps_its_own_glyph(user, graph, direction, glyph):
     """``ADD[STRING]`` is an ADD pin that carries STRING, and must look like one.
 
-    Its ``stored_type`` is ``STRING`` — that is the seam that lets the adapter
-    layer treat it as an ordinary STRING sink — so resolving the icon from the
-    stored type would draw STRING's default and lose the affordance that tells
-    the user the pin grows.
+    Its stored type is ``STRING``, the seam that lets the adapter layer treat it as an ordinary
+    STRING sink; drawing the stored type's glyph would lose the affordance that tells the user the
+    pin grows.
     """
-    from haywire.barn.builtin.types import ADD, STRING
-
-    assert ADD[STRING].create_field().get_stored_type() is STRING
-    assert _resolve_pin_icon(_port(ADD[STRING], PortType.INLET)) == "add_circle_outline"
-    assert _resolve_pin_icon(_port(ADD[STRING], PortType.OUTLET)) == "add_circle"
+    assert await _glyph(user, graph, getattr(ADD[STRING], direction)("p")) == glyph
 
 
-def test_a_wrapper_type_still_renders_as_its_element():
+@pytest.mark.parametrize(("direction", "glyph"), [("as_inlet", "my_location"), ("as_outlet", "circle")])
+async def test_a_wrapper_type_draws_as_its_element(user, graph, direction, glyph):
     """``OPTIONAL[INT]`` declares no icon of its own, so it draws INT's pin (ADR 0033)."""
-    from haywire.barn.builtin.types import INT, OPTIONAL
-
-    assert _resolve_pin_icon(_port(OPTIONAL[INT], PortType.INLET)) == "my_location"
-    assert _resolve_pin_icon(_port(OPTIONAL[INT], PortType.OUTLET)) == "circle"
+    assert await _glyph(user, graph, getattr(OPTIONAL[INT], direction)("p")) == glyph

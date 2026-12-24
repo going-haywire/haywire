@@ -1090,12 +1090,6 @@
  "tests/ui/skin/test_node_skin_settings.py": {
   "private": 1
  },
- "tests/ui/skin/test_pin_icon_resolution.py": {
-  "private": 1
- },
- "tests/ui/skin/test_pin_icon_resolver.py": {
-  "private": 1
- },
  "tests/ui/skin/test_skin_markers.py": {
   "mocks": 1,
   "private": 1
