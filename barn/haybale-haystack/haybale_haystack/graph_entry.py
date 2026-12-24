@@ -13,7 +13,7 @@ import logging
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from haybale_graph_editor.protocols import GraphContainer
 from haybale_haystack.settings.graph_run_settings import GraphRunSettings
@@ -83,7 +83,7 @@ class GraphEntry(GraphContainer):
     path: Path | None = None
     unsaved: bool = False
     interpreter: Interpreter | None = field(default=None, repr=False)
-    haystack: HaystackState | None = field(default=None, repr=False)
+    haystack: HaystackState = field(kw_only=True, repr=False)
     run_settings: GraphRunSettings = field(default_factory=GraphRunSettings)
     kind: EntryKind = EntryKind.GRAPH
     last_undo_availability: tuple[bool, bool, int] | None = field(default=None, repr=False)
@@ -211,9 +211,8 @@ class GraphEntry(GraphContainer):
 
     def _stop_after_bail(self) -> None:
         """Stop the run after a worker exception bailed it, and tell every session's haystack UI."""
-        haystack = cast("HaystackState", self.haystack)  # HaystackState builds each entry with haystack=self
-        haystack.stop_execution(self)
-        haystack._broadcast_data_mutated()
+        self.haystack.stop_execution(self)
+        self.haystack._broadcast_data_mutated()
 
     def stop_execution(self) -> None:
         """Stop execution and shut down the Interpreter."""
@@ -245,8 +244,7 @@ class GraphEntry(GraphContainer):
         flag remaining True (the haystack also returns False internally;
         we coerce to None for the protocol contract).
         """
-        haystack = cast("HaystackState", self.haystack)  # HaystackState builds each entry with haystack=self
-        result = haystack._save_entry(self, save_as=save_as)
+        result = self.haystack._save_entry(self, save_as=save_as)
         if result is False:
             return None
         return result  # None (no rename) or str (new binding_id)
