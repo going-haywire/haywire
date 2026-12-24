@@ -44,6 +44,9 @@ States are runtime only: configuration a user sets and keeps belongs in
 - A SessionState is created for every session, also for a session that attaches after its
   class registered, and learns its session id before `on_enable`, never in `__init__`. It
   is disabled and dropped when its session detaches.
+- Stopping the studio disables every state: the sessions are removed first, which
+  disables their SessionStates, then the AppStates, library by library in the reverse of
+  the order the libraries were loaded in.
 - A SessionState never holds a [`LibrarySettings`](../../reference/api/LibrarySettings.md):
   settings are app-wide. The class is refused when it is defined.
 - A run is app-wide, so a worker sees app state only: an

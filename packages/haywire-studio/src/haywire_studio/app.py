@@ -16,7 +16,9 @@ from haywire.core.di.context import set_workspace_root
 from haywire.core.errors.ledger import get_error_ledger
 from haywire.core.farmhand.activity import get_activity_tracker
 from haywire.core.host import HostStore
+from haywire.core.registry.lifecycle_event import LifeCycleEvent, LifeCycleEventType
 from haywire.core.signals import ErrorLogged, FarmhandActivity, PresenceChanged, VolumesChanged
+from haywire.core.state.registry import StateRegistry
 from haywire.core.volumes import VolumeStore, get_volume_store
 
 # UI imports
@@ -147,11 +149,14 @@ class HaywireApp:
         self._is_shutting_down = True
         logger.info("Application shutdown initiated")
 
-        # 1. Clean up all sessions
+        # 1. Clean up all sessions: every SessionState is disabled before any AppState
         logger.debug(f"Cleaning up {self.session_manager.session_count} sessions")
         self.session_manager.cleanup_all()
 
-        # 2. Clean up stdout tee history (sinks are detached by each editor's own cleanup())
+        # 2. Disable every AppState, while the error hooks still record what a stopping thread raises
+        self._disable_app_states()
+
+        # 3. Clean up stdout tee history (sinks are detached by each editor's own cleanup())
         try:
             get_stdout_tee().clear_history()
         except Exception as e:
@@ -159,7 +164,7 @@ class HaywireApp:
 
         self._error_hooks.uninstall()
 
-        # 3. Unwire the observable-store bridges (mirrors console bridge).
+        # 4. Unwire the observable-store bridges (mirrors console bridge).
         if self._error_ledger_listener is not None:
             try:
                 get_error_ledger().remove_listener(self._error_ledger_listener)
@@ -179,6 +184,34 @@ class HaywireApp:
             self._volume_store = self._volume_store_listener = None
 
         logger.info("Application shutdown complete")
+
+    def _disable_app_states(self) -> None:
+        """Run the ``on_disable`` of every enabled library's states, the last library loaded first.
+
+        Each library's states are disabled as its disable does it: a ``CLASS_REMOVED`` for each of
+        its state classes through the container's lifecycle events, then ``on_library_disabled``.
+        The container runs each hook on its own: one that raises is recorded in the error ledger,
+        and the next state still runs. A library disabled earlier is skipped, so no ``on_disable``
+        runs twice.
+
+        The order is the library registry's load order, reversed: the order the libraries were
+        enabled in at startup. A library disabled and enabled again while the studio ran keeps
+        its place in it.
+        """
+        container = self.library_state_container
+        states = self.library_service.injector.get(StateRegistry)
+        libraries = self.library_service.get_library_registry()
+        for name in reversed(libraries.get_load_order()):
+            library = libraries.get_library(name)
+            if library is None or not library.enabled:
+                continue
+            container.on_lifecycle_events(
+                [
+                    LifeCycleEvent(key, LifeCycleEventType.CLASS_REMOVED, None, library.identity)
+                    for key in states.get_classes_for_library(library.identity)
+                ]
+            )
+            container.on_library_disabled(library)
 
     def on_client_deleted(self, client):
         """Tear down the shell and session of a discarded page.
