@@ -85,6 +85,7 @@ def pytest_configure(config):
     config.pluginmanager.register(TiersApart(), "tiers-apart")
     # Code under test may catch the refused connection, so the guard fails the test itself.
     config.pluginmanager.register(OutsideConnections(), "outside-connections")
+    config.pluginmanager.import_plugin("tests.gc_probe")  # TEMPORARY, #620 measurement
 
 
 @pytest.hookimpl(tryfirst=True)
