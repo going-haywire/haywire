@@ -99,6 +99,10 @@ A session-scoped fixture can hold the ambient context for the rest of the worker
 server (`tests/farmhand/conftest.py`) leaves its own library system there. A graph builds its
 nodes through the ambient factories, so a fixture whose graph must use the session library system
 takes `own_ambient_di`, as `graph_with_library_system` and the `studio` fixtures do.
+The same server leaves each library settings class bound to its registry, so a bare
+`NodeSkinSettings()` reads farmhand's values. `own_ambient_di` binds them to the session
+registry too: a fixture that draws cards through the session `SkinFactory` takes it, or the
+skins the factory caches read farmhand's settings for the rest of the run.
 
 ## Validation in tests
 

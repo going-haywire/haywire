@@ -86,5 +86,16 @@ whichever xdist worker ran `test_bare_studio.py` before the image tests (2026-11
 now carry the back-references with the other DI globals: a fixture that builds a library
 system at any scope snapshots with them.
 
+A session-scoped one restores only when the session ends. `farmhand_server` leaves every
+library settings class on its registry for the rest of the worker's run, and it has to:
+the server's own tools read bare `HaystackSettings()` while they handle a request. A
+cached object that binds a settings instance when it's built keeps that registry: the
+session `SkinFactory` caches each skin, and `NodeSkin.__init__` builds `NodeSkinSettings()`.
+A skin first built after a farmhand test reads farmhand's registry from then on, and a
+write to the session registry never reaches its cards (symptom: `test_port_row_depth_indent`,
+`-3 == -15`, only when worksteal puts a farmhand test before the skin tests on one worker).
+`own_ambient_di` points the back-references at the session registry along with the
+ambient DI globals, so a test that draws cards through the session factory takes it.
+
 Related: [project_di_context.md](project_di_context.md) (ambient DI uses module-level
 globals, not ContextVar — same "global state persists across tests" family).
