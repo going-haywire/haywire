@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gc
 import importlib
+import weakref
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -426,15 +427,51 @@ def library_system(project_root: Path, test_library_path: Path):
     # walked the whole library system: most of a page test's time (#620). Frozen, its objects sit in
     # the collector's permanent generation, which collections skip (tests/README.md, *A frozen
     # library system*).
-    gc.collect()
-    gc.freeze()
+    _frozen[0] = _freeze_heap()
 
     yield service
 
+    _frozen[0] = None
     gc.unfreeze()
     # Clear global references
     set_library_system(None)
     set_global_injector(None)
+
+
+class _Thaw:
+    """A cycle frozen with the heap: only a collection after ``gc.unfreeze()`` frees it."""
+
+    def __init__(self) -> None:
+        self.cycle = self
+
+
+def _freeze_heap() -> weakref.ref[_Thaw]:
+    """Collect, then freeze everything alive; the reference dies once the heap is unfrozen."""
+    gc.collect()
+    thaw = _Thaw()
+    gc.freeze()
+    return weakref.ref(thaw)
+
+
+# The library system's freeze, while the session holds it.
+_frozen: list[weakref.ref[_Thaw] | None] = [None]
+
+
+@pytest.fixture(autouse=True)
+def _library_system_stays_frozen() -> Generator[None, None, None]:
+    """Freeze the heap again after a test in which the last running graph stopped.
+
+    The studio's own freeze around a run (``haywire.core.execution.gc_freeze``) ends with
+    ``gc.unfreeze()`` and a collection, which hand every frozen object back to the collector,
+    the library system's too. The check is a weak reference: ``gc.get_freeze_count()`` walks
+    the whole permanent generation, too slow for every test.
+    """
+    yield
+    from haywire.core.execution import gc_freeze
+
+    thaw = _frozen[0]
+    if thaw is not None and thaw() is None and gc_freeze.running_graphs() == 0:
+        _frozen[0] = _freeze_heap()
 
 
 @pytest.fixture
