@@ -9,7 +9,7 @@ Routes:
   GET  /volumes-editor?width= — the Volumes editor in a host of the given width
   GET  /volume-browser?via=  — the volume browser, open on one volume (via=menu: opened from a menu)
   GET  /graph-path-demo      — a Path Demo node holding a very long resolved path
-  GET  /code-editor-header?width= — the code editor's header in a host of the given width
+  GET  /code-editor-header?width= — the code editor's header in a host of the given width; a button widens it
   POST /api/set?key=&value=  — write a value to the SettingsRegistry workspace tier
 """
 
@@ -3364,7 +3364,11 @@ def register_routes(library_service) -> None:
     # GET /code-editor-header?width=<px>
     #
     # The real CodeEditor drawn into a host of the given width, open on a file
-    # under a temporary directory nested deep enough to need cropping. Backs
+    # under a temporary directory nested deep enough to need cropping. The
+    # `widen` button widens the host to 1400 px on the server: the page renders
+    # again after it is ready (the code editor's late messages), and each render
+    # writes the host's server style back over a width written in the browser
+    # (.insights/feedback_nicegui42_style_reapplied.md). Backs
     # test_editor_header_path_fit_browser.py (the header path crops to fit).
     # -------------------------------------------------------------------------
 
@@ -3386,9 +3390,11 @@ def register_routes(library_service) -> None:
         wrapper._binding_id = str(target)
         context = MagicMock()
         context.active_workbench_theme_key = "dark"
-        with ui.element("div").style(f"width: {width}px; height: 300px").props('data-testid="header-host"'):
+        host = ui.element("div").style(f"width: {width}px; height: 300px").props('data-testid="header-host"')
+        with host:
             container = ui.column().classes("w-full h-full")
             CodeEditor(wrapper).draw(context, container)
+        ui.button("widen", on_click=lambda: host.style("width: 1400px")).props('data-testid="widen"')
         _stamp_synced()
 
     # -------------------------------------------------------------------------
