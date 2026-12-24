@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | draft; round 1 decided 2026-12-17 (1 c, 2 b, 3 a, 4 a, 5 a, 6 a, 7 a, 8 a, 10 b, 12 a, 13 a, 14 b); round 1b decided 2026-12-24 (9 b, 9.1 a, 9.2 a, 9.3 a, 11 c, 15 a); round 2 asked 2026-12-24 |
+| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); slices S0–S7 open |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -20,6 +20,56 @@ Settled before this design (owner, 2026-12-16):
 - **2a** as the first lean for editing: click a block to edit its markdown in place, plus a
   switch to raw markdown for the whole file. Rejected for now: true WYSIWYG (2b), and the
   `mkdocs serve` site with a comment layer on top (2c).
+
+## The design, as decided
+
+- **What it is.** `haybale-docs-review`, a library in an org repository of the same name,
+  not in the marketplace; the umbrella's full studio loads it (1 c, 16 a). It depends on
+  `haybale-studio`, and on haybale-agents from S7 (22.2 a); nothing depends on it, and a
+  test in its repository holds the optionality contract. It reviews the docs of the
+  checkout the studio runs in: the site of its `mkdocs.yml`, later its other markdown as
+  single pages (2 b, S6). Edits land on disk in that checkout; the task's agent commits
+  (13 a).
+- **Editors**, at tier `edit`. `DocsMenuEditor` in ACTION: the `nav:` tree as the page
+  picker, later drag and drop written through ruamel.yaml (17.2 a, 12 a). `DocsPageEditor`
+  in EDIT, one tab per page, the page's path as binding id (17.1 a): the page rendered by
+  Python-Markdown with `mkdocs.yml`'s extensions in the studio's theme (3 a), block by
+  block, each block with its source lines (4 a); a click on a block edits its lines in
+  CodeMirror, and a raw switch shows the whole file in the same tab (6 a); blocks that
+  differ from the last commit are marked (9.2 a); comment threads sit beside their blocks,
+  outdated ones at the top (17.3 a, 7 a). A snippet block shows its directive with a link to
+  its source (4 a). Generated pages are read-only, comments allowed (5 a).
+- **States**, app states (18.1 a). `DocsSiteState` reads `mkdocs.yml` with ruamel.yaml
+  (21 a), holds the pages, their block maps and stamps, makes every write to a page, and
+  knows which pages have unsaved changes in any session. `DocsCommentsState` holds the
+  threads, anchored by file, line range, quote and heading path and re-anchored by quote,
+  then heading path, in one JSON file in the checkout's `.haywire/` (7 a, 8 a).
+- **Signals** (18.2 a): `DocsPageChanged(path)`, `DocsCommentsChanged(path)` and
+  `DocsNavChanged`, cross-session; `RevealDocsPage(path, line)`, which `DocsPageEditor`
+  claims with `@reveal_on`.
+- **Farmhand tools** (19 a): `list_comments`, `get_comment`, `read_page` and `reveal_page`
+  at tier `view`; `reply_to_comment`, `resolve_comment` and `edit_page` at tier `edit`.
+  `edit_page` takes `page`, `old_text` and `new_text`, `old_text` found exactly once
+  (9.1 a); it writes to disk at once, is refused over unsaved changes and commits nothing
+  (9.2 a); it touches only existing hand-written pages under `docs_dir`, symlinks resolved,
+  never `mkdocs.yml`, `.haywire/`, `.git`, configuration or a `--8<--` line (9.3 a).
+- **The file watch** (20 a): a page tab that is shown compares its page's and
+  `mkdocs.yml`'s stamps once a second and on focus; a change redraws it, or, over unsaved
+  changes, marks the tab *changed on disk*.
+- **The agent.** Any agent reads and answers comments through the tools once the person
+  says they are in (10 a's polling stays possible). *Send to agent* (S7, 10 b) prompts this
+  session's visible, ready chat through a signal haybale-agents declares and claims; the
+  library never imports `ChatState` (11 c). A sandboxed agent edits through `edit_page`; an
+  open agent may also use its own tools (9 b).
+- **What it does not do.** No true WYSIWYG and no `mkdocs serve` site with a comment layer
+  (rejected before this design); no git from the studio (13 a); no pages created, deleted
+  or renamed by an agent; no tool for one agent to prompt another (15 a).
+- **New dependencies of the library:** `markdown`, `pymdown-extensions`, `markdown-it-py`,
+  `ruamel.yaml`; haybale-agents from S7.
+- **Outside its repository.** Core: no change known. haybale-agents: the prompt signal, its
+  claim and tests (S7), and a line in its guide's page 50 once the library ships
+  (agents ◆ lead). The umbrella: the new repository's entry (S0). Creating the repository
+  in the org is the owner's act or needs the owner's approval.
 
 ## What exists
 
@@ -351,7 +401,7 @@ Answered by the owner 2026-12-24: **9 b · 9.1 a · 9.2 a · 9.3 a · 11 c · 15
 
 ### Round 2: names, classes, the file watch, slices
 
-Asked 2026-12-24. What the code gives:
+Asked and decided 2026-12-24, as recommended. What the code gives:
 
 - **Editors.** Five slots: ACTION (left icon slot, navigation), CONTEXT (right icon slot),
   EDIT (centre tabs), INFO (bottom), ASIDE (beside EDIT, where the Chat sits). Tabs open
@@ -448,11 +498,15 @@ Asked 2026-12-24. What the code gives:
     imports it. b) From S0, as 1 c says, though nothing uses it before S7.
 
 Recommended: 16 a · 17.1 a · 17.2 a · 17.3 a · 18.1 a · 18.2 a · 19 a · 20 a · 21 a · 22.1 a · 22.2 a.
+Answered by the owner 2026-12-24: **16 a · 17.1 a · 17.2 a · 17.3 a · 18.1 a · 18.2 a · 19 a · 20 a ·
+21 a · 22.1 a · 22.2 a**.
 
 ## Slices
 
-In order 14 b (decided); each gets its plan in `workbench/plans/` once round 2 is decided.
-What a slice holds follows round 1b.
+In order 14 b, after S0. Each slice gets a dated plan in core's `workbench/plans/` and lands
+as a pull request in going-haywire/haybale-docs-review (22.1 a); a slice plan's last task
+marks the slice here. S0 waits on the owner creating the repository, or approving that it
+be created.
 
 | Slice | What | State |
 |---|---|---|
@@ -463,4 +517,4 @@ What a slice holds follows round 1b.
 | S4 Edit | click a block to edit it, the whole-file raw mode, saving, a changed file redraws, blocks changed since the last commit marked; the agent's edit tool (9 b) | open |
 | S5 Menu | rearranging `nav:` | open |
 | S6 Single pages | other markdown of the checkout; generated pages read-only | open |
-| S7 Send to agent | the review library's button and haybale-agents' signal and claim (10 b, agents ◆ lead) | open |
+| S7 Send to agent | the review library's button and haybale-agents' signal and claim (10 b, agents ◆ lead); haybale-agents becomes a dependency (22.2 a) | open |
