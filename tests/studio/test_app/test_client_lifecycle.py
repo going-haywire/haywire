@@ -26,6 +26,7 @@ from nicegui.testing.user_simulation import user_simulation
 
 from haywire.core.session.workspace.manager import WorkspaceManager
 from haywire.core.signals import PresenceChanged
+from tests.graph_editor.real_editor import release_graphs
 from tests.studio.test_app import studio_main
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -73,6 +74,9 @@ async def window(studio, tmp_path) -> AsyncIterator[tuple[User, Any]]:
     try:
         async with user_simulation(main_file=studio_main.main_file(build)) as user:
             yield user, built[0]
+            # Before the simulation ends: the app's shutdown then disables the studio's states (#615),
+            # and the haystack would drop its graphs with their nodes still subscribed (#608).
+            release_graphs(studio.container)
     finally:
         sys.modules.update(kept)
 
