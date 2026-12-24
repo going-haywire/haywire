@@ -1051,10 +1051,6 @@
  "tests/ui/harness/test_hover_tip.py": {
   "private": 1
  },
- "tests/ui/keymap/test_keymap.py": {
-  "call_asserts": 3,
-  "mocks": 7
- },
  "tests/ui/panel/test_promoted_row_state.py": {
   "private": 1
  },
