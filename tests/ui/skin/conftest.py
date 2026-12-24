@@ -27,8 +27,12 @@ from tests.ui.skin.on_card import CardPage, SkinLibrary, drop_skin_libraries, wr
 
 
 @pytest.fixture
-def graph(library_system: Any) -> Iterator[BaseGraph]:
-    """A graph over the session's libraries, validated as each edit lands."""
+def graph(own_ambient_di: Any, library_system: Any) -> Iterator[BaseGraph]:
+    """A graph over the session's libraries, validated as each edit lands.
+
+    The graph builds its nodes through the ambient factories, which ``own_ambient_di`` points at
+    the session library system (``tests/README.md``, *Ambient DI in tests*).
+    """
     made = BaseGraph(filestem="skin test", validation_scheduler=SyncScheduler())
     yield made
     made.cleanup()
