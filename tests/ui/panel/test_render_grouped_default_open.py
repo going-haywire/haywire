@@ -1,55 +1,28 @@
-"""_render_grouped threads default_open through hui.category_group so a
-category named "advanced" renders collapsed by default (task-1-brief.md 1c).
+"""A settings form draws a category named "advanced", whatever its case, closed; every other one open.
 
-hui.category_group itself already defaults to default_open=True — this test
-guards the wiring in _render_grouped, i.e. that it computes and passes
-default_open=(category.lower() != "advanced") rather than relying on
-category_group's own default.
+The expected behaviour is ``_render_grouped``'s docstring ("category 'advanced' is initially closed,
+all others open"), which ``render_settings``, ``render_schema`` and ``render_keys`` all lay their
+rows out with. ``hui.category_group`` opens a section by default, so a form that passed nothing
+would draw "advanced" open too.
+
+The form is drawn on a page for a real session's context (``on_form.draw_form``) over a real
+``SettingsRegistry``; a test reads whether each category's section is open (its expansion's value).
 """
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import pytest
-from nicegui import Client, ui
-from nicegui.elements.expansion import Expansion
+from nicegui import ui
+from nicegui.testing import User
 
 from haywire.barn.builtin.types import STRING
+from haywire.core.session.context import SessionContext
 from haywire.core.settings import SettingsRegistry, setting
 from haywire.core.settings.settings_framework import FrameworkSettings
 from haywire.ui.panel.render_utils import render_schema
-from tests.ui.panel.render_ctx import make_render_ctx
+from tests.ui.panel.on_form import draw_form
 
-pytestmark = pytest.mark.integration
-
-
-def _noop_page() -> None:  # registration target for a headless Client
-    pass
-
-
-def _walk(element):
-    """Depth-first walk over a NiceGUI element tree."""
-    yield element
-    for child in element.default_slot.children:
-        yield from _walk(child)
-
-
-def _expansion_open_by_category(anchor) -> dict[str, bool]:
-    """Map category -> the ui.expansion.value found inside that category's
-    data-category-group wrapper.
-    """
-    result: dict[str, bool] = {}
-    for el in _walk(anchor):
-        props = getattr(el, "_props", {})
-        category = props.get("data-category-group")
-        if category is None:
-            continue
-        for descendant in _walk(el):
-            if isinstance(descendant, Expansion):
-                result[category] = descendant.value
-                break
-    return result
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 class _DefaultOpenBag(FrameworkSettings, namespace="test.render_grouped_default_open"):
@@ -59,39 +32,33 @@ class _DefaultOpenBag(FrameworkSettings, namespace="test.render_grouped_default_
     other_field = setting[STRING]("o", label="Other Field", category="other", order=4)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def registry() -> SettingsRegistry:
+    """A registry holding the schema; the tests only read it."""
     reg = SettingsRegistry()
     reg.register_schema(_DefaultOpenBag)
     return reg
 
 
-def test_advanced_category_renders_collapsed_by_default(registry: SettingsRegistry):
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_schema(make_render_ctx(), _DefaultOpenBag, registry)
-
-    open_by_category = _expansion_open_by_category(anchor)
-    assert open_by_category["network"] is True
-    assert open_by_category["advanced"] is False
-    assert open_by_category["other"] is True
+async def _open_by_category(user: User, ctx: SessionContext, registry: SettingsRegistry) -> dict[str, bool]:
+    """Each category's section: whether it is open."""
+    form = await draw_form(user, lambda: render_schema(ctx, _DefaultOpenBag, registry))
+    sections = {}
+    for category in ("network", "advanced", "Advanced", "other"):
+        (expansion,) = [el for el in form.group(category).descendants() if isinstance(el, ui.expansion)]
+        sections[category] = bool(expansion.value)
+    return sections
 
 
-def test_advanced_category_match_is_case_insensitive(registry: SettingsRegistry):
-    # A separate bag whose only category is "Advanced" (title case) still
-    # collapses — category.lower() != "advanced" is the actual comparison.
-    client = Client(cast(Any, _noop_page), request=None)
-    with client:
-        anchor = ui.column()
-        with anchor:
-            render_schema(make_render_ctx(), _DefaultOpenBag, registry)
+async def test_the_advanced_category_is_drawn_closed_and_the_others_open(user, ctx, registry):
+    sections = await _open_by_category(user, ctx, registry)
 
-    open_by_category = _expansion_open_by_category(anchor)
-    # Both "advanced" and "Advanced" categories in this bag are collapsed —
-    # the second, distinct wrapper is only reachable if groupby doesn't merge
-    # non-consecutive categories, which _render_grouped already guarantees
-    # (see render_schema's declaration-order contract).
-    assert open_by_category.get("advanced") is False
-    assert open_by_category.get("Advanced") is False
+    assert sections["advanced"] is False
+    assert sections["network"] is True
+    assert sections["other"] is True
+
+
+async def test_the_advanced_category_is_closed_whatever_its_case(user, ctx, registry):
+    sections = await _open_by_category(user, ctx, registry)
+
+    assert sections["Advanced"] is False
