@@ -1058,16 +1058,6 @@
   "call_asserts": 3,
   "mocks": 7
  },
- "tests/ui/panel/test_delete_node_panel_example.py": {
-  "mocks": 1
- },
- "tests/ui/panel/test_panel_registry_class_keyed.py": {
-  "private": 9
- },
- "tests/ui/panel/test_phase1_integration.py": {
-  "mocks": 2,
-  "private": 4
- },
  "tests/ui/panel/test_ports_panel_reorder.py": {
   "private": 14
  },

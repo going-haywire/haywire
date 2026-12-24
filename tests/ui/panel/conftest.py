@@ -66,7 +66,13 @@ def tier() -> Iterator[Callable[[AccessTier], None]]:
 def panel_library(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., PanelLibrary]]:
     """Write a library's panel modules under ``tmp_path`` and scan them: ``panel_library({stem: source})``.
 
-    See ``on_panels.write_panel_library``; the modules are forgotten after the test.
+    See ``on_panels.write_panel_library``; the modules it wrote are forgotten after the test.
     """
-    yield lambda modules, registry=None: write_panel_library(tmp_path, monkeypatch, modules, registry)
-    drop_panel_libraries()
+    written: list[PanelLibrary] = []
+
+    def write(modules: dict[str, str], registry: Any = None) -> PanelLibrary:
+        written.append(write_panel_library(tmp_path, monkeypatch, modules, registry))
+        return written[-1]
+
+    yield write
+    drop_panel_libraries(*written)

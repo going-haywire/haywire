@@ -1,150 +1,179 @@
-# tests/ui/panel/test_panel_registry_class_keyed.py
-"""PanelRegistry routes on ``Surface.id``, never on the surface class object.
+"""The panel registry finds a library's panels and routes on ``Surface.id``, never on the surface class.
 
-The old fork matched action panels by Protocol *class identity* — defensible
-only while a panel and its Protocol were guaranteed to reload together. All
-three queries now compare ids, because ``hosts=`` holds classes captured at
-decoration time and a panel may host a surface from a library that reloads on
-its own schedule (docs/adr/0009-surface-id-stable-key.md).
+The expected behaviour is ``PanelRegistry``'s docstrings and ADR 0009 (a surface's id is its stable
+key): ``hosts=`` holds classes captured when a panel was decorated, and a surface's library may
+reload on its own, handing out a new class object with the same id. So:
+
+- ``get_panels(surface)`` gives the panels whose surface has that id, a reloaded class's too, and
+  no other surface's;
+- ``get_root_surfaces()`` gives each surface some panel sits on once, leaving out a surface some
+  panel hosts; a menu surface, which declares no ``presentation``, is a root too;
+- a library's folder scan registers each class decorated with ``@panel``, and no other class the
+  module holds: ``BasePanel`` itself, imported, and a plain class.
+
+The library is written to ``tmp_path`` and scanned by ``PanelRegistry.add_folder``, as a library's
+``panels`` folder is (``on_panels.write_panel_library``). It is built once for the file, since its
+tests only read it; the test that reloads a module writes a library of its own.
 """
 
 from __future__ import annotations
 
-from haywire.core.library.identity import LibraryIdentity
-from haywire.ui.panel import BasePanel, PanelRegistry, panel
-from haywire.ui.surface import Surface
+import importlib
+from collections.abc import Iterator
+from typing import Any
 
-_FAKE_LIBRARY_IDENTITY = LibraryIdentity(
-    label="fake",
-    version="0.1",
-    folder_path="/tmp/fake",
-    module_name="fake",
-    name="fake",
+import pytest
+
+from haywire.ui.panel import BasePanel
+from tests.ui.panel.on_panels import LIBRARY_PRELUDE, PanelLibrary, drop_panel_libraries, write_panel_library
+
+pytestmark = pytest.mark.integration
+
+_SURFACES = (
+    LIBRARY_PRELUDE
+    + """
+@runtime_checkable
+class Verbs(Protocol):
+    def speak(self) -> None: ...
+
+
+class One(Surface):
+    id = surface_id("one")
+
+
+class Two(Surface):
+    id = surface_id("two")
+
+
+class Hosted(Surface):
+    id = surface_id("hosted")
+
+
+class Menu(Surface):
+    id = surface_id("menu")
+    provides = Verbs
+
+
+class Unused(Surface):
+    id = surface_id("unused")
+"""
 )
 
+_PANELS = """
+from haywire.ui.panel import BasePanel, panel
 
-class _SurfaceOne(Surface):
-    id = "one_test_surface"
-
-
-class _SurfaceTwo(Surface):
-    id = "two_test_surface"
+from .surfaces import Hosted, Menu, One, Two
 
 
-class _HostedSurface(Surface):
-    id = "hosted_test_surface"
+@panel(surface=One, label="A1")
+class A1(BasePanel):
+    def draw(self, ctx, layout): ...
 
 
-@panel(surface=_SurfaceOne, label="A1")
-class _PanelA1(BasePanel):
-    def draw(self, ctx, layout):
-        pass
+@panel(surface=One, label="Also1")
+class Also1(BasePanel):
+    def draw(self, ctx, layout): ...
 
 
-@panel(surface=_SurfaceTwo, label="A2")
-class _PanelA2(BasePanel):
-    def draw(self, ctx, layout):
-        pass
+@panel(surface=Two, label="A2")
+class A2(BasePanel):
+    def draw(self, ctx, layout): ...
 
 
-@panel(surface=_SurfaceOne, hosts=(_HostedSurface,), label="B1")
-class _PanelB1(BasePanel):
-    def draw(self, ctx, layout):
-        pass
+@panel(surface=One, hosts=(Hosted,), label="B1")
+class B1(BasePanel):
+    def draw(self, ctx, layout): ...
 
 
-def _registry_with_panels() -> PanelRegistry:
-    """Build a registry, manually register the test panels."""
-    reg = PanelRegistry()
-    for cls in (_PanelA1, _PanelA2, _PanelB1):
-        reg._register_class(cls, _FAKE_LIBRARY_IDENTITY)
-    return reg
+@panel(surface=Hosted, label="Nested")
+class Nested(BasePanel):
+    def draw(self, ctx, layout): ...
 
 
-def test_get_panels_filters_by_surface():
-    reg = _registry_with_panels()
-    panels = reg.get_panels(_SurfaceOne)
-    assert _PanelA1 in panels
-    assert _PanelB1 in panels
-    assert _PanelA2 not in panels  # different surface
+@panel(surface=Menu, label="Speak")
+class Speak(BasePanel):
+    actions: object
+
+    def draw(self, ctx, layout): ...
 
 
-def test_get_panels_returns_empty_for_a_surface_with_no_panels():
-    reg = _registry_with_panels()
-
-    class _Unrelated(Surface):
-        id = "unrelated_test_surface"
-
-    assert reg.get_panels(_Unrelated) == []
+class Undecorated(BasePanel):
+    def draw(self, ctx, layout): ...
 
 
-def test_get_panels_matches_a_reloaded_surface_by_id():
-    """A hot-reload hands back a *new class object* with the same id."""
-    reg = _registry_with_panels()
-
-    class _ReloadedOne:
-        id = "one_test_surface"
-
-    assert _PanelA1 in reg.get_panels(_ReloadedOne)
+class NotAPanel:
+    pass
+"""
 
 
-def test_get_root_surfaces_deduplicates_by_id():
-    reg = PanelRegistry()
-
-    @panel(surface=_SurfaceOne, label="Dup1", registry_id="dup1_ck")
-    class _DupPanel1(BasePanel):
-        def draw(self, ctx, layout):
-            pass
-
-    @panel(surface=_SurfaceOne, label="Dup2", registry_id="dup2_ck")
-    class _DupPanel2(BasePanel):
-        def draw(self, ctx, layout):
-            pass
-
-    reg._register_class(_DupPanel1, _FAKE_LIBRARY_IDENTITY)
-    reg._register_class(_DupPanel2, _FAKE_LIBRARY_IDENTITY)
-    assert reg.get_root_surfaces().count(_SurfaceOne) == 1
+@pytest.fixture(scope="module")
+def lib(tmp_path_factory: pytest.TempPathFactory) -> Iterator[PanelLibrary]:
+    """The library: its surfaces in one module, its panels in another, scanned from its folder."""
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        written = write_panel_library(
+            tmp_path_factory.mktemp("registry"), monkeypatch, {"surfaces": _SURFACES, "panels": _PANELS}
+        )
+        yield written
+    drop_panel_libraries(written)
 
 
-def test_get_root_surfaces_excludes_a_surface_named_in_hosts():
-    reg = _registry_with_panels()
-
-    @panel(surface=_HostedSurface, label="Nested", registry_id="nested_ck")
-    class _NestedPanel(BasePanel):
-        def draw(self, ctx, layout):
-            pass
-
-    reg._register_class(_NestedPanel, _FAKE_LIBRARY_IDENTITY)
-    roots = reg.get_root_surfaces()
-    assert _SurfaceOne in roots
-    assert _HostedSurface not in roots
+def _surface(lib: PanelLibrary, name: str) -> Any:
+    return getattr(lib.module("surfaces"), name)
 
 
-# ---------------------------------------------------------------------------
-# Regression test: folder-scan registration accepts decorated BasePanel subclasses
-# ---------------------------------------------------------------------------
+def _panels(lib: PanelLibrary, *names: str) -> list[type[BasePanel]]:
+    return [lib.panel("panels", name) for name in names]
 
 
-def test_class_filter_accepts_decorated_panel_subclass():
-    """Regression: PanelRegistry._class_filter must accept BasePanel subclasses
-    decorated with @panel. Without this, the folder scanner silently skips
-    every panel at startup.
-    """
-    reg = PanelRegistry()
-    assert reg._class_filter(_PanelA1) is True
-    assert reg._class_filter(_PanelA2) is True
-    assert reg._class_filter(_PanelB1) is True
+def _ids(surfaces: list[Any]) -> list[str]:
+    return [s.id for s in surfaces]
 
 
-def test_class_filter_rejects_panel_base_itself():
-    reg = PanelRegistry()
-    assert reg._class_filter(BasePanel) is False
+def test_a_surface_gives_its_own_panels_and_no_other_surfaces(lib):
+    on_one = lib.registry.get_panels(_surface(lib, "One"))
+
+    assert set(on_one) == set(_panels(lib, "A1", "Also1", "B1"))
+    assert lib.registry.get_panels(_surface(lib, "Two")) == _panels(lib, "A2")
 
 
-def test_class_filter_rejects_unrelated_class():
-    reg = PanelRegistry()
+def test_a_surface_no_panel_sits_on_gives_none(lib):
+    assert lib.registry.get_panels(_surface(lib, "Unused")) == []
 
-    class NotAPanel:
-        pass
 
-    assert reg._class_filter(NotAPanel) is False
+def test_a_reloaded_surface_gives_the_panels_of_the_class_it_replaced(panel_library):
+    """A hot reload of the surfaces' module hands out a new ``One``; the panels still name the old one."""
+    own = panel_library({"surfaces": _SURFACES, "panels": _PANELS})  # a library of its own: it reloads
+    before = _surface(own, "One")
+    reloaded = importlib.reload(own.module("surfaces")).One
+    assert reloaded is not before
+
+    assert set(own.registry.get_panels(reloaded)) == set(_panels(own, "A1", "Also1", "B1"))
+
+
+def test_a_surface_several_panels_sit_on_is_one_root(lib):
+    assert _ids(lib.registry.get_root_surfaces()).count(_surface(lib, "One").id) == 1
+
+
+def test_a_hosted_surface_is_no_root(lib):
+    roots = _ids(lib.registry.get_root_surfaces())
+
+    assert _surface(lib, "One").id in roots
+    assert _surface(lib, "Hosted").id not in roots
+
+
+def test_a_menu_surface_is_a_root_though_it_declares_no_presentation(lib):
+    """Which roots the properties strip shows is its own filter on ``presentation``, not the registry's."""
+    menu = _surface(lib, "Menu")
+    assert menu.presentation is None
+
+    assert menu.id in _ids(lib.registry.get_root_surfaces())
+
+
+def test_the_folder_scan_registers_each_decorated_panel_and_no_other_class(lib):
+    """Regression: a scan that refused decorated subclasses skipped every panel at startup, silently."""
+    module = lib.module("panels")
+    decorated = ["A1", "Also1", "A2", "B1", "Nested", "Speak"]
+
+    assert sorted(lib.registry.list_names()) == sorted(
+        getattr(module, name).class_identity.registry_key for name in decorated
+    )
