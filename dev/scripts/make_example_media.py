@@ -2,7 +2,7 @@
 
 Run from the repository root: ``uv run python dev/scripts/make_example_media.py``. It
 overwrites the files it writes and nothing else; the CC0 photos beside them are not
-generated (``examples/haybale-image/assets/CREDITS.md``).
+generated (``examples/haybale-image/CREDITS.md``).
 
 - ``examples/haybale-image/assets/``: ``format-<ext>.<ext>`` for every format haybale-image
   reads, each showing its format and layout on the picture.
@@ -122,7 +122,10 @@ def write_audio() -> None:
         (220.0, 246.94, 261.63, 293.66, 329.63),
         strict=True,
     ):
-        sf.write(AUDIO / f"sample.{ext}", _arpeggio(root), RATE, format=fmt, subtype=subtype)
+        # A variable-bitrate MP3 (libsndfile's default) reads back garbled in blocks, as the
+        # File Player reads it; constant bitrate reads back clean.
+        extra = {"bitrate_mode": "CONSTANT", "compression_level": 0.5} if fmt == "MP3" else {}
+        sf.write(AUDIO / f"sample.{ext}", _arpeggio(root), RATE, format=fmt, subtype=subtype, **extra)
 
 
 def write_files() -> None:
