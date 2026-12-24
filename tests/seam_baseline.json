@@ -1087,13 +1087,6 @@
  "tests/ui/skin/test_fold_lane_rendering.py": {
   "private": 7
  },
- "tests/ui/skin/test_node_skin_settings.py": {
-  "private": 1
- },
- "tests/ui/skin/test_skin_markers.py": {
-  "mocks": 1,
-  "private": 1
- },
  "tests/ui/skin/test_title_skin.py": {
   "private": 6
  },
