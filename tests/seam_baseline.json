@@ -1138,9 +1138,6 @@
   "mocks": 1,
   "private": 1
  },
- "tests/ui/skin/test_stage_render.py": {
-  "private": 30
- },
  "tests/ui/skin/test_title_skin.py": {
   "private": 6
  },

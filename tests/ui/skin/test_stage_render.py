@@ -1,497 +1,398 @@
-"""A stage render is the patch card with only on-stage pins."""
+"""A stage view draws a node's patch card with only its on-stage pins, and a row only for a shown widget.
+
+The expected behaviour is ADR 0054's skin contract (*the stage view*), as amended by ADR 0056:
+
+- a stage canvas draws the node with its normal card, the same classes and title, its ghost pins
+  kept; the skin it draws with is the node's stage skin (ADR 0056);
+- a row only for a port that shows a widget; a port without one draws no label and no row, and an
+  on-stage pin without a widget (an annotation swinglet) draws its pin alone;
+- ``render_pin`` draws only the pins of on-stage wires (``WireType.on_stage``) there; a pin of one
+  is marked ``data-pin-on-stage`` in the patch too, the mark the stage canvas starts an edge drag
+  from;
+- collapse is forced off, and the default skins ignore layout direction and detail on stage;
+- folds work on stage: the header draws under the widget rule, the open or closed state hides the
+  children, and the split skin's config band honours it and draws no empty band;
+- ``SkinFactory`` forwards ``on_stage`` to the error-skin fallback, and a skin whose ``render``
+  takes no ``on_stage`` breaks loudly: it draws the error card.
+
+Each card is drawn on a page as a canvas draws it, through the studio's ``SkinFactory`` and a
+``UINode`` of the patch or the stage channel (``on_card.py``). A test reads what the browser gets.
+"""
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from typing import Any
 
 import pytest
-from nicegui import ui
 
-from haywire.core.graph.base import BaseGraph
-from haywire.core.graph.scheduler import SyncScheduler
-from haywire.core.types.enums import LayoutDirection
-from haywire.ui.skin.base import BaseSkin
-from haywire.ui.skin.factory import SkinFactory
-from haywire.ui.skin.pin_render import render_pin
+from haywire.barn.builtin.types import ADD, ANNOTATION, EXEC, FLOAT
+from haywire.barn.builtin.widget_keys import NUMBER_WIDGET
+from haywire.core.types import NodeDetail
+from haywire.core.types.enums import LayoutDirection, ShowWidgetStrategy
 from tests.conftest import make_edge, make_node
+from tests.ui.skin.on_card import SKIN_PRELUDE, Card
 
-pytestmark = [pytest.mark.integration]
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
-
-@pytest.fixture
-def ctx(library_system, nicegui_slot_context):
-    skin_factory = library_system.injector.get(SkinFactory)
-    graph = BaseGraph(filestem="stage render", validation_scheduler=SyncScheduler())
-    return skin_factory, graph
+_ADD_PROBE = "haybale-testing:node:AddFloatProbeNode"
 
 
-def _wrapper(graph):
-    from haybale_testing.nodes.testbed.display_probe import DisplayProbeNode
-    from haywire.barn.builtin.types import ANNOTATION, EXEC, FLOAT
-
-    wrapper = graph.create_node_wrapper(DisplayProbeNode.class_identity.registry_key, position=(0, 0))
-    assert wrapper is not None
-    # DisplayProbeNode's own widget keys name a library that is not loaded, so give it
-    # an inlet with a widget that resolves.
-    wrapper.node.add(FLOAT.as_inlet("x", default=1.0, widget_key="haywire-core:widget:NumberWidget"))
-    wrapper.node.add(EXEC.as_inlet("flow"))
-    wrapper.node.add(ANNOTATION.as_swinglet("note"))
-    return wrapper
-
-
-def _render(ctx, wrapper, *, on_stage, skin_key=None):
-    skin_factory, _graph = ctx
-    key = skin_key or skin_factory._skin_registry.get_default_skin_registry_key()
-    assert key
-    with ui.element("div"):
-        card = skin_factory.render(key, wrapper, on_stage=on_stage)
-    assert card is not None
-    return card
-
-
-def _pins(el: ui.element) -> list:
-    return [e for e in el.descendants() if "data-pin-id" in e._props and "data-pin-data-type" in e._props]
-
-
-def _ghosts(el: ui.element) -> list:
-    return [e for e in el.descendants() if "data-pin-ghost" in e._props]
-
-
-def _labels(el: ui.element) -> list[str]:
-    return [e.text for e in el.descendants() if isinstance(e, ui.label)]
-
-
-def _stacked_key() -> str:
+def _stacked() -> str:
     from haybale_graph_editor.skins.stacked_skin import StackedNodeSkin
 
     return StackedNodeSkin.class_identity.registry_key
 
 
-def test_the_stage_card_has_the_patch_cards_classes_and_title(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-
-    assert set(stage_card._classes) == set(patch_card._classes)
-    assert stage_card._style == patch_card._style
-    assert wrapper.node.display_label in _labels(stage_card)
-
-
-def _row_labels(wrapper, card) -> list[str]:
-    """Labels of the node's port rows (the title and fold headers are not port rows)."""
-    port_labels = {p.label for p in wrapper.node.ports.values()}
-    return [t for t in _labels(card) if t in port_labels]
-
-
-def test_the_stage_row_labels_are_those_of_ports_with_a_shown_widget(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-
-    expected = {
-        p.label for p in wrapper.node.ports.values() if p.widget_key is not None and p.should_show_widget()
-    }
-    ports = wrapper.node.ports
-    assert ports["x"].label in expected
-    assert set(_row_labels(wrapper, stage_card)) == expected
-    assert {ports["flow"].label, ports["note"].label} <= set(_row_labels(wrapper, patch_card))
-
-
-def test_a_no_widget_data_port_has_no_label_and_no_pin_on_stage(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-
-    assert wrapper.node.ports["flow"].label not in _row_labels(wrapper, stage_card)
-    assert "flow" not in {e._props["data-pin-id"] for e in _pins(stage_card)}
-
-
-def test_a_no_widget_annotation_swinglet_has_its_pin_and_no_label_on_stage(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    note = wrapper.node.ports["note"]
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-
-    assert note.label not in _labels(stage_card)
-    assert [e._props["data-pin-id"] for e in _pins(stage_card)] == ["note"]
-
-
-@pytest.mark.parametrize(
-    "direction",
-    [LayoutDirection.LEFT_TO_RIGHT, LayoutDirection.TOP_TO_BOTTOM, LayoutDirection.BOTTOM_TO_TOP],
-)
-def test_the_patch_render_is_unchanged_by_the_stage_rule(ctx, direction: LayoutDirection) -> None:
-    graph = ctx[1]
-    wrapper = _wrapper(graph)
-    graph.props.layout_direction = direction.value
-
-    card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-
-    assert {"x", "flow", "note"} <= {e._props["data-pin-id"] for e in _pins(card)}
-    if not direction.is_vertical:
-        ports = wrapper.node.ports
-        assert {ports[i].label for i in ("x", "flow", "note")} <= set(_row_labels(wrapper, card))
-
-
-def test_the_stage_card_has_only_on_stage_pins_and_its_widgets(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key())
-
-    assert [e._props["data-pin-id"] for e in _pins(card.get_card())] == ["note"]
-    assert "x" in card.widget_instances
-    assert card.get_widget_instance("x") is not None
-
-
-def test_the_patch_card_is_unchanged(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key())
-
-    pin_ids = {e._props["data-pin-id"] for e in _pins(card.get_card())}
-    assert {"x", "flow", "note"} <= pin_ids
-
-
-def test_ghost_pins_draw_on_stage(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    stage = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-
-    assert _ghosts(stage)
-    assert len(_ghosts(stage)) == len(_ghosts(patch_card))
-
-
-def test_a_collapsed_node_draws_expanded_on_stage(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    wrapper.node.props.collapsed = False
-    expanded_labels = _labels(_render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card())
-    expanded_stage = _labels(_render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card())
-
-    wrapper.node.props.collapsed = True
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-
-    assert len(_labels(patch_card)) < len(expanded_labels)
-    assert _labels(stage_card) == expanded_stage
-    assert len(_labels(stage_card)) > len(_labels(patch_card))
-
-
-@pytest.mark.parametrize("direction", [LayoutDirection.TOP_TO_BOTTOM, LayoutDirection.BOTTOM_TO_TOP])
-def test_the_stage_render_in_a_vertical_layout_has_only_on_stage_pins(
-    ctx, direction: LayoutDirection
-) -> None:
-    graph = ctx[1]
-    wrapper = _wrapper(graph)
-    graph.props.layout_direction = direction.value
-    assert LayoutDirection.coerce(graph.props.layout_direction).is_vertical
-
-    patch_before = {
-        e._props["data-pin-id"]
-        for e in _pins(_render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card())
-    }
-    stage = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_after = {
-        e._props["data-pin-id"]
-        for e in _pins(_render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card())
-    }
-
-    # a stage card draws the on-stage pins only; the note swinglet is the node's one
-    assert [e._props["data-pin-id"] for e in _pins(stage)] == ["note"]
-    # a stage card reads left to right whatever the node's layout direction
-    assert {e._props["data-hw-layout"] for e in _pins(stage)} == {LayoutDirection.LEFT_TO_RIGHT.value}
-    assert _ghosts(stage)
-    assert {"x", "flow", "note"} <= patch_before
-    assert patch_after == patch_before
-
-
-def test_a_reroute_on_an_annotation_wire_draws_both_pins_on_stage(ctx, library_system) -> None:
-    from haywire.barn.builtin.nodes.annotation import AnnotationNode
-    from haywire.core.graph.editor import Editor
-    from haywire.core.node.layout import STAGE
-
-    skin_factory, graph = ctx
-    editor = Editor(graph, library_system.get_node_factory())
-    key = AnnotationNode.class_identity.registry_key
-    a = make_node(graph, key, position=(0, 0))
-    b = make_node(graph, key, position=(400, 0))
-    edge = make_edge(graph, a.node_id, "bottom_0", b.node_id, "top_0")
-
-    reroute_id = _split(editor, edge.edge_id, STAGE)
-
-    reroute = graph.get_node_wrapper(reroute_id)
-    assert reroute is not None
-    assert reroute.node.props.on_stage is True
-    assert len(reroute.node.ports) == 2
-    assert all(p.on_stage for p in reroute.node.ports.values())
-    card = _render(ctx, reroute, on_stage=True, skin_key=_reroute_key()).get_card()
-    assert {e._props["data-pin-id"] for e in _pins(card)} == set(reroute.node.ports)
-
-
-def test_a_reroute_on_a_non_annotation_wire_draws_no_pins_on_stage(ctx, library_system) -> None:
-    from haywire.core.graph.editor import Editor
-    from haywire.core.node.layout import STAGE
-
-    _skin_factory, graph = ctx
-    editor = Editor(graph, library_system.get_node_factory())
-    source = make_node(graph, "haybale-testing:node:AddFloatProbeNode", position=(0, 0))
-    sink = make_node(graph, "haybale-testing:node:AddFloatProbeNode", position=(300, 0))
-    edge = make_edge(graph, source.node_id, "result", sink.node_id, "value_a")
-
-    reroute_id = _split(editor, edge.edge_id, STAGE)
-
-    reroute = graph.get_node_wrapper(reroute_id)
-    assert reroute is not None
-    card = _render(ctx, reroute, on_stage=True, skin_key=_reroute_key()).get_card()
-    assert _pins(card) == []
-    patch_card = _render(ctx, reroute, on_stage=False, skin_key=_reroute_key()).get_card()
-    assert len(_pins(patch_card)) == 2
-
-
-def _reroute_key() -> str:
-    from haywire.barn.builtin.skins.reroute_skin import RerouteSkin
-
-    return RerouteSkin.class_identity.registry_key
-
-
-def _split(editor, edge_id: str, channel) -> str:
-    reroute_cls = editor._node_factory.get_reroute_node()
-    assert reroute_cls is not None
-    reroute_id = editor.split_edge_with_reroute(
-        edge_id, (150.0, 40.0), registry_key=reroute_cls.class_identity.registry_key, channel=channel
-    )
-    assert reroute_id is not None
-    return reroute_id
-
-
-def test_an_annotation_on_stage_draws_its_text_pins_and_slots_but_no_control_pin(ctx) -> None:
-    from haywire.barn.builtin.nodes.annotation import AnnotationNode
-    from haywire.barn.builtin.skins.annotation_skin import AnnotationSkin
-    from haywire.barn.builtin.types import ADD
-    from haywire.barn.builtin.widgets.annotation_text_widget import _HINT
-
-    _skin_factory, graph = ctx
-    key = AnnotationNode.class_identity.registry_key
-    a = make_node(graph, key, position=(0, 0))
-    b = make_node(graph, key, position=(400, 0))
-    make_edge(graph, a.node_id, "bottom_0", b.node_id, "top_0")
-    make_edge(graph, a.node_id, "done", b.node_id, "exec")
-    graph.force_validation()
-    assert a.node.ports["done"].is_linked()
-
-    skin_key = AnnotationSkin.class_identity.registry_key
-    card = _render(ctx, a, on_stage=True, skin_key=skin_key).get_card()
-
-    assert _HINT in _labels(card)
-    pin_ids = {e._props["data-pin-id"] for e in _pins(card)}
-    assert "exec" not in pin_ids
-    assert "done" not in pin_ids
-    drawn_slots = {
-        p.id
-        for p in a.node.ports.values()
-        if p.type_cls is not None and issubclass(p.type_cls, ADD) and p.has_pin()
-    }
-    assert drawn_slots
-    assert drawn_slots <= pin_ids
-    grown = {p.id for p in a.node.ports.values() if p.on_stage and p.has_pin()}
-    assert grown <= pin_ids
-    # the same card on the patch draws the control pins too
-    patch_pins = {
-        e._props["data-pin-id"] for e in _pins(_render(ctx, a, on_stage=False, skin_key=skin_key).get_card())
-    }
-    assert "done" in patch_pins
-
-
-def test_render_pin_on_stage_skips_a_port_that_is_not_on_stage(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
-    ports = wrapper.node.ports
-
-    def draw(port_id: str, *, on_stage: bool):
-        return render_pin(
-            ports[port_id],
-            wrapper.node_id,
-            pin_gutter=18,
-            card_padding=0,
-            pin_protrusion=0,
-            on_stage=on_stage,
-        )
-
-    assert draw("flow", on_stage=True) is None
-    assert draw("x", on_stage=True) is None
-    assert draw("note", on_stage=True) is not None
-    assert draw("flow", on_stage=False) is not None
-
-
-def test_a_skin_without_the_on_stage_keyword_fails_loudly(ctx) -> None:
-    class OldSkin(BaseSkin):
-        def render(self, main_card, wrapper):  # type: ignore[override]
-            return None
-
-    skin = OldSkin(widget_factory=None)  # type: ignore[arg-type]
-    with pytest.raises(TypeError):
-        skin._render(_wrapper(ctx[1]), on_stage=False)
-
-
-@pytest.mark.parametrize("on_stage", [False, True])
-def test_the_error_fallback_forwards_on_stage(ctx, on_stage: bool) -> None:
-    skin_factory, graph = ctx
-    key = _stacked_key()
-    error_key = skin_factory._skin_registry.get_error_skin_registry_key()
-    assert error_key
-    assert key != error_key
-    skin = skin_factory.get_skin_instance(key)
-    error_skin = skin_factory.get_skin_instance(error_key)
-    seen: list[bool] = []
-    real_render = type(error_skin).render
-
-    def boom(self, card, wrapper, *, on_stage):
-        raise RuntimeError("boom")
-
-    def spy(self, card, wrapper, *, on_stage):
-        seen.append(on_stage)
-        return real_render(self, card, wrapper, on_stage=on_stage)
-
-    with (
-        patch.object(type(skin), "render", boom),
-        patch.object(type(error_skin), "render", spy),
-    ):
-        card = _render(ctx, _wrapper(graph), on_stage=on_stage, skin_key=key)
-    assert card is not None
-    assert seen == [on_stage]
-
-
-def _split_key() -> str:
+def _split() -> str:
     from haybale_graph_editor.skins.split_skin import SplitNodeSkin
 
     return SplitNodeSkin.class_identity.registry_key
 
 
-def _fold_ids(el: ui.element) -> list[str]:
-    return [e._props["data-hw-fold-id"] for e in el.descendants() if "data-hw-fold-id" in e._props]
+def _probe(graph: Any, skin: str | None = None) -> Any:
+    """A node with an inlet showing a widget (``x``), a control inlet (``flow``) and an annotation swinglet.
 
+    ``x``'s widget is a number, so it shows on stage; ``flow`` shows none; ``note`` is the only
+    port of an on-stage wire. ``skin`` is the node's skin in both views.
+    """
+    from haybale_testing.nodes.testbed.display_probe import DisplayProbeNode
 
-def _fold_wrapper(graph, *, default: bool):
-    from haywire.barn.builtin.types import FLOAT
-
-    wrapper = _wrapper(graph)
-    with wrapper.node.fold("Adv", default=default):
-        wrapper.node.add(
-            FLOAT.as_config(
-                "eps", label="Epsilon", default=1.0, widget_key="haywire-core:widget:NumberWidget"
-            )
-        )
+    wrapper = make_node(graph, DisplayProbeNode.class_identity.registry_key, position=(0, 0))
+    wrapper.node.add(FLOAT.as_inlet("x", default=1.0, widget_key=NUMBER_WIDGET))
+    wrapper.node.add(EXEC.as_inlet("flow"))
+    wrapper.node.add(ANNOTATION.as_swinglet("note"))
+    if skin is not None:
+        wrapper.node.props.skin = skin
+        wrapper.node.props.stage_skin = skin
     return wrapper
 
 
-def _fold_state(card) -> list[str]:
-    return [e._props["data-hw-fold-open"] for e in card.descendants() if "data-hw-fold-open" in e._props]
+def _port_rows(card: Card) -> set[str]:
+    """The labels of the node's port rows the card draws (not the title, not a fold header)."""
+    port_labels = {p.label for p in card.wrapper.node.ports.values() if not p.is_fold}
+    return {text for text in card.labels() if text in port_labels}
 
 
-def test_an_open_fold_draws_its_header_and_children_on_stage(ctx) -> None:
-    wrapper = _fold_wrapper(ctx[1], default=True)
-    eps = wrapper.node.ports["eps"]
-
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
-
-    assert _fold_ids(stage_card) == _fold_ids(patch_card) != []
-    assert _fold_state(stage_card) == ["true"]
-    assert eps.label in _labels(stage_card)
-    assert eps.label in _labels(patch_card)
+# =============================================================================
+# The stage card is the patch card
+# =============================================================================
 
 
-def test_a_closed_fold_draws_its_header_and_hides_its_children_on_stage(ctx) -> None:
-    wrapper = _fold_wrapper(ctx[1], default=False)
-    eps = wrapper.node.ports["eps"]
+async def test_the_stage_card_has_the_patch_cards_classes_style_and_title(cards, graph):
+    wrapper = _probe(graph, _stacked())
 
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
+    patch, stage = await cards.draw_views(wrapper)
 
-    assert _fold_ids(stage_card) == _fold_ids(patch_card) != []
-    assert _fold_state(stage_card) == ["false"]
-    assert eps.label not in _labels(stage_card)
-    assert eps.label not in _labels(patch_card)
+    assert set(stage.frame().classes) == set(patch.frame().classes)
+    assert stage.frame().style == patch.frame().style
+    assert wrapper.node.display_label in stage.labels()
 
 
-@pytest.mark.parametrize("default", [True, False])
-def test_a_fold_whose_widget_is_hidden_draws_no_header_and_children_follow_its_state(
-    ctx, default: bool
-) -> None:
-    from haywire.core.types.enums import ShowWidgetStrategy
+async def test_a_stage_view_draws_with_the_nodes_stage_skin(cards, graph):
+    """ADR 0056: the view picks the skin; here the title skin, which draws the title alone."""
+    from haybale_testing.skins.title_skin import TitleSkin
 
-    wrapper = _fold_wrapper(ctx[1], default=default)
-    wrapper.node.ports["Adv".lower()].set_show_widget(ShowWidgetStrategy.NEVER)
-    eps = wrapper.node.ports["eps"]
+    wrapper = _probe(graph, _stacked())
+    wrapper.node.props.stage_skin = TitleSkin.class_identity.registry_key
 
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_stacked_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_stacked_key()).get_card()
+    patch, stage = await cards.draw_views(wrapper)
 
-    assert _fold_ids(stage_card) == []
-    assert (eps.label in _labels(stage_card)) is default
-    assert len(_fold_ids(patch_card)) == 1
+    assert stage.labels() == [wrapper.node.display_label]
+    assert wrapper.node.ports["x"].label in _port_rows(patch)
 
 
-def test_the_split_skin_config_band_honours_fold_state_on_stage(ctx) -> None:
-    wrapper = _fold_wrapper(ctx[1], default=False)
-    eps = wrapper.node.ports["eps"]
+async def test_the_stage_card_keeps_the_ghost_pins(cards, graph):
+    patch, stage = await cards.draw_views(_probe(graph, _stacked()))
 
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_split_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_split_key()).get_card()
-
-    assert eps.label not in _labels(stage_card)
-    assert eps.label not in _labels(patch_card)
-
-    wrapper.node.ports["adv"].set_value(True)
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_split_key()).get_card()
-    assert eps.label in _labels(stage_card)
+    assert stage.ghosts()
+    assert len(stage.ghosts()) == len(patch.ghosts())
 
 
-def test_the_split_skin_draws_no_empty_config_band_on_stage(ctx) -> None:
-    from haywire.barn.builtin.types import FLOAT
-    from haywire.core.types.enums import ShowWidgetStrategy
-
-    wrapper = _wrapper(ctx[1])
-    wrapper.node.add(
-        FLOAT.as_config("bare", label="Bare", default=1.0, show_widget=ShowWidgetStrategy.NEVER)
-    )
-    assert not wrapper.node.ports["bare"].should_show_widget()
-
-    stage_card = _render(ctx, wrapper, on_stage=True, skin_key=_split_key()).get_card()
-    patch_card = _render(ctx, wrapper, on_stage=False, skin_key=_split_key()).get_card()
-
-    def detail_labels(card):
-        return len(
-            [e for e in card.descendants() if isinstance(e, ui.label) and "hw-detail-label" in e.classes]
-        )
-
-    plain = _wrapper(ctx[1])
-    plain_stage = _render(ctx, plain, on_stage=True, skin_key=_split_key()).get_card()
-    plain_patch = _render(ctx, plain, on_stage=False, skin_key=_split_key()).get_card()
-
-    assert detail_labels(stage_card) == detail_labels(plain_stage)
-    assert detail_labels(patch_card) > detail_labels(plain_patch)
+# =============================================================================
+# Rows and pins
+# =============================================================================
 
 
-def test_render_pin_marks_on_stage_pins(ctx) -> None:
-    wrapper = _wrapper(ctx[1])
+async def test_on_stage_only_a_port_showing_a_widget_draws_a_row(cards, graph):
+    wrapper = _probe(graph, _stacked())
     ports = wrapper.node.ports
 
-    def draw(port_id: str):
-        return render_pin(
-            ports[port_id], wrapper.node_id, pin_gutter=18, card_padding=0, pin_protrusion=0, on_stage=False
-        )
+    patch, stage = await cards.draw_views(wrapper)
 
-    assert "data-pin-on-stage" in draw("note")._props
-    assert "data-pin-on-stage" not in draw("x")._props
-    assert "data-pin-on-stage" not in draw("flow")._props
+    assert ports["x"].label in _port_rows(stage)
+    assert {ports["flow"].label, ports["note"].label}.isdisjoint(_port_rows(stage))
+    assert {ports["x"].label, ports["flow"].label, ports["note"].label} <= _port_rows(patch)
 
 
-def test_the_default_skins_ignore_detail_on_stage_only(ctx) -> None:
-    skin_factory, _graph = ctx
-    for key in (_stacked_key(), _split_key()):
-        skin = skin_factory.get_skin_instance(key)
-        assert skin.honours_detail(on_stage=False) is True
-        assert skin.honours_detail(on_stage=True) is False
+async def test_on_stage_only_the_pins_of_on_stage_wires_are_drawn(cards, graph):
+    patch, stage = await cards.draw_views(_probe(graph, _stacked()))
+
+    assert stage.pin_ids() == ["note"]
+    assert {"x", "flow", "note"} <= set(patch.pin_ids())
 
 
-def test_a_skin_honours_detail_in_both_views_by_default() -> None:
+async def test_the_stage_card_draws_the_widget_of_a_port_without_a_pin_there(cards, graph):
+    _patch, stage = await cards.draw_views(_probe(graph, _stacked()))
+
+    assert "x" in stage.widgets()
+
+
+async def test_a_pin_of_an_on_stage_wire_is_marked_in_the_patch(cards, graph):
+    """The stage canvas starts an edge drag only from a marked pin (canvas.vue's ``pinOnStage``)."""
+    patch = await cards.draw(_probe(graph, _stacked()))
+
+    marked = {str(el.props["data-pin-id"]) for el in patch.pins() if "data-pin-on-stage" in el.props}
+
+    assert marked == {"note"}
+
+
+@pytest.mark.parametrize("direction", [LayoutDirection.LEFT_TO_RIGHT, LayoutDirection.TOP_TO_BOTTOM])
+async def test_the_patch_card_draws_every_pin_in_either_flow(cards, graph, direction):
+    """One case per pin path of the stacked skin: a row per port, or a strip per side."""
+    graph.props.layout_direction = direction.value
+
+    patch = await cards.draw(_probe(graph, _stacked()))
+
+    assert {"x", "flow", "note"} <= set(patch.pin_ids())
+    assert {el.props["data-hw-layout"] for el in patch.pins()} == {direction.value}
+
+
+@pytest.mark.parametrize("direction", [LayoutDirection.TOP_TO_BOTTOM, LayoutDirection.BOTTOM_TO_TOP])
+async def test_on_stage_a_vertical_node_reads_left_to_right(cards, graph, direction):
+    graph.props.layout_direction = direction.value
+
+    _patch, stage = await cards.draw_views(_probe(graph, _stacked()))
+
+    assert stage.pin_ids() == ["note"]
+    assert {el.props["data-hw-layout"] for el in stage.pins()} == {LayoutDirection.LEFT_TO_RIGHT.value}
+    assert stage.ghosts()
+
+
+async def test_a_node_collapsed_in_the_patch_draws_expanded_on_stage(cards, graph):
+    expanded = _probe(graph, _stacked())
+    folded = _probe(graph, _stacked())
+    folded.node.props.collapsed = True
+
+    expanded_patch, expanded_stage = await cards.draw_views(expanded)
+    folded_patch, folded_stage = await cards.draw_views(folded)
+
+    assert len(folded_patch.labels()) < len(expanded_patch.labels())
+    assert folded.node.ports["x"].label in _port_rows(folded_stage)
+    assert _port_rows(folded_stage) == _port_rows(expanded_stage)
+
+
+# =============================================================================
+# Reroutes and annotations: the on-stage wire
+# =============================================================================
+
+
+def _reroute(graph: Any, library_system: Any, edge: Any) -> Any:
+    """Split ``edge`` with a reroute while a stage canvas is active, as the stage's edge menu does."""
+    from haywire.core.graph.editor import Editor
+    from haywire.core.node.layout import STAGE
+
+    factory = library_system.get_node_factory()
+    reroute_cls = factory.get_reroute_node()
+    assert reroute_cls is not None
+    reroute_id = Editor(graph, factory).split_edge_with_reroute(
+        edge.edge_id, (150.0, 40.0), registry_key=reroute_cls.class_identity.registry_key, channel=STAGE
+    )
+    assert reroute_id is not None
+    return graph.get_node_wrapper(reroute_id)
+
+
+async def test_a_reroute_on_an_annotation_wire_draws_both_pins_on_stage(cards, graph, library_system):
+    from haywire.barn.builtin.nodes.annotation import AnnotationNode
+
+    key = AnnotationNode.class_identity.registry_key
+    a = make_node(graph, key, position=(0, 0))
+    b = make_node(graph, key, position=(400, 0))
+    reroute = _reroute(graph, library_system, make_edge(graph, a.node_id, "bottom_0", b.node_id, "top_0"))
+    assert reroute.node.props.on_stage is True
+
+    stage = await cards.draw(reroute, stage=True)
+
+    assert sorted(stage.pin_ids()) == sorted(reroute.node.ports)
+    assert len(stage.pin_ids()) == 2
+
+
+async def test_a_reroute_on_a_data_wire_draws_no_pins_on_stage(cards, graph, library_system):
+    source = make_node(graph, _ADD_PROBE, position=(0, 0))
+    sink = make_node(graph, _ADD_PROBE, position=(300, 0))
+    reroute = _reroute(
+        graph, library_system, make_edge(graph, source.node_id, "result", sink.node_id, "value_a")
+    )
+
+    patch, stage = await cards.draw_views(reroute)
+
+    assert stage.pin_ids() == []
+    assert len(patch.pin_ids()) == 2
+
+
+async def test_an_annotation_on_stage_draws_its_text_and_slots_but_no_control_pin(cards, graph):
+    from haywire.barn.builtin.nodes.annotation import AnnotationNode
+    from haywire.barn.builtin.widgets.annotation_text_widget import AnnotationTextWidget
+
+    key = AnnotationNode.class_identity.registry_key
+    a = make_node(graph, key, position=(0, 0))
+    b = make_node(graph, key, position=(400, 0))
+    make_edge(graph, a.node_id, "bottom_0", b.node_id, "top_0")
+    make_edge(graph, a.node_id, "done", b.node_id, "exec")
+    assert a.node.ports["done"].is_linked()
+    slots = {p.id for p in a.node.ports.values() if p.type_cls is not None and issubclass(p.type_cls, ADD)}
+    assert slots
+
+    patch, stage = await cards.draw_views(a)
+
+    assert [type(w) for w in stage.widgets().values()] == [AnnotationTextWidget]
+    assert {"exec", "done"}.isdisjoint(stage.pin_ids())
+    assert "bottom_0" in stage.pin_ids()
+    assert {p for p in slots if a.node.ports[p].has_pin()} <= set(stage.pin_ids())
+    assert "done" in patch.pin_ids()
+
+
+# =============================================================================
+# The error fallback, and a skin that takes no on_stage
+# =============================================================================
+
+
+_RAISING = (
+    SKIN_PRELUDE
+    + """
+@skin(label="Raising")
+class RaisingSkin(BaseSkin):
+    def render(self, main_card, wrapper, *, on_stage):
+        raise RuntimeError("this skin is broken")
+"""
+)
+
+_OLD = (
+    SKIN_PRELUDE
+    + """
+@skin(label="Old")
+class OldSkin(BaseSkin):
+    def render(self, main_card, wrapper):
+        main_card.classes("node-card")
+"""
+)
+
+
+async def test_the_error_card_on_stage_draws_only_the_on_stage_pins(cards, graph, skin_library):
+    """The fallback is drawn for the same view: SkinFactory forwards ``on_stage`` to the error skin."""
+    library = skin_library({"raising": _RAISING})
+    wrapper = _probe(graph, library.key("raising", "RaisingSkin"))
+
+    patch, stage = await cards.draw_views(wrapper)
+
+    assert "error-node-card" in stage.frame().classes
+    assert "error-node-card" in patch.frame().classes
+    assert stage.pin_ids() == ["note"]
+    assert {"x", "flow", "note"} <= set(patch.pin_ids())
+
+
+async def test_a_skin_whose_render_takes_no_on_stage_draws_the_error_card(cards, graph, skin_library):
+    library = skin_library({"old": _OLD})
+    wrapper = _probe(graph, library.key("old", "OldSkin"))
+
+    patch = await cards.draw(wrapper)
+
+    assert "error-node-card" in patch.frame().classes
+
+
+# =============================================================================
+# Folds on stage
+# =============================================================================
+
+
+def _with_fold(graph: Any, *, open_: bool, skin: str) -> Any:
+    """The probe with a fold ``Adv`` (port ``adv``), open or closed, holding a config ``eps``."""
+    wrapper = _probe(graph, skin)
+    with wrapper.node.fold("Adv", default=open_):
+        wrapper.node.add(FLOAT.as_config("eps", label="Epsilon", default=1.0, widget_key=NUMBER_WIDGET))
+    return wrapper
+
+
+def _fold_headers(card: Card) -> list[str]:
+    """The open state of each fold header the card draws: ``"true"`` or ``"false"``."""
+    return [str(el.props["data-hw-fold-open"]) for el in card.with_prop("data-hw-fold-open")]
+
+
+@pytest.mark.parametrize("open_", [True, False])
+async def test_on_stage_a_fold_draws_its_header_and_its_state_shows_or_hides_its_children(
+    cards, graph, open_
+):
+    wrapper = _with_fold(graph, open_=open_, skin=_stacked())
+
+    patch, stage = await cards.draw_views(wrapper)
+
+    assert _fold_headers(stage) == _fold_headers(patch) == ["true" if open_ else "false"]
+    assert ("Epsilon" in stage.labels()) is open_
+    assert ("Epsilon" in patch.labels()) is open_
+
+
+@pytest.mark.parametrize("open_", [True, False])
+async def test_a_fold_whose_widget_is_hidden_draws_no_header_on_stage_and_keeps_its_state(
+    cards, graph, open_
+):
+    wrapper = _with_fold(graph, open_=open_, skin=_stacked())
+    wrapper.node.ports["adv"].set_show_widget(ShowWidgetStrategy.NEVER)
+
+    patch, stage = await cards.draw_views(wrapper)
+
+    assert _fold_headers(stage) == []
+    assert ("Epsilon" in stage.labels()) is open_
+    assert len(_fold_headers(patch)) == 1
+
+
+@pytest.mark.parametrize("open_", [True, False])
+async def test_the_split_skins_config_band_follows_the_fold_on_stage(cards, graph, open_):
+    wrapper = _with_fold(graph, open_=open_, skin=_split())
+
+    _patch, stage = await cards.draw_views(wrapper)
+
+    assert ("Epsilon" in stage.labels()) is open_
+
+
+async def test_the_split_skin_draws_no_empty_config_band_on_stage(cards, graph):
+    """A config that shows no widget leaves the stage card as if the node had none."""
+    bare = _probe(graph, _split())
+    bare.node.add(FLOAT.as_config("bare", label="Bare", default=1.0, show_widget=ShowWidgetStrategy.NEVER))
+    plain = _probe(graph, _split())
+
+    bare_patch, bare_stage = await cards.draw_views(bare)
+    plain_patch, plain_stage = await cards.draw_views(plain)
+
+    assert len(bare_stage.with_class("hw-detail-label")) == len(plain_stage.with_class("hw-detail-label"))
+    assert len(bare_patch.with_class("hw-detail-label")) > len(plain_patch.with_class("hw-detail-label"))
+
+
+# =============================================================================
+# Detail
+# =============================================================================
+
+
+@pytest.mark.parametrize("skin", [_stacked, _split], ids=["stacked", "split"])
+async def test_a_default_skin_follows_detail_in_the_patch_only(cards, graph, skin):
+    """The canvas thins a card by its container's ``data-node-props-detail``."""
+    wrapper = _probe(graph, skin())
+    wrapper.node.props.detail = NodeDetail.PINS.value
+
+    patch, stage = await cards.draw_views(wrapper)
+
+    assert patch.container.props["data-node-props-detail"] == NodeDetail.PINS.value
+    assert stage.container.props["data-node-props-detail"] == NodeDetail.FULL.value
+
+
+async def test_a_skin_follows_detail_in_both_views_by_default(cards, graph):
+    """``BaseSkin.honours_detail``'s default, here the annotation skin's, which keeps it."""
+    from haywire.barn.builtin.nodes.annotation import AnnotationNode
     from haywire.barn.builtin.skins.annotation_skin import AnnotationSkin
 
-    skin = AnnotationSkin(widget_factory=None)  # type: ignore[arg-type]
-    assert skin.honours_detail(on_stage=True) is True
-    assert skin.honours_detail(on_stage=False) is True
+    wrapper = make_node(graph, AnnotationNode.class_identity.registry_key)
+    wrapper.node.props.skin = wrapper.node.props.stage_skin = AnnotationSkin.class_identity.registry_key
+    wrapper.node.props.detail = NodeDetail.PINS.value
+
+    patch, stage = await cards.draw_views(wrapper)
+
+    assert patch.container.props["data-node-props-detail"] == NodeDetail.PINS.value
+    assert stage.container.props["data-node-props-detail"] == NodeDetail.PINS.value
