@@ -7,12 +7,6 @@ from typing import TYPE_CHECKING, Any, cast
 
 from nicegui import ui
 
-# Importing the class registers "nicegui-sortable" as an ESM module. A page's
-# importmap is written when the page is served, and `make_sortable` imports the
-# class only at render time — too late for a page already in the browser, whose
-# bare specifier then fails to resolve.
-from nicegui.elements.sortable.sortable import Sortable as _Sortable  # noqa: F401
-
 from haybale_graph_editor.signals import ActiveNodeRedrawn
 from haybale_graph_editor.states.edit_state import EditState
 from haybale_graph_editor.states.graph_app_state import route_for
