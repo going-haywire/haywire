@@ -390,6 +390,72 @@ def test_out_of_memory_the_kernel_stops_the_mutants_tests_before_the_shard(proje
     assert result["outcome"] == "survived", result["output"]
 
 
+# A teardown that hangs while another task of its event loop keeps working: pytest-timeout's
+# ``signal`` method raises in that task, which keeps the exception, and the teardown waits on
+# (#565). It gives up after 30 s by itself, so a run that never ends it still finishes, and green.
+HANGS = """import asyncio
+import contextlib
+import time
+
+import pytest
+
+
+async def _wait_while_a_sibling_works():
+    async def sibling():
+        while True:
+            time.sleep(0.05)
+            await asyncio.sleep(0)
+
+    task = asyncio.get_running_loop().create_task(sibling())
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(asyncio.Event().wait(), 30)
+    task.cancel()
+
+
+@pytest.fixture
+def hangs():
+    yield
+    asyncio.run(_wait_while_a_sibling_works())
+
+
+def test_hangs(hangs):
+    pass
+"""
+
+
+@pytest.fixture
+def hanging(repo: Path) -> tuple[Path, dict]:
+    """A project whose suite times a test out after 1 s (the repository's: 120 s), and its plan."""
+    _commit(
+        repo,
+        {
+            "age.py": AGE,
+            "test_age.py": TESTS,
+            "test_hang.py": HANGS,
+            "pytest.ini": "[pytest]\ntimeout = 1\n",
+        },
+    )
+    return repo, plan({"age.py": {2}}, ["test_age.py"], repo)
+
+
+def test_a_test_whose_teardown_hangs_ends_the_mapping_run(hanging):
+    """Without ``-n`` the timeout ends the whole run, which then has no report to map (#565)."""
+    root, _ = hanging
+
+    with pytest.raises(SystemExit):
+        plan({"age.py": {2}}, ["test_hang.py"], root)
+
+
+def test_a_mutant_whose_tests_hang_in_a_teardown_is_killed_at_the_suites_timeout(hanging):
+    """The mutant's own time (60 s and more) bounds the run too, at the cost of the shard's budget (#565)."""
+    root, the_plan = hanging
+    mutant = {**the_plan["mutants"][0], "tests": ["test_hang.py::test_hangs"]}
+
+    (result,) = run({**the_plan, "mutants": [mutant]}, root=root)
+
+    assert result["outcome"] == "killed"
+
+
 def test_a_file_changed_since_the_plan_is_refused(project):
     root, the_plan = project
     (root / "age.py").write_text(AGE.replace("18", "21"))

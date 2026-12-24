@@ -80,6 +80,12 @@ DEFAULT_TESTS = ("-m", "not browser and not perf", "-n", "4", "tests")
 # forever is killed by the timeout.
 TIMEOUT_FLOOR_S = 60.0
 TIMEOUT_FACTOR = 10.0
+# How pytest-timeout ends a test that outlives the suite's timeout, in every run started here
+# (#565). Its default, ``signal``, raises once, in whatever the main thread runs when the alarm
+# goes off: another task of the test's event loop keeps the exception, native code never takes
+# it, and the run waits forever. ``thread`` prints the stacks and ends pytest's process; under
+# ``-n`` the worker is replaced and the run goes on.
+_TIMEOUT_METHOD = ("-o", "timeout_method=thread")
 # How long after its budget a shard may still finish the mutant it is on.
 GRACE_S = 900.0
 # Exit codes of pytest: 0 passed (the mutant survived), 1 a test failed, 2 interrupted (a
@@ -369,11 +375,13 @@ def map_tests(paths: Iterable[str], test_args: Sequence[str], root: Path = ROOT)
         include = "\n".join(f"    {root / p}" for p in paths)
         rc.write_text(f"[run]\ndata_file = {data}\ninclude =\n{include}\n", encoding="utf-8")
         cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
-               "--cov", f"--cov-config={rc}", "--cov-context=test", "--cov-report=",
-               f"--junitxml={xml}", *test_args]  # fmt: skip
+               *_TIMEOUT_METHOD, "--cov", f"--cov-config={rc}", "--cov-context=test",
+               "--cov-report=", f"--junitxml={xml}", *test_args]  # fmt: skip
         code = subprocess.run(cmd, cwd=root, env=_own_env(), stdout=subprocess.DEVNULL).returncode
         if code not in (0, 1):
             raise SystemExit(f"the instrumented test run exited {code}: {' '.join(cmd)}")
+        if not xml.exists():  # a test outlived its timeout without -n, which ends the whole run
+            raise SystemExit(f"the instrumented test run ended without its report: {' '.join(cmd)}")
         cov = CoverageData(str(data))
         cov.read()
         lines: dict[str, dict[int, set[str]]] = {}
@@ -471,6 +479,7 @@ def _run_tests(tests: Sequence[str], root: Path, timeout: float) -> tuple[str, s
         "no:cacheprovider",
         "-o",
         "addopts=",
+        *_TIMEOUT_METHOD,
         f"@{args.name}",
     ]
     proc = subprocess.Popen(
