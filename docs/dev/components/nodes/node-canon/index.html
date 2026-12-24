@@ -6092,6 +6092,15 @@ template.</p>
   (<a href="../../../adr/0070-a-data-node-runs-at-least-once-per-instance/">ADR 0070</a>). A node
   whose outlet hands out something it releases calls
   <a href="../../../reference/api/BaseNode/#run_again"><code>run_again()</code></a>.</li>
+<li><strong>A data node runs again only for a dirty port.</strong> An edge's write to an inlet makes the
+  port dirty, and so does an own write to an inlet with no <code>on_change</code> (its widget,
+  <a href="../../../reference/api/BaseNode/#post_value"><code>post_value()</code></a>) while no edge feeds it.
+  Nothing else does: not a write to a setting (its panel row, the widget of an inlet
+  promoted from it, a reset, code), not a write to a config port, and not an own write to
+  an inlet with <code>on_change</code>, whose handler runs at once instead. Until a port is dirty the
+  node keeps its last result, so one whose worker reads such a value calls
+  <a href="../../../reference/api/BaseNode/#run_again"><code>run_again()</code></a> when the value changes, as
+  the <a href="../../settings/setting-canon/#a-nodes-settings">settings example</a> does.</li>
 <li><strong>Never change a value on an outlet in place.</strong> It crosses to other execution groups as
   it is; write a new one. State a handler or an owned thread shares with <code>worker()</code>
   takes the node's own lock, and an owned thread writes ports only with

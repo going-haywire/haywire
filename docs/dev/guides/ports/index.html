@@ -5974,6 +5974,11 @@ override one port (<a href="../../adr/0003-show-widget-strategy/">ADR 0003</a>).
 <p><strong>Reacting to a value.</strong> <code>on_change=</code> names a node method called when a value arrives at
 the port. Pointing it at a reconfigure method lets a config port rebuild the node's other
 ports: <a href="../../components/nodes/node-canon/#changing-ports-at-runtime">changing ports at runtime</a>.</p>
+<p><strong>What makes a data node run again.</strong> An edge's write to an inlet, or a write by the
+inlet's widget or <a href="../../reference/api/BaseNode/#post_value"><code>post_value()</code></a> when the
+inlet has no <code>on_change</code>. A write to a config port, and an own write to an inlet with
+<code>on_change</code> (the handler runs instead), leave the node's last result as it is
+(<a href="../../components/nodes/node-canon/#rules">the rule</a>).</p>
 <h2 id="in-the-worker">In the worker<a class="headerlink" href="#in-the-worker" title="Permanent link">&para;</a></h2>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">worker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">ExecutionContext</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;default&quot;</span><span class="p">):</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="c1"># a parameter named after an inlet receives its value</span>

@@ -6943,7 +6943,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>DATA node</strong></td>
-<td>A pure value transformer; has no EXEC ports; runs only when its outputs are demanded</td>
+<td>A pure value transformer; has no EXEC ports; runs only when its outputs are demanded and, after its first run, one of its ports is dirty. A settings or config write dirties none; see <a href="../../components/nodes/node-canon/#rules">node canon</a></td>
 <td>Passive node</td>
 </tr>
 <tr>
