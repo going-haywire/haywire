@@ -52,7 +52,8 @@ from: `SettingsExampleNode` — registry_key: `haybale-testing:node:SettingsExam
 
 `tests/barn/test_settings_example.py` checks that the fields start at their defaults and
 save nothing, that a value set on the node is saved until reset, that `enabled` follows
-the library's setting until set on the node, and that the worker reads all three.
+the library's setting until set on the node, that the worker reads all three, and that a
+settings write makes the node run again.
 
 ### A library's settings
 
@@ -82,6 +83,12 @@ the Barns surface of the Properties editor with
 - **React with `_subscribe_field()` in `post_init()`.** It hears every writer: the
   panel, a reset, an edge into the promoted port. Keep the bag on the node, so the
   subscription lives as long as it.
+- **A settings write makes no data node run.** It dirties no port, whoever writes it, the
+  widget of a promoted inlet included; only an edge into a promoted inlet does. A data node
+  whose worker reads a field subscribes to it and calls
+  [`run_again()`](../../reference/api/BaseNode.md#run_again), as the example does;
+  otherwise it keeps its last result until one of its inlets changes
+  ([node canon](../nodes/node-canon.md#rules)).
 - **Seed a node's face with `promote_default=`, never with a promote in `post_init()`.**
   `post_init()` runs on every load, after the saved promotions are restored, so a
   promotion there comes back each time and the user's demotion never sticks.

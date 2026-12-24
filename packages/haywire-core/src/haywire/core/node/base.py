@@ -319,8 +319,11 @@ class BaseNode(NodeData):
 
         For a data node whose outlet hands out something it releases, such as a
         loaded model freed in ``on_shutdown()``: the next run computes the outlet
-        afresh instead of passing on the released object. No effect on control
-        nodes, which run whenever they are reached.
+        afresh instead of passing on the released object. Also for a data node
+        whose worker reads a setting or a config port: a write to either dirties
+        no port, so the node calls this when the value changes, from its
+        subscription to the setting or the config port's ``on_change``. No effect
+        on control nodes, which run whenever they are reached.
 
         Example::
 

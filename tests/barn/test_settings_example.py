@@ -7,7 +7,7 @@ from typing import Any, cast
 import pytest
 
 from haywire.core.graph.base import BaseGraph
-from tests.conftest import make_node
+from tests.conftest import make_edge, make_node, run_frame
 
 pytestmark = pytest.mark.integration
 
@@ -67,3 +67,27 @@ def test_the_worker_reads_the_settings(graph_with_library_system) -> None:
     assert _result(node, 1.5) == 3.5
     node.scale.enabled = False
     assert _result(node, 1.5) == 1.5
+
+
+def test_a_settings_write_makes_the_node_run_again(graph_with_library_system) -> None:
+    """A settings write dirties no port (#290): the node's subscription is what makes it run again."""
+    from haybale_testing.nodes.testbed.begin_play_probe import BeginPlayProbeNode
+    from haybale_testing.nodes.testbed.print_probe import PrintProbeNode
+
+    graph = graph_with_library_system
+    begin = make_node(graph, BeginPlayProbeNode.class_identity.registry_key)
+    printer = make_node(graph, PrintProbeNode.class_identity.registry_key)
+    wrapper = make_node(graph, _KEY)
+    node = cast(Any, wrapper.node)
+    make_edge(graph, begin.node_id, "exec", printer.node_id, "exec")
+    make_edge(graph, wrapper.node_id, "result", printer.node_id, "message")
+    graph.force_validation()
+    node.scale.enabled = True
+    node.ports["value"].set_value(1.5)
+
+    run_frame(graph)
+    assert node.ports["result"].get_value() == 3.0
+
+    node.scale.factor = 3.0
+    run_frame(graph)
+    assert node.ports["result"].get_value() == 4.5
