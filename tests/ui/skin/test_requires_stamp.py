@@ -21,7 +21,7 @@ from haywire.ui.panel.render_utils import render_settings
 from haywire.ui.skin.factory import SkinFactory
 from haywire.ui.skin.pin_render import add_pin_tooltip
 from tests.conftest import make_node
-from tests.ui.panel.render_ctx import make_render_ctx
+from tests.ui.panel.conftest import ctx, studio  # noqa: F401  # the panel folder's real session context
 
 pytestmark = pytest.mark.integration
 
@@ -124,11 +124,11 @@ def test_routeless_widget_is_not_stamped(library_system, graph, nicegui_slot_con
     assert _requires(_render_card(library_system, wrapper, None)) == {}
 
 
-def _render_panel(bag: Any, route: EditRoute | None) -> ui.element:
+def _render_panel(context: Any, bag: Any, route: EditRoute | None) -> ui.element:
     with Client(cast(Any, _noop_page), request=None):
         anchor = ui.column()
         with anchor:
-            render_settings(make_render_ctx(), bag, route=route)
+            render_settings(context, bag, route=route)
     return anchor
 
 
@@ -136,9 +136,9 @@ def _field_cells(anchor: ui.element) -> list[ui.element]:
     return [e for e in anchor.descendants() if "sf-widget" in e._classes]
 
 
-def test_a_panel_settings_widget_requires_edit(graph, route) -> None:
+def test_a_panel_settings_widget_requires_edit(graph, route, ctx) -> None:  # noqa: F811
     bag = cast(Any, make_node(graph, _SETTINGS_NODE).node).example
-    anchor = _render_panel(bag, route)
+    anchor = _render_panel(ctx, bag, route)
     stamped = [e for e in anchor.descendants() if stamped_mode(e) is not None]
     assert stamped
     assert {stamped_mode(e) for e in stamped} == {LevelMode.EDIT}
@@ -150,9 +150,9 @@ def test_a_panel_settings_widget_requires_edit(graph, route) -> None:
     assert any(e in _field_cells(anchor) for e in stamped)
 
 
-def test_a_panel_without_route_stamps_nothing(graph) -> None:
+def test_a_panel_without_route_stamps_nothing(graph, ctx) -> None:  # noqa: F811
     bag = cast(Any, make_node(graph, _SETTINGS_NODE).node).example
-    anchor = _render_panel(bag, None)
+    anchor = _render_panel(ctx, bag, None)
     assert _field_cells(anchor)
     assert not any(stamped_mode(e) is not None for e in anchor.descendants())
 

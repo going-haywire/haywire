@@ -1058,9 +1058,6 @@
   "call_asserts": 3,
   "mocks": 7
  },
- "tests/ui/panel/render_ctx.py": {
-  "mocks": 3
- },
  "tests/ui/panel/test_delete_node_panel_example.py": {
   "mocks": 1
  },
@@ -1079,9 +1076,6 @@
  },
  "tests/ui/panel/test_promoted_row_state.py": {
   "private": 1
- },
- "tests/ui/panel/test_registry_row_reset.py": {
-  "private": 2
  },
  "tests/ui/panel/test_ui_state_row_state.py": {
   "private": 7

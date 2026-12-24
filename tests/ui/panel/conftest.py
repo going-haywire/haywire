@@ -23,7 +23,6 @@ from haywire.core.session.context import SessionContext
 from tests.access_stubs import TierStub
 from tests.graph_editor.real_editor import Studio, discard_pages, studio_session
 from tests.ui.panel.on_panels import PanelLibrary, drop_panel_libraries, write_panel_library
-from tests.ui.panel.render_ctx import make_render_ctx
 
 
 @pytest.fixture
@@ -71,12 +70,3 @@ def panel_library(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Ca
     """
     yield lambda modules, registry=None: write_panel_library(tmp_path, monkeypatch, modules, registry)
     drop_panel_libraries()
-
-
-@pytest.fixture
-def render_ctx() -> SessionContext:
-    """``make_render_ctx()`` as a fixture, for tests that render inline.
-
-    See ``render_ctx.py`` for why the factory exists separately.
-    """
-    return make_render_ctx()

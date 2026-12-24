@@ -138,8 +138,11 @@ def _has_menu(row: ui.element) -> bool:
 
 def label_of(row: ui.element) -> str:
     """The text the row's label shows: the field's label and its marks (``•`` set, ``→`` promoted)."""
+    shown_cells = {id(el) for el in _outside_menu(row)}
     (cell,) = [el for el in row.descendants() if "sf-label" in el.classes]
-    (label,) = [el for el in cell.descendants() if isinstance(el, ui.label)]
+    # A registry row's menu sits in its label cell, its captions labels too; the browser shows
+    # them only on a right-click.
+    (label,) = [el for el in cell.descendants() if isinstance(el, ui.label) and id(el) in shown_cells]
     return label.text
 
 
