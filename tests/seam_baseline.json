@@ -1057,13 +1057,6 @@
  "tests/ui/panel/test_ui_state_row_state.py": {
   "private": 7
  },
- "tests/ui/properties_editor/test_event_bus_migration.py": {
-  "mocks": 11,
-  "private": 20
- },
- "tests/ui/properties_editor/test_toolbar_discovery.py": {
-  "private": 11
- },
  "tests/ui/skin/test_annotation_skin.py": {
   "private": 2
  },
