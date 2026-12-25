@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from haywire.core.errors.haywire_exception import HaywireException
-from haywire.core.errors.ledger import ErrorLedger, set_error_ledger
+from haywire.core.errors.ledger import ErrorLedger, get_error_ledger, set_error_ledger
 from haywire.core.library.identity import LibraryIdentity
 
 pytestmark = pytest.mark.unit
@@ -23,10 +23,11 @@ def _identity(lib_id: str = "testing") -> LibraryIdentity:
 
 @pytest.fixture
 def ledger():
+    previous = get_error_ledger()
     fresh = ErrorLedger(max_entries=5)
     set_error_ledger(fresh)
     yield fresh
-    set_error_ledger(None)
+    set_error_ledger(previous)
 
 
 def _exc(msg: str, **kwargs) -> HaywireException:
@@ -94,8 +95,12 @@ def test_log_registers_in_ambient_ledger(ledger):
 
 
 def test_log_without_ledger_does_not_crash():
+    previous = get_error_ledger()
     set_error_ledger(None)
-    _exc("no ledger").log()  # must not raise
+    try:
+        _exc("no ledger").log()  # must not raise
+    finally:
+        set_error_ledger(previous)
 
 
 # ----------------------------------------------------------------------
@@ -289,6 +294,7 @@ def test_first_retained_seq_tracks_min_surviving(ledger):
 
 def test_first_retained_seq_after_eviction():
     # max_entries=2: recording a 3rd evicts seq 1, so first retained is 2.
+    previous = get_error_ledger()
     small = ErrorLedger(max_entries=2)
     set_error_ledger(small)
     try:
@@ -298,7 +304,7 @@ def test_first_retained_seq_after_eviction():
         assert page.first_retained_seq == 2
         assert page.cursor == 3
     finally:
-        set_error_ledger(None)
+        set_error_ledger(previous)
 
 
 def _err(message: str) -> HaywireException:
