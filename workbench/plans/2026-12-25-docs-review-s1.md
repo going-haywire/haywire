@@ -31,7 +31,8 @@ mkdocs' loader: median 10 blocks a page, the slowest page 333 ms block by block.
 - **Dependencies:** `markdown`, `pymdown-extensions`, `markdown-it-py` and `ruamel.yaml`, each
   with a floor at the version tested (CS-I5), and `haybale-studio`, which the design's *What it
   is* names (decision 1). Nothing else: Pygments comes with NiceGUI, and the library uses it
-  only through `pymdownx.highlight`.
+  only through `pymdownx.highlight`. `pymdown-extensions` needs 10.21.2: library CI's floors job
+  found that 10.21.0 breaks highlighting with Pygments 2.20.
 - **`haybale.toml`:** label *Docs Review*, a description and tags; `linked_libraries` stays
   empty, since the library imports no other library.
 - **Layout:** `states/docs_site_state.py`, `editors/docs_menu_editor.py`,
@@ -184,7 +185,9 @@ from the umbrella's copy, its main folder on `master`, not this branch. Without 
 (`uv run --frozen`), whose sync leaves a package installed beside the lock in place.
 
 So, with no change to core, the umbrella or the design: in this plan's core worktree,
-`uv pip install -e <library worktree>/barn/haybale-docs-review` into its environment, then
+`uv pip install --no-deps -e <library worktree>/barn/haybale-docs-review` into its environment,
+and `ruamel.yaml`, the one requirement core's lock lacks (without `--no-deps`, uv takes core's
+packages from the library's own sources, the main folder, over the worktree's), then
 `python3 dev/scripts/studio.py start` with `haywire-studio` left off the `PATH`. That studio has
 core's libraries and this branch's, edited live through hot reload, and no other org library; a
 worktree's studio opens no graph, so nothing misses them. The next `uv sync` there removes the
