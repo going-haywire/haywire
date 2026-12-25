@@ -67,9 +67,22 @@ def render_quickref(doc: LibraryDoc) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render_overview(doc: LibraryDoc) -> str:
-    """Human catalog: labels + intent, nodes grouped by menu category."""
+def render_overview(doc: LibraryDoc, notes: str = "") -> str:
+    """Human catalog: the title, the description, the notes page, then the components by label.
+
+    Nodes are grouped by menu category. ``notes`` is the library's notes page, placed
+    verbatim between the description and the catalog with no heading of its own; an
+    empty or blank one leaves the page as if there were none.
+    """
     lines = [f"# {doc.label}", "", doc.description, ""]
+    if notes.strip():
+        lines += [notes.strip(), ""]
+    return "\n".join(lines + _catalog(doc)).rstrip() + "\n"
+
+
+def _catalog(doc: LibraryDoc) -> list[str]:
+    """The overview's component lines: nodes by menu category, then each other kind by label."""
+    lines: list[str] = []
     nodes = [c for c in _visible(doc) if c.kind == "node"]
     if nodes:
         lines.append("## Nodes")
@@ -90,7 +103,7 @@ def render_overview(doc: LibraryDoc) -> str:
         for c in sorted(recs, key=lambda r: r.label):
             lines.append(f"- **{c.label}** — {c.description}")
         lines.append("")
-    return "\n".join(lines).rstrip() + "\n"
+    return lines
 
 
 def render_component(rec: ComponentRecord) -> str:
@@ -242,7 +255,7 @@ def naming_report(doc: LibraryDoc) -> list[str]:
 
 
 def _catalog_body(doc: LibraryDoc) -> str:
-    """The README catalog is the OVERVIEW catalog (labels), minus its H1 title."""
+    """The README catalog: the overview without its title and notes, which the README places itself."""
     body = render_overview(doc)
     return body.split("\n", 1)[1].lstrip("\n") if "\n" in body else body
 

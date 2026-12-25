@@ -282,9 +282,11 @@ means the same thing wherever the library lands.
 A declared file that does not exist fails preflight, with a fix that scans the
 package root for `*.md` and offers what it finds.
 
-The Library Detail shows the page in its *Notes* tab, beside the generated
-`OVERVIEW.md`, never in its place; an agent reads it with
-`haybale-marketplace_get_library_docs page=notes`.
+`haywire docs` copies the page into the generated `README.md`, after the title, and into
+`OVERVIEW.md`, between the description and the component catalog, with no heading of its
+own; without `notes` it reads `NOTES.md`, if there is one. The Library Detail also shows
+the page in its *Notes* tab, beside the generated `OVERVIEW.md`, never in its place; an
+agent reads it with `haybale-marketplace_get_library_docs page=notes`.
 
 ### `[deprecated]`
 

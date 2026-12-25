@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from haywire.core.library.kinds import kind_registry_map
 from haywire.core.node.inspector import PortInfo, SettingInfo
 from haywire_studio.packaging.docs.model import ComponentRecord, LibraryDoc
@@ -64,6 +66,25 @@ def test_overview_uses_labels_not_keys_and_excludes_hidden():
     assert "Resize" in out  # humans see labels
     assert "lib:node:resize" not in out  # keys are agent-only
     assert "Reroute" not in out  # hidden excluded
+
+
+def test_a_notes_page_comes_between_the_description_and_the_catalog():
+    """The notes page reads as the library's introduction in the Overview tab (#331)."""
+    out = render_overview(_doc(), notes="## Getting started\nWire a Resize after a Load.")
+    order = ["# Lib", "A lib", "## Getting started", "Wire a Resize after a Load.", "**Resize**"]
+    assert [out.index(part) for part in order] == sorted(out.index(part) for part in order)
+
+
+@pytest.mark.parametrize("notes", ["", " \n\n"])
+def test_an_overview_without_a_notes_page_is_unchanged(notes):
+    """A library with no notes page, or a blank one, gets the overview it got before #331.
+
+    A characterization test: the expected page is the output of ``render_overview`` before #331.
+    """
+    assert (
+        render_overview(_doc(), notes=notes)
+        == "# Lib\n\nA lib\n\n## Nodes\n### Image\n- **Resize** — Resize an image\n"
+    )
 
 
 def test_render_component_node_lists_ports():
