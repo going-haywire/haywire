@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); slices S0–S7 open |
+| Status | decided 2026-12-24 (round 1, 2026-12-17: 1 c 2 b 3 a 4 a 5 a 6 a 7 a 8 a 10 b 12 a 13 a 14 b; round 1b: 9 b 9.1 a 9.2 a 9.3 a 11 c 15 a; round 2: 16 a 17.1 a 17.2 a 17.3 a 18.1 a 18.2 a 19 a 20 a 21 a 22.1 a 22.2 a); S0 landed 2026-12-25, S1–S7 open |
 | Issue | [#548](https://github.com/going-haywire/haywire/issues/548), follows the stopped artifact trial [#470](https://github.com/going-haywire/haywire/issues/470) (its log is the first input) |
 
 ## Problem
@@ -510,7 +510,7 @@ be created.
 
 | Slice | What | State |
 |---|---|---|
-| S0 Repository | the org repository, its scaffold and CI, the umbrella's entry (round 2, 22.1) | open |
+| S0 Repository | the org repository, its scaffold and CI, the umbrella's entry (round 2, 22.1) | landed 2026-12-25 ([plan](2026-12-25-docs-review-s0.md)): first commit [f3f8ded](https://github.com/going-haywire/haybale-docs-review/commit/f3f8dedd709b293d5c98dc806ef8bbdb5abc71f7), CI [green](https://github.com/going-haywire/haybale-docs-review/actions/runs/51759931925); umbrella [#5](https://github.com/going-haywire/umbrella/pull/5); rulesets and the T3 project set up |
 | S1 Read | the library and its optionality test; the page view with the site's renderer and the block map; the menu as a page picker | open |
 | S2 Comment | anchors, threads, storage, re-anchoring, the outdated list | open |
 | S3 Agent | Farmhand tools: list, reply, resolve, reveal, read a page (9) | open |
