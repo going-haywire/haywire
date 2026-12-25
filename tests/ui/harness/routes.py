@@ -2693,7 +2693,8 @@ def register_routes(library_service) -> None:
     # promoted to an inlet) and a Menu on stage, the slider wired into a Float
     # Number off stage, and a Float Slider whose value is not operable (its
     # widget needs edit). Polled echoes show what the number's inlet and the
-    # menu's outlet hold. Backs test_widget_nodes.py.
+    # menu's outlet hold; a button reads the inlet on demand, another sets the
+    # slider's value to 0.25. Backs test_widget_nodes.py.
     # -------------------------------------------------------------------------
 
     @ui.page("/graph-widget-nodes")
@@ -2779,6 +2780,19 @@ def register_routes(library_service) -> None:
 
         _refresh()
         ui.timer(0.2, _refresh)
+        # Off the stage's cards, so they never take a drag meant for a card.
+        with ui.row().classes("fixed bottom-0 right-0 z-50 gap-1"):
+            # On demand, unlike the polled echo: the label holds only what the inlet held at the click.
+            read = ui.label().props('data-testid="read-downstream"')
+
+            def _read() -> None:
+                read.set_text(repr(number.node.ports["in"].get_value()))
+
+            ui.button("read", on_click=_read).props('dense size=xs data-testid="read-downstream-button"')
+            # Another writer of the slider's value, while the slider is shown.
+            ui.button("set slider", on_click=lambda: slider.node.ports["value"].set_value(0.25)).props(
+                'dense size=xs data-testid="set-slider"'
+            )
         _mount_graph_canvas(
             library_service,
             graph,

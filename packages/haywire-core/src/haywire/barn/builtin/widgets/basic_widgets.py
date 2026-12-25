@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from nicegui import run, ui
+from nicegui.events import ValueChangeEventArguments
 
 from haywire.barn.builtin.types import INT
 from haywire.core.types.utils import resolve_options
@@ -228,20 +229,39 @@ class ButtonWidget(BaseWidget):
             self._button.props(remove="loading")
 
 
+class _Slider(ui.slider):
+    """A ``ui.slider`` that keeps the value the user drags it to.
+
+    With NiceGUI's loopback the server sends back each value the browser reports,
+    and QSlider shows a value it receives even mid-drag: a late one becomes the
+    value the release commits. Without it the browser keeps its own value; the
+    server still sends a value the browser did not report, such as another
+    writer's or a refused edit's.
+    """
+
+    LOOPBACK = False
+
+
 @widget(description="slider widget")
 class SliderWidget(BaseWidget):
     """Horizontal slider widget for numeric ports.
 
-    Config options (via ``SliderWidget.config(properties={...})``):
+    Config options (via `SliderWidget.config(properties={...})`):
 
-    - ``min`` (int | float): Minimum value (default: ``0``).
-    - ``max`` (int | float): Maximum value (default: ``100``).
-    - ``step`` (int | float): Step increment (default: ``1``).
+    - `min` (int | float): Minimum value (default: `0`).
+    - `max` (int | float): Maximum value (default: `100`).
+    - `step` (int | float): Step increment (default: `1`).
 
-    Example::
+    A drag sets the value as it goes, and on release sets the value the slider shows.
+    A port picks the range with `config()`:
 
-        SliderWidget.config(properties={'min': -1.0, 'max': 1.0, 'step': 0.01})
+    ```python
+    SliderWidget.config(properties={'min': -1.0, 'max': 1.0, 'step': 0.01})
+    ```
     """
+
+    # True while on_model_changed() shows the model, so the slider's change then is no edit.
+    _showing_model = False
 
     def build(self) -> Any:
         props = self._config.get("properties", {})
@@ -254,13 +274,29 @@ class SliderWidget(BaseWidget):
 
         default = float(props.get("min", 0))
         slider = self.bind(
-            ui.slider(**kwargs).classes("w-full text-xs").props("label-always"),
+            _Slider(**kwargs).classes("w-full text-xs").props("label-always"),
             converter=PrimitiveUnwrappingConverter(default_value=default),
+            one_way=True,
         )
-        # ui.slider updates its own value through a throttle, so the binding's read
-        # can lag a fast drag; the drag-end event carries the final value.
+        # bind() only shows the model: it reads slider.value on each browser update, before the
+        # slider's throttle has passed the update on. The model follows slider.value as it
+        # changes, and takes the release's value, which QSlider sends only when it differs
+        # from the value the drag began at.
+        slider.on_value_change(self._on_slider_value)
         slider.on("change", lambda e: self.set_value(e.args))
         return slider
+
+    def _on_slider_value(self, event: ValueChangeEventArguments) -> None:
+        if not self._showing_model:
+            self.set_value(event.value)
+
+    def on_model_changed(self, value: Any) -> None:
+        """Show *value*; a value the slider clamps to its range is shown, not written."""
+        self._showing_model = True
+        try:
+            super().on_model_changed(value)
+        finally:
+            self._showing_model = False
 
 
 @widget(description="menu widget")
