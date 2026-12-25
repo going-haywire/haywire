@@ -58,8 +58,8 @@ uv downloads the Python Haywire needs (3.12) by itself; nothing else is required
 
 3. Tell the person to open a new agent session **in the project folder**. Claude Code asks once
    whether to trust a new folder; until the person accepts, it also asks before each tool of the
-   bridge. There the Farmhand
-   bridge connects the session to the studio: the studio's tools appear while it runs, and the
+   bridge. There the Farmhand bridge connects the session to the studio: the studio's tools appear
+   while it runs (a studio already running is in the session's first list of tools), and the
    bridge's instructions list the pages to read for each kind of task. `farmhand_studio_status`
    says why the tools are missing when they are.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import time
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from haywire.core.access import AccessTier
 from haywire.core.docs.links import LINK_RE
 from haywire.core.docs.tree import front_matter, served_docs
 from haywire_studio.auth.operations import add_agent
+from haywire_studio.farmhand import bridge as bridge_module
 from haywire_studio.farmhand.bridge import (
     CONNECT_TOOL,
     STATUS_TOOL,
@@ -205,6 +207,57 @@ def test_the_studio_s_tools_appear_when_it_comes_up_and_go_when_it_stops(tmp_pat
     assert not result.isError
     assert connected.startswith(f"Connected to the studio at http://127.0.0.1:{farmhand_server.port}/mcp/")
     assert notes.count("ToolListChangedNotification") >= 2
+
+
+async def _tool_names(session) -> set[str]:
+    return {t.name for t in (await session.list_tools()).tools}
+
+
+@pytest.mark.timeout(120)
+def test_the_first_list_holds_the_tools_of_a_studio_already_running(tmp_path, farmhand_server, monkeypatch):
+    """A harness that reads the list only once still gets the studio's tools (#328)."""
+    # A cap far above any connection time: the list must wait for the connection, not the cap.
+    monkeypatch.setattr(bridge_module, "FIRST_LIST_WAIT_S", 60.0)
+    _sidecar(tmp_path, port=farmhand_server.port)
+    bridge = Bridge(tmp_path, poll_s=0.05)
+
+    async def scenario(session, _notes):
+        return await _tool_names(session)
+
+    tools = _bridge_session(bridge, scenario)
+    assert {STATUS_TOOL, CONNECT_TOOL, "haybale-studio_status"} <= tools
+
+
+@pytest.mark.parametrize("studio", ["none", "needs a missing token"])
+def test_the_first_list_does_not_wait_when_there_is_nothing_to_connect_to(tmp_path, monkeypatch, studio):
+    """With no studio, or one whose token the roster lacks, the first attempt ends at once (#328)."""
+    monkeypatch.setattr(bridge_module, "FIRST_LIST_WAIT_S", 60.0)
+    if studio == "needs a missing token":
+        _sidecar(tmp_path, port=8136, auth_required=True)
+    bridge = Bridge(tmp_path, document=tmp_path / "security.json", poll_s=0.05)
+
+    async def scenario(session, _notes):
+        with anyio.fail_after(5.0):
+            return await _tool_names(session)
+
+    assert _bridge_session(bridge, scenario) == {STATUS_TOOL, CONNECT_TOOL}
+
+
+def test_the_first_list_waits_for_a_studio_that_does_not_answer_only_up_to_the_cap(tmp_path, monkeypatch):
+    """A sidecar naming a hung studio holds the harness's first list no longer than the cap (#328)."""
+    monkeypatch.setattr(bridge_module, "FIRST_LIST_WAIT_S", 0.3)
+    with socket.socket() as hung:
+        # Listening and never accepting: the connection is made, no answer ever comes.
+        hung.bind(("127.0.0.1", 0))
+        hung.listen()
+        _sidecar(tmp_path, port=hung.getsockname()[1])
+        bridge = Bridge(tmp_path, poll_s=0.05)
+
+        async def scenario(session, _notes):
+            with anyio.fail_after(5.0):
+                return await _tool_names(session)
+
+        assert _bridge_session(bridge, scenario) == {STATUS_TOOL, CONNECT_TOOL}
 
 
 def _developer_project(tmp_path: Path) -> Path:
