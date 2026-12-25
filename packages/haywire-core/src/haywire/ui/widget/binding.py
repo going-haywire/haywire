@@ -142,14 +142,26 @@ class PropertyBinding:
     # ========================================================================
 
     def _setup_view_to_model(self) -> None:
-        """Setup View → Model data flow (immediate update on the target event)."""
+        """Write the element's value to the model on each target event, until ``deactivate()``.
+
+        After ``deactivate()`` the element's events reach nothing, though the listener
+        stays on the element until the element is deleted.
+        """
         handler = self._create_immediate_handler()
+        armed = True
+
+        def on_view_event(e: Any) -> None:
+            if armed:
+                handler(e)
+
+        def disarm() -> None:
+            nonlocal armed
+            armed = False
+
         assert self._ui_element is not None
-        ui_element = self._ui_element
-        ui_element.on(self.target_event, handler)
-        self._cleanup_callbacks.append(
-            lambda: self._safe_remove_handler(ui_element, self.target_event, handler)
-        )
+        # NiceGUI 4 has no public way to take a listener off an element, so cleanup disarms it.
+        self._ui_element.on(self.target_event, on_view_event)
+        self._cleanup_callbacks.append(disarm)
 
     def _create_immediate_handler(self) -> Callable:
         """Create immediate update handler"""
@@ -244,15 +256,6 @@ class PropertyBinding:
     # ========================================================================
     # CLEANUP
     # ========================================================================
-
-    def _safe_remove_handler(self, ui_element: Any, event: str, handler: Callable) -> None:
-        """Safely remove event handler"""
-        try:
-            if hasattr(ui_element, "off"):
-                ui_element.off(event, handler)
-        except Exception:
-            # Teardown: the element is going away with its handlers.
-            logger.debug("removing %s handler failed", event, exc_info=True)
 
     def deactivate(self) -> None:
         """Deactivate binding and cleanup resources"""
