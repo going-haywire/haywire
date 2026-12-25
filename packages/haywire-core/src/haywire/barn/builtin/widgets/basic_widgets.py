@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from nicegui import run, ui
+from nicegui.events import ValueChangeEventArguments
 
 from haywire.barn.builtin.types import INT
 from haywire.core.types.utils import resolve_options
@@ -228,11 +229,6 @@ class ButtonWidget(BaseWidget):
             self._button.props(remove="loading")
 
 
-# ui.slider's own throttle (``Slider.__init__`` in NiceGUI): the widget's model write runs at
-# the same pace, so the model holds the value NiceGUI holds and showing it sends the browser nothing.
-_SLIDER_THROTTLE = 0.05
-
-
 class _Slider(ui.slider):
     """A ``ui.slider`` that keeps the value the user drags it to.
 
@@ -264,6 +260,9 @@ class SliderWidget(BaseWidget):
     ```
     """
 
+    # True while on_model_changed() shows the model, so the slider's change then is no edit.
+    _showing_model = False
+
     def build(self) -> Any:
         props = self._config.get("properties", {})
         kwargs: dict[str, Any] = {
@@ -279,12 +278,25 @@ class SliderWidget(BaseWidget):
             converter=PrimitiveUnwrappingConverter(default_value=default),
             one_way=True,
         )
-        # bind() only shows the model: it reads slider.value after an event, which lags a drag
-        # by the throttle. The model takes each event's own value, and the release's, which
-        # QSlider sends only when it differs from the value the drag began at.
-        slider.on("update:modelValue", lambda e: self.set_value(e.args), throttle=_SLIDER_THROTTLE)
+        # bind() only shows the model: it reads slider.value on each browser update, before the
+        # slider's throttle has passed the update on. The model follows slider.value as it
+        # changes, and takes the release's value, which QSlider sends only when it differs
+        # from the value the drag began at.
+        slider.on_value_change(self._on_slider_value)
         slider.on("change", lambda e: self.set_value(e.args))
         return slider
+
+    def _on_slider_value(self, event: ValueChangeEventArguments) -> None:
+        if not self._showing_model:
+            self.set_value(event.value)
+
+    def on_model_changed(self, value: Any) -> None:
+        """Show *value*; a value the slider clamps to its range is shown, not written."""
+        self._showing_model = True
+        try:
+            super().on_model_changed(value)
+        finally:
+            self._showing_model = False
 
 
 @widget(description="menu widget")

@@ -64,9 +64,11 @@ that the knob follows the port, and that turning the knob writes the port.
   every value the browser reports back to it, and a Quasar control shows a value it
   receives even mid-drag, so a late echo becomes the value the release commits. On an
   element that throttles its updates, such as `ui.slider`, turn loopback off with a
-  subclass (`LOOPBACK = False`), and write the model from each event's own value at the
-  element's throttle: [`bind()`](../../reference/api/BaseWidget.md#bind) reads the
-  element's value after the event, which lags the drag.
+  subclass (`LOOPBACK = False`). Write the model when the element's value changes
+  (`on_value_change`), except for the changes your own `on_model_changed()` makes:
+  [`bind()`](../../reference/api/BaseWidget.md#bind) reads the element's value on each
+  browser update, before the throttle has passed the update on, and a write from a
+  second throttled listener can drift from the element's value and be sent back.
   [`SliderWidget`](../../reference/api/SliderWidget.md) does both.
 - **Override `_on_cleanup()`, never `cleanup()`.** `cleanup()` drops the subscription
   and the bindings before it calls `_on_cleanup()`; an override of `cleanup()` can
