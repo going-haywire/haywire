@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from haybale_audio.dsp.buffer import PullBuffer
+from haybale_audio.dsp.buffer import CATCH_UP_SECONDS, PullBuffer
 from haybale_audio.dsp.mix import mix
 from haybale_audio.value import AudioBlock
 from tests.conftest import make_edge, make_node
@@ -477,11 +477,49 @@ def test_after_a_skip_the_sources_catch_up_is_cut_to_what_the_input_held():
     buf.skip()  # it ticks at its pace again: it skipped the rest
     for _ in range(round(1.0 / STEP)):  # the source's catch-up comes after
         buf.write(_block(0.5))
-    _play(buf, 0.1)
+    _play(buf, CATCH_UP_SECONDS + 0.05)  # through the skip's window, as far as a refill would run
 
     assert buf.depth <= buf.target, "the hold is not kept as latency"
     assert _ms(buf.skipped) > 900
     assert buf.restarts == 0
+    assert buf.last_refill is None, "an input cut back to what it held plays on: no refill (#491)"
+
+
+def _left_behind(buf: PullBuffer, blocks: int) -> None:
+    """A hold the clock skipped, after which the source's own skip left it ``blocks`` behind (#491)."""
+    buf.note_wait(1.381)
+    buf.read(BLOCK)  # the clock's one tick after the hold
+    buf.write(_block(0.5))
+    buf.skip()  # the clock ticks at its pace again: it skipped the rest
+    for _ in range(blocks):  # the source skipped its backlog later, and further
+        buf.read(BLOCK)
+
+
+@pytest.mark.unit
+def test_an_input_left_more_than_two_blocks_below_after_a_skip_refills_at_the_windows_end():
+    """Left below, it ran dry at the next wait longer than it held, for ~35 s (#491)."""
+    buf = _input()
+    _play(buf, 2.0)
+    steady = buf.depth
+    _left_behind(buf, 3)
+
+    _play(buf, CATCH_UP_SECONDS + 0.05)  # the window, and the refill's 3 blocks with a margin
+
+    assert abs(buf.depth - steady) < BLOCK, "it holds its depth again"
+    assert buf.refilled > 2 * BLOCK, "by playing silence for what it stood below"
+
+
+@pytest.mark.unit
+def test_an_input_within_two_blocks_below_after_a_skip_plays_on():
+    """Two blocks are a consumer's jitter: a refill there would be a gap for nothing (#491)."""
+    buf = _input()
+    _play(buf, 2.0)
+    _left_behind(buf, 2)
+
+    _play(buf, CATCH_UP_SECONDS + 0.05)
+
+    assert buf.last_refill is None, "it played every read"
+    assert buf.refilled == 0
 
 
 @pytest.fixture
@@ -527,6 +565,37 @@ def test_after_a_wait_the_tick_clock_skipped_each_input_skips_its_sources_catch_
     assert buffer.depth <= buffer.target, "the hold is not kept as latency"
     skips = [r for r in caplog.records if round(_ms(buffer.skipped)) in _numbers(r.getMessage())]
     assert skips, "what it skipped is logged"
+
+
+@pytest.mark.integration
+def test_an_inputs_refill_after_a_skip_is_logged_and_is_not_a_dropout(
+    graph_with_library_system, ticks, caplog
+):
+    """The refill replaces a dropout at a later wait, so the status does not count it (#491)."""
+    g = graph_with_library_system
+    mixer = _mixer(g)
+    (event,) = _sources(g, mixer, 1)
+    tick = _ticker(mixer, ticks)
+    for _ in range(200):
+        event.out("audio", _block(0.4))
+        tick(STEP)
+
+    with caplog.at_level(logging.WARNING, logger="haybale_audio.nodes.audio_mixer"):
+        event.out("audio", _block(0.4))
+        tick(1.381)  # an Audio Clock's one tick after the hold
+        for _ in range(4):  # it ticks at its pace again; the File Player skipped its backlog later
+            tick(STEP)
+        for _ in range(220):
+            event.out("audio", _block(0.4))
+            tick(STEP)
+
+    buffer = mixer.node.hb_buffers[0]
+    assert buffer.refilled > 2 * BLOCK
+    assert buffer.restarts == 0
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert [line for line in lines if round(_ms(buffer.refilled)) in _numbers(line)], (
+        "the refill's silence is logged"
+    )
 
 
 @pytest.mark.integration
