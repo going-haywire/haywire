@@ -245,15 +245,22 @@ structural, not a user-swappable colour.
 Every app-global layer that portals to `<body>` and so genuinely competes.
 Derived from **one** external constant: Quasar hardcodes `QMenu` and `QDialog`
 both at **6000** and arbitrates between them by DOM order. Quasar exposes no
-custom property for this, so the app restates it and every rung is arithmetic
-on it.
+custom property for this, so the app restates it as `--hw-z-quasar-interaction`
+and every other rung is a `calc()` on it: a Quasar upgrade that moves the tier
+is one edit, in `shell.py`. Each rung is read by what it stacks: the `Popup`'s
+two by `popup.vue`, the flyout's by `.hw-menu-over-menu` and `flyout.FLYOUT_Z`.
+Their literal fallbacks (`var(--hw-z-popup, 5001)`) apply only on a page
+without the shell's stylesheet.
 
 | Layer                       | Value | Use for                                          |
 | --------------------------- | ----- | ------------------------------------------------ |
-| `--hw-z-popup-backdrop`     | 5000  | A `Popup`'s overlay / backdrop                   |
-| `--hw-z-popup`              | 5001  | The `Popup` card                                 |
+| `--hw-z-popup-backdrop`     | 5000 (interaction − 1000) | A `Popup`'s overlay / backdrop |
+| `--hw-z-popup`              | 5001 (interaction − 999)  | The `Popup` card               |
 | `--hw-z-quasar-interaction` | 6000  | *External.* `QMenu`, `QDialog` — Quasar's own    |
-| `--hw-z-menu-over-menu`     | 6001  | A flyout: a `QMenu` opened from inside a `QMenu` |
+| `--hw-z-menu-over-menu`     | 6001 (interaction + 1)    | A flyout: a `QMenu` opened from inside a `QMenu` |
+
+The card stacks inside its overlay, so against the rest of the page a `Popup`
+sits at the backdrop's rung.
 
 **`Popup` sits below the interaction tier on purpose.** That is what makes a
 plain `ui.context_menu()`, `ui.select` or colour picker inside a `Popup` work
@@ -335,15 +342,20 @@ Disabled elements use reduced opacity. No other visual treatment is applied.
 | Input, select      | `opacity: 0.5; pointer-events: none` |
 | Icon action button | `opacity: 0.4; pointer-events: none` |
 | Surface button     | `opacity: 0.3; pointer-events: none` |
-| Menu row (`hui.submenu_row` / `hui.flyout`, disabled or retroactively greyed) | `opacity: 0.4; pointer-events: none` |
+| Menu row (`hui.menu_row` / `hui.submenu_row`, `enabled=False`) | `opacity: 0.4; cursor: default` |
+| Menu anchor greyed retroactively (`hui.submenu_row` / `hui.flyout` whose body drew nothing) | `opacity: 0.4; pointer-events: none` |
 
-**Rule:** Always set both `opacity` and `pointer-events: none` together.
+**Rule:** Always set both `opacity` and `pointer-events: none` together, except
+on a disabled menu row. That row keeps its pointer events so its `tooltip=`
+still opens and says why it is greyed; nothing else needs them off, since its
+`on_click` is never wired (§8.8b). A submenu anchor greyed *retroactively*,
+after its flyout body drew nothing, turns pointer events off: that is what
+keeps the empty flyout from opening on hover (see
+`.insights/feedback_nicegui_nested_menu_flyouts.md`, "Sibling-group ownership
+and retroactive greying"). Both read identically to the user.
+
 Never use a grey fill or border change to indicate disabled state — opacity
-is the single, consistent signal. A menu row follows the same rule whether it
-was constructed `enabled=False` or greyed *retroactively* after its flyout
-body drew nothing (see `.insights/feedback_nicegui_nested_menu_flyouts.md`,
-"Sibling-group ownership and retroactive greying") — both read identically to
-the user, and neither ever gets a grey fill.
+is the single, consistent signal.
 
 **Rule:** Quasar's `:disable` prop handles both correctly for `QBtn` and
 `QInput`. Prefer it over manual class application where available.
@@ -1049,8 +1061,8 @@ hui.menu_row("Copy", icon=hui.icon.copy, on_click=self._copy, command=Copy)  # �
 ```
 
 `command=` names the `EditorCommand` the row performs, only to draw its first
-default shortcut as the suffix (`hui.key_hint`, §8.23); `on_click` still does the
-work. `hui.icon_action(..., tooltip="Copy", command=Copy)` appends the shortcut to
+default shortcut as the suffix (`hui.key_hint`, §8.23 *Keyboard shortcut
+suffix*); `on_click` still does the work. `hui.icon_action(..., tooltip="Copy", command=Copy)` appends the shortcut to
 the tooltip instead (`Copy (Ctrl+C)`, in the non-macOS spelling on every
 platform, since a tooltip is plain text); without a `tooltip` there is nothing to
 append to.
@@ -1337,7 +1349,7 @@ A standard dropdown select, pre-configured for panel use.
 
 **Visual rules:**
 
-- Props: `dense outlined`
+- Props: `dense` (the standard variant, neither `outlined` nor `filled`)
 - Classes: `text-sm`
 - `min-width: 160px` by default (override via `min_width=`)
 - `options` accepts a list (value == label) or a dict (value → label)
@@ -1449,7 +1461,9 @@ the `.hw-menu-row` block and its `--hw-menu-row-*` tokens (§2.8a):
 - Padding: `0.25rem 0.5rem`, `rounded` (4px), never wrapping
 - Text / icon / hover: `--hw-menu-row-*`, falling back to `--hw-text-body`,
   `--hw-text-dim`, `--hw-bg-hover`
-- Disabled: `opacity: 0.4; pointer-events: none`
+- Disabled: `opacity: 0.4; cursor: default`, keeping pointer events so a
+  tooltip opens; an anchor greyed because its flyout drew nothing:
+  `opacity: 0.4; pointer-events: none` (§2.11, §8.8b)
 - Keyboard shortcut suffix: `text-xs hw-text-dim ml-auto font-mono`, drawn by
   `hui.menu_row(..., command=Copy)` or, outside a menu row, `hui.key_hint(Copy)` /
   `hui.combo_hint("Mod+Shift+Z")` — never hand-rolled. The helpers draw the

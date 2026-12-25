@@ -3231,6 +3231,28 @@ def register_routes(library_service) -> None:
         _stamp_synced()
 
     # -------------------------------------------------------------------------
+    # GET /popup-select
+    #
+    # A centred Popup, 320px square, on the app's stylesheet (theme and
+    # STATIC_CSS, which holds the overlay ladder), opened by #open-popup. At
+    # the top of its card a hui.select_field (.popup-select) of five options,
+    # whose menu opens down over the card. Backs test_popup_menu_stacking.py.
+    # -------------------------------------------------------------------------
+
+    @ui.page("/popup-select")
+    async def popup_select_page():
+        from haywire.ui.components.popup import Popup
+
+        if theme_css:
+            ui.add_css(theme_css)
+        popup = Popup(width="320px", height="320px")
+        with popup:
+            # A class, not a data attribute: Quasar moves a select's attributes off its root.
+            hui.select_field(options=[f"option {n}" for n in range(1, 6)]).classes("popup-select")
+        ui.button("open popup", on_click=popup.open).props('id="open-popup"')
+        _stamp_synced()
+
+    # -------------------------------------------------------------------------
     # GET /flow-meter
     #
     # A haystack row's flow meter (FlowMeterView) fed one fixed reading: two execution groups,

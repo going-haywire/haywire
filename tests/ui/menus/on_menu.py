@@ -181,22 +181,29 @@ def stacking(value: str) -> int:
 
     ``value`` is a ``z-index`` as an element carries it: a number, ``var(--x, fallback)`` or
     ``calc(<that> + n)``. Each ``var()`` takes the value the shell's ``:root`` gives it
-    (``STATIC_CSS``, the stylesheet the shell serves), its fallback when there is none.
+    (``STATIC_CSS``, the stylesheet the shell serves), itself resolved the same way, and its
+    fallback when there is none.
     """
     from haywire.ui.app.shell import STATIC_CSS
 
-    root = dict(re.findall(r"(--hw-z-[a-z-]+):\s*(\d+);", STATIC_CSS))
-    text = value.split("z-index:")[-1].strip().rstrip(";").strip()
+    root = dict(re.findall(r"(--hw-z-[a-z-]+):\s*([^;]+);", STATIC_CSS))
 
-    def resolve(match: re.Match[str]) -> str:
-        return root.get(match.group(1)) or match.group(2)
+    def resolve(text: str) -> int:
+        text = text.strip()
+        var = re.fullmatch(r"var\(\s*(--[a-z-]+)\s*(?:,\s*(.+?))?\s*\)", text)
+        if var is not None:
+            name, fallback = var.group(1), var.group(2)
+            if name in root:
+                return resolve(root[name])
+            assert fallback is not None, f"{name} is not on the shell's :root and has no fallback"
+            return resolve(fallback)
+        calc = re.fullmatch(r"calc\(\s*(.+)\s+([+-])\s+(\d+)\s*\)", text)
+        if calc is not None:
+            left, right = resolve(calc.group(1)), int(calc.group(3))
+            return left + right if calc.group(2) == "+" else left - right
+        return int(text)
 
-    text = re.sub(r"var\(\s*(--[a-z-]+)\s*,\s*(\d+)\s*\)", resolve, text)
-    calc = re.fullmatch(r"calc\(\s*(\d+)\s*([+-])\s*(\d+)\s*\)", text)
-    if calc is not None:
-        left, sign, right = int(calc.group(1)), calc.group(2), int(calc.group(3))
-        return left + right if sign == "+" else left - right
-    return int(text)
+    return resolve(value.split("z-index:")[-1].strip().rstrip(";"))
 
 
 def open_by_click(user: User, anchor: ui.element) -> FlyoutMenu:

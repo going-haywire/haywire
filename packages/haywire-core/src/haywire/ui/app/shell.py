@@ -141,23 +141,25 @@ STATIC_CSS = (
     # so genuinely competes. NOT theme tokens: stacking order is structural,
     # not a user-swappable colour. See design-guide.md §2.9.
     #
-    # Derived from ONE external constant, --hw-z-quasar-interaction (6000):
+    # Derived from one external constant, --hw-z-quasar-interaction (6000):
     # Quasar hardcodes QMenu and QDialog both at 6000 and arbitrates between
     # them by DOM order. It exposes no custom property for this, so the app
-    # restates it here and every rung below is arithmetic on it — a Quasar
-    # upgrade that moves the tier is one edit.
+    # restates it here and every rung below is a calc() on it, read by
+    # popup.vue (the popup's rungs) and .hw-menu-over-menu / flyout.FLYOUT_Z:
+    # a Quasar upgrade that moves the tier is one edit. Their literal
+    # fallbacks apply only on a page without this stylesheet.
     #
-    # The ladder deliberately stops below Quasar's FEEDBACK tier (QTooltip
-    # 9000, QNotification 9500): a toast or tooltip must stay visible over
-    # any app overlay. 9000 is the budget, not a rung.
+    # The ladder stops below Quasar's feedback tier (QTooltip 9000,
+    # QNotification 9500): a toast or tooltip stays visible over any app
+    # overlay. 9000 is the budget, not a rung.
     #
-    # Popup sits BELOW the interaction tier on purpose — that is what lets a
-    # plain ui.context_menu()/ui.select inside a Popup work with no lift.
+    # A Popup sits below the interaction tier, so a plain ui.context_menu() or
+    # ui.select inside one opens over its card with no lift.
     " :root {"
     "   --hw-z-quasar-interaction: 6000;"
-    "   --hw-z-popup-backdrop: 5000;"
-    "   --hw-z-popup: 5001;"
-    "   --hw-z-menu-over-menu: 6001;"
+    "   --hw-z-popup-backdrop: calc(var(--hw-z-quasar-interaction) - 1000);"
+    "   --hw-z-popup: calc(var(--hw-z-quasar-interaction) - 999);"
+    "   --hw-z-menu-over-menu: calc(var(--hw-z-quasar-interaction) + 1);"
     " }"
     # A flyout is a QMenu opened from inside another QMenu; both default to
     # the interaction tier, so a nested one ties with its parent and wins

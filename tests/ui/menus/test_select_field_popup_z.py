@@ -12,8 +12,8 @@ select's chrome: ``dense``, ``text-sm``, ``min-width: 160px``), and from the doc
 ``select_field`` (no stacking parameter: a select never lifts itself).
 
 What only a browser shows stays in the browser tier: that a menu opened inside a ``Popup`` paints
-over the card. The card's z-index is the component's own (``popup.vue``), not a value the server
-sends.
+over the card (``tests/ui/harness/test_popup_menu_stacking.py``). The card's z-index is set by the
+component (``popup.vue``), not sent by the server.
 """
 
 from __future__ import annotations
