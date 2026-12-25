@@ -5803,7 +5803,7 @@ in the studio is the <a href="../marketplace/marketplace-canon/">marketplace</a>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>└── haybale_image/            the module
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    ├── __init__.py           the Library class
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    ├── haybale.toml          everything that describes the library
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    ├── NOTES.md              written by you
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    ├── NOTES.md              written by you; introduces README.md and OVERVIEW.md
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    ├── OVERVIEW.md, QUICKREF.md, docs/   generated
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    └── nodes/, types/, widgets/, …       one folder per kind of component
 </span></code></pre></div>
@@ -6005,6 +6005,11 @@ which concerns installed libraries, not saved graphs.</p>
 <li><strong>Recommended:</strong> a <code>description</code>, <code>tags</code> and URLs, a <code>NOTES.md</code>, docs generated with
   <a href="../../reference/cli/docs/"><code>haywire docs</code></a>, versions by SemVer. The library manager
   points out what is missing and installs the library anyway.</li>
+<li><strong><code>NOTES.md</code> is the library's introduction:</strong> what it is about, what it adds, how to
+  start. <code>haywire docs</code> copies the page <code>haybale.toml</code> names in
+  <a href="../../reference/files/haybale-toml/#notes"><code>notes</code></a> (<code>NOTES.md</code> when it names none) into
+  <code>README.md</code>, after the title, and into <code>OVERVIEW.md</code>, between the description and the
+  component catalog, so the Library Detail's <em>Overview</em> tab opens with it.</li>
 <li><strong>Some fields are written for you.</strong> <code>version</code> (by publishing, or by the monorepo's
   release, then synced into <code>pyproject.toml</code>) and <code>origin</code>; the
   <code>[project]</code> fields of <code>pyproject.toml</code> that <code>haybale.toml</code> describes are generated, and

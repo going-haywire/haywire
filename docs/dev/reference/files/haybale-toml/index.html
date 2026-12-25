@@ -6381,9 +6381,11 @@ itself, so there is no "relative to what?" question. Ships in the wheel, so it
 means the same thing wherever the library lands.</p>
 <p>A declared file that does not exist fails preflight, with a fix that scans the
 package root for <code>*.md</code> and offers what it finds.</p>
-<p>The Library Detail shows the page in its <em>Notes</em> tab, beside the generated
-<code>OVERVIEW.md</code>, never in its place; an agent reads it with
-<code>haybale-marketplace_get_library_docs page=notes</code>.</p>
+<p><code>haywire docs</code> copies the page into the generated <code>README.md</code>, after the title, and into
+<code>OVERVIEW.md</code>, between the description and the component catalog, with no heading of its
+own; without <code>notes</code> it reads <code>NOTES.md</code>, if there is one. The Library Detail also shows
+the page in its <em>Notes</em> tab, beside the generated <code>OVERVIEW.md</code>, never in its place; an
+agent reads it with <code>haybale-marketplace_get_library_docs page=notes</code>.</p>
 <h3 id="deprecated"><code>[deprecated]</code><a class="headerlink" href="#deprecated" title="Permanent link">&para;</a></h3>
 <p><code>since</code> is required: deprecation is a historical fact, not a current state.
 Without it, a user on 0.0.30 cannot be told whether their version predates the

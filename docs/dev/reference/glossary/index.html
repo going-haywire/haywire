@@ -7357,7 +7357,7 @@ Macro is registered and placed.</p>
 </tr>
 <tr>
 <td><strong>NOTES.md</strong></td>
-<td>Hand-authored supplement inside the Python module directory (ships in wheel). Design rationale, known quirks, interaction patterns, example graph descriptions. Never touched by <code>haywire docs</code>. Prepended verbatim to the generated <code>README.md</code>; appended as "Additional Notes" in <code>OVERVIEW.md</code>.</td>
+<td>Hand-authored supplement inside the Python module directory (ships in wheel). Design rationale, known quirks, interaction patterns, example graph descriptions. Never touched by <code>haywire docs</code>, which reads the page <code>haybale.toml</code> names in <code>notes</code> (<code>NOTES.md</code> when it names none) and copies it verbatim into the generated <code>README.md</code>, after the title, and into <code>OVERVIEW.md</code>, between the description and the component catalog, with no heading of its own: the library's introduction in the Overview tab.</td>
 <td>LIBRARY.md (old name, deprecated)</td>
 </tr>
 <tr>
