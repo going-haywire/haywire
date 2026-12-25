@@ -5791,6 +5791,16 @@ that the knob follows the port, and that turning the knob writes the port.</p>
   widget again wherever it is shown (<a href="../../nodes/node-canon/">nodes</a>).</li>
 <li><strong>Call <code>super().on_model_changed(value)</code> when you also <code>bind()</code>.</strong> Without it, an
   override stops refreshing the bound elements.</li>
+<li><strong>A control that is dragged keeps the value it shows.</strong> NiceGUI's loopback sends
+  every value the browser reports back to it, and a Quasar control shows a value it
+  receives even mid-drag, so a late echo becomes the value the release commits. On an
+  element that throttles its updates, such as <code>ui.slider</code>, turn loopback off with a
+  subclass (<code>LOOPBACK = False</code>). Write the model when the element's value changes
+  (<code>on_value_change</code>), except for the changes your own <code>on_model_changed()</code> makes:
+  <a href="../../../reference/api/BaseWidget/#bind"><code>bind()</code></a> reads the element's value on each
+  browser update, before the throttle has passed the update on, and a write from a
+  second throttled listener can drift from the element's value and be sent back.
+  <a href="../../../reference/api/SliderWidget/"><code>SliderWidget</code></a> does both.</li>
 <li><strong>Override <code>_on_cleanup()</code>, never <code>cleanup()</code>.</strong> <code>cleanup()</code> drops the subscription
   and the bindings before it calls <code>_on_cleanup()</code>; an override of <code>cleanup()</code> can
   leak them. A widget built inside another widget (as
