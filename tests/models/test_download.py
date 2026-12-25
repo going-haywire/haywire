@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import faulthandler
 import hashlib
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
@@ -47,13 +49,33 @@ class Env:
             if job.state not in ("queued", "running"):
                 return job
             time.sleep(0.01)
-        raise AssertionError(f"job {job_id} still {self.job(job_id).state}")
+        job = self.job(job_id)
+        raise AssertionError(
+            f"job {job_id} still {job.state} after {timeout:g} s, at {job.done_bytes} of "
+            f"{job.total_bytes} bytes\n{_worker_stacks(job_id)}"
+        )
 
     def job(self, job_id: str) -> DownloadJob:
         return next(j for j in self.queue.jobs() if j.id == job_id)
 
     def run(self, spec: FetchSpec) -> DownloadJob:
         return self.wait(self.queue.enqueue(spec, "tester"))
+
+
+def _worker_stacks(job_id: str) -> str:
+    """Where every thread stands, and which of them work on *job_id*, for a failure message (#660).
+
+    Goes by the name ``DownloadQueue`` gives its worker threads. Another test's queue numbers its
+    jobs from ``dl-1`` too, so a thread it left behind is named as well.
+    """
+    name = f"model-download-{job_id}"
+    workers = [f"0x{t.ident:016x}" for t in threading.enumerate() if t.name == name and t.ident]
+    with tempfile.TemporaryFile("w+") as out:
+        faulthandler.dump_traceback(out, all_threads=True)
+        out.seek(0)
+        stacks = out.read()
+    alive = f"thread {name}: {', '.join(workers)}" if workers else f"no thread {name} is alive"
+    return f"{alive}\n{stacks}"
 
 
 @pytest.fixture
