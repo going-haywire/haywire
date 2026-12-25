@@ -6016,7 +6016,7 @@ nothing. The numbers go to the log, each line naming the node and its device (<c
 </tr>
 <tr>
 <td>INFO</td>
-<td>a device opens (its format and its own latency); playback or a recording starts; the buffer has grown, and what its drain waits for (the Drain delay with no hold, each hold restarting it, so no time); back at its least latency</td>
+<td>a device opens (its format and its own latency); playback or a recording starts; the buffer has grown, and what its drain waits for (the Drain delay with no hold, each hold restarting it, so no time); back at its least latency. The buffer has grown once its fill stands above the least latency, 10 ms and a period (<code>DeviceOutput.grown</code>), and is back only once the fill is within a period of the least latency, 10 ms lower (<code>BACK_MARGIN_S</code>): a fill that hovers at the line, held there by recurring holds, logs one line, not one at each crossing</td>
 </tr>
 <tr>
 <td>DEBUG</td>
