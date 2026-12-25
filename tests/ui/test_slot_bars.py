@@ -71,7 +71,7 @@ async def test_a_slot_header_without_a_title_still_draws_its_icon_and_dirty_dot(
     row = await _render(user, lambda: hui.slot_header(icon="folder", is_dirty=True))
 
     children = list(row)
-    assert [c._props.get("name") for c in children if isinstance(c, ui.icon)] == ["folder"]
+    assert [c.props.get("name") for c in children if isinstance(c, ui.icon)] == ["folder"]
     assert any("bg-amber-400" in c.classes for c in children)
     assert not [c for c in children if isinstance(c, ui.label)]
 

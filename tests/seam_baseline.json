@@ -1060,9 +1060,6 @@
  "tests/ui/skin/test_tooltip_triggers.py": {
   "private": 1
  },
- "tests/ui/test_active_slot_css.py": {
-  "private": 1
- },
  "tests/ui/test_activity_editor.py": {
   "call_asserts": 2,
   "mocks": 6,
@@ -1146,29 +1143,6 @@
   "call_asserts": 10,
   "mocks": 45,
   "private": 2
- },
- "tests/ui/test_slot.py": {
-  "private": 45
- },
- "tests/ui/test_slot_access.py": {
-  "mocks": 6,
-  "private": 11
- },
- "tests/ui/test_slot_aside.py": {
-  "private": 14
- },
- "tests/ui/test_slot_bars.py": {
-  "private": 1
- },
- "tests/ui/test_slot_icon.py": {
-  "private": 10
- },
- "tests/ui/test_slot_on_focus.py": {
-  "mocks": 5,
-  "private": 9
- },
- "tests/ui/test_slot_tab.py": {
-  "private": 31
  },
  "tests/ui/test_theme_registry.py": {
   "private": 3
