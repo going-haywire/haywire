@@ -6,7 +6,9 @@ environment. It is up before any studio is: its server instructions and the
 baked docs come from the installed Haywire. It finds the project's studio
 through ``.haywire/studio.json``, connects when the studio comes up, forwards
 the studio's tools and resources, announces every change with
-``list_changed``, and drops them again when the studio stops. When the studio
+``list_changed``, and drops them again when the studio stops. The harness's
+first lists wait for the first connection attempt to end, up to
+``FIRST_LIST_WAIT_S``, so a studio already running is in them. When the studio
 requires a token it reads the Farmhand principal's from the roster itself, so
 the token never reaches the agent.
 """
@@ -43,6 +45,11 @@ logger = logging.getLogger(__name__)
 
 #: The agent principal whose token the bridge sends; ``FARMHAND_PRINCIPAL`` overrides it.
 DEFAULT_PRINCIPAL = "farmhand"
+
+#: How long, from the start of a session, the harness's lists wait for the first connection attempt.
+#: A studio on this machine answers in 10-30 ms (#328); the cap leaves a busy one room to answer,
+#: and a studio that hangs delays the harness's start-up by this much and no more.
+FIRST_LIST_WAIT_S = 3.0
 
 STATUS_TOOL = "farmhand_studio_status"
 CONNECT_TOOL = "farmhand_studio_connect"
@@ -260,6 +267,8 @@ class Bridge:
         self._connected_to: StudioTarget | None = None
         self._manual: tuple[int, str | None] | None = None
         self._last_problem = "no studio is running for this project"
+        self._first_attempt = anyio.Event()
+        self._first_list_deadline: float | None = None
         self._register()
 
     # -- where to connect ----------------------------------------------
@@ -291,6 +300,7 @@ class Bridge:
                 self._last_problem = "no studio is running for this project"
             else:
                 await self._connect(target)
+            self._first_attempt.set()
             await anyio.sleep(self.poll_s)
 
     async def _connect(self, target: StudioTarget) -> None:
@@ -313,6 +323,7 @@ class Bridge:
                 self._upstream = session
                 self._connected_to = target
                 await self._refresh_tools()
+                self._first_attempt.set()
                 await self._announce()
                 logger.info("Connected to the studio at %s", target.url)
                 while self.target() == target:
@@ -369,6 +380,13 @@ class Bridge:
     def _capture_session(self) -> None:
         self._downstream = self.server.request_context.session
 
+    async def _await_first_attempt(self) -> None:
+        """Wait until the first connection attempt has ended, or the session's first-list deadline passed."""
+        if self._first_list_deadline is None:
+            return
+        with anyio.move_on_after(self._first_list_deadline - anyio.current_time()):
+            await self._first_attempt.wait()
+
     def _own_tools(self) -> list[types.Tool]:
         return [
             types.Tool(
@@ -409,6 +427,7 @@ class Bridge:
         @server.list_tools()
         async def list_tools() -> list[types.Tool]:
             self._capture_session()
+            await self._await_first_attempt()
             return self._own_tools() + self._upstream_tools
 
         @server.call_tool(validate_input=False)
@@ -434,6 +453,7 @@ class Bridge:
         @server.list_resources()
         async def list_resources() -> list[types.Resource]:
             self._capture_session()
+            await self._await_first_attempt()
             own = self._developer_resources()
             if self._upstream is not None:
                 return (await self._upstream.list_resources()).resources + own
@@ -481,7 +501,12 @@ class Bridge:
         ]
 
     async def serve(self, read_stream, write_stream) -> None:
-        """Serve one harness session on these streams until it closes, connected to the studio meanwhile."""
+        """Serve one harness session on these streams until it closes, connected to the studio meanwhile.
+
+        Its lists of tools and resources wait for the first connection attempt to end, at most
+        ``FIRST_LIST_WAIT_S`` from the session's start.
+        """
+        self._first_list_deadline = anyio.current_time() + FIRST_LIST_WAIT_S
         options = self.server.create_initialization_options(
             NotificationOptions(tools_changed=True, resources_changed=True)
         )
